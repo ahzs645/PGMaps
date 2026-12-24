@@ -26,7 +26,10 @@ import type {
   ScoreMetricWeightMap,
   ScoreMethodSettings,
 } from '../types'
+import { buildEquationModel, equationTerms } from './equationModel'
 import { metricHasCoverage } from './metrics'
+import { CUMULATIVE_BURDEN_GROUPS, type CumulativeBurdenGroup } from './termEffect'
+import { pointContributions, type Contributions } from './termContributions'
 import type { BcEnviroScreenSourceStatus } from './bcEnviroScreenRelease'
 
 export interface RegionMetricRow {
@@ -204,7 +207,11 @@ interface ScoringInput {
  */
 function indexCalculations(
   { rows, weights, settings, metricRanges, metricValueLists, metrics = DEFAULT_METRICS }: ScoringInput,
-  { prepareAll, activeOnly }: { prepareAll: boolean; activeOnly: boolean },
+  {
+    prepareAll,
+    activeOnly,
+    standings,
+  }: { prepareAll: boolean; activeOnly: boolean; standings?: Map<RegionMetricRow, Contributions> },
 ) {
   const metricKeys = metrics.map((metric) => metric.key)
   const { normalization } = settings
@@ -219,7 +226,13 @@ function indexCalculations(
   // weights them, so it is worked out for the whole set here and only read per region below.
   const climateHealthScores =
     settings.aggregation === 'climateHealthCategories' && prepared
-      ? climateHealthIndexScores(rows, (row) => prepared.get(row) ?? row.metrics, weights, settings.climateHealth)
+      ? climateHealthIndexScores(
+          rows,
+          (row) => prepared.get(row) ?? row.metrics,
+          weights,
+          settings.climateHealth,
+          standings,
+        )
       : null
   // A metric with no weight adds a contribution of +0 and takes no part in the product, the
   // coverage share or (but under access threshold, which may read every access metric) the
@@ -248,7 +261,7 @@ function indexCalculations(
             const fullNormalizedMetrics = { ...createMetricValueMap(0), ...normalizedMetrics }
             return settings.aggregation === 'accessThreshold'
               ? calculateAccessThresholdScore(fullNormalizedMetrics, row.metrics, weights, settings)
-              : calculateCumulativeBurden(fullNormalizedMetrics, weights)
+              : calculateCumulativeBurden(fullNormalizedMetrics, weights, metrics)
           }
         : undefined,
   })
@@ -286,8 +299,10 @@ export function scoreRegionRows({
   paletteProfile,
   ...input
 }: ScoringInput & { paletteProfile: ScorePaletteProfile }): ScoredBoundaryRegion[] {
-  const { settings } = input
-  const calculations = indexCalculations(input, { prepareAll: false, activeOnly: false })
+  const { settings, weights, metrics = DEFAULT_METRICS } = input
+  const standings = new Map<RegionMetricRow, Contributions>()
+  const calculations = indexCalculations(input, { prepareAll: false, activeOnly: false, standings })
+  const model = buildEquationModel({ metrics, weights, settings })
   const ranked = calculations.map(
     ({
       row,
@@ -297,7 +312,16 @@ export function scoreRegionRows({
       dataCoverageScore,
     }) => {
       const normalizedMetrics = { ...createMetricValueMap(0), ...calculatedMetrics }
-      const contributions = { ...createMetricValueMap(0), ...calculatedContributions }
+      const contributions = {
+        ...createMetricValueMap(0),
+        ...(settings.aggregation === 'additive'
+          ? calculatedContributions
+          : settings.aggregation === 'climateHealthCategories'
+            ? standings.get(row)
+            : settings.aggregation === 'accessThreshold'
+              ? accessContributions(model, normalizedMetrics, row.metrics, settings, score / 100)
+              : pointContributions(model, (key) => normalizedMetrics[key], score / 100)),
+      } as ScoreMetricValueMap
 
       return {
         ...row,
@@ -342,12 +366,34 @@ function calculateAccessThresholdScore(
   const evaluatedMetrics = activeAccessMetrics.length > 0 ? activeAccessMetrics : SCORE_ACCESS_THRESHOLD_METRICS
   const threshold = settings.accessThreshold.minimumAccess
   const minimumHits = Math.max(1, Math.min(settings.accessThreshold.minimumHits, evaluatedMetrics.length))
-  const hits = evaluatedMetrics.filter((metric) => {
-    const raw = rawMetrics[metric]
-    const value = Number.isFinite(raw) ? raw : normalizedMetrics[metric]
-    return value >= threshold
-  }).length
+  const hits = evaluatedMetrics.filter((metric) =>
+    passesAccess(metric, normalizedMetrics, rawMetrics, threshold),
+  ).length
   return Math.max(0, Math.min(1, hits / minimumHits))
+}
+
+function passesAccess(
+  metric: ScoreMetricKey,
+  normalizedMetrics: ScoreMetricValueMap,
+  rawMetrics: ScoreMetricValueMap,
+  threshold: number,
+): boolean {
+  const raw = rawMetrics[metric]
+  return (Number.isFinite(raw) ? raw : normalizedMetrics[metric]) >= threshold
+}
+
+/** The passed checks share the score between them. */
+function accessContributions(
+  model: ReturnType<typeof buildEquationModel>,
+  normalizedMetrics: ScoreMetricValueMap,
+  rawMetrics: ScoreMetricValueMap,
+  settings: ScoreMethodSettings,
+  score: number,
+): Contributions {
+  const passed = equationTerms(model).filter(({ metric }) =>
+    passesAccess(metric.key, normalizedMetrics, rawMetrics, settings.accessThreshold.minimumAccess),
+  )
+  return Object.fromEntries(passed.map(({ metric }) => [metric.key, score / passed.length]))
 }
 
 function getComparisonUniverseLabel(source: ScoreBuilderRegion['source'], level: ScoreBuilderRegion['level']): string {
@@ -370,7 +416,7 @@ function getComparisonUniverseLabel(source: ScoreBuilderRegion['source'], level:
   return `Scores are relative to ${sourceLabel} at the currently loaded ${level} boundary level; filters do not redefine percentiles.`
 }
 
-function metricPressureValue(metric: (typeof SCORE_METRICS)[number], normalizedValue: number): number {
+function metricPressureValue(metric: ScoreMetricDefinition, normalizedValue: number): number {
   return metric.direction === 'higherIsWorse' ? normalizedValue : 1 - normalizedValue
 }
 
@@ -392,6 +438,8 @@ export function climateHealthIndexScores(
   normalizedOf: (row: RegionMetricRow) => ScoreMetricValueMap,
   weights: ScoreMetricWeightMap,
   settings: ScoreMethodSettings['climateHealth'],
+  /** Filled with how far each indicator puts a region above or below the average one, before the ranking. */
+  standings?: Map<RegionMetricRow, Contributions>,
 ): Map<RegionMetricRow, number> {
   const scores = new Map<RegionMetricRow, number>(rows.map((row) => [row, 0]))
   const covered = rows.filter((row) => row.counts.climateHealthJoinedCount > 0)
@@ -423,6 +471,21 @@ export function climateHealthIndexScores(
       const z = spread > 0 ? (raw[index] - mean) / spread : 0
       combined.set(row, combined.get(row)! + (categoryWeight / totalCategoryWeight) * z)
     })
+    if (standings && spread > 0) {
+      const scale = categoryWeight / totalCategoryWeight / termWeight / spread
+      for (const { key, weight } of terms) {
+        const readings = covered.map((row) => {
+          const value = normalizedOf(row)[key]
+          return Number.isFinite(value) ? value : 0.5
+        })
+        const average = readings.reduce((sum, value) => sum + value, 0) / readings.length
+        covered.forEach((row, index) => {
+          const parts: Contributions = standings.get(row) ?? {}
+          parts[key] = weight * scale * (readings[index] - average)
+          standings.set(row, parts)
+        })
+      }
+    }
   }
 
   const sorted = [...combined.values()].sort((a, b) => a - b)
@@ -434,30 +497,22 @@ export function climateHealthIndexScores(
   return scores
 }
 
-function calculateCumulativeBurden(normalizedMetrics: ScoreMetricValueMap, weights: ScoreMetricWeightMap): number {
-  const activeMetrics = SCORE_METRICS.filter((metric) => weights[metric.key] !== 0)
-  const groups = {
-    burden: [] as Array<{ value: number; weight: number }>,
-    vulnerability: [] as Array<{ value: number; weight: number }>,
-    adaptiveGap: [] as Array<{ value: number; weight: number }>,
+function calculateCumulativeBurden(
+  normalizedMetrics: ScoreMetricValueMap,
+  weights: ScoreMetricWeightMap,
+  metrics: readonly ScoreMetricDefinition[],
+): number {
+  const groups: Record<CumulativeBurdenGroup, Array<{ value: number; weight: number }>> = {
+    burden: [],
+    vulnerability: [],
+    adaptiveGap: [],
   }
-
-  activeMetrics.forEach((metric) => {
-    const normalizedValue = normalizedMetrics[metric.key]
-    const weight = Math.abs(weights[metric.key])
-    if (weight <= 0) return
-    if (
-      metric.component === 'environmentalBurden' ||
-      metric.component === 'safetyPressure' ||
-      metric.component === 'housingPressure'
-    ) {
-      groups.burden.push({ value: metricPressureValue(metric, normalizedValue), weight })
-    } else if (metric.component === 'sensitivity') {
-      groups.vulnerability.push({ value: metricPressureValue(metric, normalizedValue), weight })
-    } else if (metric.component === 'adaptiveCapacity' || metric.component === 'serviceAccess') {
-      groups.adaptiveGap.push({ value: metricPressureValue(metric, normalizedValue), weight })
-    }
-  })
+  for (const metric of metrics) {
+    const weight = Math.abs(weights[metric.key] ?? 0)
+    const group = CUMULATIVE_BURDEN_GROUPS[metric.component]
+    if (weight > 0 && group)
+      groups[group].push({ value: metricPressureValue(metric, normalizedMetrics[metric.key]), weight })
+  }
 
   const burden = weightedAverage(groups.burden)
   const vulnerability = weightedAverage(groups.vulnerability)

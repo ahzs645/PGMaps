@@ -1,4 +1,3 @@
-import { SCORE_METRICS } from '../constants'
 import { MINIMUM_DATA_COVERAGE } from '../types'
 import type { ScoreFilterKey, ScoreMetricKey } from '../types'
 
@@ -36,22 +35,7 @@ export const SCORE_FILTER_DEFINITIONS: Array<{ key: ScoreFilterKey; label: strin
 
 export { formatNormalizationMethod, formatAggregationMethod } from '@/lib/mapApps/labReport'
 
-export function isHealthyPlanDemographicMetric(metric: (typeof SCORE_METRICS)[number]): boolean {
-  return metric.component === 'sensitivity' || metric.category === 'demographics' || metric.category === 'deprivation'
-}
-
-export function isHealthyPlanEnvironmentMetric(metric: (typeof SCORE_METRICS)[number]): boolean {
-  return (
-    metric.component === 'environmentalBurden' ||
-    metric.component === 'serviceAccess' ||
-    metric.component === 'adaptiveCapacity' ||
-    metric.category === 'airQuality' ||
-    metric.category === 'parksRec' ||
-    metric.category === 'heatShade' ||
-    metric.category === 'transit' ||
-    metric.category === 'walkability'
-  )
-}
+export { isHealthyPlanDemographicMetric, isHealthyPlanEnvironmentMetric } from '../lib/healthyPlanPair'
 
 export { getDataSourceLabel } from '../lib/recipeCatalogue'
 

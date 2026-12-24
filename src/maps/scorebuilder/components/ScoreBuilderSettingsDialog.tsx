@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { PanelDialog } from '@/components/ui/dialog-shell'
 import { TabBar } from '@/components/ui/tab-bar'
+import type { EquationModel } from '../lib/equationModel'
 import type {
   RobustnessResult,
   ScoredBoundaryRegion,
@@ -38,7 +39,7 @@ interface ScoreBuilderSettingsDialogProps {
   onMethodSettingsChange: (settings: ScoreMethodSettings) => void
   componentSummaries: ScoreComponentSummary[]
   activePresetKey: string | null
-  totalAbsoluteWeight: number
+  equationModel: EquationModel
   scoreFilters: ScoreFilterState
   onToggleScoreFilter: (filter: ScoreFilterKey) => void
   scoreBands: ScoreBandSummary[]
@@ -59,7 +60,7 @@ export function ScoreBuilderSettingsDialog({
   onMethodSettingsChange,
   componentSummaries,
   activePresetKey,
-  totalAbsoluteWeight,
+  equationModel,
   scoreFilters,
   onToggleScoreFilter,
   scoreBands,
@@ -103,7 +104,7 @@ export function ScoreBuilderSettingsDialog({
         {activeTab === 'model' && (
           <ModelTab
             weights={weights}
-            totalAbsoluteWeight={totalAbsoluteWeight}
+            equationModel={equationModel}
             scoreFilters={scoreFilters}
             onToggleScoreFilter={onToggleScoreFilter}
             methodSettings={methodSettings}

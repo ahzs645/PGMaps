@@ -15,7 +15,7 @@ import { SCORE_METRICS } from '../constants'
 import type { ScoredBoundaryRegion, ScoreMetricDefinition, ScoreMetricWeightMap } from '../types'
 import type { ScoreBuilderExportFormat } from '../lib/exportRegions'
 import { formatMetricValue, formatScore } from '../lib/metrics'
-import { formatDriverDelta, getScoreDrivers, type ScoreDriver } from '../lib/scoreDrivers'
+import { driverSummary, type ScoreDriver } from '../lib/scoreDrivers'
 import type { PopulationWeightedEquitySummary } from '../lib/populationSummary'
 import type { BaselineComparisonResult, BaselineSnapshot } from '../lib/baselineComparison'
 import { MAX_VISIBLE_REGION_ROWS } from './scoreBuilderPanelUtils'
@@ -292,11 +292,7 @@ export function RegionsTab({
           </div>
           {selectedRegionDrivers.length > 0 && (
             <div className="mt-2 text-xs text-cyan-800 dark:text-cyan-200">
-              Top drivers:{' '}
-              {selectedRegionDrivers
-                .map((driver) => `${driver.intentLabel} ${formatDriverDelta(driver.scoreDelta)}`)
-                .join(', ')}{' '}
-              pts
+              Top drivers: {driverSummary(selectedRegionDrivers)}
             </div>
           )}
           <div className="mt-2 flex items-center gap-2">
@@ -336,7 +332,7 @@ export function RegionsTab({
             const selected = selectedRegion?.region.id === entry.region.id
             const pinned = comparisonSet.has(entry.region.id)
             // Drivers and confidence intervals render only for the selected row to keep the list scannable.
-            const topDrivers = selected ? getScoreDrivers(entry, weights, 2, metrics) : []
+            const topDrivers = selected ? selectedRegionDrivers : []
             return (
               <IndexLabResultCard
                 key={entry.region.id}
@@ -371,11 +367,7 @@ export function RegionsTab({
                     <>
                       {topDrivers.length > 0 && (
                         <div className="mt-1 line-clamp-1 text-xs text-muted-foreground">
-                          Top:{' '}
-                          {topDrivers
-                            .map((driver) => `${driver.intentLabel} ${formatDriverDelta(driver.scoreDelta)}`)
-                            .join(', ')}{' '}
-                          pts
+                          Top: {driverSummary(topDrivers)}
                         </div>
                       )}
                       <div className="mt-1 text-xs text-muted-foreground">

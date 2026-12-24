@@ -8,6 +8,7 @@ import { recipeSources } from '@/maps/scorebuilder/lib/customRecipes'
 import type { PaintedLayer } from './sources'
 import { SCORE_METRIC_REGISTRY, SCORE_METRICS } from '@/maps/scorebuilder/constants/metrics'
 import { ZERO_WEIGHTS } from '@/maps/scorebuilder/constants/weights'
+import { buildEquationModel, findEquationTerm, termShareText } from '@/maps/scorebuilder/lib/equationModel'
 import { equationTermEffect } from '@/maps/scorebuilder/lib/termEffect'
 import { scoreScale } from '@/maps/scorebuilder/lib/scoreScale'
 import {
@@ -192,21 +193,28 @@ export function prepareModel(
 export type Model = NonNullable<ReturnType<typeof modelFor>>
 export const baseEdits: Edits = { weights: {} }
 
-// Share the equation bar's definition of which terms affect the score.
-// Some methods ignore direction, others ignore the weight altogether.
+// The web's equation model says what each term counts for: a method may ignore a
+// sign or a weight, or weigh a term by its group first. A factor set to 0 keeps
+// its published effect, so its control still says what it would do.
 export function modelTerms(model: Model, edits: Edits) {
-  const method = edits.additive ? 'additive' : model.settings.aggregation
-  const terms = model.factors.map(({ key, label }) => {
-    const metric = model.definitions.find((metric) => metric.key === key)!
-    const weight = edits.weights[key] ?? model.weights[key] ?? 0
-    const effect = equationTermEffect(method, metric, weight || model.weights[key])
-    return { key, label, weight, effect }
+  const settings = modelSettings(model, edits)
+  const metrics = model.factors.map(({ key }) => model.definitions.find((metric) => metric.key === key)!)
+  const weights = Object.fromEntries(
+    model.factors.map(({ key }) => [key, edits.weights[key] ?? model.weights[key] ?? 0]),
+  ) as ScoreMetricWeightMap
+  const equation = buildEquationModel({ metrics, weights, settings })
+  return model.factors.map(({ key, label }, i) => {
+    const found = findEquationTerm(equation, key)
+    return {
+      key,
+      label,
+      weight: weights[key],
+      effect:
+        found?.term.effect ?? equationTermEffect(settings.aggregation, metrics[i], weights[key] || model.weights[key]),
+      share: found?.term.effect.usesWeight ? Math.round(100 * (found.term.share ?? 0)) : 0,
+      shareText: found ? termShareText(found.group, found.term) : null,
+    }
   })
-  const total = terms.reduce((n, t) => n + (t.effect.counted && t.effect.usesWeight ? Math.abs(t.weight) : 0), 0)
-  return terms.map((t) => ({
-    ...t,
-    share: total && t.effect.counted && t.effect.usesWeight ? Math.round((100 * Math.abs(t.weight)) / total) : 0,
-  }))
 }
 export function editedWeights(model: Model, edits: Edits) {
   const weights = { ...model.weights }
@@ -249,15 +257,19 @@ function indexMatrix(model: Model, weights: ScoreMetricWeightMap, edits: Edits):
   return matrix
 }
 
-export function modelInput(model: Model, edits = baseEdits) {
-  const { paletteProfile } = model
-  const weights = editedWeights(model, edits)
-  const { rows, metricRanges, metricValueLists } = indexMatrix(model, weights, edits)
+function modelSettings(model: Model, edits: Edits): ScoreMethodSettings {
   const settings = { ...model.settings }
   if (settings.aggregation === 'climateHealthCategories' && edits.categories && validEdits(edits))
     settings.climateHealth = { ...settings.climateHealth, categoryWeights: edits.categories }
   if (edits.additive) settings.aggregation = 'additive'
   if (edits.normal) settings.normalization = edits.normal
+  return settings
+}
+export function modelInput(model: Model, edits = baseEdits) {
+  const { paletteProfile } = model
+  const weights = editedWeights(model, edits)
+  const { rows, metricRanges, metricValueLists } = indexMatrix(model, weights, edits)
+  const settings = modelSettings(model, edits)
   return { weights, rows, settings, paletteProfile, metricRanges, metricValueLists, metrics: model.definitions }
 }
 export function computeScores(model: Model, edits = baseEdits) {

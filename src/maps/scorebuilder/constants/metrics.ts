@@ -380,7 +380,7 @@ const SCORE_METRIC_BASES: ScoreMetricBaseDefinition[] = [
   {
     key: 'accessibleFrequentTransitAccess',
     label: 'Accessible Frequent Transit Access',
-    shortLabel: 'Accessible frequent',
+    shortLabel: 'Frequent transit',
     description: 'Share of regional demand within an estimated 10-minute walk of accessible frequent-service stops.',
     format: 'percent',
     category: 'transit',
@@ -525,7 +525,7 @@ const SCORE_METRIC_BASES: ScoreMetricBaseDefinition[] = [
   {
     key: 'parkTransit20Access',
     label: '20-Minute Park Transit Access',
-    shortLabel: 'Park transit',
+    shortLabel: 'Park by transit',
     description: 'Catchment estimate for park access where nearby transit service improves reach.',
     format: 'percent',
     category: 'parksRec',

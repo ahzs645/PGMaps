@@ -4,9 +4,9 @@ import { BarChart3, BookOpen, Filter } from 'lucide-react'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { EmptyHint } from '@/components/ui/result-list'
 import { StatGroup } from '@/components/ui/stat-group'
-import { DEFAULT_LOCALE } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { SCORE_PRESETS } from '../constants'
+import { equationSummary, equationTerms, type EquationModel } from '../lib/equationModel'
 import type {
   ScoredBoundaryRegion,
   ScoreBandSummary,
@@ -27,7 +27,7 @@ interface ModelTabProps {
   weights: ScoreMetricWeightMap
   /** Built-ins plus the user's recipe metrics. */
   metrics?: ScoreMetricDefinition[]
-  totalAbsoluteWeight: number
+  equationModel: EquationModel
   scoreFilters: ScoreFilterState
   onToggleScoreFilter: (filter: ScoreFilterKey) => void
   methodSettings: ScoreMethodSettings
@@ -45,7 +45,7 @@ export function ModelTab({
   className,
   weights,
   metrics,
-  totalAbsoluteWeight,
+  equationModel,
   scoreFilters,
   onToggleScoreFilter,
   methodSettings,
@@ -60,7 +60,7 @@ export function ModelTab({
 }: ModelTabProps) {
   const activeFilters = SCORE_FILTER_DEFINITIONS.filter((filter) => scoreFilters[filter.key])
   const maxBandCount = Math.max(...scoreBands.map((band) => band.count), 1)
-  const activeMetricCount = Object.values(weights).filter((weight) => weight !== 0).length
+  const countedMetrics = equationTerms(equationModel).length
   const presetMethodology = activePreset ? getScorePresetMethodology(activePreset) : null
   const deprivationRegions = regions.filter((region) => region.equityAudit.deprivationQuintile !== null)
   const deprivationWeightedAverage = deprivationRegions.length
@@ -90,9 +90,8 @@ export function ModelTab({
             planning triage, not validated exposure, health, or funding eligibility determination.
           </p>
           <p>
-            The final score uses the selected aggregation method after active weights are converted to weight shares.
-            EJI-style mode uses active metric weights only to select indicators; module ranks are weighted equally.
-            Active weights are normalized by total influence, so a useful model can use any total.
+            How the parts make the score here: {equationSummary(equationModel)}. Weights are read against each other, so
+            they can add up to anything.
           </p>
         </div>
         <StatGroup
@@ -102,8 +101,8 @@ export function ModelTab({
           columns={3}
           className="mt-3"
           items={[
-            { label: 'Influence', value: totalAbsoluteWeight.toLocaleString(DEFAULT_LOCALE) },
-            { label: 'Metrics', value: activeMetricCount },
+            { label: 'Metrics counted', value: countedMetrics },
+            { label: 'Not counted', value: equationModel.unused.length },
             { label: 'Average', value: formatScore(scoreSpread.average) },
           ]}
         />

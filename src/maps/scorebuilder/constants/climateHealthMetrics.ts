@@ -34,6 +34,8 @@ export const CLIMATE_HEALTH_REGIONS: Array<{ id: ClimateHealthRegion; label: str
 type IndicatorSeed = {
   key: string
   label: string
+  /** For tight places, where the full label would not fit. Left out when the label is short already. */
+  short?: string
   category: ClimateHealthCategory
   format: ScoreMetricDefinition['format']
   source: string
@@ -50,11 +52,19 @@ const HMS = 'NOAA Hazard Mapping System smoke plumes'
 
 const SEEDS: IndicatorSeed[] = [
   // Exposure
-  { key: 'tmaxMean', label: 'Mean daily maximum temperature', category: 'exposure', format: 'count', source: CANUE },
+  {
+    key: 'tmaxMean',
+    label: 'Mean daily maximum temperature',
+    short: 'Max. temperature',
+    category: 'exposure',
+    format: 'count',
+    source: CANUE,
+  },
   { key: 'daysOver25', label: 'Days over 25 °C', category: 'exposure', format: 'count', source: CANUE },
   {
     key: 'floodExposure',
     label: 'Residents in a floodplain or on low-lying land',
+    short: 'Flood or low land',
     category: 'exposure',
     format: 'rawPercent',
     source: 'BC floodplains and Copernicus GLO-30 DEM',
@@ -64,6 +74,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'floodplainShare',
     label: 'Residents in a designated floodplain',
+    short: 'In floodplain',
     category: 'exposure',
     format: 'rawPercent',
     source: 'Mapped Floodplains in BC (Historical)',
@@ -72,6 +83,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'lowLying5m',
     label: 'Residents on land 5 m or less above sea level',
+    short: 'Low-lying land',
     category: 'exposure',
     format: 'rawPercent',
     source: 'Copernicus GLO-30 DEM',
@@ -79,6 +91,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'smokeReport',
     label: 'Wildfire smoke PM2.5, report years',
+    short: 'Smoke, report years',
     category: 'exposure',
     format: 'count',
     source: CANUE,
@@ -88,6 +101,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'smokeRecent',
     label: 'Wildfire smoke PM2.5, 2017-2022',
+    short: 'Smoke, 2017-2022',
     category: 'exposure',
     format: 'count',
     source: CANUE,
@@ -100,14 +114,23 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'under19',
     label: 'Children and youth under 20',
+    short: 'Under 20',
     category: 'sensitivity',
     format: 'rawPercent',
     source: CENSUS,
   },
-  { key: 'over65', label: 'Adults 65 and over', category: 'sensitivity', format: 'rawPercent', source: CENSUS },
+  {
+    key: 'over65',
+    label: 'Adults 65 and over',
+    short: 'Adults 65+',
+    category: 'sensitivity',
+    format: 'rawPercent',
+    source: CENSUS,
+  },
   {
     key: 'asthma',
     label: 'Asthma prevalence',
+    short: 'Asthma',
     category: 'sensitivity',
     format: 'count',
     source: CHSA_HEALTH,
@@ -116,6 +139,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'copd',
     label: 'COPD prevalence',
+    short: 'COPD',
     category: 'sensitivity',
     format: 'count',
     source: CHSA_HEALTH,
@@ -124,6 +148,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'diabetes',
     label: 'Diabetes prevalence',
+    short: 'Diabetes',
     category: 'sensitivity',
     format: 'count',
     source: CHSA_HEALTH,
@@ -132,6 +157,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'heartFailure',
     label: 'Heart failure prevalence',
+    short: 'Heart failure',
     category: 'sensitivity',
     format: 'rawPercent',
     source: MHCCA,
@@ -139,6 +165,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'hypertension',
     label: 'Hypertension prevalence',
+    short: 'Hypertension',
     category: 'sensitivity',
     format: 'count',
     source: CHSA_HEALTH,
@@ -148,22 +175,39 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'noCert',
     label: 'No certificate, diploma or degree',
+    short: 'No diploma',
     category: 'adaptiveCapacity',
     format: 'rawPercent',
     source: CENSUS,
   },
-  { key: 'licoAt', label: 'Low income (LICO-AT)', category: 'adaptiveCapacity', format: 'rawPercent', source: CENSUS },
+  {
+    key: 'licoAt',
+    label: 'Low income (LICO-AT)',
+    short: 'Low income',
+    category: 'adaptiveCapacity',
+    format: 'rawPercent',
+    source: CENSUS,
+  },
   {
     key: 'materialDep',
     label: 'Material deprivation score',
+    short: 'Material deprivation',
     category: 'adaptiveCapacity',
     format: 'count',
     source: CANUE,
   },
-  { key: 'socialDep', label: 'Social deprivation score', category: 'adaptiveCapacity', format: 'count', source: CANUE },
+  {
+    key: 'socialDep',
+    label: 'Social deprivation score',
+    short: 'Social deprivation',
+    category: 'adaptiveCapacity',
+    format: 'count',
+    source: CANUE,
+  },
   {
     key: 'neitherLang',
     label: 'Speaks neither English nor French',
+    short: 'No English or French',
     category: 'adaptiveCapacity',
     format: 'rawPercent',
     source: CENSUS,
@@ -181,6 +225,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'recentImm',
     label: 'Recent immigrants (2016-2021)',
+    short: 'Recent immigrants',
     category: 'adaptiveCapacity',
     format: 'rawPercent',
     source: CENSUS,
@@ -188,6 +233,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'nonPerm',
     label: 'Non-permanent residents',
+    short: 'Non-permanent res.',
     category: 'adaptiveCapacity',
     format: 'rawPercent',
     source: CENSUS,
@@ -195,6 +241,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'unemployment',
     label: 'Unemployment rate',
+    short: 'Unemployment',
     category: 'adaptiveCapacity',
     format: 'rawPercent',
     source: CENSUS,
@@ -202,6 +249,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'notSuitable',
     label: 'Crowded housing (not suitable)',
+    short: 'Crowded housing',
     category: 'adaptiveCapacity',
     format: 'rawPercent',
     source: CENSUS,
@@ -209,6 +257,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'majorRepairs',
     label: 'Dwellings needing major repairs',
+    short: 'Major repairs',
     category: 'adaptiveCapacity',
     format: 'rawPercent',
     source: CENSUS,
@@ -216,14 +265,23 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'onePersonHh',
     label: 'One-person households',
+    short: 'Living alone',
     category: 'adaptiveCapacity',
     format: 'rawPercent',
     source: CENSUS,
   },
-  { key: 'popDensity', label: 'Population density', category: 'adaptiveCapacity', format: 'count', source: CENSUS },
+  {
+    key: 'popDensity',
+    label: 'Population density',
+    short: 'Pop. density',
+    category: 'adaptiveCapacity',
+    format: 'count',
+    source: CENSUS,
+  },
   {
     key: 'nonurban',
     label: 'Non-urban (under 400 people per km²)',
+    short: 'Non-urban',
     category: 'adaptiveCapacity',
     format: 'count',
     source: CENSUS,
@@ -232,6 +290,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'lowTransit',
     label: 'Commuters not using public transit',
+    short: 'Not using transit',
     category: 'adaptiveCapacity',
     format: 'rawPercent',
     source: CENSUS,
@@ -239,6 +298,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'lackOfGreen',
     label: 'Lack of green space',
+    short: 'Little green space',
     category: 'adaptiveCapacity',
     format: 'count',
     source: CANUE,
@@ -248,6 +308,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'smokeDaysReport',
     label: 'Heavy-smoke days, report years',
+    short: 'Smoke days, report',
     category: 'exposure',
     format: 'rawPercent',
     source: HMS,
@@ -257,6 +318,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'smokeDaysRecent',
     label: 'Heavy-smoke days, 2017-2023',
+    short: 'Smoke days, 2017-23',
     category: 'exposure',
     format: 'rawPercent',
     source: HMS,
@@ -276,7 +338,7 @@ export const CLIMATE_HEALTH_INDICATOR_KEYS = SEEDS.map((seed) => seed.key)
 export const CLIMATE_HEALTH_METRICS: ScoreMetricDefinition[] = SEEDS.map((seed) => ({
   key: `${CLIMATE_HEALTH_METRIC_PREFIX}${seed.key}`,
   label: seed.label,
-  shortLabel: seed.label,
+  shortLabel: seed.short ?? seed.label,
   description: `${seed.label} per dissemination area (${CLIMATE_HEALTH_CATEGORY_LABELS[seed.category].toLowerCase()}), from the PGMaps reconstruction of the VCH/Fraser Health climate-health vulnerability indicators.`,
   format: seed.format,
   category: 'climateHealth',

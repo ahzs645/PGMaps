@@ -1,7 +1,7 @@
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import { cn } from '@/lib/utils'
 import { formatScore } from '../lib/metrics'
-import { formatDriverDelta, type ScoreDriver } from '../lib/scoreDrivers'
+import type { ScoreDriver } from '../lib/scoreDrivers'
 import type { ScoredBoundaryRegion, ScoreDataSource } from '../types'
 import { DEFAULT_LOCALE } from '@/lib/format'
 
@@ -50,7 +50,7 @@ export function ScoreBuilderMobileRegionCard({
             {drivers.map((driver) => (
               <li key={driver.key} className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate">{driver.intentLabel}</span>
-                <span className="shrink-0 font-semibold tabular-nums">{formatDriverDelta(driver.scoreDelta)} pts</span>
+                <span className="shrink-0 font-semibold tabular-nums">{driver.text}</span>
               </li>
             ))}
           </ul>

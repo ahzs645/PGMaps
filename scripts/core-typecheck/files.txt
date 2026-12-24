@@ -702,7 +702,9 @@ src/maps/scorebuilder/lib/scoreScale.ts
 src/lib/studyArea/hierarchy.ts
 src/lib/studyArea/searchIndex.ts
 src/maps/boundaries/state/search.ts
-src/maps/scorebuilder/lib/equationGroups.ts
+src/maps/scorebuilder/lib/equationModel.ts
+src/maps/scorebuilder/lib/termContributions.ts
+src/maps/scorebuilder/lib/scoreDrivers.ts
 src/maps/scorebuilder/lib/indexCatalogue.ts
 src/maps/scorebuilder/lib/indexMonitors.ts
 src/maps/scorebuilder/lib/metricOptions.ts

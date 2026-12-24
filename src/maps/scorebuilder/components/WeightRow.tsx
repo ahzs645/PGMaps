@@ -4,6 +4,7 @@ import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils'
 import type { TermEffect } from '../lib/termEffect'
 import type { ScoreMetricDefinition } from '../types'
+import type { EquationGroup } from '../lib/equationModel'
 import { clampWeight } from './scoreBuilderPanelUtils'
 export { InactiveTermNotice } from '@pgmaps/geo-toolkit/index-lab/WeightRow'
 
@@ -97,7 +98,47 @@ export function WeightControl({
   )
 }
 
-/** One term's direction and weight with their labels: the open row on a phone and the map's chip popover. */
+/** A group's own weight, where the method gives its groups one. */
+export function GroupWeightControl({
+  group,
+  onChange,
+  className,
+}: {
+  group: EquationGroup
+  onChange: (value: number) => void
+  className?: string
+}) {
+  if (!group.weight) return null
+  const { value, max, step } = group.weight
+  return (
+    <div className={cn('flex min-w-0 items-center gap-3', className)} data-score-builder-group-weight={group.key}>
+      <Slider
+        min={0}
+        max={max}
+        step={step}
+        value={[value]}
+        onValueChange={([next]) => onChange(next ?? value)}
+        aria-label={`${group.label} group importance`}
+        className="min-w-0 flex-1"
+      />
+      <input
+        type="number"
+        min={0}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(event) => {
+          const parsed = Number.parseFloat(event.target.value)
+          if (Number.isFinite(parsed)) onChange(parsed)
+        }}
+        aria-label={`${group.label} group weight`}
+        className="w-14 shrink-0 rounded border border-input bg-background px-1 py-0.5 text-right text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring touch:h-10 touch:py-0 touch:text-sm"
+      />
+    </div>
+  )
+}
+
+/** One term's direction and weight with their labels: the open row of a phone's list. */
 export function TermEditor({
   metric,
   weight,
@@ -113,14 +154,18 @@ export function TermEditor({
 }) {
   return (
     <div className="space-y-2 text-xs text-muted-foreground">
-      <div className="flex items-center justify-between gap-3">
-        <span>Raises the score when</span>
-        <DirectionControl metric={metric} weight={weight} effect={effect} onChange={onChange} />
-      </div>
-      <div className="flex items-center gap-3">
-        <span className="shrink-0">Weight</span>
-        <WeightControl metric={metric} weight={weight} onChange={onChange} className="flex-1" />
-      </div>
+      {effect.usesSign && (
+        <div className="flex items-center justify-between gap-3">
+          <span>Raises the score when</span>
+          <DirectionControl metric={metric} weight={weight} effect={effect} onChange={onChange} />
+        </div>
+      )}
+      {effect.usesWeight && (
+        <div className="flex items-center gap-3">
+          <span className="shrink-0">Weight</span>
+          <WeightControl metric={metric} weight={weight} onChange={onChange} className="flex-1" />
+        </div>
+      )}
       {(!effect.usesSign || !effect.usesWeight) && <p>Under this method: {effect.summary}.</p>}
       {onRemove && (
         <button

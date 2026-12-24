@@ -1,15 +1,12 @@
 import { useClipboardText } from '@/hooks/useClipboardText'
 import { useMemo, useState, type ReactNode } from 'react'
 import { BookOpen, Check, Copy, Hammer, Plus, Settings as SettingsIcon } from 'lucide-react'
-import { StudyAreaSelector } from '@/components/StudyAreaSelector'
 import { CollapsibleSection, InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { EmptyHint } from '@/components/ui/result-list'
 import { cn } from '@/lib/utils'
-import { getLevelOptionsForSource } from '@/lib/studyArea'
 import type { BoundarySource, RegionLevel } from '@/maps/airquality'
-import { SCORE_BUILDER_BOUNDARY_SOURCE_OPTIONS } from '../constants'
 import type {
-  ScoreAggregationMethod,
+  ScoreMethodSettings,
   ScoreMetricDefinition,
   ScoredBoundaryRegion,
   ScoreDataSource,
@@ -20,7 +17,9 @@ import type { ScoreBuilderExportFormat } from '../lib/exportRegions'
 import type { BaselineComparisonResult, BaselineSnapshot } from '../lib/baselineComparison'
 import type { PopulationWeightedEquitySummary } from '../lib/populationSummary'
 import { formatRegionCount, formatScore, getUnavailableWeightedMetrics } from '../lib/metrics'
-import { getScoreDrivers } from '../lib/scoreDrivers'
+import type { EquationModel } from '../lib/equationModel'
+import type { ScoreDriver } from '../lib/scoreDrivers'
+import { IndexStudyArea } from './IndexStudyArea'
 import { DataSourceToggleList } from './DataSourceToggleList'
 import { EquationTerms } from './EquationTerms'
 import { MetricPickerDialog } from './MetricLibrary'
@@ -37,11 +36,12 @@ interface ScoreBuilderSidebarProps {
   onBoundarySourceChange: (source: BoundarySource) => void
   selectedRegionLevel: RegionLevel
   onRegionLevelChange: (level: RegionLevel) => void
-  boundaryLevelOptions: Array<{ value: RegionLevel; label: string }>
   /** Built-ins plus the user's recipe metrics. */
   metrics: ScoreMetricDefinition[]
   weights: ScoreMetricWeightMap
-  aggregation: ScoreAggregationMethod
+  equationModel: EquationModel
+  methodSettings: ScoreMethodSettings
+  onMethodSettingsChange: (settings: ScoreMethodSettings) => void
   onWeightChange: (metric: ScoreMetricKey, value: number) => void
   onAddMetric: (metric: ScoreMetricKey, value: number) => void
   enabledDataSources: ScoreDataSource[]
@@ -57,6 +57,7 @@ interface ScoreBuilderSidebarProps {
   regions: ScoredBoundaryRegion[]
   filteredRegions: ScoredBoundaryRegion[]
   selectedRegion: ScoredBoundaryRegion | null
+  selectedRegionDrivers: ScoreDriver[]
   searchQuery: string
   onSearchQueryChange: (query: string) => void
   onRegionSelect: (regionId: string) => void
@@ -95,10 +96,11 @@ export function ScoreBuilderSidebar({
   onBoundarySourceChange,
   selectedRegionLevel,
   onRegionLevelChange,
-  boundaryLevelOptions,
   metrics,
   weights,
-  aggregation,
+  equationModel,
+  methodSettings,
+  onMethodSettingsChange,
   onWeightChange,
   onAddMetric,
   enabledDataSources,
@@ -114,6 +116,7 @@ export function ScoreBuilderSidebar({
   regions,
   filteredRegions,
   selectedRegion,
+  selectedRegionDrivers,
   searchQuery,
   onSearchQueryChange,
   onRegionSelect,
@@ -145,10 +148,6 @@ export function ScoreBuilderSidebar({
   const unavailableTerms = useMemo(
     () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource),
     [boundarySource, enabledDataSources, metrics, weights],
-  )
-  const selectedRegionDrivers = useMemo(
-    () => (selectedRegion ? getScoreDrivers(selectedRegion, weights, 2, metrics) : []),
-    [selectedRegion, weights, metrics],
   )
 
   const handleShare = () => {
@@ -243,9 +242,9 @@ export function ScoreBuilderSidebar({
         ) : (
           <EquationTerms
             compact
-            metrics={activeTerms}
-            weights={weights}
-            aggregation={aggregation}
+            model={equationModel}
+            methodSettings={methodSettings}
+            onMethodSettingsChange={onMethodSettingsChange}
             unavailableTerms={unavailableTerms}
             onEnableDataSource={onEnableDataSource}
             onWeightChange={onWeightChange}
@@ -253,18 +252,15 @@ export function ScoreBuilderSidebar({
         )}
       </SidebarSection>
 
-      <StudyAreaSelector<BoundarySource, RegionLevel>
+      <IndexStudyArea
         source={displayedBoundarySource}
-        sourceOptions={SCORE_BUILDER_BOUNDARY_SOURCE_OPTIONS}
         level={selectedRegionLevel}
-        levelOptions={boundaryLevelOptions}
-        levelOptionsForSource={getLevelOptionsForSource}
         onSourceChange={(source) => {
           onBoundarySourceChange(source)
           if (canUseWalkabilitySourceSurface) onMapSurfaceChange('boundary')
           onClearRegionSelection()
         }}
-        onSelectedSourceClick={
+        onSourceClick={
           canUseWalkabilitySourceSurface
             ? () => {
                 onMapSurfaceChange('source')
@@ -277,8 +273,6 @@ export function ScoreBuilderSidebar({
           onClearRegionSelection()
         }}
         title="Study area"
-        levelSelectId="score-builder-level"
-        dataPrefix="score-builder"
       />
 
       <div data-score-builder-section="dataSources">

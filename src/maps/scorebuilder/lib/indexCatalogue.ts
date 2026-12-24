@@ -161,7 +161,12 @@ const RECIPE_ROWS: readonly RecipeRow[] = [
     'a fuller mix of services, parks and housing, with crime counted more heavily',
   ),
   row('livability', 'local', 'environmentalHealth', 'greener, better monitored and less crowded'),
-  row('livability', 'adapted', 'hbeLinkagesIndex', 'a weaker built environment: fewer services, parks and transit'),
+  row(
+    'livability',
+    'adapted',
+    'hbeLinkagesIndex',
+    'a stronger built environment: more services, parks and transit, with less crime and deprivation',
+  ),
   row('livability', 'adapted', 'hbeCompleteNeighbourhood', 'more services, parks, transit and housing choice'),
   row('livability', 'adapted', 'hbeNaturalEnvironmentAccess', 'better access to parks, canopy and cooling'),
 

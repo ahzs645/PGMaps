@@ -17,16 +17,12 @@ import type {
   ScoreMethodSettings,
   ScoreModuleResult,
 } from '../types'
+import { INDEX_MODULE_ORDER, indexModuleOf } from './equationModel'
 import { metricHasCoverage } from './metrics'
 import { clampScore, normalizeWithMethod, type MetricValueListMap, type RegionMetricRow } from './scoring'
 
-const MODULE_ORDER: ScoreIndexModule[] = [
-  'socialVulnerability',
-  'environmentalBurden',
-  'healthVulnerability',
-  'climateBurden',
-  'localContext',
-]
+/** Sums of percentiles that are equal on paper differ in their last bits, which would rank ties apart. */
+const rounded = (sum: number) => Math.round(sum * 1e9) / 1e9
 
 function percentileRank(value: number, values: number[]): number {
   if (!Number.isFinite(value)) return 0
@@ -160,7 +156,7 @@ export function scoreRegionRowsWithModulePercentiles({
         ),
       )
       const burdenValue = metricBurdenValue(metric, normalizedValue, allNormalizedValues)
-      const module = settings.metricModuleOverrides[metric.key] || metric.indexModule || 'localContext'
+      const module = indexModuleOf(metric, settings)
       const domain = metric.indexDomain || 'services'
 
       normalizedMetrics[metric.key] = normalizedValue
@@ -189,16 +185,14 @@ export function scoreRegionRowsWithModulePercentiles({
     domainRawByRegion.set(row.region.id, domainRaw)
   })
 
-  const activeModules = MODULE_ORDER.filter((module) =>
-    activeMetrics.some(
-      (metric) => (settings.metricModuleOverrides[metric.key] || metric.indexModule || 'localContext') === module,
-    ),
+  const activeModules = INDEX_MODULE_ORDER.filter((module) =>
+    activeMetrics.some((metric) => indexModuleOf(metric, settings) === module),
   )
   const moduleRankValues = new Map<ScoreIndexModule, number[]>()
   activeModules.forEach((module) => {
     moduleRankValues.set(
       module,
-      rows.map((row) => moduleRawByRegion.get(row.region.id)?.[module] ?? 0),
+      rows.map((row) => rounded(moduleRawByRegion.get(row.region.id)?.[module] ?? 0)),
     )
   })
 
@@ -213,7 +207,7 @@ export function scoreRegionRowsWithModulePercentiles({
       ({} as Record<ScoreIndexDomain, { module: ScoreIndexModule; sum: number; count: number }>)
 
     const moduleScores: ScoreModuleResult[] = activeModules.map((module) => {
-      const rawScore = moduleRaw[module] ?? 0
+      const rawScore = rounded(moduleRaw[module] ?? 0)
       return {
         key: module,
         label: SCORE_INDEX_MODULE_LABELS[module],
@@ -224,7 +218,7 @@ export function scoreRegionRowsWithModulePercentiles({
       }
     })
 
-    const combinedRaw = moduleScores.reduce((sum, module) => sum + module.rank, 0)
+    const combinedRaw = rounded(moduleScores.reduce((sum, module) => sum + module.rank, 0))
     return {
       row,
       normalizedMetrics,
@@ -237,14 +231,26 @@ export function scoreRegionRowsWithModulePercentiles({
 
   const finalRankValues = draftRows.map((entry) => entry.combinedRaw)
 
+  // An indicator's part of its module's rank, less what it adds in the average region: the sum of these is how
+  // far the region stands from the average before the final ranking.
+  const rankPart = (entry: (typeof draftRows)[number], metric: (typeof activeMetrics)[number]) => {
+    const moduleScore = entry.moduleScores.find((candidate) => candidate.key === indexModuleOf(metric, settings))
+    return moduleScore && moduleScore.rawScore > 0
+      ? (moduleScore.rank * entry.burdenMetrics[metric.key]) / moduleScore.rawScore / activeModules.length
+      : 0
+  }
+  const averageRankParts = new Map(
+    activeMetrics.map((metric) => [
+      metric.key,
+      draftRows.reduce((sum, entry) => sum + rankPart(entry, metric), 0) / draftRows.length,
+    ]),
+  )
+
   const scoredRows = draftRows.map((entry) => {
     const score = clampScore(percentileRank(entry.combinedRaw, finalRankValues) * 100)
     const contributions = createMetricValueMap(0)
     activeMetrics.forEach((metric) => {
-      const module = settings.metricModuleOverrides[metric.key] || metric.indexModule || 'localContext'
-      const moduleScore = entry.moduleScores.find((candidate) => candidate.key === module)
-      const moduleMetricCount = Math.max(1, moduleScore?.activeMetricCount ?? 1)
-      contributions[metric.key] = (moduleScore?.rank ?? 0) / Math.max(1, activeModules.length) / moduleMetricCount
+      contributions[metric.key] = rankPart(entry, metric) - averageRankParts.get(metric.key)!
     })
 
     const domainScores: ScoreDomainResult[] = Object.entries(entry.domainRaw).map(([domain, value]) => ({

@@ -413,6 +413,7 @@ export interface ScoredBoundaryRegion {
   region: ScoreBuilderRegion
   metrics: ScoreMetricValueMap
   normalizedMetrics: ScoreMetricValueMap
+  /** What each term added: see `ContributionUnit` in `lib/termContributions.ts`. Read it with `getScoreDrivers`. */
   contributions: ScoreMetricValueMap
   counts: RegionDataCounts
   score: number
@@ -445,10 +446,12 @@ export interface ScoredBoundaryRegion {
 }
 
 export interface ScoreComponentSummary {
-  key: ScoreMetricCategory
+  key: string
   label: string
   score: number
-  weightShare: number
+  /** Part of `shareOf`, 0 to 1; `null` where the method gives the part none. */
+  weightShare: number | null
+  shareOf: string
   activeMetricCount: number
 }
 

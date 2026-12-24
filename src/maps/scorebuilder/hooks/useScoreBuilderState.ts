@@ -2,7 +2,6 @@ import { useAtomMount, useAtomSet, useAtomValue } from '@effect/atom-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { BoundarySource, RegionLevel } from '@/maps/airquality/types'
-import { getLevelOptionsForSource } from '@/lib/studyArea'
 import { SCORE_METRICS, SCORE_PRESETS, encodeWeightsToParams } from '../constants'
 import { metricRecipeToDefinition } from '../lib/metricDefinitions'
 import type { MetricRecipe } from '../lib/metricRecipes'
@@ -219,17 +218,7 @@ export function useScoreBuilderState(lab: ScoreLabKind = 'index') {
     () => [...SCORE_METRICS, ...customMetricDefinitions],
     [customMetricDefinitions],
   )
-  const totalAbsoluteWeight = useMemo(
-    () => activeMetricDefinitions.reduce((sum, metric) => sum + Math.abs(state.weights[metric.key] ?? 0), 0),
-    [activeMetricDefinitions, state.weights],
-  )
-
   const enabledSourceSet = useMemo(() => new Set(state.enabledDataSources), [state.enabledDataSources])
-
-  const boundaryLevelOptions = useMemo<Array<{ value: RegionLevel; label: string }>>(() => {
-    const options = getLevelOptionsForSource(state.boundarySource)
-    return options.map((option) => ({ value: option.value, label: option.label }))
-  }, [state.boundarySource])
 
   const onNetworksLoaded = useCallback(
     (allNetworks: string[]) => {
@@ -503,10 +492,8 @@ export function useScoreBuilderState(lab: ScoreLabKind = 'index') {
     state,
     selectedRegionLevel,
     enabledSourceSet,
-    boundaryLevelOptions,
     customMetricDefinitions,
     activeMetricDefinitions,
-    totalAbsoluteWeight,
     canUseWalkabilitySourceSurface: deriveCanUseWalkabilitySourceSurface(state),
     showWalkabilitySourceSurface: showsWalkabilitySourceSurface(state),
     initializedFromUrlWeights,

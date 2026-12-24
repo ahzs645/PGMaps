@@ -13,6 +13,7 @@ import type {
   ScoreMetricWeightMap,
   ScoreMethodSettings,
 } from '../types'
+import { indexModuleOf } from '../lib/equationModel'
 import { isHealthyPlanDemographicMetric, isHealthyPlanEnvironmentMetric } from './scoreBuilderPanelUtils'
 import { BcEnviroScreenEquationEditor } from './BcEnviroScreenEquationEditor'
 import { ClimateHealthCategoryEditor } from './ClimateHealthCategoryEditor'
@@ -212,7 +213,7 @@ export function MethodControls({
               <label key={metric.key} className="grid gap-1">
                 <span className="text-xs font-medium text-cyan-950 dark:text-cyan-100">{metric.shortLabel}</span>
                 <AppSelect
-                  value={methodSettings.metricModuleOverrides[metric.key] || metric.indexModule || 'localContext'}
+                  value={indexModuleOf(metric, methodSettings)}
                   onValueChange={(value) =>
                     updateMethodSettings('metricModuleOverrides', {
                       ...methodSettings.metricModuleOverrides,

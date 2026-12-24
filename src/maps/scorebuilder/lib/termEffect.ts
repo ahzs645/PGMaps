@@ -6,8 +6,8 @@ import type { ScoreAggregationMethod, ScoreMetricComponent, ScoreMetricDefinitio
 /**
  * What a scoring method does with one equation term: whether the term reaches the
  * score at all, whether its `+`/`−` sign is read, and whether the size of its weight
- * is. The equation bar draws every term as the same chip, so it reads this to say
- * what the chip actually does under the chosen method. Rules mirror `scoring.ts`,
+ * is. `equationModel.ts` builds the whole equation from it, and every view of an equation
+ * reads that model. Rules mirror `scoring.ts`,
  * `modulePercentileScoring.ts` and `bcEnviroScreenScoring.ts`.
  */
 export interface TermEffect {
@@ -19,21 +19,23 @@ export interface TermEffect {
   usesWeight: boolean
   /** Which way the term moves the score: `1` higher raises it, `-1` lower raises it, `null` neither or not a slope. */
   raises: 1 | -1 | null
-  /** One plain sentence for the chip's tooltip. */
+  /** One plain sentence for the term's tooltip. */
   summary: string
   /** Why the sign cannot be flipped under this method, when it cannot. */
   signReason?: string
 }
 
-/** Components `calculateCumulativeBurden` groups; any other component is left out. */
-const CUMULATIVE_BURDEN_COMPONENTS: ReadonlySet<ScoreMetricComponent> = new Set([
-  'environmentalBurden',
-  'safetyPressure',
-  'housingPressure',
-  'sensitivity',
-  'adaptiveCapacity',
-  'serviceAccess',
-])
+export type CumulativeBurdenGroup = 'burden' | 'vulnerability' | 'adaptiveGap'
+
+/** The part of cumulative burden each component counts in; a component that is not here is left out. */
+export const CUMULATIVE_BURDEN_GROUPS: Readonly<Partial<Record<ScoreMetricComponent, CumulativeBurdenGroup>>> = {
+  environmentalBurden: 'burden',
+  safetyPressure: 'burden',
+  housingPressure: 'burden',
+  sensitivity: 'vulnerability',
+  adaptiveCapacity: 'adaptiveGap',
+  serviceAccess: 'adaptiveGap',
+}
 
 const ACCESS_THRESHOLD_KEYS: ReadonlySet<string> = new Set(SCORE_ACCESS_THRESHOLD_METRICS)
 const BC_ENVIRO_SCREEN_KEYS: ReadonlySet<string> = new Set(BC_ENVIRO_SCREEN_METRICS.map((metric) => metric.key))
@@ -44,7 +46,7 @@ function slope(raises: 1 | -1): string {
 
 export function equationTermEffect(
   aggregation: ScoreAggregationMethod,
-  metric: Pick<ScoreMetricDefinition, 'key' | 'direction' | 'component' | 'indexModule'>,
+  metric: Pick<ScoreMetricDefinition, 'key' | 'direction' | 'component' | 'indexModule' | 'valueBehavior'>,
   weight: number,
 ): TermEffect {
   const signed: 1 | -1 = weight < 0 ? -1 : 1
@@ -54,7 +56,7 @@ export function equationTermEffect(
       return { counted: true, usesSign: true, usesWeight: true, raises: signed, summary: slope(signed) }
     case 'cumulativeBurden': {
       const signReason = 'Cumulative burden reads each metric’s own direction, not the sign.'
-      if (!CUMULATIVE_BURDEN_COMPONENTS.has(metric.component)) {
+      if (!CUMULATIVE_BURDEN_GROUPS[metric.component]) {
         return {
           counted: false,
           usesSign: false,
@@ -107,12 +109,13 @@ export function equationTermEffect(
           signReason,
         }
       }
+      const raises: 1 | -1 = metric.valueBehavior === 'inverseContinuous' ? -1 : 1
       return {
         counted: true,
         usesSign: false,
         usesWeight: false,
-        raises: null,
-        summary: 'ranked within its module; weight and sign are not used',
+        raises,
+        summary: `${slope(raises)} (set by the metric); every metric counts the same, so weight and sign are not used`,
         signReason,
       }
     }

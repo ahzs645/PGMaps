@@ -11,7 +11,15 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { RecordDialog, RecordEmptyState } from '@/components/ui/record-dialog'
 import { StatGroup, type StatItem } from '@/components/ui/stat-group'
 import { formatMetricValue, formatScore } from '../lib/metrics'
-import { formatDriverDelta } from '../lib/scoreDrivers'
+import {
+  buildEquationModel,
+  findEquationTerm,
+  formatShare,
+  termShareText,
+  type EquationModel,
+} from '../lib/equationModel'
+import { driverSummary, driverUnitNote, getScoreDrivers, lowerFirst, type ScoreDriver } from '../lib/scoreDrivers'
+import { areaParts, contributionUnit, type AreaPart } from '../lib/termContributions'
 import type {
   ScoredBoundaryRegion,
   ScoreMetricDefinition,
@@ -22,6 +30,14 @@ import type {
 import { METRIC_CATEGORY_LABELS } from '../types'
 import { BcEnviroScreenRegionProfile } from './BcEnviroScreenRegionProfile'
 import { formatNormalizationMethod } from './scoreBuilderPanelUtils'
+import { WeightBar } from './WeightBar'
+
+type InsightRow = ScoreDriver & {
+  formattedValue: string
+  normalizedValue: number
+  shareText: string | null
+  hasData: boolean
+}
 
 interface ScoreBuilderRegionInsightDialogProps {
   open: boolean
@@ -81,35 +97,20 @@ function metricHasRegionData(
   return true
 }
 
-function formatLiftPhrase(row: { weight: number; label: string }): string {
-  return row.weight < 0 ? `lower ${row.label.toLowerCase()}` : `higher ${row.label.toLowerCase()}`
-}
-
-function formatDragPhrase(row: { weight: number; label: string }): string {
-  return row.weight < 0 ? `higher ${row.label.toLowerCase()}` : `lower ${row.label.toLowerCase()}`
-}
-
 function createRegionReportCsv({
   region,
   weights,
   methodSettings,
+  model,
   contributionRows,
   componentRows,
 }: {
   region: ScoredBoundaryRegion
   weights: ScoreMetricWeightMap
   methodSettings: ScoreMethodSettings
-  contributionRows: Array<{
-    key: ScoreMetricKey
-    fullLabel: string
-    category: string
-    formattedValue: string
-    normalizedValue: number
-    weight: number
-    scoreDelta: number
-    hasData: boolean
-  }>
-  componentRows: Array<{ label: string; score: number; points: number }>
+  model: EquationModel
+  contributionRows: InsightRow[]
+  componentRows: AreaPart[]
 }): string {
   const lines = [
     ['Report', 'PGMaps score-builder region report'],
@@ -166,19 +167,44 @@ function createRegionReportCsv({
     ['Domain', 'Module', 'Domain score', 'Active indicators'],
     ...(region.domainScores || []).map((row) => [row.label, row.module, formatScore(row.score), row.activeMetricCount]),
     [],
-    ['Component', 'Sub-score', 'Points'],
-    ...componentRows.map((row) => [row.label, formatScore(row.score), row.points.toFixed(2)]),
+    ['Component', 'Sub-score', 'Share', 'Share of'],
+    ...componentRows.map((row) => [
+      row.label,
+      formatScore(row.score),
+      row.share === null ? '' : formatShare(row.share),
+      row.share === null ? '' : row.shareOf,
+    ]),
     [],
-    ['Metric', 'Category', 'Weight', 'Value', 'Normalized percentile', 'Score points', 'Has active data'],
+    [
+      'Metric',
+      'Category',
+      'Weight',
+      'Share',
+      'Value',
+      'Normalized value',
+      'Raises the score when',
+      contributionUnit(model) === 'points' ? 'Score points' : 'Part of the gap from the average area (%)',
+      'Has active data',
+    ],
     ...contributionRows.map((row) => [
       row.fullLabel,
-      METRIC_CATEGORY_LABELS[row.category as keyof typeof METRIC_CATEGORY_LABELS] || row.category,
+      METRIC_CATEGORY_LABELS[row.term.metric.category] || row.term.metric.category,
       weights[row.key],
+      row.shareText ?? '',
       row.formattedValue,
       `${(row.normalizedValue * 100).toFixed(1)}%`,
-      row.scoreDelta.toFixed(2),
+      row.term.effect.raises === -1 ? 'lower' : 'higher',
+      row.amount.toFixed(2),
       row.hasData ? 'yes' : 'no',
     ]),
+    ...model.unused.map((term) => [
+      term.metric.label,
+      METRIC_CATEGORY_LABELS[term.metric.category] || term.metric.category,
+      weights[term.metric.key],
+      'not counted by this method',
+    ]),
+    [],
+    ['Note', driverUnitNote(model)],
   ]
   return csvRows(lines)
 }
@@ -192,63 +218,41 @@ export function ScoreBuilderRegionInsightDialog({
   isMobile,
   metrics,
 }: ScoreBuilderRegionInsightDialogProps) {
-  const contributionRows = useMemo(() => {
+  const model = useMemo(
+    () => buildEquationModel({ metrics, weights, settings: methodSettings }),
+    [methodSettings, metrics, weights],
+  )
+  // Every counted metric, the strongest first; one that moved nothing is still listed, last.
+  const contributionRows = useMemo<InsightRow[]>(() => {
     if (!region) return []
-    const totalWeight = metrics.reduce((sum, metric) => sum + Math.abs(weights[metric.key] ?? 0), 0)
-    return metrics
-      .filter((metric) => Math.abs(weights[metric.key] ?? 0) > 0)
-      .map((metric) => ({
-        key: metric.key,
-        label: metric.shortLabel,
-        fullLabel: metric.label,
-        category: metric.category,
-        formattedValue: formatMetricValue(metric, region.metrics[metric.key], true),
-        normalizedValue: region.normalizedMetrics[metric.key],
-        weight: weights[metric.key],
-        intentLabel: weights[metric.key] < 0 ? `Low ${metric.shortLabel.toLowerCase()}` : metric.shortLabel,
-        scoreDelta: region.contributions[metric.key] * 100,
-        maxPoints: totalWeight > 0 ? (Math.abs(weights[metric.key]) / totalWeight) * 100 : 0,
-        hasData: metricHasRegionData(metric.key, region, metrics),
-      }))
-      .sort((a, b) => Math.abs(b.scoreDelta) - Math.abs(a.scoreDelta))
-  }, [metrics, region, weights])
+    return getScoreDrivers(region, model, undefined, 0).map((driver) => ({
+      ...driver,
+      formattedValue: formatMetricValue(driver.term.metric, region.metrics[driver.key], true),
+      normalizedValue: region.normalizedMetrics[driver.key] ?? 0,
+      shareText: termShareText(findEquationTerm(model, driver.key)?.group ?? null, driver.term),
+      hasData: metricHasRegionData(driver.key, region, metrics),
+    }))
+  }, [metrics, model, region])
 
   const topPositiveDrivers = useMemo(
-    () => [...contributionRows].sort((a, b) => b.scoreDelta - a.scoreDelta).slice(0, 4),
+    () => contributionRows.filter((row) => row.amount > 0).slice(0, 4),
     [contributionRows],
   )
 
-  const topPressureDrivers = useMemo(
-    () =>
-      [...contributionRows]
-        .map((row) => ({ ...row, pressureDelta: Math.max(0, row.maxPoints - row.scoreDelta) }))
-        .sort((a, b) => b.pressureDelta - a.pressureDelta)
-        .slice(0, 4),
-    [contributionRows],
-  )
+  // What holds the area back: metrics that pull it below the average, or the heaviest ones it reads low on.
+  const topPressureDrivers = useMemo(() => {
+    const pulling = contributionRows.filter((row) => row.amount < 0)
+    return (
+      pulling.length
+        ? pulling
+        : contributionRows
+            .filter((row) => (row.term.share ?? 0) > 0 && row.reading < 99.5)
+            .sort((a, b) => b.term.share! * (100 - b.reading) - a.term.share! * (100 - a.reading))
+    ).slice(0, 4)
+  }, [contributionRows])
 
   const weakDataRows = useMemo(() => contributionRows.filter((row) => !row.hasData), [contributionRows])
-
-  const componentRows = useMemo(() => {
-    if (!region) return []
-    const totalWeight = metrics.reduce((sum, metric) => sum + Math.abs(weights[metric.key] ?? 0), 0)
-    if (totalWeight <= 0) return []
-    const groups = new Map<string, { contribution: number; weight: number }>()
-    metrics
-      .filter((metric) => (weights[metric.key] ?? 0) !== 0)
-      .forEach((metric) => {
-        const current = groups.get(metric.category) || { contribution: 0, weight: 0 }
-        current.contribution += region.contributions[metric.key] ?? 0
-        current.weight += Math.abs(weights[metric.key] ?? 0) / totalWeight
-        groups.set(metric.category, current)
-      })
-    return Array.from(groups.entries()).map(([category, group]) => ({
-      category,
-      label: METRIC_CATEGORY_LABELS[category as keyof typeof METRIC_CATEGORY_LABELS] || category,
-      score: group.weight > 0 ? (group.contribution / group.weight) * 100 : 0,
-      points: group.contribution * 100,
-    }))
-  }, [metrics, region, weights])
+  const componentRows = useMemo(() => (region ? areaParts(model, region) : []), [model, region])
 
   const coverage = region ? getCoverageLabel(region.dataCoverageScore) : null
 
@@ -257,16 +261,12 @@ export function ScoreBuilderRegionInsightDialog({
     return contributionRows.slice(0, MOBILE_MAX_CONTRIBUTIONS)
   }, [contributionRows, isMobile])
 
-  const topDriverSummary = useMemo(() => {
-    const topDrivers = contributionRows.slice(0, 3)
-    if (!topDrivers.length) return null
-    return topDrivers.map((row) => `${row.intentLabel} ${formatDriverDelta(row.scoreDelta)}`).join(', ')
-  }, [contributionRows])
+  const topDriverSummary = driverSummary(topPositiveDrivers.slice(0, 3))
 
   const narrative = useMemo(() => {
-    if (!region || contributionRows.length === 0) return null
-    const strongest = contributionRows[0]
-    const weakest = [...contributionRows].sort((a, b) => a.scoreDelta - b.scoreDelta)[0]
+    if (!region) return null
+    const [strongest] = topPositiveDrivers
+    const [weakest] = topPressureDrivers
     const rankPhrase =
       region.rank <= 3
         ? 'near the top'
@@ -275,32 +275,29 @@ export function ScoreBuilderRegionInsightDialog({
           : region.score >= 45
             ? 'in the middle of the pack'
             : 'below the pack'
-    return `${region.region.name} ranks ${rankPhrase} at #${region.rank} with a ${formatScore(region.score)} score. The result is lifted most by ${formatLiftPhrase(strongest)}; the biggest drag is ${formatDragPhrase(weakest)}.`
-  }, [contributionRows, region])
+    const reasons = [
+      strongest && `The biggest lift comes from ${lowerFirst(strongest.intentLabel)}`,
+      weakest && `${strongest ? 'the' : 'The'} main thing holding it back is ${lowerFirst(weakest.fullLabel)}`,
+    ].filter(Boolean)
+    return `${region.region.name} ranks ${rankPhrase} at #${region.rank} with a ${formatScore(region.score)} score.${
+      reasons.length ? ` ${reasons.join('; ')}.` : ''
+    }`
+  }, [region, topPositiveDrivers, topPressureDrivers])
 
-  const explanationBullets = useMemo(() => {
-    if (!region) return []
-    return contributionRows.slice(0, 4).map((row) => {
-      const percentile = Math.round(row.normalizedValue * 100)
-      const directionText = row.weight < 0 ? 'lower value helps this score' : 'higher value drives this score'
-      return `${row.fullLabel}: ${row.formattedValue} (${percentile}th percentile; ${directionText}).`
-    })
-  }, [contributionRows, region])
-
-  // Group visible rows by category
+  // Group visible rows by the method's own groups
   const groupedRows = useMemo(() => {
     const groups: Record<string, typeof visibleContributionRows> = {}
     visibleContributionRows.forEach((row) => {
-      const cat = row.category
+      const cat = findEquationTerm(model, row.key)?.group?.label ?? 'Metrics'
       if (!groups[cat]) groups[cat] = []
       groups[cat].push(row)
     })
     return groups
-  }, [visibleContributionRows])
+  }, [model, visibleContributionRows])
 
   const handleDownloadReport = () => {
     if (!region) return
-    const csv = createRegionReportCsv({ region, weights, methodSettings, contributionRows, componentRows })
+    const csv = createRegionReportCsv({ region, weights, methodSettings, model, contributionRows, componentRows })
     const slug =
       region.region.name
         .toLowerCase()
@@ -341,7 +338,7 @@ export function ScoreBuilderRegionInsightDialog({
       title={region ? 'Region Score Drivers' : 'Region Insight'}
       subtitle={
         region
-          ? `${region.region.name} (Code ${region.region.code})${topDriverSummary ? ` | Top drivers: ${topDriverSummary} pts` : ''}`
+          ? `${region.region.name} (Code ${region.region.code})${topDriverSummary ? ` | Top drivers: ${topDriverSummary}` : ''}`
           : 'Select a region to review detailed score contributions.'
       }
       size="md"
@@ -370,13 +367,16 @@ export function ScoreBuilderRegionInsightDialog({
           {narrative && (
             <div className="rounded-lg border border-cyan-200/70 bg-cyan-50 p-3 text-sm leading-relaxed text-cyan-950 dark:border-cyan-900/70 dark:bg-cyan-950/25 dark:text-cyan-100">
               {narrative}
-              {explanationBullets.length > 0 && (
-                <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs">
-                  {explanationBullets.map((bullet) => (
-                    <li key={bullet}>{bullet}</li>
-                  ))}
-                </ol>
-              )}
+            </div>
+          )}
+
+          {contributionRows.length > 0 && (
+            <div className="rounded-lg border border-border bg-background p-3">
+              <div className="mb-1 text-sm font-semibold text-foreground">Where the score comes from</div>
+              <p className="mb-2 text-xs text-muted-foreground">
+                Wider blocks count for more. Fuller ones are readings that raise the score more.
+              </p>
+              <WeightBar model={model} region={region} />
             </div>
           )}
 
@@ -388,35 +388,34 @@ export function ScoreBuilderRegionInsightDialog({
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Top positive drivers
+                  Raising it
                 </div>
                 <div className="space-y-1">
                   {topPositiveDrivers.map((row) => (
                     <div key={row.key} className="flex justify-between gap-2 rounded bg-muted/25 px-2 py-1">
                       <span className="truncate text-foreground">{row.intentLabel}</span>
-                      <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                        +{row.scoreDelta.toFixed(1)}
-                      </span>
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-300">{row.text}</span>
                     </div>
                   ))}
                 </div>
               </div>
               <div>
                 <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Points left on the table
+                  Holding it back
                 </div>
                 <div className="space-y-1">
                   {topPressureDrivers.map((row) => (
                     <div key={row.key} className="flex justify-between gap-2 rounded bg-muted/25 px-2 py-1">
                       <span className="truncate text-foreground">{row.fullLabel}</span>
                       <span className="font-semibold text-amber-700 dark:text-amber-300">
-                        -{row.pressureDelta.toFixed(1)}
+                        {row.amount < 0 ? row.text : `reads ${Math.round(row.reading)} of 100`}
                       </span>
                     </div>
                   ))}
                 </div>
               </div>
             </div>
+            <p className="mt-2 text-muted-foreground">{driverUnitNote(model)}</p>
             {weakDataRows.length > 0 && (
               <InlineAlert tone="warning" className="mt-3">
                 Missing or weak active data: {weakDataRows.map((row) => row.fullLabel).join(', ')}.
@@ -444,11 +443,12 @@ export function ScoreBuilderRegionInsightDialog({
                 }
               >
                 {componentRows.map((component) => (
-                  <div key={component.category}>
+                  <div key={component.key}>
                     <div className="mb-1 flex items-center justify-between text-xs">
                       <span className="font-semibold text-foreground">{component.label}</span>
                       <span className="text-muted-foreground">
-                        {formatScore(component.score)} · {component.points.toFixed(1)} pts
+                        {formatScore(component.score)}
+                        {component.share !== null && ` · ${formatShare(component.share)} of ${component.shareOf}`}
                       </span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-muted">
@@ -585,7 +585,7 @@ export function ScoreBuilderRegionInsightDialog({
             {topDriverSummary && (
               <div className="mb-2 rounded border border-border bg-muted/20 px-2 py-1.5 text-xs text-muted-foreground">
                 Strongest drivers for this score:{' '}
-                <span className="font-medium text-foreground">{topDriverSummary} pts</span>
+                <span className="font-medium text-foreground">{topDriverSummary}</span>
               </div>
             )}
 
@@ -599,7 +599,7 @@ export function ScoreBuilderRegionInsightDialog({
               {Object.entries(groupedRows).map(([category, rows]) => (
                 <CalculationTable
                   key={category}
-                  caption={METRIC_CATEGORY_LABELS[category as keyof typeof METRIC_CATEGORY_LABELS] || category}
+                  caption={category}
                   rows={rows}
                   rowKey={(r) => r.key}
                   columns={[
@@ -612,15 +612,14 @@ export function ScoreBuilderRegionInsightDialog({
                         </>
                       ),
                     },
-                    { label: 'Weight', render: (r) => r.weight },
+                    { label: 'Share', render: (r) => (r.term.share === null ? '–' : formatShare(r.term.share)) },
                     { label: 'Normalized', render: (r) => (r.normalizedValue * 100).toFixed(1) + '%' },
                     { label: 'Metric value', render: (r) => r.formattedValue },
                     {
                       label: 'Contribution',
                       render: (r) => (
-                        <span className={cn('font-semibold', r.scoreDelta >= 0 ? 'text-success' : 'text-danger')}>
-                          {r.scoreDelta >= 0 ? '+' : ''}
-                          {r.scoreDelta.toFixed(2)} pts
+                        <span className={cn('font-semibold', r.amount >= 0 ? 'text-success' : 'text-danger')}>
+                          {r.text}
                         </span>
                       ),
                     },

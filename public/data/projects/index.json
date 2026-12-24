@@ -3495,7 +3495,7 @@
     },
     {
       "file": "scorebuilder/preset-hbe-linkages-index.json",
-      "revision": "8311ad01b64d",
+      "revision": "c13af19559f5",
       "catalog": {
         "slug": "score-preset-hbe-linkages-index",
         "title": "HBE Linkages Index",
@@ -3533,7 +3533,7 @@
           },
           {
             "label": "Index recipe",
-            "detail": "14 active metrics; modulePercentileRankedSum aggregation"
+            "detail": "14 active metrics; additive aggregation"
           },
           {
             "label": "Data sources",
@@ -3561,7 +3561,7 @@
             "cimdComposite": -8
           },
           "normalization": "percentile",
-          "aggregation": "modulePercentileRankedSum",
+          "aggregation": "additive",
           "mapSurface": "boundary"
         },
         "layerCount": 3,

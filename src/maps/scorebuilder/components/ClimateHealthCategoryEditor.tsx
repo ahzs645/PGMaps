@@ -7,7 +7,9 @@ import {
   type ClimateHealthCategory,
   type ClimateHealthRegion,
 } from '../constants/climateHealthMetrics'
+import { buildEquationModel, equationGroups, formatShare, setGroupWeight } from '../lib/equationModel'
 import type { ScoreMetricDefinition, ScoreMetricWeightMap, ScoreMethodSettings } from '../types'
+import { GroupWeightControl } from './WeightRow'
 
 const CATEGORY_TONES: Record<ClimateHealthCategory, string> = {
   exposure: 'border-orange-200 bg-orange-50/60 dark:border-orange-900/60 dark:bg-orange-950/20',
@@ -37,27 +39,10 @@ export function ClimateHealthCategoryEditor({
   methodSettings: ScoreMethodSettings
   onMethodSettingsChange: (settings: ScoreMethodSettings) => void
 }) {
-  const { region, categoryWeights } = methodSettings.climateHealth
+  const { region } = methodSettings.climateHealth
   const setClimateHealth = (next: Partial<ScoreMethodSettings['climateHealth']>) =>
     onMethodSettingsChange({ ...methodSettings, climateHealth: { ...methodSettings.climateHealth, ...next } })
-  const setCategoryWeight = (category: ClimateHealthCategory, value: number) =>
-    setClimateHealth({
-      categoryWeights: {
-        ...categoryWeights,
-        [category]: Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0,
-      },
-    })
-
-  const activeByCategory = new Map(
-    CLIMATE_HEALTH_CATEGORIES.map((category) => [
-      category,
-      metrics.filter((metric) => metric.climateHealthCategory === category && (weights[metric.key] ?? 0) !== 0),
-    ]),
-  )
-  const counted = CLIMATE_HEALTH_CATEGORIES.filter(
-    (category) => categoryWeights[category] > 0 && (activeByCategory.get(category)?.length ?? 0) > 0,
-  )
-  const countedTotal = counted.reduce((sum, category) => sum + categoryWeights[category], 0)
+  const groups = equationGroups(buildEquationModel({ metrics, weights, settings: methodSettings }))
 
   return (
     <div className="grid gap-3 rounded-md border border-teal-200 bg-teal-50/40 p-2 dark:border-teal-900/70 dark:bg-teal-950/20">
@@ -85,8 +70,7 @@ export function ClimateHealthCategoryEditor({
 
       <div className="grid gap-2">
         {CLIMATE_HEALTH_CATEGORIES.map((category) => {
-          const active = activeByCategory.get(category) ?? []
-          const share = counted.includes(category) && countedTotal > 0 ? categoryWeights[category] / countedTotal : 0
+          const group = groups.find((entry) => entry.key === category)
           return (
             <section key={category} className={cn('rounded-md border p-2', CATEGORY_TONES[category])}>
               <div className="flex items-start justify-between gap-2">
@@ -94,26 +78,20 @@ export function ClimateHealthCategoryEditor({
                   <div className="font-semibold text-foreground">{CLIMATE_HEALTH_CATEGORY_LABELS[category]}</div>
                   <div className="text-xs text-muted-foreground">{CATEGORY_HINTS[category]}</div>
                 </div>
-                <label className="flex w-28 shrink-0 items-center gap-1">
-                  <span className="sr-only">{CLIMATE_HEALTH_CATEGORY_LABELS[category]} weight</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={1}
-                    value={categoryWeights[category]}
-                    onChange={(event) => setCategoryWeight(category, Number(event.target.value))}
-                    className="h-8 w-full rounded border border-input bg-background px-2 text-xs"
-                    title={`${CLIMATE_HEALTH_CATEGORY_LABELS[category]} category weight`}
-                  />
-                  <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">
-                    {Math.round(share * 100)}%
-                  </span>
-                </label>
+                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                  {group?.share == null ? 'not counted' : formatShare(group.share)}
+                </span>
               </div>
+              {group && (
+                <GroupWeightControl
+                  group={group}
+                  onChange={(value) => onMethodSettingsChange(setGroupWeight(methodSettings, group.weight!, value))}
+                  className="mt-1"
+                />
+              )}
               <div className="mt-2 flex flex-wrap gap-1">
-                {active.length ? (
-                  active.map((metric) => (
+                {group ? (
+                  group.terms.map(({ metric }) => (
                     <span
                       key={metric.key}
                       className="rounded border border-border/70 bg-background/75 px-1.5 py-0.5 text-xs text-muted-foreground"

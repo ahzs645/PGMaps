@@ -11,12 +11,12 @@ import type { ScoreDataSource } from '../../src/maps/scorebuilder/types'
 
 const boundaryMatrix = {
   census: [
-    { level: 'cd', label: 'Census Division', count: 1 },
-    { level: 'csd', label: 'Census Subdivision', count: 751 },
-    { level: 'northSouthCsd', label: 'North / South CSDs', count: 751 },
-    { level: 'ct', label: 'Census Tract', count: 23 },
-    { level: 'da', label: 'Dissemination Area', count: 135 },
-    { level: 'bcDaSimplified', label: 'Dissemination Area (all BC)', count: 7848 },
+    { level: 'cd', label: 'Division', count: 1 },
+    { level: 'csd', label: 'Subdivision', versionShown: 'Subdivisions', count: 751 },
+    { level: 'northSouthCsd', label: 'North / South', stepOf: 'Subdivision', count: 751 },
+    { level: 'ct', label: 'Tract', count: 23 },
+    { level: 'da', label: 'Prince George', stepOf: 'Dissemination Area', count: 135 },
+    { level: 'bcDaSimplified', label: 'All BC', stepOf: 'Dissemination Area', count: 7848 },
     { level: 'db', label: 'Dissemination Block', count: 1011 },
   ],
   bcHealth: [
@@ -26,8 +26,8 @@ const boundaryMatrix = {
     { level: 'chsa', label: 'CHSA', count: 231 },
   ],
   cityPG: [
-    { level: 'elementarySchoolCatchment', label: 'Elementary School Catchment', count: 20 },
-    { level: 'secondarySchoolCatchment', label: 'Secondary School Catchment', count: 5 },
+    { level: 'elementarySchoolCatchment', label: 'Elementary', count: 20 },
+    { level: 'secondarySchoolCatchment', label: 'Secondary', count: 5 },
   ],
   nrAdmin: [
     { level: 'nrArea', label: 'NR Area', count: 3 },
@@ -78,19 +78,20 @@ function requiredSourcesForWeights(weights: Record<string, number>): ScoreDataSo
   return [...sources]
 }
 
-function levelSelectTrigger(page: Page) {
-  return page.locator('[data-score-builder-level-select="true"]').getByRole('combobox')
+/** The study area's levels: a ladder, or a toggle where they are separate maps. */
+function levelPicker(page: Page) {
+  return page.locator('[data-score-builder-level-select="true"]')
 }
 
-async function expectLevelOptions(page: Page, labels: string[]) {
-  await levelSelectTrigger(page).click()
-  await expect(page.getByRole('option')).toHaveText(labels)
-  await page.keyboard.press('Escape')
+/** The level in use. A level with a second version (all BC) has that pressed too, after its step. */
+function selectedLevel(page: Page) {
+  return levelPicker(page).locator('[aria-pressed="true"]').last()
 }
 
-async function selectLevel(page: Page, label: string) {
-  await levelSelectTrigger(page).click()
-  await page.getByRole('option', { name: label, exact: true }).click()
+async function selectLevel(page: Page, label: string, stepOf?: string) {
+  // A second version is offered once its step is the one in use.
+  if (stepOf) await levelPicker(page).getByRole('button', { name: stepOf, exact: true }).first().click()
+  await levelPicker(page).getByRole('button', { name: label, exact: true }).last().click()
 }
 
 async function chooseBoundarySource(page: Page, source: string) {
@@ -126,7 +127,8 @@ async function openPanels(page: Page) {
   for (const name of ['Show sidebar', 'Show right sidebar']) {
     const button = page.getByRole('button', { name }).first()
     if (await button.isVisible().catch(() => false)) {
-      await button.click().catch(() => {})
+      // The page may open the panel itself first, and an unbounded click would wait for the gone button.
+      await button.click({ timeout: 2_000 }).catch(() => {})
     }
   }
 }
@@ -195,8 +197,8 @@ test.describe('Score Builder desktop interface', () => {
     // The recipe title lives in the shared Index Lab header; the preview card holds the equation.
     await expect(page.locator('[data-index-lab-header="true"]')).toContainText('Greenest Neighbourhoods')
     const preview = page.locator('[data-score-builder-results-preview="true"]')
-    await expect(preview).toContainText('Score=')
-    await expect(preview).not.toContainText('|weights|')
+    await expect(preview).toContainText('Score: ')
+    await expect(preview.locator('[data-score-builder-weight-bar="sum"]')).toBeVisible()
     await preview.getByRole('button', { name: 'Equation details' }).click()
     await expect(preview.getByTitle('Copy equation to clipboard')).toBeVisible()
     await expect(preview.locator('code')).toContainText('for each region')
@@ -220,15 +222,15 @@ test.describe('Score Builder desktop interface', () => {
     await expect(dataSourceButton(page, 'Air Quality')).toContainText('ON')
     await expect(dataSourceButton(page, 'Parks & Trails')).toContainText('OFF')
     await expect(dataSourceButton(page, 'Demographics')).toContainText('ON')
-    await expect(levelSelectTrigger(page)).toContainText('Census Tract')
+    await expect(selectedLevel(page)).toHaveText('Tract')
 
-    // Equation-term chips live in the always-visible top equation bar.
+    // The blocks of the weight bar are always in view over the map.
     await expect(page.locator('[data-score-builder-equation-term="overallDensity"]')).toBeVisible()
     await expect(page.locator('[data-score-builder-equation-term="populationDensity"]')).toBeVisible()
   })
 
   test('boundary levels stay focused and keep region scores available', async ({ page }) => {
-    const levelTrigger = levelSelectTrigger(page)
+    const levelTrigger = selectedLevel(page)
     const loadingMessage = page.getByText('Building region scores...')
     const errorMessage = page.getByText('Unable to build scores')
 
@@ -237,24 +239,23 @@ test.describe('Score Builder desktop interface', () => {
 
     await chooseBoundarySource(page, 'census')
     await expectStudyAreaRegions(page, 23)
-    await expectLevelOptions(page, [
-      'Census Division',
-      'Census Subdivision',
-      'North / South CSDs',
-      'Census Tract',
-      'Dissemination Area',
-      'Dissemination Area (all BC)',
-      'Dissemination Block',
-    ])
+    // The two versions of a level share its step: they are not levels of their own.
+    await expect(
+      levelPicker(page).getByRole('group', { name: 'Census boundaries level' }).getByRole('button'),
+    ).toHaveText(['Division', 'Subdivision', 'Tract', 'Dissemination Area', 'Dissemination Block'])
 
     await selectLevel(page, 'Dissemination Area')
-    await expect(levelTrigger).toContainText('Dissemination Area')
+    await expect(levelTrigger).toHaveText('Prince George')
+    // The two versions fit the panel: a longer pair once made it scroll sideways.
+    expect(
+      await levelPicker(page).evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(0)
     await expect(loadingMessage).toBeHidden({ timeout: 30_000 })
     await expect(errorMessage).toHaveCount(0)
     await expectStudyAreaRegions(page, 135)
 
     await chooseBoundarySource(page, 'bcHealth')
-    await expectLevelOptions(page, ['Health Authority', 'HSDA', 'LHA', 'CHSA'])
+    await expect(levelPicker(page).getByRole('button')).toHaveText(['Health Authority', 'HSDA', 'LHA', 'CHSA'])
     await expect(levelTrigger).toContainText('CHSA')
     await expect(loadingMessage).toBeHidden({ timeout: 30_000 })
     await expect(errorMessage).toHaveCount(0)
@@ -263,20 +264,15 @@ test.describe('Score Builder desktop interface', () => {
 
   test('all boundary levels update options, URL state, and region counts', async ({ page }) => {
     test.slow() // Iterates every boundary level with a data load + region-count wait apiece.
-    const levelTrigger = levelSelectTrigger(page)
+    const levelTrigger = selectedLevel(page)
     const loadingMessage = page.getByText('Building region scores...')
     const errorMessage = page.getByText('Unable to build scores')
 
     for (const [source, levels] of Object.entries(boundaryMatrix)) {
       await chooseBoundarySource(page, source)
-      await expectLevelOptions(
-        page,
-        levels.map((entry) => entry.label),
-      )
-
       for (const entry of levels) {
-        await selectLevel(page, entry.label)
-        await expect(levelTrigger).toContainText(entry.label)
+        await selectLevel(page, entry.label, 'stepOf' in entry ? entry.stepOf : undefined)
+        await expect(levelTrigger).toHaveText('versionShown' in entry ? entry.versionShown : entry.label)
         await expect(loadingMessage).toBeHidden({ timeout: 30_000 })
         await expect(errorMessage).toHaveCount(0)
         await expectStudyAreaRegions(page, entry.count)
@@ -297,7 +293,7 @@ test.describe('Score Builder desktop interface', () => {
 
     const errorMessage = page.getByText('Unable to build scores')
 
-    await expect(levelSelectTrigger(page)).toContainText('CHSA')
+    await expect(selectedLevel(page)).toContainText('CHSA')
     await expect(errorMessage).toHaveCount(0)
     await expectStudyAreaRegions(page, 231)
     await expect(page).toHaveURL(/src=bcHealth.*level=chsa/)
@@ -352,11 +348,45 @@ test.describe('Score Builder desktop interface', () => {
     const preview = page.locator('[data-score-builder-results-preview="true"]').first()
     await expect(header).toContainText('Greenest Neighbourhoods')
 
-    // The first chip button flips the metric's direction — a real edit that no longer matches the example.
-    await preview.locator('[data-score-builder-equation-term="parkDensity"] button').first().click()
+    // Flipping a metric's direction is a real edit that no longer matches the example.
+    await preview.locator('[data-score-builder-equation-term="parkDensity"]').click()
+    await preview.locator('[data-score-builder-flip="parkDensity"]').getByRole('button', { name: 'Lower' }).click()
+    // The bar splits by direction, and the flipped metric is the smaller part.
+    await expect(preview.locator('[data-score-builder-group="lower"]')).toContainText('Less of these')
 
     await expect(header).toContainText('Custom index')
     await expect(header).not.toContainText('Greenest Neighbourhoods')
+  })
+
+  test('picking an area fills the weight bar, and a group opens to full width with its own weight', async ({
+    page,
+  }) => {
+    const dialog = await openRecipesTab(page, 'Indices')
+    await dialog
+      .locator('[data-index-entry="climateHeatPg"]')
+      .getByRole('button', { name: 'Extreme heat vulnerability' })
+      .first()
+      .click()
+    const preview = page.locator('[data-score-builder-results-preview="true"]')
+    const groups = preview.locator('[data-score-builder-group]')
+    await expect(groups).toHaveCount(3)
+    // Three groups that differ in size, so the widths are the shares and not a third each.
+    const widths = await groups.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width))
+    expect(Math.max(...widths) / Math.min(...widths)).toBeGreaterThan(3)
+    // The bar leaves the map most of the height it had taken.
+    expect((await preview.boundingBox())!.height).toBeLessThan(240)
+
+    const open = preview.getByRole('button', { name: /Sensitivity/ }).first()
+    await open.click()
+    await expect(preview.locator('[data-score-builder-group-weight]')).toBeVisible()
+    await expect(preview).toContainText('Shares are now of this group.')
+    await preview.getByRole('button', { name: 'All groups' }).click()
+    await expect(preview.locator('[data-score-builder-group-weight]')).toHaveCount(0)
+
+    await expect(preview).not.toContainText('Fuller blocks')
+    await page.locator('[data-score-builder-right-panel="true"]').getByText(/^#1 /).click()
+    await expect(preview).toContainText('Fuller blocks raise it')
+    await expect(preview.locator('[data-score-builder-term-editor]')).toContainText(/this area reads \d+ of 100/)
   })
 
   test('priority mode can rank active metrics and apply weights', async ({ page }) => {
@@ -428,7 +458,7 @@ test.describe('Score Builder desktop interface', () => {
     await applyPresetFromDialog(page, 'School Access + Safety Proxy')
 
     await expect(page.locator('[data-score-builder-boundary-source="cityPG"]')).toContainText('School catchments')
-    await expect(levelSelectTrigger(page)).toContainText('Elementary School Catchment')
+    await expect(selectedLevel(page)).toHaveText('Elementary')
     await expect(dataSourceButton(page, 'Air Quality')).toContainText('ON')
     await expect(dataSourceButton(page, 'Crime')).toContainText('ON')
     await expect(dataSourceButton(page, 'BC Assessment')).toContainText('OFF')
@@ -437,7 +467,7 @@ test.describe('Score Builder desktop interface', () => {
 
   test('an index keeps the study area it covers and moves from one it does not', async ({ page }) => {
     await chooseBoundarySource(page, 'bcHealth')
-    await expect(levelSelectTrigger(page)).toContainText('CHSA')
+    await expect(selectedLevel(page)).toContainText('CHSA')
     await expect(page).toHaveURL(/src=bcHealth/)
 
     const dialog = await openRecipesTab(page, 'Indices')

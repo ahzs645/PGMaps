@@ -73,7 +73,7 @@ export function ModelEditor({
   const { settings, weights, factors } = model
   const terms = modelTerms(model, edits)
   const selected = selection < terms.length ? selection : 0
-  const { key, weight: value, effect, share } = terms[selected]
+  const { key, weight: value, effect, shareText } = terms[selected]
   const canExclude = terms.some((t) => t.key !== key && t.weight !== 0 && t.effect.counted)
   const [previous, remember] = useState<Record<string, number>>({})
   const norm = edits.normal ?? settings.normalization
@@ -277,7 +277,7 @@ export function ModelEditor({
                         ) : (
                           <Supporting>{effect.summary}</Supporting>
                         )}
-                        <Text>{'Weight · ' + Math.abs(value) + ' (' + share + '% of total weight)'}</Text>
+                        <Text>{'Weight · ' + Math.abs(value) + (shareText ? ' (' + shareText + ')' : '')}</Text>
                         <Slider
                           testID="factor-weight"
                           value={Math.abs(value)}

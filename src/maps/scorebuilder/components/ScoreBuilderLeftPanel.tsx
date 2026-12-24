@@ -10,17 +10,15 @@ import {
 } from '../lib/customRecipes'
 import { useMemo, useRef, useState } from 'react'
 import { Layers, Plus, Trash2, Upload } from 'lucide-react'
-import { StudyAreaSelector } from '@/components/StudyAreaSelector'
 import { CollapsibleSection, InlineAlert, MapSidebarShell } from '@/components/ui/map-panels'
 import { AppSelect } from '@/components/ui/select'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { DATASETS } from '@/lib/dataCatalog'
-import { getLevelOptionsForSource } from '@/lib/studyArea'
 import type { BoundarySource, RegionLevel } from '@/maps/airquality'
-import { SCORE_BUILDER_BOUNDARY_SOURCE_OPTIONS } from '../constants'
 import type { ScoreDataSource, ScoreMetricDefinition, ScoreMetricKey, ScoreMetricWeightMap } from '../types'
 import { formatRegionCount, getUnavailableWeightedMetrics } from '../lib/metrics'
+import { IndexStudyArea } from './IndexStudyArea'
 import { DataSourceToggleList } from './DataSourceToggleList'
 import { InactiveTermNotice } from './WeightRow'
 import { MetricLibraryPanel } from './MetricLibrary'
@@ -36,7 +34,6 @@ interface ScoreBuilderLeftPanelProps {
   onBoundarySourceChange: (source: BoundarySource) => void
   selectedRegionLevel: RegionLevel
   onRegionLevelChange: (level: RegionLevel) => void
-  boundaryLevelOptions: Array<{ value: RegionLevel; label: string }>
   weights: ScoreMetricWeightMap
   /** Built-ins plus the user's recipe metrics. */
   metrics: ScoreMetricDefinition[]
@@ -71,7 +68,6 @@ export function ScoreBuilderLeftPanel({
   onBoundarySourceChange,
   selectedRegionLevel,
   onRegionLevelChange,
-  boundaryLevelOptions,
   weights,
   metrics,
   onAddMetric,
@@ -121,20 +117,15 @@ export function ScoreBuilderLeftPanel({
       headerClassName="px-4 py-3"
       actions={<span className="text-xs text-muted-foreground">{formatRegionCount(regionCount)}</span>}
     >
-      <StudyAreaSelector<BoundarySource, RegionLevel>
+      <IndexStudyArea
         source={displayedBoundarySource}
-        sourceOptions={SCORE_BUILDER_BOUNDARY_SOURCE_OPTIONS}
         level={selectedRegionLevel}
-        levelOptions={boundaryLevelOptions}
-        levelOptionsForSource={getLevelOptionsForSource}
         onSourceChange={(source) => {
           onBoundarySourceChange(source)
           if (canUseWalkabilitySourceSurface) onMapSurfaceChange('boundary')
         }}
-        onSelectedSourceClick={canUseWalkabilitySourceSurface ? () => onMapSurfaceChange('source') : undefined}
+        onSourceClick={canUseWalkabilitySourceSurface ? () => onMapSurfaceChange('source') : undefined}
         onLevelChange={onRegionLevelChange}
-        levelSelectId="score-builder-level"
-        dataPrefix="score-builder"
       />
 
       <MetricLibraryPanel

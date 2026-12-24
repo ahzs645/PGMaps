@@ -1,13 +1,10 @@
 import { useClipboardText } from '@/hooks/useClipboardText'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Check, Copy, X } from 'lucide-react'
-import { StudyAreaSelector } from '@/components/StudyAreaSelector'
 import { CollapsibleSection, InlineAlert, MapSidebarShell } from '@/components/ui/map-panels'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { getLevelOptionsForSource } from '@/lib/studyArea'
 import type { BoundarySource, RegionLevel } from '@/maps/airquality'
-import { SCORE_BUILDER_BOUNDARY_SOURCE_OPTIONS } from '../constants'
 import type {
   ScoreDataSource,
   ScoredBoundaryRegion,
@@ -20,6 +17,7 @@ import type { ScoreBuilderExportFormat } from '../lib/exportRegions'
 import { getScoreLab, type CorrelateVisStyle } from '../lib/labs'
 import type { GlobalMoranResult } from '../lib/spatialAutocorrelation'
 import { formatMetricValue, formatRegionCount, getMetricLabel, getUnavailableWeightedMetrics } from '../lib/metrics'
+import { IndexStudyArea } from './IndexStudyArea'
 import { CorrelateTab } from './CorrelateTab'
 import { DataSourceToggleList } from './DataSourceToggleList'
 import { DensityTab } from './DensityTab'
@@ -59,7 +57,6 @@ type LensLabSidebarProps = (DensityLensProps | CorrelateLensProps) & {
   onBoundarySourceChange: (source: BoundarySource) => void
   selectedRegionLevel: RegionLevel
   onRegionLevelChange: (level: RegionLevel) => void
-  boundaryLevelOptions: Array<{ value: RegionLevel; label: string }>
   enabledDataSources: ScoreDataSource[]
   onToggleDataSource: (source: ScoreDataSource) => void
   onEnableDataSource: (source: ScoreDataSource) => void
@@ -101,7 +98,6 @@ export function LensLabSidebar(props: LensLabSidebarProps) {
     onBoundarySourceChange,
     selectedRegionLevel,
     onRegionLevelChange,
-    boundaryLevelOptions,
     enabledDataSources,
     onToggleDataSource,
     onEnableDataSource,
@@ -288,12 +284,9 @@ export function LensLabSidebar(props: LensLabSidebarProps) {
 
       {spatialPattern}
 
-      <StudyAreaSelector<BoundarySource, RegionLevel>
+      <IndexStudyArea
         source={boundarySource}
-        sourceOptions={SCORE_BUILDER_BOUNDARY_SOURCE_OPTIONS}
         level={selectedRegionLevel}
-        levelOptions={boundaryLevelOptions}
-        levelOptionsForSource={getLevelOptionsForSource}
         onSourceChange={(source) => {
           onBoundarySourceChange(source)
           onClearRegionSelection()
@@ -303,8 +296,6 @@ export function LensLabSidebar(props: LensLabSidebarProps) {
           onClearRegionSelection()
         }}
         title="Study area"
-        levelSelectId="score-lab-level"
-        dataPrefix="score-builder"
       />
 
       <div className="pb-4" data-score-builder-section="dataSources">

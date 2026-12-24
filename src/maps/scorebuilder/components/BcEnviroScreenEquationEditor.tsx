@@ -3,38 +3,41 @@ import { cn } from '@/lib/utils'
 import { BC_ENVIRO_SCREEN_METRICS, bcEnviroScreenIndicatorKey, type BcEnviroScreenComponent } from '../constants'
 import type { ScoreMetricDefinition, ScoreMetricWeightMap, ScoreMethodSettings } from '../types'
 import {
+  buildEquationModel,
+  ENVIRO_COMPONENT_LABELS,
+  equationGroups,
+  formatShare,
+  setGroupWeight,
+} from '../lib/equationModel'
+import {
   BC_ENVIRO_SCREEN_DEFAULT_FORMULA,
   BC_ENVIRO_SCREEN_FORMULA_VARIABLES,
   validateBcEnviroScreenFormula,
 } from '../lib/bcEnviroScreenFormula'
+import { GroupWeightControl } from './WeightRow'
 
 const COMPONENTS: Array<{
   key: BcEnviroScreenComponent
-  label: string
   variable: string
   tone: string
 }> = [
   {
     key: 'exposures',
-    label: 'Environmental exposures',
     variable: 'exposures',
     tone: 'border-orange-200 bg-orange-50/60 dark:border-orange-900/60 dark:bg-orange-950/20',
   },
   {
     key: 'environmentalEffects',
-    label: 'Environmental effects',
     variable: 'environmental_effects',
     tone: 'border-amber-200 bg-amber-50/60 dark:border-amber-900/60 dark:bg-amber-950/20',
   },
   {
     key: 'sensitivePopulations',
-    label: 'Sensitive populations',
     variable: 'sensitive_populations',
     tone: 'border-fuchsia-200 bg-fuchsia-50/60 dark:border-fuchsia-900/60 dark:bg-fuchsia-950/20',
   },
   {
     key: 'socioeconomicFactors',
-    label: 'Socioeconomic factors',
     variable: 'socioeconomic_factors',
     tone: 'border-violet-200 bg-violet-50/60 dark:border-violet-900/60 dark:bg-violet-950/20',
   },
@@ -61,14 +64,7 @@ export function BcEnviroScreenEquationEditor({
   const setFormula = (next: ScoreMethodSettings['bcEnviroScreenFormula']) =>
     onMethodSettingsChange({ ...methodSettings, bcEnviroScreenFormula: next })
 
-  const setComponentWeight = (key: BcEnviroScreenComponent, value: number) =>
-    onMethodSettingsChange({
-      ...methodSettings,
-      bcEnviroScreenComponentWeights: {
-        ...methodSettings.bcEnviroScreenComponentWeights,
-        [key]: Math.max(0, Math.min(10, value)),
-      },
-    })
+  const groups = equationGroups(buildEquationModel({ metrics, weights, settings: methodSettings }))
 
   return (
     <div className="grid gap-3 rounded-md border border-violet-200 bg-violet-50/40 p-2 dark:border-violet-900/70 dark:bg-violet-950/20">
@@ -105,32 +101,30 @@ export function BcEnviroScreenEquationEditor({
 
       <div className="grid gap-2 lg:grid-cols-2">
         {COMPONENTS.map((component) => {
-          const componentMetrics = metrics.filter(
-            (metric) => metric.bcEnviroScreenComponent === component.key && (weights[metric.key] ?? 0) > 0,
-          )
+          const group = groups.find((entry) => entry.key === component.key)
+          const label = ENVIRO_COMPONENT_LABELS[component.key]
           return (
             <section key={component.key} className={cn('rounded-md border p-2', component.tone)}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-semibold text-foreground">{component.label}</div>
+                  <div className="font-semibold text-foreground">{label}</div>
                   <code className="text-xs text-muted-foreground">{component.variable}</code>
                 </div>
-                <label className="w-20 shrink-0">
-                  <span className="sr-only">{component.label} weight</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={10}
-                    step={0.25}
-                    value={methodSettings.bcEnviroScreenComponentWeights[component.key]}
-                    onChange={(event) => setComponentWeight(component.key, Number(event.target.value))}
-                    className="h-8 w-full rounded border border-input bg-background px-2 text-xs"
-                    title={`${component.label} component weight`}
-                  />
-                </label>
+                {group && (
+                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                    {formatShare(group.share ?? 0)} of {group.shareOf}
+                  </span>
+                )}
               </div>
+              {group && (
+                <GroupWeightControl
+                  group={group}
+                  onChange={(value) => onMethodSettingsChange(setGroupWeight(methodSettings, group.weight!, value))}
+                  className="mt-1"
+                />
+              )}
               <div className="mt-2 flex flex-wrap gap-1">
-                {componentMetrics.map((metric) => (
+                {group?.terms.map(({ metric }) => (
                   <span
                     key={metric.key}
                     className="rounded border border-border/70 bg-background/75 px-1.5 py-0.5 text-xs text-muted-foreground"
@@ -139,7 +133,7 @@ export function BcEnviroScreenEquationEditor({
                     {weights[metric.key]}× {metric.shortLabel}
                   </span>
                 ))}
-                {!componentMetrics.length && <span className="text-xs text-amber-700">No active indicators</span>}
+                {!group && <span className="text-xs text-amber-700">No active indicators</span>}
               </div>
             </section>
           )

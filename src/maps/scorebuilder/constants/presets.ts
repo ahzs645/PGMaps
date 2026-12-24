@@ -295,7 +295,7 @@ export const SCORE_PRESETS: ScorePreset[] = [
       crimePerCapita: -6,
       cimdComposite: -8,
     },
-    methodSettings: MODULE_PERCENTILE_METHOD,
+    methodSettings: PERCENTILE_METHOD,
   },
   {
     key: 'hbeCompleteNeighbourhood',

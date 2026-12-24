@@ -21,6 +21,8 @@ interface StudyAreaSelectorProps<TSource extends string = string, TLevel extends
   onSourceChange?: (source: TSource) => void
   onSelectedSourceClick?: () => void
   onLevelChange: (level: TLevel) => void
+  /** Draws the levels as something other than a dropdown (`LevelPicker`). */
+  levelControl?: ReactNode
   showPoints?: boolean
   onTogglePoints?: () => void
   toggleOnLabel?: string
@@ -42,6 +44,7 @@ export function StudyAreaSelector<TSource extends string = string, TLevel extend
   onSourceChange,
   onSelectedSourceClick,
   onLevelChange,
+  levelControl,
   showPoints,
   onTogglePoints,
   toggleOnLabel = 'Hide points',
@@ -86,7 +89,7 @@ export function StudyAreaSelector<TSource extends string = string, TLevel extend
   const levelRestatesSource = levelOptions.length <= 1 && selectedLevelLabel === (selectedSource?.label ?? source)
   const selectedSourceSubtitle =
     unified && !levelRestatesSource
-      ? [selectedLevelLabel, levelOptions.length > 1 ? `${levelOptions.length} levels` : null]
+      ? [selectedLevelLabel, levelOptions.length > 1 && !levelControl ? `${levelOptions.length} levels` : null]
           .filter(Boolean)
           .join(' · ')
       : (selectedSource?.description ?? selectedLevelLabel)
@@ -158,21 +161,21 @@ export function StudyAreaSelector<TSource extends string = string, TLevel extend
 
             {(showLevelSelect || hasAuxiliaryControls) && (
               <div className="mt-3 border-t border-border pt-3">
-                {showLevelSelect && (
-                  <label htmlFor={levelSelectId} className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                    {levelLabel}
-                  </label>
-                )}
-                {showLevelSelect && (
-                  <AppSelect
-                    id={levelSelectId}
-                    data-score-builder-level-select={dataPrefix === 'score-builder' ? 'true' : undefined}
-                    value={level}
-                    onValueChange={(value) => onLevelChange(value as TLevel)}
-                    options={levelOptions}
-                    className="w-full"
-                    triggerClassName="h-10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-500"
-                  />
+                {showLevelSelect && levelControl}
+                {showLevelSelect && !levelControl && (
+                  <>
+                    <label htmlFor={levelSelectId} className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                      {levelLabel}
+                    </label>
+                    <AppSelect
+                      id={levelSelectId}
+                      value={level}
+                      onValueChange={(value) => onLevelChange(value as TLevel)}
+                      options={levelOptions}
+                      className="w-full"
+                      triggerClassName="h-10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-500"
+                    />
+                  </>
                 )}
                 {hasAuxiliaryControls && (
                   <div className={cn('flex items-center justify-end gap-1.5', showLevelSelect && 'mt-2')}>

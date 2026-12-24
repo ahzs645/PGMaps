@@ -11,6 +11,8 @@ export type BcEnviroScreenComponent =
 type IndicatorSeed = {
   key: string
   label: string
+  /** For tight places, where the full label would not fit. Left out when the label is short already. */
+  short?: string
   component: BcEnviroScreenComponent
   format?: ScoreMetricDefinition['format']
   freshness: string
@@ -21,6 +23,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'future_precipitation',
     label: 'Future precipitation change',
+    short: 'Future rain',
     component: 'exposures',
     format: 'rawPercent',
     freshness: 'Paper-vintage benchmark',
@@ -29,6 +32,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'future_temperature',
     label: 'Future temperature change',
+    short: 'Future heat',
     component: 'exposures',
     freshness: 'Paper-vintage benchmark',
     caveat: 'Benchmark-derived gap pending an independent province-wide Plan2Adapt recomputation.',
@@ -45,6 +49,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'water_quality_exceedances',
     label: 'Water-quality exceedances',
+    short: 'Water quality',
     component: 'exposures',
     format: 'rawPercent',
     freshness: '2016-2019 reconstruction',
@@ -52,6 +57,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'disturbed_landscape',
     label: 'Disturbed landscape',
+    short: 'Disturbed land',
     component: 'environmentalEffects',
     format: 'rawPercent',
     freshness: 'Reconstructed source vintage',
@@ -79,6 +85,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'wildfire_burn_area',
     label: 'Wildfire burn area',
+    short: 'Wildfire',
     component: 'environmentalEffects',
     format: 'rawPercent',
     freshness: '2010-2019',
@@ -86,6 +93,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'all_causes_of_cancer',
     label: 'All causes of cancer',
+    short: 'Cancer',
     component: 'sensitivePopulations',
     freshness: 'PHSA reconstructed source',
   },
@@ -93,12 +101,14 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'diabetes_mellitus',
     label: 'Diabetes mellitus',
+    short: 'Diabetes',
     component: 'sensitivePopulations',
     freshness: 'PHSA reconstructed source',
   },
   {
     key: 'hypertension',
     label: 'Hypertension incidence',
+    short: 'Hypertension',
     component: 'sensitivePopulations',
     freshness: 'FY2015/16 CDR2022 total population',
     caveat: 'Complete current-vintage proxy; the independently recovered paper-era archive covers 72 of 89 LHAs.',
@@ -112,6 +122,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'employment_insurance_beneficiaries',
     label: 'Employment insurance beneficiaries',
+    short: 'On EI',
     component: 'socioeconomicFactors',
     format: 'rawPercent',
     freshness: 'Statistics Canada proxy',
@@ -119,6 +130,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'housing_burdened_renters',
     label: 'Housing-burdened renters',
+    short: 'Rent burden',
     component: 'socioeconomicFactors',
     format: 'rawPercent',
     freshness: '2016 Census',
@@ -126,6 +138,7 @@ const SEEDS: IndicatorSeed[] = [
   {
     key: 'linguistic_isolation',
     label: 'Linguistic isolation',
+    short: 'Language isolation',
     component: 'socioeconomicFactors',
     format: 'rawPercent',
     freshness: '2016 Census',
@@ -156,7 +169,7 @@ const GENERIC_COMPONENT: Record<BcEnviroScreenComponent, ScoreMetricDefinition['
 export const BC_ENVIRO_SCREEN_METRICS: ScoreMetricDefinition[] = SEEDS.map((seed) => ({
   key: `${BC_ENVIRO_SCREEN_METRIC_PREFIX}${seed.key}`,
   label: seed.label,
-  shortLabel: seed.label,
+  shortLabel: seed.short ?? seed.label,
   description: `${seed.label} raw LHA value used by the BC EnviroScreen Reconstruction.`,
   format: seed.format ?? 'count',
   category: 'bcEnviroScreen',

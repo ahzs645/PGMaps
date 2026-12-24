@@ -6,7 +6,7 @@ import { SCORE_BUILDER_EXAMPLES, SCORE_PALETTE_PROFILES, SCORE_PRESETS, getScore
 import { computePopulationWeightedEquitySummary, type PopulationWeightedEquitySummary } from '../lib/populationSummary'
 import { getActivePresetKey, scoreDataSourcesEqual, scoreWeightsEqual } from '../lib/presets'
 import { getScoreDrivers } from '../lib/scoreDrivers'
-import { clampScore, type MetricValueListMap, type RegionMetricRow } from '../lib/scoring'
+import type { MetricValueListMap, RegionMetricRow } from '../lib/scoring'
 import { buildScoreBandSummary, summarizeScores } from '../lib/scoreSummaries'
 import {
   REFERENCE_PRESET,
@@ -21,7 +21,6 @@ import {
 } from '../lib/scoreTrials'
 import { computeMedian } from '../lib/spatial'
 import {
-  METRIC_CATEGORY_LABELS,
   MINIMUM_DATA_COVERAGE,
   type RobustnessResult,
   type ScenarioComparison,
@@ -32,7 +31,8 @@ import {
   type ScoreMetricWeightMap,
 } from '../types'
 import type { ScoreBuilderControlState } from './scoreBuilderReducer'
-import { scoreEquation } from '@/lib/mapApps/labReport'
+import { buildEquationModel, equationText } from '../lib/equationModel'
+import { areaParts } from '../lib/termContributions'
 
 /** The Robustness tab lists this many regions; every ranked region is still tested. */
 const ROBUSTNESS_LISTED_REGIONS = 12
@@ -72,6 +72,12 @@ export function useScoreBuilderResults({
     comparisonIds,
     densityMetric,
   } = control
+
+  /** The equation in its method's own shape: what every view of shares, directions and drivers reads. */
+  const equationModel = useMemo(
+    () => buildEquationModel({ metrics: activeMetricDefinitions, weights, settings: methodSettings }),
+    [activeMetricDefinitions, methodSettings, weights],
+  )
 
   const activePresetKey = useMemo(() => {
     return getActivePresetKey(weights, enabledDataSources, boundarySource)
@@ -226,13 +232,9 @@ export function useScoreBuilderResults({
         regionId: entry.region.id,
         regionName: entry.region.name,
         baseRank: entry.rank,
-        topDrivers: activeMetricDefinitions
-          .filter((metric) => weights[metric.key] !== 0)
-          .sort((a, b) => Math.abs(entry.contributions[b.key]) - Math.abs(entry.contributions[a.key]))
-          .slice(0, 3)
-          .map((metric) => metric.key),
+        topDrivers: getScoreDrivers(entry, equationModel, 3).map((driver) => driver.key),
       })),
-    [activeMetricDefinitions, stressTests, weights],
+    [equationModel, stressTests],
   )
 
   const populationEquitySummary = useMemo<PopulationWeightedEquitySummary | null>(() => {
@@ -285,8 +287,8 @@ export function useScoreBuilderResults({
   }, [scoredRegions, selectedRegionId])
 
   const selectedRegionDrivers = useMemo(
-    () => (selectedRegion ? getScoreDrivers(selectedRegion, weights, 2) : []),
-    [selectedRegion, weights],
+    () => (selectedRegion ? getScoreDrivers(selectedRegion, equationModel, 2) : []),
+    [equationModel, selectedRegion],
   )
 
   const regionInsightRegion = useMemo(() => {
@@ -314,40 +316,19 @@ export function useScoreBuilderResults({
 
   const scoreBands = useMemo(() => buildScoreBandSummary(scoredRegions), [scoredRegions])
 
+  /** The parts of the index for the picked area, or the top one while none is picked. */
   const componentSummaries = useMemo<ScoreComponentSummary[]>(() => {
     const referenceRegion = selectedRegion || scoredRegions[0]
-    if (referenceRegion?.moduleScores?.length) {
-      return referenceRegion.moduleScores.map((module) => ({
-        key: 'deprivation',
-        label: module.label,
-        score: module.rank * 100,
-        weightShare: referenceRegion.moduleScores?.length ? 1 / referenceRegion.moduleScores.length : 0,
-        activeMetricCount: module.activeMetricCount,
-      }))
-    }
-    const totalWeight = activeMetricDefinitions.reduce((sum, metric) => sum + Math.abs(weights[metric.key] ?? 0), 0)
-    if (!referenceRegion || totalWeight <= 0) return []
-
-    return Object.entries(METRIC_CATEGORY_LABELS)
-      .map(([category, label]) => {
-        const metrics = activeMetricDefinitions.filter(
-          (metric) => metric.category === category && weights[metric.key] !== 0,
-        )
-        const categoryWeight = metrics.reduce((sum, metric) => sum + Math.abs(weights[metric.key] ?? 0), 0)
-        const categoryContribution = metrics.reduce(
-          (sum, metric) => sum + (referenceRegion.contributions[metric.key] ?? 0),
-          0,
-        )
-        return {
-          key: category as ScoreComponentSummary['key'],
-          label,
-          score: categoryWeight > 0 ? clampScore((categoryContribution / (categoryWeight / totalWeight)) * 100) : 0,
-          weightShare: categoryWeight / totalWeight,
-          activeMetricCount: metrics.length,
-        }
-      })
-      .filter((summary) => summary.activeMetricCount > 0)
-  }, [activeMetricDefinitions, scoredRegions, selectedRegion, weights])
+    if (!referenceRegion) return []
+    return areaParts(equationModel, referenceRegion).map((part) => ({
+      key: part.key,
+      label: part.label,
+      score: part.score,
+      weightShare: part.share,
+      shareOf: part.shareOf,
+      activeMetricCount: part.metricCount,
+    }))
+  }, [equationModel, scoredRegions, selectedRegion])
 
   const scenarioComparison = useMemo<ScenarioComparison | null>(() => {
     if (!REFERENCE_PRESET || !unfilteredScoredRegions.length) return null
@@ -384,10 +365,7 @@ export function useScoreBuilderResults({
       .sort((a, b) => b.metrics[densityMetric] - a.metrics[densityMetric])
   }, [densityMetric, scoredRegions])
 
-  const equationPreview = useMemo(
-    () => scoreEquation(activeMetricDefinitions, methodSettings, weights),
-    [activeMetricDefinitions, methodSettings, weights],
-  )
+  const equationPreview = useMemo(() => equationText(equationModel, methodSettings), [equationModel, methodSettings])
 
   return {
     activePresetKey,
@@ -413,6 +391,7 @@ export function useScoreBuilderResults({
     scenarioComparison,
     densitySummary,
     densityLeaders,
+    equationModel,
     equationPreview,
   }
 }

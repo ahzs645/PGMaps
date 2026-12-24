@@ -715,7 +715,6 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       onBoundarySourceChange={sb.setBoundarySource}
       selectedRegionLevel={sb.selectedRegionLevel}
       onRegionLevelChange={sb.handleRegionLevelChange}
-      boundaryLevelOptions={sb.boundaryLevelOptions}
       weights={state.weights}
       metrics={sb.activeMetricDefinitions}
       onAddMetric={sb.handleAddMetric}
@@ -757,6 +756,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       regions={results.scoredRegions}
       filteredRegions={results.filteredRegions}
       selectedRegion={results.selectedRegion}
+      selectedRegionDrivers={results.selectedRegionDrivers}
       searchQuery={state.searchQuery}
       onSearchQueryChange={sb.setSearchQuery}
       onRegionSelect={sb.selectRegion}
@@ -788,10 +788,11 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       onBoundarySourceChange={sb.setBoundarySource}
       selectedRegionLevel={sb.selectedRegionLevel}
       onRegionLevelChange={sb.handleRegionLevelChange}
-      boundaryLevelOptions={sb.boundaryLevelOptions}
       metrics={sb.activeMetricDefinitions}
       weights={state.weights}
-      aggregation={state.methodSettings.aggregation}
+      equationModel={results.equationModel}
+      methodSettings={state.methodSettings}
+      onMethodSettingsChange={sb.setMethodSettings}
       onWeightChange={sb.handleWeightChange}
       onAddMetric={sb.handleAddMetric}
       enabledDataSources={state.enabledDataSources}
@@ -807,6 +808,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       regions={results.scoredRegions}
       filteredRegions={results.filteredRegions}
       selectedRegion={results.selectedRegion}
+      selectedRegionDrivers={results.selectedRegionDrivers}
       searchQuery={state.searchQuery}
       onSearchQueryChange={sb.setSearchQuery}
       onRegionSelect={sb.selectRegion}
@@ -837,7 +839,6 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     onBoundarySourceChange: sb.setBoundarySource,
     selectedRegionLevel: sb.selectedRegionLevel,
     onRegionLevelChange: sb.handleRegionLevelChange,
-    boundaryLevelOptions: sb.boundaryLevelOptions,
     enabledDataSources: state.enabledDataSources,
     onToggleDataSource: sb.toggleDataSource,
     onEnableDataSource: sb.enableDataSource,
@@ -907,14 +908,13 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       onEnableDataSource={sb.enableDataSource}
       onWeightChange={sb.handleWeightChange}
       onAddMetric={sb.handleAddMetric}
-      totalAbsoluteWeight={sb.totalAbsoluteWeight}
+      equationModel={results.equationModel}
       methodSettings={state.methodSettings}
       onMethodSettingsChange={sb.setMethodSettings}
       boundarySource={state.boundarySource}
       onBoundarySourceChange={sb.setBoundarySource}
       selectedRegionLevel={sb.selectedRegionLevel}
       onRegionLevelChange={sb.handleRegionLevelChange}
-      boundaryLevelOptions={sb.boundaryLevelOptions}
       equationPreview={results.equationPreview}
       scoreSpread={results.scoreSpread}
       scoredRegions={results.scoredRegions}
@@ -992,6 +992,9 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
               <div className="relative flex h-full min-h-0 flex-col">
                 {isDesktop && isIndexLab && (
                   <ScoreBuilderEquationBar
+                    model={results.equationModel}
+                    region={results.selectedRegion}
+                    onMethodSettingsChange={sb.setMethodSettings}
                     weights={state.weights}
                     metrics={sb.activeMetricDefinitions}
                     enabledDataSources={state.enabledDataSources}
@@ -1028,9 +1031,9 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
 
                   {isDesktop && <MapTableToolbar table={table.action} />}
 
-                  {/* Keep cards below the measured actions and out of the zoom column. */}
+                  {/* Keep cards below the measured actions, clear of the sidebar's handle and out of the zoom column. */}
                   <div
-                    className={`pointer-events-none absolute left-2 z-20 flex max-h-[calc(100%_-_var(--map-toolbar-bottom,0px)_-_1rem)] w-[min(18rem,calc(100%_-_4rem))] flex-col gap-2 overflow-y-auto empty:hidden max-md:left-[var(--pgmaps-toolbar-left)] max-md:max-w-[calc(100%_-_var(--pgmaps-toolbar-left)_-_var(--pgmaps-toolbar-right)_-_3rem)] [&>*]:pointer-events-auto [&>*]:shrink-0 ${BELOW_MAP_TOOLBAR}`}
+                    className={`pointer-events-none absolute ${isDesktop ? 'left-10' : 'left-2'} z-20 flex max-h-[calc(100%_-_var(--map-toolbar-bottom,0px)_-_1rem)] w-[min(18rem,calc(100%_-_4rem))] flex-col gap-2 overflow-y-auto empty:hidden max-md:left-[var(--pgmaps-toolbar-left)] max-md:max-w-[calc(100%_-_var(--pgmaps-toolbar-left)_-_var(--pgmaps-toolbar-right)_-_3rem)] [&>*]:pointer-events-auto [&>*]:shrink-0 ${BELOW_MAP_TOOLBAR}`}
                   >
                     {showCoverageNotice && (
                       <ScoreBuilderCoverageNotice
@@ -1204,7 +1207,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
         onMethodSettingsChange={sb.setMethodSettings}
         componentSummaries={results.componentSummaries}
         activePresetKey={results.activePresetKey}
-        totalAbsoluteWeight={sb.totalAbsoluteWeight}
+        equationModel={results.equationModel}
         scoreFilters={state.scoreFilters}
         onToggleScoreFilter={sb.toggleScoreFilter}
         scoreBands={results.scoreBands}

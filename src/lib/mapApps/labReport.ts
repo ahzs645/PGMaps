@@ -1,4 +1,4 @@
-import { equationTermEffect } from '../../maps/scorebuilder/lib/termEffect'
+import { buildEquationModel, equationText } from '../../maps/scorebuilder/lib/equationModel'
 import type {
   ScoredBoundaryRegion,
   ScoreMetricDefinition,
@@ -41,69 +41,11 @@ export function indexExportMetrics(
 }
 
 export function scoreEquation(
-  activeMetricDefinitions: ScoreMetricDefinition[],
-  methodSettings: ScoreMethodSettings,
+  metrics: ScoreMetricDefinition[],
+  settings: ScoreMethodSettings,
   weights: ScoreMetricWeightMap,
 ) {
-  if (methodSettings.aggregation === 'healthyPlanPairwisePriority') {
-    const demographicMetric = activeMetricDefinitions.find(
-      (metric) => metric.key === methodSettings.healthyPlanPriority.demographicMetric,
-    )
-    const environmentMetric = activeMetricDefinitions.find(
-      (metric) => metric.key === methodSettings.healthyPlanPriority.environmentMetric,
-    )
-    return `priority_score = ${demographicMetric?.shortLabel ?? 'vulnerability'} decile - ${environmentMetric?.shortLabel ?? 'environment'} decile where vulnerability decile > 5 and environment benefit decile < 6`
-  }
-  const activeTerms = activeMetricDefinitions.filter((metric) => !!weights[metric.key])
-  if (!activeTerms.length) return 'No active terms. Move any weight above or below zero.'
-  if (methodSettings.aggregation === 'modulePercentileRankedSum') {
-    const moduleNames = Array.from(new Set(activeTerms.map((metric) => metric.indexModule || 'localContext')))
-    return `score = percentile_rank(sum(module ranks: ${moduleNames.join(' + ')}))`
-  }
-  if (methodSettings.aggregation === 'bcEnviroScreenProduct') {
-    return methodSettings.bcEnviroScreenFormula.mode === 'custom'
-      ? `score = clamp(${methodSettings.bcEnviroScreenFormula.expression}, 0, 100)`
-      : 'score = max-scaled landscape burden × max-scaled population characteristics'
-  }
-  if (methodSettings.aggregation === 'accessThreshold') {
-    return `score = access hits >= ${(methodSettings.accessThreshold.minimumAccess * 100).toFixed(0)}%, target ${methodSettings.accessThreshold.minimumHits}`
-  }
-  if (methodSettings.aggregation === 'cumulativeBurden') {
-    const groups = { burden: [] as string[], vulnerability: [] as string[], 'adaptive gap': [] as string[] }
-    const left: string[] = []
-    for (const metric of activeTerms) {
-      const effect = equationTermEffect('cumulativeBurden', metric, weights[metric.key])
-      if (!effect.counted) {
-        left.push(metric.shortLabel)
-        continue
-      }
-      const term = `${Math.abs(weights[metric.key])}×${effect.raises === -1 ? 'low ' : ''}${metric.shortLabel}`
-      if (metric.component === 'sensitivity') groups.vulnerability.push(term)
-      else if (metric.component === 'adaptiveCapacity' || metric.component === 'serviceAccess')
-        groups['adaptive gap'].push(term)
-      else groups.burden.push(term)
-    }
-    const parts = Object.entries(groups).map(
-      ([name, terms]) => `${name} = weighted average(${terms.length ? terms.join(' + ') : 'none'})`,
-    )
-    return `score = √(burden × max(vulnerability, adaptive gap)); ${parts.join('; ')}${
-      left.length ? `; not used: ${left.join(', ')}` : ''
-    }; each metric's own direction applies, not its sign`
-  }
-  if (methodSettings.aggregation === 'geometric') {
-    const total = activeTerms.reduce((sum, metric) => sum + Math.abs(weights[metric.key]), 0)
-    const factors = activeTerms.map((metric) => {
-      const weight = weights[metric.key]
-      const exponent = total > 0 ? (Math.abs(weight) / total).toFixed(2) : '0'
-      return weight < 0 ? `(1 − ${metric.shortLabel})^${exponent}` : `${metric.shortLabel}^${exponent}`
-    })
-    return `score = weighted geometric mean(${factors.join(' × ')})`
-  }
-  const terms = activeTerms.map((metric) => {
-    const weight = weights[metric.key]
-    return weight < 0 ? `${Math.abs(weight)}×low ${metric.shortLabel}` : `${weight}×${metric.shortLabel}`
-  })
-  return `score = weighted average(${terms.join(' + ')})`
+  return equationText(buildEquationModel({ metrics, weights, settings }), settings)
 }
 
 export function indexReport(

@@ -7,7 +7,7 @@ import { SCORE_BUILDER_EXAMPLES, SCORE_PRESETS } from '../constants'
 import type { ScoredBoundaryRegion, ScoreMetricDefinition, ScoreMetricWeightMap } from '../types'
 import type { ScoreBuilderExportFormat } from '../lib/exportRegions'
 import type { BaselineComparisonResult, BaselineSnapshot } from '../lib/baselineComparison'
-import { getScoreDrivers } from '../lib/scoreDrivers'
+import type { ScoreDriver } from '../lib/scoreDrivers'
 import type { PopulationWeightedEquitySummary } from '../lib/populationSummary'
 import { RegionsTab } from './RegionsTab'
 
@@ -24,6 +24,7 @@ interface ScoreBuilderRightPanelProps {
   regions: ScoredBoundaryRegion[]
   filteredRegions: ScoredBoundaryRegion[]
   selectedRegion: ScoredBoundaryRegion | null
+  selectedRegionDrivers: ScoreDriver[]
   searchQuery: string
   onSearchQueryChange: (query: string) => void
   onRegionSelect: (regionId: string) => void
@@ -62,6 +63,7 @@ export function ScoreBuilderRightPanel({
   regions,
   filteredRegions,
   selectedRegion,
+  selectedRegionDrivers,
   searchQuery,
   onSearchQueryChange,
   onRegionSelect,
@@ -90,10 +92,6 @@ export function ScoreBuilderRightPanel({
   const activePreset = useMemo(
     () => SCORE_PRESETS.find((preset) => preset.key === activePresetKey) || null,
     [activePresetKey],
-  )
-  const selectedRegionDrivers = useMemo(
-    () => (selectedRegion ? getScoreDrivers(selectedRegion, weights, 2, metrics) : []),
-    [selectedRegion, weights, metrics],
   )
   const handleShare = () => {
     void copy(onShareUrl)
