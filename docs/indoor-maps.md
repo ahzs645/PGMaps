@@ -2974,8 +2974,11 @@ back to the campus of today, and so does opening a building, a place or directio
   short `note` and a `source`. `from` is when work on a building began, and its outline is dashed until it opens. A
   date known only from air photos is the first photo that shows it, and its note says "By 2003". To add something,
   add an entry: `campusHistory.test.ts` fails when a building, lot, shelter or footbridge on the map has no date.
-  The Rotary Pavilion's year is from the garden society's video. It may be the Rotary Centennial Gazebo of the same year,
-  but nothing found says so, so each has its own entry.
+  **Open question, for someone who knows the garden:** is the Rotary Pavilion of 2009 (`rotary-pavilion`, its year from the
+  garden society's video) the same thing as the Rotary Centennial Gazebo of 2009 (`gazebo`, from the Rotary club's page)?
+  Probably: the 2040 plan's "Rotary Centennial Gazebo and view deck" (`callout-1`) is about 7 m from the pavilion. Nothing
+  found says so outright, so each has its own entry. If they are the same, remove `gazebo` and give its opening day,
+  June 5, and its source to `rotary-pavilion`.
 - **`campus-history-ground.json`** has the roads, lots, paths and trails, each with the years it was there: `from`, and
   `until` for the first year it was gone. In this view they replace the basemap's roads inside the `area` polygon, as
   the basemap only has those of today. They were traced from the City's air photos of 1993 to 2026, to about a metre.
