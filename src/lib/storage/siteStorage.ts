@@ -229,6 +229,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     href: '/dev/illustrated-map',
   },
   {
+    id: 'illustrated-map-packages',
+    label: 'Illustrated map packages',
+    detail: 'Whole maps you imported to open in Illustrated map.',
+    role: 'work',
+    note: 'Remove a package in Illustrated map, under Map packages.',
+    databases: [{ name: 'pgmaps.illustrated-map-packages.v1' }],
+    href: '/dev/illustrated-map?view=packages',
+  },
+  {
     id: 'index-lab',
     label: 'Labs datasets',
     detail: 'Datasets you added in the Labs.',

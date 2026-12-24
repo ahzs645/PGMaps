@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { Download, Globe, Layers, Map, RotateCcw, ScanEye, Shapes, Trees, Waves } from 'lucide-react'
+import { Download, Globe, Layers, Map, Package, RotateCcw, ScanEye, Shapes, Trees, Waves } from 'lucide-react'
 
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { Button } from '@/components/ui/button'
@@ -46,6 +46,7 @@ import { geographyPathsLoaded } from '@/lib/illustratedMap/geographyPaths'
 import { loadGeographyPaths } from '@/lib/illustratedMap/geographyPathsLoad'
 import { hatchRecipeFromSettings, type MapThemeMap } from '@/lib/illustratedMap/mapTheme'
 import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
+import { MapPackageControls, MapPackageView, useMapPackages } from './dev-illustrated-map/MapPackages'
 import MapThemePanel from './dev-illustrated-map/MapThemePanel'
 import { draw, useDrawing, type DrawingJob, type DrawingState } from './dev-illustrated-map/useDrawing'
 import { DEFAULT_LIVE_DETAIL, type LiveDetail } from './dev-illustrated-map/liveDetail'
@@ -53,7 +54,7 @@ import { LIVE_DENSITY_RANGE, DEFAULT_LIVE_DENSITY, type LiveDensityKind } from '
 import { toggleLegend } from '@/lib/illustratedMap/liveLegend'
 import { LIVE_ATLAS_SOURCES } from '@/lib/illustratedMap/liveAtlas'
 
-type View = 'map' | 'live' | 'elements' | 'hatching' | 'compare'
+type View = 'map' | 'live' | 'elements' | 'hatching' | 'compare' | 'packages'
 type MapGeometry = 'geographic' | 'schematic'
 type HatchCoverage = NonNullable<GeographicMapOptions['coverage']>
 type HatchingPreview = 'pattern' | 'land-mask'
@@ -66,6 +67,7 @@ const VIEW_OPTIONS = [
   { value: 'elements', label: 'Elements', icon: Shapes },
   { value: 'hatching', label: 'Hatching', icon: Waves },
   { value: 'compare', label: 'Compare with page 8', icon: ScanEye },
+  { value: 'packages', label: 'Map packages', icon: Package },
 ] satisfies { value: View; label: string; icon: typeof Map }[]
 const VIEWS: View[] = VIEW_OPTIONS.map((option) => option.value)
 const DEFAULT_VIEW: View = 'live'
@@ -246,6 +248,7 @@ export default function DevIllustratedMap() {
       `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
     )
   }
+  const packages = useMapPackages(view === 'packages')
   const [geometry, setGeometry] = useState<MapGeometry>('geographic')
   const [coverage, setCoverage] = useState<HatchCoverage>(DEFAULT_GEOGRAPHIC_OPTIONS.coverage ?? 'coastal')
   const [page8Labels, setPage8Labels] = useState(false)
@@ -597,414 +600,429 @@ export default function DevIllustratedMap() {
       </div>
     )
 
-  const sidebar = (
-    <MapSidebarShell
-      title="Rainforest to Rockies"
-      subtitle="Illustrated map workshop"
-      icon={Trees}
-      iconClassName="bg-emerald-800 text-white"
-    >
-      <SidebarSection className="space-y-3">
-        <p className="text-xs leading-5 text-muted-foreground">
-          {isGeographic
-            ? 'The page 8 illustration style on real coastlines and roads. Hatching is clipped to the land boundary, while trees and activity motifs remain decorative.'
-            : 'A schematic reconstruction of Destination BC’s page 8 reference. Its positions are illustration coordinates. Curved-band hatching and constructed symbols keep the drawing editable.'}
-        </p>
-        <SelectField
-          label="Map geometry"
-          value={geometry}
-          onChange={(event) => setGeometry(event.target.value as MapGeometry)}
-        >
-          <option value="geographic">Real geography</option>
-          <option value="schematic">Schematic reference</option>
-        </SelectField>
-        <Button type="button" className="w-full" onClick={() => void download()} disabled={downloading}>
-          <Download className="h-4 w-4" aria-hidden />
-          {downloadLabel}
-          {downloading ? '…' : ''}
-        </Button>
-      </SidebarSection>
-      <SidebarSection title={viewLabel} icon={VIEW_OPTIONS.find((option) => option.value === view)?.icon}>
-        {viewControls}
-      </SidebarSection>
-      {isGeographic && <MapThemePanel current={currentTheme} onApply={applyTheme} />}
-      <SidebarSection title="Forest hatching" icon={Waves} className="space-y-4">
-        <p className="text-xs leading-5 text-muted-foreground">
-          Short strokes follow flowing bands, clipped to the land. The pattern keeps its own flow. Compare the texture
-          at the full-map scale as well as enlarged.
-        </p>
-        {isGeographic && (
+  // A package is a map of its own: the drawing's settings have nothing to do with it.
+  const sidebar =
+    view === 'packages' ? (
+      <MapSidebarShell
+        title="Rainforest to Rockies"
+        subtitle="Illustrated map workshop"
+        icon={Trees}
+        iconClassName="bg-emerald-800 text-white"
+      >
+        <SidebarSection title={viewLabel} icon={Package}>
+          <MapPackageControls packages={packages} />
+        </SidebarSection>
+      </MapSidebarShell>
+    ) : (
+      <MapSidebarShell
+        title="Rainforest to Rockies"
+        subtitle="Illustrated map workshop"
+        icon={Trees}
+        iconClassName="bg-emerald-800 text-white"
+      >
+        <SidebarSection className="space-y-3">
+          <p className="text-xs leading-5 text-muted-foreground">
+            {isGeographic
+              ? 'The page 8 illustration style on real coastlines and roads. Hatching is clipped to the land boundary, while trees and activity motifs remain decorative.'
+              : 'A schematic reconstruction of Destination BC’s page 8 reference. Its positions are illustration coordinates. Curved-band hatching and constructed symbols keep the drawing editable.'}
+          </p>
           <SelectField
-            label="Hatch coverage"
-            value={coverage}
-            onChange={(event) => setCoverage(event.target.value as HatchCoverage)}
-            description="Northern BC adds the reference's broad northwestern field. Page 8 hatches all of BC west and north of its journey region and leaves that region white, as the reference does. Every choice uses the same land mask; the hatch remains decorative."
+            label="Map geometry"
+            value={geometry}
+            onChange={(event) => setGeometry(event.target.value as MapGeometry)}
           >
-            <option value="coastal">Coastal style</option>
-            <option value="northern">Northern BC · reference style</option>
-            <option value="page8">Northern BC · page 8 (journey left white)</option>
-            <option value="province">All BC land</option>
+            <option value="geographic">Real geography</option>
+            <option value="schematic">Schematic reference</option>
           </SelectField>
-        )}
-        {isGeographic && (
-          <div className="flex flex-wrap items-center gap-3">
-            <CheckboxField
-              label="Page 8 labels only"
-              checked={page8Labels}
-              onCheckedChange={(checked) => setPage8Labels(checked === true)}
+          <Button type="button" className="w-full" onClick={() => void download()} disabled={downloading}>
+            <Download className="h-4 w-4" aria-hidden />
+            {downloadLabel}
+            {downloading ? '…' : ''}
+          </Button>
+        </SidebarSection>
+        <SidebarSection title={viewLabel} icon={VIEW_OPTIONS.find((option) => option.value === view)?.icon}>
+          {viewControls}
+        </SidebarSection>
+        {isGeographic && <MapThemePanel current={currentTheme} onApply={applyTheme} />}
+        <SidebarSection title="Forest hatching" icon={Waves} className="space-y-4">
+          <p className="text-xs leading-5 text-muted-foreground">
+            Short strokes follow flowing bands, clipped to the land. The pattern keeps its own flow. Compare the texture
+            at the full-map scale as well as enlarged.
+          </p>
+          {isGeographic && (
+            <SelectField
+              label="Hatch coverage"
+              value={coverage}
+              onChange={(event) => setCoverage(event.target.value as HatchCoverage)}
+              description="Northern BC adds the reference's broad northwestern field. Page 8 hatches all of BC west and north of its journey region and leaves that region white, as the reference does. Every choice uses the same land mask; the hatch remains decorative."
+            >
+              <option value="coastal">Coastal style</option>
+              <option value="northern">Northern BC · reference style</option>
+              <option value="page8">Northern BC · page 8 (journey left white)</option>
+              <option value="province">All BC land</option>
+            </SelectField>
+          )}
+          {isGeographic && (
+            <div className="flex flex-wrap items-center gap-3">
+              <CheckboxField
+                label="Page 8 labels only"
+                checked={page8Labels}
+                onCheckedChange={(checked) => setPage8Labels(checked === true)}
+              />
+              <CheckboxField label="Lakes" checked={lakes} onCheckedChange={(checked) => setLakes(checked === true)} />
+              <CheckboxField
+                label="Highway 1 on Vancouver Island"
+                checked={islandHighway}
+                onCheckedChange={(checked) => setIslandHighway(checked === true)}
+              />
+              <CheckboxField
+                label="Compass BC in Small Caps"
+                checked={smallCapsCompass}
+                onCheckedChange={(checked) => setSmallCapsCompass(checked === true)}
+              />
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                // The whole preset, through the path a theme takes (vector clips for print included).
+                onClick={() => applyTheme(withEdition(geographicOptions, { ...PAGE8_EDITION, hatchStyle: 'ridge' }))}
+              >
+                Page 8 edition
+              </Button>
+            </div>
+          )}
+          {isGeographic && (
+            <SelectField
+              label="Hatch style"
+              value={hatchStyle}
+              onChange={(event) => setHatchStyle(event.target.value as HatchStyle)}
+              description="Ridges is the nearest to page 8 of the brand guidelines: rolling white lines that swell, pinch and stop, with every stroke running from one to the next. Patches draws the same page patch by patch, each leaning its own way. Continuous bands is the first version."
+            >
+              <option value="ridge">Page 8 · ridges</option>
+              <option value="contour">Continuous bands</option>
+              <option value="patch">Page 8 · patches</option>
+            </SelectField>
+          )}
+          {view === 'live' && (
+            <SelectField
+              label="Hatch as the map zooms"
+              value={detail.hatch}
+              onChange={(event) =>
+                setDetail((previous) => ({ ...previous, hatch: event.target.value as LiveDetail['hatch'] }))
+              }
+              description="Growing with the map, each stroke parts in two as you zoom in and new ones come in between, so nothing is ever redrawn. Redrawn at each zoom shows the drawing's own hatch, made again at every whole zoom level. The live map only."
+            >
+              <option value="grow">Grows with the map</option>
+              <option value="tiles">Redrawn at each zoom</option>
+            </SelectField>
+          )}
+          {isGeographic && coverage !== 'province' && (
+            <SelectField
+              label="Hatch edge"
+              value={hatchEdge}
+              onChange={(event) => setHatchEdge(event.target.value as HatchEdge)}
+              description="Whole strokes keeps or leaves out each stroke by its middle, so the edge of the hatched region is made of whole strokes, as page 8 draws it. Cut at the line clips every stroke at the region's edge. The coastline cuts strokes either way."
+            >
+              <option value="cut">Cut at the line</option>
+              <option value="whole">Whole strokes</option>
+            </SelectField>
+          )}
+          {isGeographic && (
+            <NumericRangeField
+              label="Channel gap"
+              value={channelGap}
+              min={0}
+              max={3}
+              step={0.1}
+              unit="px"
+              description="Water kept along every shore, so channels narrower than a pixel at this scale still read: Vancouver Island stays apart from the mainland. 0 draws the coastline as it is."
+              onChange={setChannelGap}
             />
-            <CheckboxField label="Lakes" checked={lakes} onCheckedChange={(checked) => setLakes(checked === true)} />
-            <CheckboxField
-              label="Highway 1 on Vancouver Island"
-              checked={islandHighway}
-              onCheckedChange={(checked) => setIslandHighway(checked === true)}
+          )}
+          {isGeographic && (
+            <NumericRangeField
+              label="Smallest island"
+              value={minIslandKm2}
+              min={0}
+              max={25}
+              step={0.5}
+              unit="km²"
+              description="Islands smaller than this are left out of the land, its hatch and the channel gap. Most of the coast's 6,000 islets are under 1 km²: leaving them out clears the specks offshore."
+              onChange={setMinIslandKm2}
             />
-            <CheckboxField
-              label="Compass BC in Small Caps"
-              checked={smallCapsCompass}
-              onCheckedChange={(checked) => setSmallCapsCompass(checked === true)}
+          )}
+          {isGeographic && (
+            <NumericRangeField
+              label="Smallest lake"
+              value={minLakeKm2}
+              min={0}
+              max={25}
+              step={0.5}
+              unit="km²"
+              description="Lakes smaller than this are filled as land: no pin-holes in the hatch. 2 km² closes about 500 of BC's 1,150 lakes."
+              onChange={setMinLakeKm2}
             />
+          )}
+          <NumericRangeField
+            label="Stroke spacing"
+            value={activeHatch.spacing}
+            min={limits.spacing.min}
+            max={limits.spacing.max}
+            step={0.1}
+            unit="px"
+            onChange={(value) => updateHatch('spacing', value)}
+          />
+          <NumericRangeField
+            label="Band height"
+            value={activeHatch.bandHeight}
+            min={limits.bandHeight.min}
+            max={limits.bandHeight.max}
+            step={0.5}
+            unit="px"
+            onChange={(value) => updateHatch('bandHeight', value)}
+          />
+          <NumericRangeField
+            label="Stroke width"
+            value={activeHatch.strokeWidth}
+            min={0.3}
+            max={2.4}
+            step={0.05}
+            unit="px"
+            onChange={(value) => updateHatch('strokeWidth', value)}
+          />
+          <NumericRangeField
+            label="Band curvature"
+            value={activeHatch.curvature}
+            min={0}
+            max={24}
+            step={0.5}
+            onChange={(value) => updateHatch('curvature', value)}
+          />
+          {patchStyle && (
+            <>
+              <NumericRangeField
+                label="Patch width"
+                value={patchHatch.patchSize}
+                min={PATCH_HATCH_LIMITS.patchSize.min}
+                max={PATCH_HATCH_LIMITS.patchSize.max}
+                step={5}
+                unit="px"
+                onChange={(patchSize) => setPatchHatch((previous) => ({ ...previous, patchSize }))}
+              />
+              <NumericRangeField
+                label="Patch lean"
+                value={patchHatch.lean}
+                min={PATCH_HATCH_LIMITS.lean.min}
+                max={PATCH_HATCH_LIMITS.lean.max}
+                step={1}
+                unit="°"
+                onChange={(lean) => setPatchHatch((previous) => ({ ...previous, lean }))}
+              />
+              <SelectField
+                label="Where patches meet"
+                value={patchHatch.join === 0 ? 'cut' : 'join'}
+                onChange={(event) =>
+                  setPatchHatch((previous) => ({
+                    ...previous,
+                    join: event.target.value === 'join' ? undefined : 0,
+                  }))
+                }
+                description="Joined (the default): a stroke the edge of a patch cuts joins the nearest cut stroke across the edge into one line, when the two run on nearly in line, so the patches meet with no stubs or gaps. Some joined lines are longer than one stroke. Cut: each patch keeps its own side of the stroke. Either way, two strokes whose ends touch are drawn as one curve."
+              >
+                <option value="cut">Strokes cut at the edge</option>
+                <option value="join">Strokes joined across</option>
+              </SelectField>
+            </>
+          )}
+          <NumberField
+            label="Pattern seed"
+            value={activeHatch.seed}
+            min={0}
+            max={999999}
+            step={1}
+            precision={0}
+            updateOn="commit"
+            clampOn="commit"
+            onValueChange={(value) => updateHatch('seed', value)}
+          />
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               size="xs"
               variant="outline"
-              // The whole preset, through the path a theme takes (vector clips for print included).
-              onClick={() => applyTheme(withEdition(geographicOptions, { ...PAGE8_EDITION, hatchStyle: 'ridge' }))}
+              onClick={() => {
+                if (patchStyle) setPatchHatch({ ...DEFAULT_PAGE8_HATCH_OPTIONS })
+                else if (ridgeStyle) setRidgeHatch({ ...DEFAULT_RIDGE_HATCH_OPTIONS })
+                else setHatch({ ...DEFAULT_HATCH_OPTIONS })
+              }}
             >
-              Page 8 edition
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              Reset hatching
             </Button>
+            <span className="text-xs text-muted-foreground" role="status">
+              {view === 'live'
+                ? hatchError && !hatchDrawing
+                  ? `Hatch: ${hatchError}`
+                  : updating
+                    ? 'Drawing hatch tiles…'
+                    : 'Map current'
+                : updating
+                  ? 'Updating drawing…'
+                  : 'Drawing current'}
+            </span>
           </div>
-        )}
-        {isGeographic && (
-          <SelectField
-            label="Hatch style"
-            value={hatchStyle}
-            onChange={(event) => setHatchStyle(event.target.value as HatchStyle)}
-            description="Ridges is the nearest to page 8 of the brand guidelines: rolling white lines that swell, pinch and stop, with every stroke running from one to the next. Patches draws the same page patch by patch, each leaning its own way. Continuous bands is the first version."
-          >
-            <option value="ridge">Page 8 · ridges</option>
-            <option value="contour">Continuous bands</option>
-            <option value="patch">Page 8 · patches</option>
-          </SelectField>
-        )}
-        {view === 'live' && (
-          <SelectField
-            label="Hatch as the map zooms"
-            value={detail.hatch}
-            onChange={(event) =>
-              setDetail((previous) => ({ ...previous, hatch: event.target.value as LiveDetail['hatch'] }))
-            }
-            description="Growing with the map, each stroke parts in two as you zoom in and new ones come in between, so nothing is ever redrawn. Redrawn at each zoom shows the drawing's own hatch, made again at every whole zoom level. The live map only."
-          >
-            <option value="grow">Grows with the map</option>
-            <option value="tiles">Redrawn at each zoom</option>
-          </SelectField>
-        )}
-        {isGeographic && coverage !== 'province' && (
-          <SelectField
-            label="Hatch edge"
-            value={hatchEdge}
-            onChange={(event) => setHatchEdge(event.target.value as HatchEdge)}
-            description="Whole strokes keeps or leaves out each stroke by its middle, so the edge of the hatched region is made of whole strokes, as page 8 draws it. Cut at the line clips every stroke at the region's edge. The coastline cuts strokes either way."
-          >
-            <option value="cut">Cut at the line</option>
-            <option value="whole">Whole strokes</option>
-          </SelectField>
-        )}
-        {isGeographic && (
+        </SidebarSection>
+        <SidebarSection title="Labels and overlaps" className="space-y-4">
           <NumericRangeField
-            label="Channel gap"
-            value={channelGap}
+            label="White label outline width"
+            value={composition.labelHalo}
             min={0}
-            max={3}
-            step={0.1}
+            max={5}
+            step={0.2}
             unit="px"
-            description="Water kept along every shore, so channels narrower than a pixel at this scale still read: Vancouver Island stays apart from the mainland. 0 draws the coastline as it is."
-            onChange={setChannelGap}
+            description="A white edge follows each letter where labels meet roads or hatching. Values are in drawing pixels."
+            onChange={(labelHalo) => setComposition((previous) => ({ ...previous, labelHalo }))}
           />
-        )}
-        {isGeographic && (
-          <NumericRangeField
-            label="Smallest island"
-            value={minIslandKm2}
-            min={0}
-            max={25}
-            step={0.5}
-            unit="km²"
-            description="Islands smaller than this are left out of the land, its hatch and the channel gap. Most of the coast's 6,000 islets are under 1 km²: leaving them out clears the specks offshore."
-            onChange={setMinIslandKm2}
+          <CheckboxField
+            label="Allow illustration overlap"
+            checked={composition.allowIllustrationOverlap}
+            onCheckedChange={(allowIllustrationOverlap) =>
+              setComposition((previous) => ({ ...previous, allowIllustrationOverlap }))
+            }
+            description="Let drawings such as the bear cross the forest edge independently of the land-clipped hatching."
           />
-        )}
-        {isGeographic && (
-          <NumericRangeField
-            label="Smallest lake"
-            value={minLakeKm2}
-            min={0}
-            max={25}
-            step={0.5}
-            unit="km²"
-            description="Lakes smaller than this are filled as land: no pin-holes in the hatch. 2 km² closes about 500 of BC's 1,150 lakes."
-            onChange={setMinLakeKm2}
-          />
-        )}
-        <NumericRangeField
-          label="Stroke spacing"
-          value={activeHatch.spacing}
-          min={limits.spacing.min}
-          max={limits.spacing.max}
-          step={0.1}
-          unit="px"
-          onChange={(value) => updateHatch('spacing', value)}
-        />
-        <NumericRangeField
-          label="Band height"
-          value={activeHatch.bandHeight}
-          min={limits.bandHeight.min}
-          max={limits.bandHeight.max}
-          step={0.5}
-          unit="px"
-          onChange={(value) => updateHatch('bandHeight', value)}
-        />
-        <NumericRangeField
-          label="Stroke width"
-          value={activeHatch.strokeWidth}
-          min={0.3}
-          max={2.4}
-          step={0.05}
-          unit="px"
-          onChange={(value) => updateHatch('strokeWidth', value)}
-        />
-        <NumericRangeField
-          label="Band curvature"
-          value={activeHatch.curvature}
-          min={0}
-          max={24}
-          step={0.5}
-          onChange={(value) => updateHatch('curvature', value)}
-        />
-        {patchStyle && (
-          <>
-            <NumericRangeField
-              label="Patch width"
-              value={patchHatch.patchSize}
-              min={PATCH_HATCH_LIMITS.patchSize.min}
-              max={PATCH_HATCH_LIMITS.patchSize.max}
-              step={5}
-              unit="px"
-              onChange={(patchSize) => setPatchHatch((previous) => ({ ...previous, patchSize }))}
-            />
-            <NumericRangeField
-              label="Patch lean"
-              value={patchHatch.lean}
-              min={PATCH_HATCH_LIMITS.lean.min}
-              max={PATCH_HATCH_LIMITS.lean.max}
-              step={1}
-              unit="°"
-              onChange={(lean) => setPatchHatch((previous) => ({ ...previous, lean }))}
-            />
-            <SelectField
-              label="Where patches meet"
-              value={patchHatch.join === 0 ? 'cut' : 'join'}
-              onChange={(event) =>
-                setPatchHatch((previous) => ({
-                  ...previous,
-                  join: event.target.value === 'join' ? undefined : 0,
-                }))
-              }
-              description="Joined (the default): a stroke the edge of a patch cuts joins the nearest cut stroke across the edge into one line, when the two run on nearly in line, so the patches meet with no stubs or gaps. Some joined lines are longer than one stroke. Cut: each patch keeps its own side of the stroke. Either way, two strokes whose ends touch are drawn as one curve."
-            >
-              <option value="cut">Strokes cut at the edge</option>
-              <option value="join">Strokes joined across</option>
-            </SelectField>
-          </>
-        )}
-        <NumberField
-          label="Pattern seed"
-          value={activeHatch.seed}
-          min={0}
-          max={999999}
-          step={1}
-          precision={0}
-          updateOn="commit"
-          clampOn="commit"
-          onValueChange={(value) => updateHatch('seed', value)}
-        />
-        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             size="xs"
             variant="outline"
-            onClick={() => {
-              if (patchStyle) setPatchHatch({ ...DEFAULT_PAGE8_HATCH_OPTIONS })
-              else if (ridgeStyle) setRidgeHatch({ ...DEFAULT_RIDGE_HATCH_OPTIONS })
-              else setHatch({ ...DEFAULT_HATCH_OPTIONS })
-            }}
+            onClick={() =>
+              setComposition((previous) => ({
+                ...previous,
+                labelHalo: DEFAULT_COMPOSITION_OPTIONS.labelHalo,
+                allowIllustrationOverlap: DEFAULT_COMPOSITION_OPTIONS.allowIllustrationOverlap,
+              }))
+            }
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-            Reset hatching
+            Reset labels and overlaps
           </Button>
-          <span className="text-xs text-muted-foreground" role="status">
-            {view === 'live'
-              ? hatchError && !hatchDrawing
-                ? `Hatch: ${hatchError}`
-                : updating
-                  ? 'Drawing hatch tiles…'
-                  : 'Map current'
-              : updating
-                ? 'Updating drawing…'
-                : 'Drawing current'}
-          </span>
-        </div>
-      </SidebarSection>
-      <SidebarSection title="Labels and overlaps" className="space-y-4">
-        <NumericRangeField
-          label="White label outline width"
-          value={composition.labelHalo}
-          min={0}
-          max={5}
-          step={0.2}
-          unit="px"
-          description="A white edge follows each letter where labels meet roads or hatching. Values are in drawing pixels."
-          onChange={(labelHalo) => setComposition((previous) => ({ ...previous, labelHalo }))}
-        />
-        <CheckboxField
-          label="Allow illustration overlap"
-          checked={composition.allowIllustrationOverlap}
-          onCheckedChange={(allowIllustrationOverlap) =>
-            setComposition((previous) => ({ ...previous, allowIllustrationOverlap }))
-          }
-          description="Let drawings such as the bear cross the forest edge independently of the land-clipped hatching."
-        />
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          onClick={() =>
-            setComposition((previous) => ({
-              ...previous,
-              labelHalo: DEFAULT_COMPOSITION_OPTIONS.labelHalo,
-              allowIllustrationOverlap: DEFAULT_COMPOSITION_OPTIONS.allowIllustrationOverlap,
-            }))
-          }
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-          Reset labels and overlaps
-        </Button>
-      </SidebarSection>
-      <SidebarSection title="Map layers" icon={Layers} className="space-y-3">
-        {LAYERS.map((layer) => (
-          <ToggleRow
-            key={layer.id}
-            label={layer.label}
-            active={layers[layer.id]}
-            tone="primary"
-            onClick={() => setLayers((previous) => ({ ...previous, [layer.id]: !previous[layer.id] }))}
-          />
-        ))}
-        <p className="text-xs leading-5 text-muted-foreground">
-          These choices apply to the map preview and its SVG export.
-        </p>
-        {view === 'live' && (
-          <>
-            <p className="pt-1 text-xs font-medium text-muted-foreground">Come in as you zoom, live map only</p>
-            {LIVE_DETAILS.map((item) => (
-              <Fragment key={item.id}>
-                <ToggleRow
-                  label={item.label}
-                  description={item.description}
-                  active={detail[item.id]}
-                  tone="primary"
-                  onClick={() => setDetail((previous) => ({ ...previous, [item.id]: !previous[item.id] }))}
-                />
-                {item.dial && detail[item.id] && (
-                  <NumericRangeField
-                    label={`${item.label} density`}
-                    className="px-1 pb-1"
-                    headerClassName="text-xs font-medium"
-                    value={detail.density[item.dial.id] * 100}
-                    min={LIVE_DENSITY_RANGE.min * 100}
-                    max={LIVE_DENSITY_RANGE.max * 100}
-                    step={LIVE_DENSITY_RANGE.step * 100}
-                    unit="%"
-                    description={item.dial.description}
-                    onChange={(value) =>
-                      setDetail((previous) => ({
-                        ...previous,
-                        density: { ...previous.density, [item.dial!.id]: value / 100 },
-                      }))
-                    }
+        </SidebarSection>
+        <SidebarSection title="Map layers" icon={Layers} className="space-y-3">
+          {LAYERS.map((layer) => (
+            <ToggleRow
+              key={layer.id}
+              label={layer.label}
+              active={layers[layer.id]}
+              tone="primary"
+              onClick={() => setLayers((previous) => ({ ...previous, [layer.id]: !previous[layer.id] }))}
+            />
+          ))}
+          <p className="text-xs leading-5 text-muted-foreground">
+            These choices apply to the map preview and its SVG export.
+          </p>
+          {view === 'live' && (
+            <>
+              <p className="pt-1 text-xs font-medium text-muted-foreground">Come in as you zoom, live map only</p>
+              {LIVE_DETAILS.map((item) => (
+                <Fragment key={item.id}>
+                  <ToggleRow
+                    label={item.label}
+                    description={item.description}
+                    active={detail[item.id]}
+                    tone="primary"
+                    onClick={() => setDetail((previous) => ({ ...previous, [item.id]: !previous[item.id] }))}
                   />
-                )}
-              </Fragment>
-            ))}
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => setDetail((previous) => ({ ...previous, density: DEFAULT_LIVE_DENSITY }))}
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-              Reset densities
-            </Button>
-            <p className="pt-1 text-xs font-medium text-muted-foreground">Under the hatch, live map only</p>
-            <ToggleRow
-              label="Relief"
-              description="Faint hill shading from the open Terrarium elevation tiles, on the province only."
-              active={ground.relief}
-              tone="primary"
-              onClick={() => setGround((previous) => ({ ...previous, relief: !previous.relief }))}
-            />
-            <ToggleRow
-              label="Paper grain"
-              description="Fine specks in the hatch's green, sharp at any zoom."
-              active={ground.grain}
-              tone="primary"
-              onClick={() => setGround((previous) => ({ ...previous, grain: !previous.grain }))}
-            />
-          </>
-        )}
-      </SidebarSection>
-      <SidebarSection title="How the drawing is made" className="space-y-2">
-        <p className="text-xs leading-5 text-muted-foreground">
-          {isGeographic
-            ? 'Geographic land and highway data define the base map. Trees share a branch construction, and activity motifs are assembled from shapes and strokes. The Elements view explains each construction.'
-            : 'Authored curves describe the schematic coastline and roads. Trees share a branch construction, and activity symbols are assembled from shapes and strokes. The Elements view explains each construction.'}
-        </p>
-        <p className="text-xs leading-5 text-muted-foreground">
-          {isGeographic
-            ? 'Page 8 is the style reference. Hatch coverage, trees and the decorative motifs are illustration choices, not mapped forest or activity locations; the live map stands its trees by forest zone.'
-            : 'Page 8 is the visual reference. Compare proportions and placement there; the reconstructed drawing is an editable interpretation.'}
-        </p>
-        {isGeographic && (
-          <>
-            <p className="text-xs leading-5 text-muted-foreground">{GEOGRAPHIC_MAP_INFO.projection}</p>
-            <p className="text-xs leading-5 text-muted-foreground">
-              {(view === 'live'
-                ? [...GEOGRAPHIC_MAP_INFO.sources, ...LIVE_ATLAS_SOURCES]
-                : GEOGRAPHIC_MAP_INFO.sources
-              ).map((source, index) => (
-                <span key={source.url}>
-                  {index > 0 && ' · '}
-                  <a
-                    href={source.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-primary underline-offset-2 hover:underline"
-                  >
-                    {source.title}
-                  </a>
-                </span>
+                  {item.dial && detail[item.id] && (
+                    <NumericRangeField
+                      label={`${item.label} density`}
+                      className="px-1 pb-1"
+                      headerClassName="text-xs font-medium"
+                      value={detail.density[item.dial.id] * 100}
+                      min={LIVE_DENSITY_RANGE.min * 100}
+                      max={LIVE_DENSITY_RANGE.max * 100}
+                      step={LIVE_DENSITY_RANGE.step * 100}
+                      unit="%"
+                      description={item.dial.description}
+                      onChange={(value) =>
+                        setDetail((previous) => ({
+                          ...previous,
+                          density: { ...previous.density, [item.dial!.id]: value / 100 },
+                        }))
+                      }
+                    />
+                  )}
+                </Fragment>
               ))}
-            </p>
-          </>
-        )}
-      </SidebarSection>
-    </MapSidebarShell>
-  )
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => setDetail((previous) => ({ ...previous, density: DEFAULT_LIVE_DENSITY }))}
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                Reset densities
+              </Button>
+              <p className="pt-1 text-xs font-medium text-muted-foreground">Under the hatch, live map only</p>
+              <ToggleRow
+                label="Relief"
+                description="Faint hill shading from the open Terrarium elevation tiles, on the province only."
+                active={ground.relief}
+                tone="primary"
+                onClick={() => setGround((previous) => ({ ...previous, relief: !previous.relief }))}
+              />
+              <ToggleRow
+                label="Paper grain"
+                description="Fine specks in the hatch's green, sharp at any zoom."
+                active={ground.grain}
+                tone="primary"
+                onClick={() => setGround((previous) => ({ ...previous, grain: !previous.grain }))}
+              />
+            </>
+          )}
+        </SidebarSection>
+        <SidebarSection title="How the drawing is made" className="space-y-2">
+          <p className="text-xs leading-5 text-muted-foreground">
+            {isGeographic
+              ? 'Geographic land and highway data define the base map. Trees share a branch construction, and activity motifs are assembled from shapes and strokes. The Elements view explains each construction.'
+              : 'Authored curves describe the schematic coastline and roads. Trees share a branch construction, and activity symbols are assembled from shapes and strokes. The Elements view explains each construction.'}
+          </p>
+          <p className="text-xs leading-5 text-muted-foreground">
+            {isGeographic
+              ? 'Page 8 is the style reference. Hatch coverage, trees and the decorative motifs are illustration choices, not mapped forest or activity locations; the live map stands its trees by forest zone.'
+              : 'Page 8 is the visual reference. Compare proportions and placement there; the reconstructed drawing is an editable interpretation.'}
+          </p>
+          {isGeographic && (
+            <>
+              <p className="text-xs leading-5 text-muted-foreground">{GEOGRAPHIC_MAP_INFO.projection}</p>
+              <p className="text-xs leading-5 text-muted-foreground">
+                {(view === 'live'
+                  ? [...GEOGRAPHIC_MAP_INFO.sources, ...LIVE_ATLAS_SOURCES]
+                  : GEOGRAPHIC_MAP_INFO.sources
+                ).map((source, index) => (
+                  <span key={source.url}>
+                    {index > 0 && ' · '}
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-primary underline-offset-2 hover:underline"
+                    >
+                      {source.title}
+                    </a>
+                  </span>
+                ))}
+              </p>
+            </>
+          )}
+        </SidebarSection>
+      </MapSidebarShell>
+    )
 
   // The open view fills the map's pane, as a map page's map does.
   const pane =
-    view === 'live' ? (
+    view === 'packages' ? (
+      <MapPackageView packages={packages} />
+    ) : view === 'live' ? (
       !paths.ready ? (
         <div className="p-4 text-sm text-muted-foreground" role="status">
           {paths.error ? (
@@ -1121,7 +1139,11 @@ export default function DevIllustratedMap() {
       desktopSidebarWidth={340}
       mobileInitialSheetState="collapsed"
       mobilePeekTitle="Rainforest to Rockies"
-      mobilePeekSubtitle={`${viewLabel} · ${isGeographic ? (patchStyle ? 'Page 8 patches' : ridgeStyle ? 'Page 8 ridges' : 'Continuous bands') : 'Schematic'}${updating && drawsMap ? ' · updating' : ''}`}
+      mobilePeekSubtitle={
+        view === 'packages'
+          ? viewLabel
+          : `${viewLabel} · ${isGeographic ? (patchStyle ? 'Page 8 patches' : ridgeStyle ? 'Page 8 ridges' : 'Continuous bands') : 'Schematic'}${updating && drawsMap ? ' · updating' : ''}`
+      }
     >
       <div className="absolute inset-0 flex flex-col bg-background">
         {/* On phones the navbar's floating title and search sit over the top of the pane. */}

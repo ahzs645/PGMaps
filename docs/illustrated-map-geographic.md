@@ -404,6 +404,20 @@ The islets are what reads as specks offshore: almost every ring, almost none of 
 
 `compassLettering: 'smallcaps'` sets the compass's BC in Great Forest Small Caps outlines, 17 units tall on the badge lettering's baseline, in place of the constructed badge letters. It applies to either compass, the page 8 one or the catalogue one. N, E, S and W keep their badge letters.
 
+## Map packages
+
+A theme restyles this map; a **map package** is another illustrated map altogether, opened in the workshop's _Map packages_ tab. It is a ZIP (`mapPackage.ts`) of:
+
+- `map.json`: name, description, credits and the map's SHA-256;
+- `map.html`: the map as one page that needs no other file;
+- `README.txt`.
+
+Reading one checks the sizes, the JSON and the checksum. Packages are kept in this browser's IndexedDB (`mapPackageStore.ts`) and never uploaded, so a map that may not be published can still be opened here.
+
+The map is someone's program, so it runs sealed. Its frame has no `allow-same-origin` (`MAP_PACKAGE_SANDBOX`): it cannot read the site's pages or storage, and has no storage of its own. `mapPackageDocument` puts a content policy ahead of the page that lets it load only what is inside it. A link in it may open a tab. Keep both when changing the frame.
+
+`npx tsx scripts/illustrated-map/pack-map.ts map.html out.pgmaps-map.zip --name="…" --credits="…"` packs any map that is one HTML file. `npm run middle-earth:package` builds and packs the [Middle-earth atlas](../standalone/middle-earth/README.md) from its private local assets, into its ignored `dist/`: that package holds third-party work, so never commit or publish it.
+
 ## Map themes
 
 A map theme is the map's look as one file: a ZIP with `theme.json`, its fonts under `fonts/`, and a `README.txt` that lists each font's licence (`mapTheme.ts`). `theme.json` holds:
