@@ -4,6 +4,7 @@
  * province is there at every zoom, and what comes in as the map zooms: rivers, mountains with the
  * level each first stands at, and names. The drawing and its exports never read it. No DOM.
  */
+import type { LetteringSource } from './lettering'
 import type { HatchTileAreas, LngLatRings } from '@pgmaps/geo-toolkit/patterns'
 import type { LandFilter } from './geographic'
 
@@ -209,7 +210,7 @@ const unitY = (lat: number) => {
  * are page elements over the map, which the map's own search for room cannot see.
  */
 function clearZoom(name: string, lng: number, lat: number, zoom: number, standing: readonly StandingBox[]): number {
-  const halfWidth = Math.min(name.length, 14) * 3.4 + 4
+  const halfWidth = Math.min(name.length, 14) * 4.2 + 4
   const x = unitX(lng)
   const y = unitY(lat)
   const near = standing
@@ -233,22 +234,54 @@ function clearZoom(name: string, lng: number, lat: number, zoom: number, standin
   return 15
 }
 
+/** The fonts the drawing is lettered in, by role; a role left out is the built-in Great Forest. */
+export interface NameLettering {
+  places?: LetteringSource
+  regions?: LetteringSource
+}
+/** The names lettered as the drawing's regions are; the rest are lettered as its places. */
+export const REGION_NAME_KINDS: ReadonlySet<string> = new Set(['sea', 'range'])
+/** The capitals and marks that both built-in Great Forest faces have. */
+const GREAT_FOREST_TEXT = /^[ -~ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝ’]*$/
+
+/**
+ * A name in capitals for a lettering font, or null where the font lacks a letter of it, as Great
+ * Forest does for some Indigenous names (Ḵ, ʔ, ə): those are set whole in BC Sans, as written.
+ */
+export function letteredName(name: string, font?: LetteringSource): string | null {
+  const text = name.normalize('NFC').toUpperCase()
+  const has = typeof font === 'object' ? [...text].every((letter) => font.glyph(letter)) : GREAT_FOREST_TEXT.test(text)
+  return has ? text : null
+}
+
 /**
  * Names as points, each with its kind, the zoom it comes in at and its place in the queue for room.
  * `taken` are the names, in lower case, that the drawing's own lettering already sets, `standing` its pieces.
+ * `text` is the name as it is lettered: in capitals, as the drawing's are, or as written where
+ * `plain` says the lettering font lacks a letter of it.
  */
 export function namesGeoJson(
   file: LiveAtlasFile,
   taken: ReadonlySet<string> = new Set(),
   standing: readonly StandingBox[] = [],
+  lettering: NameLettering = {},
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = []
-  const add = (kind: string, name: string, lng: number, lat: number, zoom: number, sort: number) =>
+  const add = (kind: string, name: string, lng: number, lat: number, zoom: number, sort: number) => {
+    const lettered = letteredName(name, REGION_NAME_KINDS.has(kind) ? lettering.regions : lettering.places)
     features.push({
       type: 'Feature',
-      properties: { kind, name, zoom: clearZoom(name, lng, lat, zoom, standing), sort },
+      properties: {
+        kind,
+        name,
+        text: lettered ?? name,
+        plain: lettered === null,
+        zoom: clearZoom(name, lng, lat, zoom, standing),
+        sort,
+      },
       geometry: { type: 'Point', coordinates: [lng, lat] },
     })
+  }
   for (const [kind, rank, name, lng, lat] of file.names)
     if (!taken.has(name.toLowerCase())) add(kind, name, lng, lat, NAME_ZOOM[kind][rank] ?? 10, rank * 10)
   for (const [lng, lat, , , level, name] of file.peaks)

@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { inkRegion, inkRegionContains, mercatorUnit } from '@pgmaps/geo-toolkit/patterns'
 import { describe, expect, it } from 'vitest'
+import { letteringFontFromBytes } from './letteringFont'
 import {
   filterPolygons,
+  letteredName,
   namesGeoJson,
   riversGeoJson,
   ringKm2,
@@ -143,6 +145,36 @@ describe('the live atlas', () => {
     const standing = [{ lngLat: [lng, lat + 0.005] as const, box: [-40, -40, 80, 80] as const, scale: () => 1 }]
     const moved = namesGeoJson(file, new Set(), standing).features.find((f) => f.properties!.name === 'Fort Nelson')!
     expect(moved.properties!.zoom).toBeGreaterThan(zoom('Fort Nelson'))
+  })
+})
+
+describe('name lettering', () => {
+  const great = (file: string) =>
+    letteringFontFromBytes(new Uint8Array(readFileSync(`public/illustrated-map/fonts/great-forest/${file}`)))
+
+  it('sets names in capitals, and as written where Great Forest lacks a letter', () => {
+    expect(letteredName('Squamish')).toBe('SQUAMISH')
+    expect(letteredName('Tête Jaune Cache')).toBe('TÊTE JAUNE CACHE')
+    expect(letteredName('Ḵ’wa')).toBeNull()
+    const { features } = namesGeoJson(file)
+    const plain = features.filter((f) => f.properties!.plain)
+    expect(plain.length).toBeGreaterThan(0)
+    expect(plain.length).toBeLessThan(40)
+    for (const { properties } of plain) expect(properties!.text).toBe(properties!.name)
+  })
+
+  it('never sets a letter the font files lack', () => {
+    const fonts = [great('GreatForest-SmallCaps-website.ttf'), great('GreatForestv2-Simplified.ttf')]
+    const letters = new Set(
+      namesGeoJson(file)
+        .features.filter((f) => !f.properties!.plain)
+        .flatMap((f) => [...(f.properties!.text as string)]),
+    )
+    for (const font of fonts) expect([...letters].filter((letter) => !font.glyph(letter))).toEqual([])
+    // A theme's own font decides for itself.
+    const none = { name: 'No Q', unitsPerEm: 1000, glyph: (c: string) => (c === 'Q' ? undefined : fonts[0].glyph(c)) }
+    expect(letteredName('Squamish', none)).toBeNull()
+    expect(letteredName('Hope', none)).toBe('HOPE')
   })
 })
 

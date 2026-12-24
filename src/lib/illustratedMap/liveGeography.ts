@@ -340,19 +340,23 @@ export function liveDrawingZoom(): number {
 }
 
 /**
- * How far illustrations and names on a live map follow the map's scale either side of the
- * drawing's own (`liveDrawingZoom`): names stay readable when the map is small and do not crowd it
- * when it is large.
+ * How far each kind of piece follows the map's scale on a live map, against its drawn size at the
+ * drawing's own (`liveDrawingZoom`). Zoomed out they shrink with the map as far as `min`; zoomed in
+ * they settle at `max`, sized to stand among the mountains (34 to 60 px) and trees (15 to 22 px)
+ * that come in with the zoom rather than tower over them. A route's number needs the most room.
  */
 export const LIVE_ILLUSTRATION_SCALE = {
-  symbols: { min: 0.25, max: 1.6 },
-  labels: { min: 0.4, max: 1.25 },
-} as const
+  tree: { min: 0.25, max: 0.62 },
+  motif: { min: 0.25, max: 0.66 },
+  shield: { min: 0.3, max: 0.85 },
+  place: { min: 0.25, max: 0.7 },
+  'place-label': { min: 0.4, max: 0.68 },
+  'region-label': { min: 0.4, max: 0.72 },
+} as const satisfies Record<LiveIllustration['kind'], { min: number; max: number }>
+export const LIVE_ILLUSTRATION_KINDS = Object.keys(LIVE_ILLUSTRATION_SCALE) as LiveIllustration['kind'][]
 
-/** Each scale at a zoom: the map's own scale against the drawing's, within its limits. */
-export function illustrationScales(zoom: number, drawingZoom = liveDrawingZoom()) {
-  const relative = 2 ** (zoom - drawingZoom)
-  const within = ({ min, max }: { readonly min: number; readonly max: number }) =>
-    Math.min(max, Math.max(min, relative))
-  return { symbols: within(LIVE_ILLUSTRATION_SCALE.symbols), labels: within(LIVE_ILLUSTRATION_SCALE.labels) }
+/** A kind's scale at a zoom: the map's own scale against the drawing's, within its limits. */
+export function illustrationScale(kind: LiveIllustration['kind'], zoom: number, drawingZoom = liveDrawingZoom()) {
+  const { min, max } = LIVE_ILLUSTRATION_SCALE[kind]
+  return Math.min(max, Math.max(min, 2 ** (zoom - drawingZoom)))
 }

@@ -35,7 +35,7 @@ import { hatchRecipeFromSettings } from '@/lib/illustratedMap/mapTheme'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import type { GeographicMapOptions, HiddenRoadStretch, LandFilter } from '@/lib/illustratedMap/geographic'
 import {
-  illustrationScales,
+  illustrationScale,
   liveDrawingZoom,
   liveFrameBounds,
   liveHatchAreas,
@@ -119,19 +119,11 @@ function FitFrame({ bounds }: { bounds: [[number, number], [number, number]] }) 
 
 /**
  * A road width in drawing units as a map width: the drawn width at the drawing's own scale,
- * following the map's scale round it from half to one and a half times.
+ * following the map's scale down to half of it zoomed out, and no wider than drawn zoomed in.
  */
 function roadWidth(drawn: number) {
   const zoom = liveDrawingZoom()
-  return [
-    'interpolate',
-    ['exponential', 2],
-    ['zoom'],
-    zoom - 1,
-    drawn * 0.5,
-    zoom + Math.log2(1.5),
-    drawn * 1.5,
-  ] as const
+  return ['interpolate', ['exponential', 2], ['zoom'], zoom - 1, drawn * 0.5, zoom, drawn] as const
 }
 const PRIMARY = ['==', ['get', 'role'], 'primary'] as const
 
@@ -346,10 +338,10 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
     const standing = pieces.map((piece) => ({
       lngLat: piece.lngLat,
       box: piece.box,
-      scale: (zoom: number) => illustrationScales(zoom, drawingZoom)[piece.layer === 'labels' ? 'labels' : 'symbols'],
+      scale: (zoom: number) => illustrationScale(piece.kind, zoom, drawingZoom),
     }))
-    return namesGeoJson(ink.atlas, new Set(taken), standing)
-  }, [ink, pieces])
+    return namesGeoJson(ink.atlas, new Set(taken), standing, props.lettering)
+  }, [ink, pieces, props.lettering])
   // MapLibre can fail as it starts (no WebGL2, a lost GPU). Say so here, with the cause, rather than
   // letting the route's error screen take the whole workshop and its settings with it.
   const [createError, setCreateError] = useState<string | null>(null)
@@ -583,7 +575,7 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
           visible={shown.roads}
           layerOrder={7}
         />
-        {names && <LiveNames data={names} visible={detail.names} layerOrder={8} />}
+        {names && <LiveNames data={names} lettering={props.lettering} visible={detail.names} layerOrder={8} />}
         <LiveIllustrations pieces={pieces} symbols={shown.symbols} labels={shown.labels} />
         <FitFrame bounds={frame} />
       </Map>
