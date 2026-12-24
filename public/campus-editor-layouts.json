@@ -121,6 +121,38 @@
           ]
         },
         {
+          "label": "Places",
+          "editor": "places",
+          "editorTitle": "Places",
+          "sections": [
+            {
+              "label": "Add",
+              "items": [
+                "addPlace"
+              ]
+            },
+            {
+              "label": "Edit",
+              "rows": 2,
+              "items": [
+                "undo",
+                "redo"
+              ]
+            },
+            {
+              "label": "File",
+              "primary": "export",
+              "rows": 2,
+              "items": [
+                "save",
+                "export",
+                "open",
+                "floorPlans"
+              ]
+            }
+          ]
+        },
+        {
           "label": "Try a walk",
           "editor": "walk",
           "editorTitle": "Try a walk"
@@ -218,6 +250,15 @@
           "hint": "Give rooms to an organization and set who comes first.",
           "commands": [
             "offices"
+          ]
+        },
+        {
+          "label": "Places",
+          "icon": "map",
+          "hint": "Add what people look for, such as a first aid kit or a pay station.",
+          "commands": [
+            "addPlace",
+            "places"
           ]
         },
         {

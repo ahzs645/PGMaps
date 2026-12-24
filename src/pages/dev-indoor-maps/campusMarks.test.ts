@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'fflate'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { visitorDirectory } from '../../../scripts/indoor-maps/directory/rooms.mjs'
-import { formatMarks, isMark, markKinds, markProblems, readMarks, searchMarks } from './campusMarks'
+import { formatMarks, isMark, markKinds, markProblems, noDirections, readMarks, searchMarks } from './campusMarks'
 import { indoors } from './campusJourney'
 import { campusStats, type StatsPacket } from './campusStats'
 import entrances from './entrances.json'
@@ -100,6 +100,33 @@ describe('walking to a mark', () => {
       const away = doors.map((door) => Math.hypot(door.x - exit.at[0], door.z - exit.at[1]))
       expect(Math.min(...away)).toBeGreaterThan(5)
     }
+  })
+
+  it('never leads to what is for an alarm or a fire, wherever it is', () => {
+    const never = Object.keys(markKinds).filter((kind) => noDirections(kind as keyof typeof markKinds))
+    expect(never.sort()).toEqual(['assembly-point', 'emergency-exit', 'fire-alarm', 'fire-extinguisher', 'refuge-area'])
+    for (const kind of never)
+      expect(markEnd({ ...one('cashier-windows-07'), kind: kind as 'fire-alarm' }, campus, stats), kind).toBeUndefined()
+  })
+
+  it('ends on the closest path for a mark outdoors, if there is one', () => {
+    const { network } = campus
+    const { x_m_per_degree: mx, y_m_per_degree: my } = network.walks.projection
+    const [lng, lat] = network.onEdge(network.walks.edges[0].id, [-122.8136, 53.8915]).coordinate
+    // Made up. No bus stops here.
+    const stop = (north: number) => ({
+      id: 'made-up',
+      kind: 'bus-stop' as const,
+      name: 'Made up',
+      floor: 'outdoors' as const,
+      at: [lng, lat + north / my] as [number, number],
+    })
+    const end = markEnd(stop(3), campus)!
+    expect(end.metres).toBeLessThanOrEqual(3.01)
+    expect(end.place.name).not.toContain('map point')
+    const { coordinate } = end.place as unknown as { coordinate: [number, number] }
+    expect(Math.hypot((coordinate[0] - lng) * mx, (coordinate[1] - lat) * my)).toBeLessThan(7)
+    expect(markEnd(stop(5000), campus)).toBeUndefined()
   })
 
   it('ends at a listed place on the same floor, close by, for every other mark', () => {

@@ -9,17 +9,24 @@ import { plural } from '../EditorChanges'
 import { changedParts, changedRooms, revertGroup } from '../organizationDraft'
 import { pathLinesNow, revertPath } from '../pathDraft'
 import { useChoosePath } from '../PathEditor'
+import type { CampusMark } from '../campusMarks'
+import { revertMark } from '../marksDraft'
+import { changeText, floorText } from '../PlaceParts'
 import { pathPreviewAtom, pathsAtom } from '../state/paths'
+import { placePreviewAtom, placesAtom } from '../state/places'
 import { organizationPreviewAtom, organizationsAtom } from '../state/review'
 import type { EditorStep } from './steps'
 
-/** Everything changed so far, in both files, and what has to be fixed before it can be saved. */
+/** Everything changed so far, in every file, and what has to be fixed before it can be saved. */
 export function ChangesView({
   onStep,
   onOffice,
+  onPlace,
 }: {
   onStep: (step: EditorStep) => void
   onOffice: (id: string) => void
+  /** Opens it and shows it on the map. */
+  onPlace: (mark: CampusMark) => void
 }) {
   const { data: desk } = useRead(pathsAtom)
   const { data: preview } = useRead(pathPreviewAtom)
@@ -27,8 +34,11 @@ export function ChangesView({
   const { data: offices } = useRead(organizationPreviewAtom)
   const actPaths = useAtomSet(pathsAtom)
   const actOffices = useAtomSet(organizationsAtom)
+  const { data: places } = useRead(placesAtom)
+  const { data: placePreview } = useRead(placePreviewAtom)
+  const actPlaces = useAtomSet(placesAtom)
   const choosePath = useChoosePath()
-  if (!desk || !preview || !groups || !offices) return null
+  if (!desk || !preview || !groups || !offices || !places || !placePreview) return null
   const nameOf = (id: string) => desk.edits.paths[id]?.name ?? preview.network.nameOf(id)
   const doors = doorRows(desk)
   const paths = preview.changed.map((id) => {
@@ -92,9 +102,24 @@ export function ChangesView({
       )
     }),
   ]
+  const marks = placePreview.changes.map((change) => {
+    const { id, was, now } = change
+    return (
+      <Row
+        key={id}
+        title={(now ?? was)!.name}
+        note={changeText(change) + ' · ' + floorText((now ?? was)!.floor)}
+        onOpen={now ? () => onPlace(now) : undefined}
+        onRevert={() => actPlaces({ edit: (marks) => revertMark(marks, places.file, id) })}
+      />
+    )
+  })
   const wrong = [
     ...preview.wrong.map((p) => [p.path ? nameOf(p.path) : p.door, p.message]),
     ...offices.wrong.map((p) => [p.id && (offices.offices.group(p.id)?.name ?? p.id), p.message]),
+    ...placePreview.problems.flatMap((p) =>
+      p.fix ? [[places.marks.find((mark) => mark.id === p.id)?.name || p.id, p.message]] : [],
+    ),
   ]
   return (
     <div className="min-h-0 flex-1 overflow-auto">
@@ -112,7 +137,8 @@ export function ChangesView({
       <Part title="Paths" rows={paths} />
       <Part title="Doors" rows={entrances} />
       <Part title="Offices" rows={organizations} />
-      {!paths.length && !entrances.length && !organizations.length && (
+      <Part title="Places" rows={marks} />
+      {!paths.length && !entrances.length && !organizations.length && !marks.length && (
         <p role="status" className="p-3 text-sm text-muted-foreground">
           Nothing has changed yet.
         </p>

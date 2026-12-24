@@ -5,7 +5,7 @@ import { city } from './alignment'
 import type { Floor } from './campus'
 import { entranceCandidates } from './entrances'
 import { facilityPaths } from './facilityRoutes'
-import type { PlanExit, Site } from './floorPlan'
+import type { PlanExit, PlanSymbol, Site } from './floorPlan'
 import type { Point } from '@/lib/mapSheet/drawOps'
 import { venueNames, type Frame } from './mapFloors'
 import type { ModelRoom } from './modelNumbers'
@@ -29,6 +29,7 @@ export function planSite(
   { network, modelRooms }: { network: Walking; modelRooms: readonly ModelRoom[] },
   frame: Frame,
   roads: RoadPacket,
+  symbols: readonly PlanSymbol[] = [],
 ): Site {
   const [lng, lat] = frame.at(0, 0)
   const north = 111320
@@ -83,5 +84,8 @@ export function planSite(
       const [x, z] = via![sill! - 1]
       return { name: room + ', floor ' + floor, at: local(frame.at(x, z)) }
     }),
+    symbols: symbols.flatMap((symbol) =>
+      symbol.floor === 'outdoors' ? [{ ...symbol, position: local(symbol.position) as XY }] : [],
+    ),
   }
 }

@@ -553,8 +553,10 @@ function drawFloor(
     const at = on(mark?.at ?? text?.at ?? frame.put(chosen.x, chosen.z, storeyElevation(storey) + 0.1))
     if (at && visible(at)) {
       const shown = chosen.name ?? selectedRoomLabel(chosen.id, text)
-      if (mark) badge(mark.mark, at, 28)
-      else {
+      if (mark) {
+        badge(mark.mark, at, 28)
+        hits.push({ box: around(at, 28, 28), hit: { mark: mark.mark, storey: storey as Storey }, drawn: true })
+      } else {
         context.beginPath()
         context.arc(at[0], at[1], 7, 0, 2 * Math.PI)
         context.fillStyle = drawingColours.selection
@@ -685,7 +687,7 @@ function drawFloor(
     if (!alpha) return
     context.globalAlpha = alpha
     badge(mark, [x, y], 20)
-    if (on) hits.push({ box: around([x, y], 20, 20), hit: { mark, storey: mark.floor }, drawn: true })
+    if (on) hits.push({ box: around([x, y], 20, 20), hit: { mark, storey: storey as Storey }, drawn: true })
   })
   context.globalAlpha = 1
   hits.push(...areaHits)

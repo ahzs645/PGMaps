@@ -21,6 +21,19 @@ import Users, { __iconNode as users } from 'lucide-react/dist/esm/icons/users.js
 import Vending, { __iconNode as vending } from 'lucide-react/dist/esm/icons/cup-soda.js'
 import Water, { __iconNode as water } from 'lucide-react/dist/esm/icons/glass-water.js'
 import Counter, { __iconNode as counter } from 'lucide-react/dist/esm/icons/hand-coins.js'
+import Refuge, { __iconNode as refuge } from 'lucide-react/dist/esm/icons/shield-check.js'
+import Chair, { __iconNode as chair } from 'lucide-react/dist/esm/icons/armchair.js'
+import Bandage, { __iconNode as bandage } from 'lucide-react/dist/esm/icons/bandage.js'
+import Eye, { __iconNode as eye } from 'lucide-react/dist/esm/icons/eye.js'
+import Accessible, { __iconNode as accessible } from 'lucide-react/dist/esm/icons/accessibility.js'
+import Car, { __iconNode as car } from 'lucide-react/dist/esm/icons/car.js'
+import Charger, { __iconNode as charger } from 'lucide-react/dist/esm/icons/plug-zap.js'
+import Bike, { __iconNode as bike } from 'lucide-react/dist/esm/icons/bike.js'
+import Bus, { __iconNode as bus } from 'lucide-react/dist/esm/icons/bus.js'
+import Ramp, { __iconNode as ramp } from 'lucide-react/dist/esm/icons/triangle-right.js'
+import Ear, { __iconNode as ear } from 'lucide-react/dist/esm/icons/ear.js'
+import Moon, { __iconNode as moon } from 'lucide-react/dist/esm/icons/moon.js'
+import Recycle, { __iconNode as recycle } from 'lucide-react/dist/esm/icons/recycle.js'
 import type { MarkKind } from './campusMarks'
 
 /** The same icon for the page and, as its shapes, for the map's canvas. */
@@ -33,6 +46,10 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   'fire-alarm': [Bell, bell],
   'emergency-phone': [Phone, phone],
   'assembly-point': [Users, users],
+  'refuge-area': [Refuge, refuge],
+  'evacuation-chair': [Chair, chair],
+  'bleeding-control': [Bandage, bandage],
+  eyewash: [Eye, eye],
   information: [Info, info],
   'bank-machine': [Banknote, banknote],
   'pay-station': [Parking, parking],
@@ -43,12 +60,24 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   washroom: [Toilet, toilet],
   lockers: [Lock, lock],
   directory: [Signpost, signpost],
+  'accessible-parking': [Accessible, accessible],
+  'visitor-parking': [Car, car],
+  'car-charger': [Charger, charger],
+  'bike-rack': [Bike, bike],
+  'bus-stop': [Bus, bus],
+  ramp: [Ramp, ramp],
+  'hearing-help': [Ear, ear],
+  'quiet-space': [Moon, moon],
+  recycling: [Recycle, recycle],
   'notice-board': [Note, note],
   fireplace: [Fireplace, fireplace],
   artwork: [Artwork, artwork],
 }
 export const MarkIcon = ({ kind }: { kind: MarkKind }) =>
   createElement(icons[kind][0], { className: 'size-4 shrink-0', 'aria-hidden': true })
+
+/** The icon's shapes, in a box of 24. */
+export const markShapes = (kind: MarkKind): IconNode => icons[kind][1]
 
 /** Lucide draws in a box of 24 with these few shapes. */
 function outline(node: IconNode) {

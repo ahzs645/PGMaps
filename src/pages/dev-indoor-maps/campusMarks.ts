@@ -1,27 +1,36 @@
-import { levels } from './facilityRoutes'
-import { venueOf, type Storey } from './mapFloors'
-import type { XY } from './walking'
+import { parseDate } from './openHours.ts'
 
 /**
  * campus-marks.json: small things worth finding that the drawing has no room for, such as a pay
- * station, an emergency exit or a fountain. A person checks each one before it is added. No DOM.
+ * station, an emergency exit or a fountain. A person checks each one before it is added. No DOM, and
+ * nothing only a bundler can load: the local dev server reads it too.
  */
+
+const storeys = ['B', '1', '2', '3', '4', '14-1', '14-2', '14-3', '11-1', '11-2'] as const
+/** As in `mapFloors.ts`, which only a bundler can load. */
+type Storey = (typeof storeys)[number]
+export type MarkFloor = Storey | 'outdoors'
 export interface CampusMark {
   /** Letters, digits and dashes, starting with a letter. It stays the same when the mark moves. */
   id: string
   kind: MarkKind
   name: string
-  floor: Storey
-  /** Two digits, such as 07. */
-  building: string
-  /** The floor drawing's own metres: x right, z down the plan. */
-  at: XY
+  floor: MarkFloor
+  /** Two digits, such as 07. A mark outdoors has none. */
+  building?: string
+  /** The floor drawing's own metres: x right, z down the plan. Outdoors, longitude and latitude. */
+  at: [number, number]
   /** The room it is in or serves, such as 07-204. Directions end there when they can. */
   room?: string
   note?: string
   /** Where the position comes from. */
   source?: string
+  /** YYYY-MM-DD, the day somebody last saw it there. */
+  checked?: string
 }
+/** The same mark, known to be on a floor. */
+export type FloorMark = CampusMark & { floor: Storey }
+export const onFloor = (mark: CampusMark): mark is FloorMark => mark.floor !== 'outdoors'
 
 /** The colours of the marks, white in the middle in either appearance. */
 export const markGroups = {
@@ -36,18 +45,24 @@ interface KindInfo {
   group: MarkGroup
   /** Other words it is searched by. */
   words?: string
-  /** Not a place to walk to: directions never end at it. */
+  /** Not a place to walk to: directions never end at it, and it is found only by name. */
   avoid?: true
+  /** For an emergency only: it is found like any other, but directions never end at it. */
+  noWalk?: true
 }
 const kinds = {
   'emergency-exit': { label: 'Emergency exit', group: 'safety', words: 'fire door', avoid: true },
   aed: { label: 'Defibrillator', group: 'safety', words: 'AED heart' },
   naloxone: { label: 'Naloxone kit', group: 'safety', words: 'Narcan overdose' },
   'first-aid': { label: 'First aid', group: 'safety', words: 'kit medical' },
-  'fire-extinguisher': { label: 'Fire extinguisher', group: 'safety' },
-  'fire-alarm': { label: 'Fire alarm', group: 'safety', words: 'pull station' },
+  'fire-extinguisher': { label: 'Fire extinguisher', group: 'safety', noWalk: true },
+  'fire-alarm': { label: 'Fire alarm', group: 'safety', words: 'pull station', noWalk: true },
   'emergency-phone': { label: 'Emergency phone', group: 'safety', words: 'telephone help' },
-  'assembly-point': { label: 'Assembly point', group: 'safety', words: 'muster evacuation' },
+  'assembly-point': { label: 'Assembly point', group: 'safety', words: 'muster evacuation', noWalk: true },
+  'refuge-area': { label: 'Refuge area', group: 'safety', words: 'rescue wait evacuation', noWalk: true },
+  'evacuation-chair': { label: 'Evacuation chair', group: 'safety', words: 'stairs' },
+  'bleeding-control': { label: 'Bleeding control kit', group: 'safety', words: 'tourniquet' },
+  eyewash: { label: 'Eyewash station', group: 'safety', words: 'eye wash shower' },
   information: { label: 'Information desk', group: 'service', words: 'help reception' },
   'bank-machine': { label: 'Bank machine', group: 'service', words: 'ATM ABM cash' },
   'pay-station': { label: 'Parking pay station', group: 'service', words: 'meter ticket' },
@@ -58,15 +73,28 @@ const kinds = {
   washroom: { label: 'Washroom', group: 'service', words: 'toilet restroom WC' },
   lockers: { label: 'Lockers', group: 'service' },
   directory: { label: 'Directory board', group: 'service', words: 'map sign' },
+  'accessible-parking': { label: 'Accessible parking', group: 'service', words: 'disabled wheelchair' },
+  'visitor-parking': { label: 'Visitor parking', group: 'service', words: 'car' },
+  'car-charger': { label: 'Car charger', group: 'service', words: 'EV electric charging' },
+  'bike-rack': { label: 'Bike rack', group: 'service', words: 'bicycle cycle parking' },
+  'bus-stop': { label: 'Bus stop', group: 'service', words: 'transit' },
+  ramp: { label: 'Ramp', group: 'service', words: 'wheelchair step-free' },
+  'hearing-help': { label: 'Hearing assistance', group: 'service', words: 'loop listening' },
+  'quiet-space': { label: 'Quiet space', group: 'service', words: 'prayer rest' },
+  recycling: { label: 'Recycling', group: 'service', words: 'bin garbage waste' },
   'notice-board': { label: 'Notice board', group: 'feature', words: 'bulletin posters' },
   fireplace: { label: 'Fireplace', group: 'feature' },
   artwork: { label: 'Artwork', group: 'feature', words: 'sculpture painting' },
 } satisfies Record<string, KindInfo>
 export type MarkKind = keyof typeof kinds
 export const markKinds: Readonly<Record<MarkKind, KindInfo>> = kinds
+/** Whether directions never end at this kind of mark. */
+export const noDirections = (kind: MarkKind) => !!(markKinds[kind].avoid || markKinds[kind].noWalk)
+export const isMarkKind = (value: unknown): value is MarkKind =>
+  typeof value === 'string' && Object.keys(kinds).includes(value)
 export const markColour = (mark: CampusMark) => markGroups[markKinds[mark.kind].group].colour
 
-export const isMark = (value: object): value is CampusMark => 'kind' in value && 'building' in value && 'at' in value
+export const isMark = (value: object): value is CampusMark => 'kind' in value && 'floor' in value && 'at' in value
 
 export interface MarksFile {
   format: 'campus-marks'
@@ -76,49 +104,79 @@ export interface MarksFile {
 
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
-const fields = ['id', 'kind', 'name', 'floor', 'building', 'at', 'room', 'note', 'source']
+const fields = ['id', 'kind', 'name', 'floor', 'building', 'at', 'room', 'note', 'source', 'checked']
 const filled = (value: unknown) => typeof value === 'string' && value.trim() !== ''
-const isStorey = (value: unknown): value is Storey =>
-  typeof value === 'string' && ['B', '1', '2', '3', '4', ...Object.keys(levels)].includes(value)
+const isStorey = (value: unknown): value is Storey => storeys.some((storey) => storey === value)
+/** The building a floor is only in: the Sport Centre's and the Forestry Laboratory's floors name theirs. */
+export const buildingOf = (floor: Storey) => (floor.includes('-') ? floor.slice(0, 2) : undefined)
+
+/** Roughly the campus and its roads: a latitude given first, or metres, falls outside. */
+const onCampus = ([lng, lat]: number[]) => Math.abs(lng + 122.81) < 0.05 && Math.abs(lat - 53.89) < 0.03
 
 /** What is wrong with one mark, in words for the person who made it. */
 export function markProblems(value: unknown): string[] {
   if (!record(value)) return ['It is not a mark.']
-  const { id, kind, name, floor, building, at, room } = value
+  const { id, kind, name, floor, building, at, room, checked } = value
+  const outdoors = floor === 'outdoors'
   const problems: string[] = []
   if (typeof id !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(id))
     problems.push('The id must be lowercase letters, digits and dashes, starting with a letter.')
-  if (typeof kind !== 'string' || !Object.keys(kinds).includes(kind))
-    problems.push(`The kind "${String(kind)}" is not known.`)
+  if (!isMarkKind(kind)) problems.push(`The kind "${String(kind)}" is not known.`)
   if (!filled(name)) problems.push('It needs a name.')
-  if (!isStorey(floor)) problems.push(`There is no floor "${String(floor)}".`)
-  if (typeof building !== 'string' || !/^\d\d$/.test(building)) problems.push('The building must be two digits.')
-  else if (isStorey(floor) && venueOf(floor) !== (building === '14' || building === '11' ? building : 'main'))
+  if (!isStorey(floor) && !outdoors) problems.push(`There is no floor "${String(floor)}".`)
+  if (outdoors) {
+    if (building !== undefined) problems.push('A place outdoors has no building.')
+    if (room !== undefined) problems.push('A place outdoors has no room.')
+  } else if (typeof building !== 'string' || !/^\d\d$/.test(building)) problems.push('The building must be two digits.')
+  else if (isStorey(floor) && buildingOf(floor) !== (building === '14' || building === '11' ? building : undefined))
     problems.push(`Floor ${floor} is not in building ${building}.`)
-  if (!Array.isArray(at) || at.length !== 2 || !at.every((n) => Number.isFinite(n) && Math.abs(n) < 1000))
+  if (outdoors) {
+    if (!Array.isArray(at) || at.length !== 2 || !at.every(Number.isFinite) || !onCampus(at))
+      problems.push('The position must be a longitude and a latitude on campus.')
+  } else if (!Array.isArray(at) || at.length !== 2 || !at.every((n) => Number.isFinite(n) && Math.abs(n) < 1000))
     problems.push('The position must be two distances in metres.')
-  if (room !== undefined && (typeof room !== 'string' || !/^\d\d-[\w.-]+( \w+)?$/.test(room)))
+  if (room !== undefined && !outdoors && (typeof room !== 'string' || !/^\d\d-[\w.-]+( \w+)?$/.test(room)))
     problems.push('The room must be a room number such as 07-204.')
   for (const key of ['note', 'source'])
     if (value[key] !== undefined && !filled(value[key])) problems.push(`The ${key} is empty.`)
+  if (checked !== undefined)
+    try {
+      parseDate(checked, 'The day it was last checked')
+    } catch (error) {
+      problems.push((error as Error).message.replace(/^Hours: /, ''))
+    }
   for (const key of Object.keys(value)) if (!fields.includes(key)) problems.push(`"${key}" is not part of a mark.`)
   return problems
 }
 
-/** Reads the file, or throws with everything that has to be put right. */
-export function readMarks(value: unknown): CampusMark[] {
+export interface MarkFault {
+  /** Its id, or where it is in the list. */
+  mark: string
+  message: string
+}
+/** The marks of a file that can be used, and what is wrong with each of the others. Throws for any other file. */
+export function checkMarks(value: unknown): { marks: CampusMark[]; faults: MarkFault[] } {
   if (!record(value) || value.format !== 'campus-marks' || value.version !== 1 || !Array.isArray(value.marks))
     throw new Error('This is not a campus marks file.')
   const seen = new Set<unknown>()
-  const problems = value.marks.flatMap((mark: unknown, i) => {
+  const marks: CampusMark[] = []
+  const faults: MarkFault[] = []
+  value.marks.forEach((mark: unknown, i) => {
     const id = record(mark) ? mark.id : undefined
     const found = markProblems(mark)
     if (seen.has(id)) found.push('Another mark has the same id.')
     seen.add(id)
-    return found.map((problem) => `${typeof id === 'string' ? id : 'Mark ' + (i + 1)}: ${problem}`)
+    if (!found.length) marks.push(mark as CampusMark)
+    for (const message of found) faults.push({ mark: typeof id === 'string' ? id : 'Mark ' + (i + 1), message })
   })
-  if (problems.length) throw new Error(problems.join('\n'))
-  return value.marks as CampusMark[]
+  return { marks, faults }
+}
+
+/** Reads the file, or throws with everything that has to be put right. */
+export function readMarks(value: unknown): CampusMark[] {
+  const { marks, faults } = checkMarks(value)
+  if (faults.length) throw new Error(faults.map(({ mark, message }) => mark + ': ' + message).join('\n'))
+  return marks
 }
 
 /** The file as it is saved: one field order, and a position on one line. */

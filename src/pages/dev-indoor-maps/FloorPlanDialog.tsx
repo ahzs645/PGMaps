@@ -11,10 +11,12 @@ import { downloadBlob } from '@/lib/download'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
 import { plural } from './EditorChanges'
+import { markGroups, markKinds, onFloor, type MarkGroup } from './campusMarks'
 import { PLAN_NOTICE, planOrder, type PlanPaper } from './floorPlan'
 import { storeyName, storeysOf, venueNames, venues, type Storey } from './mapFloors'
+import { planSymbols } from './planSymbols'
 import { floorPlansAtom } from './state/plans'
-import { campusAtom } from './state/web'
+import { campusAtom, editedMarksAtom } from './state/web'
 
 /** The floors as files to print: which ones, on what paper, as a PDF or as drawings to edit. */
 export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
@@ -22,6 +24,8 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
   const [format, setFormat] = useState<'pdf' | 'svg'>('pdf')
   const [paper, setPaper] = useState<PlanPaper>('letter')
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set())
+  const marks = useRead(editedMarksAtom).data
+  const [hidden, setHidden] = useState<ReadonlySet<MarkGroup>>(new Set())
   const [result, run] = useOwnedRun(floorPlansAtom)
   const file = settledSuccess(result)
   const failure = failureText(result, 'The floor plans could not be drawn.')
@@ -47,6 +51,13 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
   const row = (id: string, label: string) => (
     <ToggleRow key={id} tone="primary" label={label} active={!left.has(id)} onClick={() => toggle(id)} />
   )
+  const groups = (Object.keys(markGroups) as MarkGroup[]).map((id) => ({
+    id,
+    // Those on the pages chosen.
+    count: (marks ?? []).filter(
+      (mark) => markKinds[mark.kind].group === id && !left.has(onFloor(mark) ? mark.floor : 'site'),
+    ).length,
+  }))
   return (
     <DialogShell
       size="md"
@@ -61,13 +72,14 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
             Close
           </Button>
           <Button
-            disabled={!campus || !chosen.length || result.waiting}
+            disabled={!campus || !marks || !chosen.length || result.waiting}
             onClick={() =>
               run({
                 storeys: chosen.filter((id): id is Storey => id !== 'site'),
                 site: !left.has('site'),
                 paper,
                 format,
+                symbols: planSymbols(marks ?? [], new Set(groups.map((g) => g.id).filter((id) => !hidden.has(id)))),
                 date: new Date().toLocaleDateString('en-CA', { dateStyle: 'long' }),
               })
             }
@@ -125,6 +137,29 @@ export default function FloorPlanDialog({ onClose }: { onClose: () => void }) {
               <TextButton onClick={() => setLeft(new Set())}>All pages</TextButton>
               <TextButton onClick={() => setLeft(new Set(ids))}>None</TextButton>
             </div>
+          </div>
+        </FormField>
+        <FormField
+          label="Places"
+          group
+          hint="As they are in this editor, unsaved changes too. Each page has a legend of its symbols."
+        >
+          <div className="grid gap-1.5 sm:grid-cols-3">
+            {groups.map(({ id, count }) => (
+              <ToggleRow
+                key={id}
+                tone="primary"
+                label={markGroups[id].label + ' · ' + count}
+                active={!hidden.has(id)}
+                onClick={() =>
+                  setHidden((now) => {
+                    const next = new Set(now)
+                    if (!next.delete(id)) next.add(id)
+                    return next
+                  })
+                }
+              />
+            ))}
           </div>
         </FormField>
         {failure && <InlineAlert tone="error">{failure}</InlineAlert>}

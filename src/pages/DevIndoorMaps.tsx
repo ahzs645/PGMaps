@@ -26,7 +26,7 @@ import { SportPlans, SportPanel } from './dev-indoor-maps/SportReview'
 import { sportRoom, sportStop } from './dev-indoor-maps/sportCentre'
 import { studyRooms } from './dev-indoor-maps/studyRooms'
 import { MarkIcon } from './dev-indoor-maps/campusMarkIcons'
-import { isMark, markKinds, searchMarks, type CampusMark } from './dev-indoor-maps/campusMarks'
+import { isMark, markKinds, noDirections, onFloor, searchMarks, type CampusMark } from './dev-indoor-maps/campusMarks'
 import { useMarkEnds, type MarkEnd } from './dev-indoor-maps/useMarkEnds'
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -88,10 +88,13 @@ import {
   groundIdle,
   indoorPathsAtom,
   indoorPathsIdle,
+  editedMarksAtom,
   marksAtom,
   officesAtom,
   routeAtom,
 } from './dev-indoor-maps/state/web'
+import { useAtomValue } from '@effect/atom-react'
+import { placeToolAtom } from './dev-indoor-maps/state/placeTool'
 import { SharePlace } from './dev-indoor-maps/SharePlace'
 import { RoomExtras, StudyRoomsPanel } from './dev-indoor-maps/StudyRooms'
 import { OfficeDirectory, OfficeRow, OfficesHere, PlaceCard } from './dev-indoor-maps/OfficeDirectory'
@@ -348,13 +351,15 @@ function PlaceInput({
     return (
       <PlaceCard
         room={place.name}
-        floor={storeyName(place.floor)}
+        floor={markFloor(place)}
         icon={
           <span className="text-primary">
             <MarkIcon kind={place.kind} />
           </span>
         }
-        detail={[place.name !== kind && kind, 'Building ' + place.building, place.note].filter(Boolean).join(' · ')}
+        detail={[place.name !== kind && kind, place.building && 'Building ' + place.building, place.note]
+          .filter(Boolean)
+          .join(' · ')}
         entries={[]}
         clearLabel={'Clear ' + label}
         onClear={() => choose()}
@@ -433,8 +438,10 @@ function PlaceInput({
           key={mark.id}
           leading={<MarkIcon kind={mark.kind} />}
           title={mark.name}
-          subtitle={['Building ' + mark.building, mark.note ?? markKinds[mark.kind].label].join(' · ')}
-          trailing={storeyName(mark.floor)}
+          subtitle={[mark.building && 'Building ' + mark.building, mark.note ?? markKinds[mark.kind].label]
+            .filter(Boolean)
+            .join(' · ')}
+          trailing={markFloor(mark)}
           onClick={() => show(mark)}
         />
       ))}
@@ -547,7 +554,14 @@ function fifthAim(code: FifthBuilding) {
   }
 }
 
-const editorViews: Record<EditorStep, Mode> = { paths: 'trails', doors: 'trails', offices: 'offices', walk: 'map' }
+const editorViews: Record<EditorStep, Mode> = {
+  paths: 'trails',
+  doors: 'trails',
+  offices: 'offices',
+  places: 'map',
+  walk: 'map',
+}
+const markFloor = (mark: CampusMark) => (onFloor(mark) ? storeyName(mark.floor) : 'Outdoors')
 
 /** Where the one map is on the page. */
 function MapSlot({ stage }: { stage: HTMLElement }) {
@@ -698,14 +712,20 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const [from, setFrom] = useState<Destination | undefined>(saved?.from)
   // Only a directory destination can be passed to the routing worker.
   const [selection, setSelection] = useState<Destination | ModelRoom | CampusMark | undefined>(saved?.to)
-  const mark = selection && isMark(selection) ? selection : undefined
+  const placing = editor === 'places'
+  const editedPlace = useAtomValue(placeToolAtom).id
   const to = selection && !isMark(selection) && 'name' in selection ? selection : undefined
   const located = selection && 'number' in selection ? selection : undefined
   // The room asked for, when directions lead to the one it is entered through.
   const [asked, setAsked] = useState<ModelRoom | CampusMark>()
   const inside = asked && !isMark(asked) && to && offices.data?.wayIn(asked) === to ? asked : undefined
-  const marks = useRead(marksAtom).data
-  const { endOf, waiting: measuringEnd } = useMarkEnds(routing || !!mark, walkingCampus)
+  const marks = useRead(editor ? editedMarksAtom : marksAtom).data
+  const mark = placing
+    ? marks?.find((item) => item.id === editedPlace)
+    : selection && isMark(selection)
+      ? selection
+      : undefined
+  const { endOf, waiting: measuringEnd } = useMarkEnds(routing || (!!mark && !placing), walkingCampus)
   const markStop = mark && endOf(mark)
   const askedStop = asked && isMark(asked) && to ? endOf(asked) : undefined
   const beside = askedStop && to && keyOf(askedStop.place) === keyOf(to) ? askedStop : undefined
@@ -781,6 +801,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     setFrom(undefined)
     setSelection(undefined)
     switchView('stats')
+    if (start && isMark(start) && !onFloor(start)) return
     const drawn = start && ('number' in start || isMark(start))
     const at = start && (drawn ? { storey: start.floor, at: start.at } : spotOf(start))
     distances.stand(at && { ...at, key: drawn ? undefined : keyOf(start) })
@@ -882,8 +903,12 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     clearTrip()
     switchView('map')
     setSelection(item)
-    if (focus) look({ at: 'inside', storey: item.floor, points: [item.at], zoom: 20.6 })
+    if (focus) lookAt(item)
     snap('half')
+  }
+  function lookAt(item: CampusMark) {
+    if (onFloor(item)) look({ at: 'inside', storey: item.floor, points: [item.at], zoom: 20.6 })
+    else setAim({ at: 'ground', point: item.at })
   }
   /** Directions lead beside a mark, at a place they know. */
   function walkToMark(item: CampusMark) {
@@ -1242,6 +1267,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     snap('collapsed')
   }
   function hit(target: FloorHit) {
+    // The places' own editor takes what is tapped on the map.
+    if (placing) return
     if ('go' in target) return showFloor(target.go)
     if ('mark' in target) {
       if (trip) return
@@ -1817,7 +1844,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         </>
       ) : (
         <>
-          {!(mark && markKinds[mark.kind].avoid) && (
+          {!(mark && noDirections(mark.kind)) && (
             <div className="flex flex-wrap gap-2">
               <Button
                 className="flex-1"
@@ -1852,7 +1879,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           )}
           {mark && (
             <p className="text-xs leading-5 text-muted-foreground">
-              {markKinds[mark.kind].avoid
+              {noDirections(mark.kind)
                 ? 'Directions never lead here.'
                 : markStop
                   ? endText(markStop)
@@ -1861,7 +1888,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                     : 'No mapped walk reaches this spot.'}
             </p>
           )}
-          {selection && (mark || 'number' in selection || spotOf(to)) && (
+          {selection && ((mark && onFloor(mark)) || 'number' in selection || spotOf(to)) && (
             <Button variant="outline" className="w-full" onClick={() => measure(selection)}>
               <ChartColumn /> Nearest washroom and way out
             </Button>
@@ -2299,8 +2326,14 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               tintKey={studyMap?.legend}
               buildingNotes={studyMap?.notes}
               marks={measuring || inEditor || pathEditor ? undefined : marks}
+              chosenMark={mark?.id}
+              onMark={(item) => {
+                if (routing) walkToMark(item)
+                else showMark(item, false)
+              }}
+              placeEditor={placing ? { onChoose: () => snap('half') } : undefined}
               chosen={
-                mark
+                mark && onFloor(mark)
                   ? { storey: mark.floor, at: mark.at, id: mark.id, name: mark.name, label: mark.name }
                   : located
                     ? { storey: located.floor, at: located.at, id: located.number, name: located.number, ...together }
@@ -2323,7 +2356,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               onHit={hit}
               onEnter={openBuilding}
               onLocate={() => {
-                if (mark) return showMark(mark)
+                if (mark) return placing ? lookAt(mark) : showMark(mark)
                 if (located) return locateRoom(located)
                 if (review) return inspectEntrance(review.selected)
                 if (!chosenPlace) return
@@ -2482,6 +2515,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 if (group) openOffices({ group })
               },
             }}
+            places={{ floor: here === '5' ? undefined : here, onShow: lookAt, onFloor: showFloor }}
             visitor={!inEditor && officeDirectory}
             walk={directionsSection}
           />

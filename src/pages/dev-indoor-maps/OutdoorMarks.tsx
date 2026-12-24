@@ -1,0 +1,78 @@
+import { useRef } from 'react'
+import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
+import { cn } from '@/lib/utils'
+import { MarkIcon } from './campusMarkIcons'
+import { markColour, onFloor, type CampusMark } from './campusMarks'
+import { drawingColours } from './presentation'
+import type { XY } from './walking'
+
+/** The marks outdoors, standing on the ground. Those on a floor are drawn with it (`floorOverlay.ts`). */
+export function OutdoorMarks({
+  marks,
+  chosen,
+  onMark,
+  onMove,
+  passive,
+}: {
+  marks: readonly CampusMark[]
+  chosen?: string
+  onMark: (mark: CampusMark) => void
+  /** The chosen one can be dragged. */
+  onMove?: (mark: CampusMark, at: XY) => void
+  /** Taps go through to the map. */
+  passive?: boolean
+}) {
+  const dragged = useRef(0)
+  return marks
+    .filter((mark) => !onFloor(mark))
+    .map((mark) => {
+      const own = mark.id === chosen
+      return (
+        <MapMarker
+          // A marker reads its class once, so it is another one while taps go through it.
+          key={mark.id + (passive ? ' passive' : '') + (own ? ' chosen' : '')}
+          longitude={mark.at[0]}
+          latitude={mark.at[1]}
+          className={passive ? 'pointer-events-none' : undefined}
+          draggable={own && !!onMove && !passive}
+          onDragEnd={({ lng, lat }) => {
+            dragged.current = Date.now()
+            onMove?.(mark, [lng, lat])
+          }}
+        >
+          <MarkerContent>
+            <button
+              type="button"
+              aria-label={mark.name}
+              aria-pressed={own}
+              title={mark.name}
+              data-testid="outdoor-mark"
+              tabIndex={passive ? -1 : undefined}
+              className={cn(
+                'relative grid place-items-center rounded-full border-2 border-white text-white shadow-md',
+                own ? 'size-8' : 'size-6 [&>svg]:size-3.5',
+                own && onMove && 'cursor-grab',
+              )}
+              style={{ backgroundColor: markColour(mark) }}
+              onClick={(e) => {
+                // A tap elsewhere on the map folds a phone's panel away.
+                e.stopPropagation()
+                // A drag ends with a click on what was dragged.
+                if (Date.now() - dragged.current > 250) onMark(mark)
+              }}
+            >
+              <MarkIcon kind={mark.kind} />
+              {own && (
+                <span
+                  className="absolute bottom-full mb-1 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold"
+                  style={{ backgroundColor: drawingColours.selection }}
+                >
+                  {mark.name}
+                </span>
+              )}
+            </button>
+          </MarkerContent>
+        </MapMarker>
+      )
+    })
+}

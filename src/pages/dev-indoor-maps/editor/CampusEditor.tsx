@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type ComponentProps, type ReactNode } from 'react'
-import { useAtom } from '@effect/atom-react'
+import { useAtom, useAtomSet } from '@effect/atom-react'
 import { StepToolGate } from '@/components/interfaces/StepToolGate'
 import { StepWorkspace, useStepWorkspace } from '@/components/interfaces/StepWorkspace'
 import type { Opened } from '@/components/interfaces/stepTool'
@@ -9,7 +9,10 @@ import { plural } from '../EditorChanges'
 import { OfficeTableImport } from '../OfficeTableImport'
 import OrganizationEditor, { useOfficeFile } from '../OrganizationEditor'
 import PathEditor, { useChoosePath, usePathFile } from '../PathEditor'
+import type { PlacesPage } from '../PlaceParts'
+import PlacesEditor, { usePlacesFile } from '../PlacesEditor'
 import { pathToolAtom } from '../state/paths'
+import { placeToolAtom } from '../state/placeTool'
 import { ChangesView } from './ChangesView'
 import type { EditorStep } from './steps'
 import { EDITOR_TOOL, type EditorCommand } from './tool'
@@ -25,12 +28,13 @@ type Props = {
   /** The page's last request to see the panel or the map, on a phone. */
   sheet: { state: 'collapsed' | 'half'; id: number }
   offices: Omit<ComponentProps<typeof OrganizationEditor>, 'file'>
+  places: PlacesPage
   /** Stands in for the office editor: what a visitor sees, or a person's own entry. */
   visitor?: ReactNode
   walk: ReactNode
 }
 
-/** The campus map's editor in the shared workspace: paths, doors and offices, and a walk to try them. */
+/** The campus map's editor in the shared workspace: paths, doors, offices and places, and a walk to try them. */
 export default function CampusEditor(props: Props) {
   return <StepToolGate tool={EDITOR_TOOL}>{(opened) => <Editor {...props} opened={opened} />}</StepToolGate>
 }
@@ -43,6 +47,7 @@ function Editor({
   map,
   sheet,
   offices,
+  places,
   visitor,
   walk,
 }: Props & { opened: Opened<typeof EDITOR_TOOL> }) {
@@ -51,7 +56,9 @@ function Editor({
   const choosePath = useChoosePath()
   const paths = usePathFile(choosePath)
   const groups = useOfficeFile(offices.onOpen)
-  const file = step === 'offices' ? groups : step === 'walk' ? undefined : paths
+  const marks = usePlacesFile()
+  const setPlace = useAtomSet(placeToolAtom)
+  const file = step === 'offices' ? groups : step === 'places' ? marks : step === 'walk' ? undefined : paths
   const input = useRef<HTMLInputElement>(null)
   const [printing, setPrinting] = useState(false)
   const [read, setRead] = useState<{ text: string; error?: boolean }>()
@@ -82,6 +89,7 @@ function Editor({
       const text = await file.take(chosen)
       // A spreadsheet says what it will change in its own dialog.
       setRead(text ? { text } : undefined)
+      if (!text && step === 'places') workspace.showStep(step)
     } catch (error) {
       setRead({ text: error instanceof Error ? error.message : 'The file could not be read.', error: true })
     }
@@ -94,6 +102,9 @@ function Editor({
       if (step !== 'paths' && step !== 'doors') workspace.showStep('paths')
       choosePath({ draw: { spots: [] } })
       workspace.clearView()
+    } else if (id === 'addPlace') {
+      setPlace((now) => ({ ...now, id: undefined, tap: undefined, adding: true }))
+      workspace.showStep('places')
     } else if (id === 'snap') setTool((now) => ({ ...now, join: !now.join }))
     else if (id === 'exportShapes') paths?.exportShapes()
     else if (id === 'exportTable') groups?.downloadTable?.()
@@ -103,9 +114,9 @@ function Editor({
     else file?.[id]()
   }
   const drawing = step === 'paths' || step === 'doors'
-  const elsewhere = { disabled: !file, reason: file ? undefined : 'Open Paths, Doors or Offices first.' }
+  const elsewhere = { disabled: !file, reason: file ? undefined : 'Open Paths, Doors, Offices or Places first.' }
   const fix = file?.blocked ? { disabled: true, reason: 'Fix what the panel lists first.' } : elsewhere
-  const total = (paths?.count ?? 0) + (groups?.count ?? 0)
+  const total = (paths?.count ?? 0) + (groups?.count ?? 0) + (marks?.count ?? 0)
   const editor = (list: 'paths' | 'doors') =>
     step === list && <PathEditor key={list} list={list} file={paths} onMap={workspace.clearView} />
   return (
@@ -135,6 +146,7 @@ function Editor({
         paths: editor('paths'),
         doors: editor('doors'),
         offices: step === 'offices' && (visitor || <OrganizationEditor {...offices} file={groups} />),
+        places: step === 'places' && <PlacesEditor {...places} file={marks} onMap={workspace.clearView} />,
         walk: step === 'walk' && walk,
       }}
       sheet={{ snapTo: sheet.state === 'half' ? 'full' : 'collapsed', snapKey: String(sheet.id) }}
@@ -153,6 +165,11 @@ function Editor({
                   workspace.showStep('offices')
                   offices.onOpen(id)
                 }}
+                onPlace={(mark) => {
+                  workspace.showStep('places')
+                  setPlace((now) => ({ ...now, id: mark.id, tap: undefined }))
+                  places.onShow(mark)
+                }}
               />
             )}
           </TilePane>
@@ -164,7 +181,7 @@ function Editor({
         type="file"
         hidden
         accept={file?.accept}
-        aria-label={'Import ' + (step === 'offices' ? 'offices' : 'paths')}
+        aria-label={'Import ' + (step === 'offices' || step === 'places' ? step : 'paths')}
         onChange={(e) => {
           const [chosen] = e.target.files ?? []
           e.target.value = ''

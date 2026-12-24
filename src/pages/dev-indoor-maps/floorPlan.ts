@@ -22,9 +22,15 @@ export interface PlanSymbol {
   label: string
   /** One of the shared map symbols, or one or two letters. */
   icon: IconId | (string & {})
-  /** The floor drawing's own metres: x right, z down the plan. */
+  /** Lines in a box of 24, drawn in white in place of the icon. */
+  outline?: readonly Point[][]
+  /** Behind the outline. */
+  colour?: string
+  /** Words beside it on the floor, a row each. */
+  caption?: readonly string[]
+  /** The floor drawing's own metres: x right, z down the plan. Outdoors, longitude and latitude. */
   position: XY
-  floor: DisplayStorey
+  floor: DisplayStorey | 'outdoors'
 }
 /** A way in from outdoors, from the room to the door. */
 export interface PlanExit {
@@ -223,10 +229,10 @@ const text = (
 ): DrawOp => ({ op: 'text', x, y, text: value, size, color: INK, ...more })
 
 /** The paper's turn that shows this area largest, and where it then goes. */
-function fit(bounds: PlanFloor['bounds'], paper: PlanPaper) {
+function fit(bounds: PlanFloor['bounds'], paper: PlanPaper, foot = FOOT) {
   const options = (['portrait', 'landscape'] as const).map((orientation) => {
     const { width, height } = paperSize(paper, orientation)
-    const box = { x: MARGIN, y: MARGIN + HEAD, w: width - 2 * MARGIN, h: height - 2 * MARGIN - HEAD - FOOT }
+    const box = { x: MARGIN, y: MARGIN + HEAD, w: width - 2 * MARGIN, h: height - 2 * MARGIN - HEAD - foot }
     // Room for the exits' arrows outside the walls.
     const needed = Math.max((bounds.w + 6) / box.w, (bounds.h + 6) / box.h) / metresPerPoint(1)
     // A round scale, never finer than 1:100.
@@ -237,10 +243,33 @@ function fit(bounds: PlanFloor['bounds'], paper: PlanPaper) {
   const perMetre = 1 / metresPerPoint(best.scale)
   const dx = best.box.x + best.box.w / 2 - (bounds.x + bounds.w / 2) * perMetre
   const dy = best.box.y + best.box.h / 2 - (bounds.y + bounds.h / 2) * perMetre
-  return { ...best, perMetre, at: ([x, y]: Point): Point => [x * perMetre + dx, y * perMetre + dy] }
+  return { ...best, foot, perMetre, at: ([x, y]: Point): Point => [x * perMetre + dx, y * perMetre + dy] }
 }
 
 type Key = { label: string; draw: (x: number, y: number) => DrawOp[] }
+/** Where each key goes under the line at `top`, in rows beside the scale. */
+function legend(keys: readonly Key[], width: number, scale: number, top = 0) {
+  const barX = width - MARGIN - 48 - scaleBar(scale, 130).widthPt
+  let [x, y] = [MARGIN, top + 14]
+  return keys.map((key) => {
+    const wide = 18 + textWidth(key.label, 8) + 14
+    if (x + wide > barX - 12 && x > MARGIN) [x, y] = [MARGIN, y + 13]
+    const spot = { key, x, y }
+    x += wide
+    return spot
+  })
+}
+/** As `fit`, with a foot tall enough for the legend: it holds three rows and grows for more. */
+function fitWith(keys: readonly Key[], bounds: PlanFloor['bounds'], paper: PlanPaper) {
+  let view = fit(bounds, paper)
+  for (;;) {
+    const last = legend(keys, view.width, view.scale).at(-1)?.y ?? 0
+    const foot = Math.max(FOOT, FOOT + last - 40)
+    // Only ever taller, so it settles.
+    if (foot <= view.foot) return view
+    view = fit(bounds, paper, foot)
+  }
+}
 const swatch =
   (fill: string, stroke = LINE) =>
   (x: number, y: number): DrawOp[] => [
@@ -249,12 +278,12 @@ const swatch =
 
 /** The title, the legend, the scale and north, and what this map is not. */
 function surround(
-  { width, height, scale }: { width: number; height: number; scale: number },
+  { width, height, scale, foot }: { width: number; height: number; scale: number; foot: number },
   { title, subtitle, north, keys }: { title: string; subtitle: string; north: number; keys: Key[] },
   { date, page, pages }: PageOptions,
 ): DrawOp[] {
   const right = width - MARGIN
-  const top = height - MARGIN - FOOT + 10
+  const top = height - MARGIN - foot + 10
   const ops: DrawOp[] = [
     text(MARGIN, MARGIN + 14, title, 18, { style: 'bold' }),
     text(MARGIN, MARGIN + 29, subtitle, 10),
@@ -274,13 +303,8 @@ function surround(
   ]
   const bar = scaleBar(scale, 130)
   const barX = right - 48 - bar.widthPt
-  let [x, y] = [MARGIN, top + 14]
-  for (const key of keys) {
-    const wide = 18 + textWidth(key.label, 8) + 14
-    if (x + wide > barX - 12) [x, y] = [MARGIN, y + 13]
+  for (const { key, x, y } of legend(keys, width, scale, top))
     ops.push(...key.draw(x, y), text(x + 16, y, key.label, 8, { baseline: 'middle' }))
-    x += wide
-  }
   for (let i = 0; i <= bar.rightSegments; i++)
     ops.push({
       op: 'rect',
@@ -356,7 +380,24 @@ function exitOps([x, y]: Point, angle: number, size: number): DrawOp[] {
     },
   ]
 }
-function symbolOps({ icon }: Pick<PlanSymbol, 'icon'>, x: number, y: number, size: number): DrawOp[] {
+function symbolOps(
+  { icon, outline, colour = INK }: Pick<PlanSymbol, 'icon' | 'outline' | 'colour'>,
+  x: number,
+  y: number,
+  size: number,
+): DrawOp[] {
+  if (outline) {
+    const scale = (size * 0.66) / 24
+    return [
+      { op: 'circle', x, y, r: size / 2, fill: colour, stroke: { color: '#ffffff', width: 0.8 } },
+      {
+        op: 'path',
+        parts: outline.map((line) => line.map(([px, py]): Point => [x + (px - 12) * scale, y + (py - 12) * scale])),
+        closed: false,
+        stroke: { color: '#ffffff', width: 2 * scale, cap: 'round', join: 'round' },
+      },
+    ]
+  }
   const mark = icon in ICONS ? iconOps(icon as IconId, x, y, size * 0.7, 0, { primary: INK, secondary: '#ffffff' }) : []
   return [
     { op: 'circle', x, y, r: size / 2, fill: '#ffffff', stroke: { color: INK, width: 0.8 } },
@@ -484,79 +525,15 @@ function fitRoom(lines: string[], rings: Point[][], spot: Point): { ops: DrawOp[
   return undefined
 }
 
+/** Each kind of symbol once. */
+const symbolKeys = (symbols: readonly PlanSymbol[]): Key[] =>
+  [...new Map(symbols.map((symbol) => [symbol.kind, symbol])).values()].map((symbol) => ({
+    label: symbol.label,
+    draw: (x, y) => symbolOps(symbol, x + 6, y, 10),
+  }))
+
 export function floorPage(plan: PlanFloor, options: PageOptions & { symbols?: readonly PlanSymbol[] }): PlanPage {
-  const view = fit(plan.bounds, options.paper)
-  const { at, perMetre } = view
-  const paper = (areas: Point[][][]) => areas.map((rings) => rings.map((ring) => ring.map(at)))
-  const venue = venueOf(plan.storey)
   const symbols = (options.symbols ?? []).filter((symbol) => symbol.floor === plan.storey)
-  const placed: Placed[] = []
-  const free = (box: Placed) => !placed.some((other) => overlap(box, other))
-
-  const marks: DrawOp[] = []
-  const place = (x: number, y: number, size: number, ops: DrawOp[]) => {
-    marks.push(...ops)
-    placed.push({ x: x - size / 2, y: y - size / 2, w: size, h: size })
-  }
-  const liftSize = Math.min(11, Math.max(6, 2.2 * perMetre))
-  for (const [x, y] of plan.lifts.map(at)) place(x, y, liftSize, liftOps(x, y, liftSize))
-  for (const points of plan.exits) {
-    const [from, to] = [points.at(-2) ?? points[0], points.at(-1)!].map(at)
-    const angle = Math.atan2(to[1] - from[1], to[0] - from[0])
-    place(...to, 12, exitOps(to, angle, 12))
-    // The word goes on the outside of the arrow.
-    const [x, y] = [to[0] + Math.cos(angle) * 21, to[1] + Math.sin(angle) * 14]
-    place(x, y, 10, [
-      text(x, y, 'EXIT', 7, {
-        align: 'center',
-        baseline: 'middle',
-        style: 'bold',
-        color: EXIT,
-        halo: { color: '#ffffff', width: 1.6 },
-      }),
-    ])
-  }
-  for (const symbol of symbols) {
-    const [x, y] = at(symbol.position)
-    place(x, y, 11, symbolOps(symbol, x, y, 11))
-  }
-
-  const rooms = new Map(plan.rooms.map((room) => [room.id, room.rings]))
-  const words: DrawOp[] = []
-  // Names over open floor go last, where nothing else is.
-  const open: { lines: string[]; at: Point }[] = []
-  for (const { id, lines, at: spot } of plan.labels) {
-    if (!lines.length) continue
-    const rings = rooms.get(id)?.map((ring) => ring.map(at))
-    if (!rings || !clearance(rings, at(spot)).every(Number.isFinite)) {
-      open.push({ lines, at: at(spot) })
-      continue
-    }
-    const label = fitRoom(lines, rings, at(spot))
-    if (!label || !free(label.box)) continue
-    words.push(...label.ops)
-    placed.push(label.box)
-  }
-  for (const {
-    lines,
-    at: [x, y],
-  } of open) {
-    const size = 4.5
-    const wide = Math.max(...lines.map((line) => textWidth(line, size)))
-    const box = { x: x - wide / 2, y: y - (lines.length * size) / 2, w: wide, h: lines.length * size * LEADING }
-    if (!free(box)) continue
-    placed.push(box)
-    lines.forEach((line, i) =>
-      words.push(
-        text(x, y + (i - (lines.length - 1) / 2) * size * LEADING, line, size, {
-          align: 'center',
-          baseline: 'middle',
-          halo: { color: '#ffffff', width: 1.2 },
-        }),
-      ),
-    )
-  }
-
   const keys: Key[] = [
     { label: 'Room', draw: swatch('#ffffff') },
     { label: 'Walkway or open area', draw: swatch(WALKWAY) },
@@ -609,11 +586,138 @@ export function floorPage(plan: PlanFloor, options: PageOptions & { symbols?: re
     ...(plan.exits.length
       ? [{ label: 'Entrance and exit', draw: (x: number, y: number) => exitOps([x + 5, y], 0, 10) }]
       : []),
-    ...[...new Map(symbols.map((symbol) => [symbol.kind, symbol])).values()].map((symbol) => ({
-      label: symbol.label,
-      draw: (x: number, y: number) => symbolOps(symbol, x + 6, y, 10),
-    })),
+    ...symbolKeys(symbols),
   ]
+  const view = fitWith(keys, plan.bounds, options.paper)
+  const { at, perMetre } = view
+  const paper = (areas: Point[][][]) => areas.map((rings) => rings.map((ring) => ring.map(at)))
+  const venue = venueOf(plan.storey)
+  const placed: Placed[] = []
+  const free = (box: Placed) => !placed.some((other) => overlap(box, other))
+
+  const marks: DrawOp[] = []
+  const place = (x: number, y: number, size: number, ops: DrawOp[]) => {
+    marks.push(...ops)
+    placed.push({ x: x - size / 2, y: y - size / 2, w: size, h: size })
+  }
+  const liftSize = Math.min(11, Math.max(6, 2.2 * perMetre))
+  for (const [x, y] of plan.lifts.map(at)) place(x, y, liftSize, liftOps(x, y, liftSize))
+  for (const points of plan.exits) {
+    const [from, to] = [points.at(-2) ?? points[0], points.at(-1)!].map(at)
+    const angle = Math.atan2(to[1] - from[1], to[0] - from[0])
+    place(...to, 12, exitOps(to, angle, 12))
+    // The word goes on the outside of the arrow.
+    const [x, y] = [to[0] + Math.cos(angle) * 21, to[1] + Math.sin(angle) * 14]
+    place(x, y, 10, [
+      text(x, y, 'EXIT', 7, {
+        align: 'center',
+        baseline: 'middle',
+        style: 'bold',
+        color: EXIT,
+        halo: { color: '#ffffff', width: 1.6 },
+      }),
+    ])
+  }
+  /** Words beside a symbol, over something else if they must be. */
+  const label = (caption: readonly string[], [x, y]: Point, colour = INK) => {
+    const size = 5.5
+    const [w, h] = [Math.max(...caption.map((row) => textWidth(row, size, 'bold'))), caption.length * size * LEADING]
+    const spots: Point[] = [
+      [x + 7 + w / 2, y],
+      [x - 7 - w / 2, y],
+      [x, y + 7 + h / 2],
+      [x, y - 7 - h / 2],
+    ]
+    const box = ([cx, cy]: Point) => ({ x: cx - w / 2, y: cy - h / 2, w, h })
+    const [cx, cy] = spots.find((spot) => free(box(spot))) ?? spots[0]
+    placed.push(box([cx, cy]))
+    caption.forEach((row, i) =>
+      marks.push(
+        text(cx, cy + (i - (caption.length - 1) / 2) * size * LEADING, row, size, {
+          align: 'center',
+          baseline: 'middle',
+          style: 'bold',
+          color: colour,
+          halo: { color: '#ffffff', width: 1.6 },
+        }),
+      ),
+    )
+  }
+  // Smaller where the floor is. One that would cover another goes beside it, with a line to its place.
+  const symbolSize = Math.min(11, Math.max(8.5, 5 * perMetre))
+  const pins: DrawOp[] = []
+  // What has words beside it chooses first.
+  for (const symbol of [...symbols].sort((a, b) => Number(!!b.caption) - Number(!!a.caption))) {
+    const [x, y] = at(symbol.position)
+    const reach = symbolSize + 1
+    const spots = [0, 1, 1.5, 2, 2.5, 3, 4, 5].flatMap((far) =>
+      Array.from({ length: far ? 16 : 1 }, (_, i): Point => {
+        const angle = (i / 8) * Math.PI
+        return [x + far * reach * Math.cos(angle), y + far * reach * Math.sin(angle)]
+      }),
+    )
+    const [cx, cy] = spots.find(([px, py]) => free({ x: px - reach / 2, y: py - reach / 2, w: reach, h: reach })) ?? [
+      x,
+      y,
+    ]
+    if (cx !== x || cy !== y) {
+      const color = symbol.colour ?? INK
+      pins.push(
+        {
+          op: 'path',
+          parts: [
+            [
+              [x, y],
+              [cx, cy],
+            ],
+          ],
+          closed: false,
+          stroke: { color, width: 0.6 },
+        },
+        { op: 'circle', x, y, r: 1.2, fill: color },
+      )
+    }
+    place(cx, cy, symbolSize, symbolOps(symbol, cx, cy, symbolSize))
+    if (symbol.caption) label(symbol.caption, [cx, cy], symbol.colour)
+  }
+  marks.unshift(...pins)
+
+  const rooms = new Map(plan.rooms.map((room) => [room.id, room.rings]))
+  const words: DrawOp[] = []
+  // Names over open floor go last, where nothing else is.
+  const open: { lines: string[]; at: Point }[] = []
+  for (const { id, lines, at: spot } of plan.labels) {
+    if (!lines.length) continue
+    const rings = rooms.get(id)?.map((ring) => ring.map(at))
+    if (!rings || !clearance(rings, at(spot)).every(Number.isFinite)) {
+      open.push({ lines, at: at(spot) })
+      continue
+    }
+    const label = fitRoom(lines, rings, at(spot))
+    if (!label || !free(label.box)) continue
+    words.push(...label.ops)
+    placed.push(label.box)
+  }
+  for (const {
+    lines,
+    at: [x, y],
+  } of open) {
+    const size = 4.5
+    const wide = Math.max(...lines.map((line) => textWidth(line, size)))
+    const box = { x: x - wide / 2, y: y - (lines.length * size) / 2, w: wide, h: lines.length * size * LEADING }
+    if (!free(box)) continue
+    placed.push(box)
+    lines.forEach((line, i) =>
+      words.push(
+        text(x, y + (i - (lines.length - 1) / 2) * size * LEADING, line, size, {
+          align: 'center',
+          baseline: 'middle',
+          halo: { color: '#ffffff', width: 1.2 },
+        }),
+      ),
+    )
+  }
+
   const title = storeyName(plan.storey)
   const group = (id: string, ops: DrawOp[]): DrawOp[] =>
     ops.length ? [{ op: 'group', id, label: id, layer: true }, ...ops, { op: 'endGroup' }] : []
@@ -674,6 +778,8 @@ export interface Site {
   paths: Point[][]
   roads: Point[][]
   exits: { name: string; at: Point }[]
+  /** What is outdoors, at the same metres. */
+  symbols?: readonly PlanSymbol[]
 }
 
 /** The campus from above: what is where, and where to go in. North is up. */
@@ -681,7 +787,42 @@ export function sitePage(site: Site, options: PageOptions): PlanPage {
   const corners = [...site.buildings.flatMap((b) => b.rings.flat()), ...site.exits.map((e) => e.at)]
   const [xs, ys] = [corners.map((p) => p[0]), corners.map((p) => p[1])]
   const [x, y] = [Math.min(...xs) - 25, Math.min(...ys) - 25]
-  const view = fit({ x, y, w: Math.max(...xs) + 25 - x, h: Math.max(...ys) + 25 - y }, options.paper)
+  const bounds = { x, y, w: Math.max(...xs) + 25 - x, h: Math.max(...ys) + 25 - y }
+  // Only what this page reaches.
+  const symbols = (site.symbols ?? []).filter(
+    ({ position: [px, py] }) => px > x && px < x + bounds.w && py > y && py < y + bounds.h,
+  )
+  const door = (cx: number, cy: number): DrawOp => ({
+    op: 'circle',
+    x: cx,
+    y: cy,
+    r: 3,
+    fill: EXIT,
+    stroke: { color: '#ffffff', width: 0.8 },
+  })
+  const keys: Key[] = [
+    { label: 'Building', draw: swatch('#dcdcdc', WALL) },
+    { label: 'Road', draw: (kx, ky) => [{ op: 'rect', x: kx, y: ky - 2, w: 12, h: 4, fill: '#c4c4c4' }] },
+    {
+      label: 'Path',
+      draw: (kx, ky) => [
+        {
+          op: 'path',
+          parts: [
+            [
+              [kx, ky],
+              [kx + 12, ky],
+            ],
+          ],
+          closed: false,
+          stroke: { color: '#7a7a7a', width: 0.8, dash: [2, 1.6] },
+        },
+      ],
+    },
+    { label: 'Entrance, with its room and floor', draw: (kx, ky) => [door(kx + 6, ky)] },
+    ...symbolKeys(symbols),
+  ]
+  const view = fitWith(keys, bounds, options.paper)
   const { at, box } = view
   const line = (lines: Point[][], color: string, width: number, dash?: number[]): DrawOp => ({
     op: 'path',
@@ -740,6 +881,11 @@ export function sitePage(site: Site, options: PageOptions): PlanPage {
     at: [cx, cy],
   } of doors)
     placed.push({ x: cx - 3.5, y: cy - 3.5, w: 7, h: 7 })
+  const signs = symbols.flatMap((symbol) => {
+    const [cx, cy] = at(symbol.position)
+    placed.push({ x: cx - 5.5, y: cy - 5.5, w: 11, h: 11 })
+    return symbolOps(symbol, cx, cy, 11)
+  })
   for (const { text: value, note, at: spot } of site.names) {
     const put = write(value, at(spot), 10, 'bold', INK)
     if (!note || !put) continue
@@ -760,14 +906,6 @@ export function sitePage(site: Site, options: PageOptions): PlanPage {
     [box.x + box.w, box.y + box.h],
     [box.x, box.y + box.h],
   ]
-  const door = (cx: number, cy: number): DrawOp => ({
-    op: 'circle',
-    x: cx,
-    y: cy,
-    r: 3,
-    fill: EXIT,
-    stroke: { color: '#ffffff', width: 0.8 },
-  })
   return {
     width: view.width,
     height: view.height,
@@ -786,6 +924,7 @@ export function sitePage(site: Site, options: PageOptions): PlanPage {
         ),
       ),
       ...doors.map((d) => door(...d.at)),
+      ...signs,
       ...words,
       { op: 'restore' },
       ...surround(
@@ -794,27 +933,7 @@ export function sitePage(site: Site, options: PageOptions): PlanPage {
           title: 'Campus',
           subtitle: CAMPUS,
           north: 0,
-          keys: [
-            { label: 'Building', draw: swatch('#dcdcdc', WALL) },
-            { label: 'Road', draw: (kx, ky) => [{ op: 'rect', x: kx, y: ky - 2, w: 12, h: 4, fill: '#c4c4c4' }] },
-            {
-              label: 'Path',
-              draw: (kx, ky) => [
-                {
-                  op: 'path',
-                  parts: [
-                    [
-                      [kx, ky],
-                      [kx + 12, ky],
-                    ],
-                  ],
-                  closed: false,
-                  stroke: { color: '#7a7a7a', width: 0.8, dash: [2, 1.6] },
-                },
-              ],
-            },
-            { label: 'Entrance, with its room and floor', draw: (kx, ky) => [door(kx + 6, ky)] },
-          ],
+          keys,
         },
         options,
       ),

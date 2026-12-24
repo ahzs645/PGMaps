@@ -61,7 +61,9 @@ export const floorPlansAtom = toolRuntime
           const pages = plans.length + Number(site)
           const options = { paper, date, pages: pages > 1 ? pages : undefined }
           const drawn = [
-            ...(roads ? [sitePage(planSite(campus, venueFrame('main', fit), roads), { ...options, page: 1 })] : []),
+            ...(roads
+              ? [sitePage(planSite(campus, venueFrame('main', fit), roads, symbols), { ...options, page: 1 })]
+              : []),
             ...plans.map((plan, i) => floorPage(plan, { ...options, symbols, page: i + 1 + Number(site) })),
           ]
           const [{ planPdf, planSvgs }, { zipBlob }] = await Promise.all([

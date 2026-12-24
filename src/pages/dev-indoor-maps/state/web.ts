@@ -103,6 +103,16 @@ export const marksAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('indoor-maps:marks'))
+/** The same with this browser's changes. */
+export const editedMarksAtom = toolRuntime
+  .atom((get) =>
+    Effect.gen(function* () {
+      const { placesAtom } = yield* Effect.tryPromise({ try: () => import('./places'), catch: failed })
+      const { marks } = yield* get.result(placesAtom)
+      return marks
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:edited-marks'))
 
 /** Who is where. It opens after the map and a failure leaves the map working. */
 export const officesAtom = toolRuntime

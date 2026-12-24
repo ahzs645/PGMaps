@@ -1582,12 +1582,12 @@ Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
 
 ### The campus editor
 
-Paths, doors, offices and a trial walk are four steps of one workspace
+Paths, doors, offices, places and a trial walk are five steps of one workspace
 (`editor/`), on the interfaces that road design uses
 ([workspace-interfaces.md](workspace-interfaces.md)): Ribbon, Guided map, Guided
 mode and Dashboard, which adds a list of everything changed. The layouts are in
 `public/campus-editor-layouts.json`. Undo, Save, Import and Download act on the
-file of the open step: one for paths and doors, one for offices.
+file of the open step: one for paths and doors, one for offices, one for places.
 
 The page keeps one map. It is drawn into its own element (`stage` in
 `DevIndoorMaps.tsx`), which moves between the page and the workspace, so the
@@ -1601,18 +1601,44 @@ page is the campus with its entrances. Then each floor has a page, lowest first,
 lifts, a scale, north and a legend. Entrances and exits are green and say EXIT, so they read in black and white.
 Choose the pages to include. The drawing comes from the map as it is saved, not from edits in the browser.
 
+**Places** adds the [campus marks](#campus-marks), with a switch for safety, services and features. They are the ones in
+the editor, unsaved changes too, and those outdoors go on the campus page. Every emergency exit says EMERGENCY EXIT in
+red. Where symbols would cover each other, one moves aside with a line to a dot at its place. The foot of the page grows
+with the legend.
+
 Every page says that it is a map from PGMaps and not an official evacuation plan. It has only the exits that the map
 has entrances for. A room too small for its number has none; Tabloid has more of them than Letter.
 
 `floorPlan.ts` draws a page, `floorPlanSource.ts` gives it the campus and `floorPlanFile.ts` writes the files. A floor
 page also takes `symbols`, a list of `{ kind, label, icon, position, floor }` in the floor's own metres, for things such
-as first aid kits. `icon` is one of the shared map symbols or one or two letters.
+as first aid kits. `icon` is one of the shared map symbols or one or two letters. An `outline` (lines in a box of 24) on
+a `colour` replaces it, and a `caption` is written beside it. `planSymbols.ts` makes them from the marks.
 
 ### A link or a QR code for a room
 
 A room's card has **Copy link** and **QR code**. `?room=07-150&floor=1` opens the room's card. **You are here** in the QR
 dialog gives `?from=07-150&floor=1` instead, which starts directions there, for a sign on a wall. The code saves as PNG or
 SVG. `qr.ts` makes it on the device.
+
+### Edit the places
+
+The **Places** step adds, moves, changes and removes the [campus marks](#campus-marks). The map shows every change at once.
+
+- **Find** one by name, kind, room or floor, or tap it on the map. Choosing one shows it on its floor.
+- **Add a place:** choose where it is and its kind, then tap the map. **Use the middle of the map** does the same by
+  keyboard. Only add what somebody has seen there.
+- **Move** it by dragging, with **Tap a new spot**, by typing its position, or with the arrow keys: 10 cm a press, 1 m
+  with Shift, the way the screen shows. Another floor of the same building keeps it straight above or below.
+- **Last checked on site** is a day, not a guess. Leave it empty when nobody has written it down.
+- **To check** lists two places at the same spot, a place outside its floor's drawing, a room that does not exist and a
+  check more than a year old. Those marked to fix first hold up **Save to project**.
+- **Import** puts the places in a file over those here, by `id`, and leaves the rest. If any is wrong, nothing comes in
+  until you choose to bring in the others. **Download** gives the whole file.
+
+Changes stay in this browser (`pgmaps-indoor-places`) until **Save to project** writes `campus-marks.json` through
+`/__dev_indoor_marks` (`scripts/indoor-marks-plugin.ts`), which runs with the development server only. It refuses a file
+with a problem, and one that changed since it was read. `marksDraft.ts` holds the changes and checks, `markPlace.ts` the
+positions, `state/places.ts` the draft, `PlacesEditor.tsx` and `PlaceForm.tsx` the panel and `PlaceEditLayers.tsx` the map.
 
 ### Edit the paths
 
@@ -2201,12 +2227,17 @@ says what kinds there are and checks the file.
 - `id` is lowercase letters, digits and dashes, and stays the same when the mark
   moves. `kind` is a key of `markKinds`. `floor` is `B`, `1` to `4`, or a Sport
   Centre or laboratory level such as `14-2`. `at` is x and z in the floor
-  drawing's own metres. `room`, `note` and `source` are optional.
+  drawing's own metres. `room`, `note`, `source` and `checked` are optional.
+  `checked` is the last day somebody saw it on site, such as `2026-03-14`.
+- **Outdoors**, `floor` is `outdoors` and `at` is longitude and latitude. Such a
+  mark has no `building` and no `room`.
+- Cameras, alarm panels and utility shut-offs are not kinds. The file is public.
 - Put a mark on the open floor in front of a wall, not in the wall. Directions
   start their search from that point and find nothing from inside a wall.
 - `readMarks` throws with every problem in the file, one to a line.
-  `markProblems` checks one mark and `formatMarks` writes the file. An editor
-  can use all three.
+  `checkMarks` gives the good marks and the problems apart, `markProblems`
+  checks one mark and `formatMarks` writes the file. The campus editor's
+  [Places step](#edit-the-places) uses them.
 - **On the map.** A round icon in the colour of its group: safety, services or
   features. It shows on its own floor only, from the same zoom as **WC**
   (features a little closer), and gives way to room names and washrooms. During a
@@ -2216,8 +2247,10 @@ says what kinds there are and checks the file.
   ATM. `exit` alone never lists an emergency exit.
 - **Directions** end at the mark's `room` when they can reach it. Otherwise they
   end at the room or washroom on that floor with the shortest walk from the
-  mark, and the page says which and how far it is. They never lead to an
-  emergency exit, and it is not in `entrances.json`.
+  mark, and the page says which and how far it is. Outdoors they end on the
+  closest path, up to 40 m away. They never lead to an emergency exit, a fire
+  extinguisher, a fire alarm, an assembly point or a refuge area
+  (`noDirections`), and an emergency exit is not in `entrances.json`.
 
 A defibrillator sign in 07 is not in the file: its place has to be checked on
 site first. The lockers on Floor 3 of 06 are a mark, not a bank in

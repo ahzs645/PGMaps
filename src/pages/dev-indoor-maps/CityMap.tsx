@@ -8,7 +8,17 @@ import { approach, sportStop } from './sportCentre'
 import rawForestry from './unbc-187629.geojson?raw'
 import rawSport from './unbc-187677.geojson?raw'
 import type { Map as MapGL } from 'maplibre-gl'
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { Map, MapControls, useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
@@ -25,6 +35,7 @@ import type { Campus, Outline } from './campus'
 import type { ClosedArea } from './campusRules'
 import { AreaCard, OutdoorAreas } from './ClosedAreaLayers'
 import { areaColour, areaWords } from './closedAreaView'
+import { OutdoorMarks } from './OutdoorMarks'
 import { city, cityLines, extent, fitCampus, original, pixel, shellHash } from './alignment'
 import { MatchCorners } from './MatchCorners'
 import { doorwayLines, initialDraft, type Journey } from './campusJourney'
@@ -59,7 +70,7 @@ import {
   type BuildingNumber,
 } from './TrailLayers'
 import type { Planner } from './TrailPlanner'
-import { markGroups, markKinds, type CampusMark } from './campusMarks'
+import { markGroups, markKinds, onFloor, type CampusMark } from './campusMarks'
 import type { StatPoint } from './campusStatsTypes'
 import type { DistanceClasses, RoomTint } from './campusStatsView'
 import { facilityLegend } from './facilityPalette'
@@ -69,6 +80,8 @@ import { campusPalette, drawingColours, indoorLegend, type IndoorLegendEntry } f
 import type { RoomLabel } from './roomLabels'
 import { headingOf, stepCamera } from './stepCamera'
 import { useDark } from './useDark'
+
+const PlaceEditLayers = lazy(() => import('./PlaceEditLayers'))
 
 const forestry = JSON.parse(rawForestry) as GeoJSON.Feature<GeoJSON.Polygon>
 const sport = JSON.parse(rawSport) as GeoJSON.Feature<GeoJSON.Polygon>
@@ -115,6 +128,8 @@ export type Aim =
   | { at: 'inside'; storey: DisplayStorey; points: XY[]; zoom?: number }
   /** A floor to look at from where the map already is, coming closer only if it has to. */
   | { at: 'floor'; storey: DisplayStorey }
+  /** A place outdoors, as longitude and latitude. */
+  | { at: 'ground'; point: XY }
 
 /** The map looks at the ground. A floor above or below it appears farther back or nearer when tilted. */
 function onStorey(map: MapGL, center: XY, storey: DisplayStorey, pitch: number, bearing: number): XY {
@@ -233,6 +248,18 @@ function CampusCamera({
         })
         return camera && { ...camera, bearing, pitch: flat ? 0 : TILT }
       })
+      return
+    }
+    if (aim.at === 'ground') {
+      const { point } = aim
+      const bearing = first ? 0 : map.getBearing()
+      go((flat) => ({
+        center: point,
+        zoom: Math.max(map.getZoom(), compact ? 18 : 18.6),
+        bearing,
+        pitch: flat ? 0 : TILT,
+        offset: [0, compact ? cameraTop(container, 108, 0.2) / 2 : 0],
+      }))
       return
     }
     const venue = venueOf(aim.storey)
@@ -422,6 +449,9 @@ export default function CityMap({
   tintKey,
   buildingNotes,
   marks,
+  chosenMark,
+  onMark,
+  placeEditor,
   areas = noAreas,
   onSeen,
   onHit,
@@ -472,6 +502,12 @@ export default function CityMap({
   /** A few words beside a building's number, for a view of the whole campus. */
   buildingNotes?: ReadonlyMap<string, string>
   marks?: readonly CampusMark[]
+  /** The one being looked at outdoors, by its id. */
+  chosenMark?: string
+  /** A mark outdoors was tapped. Those on a floor come with `onHit`. */
+  onMark: (mark: CampusMark) => void
+  /** The places are being edited: taps on the map choose, add and move them. */
+  placeEditor?: { onChoose: () => void }
   /** What is blocked off at the time of the trip, or now. */
   areas?: readonly ClosedArea[]
   onSeen: (seen: Seen) => void
@@ -662,6 +698,13 @@ export default function CityMap({
             ...campusLegend.filter((e) => onFloors.includes(e.id)),
           ]
         : campusLegend
+  if (campus && !trip)
+    for (const [id, { label, colour }] of Object.entries(markGroups))
+      if (
+        !legend.some((e) => e.id === 'marks-' + id) &&
+        marks?.some((mark) => !onFloor(mark) && markKinds[mark.kind].group === id)
+      )
+        legend.push({ id: 'marks-' + id, label, colour, symbol: 'point' })
   for (const mode of ['closed', 'avoid'] as const)
     if (areas.some((a) => a.mode === mode && (a.floor === 'outdoors' || (inside && a.floor === storeys[venue]))))
       legend.push({ id: 'area-' + mode, label: areaWords({ mode }), colour: areaColour({ mode }), symbol: 'area' })
@@ -829,6 +872,13 @@ export default function CityMap({
           )}
           {campus && outline && <MapLineLayer data={outlines} color="#ffbf36" width={3} interactive={false} />}
           <OutdoorAreas areas={areas} onArea={setTapped} />
+          {placeEditor ? (
+            <Suspense fallback={null}>
+              <PlaceEditLayers floors={floors} onChoose={placeEditor.onChoose} />
+            </Suspense>
+          ) : (
+            campus && !trip && marks && <OutdoorMarks marks={marks} chosen={chosenMark} onMark={onMark} />
+          )}
           {numbered && <BuildingNumbers numbers={numbers} notes={buildingNotes} stops={shelterAt} onEnter={onEnter} />}
           {campus && sportFocus && (
             <>
