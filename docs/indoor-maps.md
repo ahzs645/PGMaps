@@ -2571,6 +2571,14 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   the right and each building in UNBC's colour for it, as on UNBC's own map. **Point out a place**
   puts a box and an arrow at a lot or a building. **Places outdoors** adds the muster points, parking and
   the like, with a legend. It saves as a PDF, PNG or SVG.
+- **Overhead campus map, as UNBC draws it** (`overheadPage.ts`) is the same drawing laid out like UNBC's sheet of
+  March 2026: its colours, line weights, type sizes, directory and notes. Legal is the size of UNBC's own. The shapes and
+  the building names are ours. UNBC sets it in Helvetica Neue LT Pro, a bought typeface, so no file of it is in the
+  repo. `overheadFaces.ts` names the exact faces first and gives each an open stand-in in `fonts/`, with its licence;
+  `scripts/indoor-maps/subset-sheet-fonts.py` makes those files. Under **Fonts** a person can choose their own font
+  files, including the `HelveticaNeue.ttc` that comes with macOS. They are read in the browser, kept until the page
+  closes and never sent anywhere. `sheetFont.ts` measures each line with the font it is drawn in. The PDF draws letters
+  as shapes with searchable text under them; the SVG keeps real text, except in a person's own font.
 
 ## Rooms on the campus map
 

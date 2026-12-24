@@ -1,4 +1,4 @@
-/** The parts of opentype.js 2 the map theme reads (the package ships no types). */
+/** The parts of opentype.js 2 the map theme and the map sheets read (the package ships no types). */
 declare module 'opentype.js' {
   export type PathCommand =
     | { type: 'M' | 'L'; x: number; y: number }
@@ -18,6 +18,8 @@ declare module 'opentype.js' {
     names: Record<string, Record<string, string> | undefined>
     charToGlyph(character: string): Glyph
     hasChar(character: string): boolean
+    /** Units added between two glyphs, from the font's kerning. */
+    getKerningValue(left: Glyph, right: Glyph): number
     tables: Record<string, unknown>
   }
   export function parse(buffer: ArrayBuffer): Font

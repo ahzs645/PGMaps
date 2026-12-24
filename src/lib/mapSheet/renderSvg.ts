@@ -6,7 +6,15 @@
  * text, every raster embedded as a data URL and nothing referenced outside the file.
  * No DOM or network access.
  */
-import { readingPath, textPathStart, type CurvePart, type DrawOp, type Point, type StrokeStyle } from './drawOps'
+import {
+  readingPath,
+  textPathStart,
+  type CurvePart,
+  type DrawOp,
+  type Point,
+  type SheetFace,
+  type StrokeStyle,
+} from './drawOps'
 import type { SheetFontFamily, SheetFontStyle } from './textMetrics'
 
 const escapeXml = (value: string) =>
@@ -78,6 +86,10 @@ const fontAttributes = (style?: SheetFontStyle) =>
   (style === 'bold' || style === 'bolditalic' ? ' font-weight="bold"' : '') +
   (style === 'italic' || style === 'bolditalic' ? ' font-style="italic"' : '')
 
+const quoted = (name: string) => (/^[a-z-]+$/.test(name) ? name : `'${name}'`)
+const faceAttributes = ({ weight, italic, condensed }: SheetFace) =>
+  ` font-weight="${weight}"` + (italic ? ' font-style="italic"' : '') + (condensed ? ' font-stretch="condensed"' : '')
+
 function svgParts(ops: readonly DrawOp[], encodeRgba: EncodeRgba | undefined, standalone: boolean, prefix = '') {
   const defs: string[] = []
   const counters = { clips: 0, textPaths: 0, prefix }
@@ -127,16 +139,16 @@ function drawSvg(
         )
         break
       case 'text': {
+        if (op.hidden) break
         const anchor = op.align === 'center' ? 'middle' : op.align === 'right' ? 'end' : 'start'
-        const family = fontFamily(op.family, standalone)
-        const weight = op.style === 'bold' || op.style === 'bolditalic' ? ' font-weight="bold"' : ''
-        const italic = op.style === 'italic' || op.style === 'bolditalic' ? ' font-style="italic"' : ''
+        const family = op.face ? op.face.families.map(quoted).join(', ') : fontFamily(op.family, standalone)
+        const look = op.face ? faceAttributes(op.face) : fontAttributes(op.style)
         const rotate = op.angle ? ` transform="rotate(${n(-op.angle)} ${n(op.x)} ${n(op.y)})"` : ''
         const middle = op.baseline === 'middle'
         // Rotation stays about the anchor, so the shift runs across the rotated baseline.
         const y = middle && standalone ? op.y + op.size * SVG_MIDDLE_BASELINE_EM : op.y
         const baseline = middle && !standalone ? ' dominant-baseline="central"' : ''
-        const common = `x="${n(op.x)}" y="${n(y)}" font-family="${escapeXml(family)}" font-size="${n(op.size)}" text-anchor="${anchor}"${weight}${italic}${baseline}${rotate}`
+        const common = `x="${n(op.x)}" y="${n(y)}" font-family="${escapeXml(family)}" font-size="${n(op.size)}" text-anchor="${anchor}"${look}${baseline}${rotate}`
         const content = text(op.text)
         if (op.halo)
           body.push(
@@ -231,14 +243,30 @@ function drawSvg(
 /** Where a sheet's Great Forest faces load from: a served URL, or a `data:` URL to embed them. */
 export type SheetFontSources = Partial<Record<'great-forest' | 'great-forest-display', string>>
 
+/** A font file for a `SheetFace`, as a `data:` URL, under the last of its own names. */
+export interface SheetFaceSource {
+  face: SheetFace
+  family: string
+  /** Full and PostScript names of the same face, used first where the computer has it. */
+  local: readonly string[]
+  url: string
+}
+const faceRule = ({ face, family, local, url }: SheetFaceSource) =>
+  `@font-face{font-family:'${family}';font-weight:${face.weight};` +
+  `font-style:${face.italic ? 'italic' : 'normal'};font-stretch:${face.condensed ? 'condensed' : 'normal'};` +
+  `src:${[...local.map((name) => `local('${name}')`), `url(${escapeXml(url)}) format('woff')`].join(',')};}`
+
 /** `@font-face` rules for the faces given, WOFF. */
-function fontFaces(fonts: SheetFontSources | undefined): string {
-  const rules = Object.entries(fonts ?? {})
-    .filter((entry): entry is [keyof typeof GREAT_FOREST_CSS, string] => !!entry[1])
-    .map(
-      ([family, url]) =>
-        `@font-face{font-family:'${GREAT_FOREST_CSS[family]}';src:url(${escapeXml(url)}) format('woff');}`,
-    )
+function fontFaces(fonts: SheetFontSources | undefined, faces: readonly SheetFaceSource[] = []): string {
+  const rules = [
+    ...Object.entries(fonts ?? {})
+      .filter((entry): entry is [keyof typeof GREAT_FOREST_CSS, string] => !!entry[1])
+      .map(
+        ([family, url]) =>
+          `@font-face{font-family:'${GREAT_FOREST_CSS[family]}';src:url(${escapeXml(url)}) format('woff');}`,
+      ),
+    ...faces.map(faceRule),
+  ]
   return rules.length ? `<style>${rules.join('')}</style>` : ''
 }
 
@@ -285,16 +313,19 @@ export function standaloneSheetSvg(
     background = '#ffffff',
     title,
     fonts,
+    faces,
   }: {
     background?: string | null
     title?: string
     /** Great Forest faces as `data:` URLs, embedded so the file shows its lettering anywhere. */
     fonts?: SheetFontSources
+    /** Font files for the text that has a `face`. */
+    faces?: readonly SheetFaceSource[]
   } = {},
 ): string {
   const parts = svgParts(ops, undefined, true)
   const { body } = parts
-  const defs = fontFaces(fonts) + parts.defs
+  const defs = fontFaces(fonts, faces) + parts.defs
   const heading = title ? `<title>${escapeXml(title.replace(XML_FORBIDDEN, ''))}</title>` : ''
   return [
     '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n',

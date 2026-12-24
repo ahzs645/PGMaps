@@ -40,7 +40,7 @@ export const buildingColours: Record<string, string> = {
   '19': '#87aeaa',
   '20': '#891b40',
 }
-const names: Record<string, string> = {
+export const buildingNames: Record<string, string> = {
   '02': 'Power Plant',
   '03': 'Charles J. McCaffray Hall',
   '04': 'Research Laboratory',
@@ -87,7 +87,9 @@ export const campusTargets = (site: CampusSite): CampusTarget[] => [
   ...site.buildings
     .map(({ id, parts }) => ({
       id: 'building-' + id,
-      name: names[id] + (site.labels.some((l) => l.tone === 'number' && l.rows[0] === String(+id)) ? ', ' + +id : ''),
+      name:
+        buildingNames[id] +
+        (site.labels.some((l) => l.tone === 'number' && l.rows[0] === String(+id)) ? ', ' + +id : ''),
       group: 'Buildings' as const,
       points: parts.flatMap(([outline]) => outline),
     }))
@@ -101,7 +103,7 @@ export interface CampusEntrance {
 }
 
 /** The page has these in full. */
-const drawnAlready = new Set(['parking-lot', 'campus-building', 'path'])
+export const drawnAlready = new Set(['parking-lot', 'campus-building', 'path'])
 
 /** North to the right: east goes down the page. */
 const turn = ([east, north]: Point): Point => [north, east]
@@ -109,6 +111,32 @@ const boundsOf = (points: readonly Point[]) => {
   const [xs, ys] = [points.map((p) => p[0]), points.map((p) => p[1])]
   const [x, y] = [Math.min(...xs), Math.min(...ys)]
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
+}
+
+/** A row of words on the page: its middle, its turn, half its width and its size. */
+export interface WrittenRow {
+  x: number
+  y: number
+  /** Counter-clockwise, in radians. */
+  a: number
+  half: number
+  points: number
+}
+/** An arrow in from outside, with its point at the door. It starts at the door where words are in the way. */
+export function entranceArrow([x, y]: Point, [ix, iy]: Point, long: number, written: readonly WrittenRow[]): DrawOp[] {
+  const angle = Math.atan2(iy - y, ix - x)
+  const [dx, dy] = [Math.cos(angle), Math.sin(angle)]
+  const arrow = (ahead: number): Point => [x + ahead * long * dx, y + ahead * long * dy]
+  const clear = ([cx, cy]: Point) =>
+    written.every(({ x: wx, y: wy, a, half, points }) =>
+      [-0.5, 0, 0.5].every((along) => {
+        const [px, py] = [cx + along * long * dx - wx, cy + along * long * dy - wy]
+        const [u, v] = [px * Math.cos(a) - py * Math.sin(a), px * Math.sin(a) + py * Math.cos(a)]
+        return Math.abs(u) > half + 0.3 * long || Math.abs(v) > points * 0.4 + 0.3 * long
+      }),
+    )
+  const [outside, within] = [arrow(-0.75), arrow(0.5)]
+  return exitOps(clear(outside) || !clear(within) ? outside : within, angle, long)
 }
 
 export function campusPage(
@@ -179,24 +207,7 @@ export function campusPage(
         })),
       )
     : []
-  /** An arrow in from outside, with its point at the door. It starts at the door where words are in the way. */
-  const entrance = (door: CampusEntrance): DrawOp[] => {
-    const [[x, y], [ix, iy]] = [at(door.at), at(door.inside)]
-    const angle = Math.atan2(iy - y, ix - x)
-    const [dx, dy] = [Math.cos(angle), Math.sin(angle)]
-    const long = 7.5 * size
-    const arrow = (ahead: number): Point => [x + ahead * long * dx, y + ahead * long * dy]
-    const clear = ([cx, cy]: Point) =>
-      written.every(({ x: wx, y: wy, a, half, points }) =>
-        [-0.5, 0, 0.5].every((along) => {
-          const [px, py] = [cx + along * long * dx - wx, cy + along * long * dy - wy]
-          const [u, v] = [px * Math.cos(a) - py * Math.sin(a), px * Math.sin(a) + py * Math.cos(a)]
-          return Math.abs(u) > half + 0.3 * long || Math.abs(v) > points * 0.4 + 0.3 * long
-        }),
-      )
-    const [outside, within] = [arrow(-0.75), arrow(0.5)]
-    return exitOps(clear(outside) || !clear(within) ? outside : within, angle, long)
-  }
+  const entrance = (door: CampusEntrance) => entranceArrow(at(door.at), at(door.inside), 7.5 * size, written)
   const frame: Point[] = [
     [box.x, box.y],
     [box.x + box.w, box.y],
@@ -242,7 +253,7 @@ export function campusPage(
 }
 
 /** A box round the place and an arrow to it from the side with the most room. */
-function pointer(
+export function pointer(
   { points }: CampusTarget,
   at: (point: Point) => Point,
   page: { x: number; y: number; w: number; h: number },

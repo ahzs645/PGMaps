@@ -14,7 +14,14 @@ import { venueNames, venueOf, storeyName, type DisplayFloor, type DisplayStorey,
 import { drawingColours } from './presentation'
 import type { XY } from './walking'
 
-export type PlanPaper = 'letter' | 'tabloid'
+export type PlanPaper = 'letter' | 'legal' | 'tabloid'
+/** The shared sheets have no legal paper. */
+export const planPaperSize = (paper: PlanPaper, orientation: 'portrait' | 'landscape') =>
+  paper !== 'legal'
+    ? paperSize(paper, orientation)
+    : orientation === 'portrait'
+      ? { width: 612, height: 1008 }
+      : { width: 1008, height: 612 }
 /** Something to add to a floor, such as a first aid kit. */
 export interface PlanSymbol {
   kind: string
@@ -233,7 +240,7 @@ export const text = (
 /** The paper's turn that shows this area largest, and where it then goes. */
 function fit(bounds: PlanFloor['bounds'], paper: PlanPaper, foot = FOOT) {
   const options = (['portrait', 'landscape'] as const).map((orientation) => {
-    const { width, height } = paperSize(paper, orientation)
+    const { width, height } = planPaperSize(paper, orientation)
     const box = { x: MARGIN, y: MARGIN + HEAD, w: width - 2 * MARGIN, h: height - 2 * MARGIN - HEAD - foot }
     // Room for the exits' arrows outside the walls.
     const needed = Math.max((bounds.w + 6) / box.w, (bounds.h + 6) / box.h) / metresPerPoint(1)
