@@ -5,6 +5,11 @@ import type { MiniAppManifest } from '@/lib/mapApps/miniApp'
 import { buildLoopSearch, type Point } from '@/lib/mapApps/trailLoopGraph'
 import { useLoopPlanner, type LoopPlanner } from './useLoopPlanner'
 
+function loopRequest({ request }: LoopPlanner) {
+  if (!request || 'to' in request) throw Error('Expected a loop request')
+  return request
+}
+
 function withPlanner(
   test: (planner: () => LoopPlanner, search: ReturnType<typeof buildLoopSearch>, show: () => void) => void,
 ) {
@@ -61,7 +66,7 @@ it('allows multiple exclusions and restores the selected option even when the la
   withPlanner((p, search) => {
     const options = search()
     act(() => p().plan())
-    act(() => p().request!.finish({ search, options }))
+    act(() => loopRequest(p()).finish({ search, options }))
     expect(p().choices).toHaveLength(2)
     act(() => p().choose('1'))
     expect(p().loop).toBe(options[1])
@@ -92,7 +97,8 @@ it('allows multiple exclusions and restores the selected option even when the la
     expect(p().request).toBeUndefined()
     pick()
     act(() => p().exclude())
-    act(() => p().chooseStart('centre'))
+    act(() => p().startAt({ point: [0, 0], name: 'Parking' }))
+    expect(p().from?.name).toBe('Parking')
     expect(p().excluded).toHaveLength(0)
     expect(p().choices).toHaveLength(0)
     expect(p().loop).toBeUndefined()
@@ -110,7 +116,7 @@ it('replans once after a drag, keeping required and blocked trails across target
         })
       act(() => p().setOpen(true))
       act(() => p().plan())
-      act(() => p().request!.finish({ search: run, options: search() }))
+      act(() => loopRequest(p()).finish({ search: run, options: search() }))
       const [east, west] = search.sections()
       act(() => {
         p().tap(east.path[1], 16)
@@ -180,7 +186,7 @@ it('recovers an empty plan without edits and keeps a narrow web slider open whil
       act(() => p().change(3))
       expect(p().request).toBeUndefined()
       act(() => p().plan())
-      act(() => p().request!.finish({ search, options: [] }))
+      act(() => loopRequest(p()).finish({ search, options: [] }))
       expect(p().noMatch).toBe(true)
       expect(p().canUndo).toBe(false)
       act(() => p().change(1))
@@ -202,8 +208,8 @@ it('picks a trail before searching and supports removing a requirement or undoin
     act(() => {
       p().tap([0.002, 0.001], 16)
     })
-    expect(p().request?.pickOnly).toBe(true)
-    act(() => p().request!.finish({ search, options: [] }))
+    expect(loopRequest(p()).pickOnly).toBe(true)
+    act(() => loopRequest(p()).finish({ search, options: [] }))
     expect(p().selected?.name).toBe('East')
     expect(p().canExclude).toBe(false)
     act(() => p().include())
@@ -237,7 +243,7 @@ it('keeps the map picker on one graph, handles misses and restores the original 
   withPlanner((p, search) => {
     act(() => p().setOpen(true))
     act(() => p().pickOnMap())
-    act(() => p().request!.finish({ search, options: [] }))
+    act(() => loopRequest(p()).finish({ search, options: [] }))
     expect(p().picking).toBe(true)
     expect(p().open).toBe(false)
     act(() => {
@@ -254,7 +260,7 @@ it('keeps the map picker on one graph, handles misses and restores the original 
     expect(p().picking).toBe(false)
     act(() => p().clear())
     act(() => p().plan())
-    act(() => p().request!.finish({ search, options: search() }))
+    act(() => loopRequest(p()).finish({ search, options: search() }))
     const first = p().loop!
     const other = search()[1]
     act(() => {
@@ -264,5 +270,78 @@ it('keeps the map picker on one graph, handles misses and restores the original 
     expect(p().loop).toEqual(other)
     act(() => p().undo())
     expect(p().loop).toEqual(first)
+  })
+})
+
+it('plans a route between two places: taps set them, options sort and switch, and changing a place starts over', () => {
+  withPlanner((p, _search, show) => {
+    const route = (names: string[], path: Point[], metres: number, climb: number) => ({
+      names,
+      path,
+      metres,
+      climb,
+      descent: climb,
+      minutes: metres / 50 + climb / 2,
+      startDistance: 0,
+      endDistance: 0,
+    })
+    const hill = route(
+      ['Hill'],
+      [
+        [0, 0],
+        [0.01, 0],
+        [0.02, 0],
+      ],
+      1300,
+      90,
+    )
+    const lake = route(
+      ['Lake'],
+      [
+        [0, 0],
+        [0.01, -0.005],
+        [0.02, 0],
+      ],
+      1700,
+      10,
+    )
+    act(() => p().setOpen(true))
+    act(() => p().chooseMode('route'))
+    expect(p().missing).toBe('end')
+    act(() => p().chooseStart('place'))
+    expect(p().placing).toBe('start')
+    act(() => p().cancelPlacing())
+    expect(p().start).toBe('here')
+    act(() => p().chooseStart('place'))
+    act(() => p().place({ point: [0, 0], name: 'Parking' }))
+    expect(p().placing).toBeUndefined()
+    act(() => p().choosePlace('end'))
+    act(() => p().place({ point: [0.02, 0], name: 'Lake' }))
+    expect(p().missing).toBeUndefined()
+    act(() => p().findRoutes())
+    const request = p().request!
+    if (!('to' in request)) throw Error('Expected a route request')
+    expect(request.to).toEqual([0.02, 0])
+    const forks = vi.fn(() => [])
+    act(() => request.finish({ routes: [hill, lake], forks }))
+    expect(p().route).toMatchObject(hill)
+    expect(show).toHaveBeenLastCalledWith({ path: [[0, 0], ...hill.path, [0.02, 0]] })
+    act(() => p().chooseSort('climb'))
+    expect(p().routes.map((r) => r.names[0])).toEqual(['Lake', 'Hill'])
+    expect(p().route).toMatchObject(hill)
+    let hit = false
+    act(() => {
+      hit = p().tap([0.01, -0.005], 15)
+    })
+    expect(hit).toBe(true)
+    expect(p().route).toMatchObject(lake)
+    expect(p().walk()).toMatchObject({ kind: 'route', path: lake.path })
+    expect(p().loop).toBeUndefined()
+    act(() => p().goTo({ point: [0.03, 0], name: 'Elsewhere' }))
+    expect(p().route).toBeUndefined()
+    expect(p().routes).toEqual([])
+    expect(p().from?.name).toBe('Parking')
+    act(() => p().chooseMode('loop'))
+    expect(p().to).toBeUndefined()
   })
 })

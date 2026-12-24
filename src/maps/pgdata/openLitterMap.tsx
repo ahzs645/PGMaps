@@ -980,19 +980,33 @@ export function MobileOpenLitterMapFeatureCard({ litter }: { litter: OpenLitterM
   )
 }
 
-export function OpenLitterMapLegend({ litter }: { litter: OpenLitterMapState }) {
+const HEX_TITLE = 'Hex item count'
+
+export function litterLegendGroups(litter: OpenLitterMapState) {
+  return [
+    ...(litter.showHeatmap ? [pointDensityKeys.openLitterMap.title] : []),
+    ...(litter.showHexes ? [HEX_TITLE] : []),
+    // The records' own list has no heading.
+    ...(litter.showPoints ? [''] : []),
+  ]
+}
+
+export function OpenLitterMapLegend({ litter, grouped }: { litter: OpenLitterMapState; grouped: boolean }) {
   return (
     <div className="w-full space-y-1.5 text-xs text-muted-foreground">
       {litter.showHeatmap && (
         <MapLegendSection
-          title={pointDensityKeys.openLitterMap.title}
+          title={grouped ? pointDensityKeys.openLitterMap.title : undefined}
           className="border-b border-border px-1 pb-2 last:border-b-0 last:pb-0"
         >
           <MapGradientLegendItem {...pointDensityKeys.openLitterMap.gradient} />
         </MapLegendSection>
       )}
       {litter.showHexes && (
-        <MapLegendSection title="Hex item count" className="border-b border-border px-1 pb-2 last:border-b-0 last:pb-0">
+        <MapLegendSection
+          title={grouped ? HEX_TITLE : undefined}
+          className="border-b border-border px-1 pb-2 last:border-b-0 last:pb-0"
+        >
           <MapGradientLegendItem colors={HEX_COUNT_RAMP} minLabel="Low" maxLabel="High" />
         </MapLegendSection>
       )}

@@ -1,5 +1,6 @@
 import type { MiniAppManifest } from './miniApp'
-import { hikingRating, parseTrailDetails, type TrailDetails } from './trailDetails'
+import { parseTrailDetails, type TrailDetails } from './trailDetails'
+import { estimateOf, rateTrail, trailNumbers, type RatingId } from './trailRatings'
 
 export type MiniMapRow = {
   id: number
@@ -19,15 +20,15 @@ export const maxIndexBytes = 40 * 1024 * 1024
 export const maxIndexLine = 4096
 
 type RatedRow = Pick<MiniMapRow, 'lengthM' | 'difficulty' | 'trail'>
-export function miniMapEffort(row: RatedRow) {
-  if (row.trail && !row.trail.route) return hikingRating(row.trail.distance || row.lengthM, row.trail.climb)
+export function miniMapRating(row: RatedRow, rating: RatingId) {
+  const numbers = trailNumbers(row)
+  return numbers && rateTrail(rating, numbers)
 }
 
-export function miniMapDifficulty(row: RatedRow, sourceRatings = false) {
+export function miniMapDifficulty(row: RatedRow, rating: RatingId = 'effort') {
   if (row.trail?.route) return row.trail.route
-  if (sourceRatings) return row.difficulty
-  const effort = miniMapEffort(row)
-  return effort ? effort.label + ' (est. hike)' : row.difficulty
+  const level = miniMapRating(row, rating)
+  return level ? level.label + estimateOf(rating)!.suffix : row.difficulty
 }
 
 // Only keep the IDs that override a packaged colour, grouped by source layer
@@ -99,7 +100,7 @@ export function indexReader(manifest: MiniAppManifest, rows?: MiniMapRow[]) {
           rows.push(row)
           searchTerms.set(row, terms(row, labels.get(layer)))
         } else if (!baked) {
-          const effort = miniMapEffort(row)
+          const effort = miniMapRating(row, 'effort')
           if (effort) {
             const groups = hiking.get(layer) ?? new Map<string, number[]>()
             const members = groups.get(effort.color) ?? []
@@ -144,7 +145,7 @@ function terms(row: MiniMapRow, label = row.layer) {
       : ''
   return fold([row.name, row.region, label, row.activities, row.source, row.quality, extra].join(' '))
 }
-export function searchMiniMap(rows: readonly MiniMapRow[], query: string, sourceRatings = false): MiniMapRow[] {
+export function searchMiniMap(rows: readonly MiniMapRow[], query: string, system: RatingId = 'effort'): MiniMapRow[] {
   const words = fold(query).trim().split(/\s+/)
   if (!words[0]) return rows.slice()
   // Prefer a complete name even when followed by filters ("Trout easiest").
@@ -157,11 +158,7 @@ export function searchMiniMap(rows: readonly MiniMapRow[], query: string, source
   for (const row of rows) {
     const text = searchTerms.get(row) ?? terms(row)
     let rating: string | undefined
-    if (
-      !words.every(
-        (word) => text.includes(word) || (rating ??= fold(miniMapDifficulty(row, sourceRatings))).includes(word),
-      )
-    )
+    if (!words.every((word) => text.includes(word) || (rating ??= fold(miniMapDifficulty(row, system))).includes(word)))
       continue
     const name = fold(row.name).trim().replace(/\s+/g, ' ')
     if (phrase === name) exact.push(row)
@@ -182,13 +179,13 @@ export function miniMapDistance(row: Pick<MiniMapRow, 'trail' | 'lengthM'>) {
 
 export function miniMapRowDetails(
   row: Pick<MiniMapRow, 'region' | 'difficulty' | 'activities' | 'lengthM' | 'source' | 'quality' | 'trail'>,
-  sourceRatings = false,
+  rating: RatingId = 'effort',
 ) {
   const length = miniMapDistance(row)
   return [
     row.trail?.profile && 'Profile',
     row.region,
-    miniMapDifficulty(row, sourceRatings),
+    miniMapDifficulty(row, rating),
     length,
     row.activities,
     row.source,

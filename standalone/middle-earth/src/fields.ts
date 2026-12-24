@@ -55,7 +55,11 @@ export function parcelGrid(area: Area, bounds: Box, inside: Inside, clearings: I
         const j = y >> 1
         const along = 0.38 + 0.24 * roll(depth, x, y, 3)
         const down = x & 1 ? 0.38 + 0.24 * roll(depth, x, y, 4) : along
-        function row(r: number) {
+        // Not a function declaration: the bundled worker is a classic script,
+        // where one in a block also declares a variable for the whole of
+        // corner(). Minified to the same letter as "corners", it hid that map
+        // and stopped the terrain at the first field drawn past 6×.
+        const row = (r: number) => {
           const start = corner(i, r, depth - 1)
           return x & 1 ? between(start, corner(i + 1, r, depth - 1), along) : start
         }
@@ -131,7 +135,7 @@ export function parcelGrid(area: Area, bounds: Box, inside: Inside, clearings: I
       const furrows = new Path2D()
       const fences = new Path2D()
       const posts = new Path2D()
-      function fence(a: Point, b: Point, bits: number) {
+      const fence = (a: Point, b: Point, bits: number) => {
         const dx = b[0] - a[0],
           dy = b[1] - a[1]
         const bend = ((bits & 255) / 255 - 0.5) * 0.06

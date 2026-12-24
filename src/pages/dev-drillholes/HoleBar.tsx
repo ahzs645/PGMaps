@@ -1,0 +1,108 @@
+import { useEffect, useRef } from 'react'
+import { X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { DASHBOARD_QUERY } from '@/components/ui/dashboard-workspace'
+import type { Finding } from '@/lib/drillholes/checks'
+import type { Site } from '@/lib/drillholes/sites'
+import { Findings } from './Findings'
+
+const whole = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 0 })
+const tenth = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 1 })
+const REPORT = 'Report'
+/** The Province's page for an assessment report, with its scans. Coal reports are numbered apart from these. */
+const ARIS_REPORT = 'https://apps.nrs.gov.bc.ca/pub/aris/Detail/'
+const NOT_GIVEN = 'Not given'
+const metres = (value: number | null) => (value === null ? NOT_GIVEN : `${tenth.format(value)} m`)
+
+function factsOf(site: Site): [string, string][] {
+  const year = site.year === null ? NOT_GIVEN : String(site.year)
+  const report = site.report || NOT_GIVEN
+  if (site.view === 'reports')
+    return [
+      ['Year', year],
+      ['Attached data files', String(site.files)],
+      [REPORT, report],
+    ]
+  if (site.view === 'coal')
+    return [
+      ['Year', year],
+      ['Depth', metres(site.length)],
+      [REPORT, report],
+    ]
+  const direction =
+    site.dip === null
+      ? NOT_GIVEN
+      : `${site.azimuth === null ? '' : `${whole.format(site.azimuth)}°, `}dip ${whole.format(site.dip)}°`
+  return [
+    ['Length', metres(site.length)],
+    ['Direction', direction],
+    ['Drilled', year],
+    [REPORT, `AR ${report}`],
+  ]
+}
+
+/** The open record: what it is, what to know before trusting it, and the way out of it. */
+export function HoleBar({
+  site,
+  holes,
+  findings,
+  onMark,
+  onClose,
+}: {
+  site: Site
+  /** Holes in its report. */
+  holes: number
+  findings: readonly Finding[]
+  onMark: (depth: number) => void
+  onClose: () => void
+}) {
+  const bar = useRef<HTMLElement>(null)
+  // Below 1024 px the page scrolls: bring the record to someone who chose it further down.
+  useEffect(() => {
+    if (!window.matchMedia(DASHBOARD_QUERY).matches) bar.current?.scrollIntoView({ block: 'start' })
+  }, [site.id])
+  return (
+    <section
+      ref={bar}
+      aria-label={site.name}
+      className="flex min-w-0 flex-1 basis-[36rem] scroll-mt-[var(--pgmaps-toolbar-top)] items-start gap-2 max-lg:border-t max-lg:pt-2 lg:border-l lg:pl-4"
+    >
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-2">
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-semibold">{site.name}</h2>
+          <p className="truncate text-xs text-muted-foreground">
+            {site.property}
+            {holes > 0 && ` · ${holes} ${holes === 1 ? 'hole' : 'holes'} in this report`}
+          </p>
+        </div>
+        <dl className="flex flex-wrap gap-x-5 gap-y-1">
+          {factsOf(site).map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="text-sm font-medium tabular-nums">
+                {label === REPORT && site.view !== 'coal' && site.report ? (
+                  <a href={`${ARIS_REPORT}${site.report}`} target="_blank" rel="noreferrer" className="underline">
+                    {value}
+                  </a>
+                ) : (
+                  value
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <Findings key={site.id} findings={findings} onMark={onMark} />
+        {site.view !== 'holes' && (
+          <p className="text-xs text-muted-foreground">
+            {site.view === 'reports'
+              ? 'This report describes drilling, but its holes are not in the provincial database. Any logs are in the scanned report.'
+              : 'The coal index gives the location, year and depth only.'}
+          </p>
+        )}
+      </div>
+      <Button variant="ghost" size="icon-xs" onClick={onClose} aria-label="Close details">
+        <X className="size-4" aria-hidden />
+      </Button>
+    </section>
+  )
+}

@@ -3,7 +3,8 @@ import { PMTILES_HEADER_BYTES, readPmtilesHeader, validBounds } from '../fieldNo
 import { crc, storedDirectory } from '../storedZip'
 import { indexReader, maxIndexBytes, maxIndexLine, type HikingGroups } from './miniMapIndex'
 import { miniMapColour, restoreTrailPalette, trailOpacity, trailWidth } from './miniMapStyle'
-import { hikingScale, tileTrailDetails } from './trailDetails'
+import { tileTrailDetails } from './trailDetails'
+import { estimateOf, type RatingId } from './trailRatings'
 import type { MapBounds } from './places'
 
 export const MAX_MINI_APP_BYTES = 200 * 1024 * 1024
@@ -334,18 +335,18 @@ export function initialHidden(manifest: MiniAppManifest) {
 export function toggleMiniAppLayer(hidden: readonly string[], id: string) {
   return hidden.includes(id) ? hidden.filter((other) => other !== id) : [...hidden, id]
 }
-export function miniAppLegend(manifest: MiniAppManifest, hidden: readonly string[], sourceRatings = false) {
+export function miniAppLegend(manifest: MiniAppManifest, hidden: readonly string[], rating: RatingId = 'effort') {
   return manifest.layers.map((layer) => ({
     ...layer,
-    swatches: layer.hiking && !sourceRatings ? hikingScale : layer.palette,
+    swatches: (layer.hiking ? estimateOf(rating)?.scale : undefined) ?? layer.palette,
     hidden: hidden.includes(layer.id),
   }))
 }
-export function miniAppPaint(layer: MiniAppLayer, hiking?: HikingGroups, sourceRatings = false) {
+export function miniAppPaint(layer: MiniAppLayer, hiking?: HikingGroups, rating: RatingId = 'effort') {
   const trail = layer.hiking || !!layer.palette?.length
   if (layer.geometry === 'line')
     return {
-      'line-color': miniMapColour(layer, hiking, sourceRatings),
+      'line-color': miniMapColour(layer, hiking, rating),
       'line-width': trail ? trailWidth : 2.5,
       'line-opacity': trail ? trailOpacity : 0.9,
       ...(layer.dashed ? { 'line-dasharray': [3, 2] } : {}),

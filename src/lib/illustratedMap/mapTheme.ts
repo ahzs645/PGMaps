@@ -10,7 +10,12 @@
  */
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { z } from 'zod'
-import { organicHatchRecipe, parseOrganicHatchRecipe, type OrganicHatchRecipe } from '@pgmaps/geo-toolkit/patterns'
+import {
+  organicHatchRecipe,
+  parseOrganicHatchRecipe,
+  type OrganicHatchRecipe,
+  type OrganicHatchStyle,
+} from '@pgmaps/geo-toolkit/patterns'
 import type { GeographicMapOptions } from './geographic'
 import type { HatchOptions, PatchHatchStyleOptions } from './hatching'
 import type { LetteringFont } from './lettering'
@@ -220,10 +225,11 @@ const base64 = (bytes: Uint8Array) => {
 
 /** The workshop's hatch settings as a saved recipe, and back. */
 export function hatchRecipeFromSettings(
-  style: 'contour' | 'patch',
+  style: OrganicHatchStyle,
   hatch: HatchOptions,
   patchHatch: PatchHatchStyleOptions,
   color: string,
+  ridgeHatch?: HatchOptions,
 ): OrganicHatchRecipe {
   if (style === 'patch') {
     const { patchSize, lean, leanBias, seam, join, ...rest } = patchHatch
@@ -235,16 +241,19 @@ export function hatchRecipeFromSettings(
       color,
     })
   }
+  if (style === 'ridge') return organicHatchRecipe({ style, ...ridgeHatch, color })
   return organicHatchRecipe({ ...hatch, color })
 }
 
 export function hatchSettingsFromRecipe(recipe: OrganicHatchRecipe): {
-  hatchStyle: 'contour' | 'patch'
+  hatchStyle: OrganicHatchStyle
   hatch?: HatchOptions
   patchHatch?: PatchHatchStyleOptions
+  ridgeHatch?: HatchOptions
 } {
   const { seed, spacing, bandHeight, strokeWidth, curvature } = recipe
   const field = { seed, spacing, bandHeight, strokeWidth, curvature }
+  if (recipe.style === 'ridge') return { hatchStyle: 'ridge', ridgeHatch: field }
   return recipe.style === 'patch' && recipe.patch
     ? { hatchStyle: 'patch', patchHatch: { ...field, ...recipe.patch } }
     : { hatchStyle: 'contour', hatch: field }

@@ -819,6 +819,11 @@ function WalkabilityHeatmapLayer({ walkability }: { walkability: WalkabilityStat
   )
 }
 
+/** The bands are the layer's own; a community map is keyed by the score it shows. */
+export function walkabilityLegendGroups(walkability: WalkabilityState) {
+  return walkability.displayMode === 'heatmap' ? [] : [walkability.selectedVariant?.label ?? 'Walkability score']
+}
+
 export function WalkabilityLegend({ walkability }: { walkability: WalkabilityState }) {
   if (walkability.displayMode === 'heatmap') {
     // Resolved from the grid the heatmap already loaded, so a regenerated grid
@@ -829,7 +834,6 @@ export function WalkabilityLegend({ walkability }: { walkability: WalkabilitySta
 
   return (
     <div className="space-y-2 text-xs text-muted-foreground">
-      <div className="font-medium text-foreground">{walkability.selectedVariant?.label ?? 'Walkability score'}</div>
       <MapGradientLegendItem
         colors={['#f97316', '#fde047', '#22c55e']}
         minLabel={formatNullableNumber(walkability.minScore)}

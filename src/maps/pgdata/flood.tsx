@@ -1,7 +1,7 @@
 import { FLOOD_POINT_BUCKETS, snowBasinKey } from '@/lib/mapApps/floodLegend'
 import { useAtom, useAtomValue } from '@effect/atom-react'
 import { useCallback, useMemo, useState } from 'react'
-import { AlertTriangle, Waves } from 'lucide-react'
+import { Waves } from 'lucide-react'
 import { textColumn } from '@/components/map/tableColumns'
 import { defineTableSource } from '@/components/map/useMapTable'
 import { MapClusterLayer, MapPopup } from '@/components/ui/map'
@@ -350,10 +350,6 @@ export function FloodLayer({ flood }: { flood: FloodState }) {
 export function FloodLegend({ flood }: { flood: FloodState }) {
   return (
     <div className="w-full space-y-2 text-xs text-muted-foreground">
-      <div className="flex items-center gap-2 font-medium text-foreground">
-        <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
-        RFC flood context
-      </div>
       {FLOOD_POINT_BUCKETS.slice(0, 4).map((bucket) => (
         <LegendItem
           key={bucket.id}

@@ -88,6 +88,8 @@ interface Props {
   headline?: () => string | undefined
   /** What a visit that did not start from the plan can add to it. */
   design?: () => PlanDesign | null
+  /** False while the design is being edited or worked out: the offer stays, and cannot be taken. */
+  designSettled?: boolean
 }
 
 /** A record's parts, one for each line: set apart by dots, or else sentences of their own. */
@@ -107,6 +109,7 @@ export function PlanBlockOffer({
   beforeReturn,
   road,
   design,
+  designSettled,
 }: Props) {
   const offer = useContext(PlanBlockContext)
   const aboutId = useId()
@@ -186,7 +189,7 @@ export function PlanBlockOffer({
   useEffect(() => {
     if (opensItself) openItself()
   }, [opensItself])
-  if (!offer) return <PlanLinkCard design={design} />
+  if (!offer) return <PlanLinkCard design={design} settled={designSettled} />
   const parts = summary ? partsOf(summary) : []
   const said =
     (summary && (headline?.() ?? parts[0])) ||

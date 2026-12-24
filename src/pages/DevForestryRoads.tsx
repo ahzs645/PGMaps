@@ -7275,7 +7275,8 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
           : null
       }
       headline={() => route && `${route.name} · ${Math.round(analysis.length)} m`}
-      design={() => (settled ? planDesign(project, route) : null)}
+      design={() => planDesign(project, route)}
+      designSettled={settled}
     />
   )
   const startFromPlan = planBlockRequested && w.opening && (

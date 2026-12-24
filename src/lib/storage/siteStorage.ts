@@ -137,6 +137,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     href: '/dev/forestry/cutblock-editor',
   },
   {
+    id: 'drillholes',
+    label: 'Drillhole data package',
+    detail: 'The package you opened in the BC drillhole explorer.',
+    role: 'work',
+    note: 'Remove it in the explorer. Keep the zip to open it again.',
+    databases: [{ name: 'pgmaps-drillholes-v1' }],
+    href: '/dev/drillholes',
+  },
+  {
     id: 'visual-quality',
     label: 'Visual quality',
     detail:
@@ -237,6 +246,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     note: 'Manage imported themes in Illustrated map.',
     databases: [{ name: 'pgmaps.illustrated-map-themes.v1' }],
     href: '/dev/illustrated-map',
+  },
+  {
+    id: 'illustrated-map-packages',
+    label: 'Illustrated map packages',
+    detail: 'Whole maps you imported to open in Illustrated map.',
+    role: 'work',
+    note: 'Remove a package in Illustrated map, under Map packages.',
+    databases: [{ name: 'pgmaps.illustrated-map-packages.v1' }],
+    href: '/dev/illustrated-map?view=packages',
   },
   {
     id: 'index-lab',

@@ -1,6 +1,7 @@
 // Make an offline, private review copy of the Vite build, with no local server.
 import { URL } from 'node:url'
 import { readFile, writeFile } from 'node:fs/promises'
+import { gzipSync } from 'node:zlib'
 
 const dir = new URL('./dist/', import.meta.url)
 const read = (path) => readFile(new URL(path.replace(/^\//, ''), dir))
@@ -32,7 +33,12 @@ for (const name of [
   'plate.svg',
   ...sources.groups.flatMap((g) => g.items.map((i) => i.id + '.jpg')),
 ]) {
-  files['/' + name] = await data(name)
+  // The survey is two thirds smaller compressed, so there is less text to
+  // parse before the first paint. `getJson` inflates it.
+  files['/' + name] =
+    name === 'atlas.json'
+      ? 'data:application/gzip;base64,' + gzipSync(await read(name), { level: 9 }).toString('base64')
+      : await data(name)
 }
 let html = (await read('index.html')).toString()
 const script = html.match(/<script [^>]*src="([^"]+\.js)"[^>]*><\/script>/)

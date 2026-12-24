@@ -127,6 +127,7 @@ export function regionSheetOps(
         ...(opacity < 1 ? { opacity } : {}),
         // A patch recipe (page 8's) keeps its style: without it the sheet fell back to continuous bands.
         ...(recipe.style === 'patch' ? { style: 'patch' as const, patch: recipe.patch } : {}),
+        ...(recipe.style === 'ridge' ? { style: 'ridge' as const } : {}),
       },
       recipe.scale,
     ),

@@ -91,6 +91,7 @@ export function workerLayer(signal: AbortSignal, worker: Worker, source: unknown
     c.drawImage(stencil, 0, 0)
     c.restore()
   }
+  const ready = (view: View, ratio: number) => !!current && matches(current, { view, ratio })
   function close(layer?: Painting) {
     layer?.bitmap.close()
     layer?.blank.close()
@@ -158,6 +159,7 @@ export function workerLayer(signal: AbortSignal, worker: Worker, source: unknown
     startMask: typeof startMask
     revealPaper: typeof revealPaper
     draw: typeof draw
+    ready: typeof ready
     subscribe: typeof subscribe
     invalidate: typeof invalidate
   }>((resolve, reject) => {
@@ -195,7 +197,7 @@ export function workerLayer(signal: AbortSignal, worker: Worker, source: unknown
       current = data
       if (first) {
         overview = data
-        resolve({ draw, subscribe, invalidate, startMask, revealPaper })
+        resolve({ draw, ready, subscribe, invalidate, startMask, revealPaper })
       } else update = requestAnimationFrame(invalidate)
     }
     const view = home(innerWidth, innerHeight)

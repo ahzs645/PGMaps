@@ -148,5 +148,10 @@ describe('map theme files', () => {
       hatchStyle: 'patch',
       patchHatch: patch,
     })
+    const ridge = { ...contour, seed: 9 }
+    expect(hatchSettingsFromRecipe(hatchRecipeFromSettings('ridge', contour, patch, '#bcc454', ridge))).toEqual({
+      hatchStyle: 'ridge',
+      ridgeHatch: ridge,
+    })
   })
 })

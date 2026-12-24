@@ -162,7 +162,7 @@ test('survey clearances, canopy marks and lettering follow the captured zoom dec
   }
   const mixed = areas.find((a) => a.id === 'base-rhov-mirkwood')!
   expect(mixed.samples!.length / 6).toBeGreaterThan(40000)
-  expect(mixed.samples!.some((v, i) => i % 6 === 3 && v % 512 > 278)).toBe(true)
+  expect(Array.from(mixed.samples!).some((v, i) => i % 6 === 3 && v % 512 > 278)).toBe(true)
 })
 
 test('survey lettering, shoreline gaps and the dotted road stay aligned at different scales', async ({ page }) => {

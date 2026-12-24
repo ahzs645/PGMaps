@@ -340,15 +340,22 @@ export function MobileBcerFeatureCard({ bcer }: { bcer: BcerState }) {
   )
 }
 
-export function BcerLegend({ bcer }: { bcer: BcerState }) {
+const ORIENTATION_TITLE = 'Well orientation'
+const showsWellDensity = (bcer: BcerState) => bcer.showHeatmap && bcer.filteredCollection.features.length > 0
+
+export function bcerLegendGroups(bcer: BcerState) {
+  return [...(showsWellDensity(bcer) ? [pointDensityKeys.bcer.title] : []), ORIENTATION_TITLE]
+}
+
+export function BcerLegend({ bcer, grouped }: { bcer: BcerState; grouped: boolean }) {
   return (
     <div className="w-full space-y-1 text-xs text-muted-foreground">
-      {bcer.showHeatmap && bcer.filteredCollection.features.length > 0 && (
+      {showsWellDensity(bcer) && (
         <MapLegendSection title={pointDensityKeys.bcer.title}>
           <MapGradientLegendItem {...pointDensityKeys.bcer.gradient} />
         </MapLegendSection>
       )}
-      <MapLegendSection title="Well orientation">
+      <MapLegendSection title={grouped ? ORIENTATION_TITLE : undefined}>
         {BCER_ORIENTATION_BUCKETS.map((bucket) => (
           <LegendItem
             key={bucket.id}

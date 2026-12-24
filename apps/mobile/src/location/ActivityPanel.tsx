@@ -22,6 +22,14 @@ import {
 } from '@/lib/activity/munterProfiles'
 import type { ActivitySettings } from '@/lib/activity/settings'
 import {
+  FORK_DISTANCES,
+  forkDistance,
+  readWalkAlerts,
+  TURN_BACK_MINUTES,
+  walkAlertSummary,
+  type WalkAlertSettings,
+} from '@/lib/activity/walkAlerts'
+import {
   activityStats,
   samplesFromFixes,
   type ActivitySample,
@@ -48,10 +56,12 @@ export type SaveActivitySettings = (patch: Partial<ActivitySettings>) => void
 /** The activity, fix policy and auto-pause the next recording uses. */
 export function RecordingSettings({
   settings,
+  units = 'metric',
   save,
   locked,
 }: {
   settings: ActivitySettings | undefined
+  units?: DistanceUnits
   save: SaveActivitySettings
   /** A recording is running: it keeps the activity and policy it started with; a change is for the next. */
   locked: boolean
@@ -100,7 +110,65 @@ export function RecordingSettings({
           </Text>
         </FieldGroup.SectionFooter>
       </FieldGroup.Section>
+      <WalkAlertsSection settings={settings?.walkAlerts} units={units} save={save} />
     </>
+  )
+}
+
+/** What the phone buzzes for on a background track; a change reaches a running recording too. */
+export function WalkAlertsSection({
+  settings,
+  units,
+  save,
+}: {
+  settings: WalkAlertSettings | undefined
+  units: DistanceUnits
+  save: SaveActivitySettings
+}) {
+  const choose = (patch: { [K in keyof WalkAlertSettings]?: unknown }) =>
+    save({ walkAlerts: readWalkAlerts({ ...settings, ...patch }) })
+  return (
+    <FieldGroup.Section title="Walk alerts">
+      <Picker
+        testID="fork-alert-picker"
+        accessibilityLabel="Fork ahead"
+        selectedValue={String(forkDistance(settings) || 'off')}
+        onValueChange={(value: string) => choose({ fork: value === 'off' ? false : Number(value) })}
+      >
+        {FORK_DISTANCES.map((metres) => (
+          <Picker.Item key={metres} value={String(metres)} label={'Fork ahead: ' + metres + ' m before'} />
+        ))}
+        <Picker.Item value="off" label="Fork ahead: off" />
+      </Picker>
+      <Switch
+        testID="halfway-alert-switch"
+        label="Halfway on a planned walk"
+        value={settings?.halfway !== false}
+        onValueChange={(on) => choose({ halfway: on ? undefined : false })}
+      />
+      <Picker
+        testID="turn-back-picker"
+        accessibilityLabel="Turn back"
+        selectedValue={String(settings?.turnBack ?? 'off')}
+        onValueChange={(value: string) => choose({ turnBack: value === 'off' ? undefined : Number(value) })}
+      >
+        <Picker.Item value="off" label="Turn back: off" />
+        {TURN_BACK_MINUTES.map((minutes) => (
+          <Picker.Item key={minutes} value={String(minutes)} label={'Turn back: after ' + minutes + ' min'} />
+        ))}
+      </Picker>
+      <Switch
+        testID="split-alert-switch"
+        label={units === 'imperial' ? 'Every mile' : 'Every kilometre'}
+        value={!!settings?.split}
+        onValueChange={(on) => choose({ split: on || undefined })}
+      />
+      <FieldGroup.SectionFooter>
+        <Text testID="walk-alert-summary">
+          {walkAlertSummary(settings, units) + ' The phone buzzes with the screen locked, on background tracks only.'}
+        </Text>
+      </FieldGroup.SectionFooter>
+    </FieldGroup.Section>
   )
 }
 

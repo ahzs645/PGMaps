@@ -96,6 +96,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/nechako/portal': 'Nechako Portal',
   '/dev/boundaries/bcer': 'BCER Compare',
   '/dev/bcer': 'BCER Wells',
+  '/dev/drillholes': 'BC Drillholes',
   '/dev/design': 'Design',
   '/dev/load': 'Map Loader',
   '/dev/view': 'Map viewer',

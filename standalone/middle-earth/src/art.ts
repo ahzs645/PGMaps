@@ -15,7 +15,10 @@ export { write } from './lettering'
 
 export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(asset(path), { signal })
-  if (!res.ok || !res.headers.get('content-type')?.includes('json')) throw Error('Missing ' + path)
+  const type = res.headers.get('content-type') ?? ''
+  if (!res.ok || !/json|gzip/.test(type)) throw Error('Missing ' + path)
+  // The single-file build embeds the survey compressed.
+  if (type.includes('gzip')) return new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).json()
   return res.json()
 }
 async function image(src: string) {
@@ -24,14 +27,20 @@ async function image(src: string) {
   await img.decode()
   return img
 }
+// Decoding an <img> into a bitmap blocks the page. A blob decodes off it.
+async function bitmap(path: string, signal: AbortSignal) {
+  const res = await fetch(asset(path), { signal })
+  if (!res.ok) throw Error('Missing ' + path)
+  return createImageBitmap(await res.blob())
+}
 export async function loadAtlas(signal: AbortSignal) {
-  const [atlas, plate, texture, peaks, trees, detail, fontData] = await Promise.all([
+  const pictures = Promise.all(
+    ['/paper.jpg', '/relief.png', '/woods.png', '/overview.png', '/detail.webp'].map((path) => bitmap(path, signal)),
+  )
+  // The lettering needs no pictures. A failed one is reported below.
+  pictures.catch(() => {})
+  const [atlas, fontData] = await Promise.all([
     getJson<Atlas>('/atlas.json', signal),
-    image(asset('/overview.png')),
-    image(asset('/paper.jpg')),
-    image(asset('/relief.png')),
-    image(asset('/woods.png')),
-    image(asset('/detail.webp')),
     Promise.all(
       surveyFonts.map(async ([name]) => {
         const res = await fetch(asset('/' + name + '.woff2'), { signal })
@@ -41,9 +50,19 @@ export async function loadAtlas(signal: AbortSignal) {
     ),
     ...['400 16px Wynn', '700 16px Wynn', '400 16px Upright'].map((face) => document.fonts.load(face)),
   ])
-  const [background, relief, woods, overview, plates] = await Promise.all(
-    [texture, peaks, trees, plate, detail].map((img) => createImageBitmap(img)),
-  )
+  const lettering = typography(atlas, fontData, signal)
+  lettering.catch(() => {})
+  const [background, relief, woods, overview, plates] = await pictures
+  // A million packed numbers clone slowly as plain arrays. Hand their
+  // buffers to the terrain worker instead. The page never reads them. A
+  // specimen index can use 36 bits, so 32-bit integers are too small.
+  const packed: Transferable[] = []
+  for (const area of atlas.features)
+    if (area.kind === 'area' && area.samples) {
+      const samples = Float64Array.from(area.samples)
+      packed.push(samples.buffer)
+      area.samples = samples
+    }
   const source: TerrainSource = {
     overview,
     plates,
@@ -61,14 +80,21 @@ export async function loadAtlas(signal: AbortSignal) {
     ratios: atlas.peakRatios,
     dark: darkMode,
   }
-  const land = workerLayer(signal, new TerrainWorker(), source, [background, relief, woods, overview, plates])
+  const land = workerLayer(signal, new TerrainWorker(), source, [
+    background,
+    relief,
+    woods,
+    overview,
+    plates,
+    ...packed,
+  ])
   const illustrations = Promise.all(
     atlas.landmarks.map(async ({ svg, ...mark }) => {
       const src = svg.replace(/var\(--paper\)/g, paper).replace(/currentColor/g, ink)
       return { ...mark, img: await image('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src)) }
     }),
   )
-  const [surface, drawings, names] = await Promise.all([land, illustrations, typography(atlas, fontData, signal)])
+  const [surface, drawings, names] = await Promise.all([land, illustrations, lettering])
   const { translations } = names
   return {
     atlas,

@@ -137,17 +137,18 @@ export function FloodplainLegend({
         }))
       : IO_LULC_CLASSES.filter((c) => c.code !== 0).map((c) => ({ key: String(c.code), color: c.color, label: c.name }))
   return (
-    <MapLegendPanel title="Legend" collapsible defaultCollapsed="mobile">
-      <MapLegendSection
-        title={LOOK_LABELS[look]}
-        actions={
-          <label className="flex cursor-pointer items-center gap-1.5 text-xs">
-            <input type="checkbox" checked={visible} onChange={onToggleVisible} className="size-3 accent-primary" />
-            Show
-          </label>
-        }
-        columns={look === 'change' ? 1 : 2}
-      >
+    <MapLegendPanel
+      title={LOOK_LABELS[look]}
+      actions={
+        <label className="flex cursor-pointer items-center gap-1.5 text-xs">
+          <input type="checkbox" checked={visible} onChange={onToggleVisible} className="size-3 accent-primary" />
+          Show
+        </label>
+      }
+      collapsible
+      defaultCollapsed="mobile"
+    >
+      <MapLegendSection columns={look === 'change' ? 1 : 2}>
         {rows.map((row) => (
           <LegendItem key={row.key} color={row.color} label={row.label} swatchShape="square" active={visible} />
         ))}

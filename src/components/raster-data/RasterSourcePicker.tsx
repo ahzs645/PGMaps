@@ -53,7 +53,7 @@ export function RasterSourcePicker({
   return (
     <div className="space-y-1" data-testid="raster-source-picker">
       <StyledSelect
-        className="w-full"
+        className="h-8 w-full rounded-md border bg-background px-2 text-xs"
         value={value}
         onValueChange={onChange}
         aria-label="Data source"
@@ -82,7 +82,7 @@ export function RasterSourcePicker({
       </StyledSelect>
       {chosen?.years && chosen.years.length > 1 && onYear && (
         <StyledSelect
-          className="w-full"
+          className="h-8 w-full rounded-md border bg-background px-2 text-xs"
           value={String(year ?? chosen.years.at(-1))}
           onValueChange={(v) => onYear(Number(v))}
           aria-label="Year"

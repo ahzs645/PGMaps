@@ -7,6 +7,7 @@
     "middle-earth:prepare": "node standalone/middle-earth/prepare.mjs",
     "middle-earth:dev": "vite standalone/middle-earth",
     "middle-earth:build": "tsc -p standalone/middle-earth && vite build standalone/middle-earth && node standalone/middle-earth/portable.mjs",
+    "middle-earth:package": "npm run middle-earth:build && tsx scripts/illustrated-map/pack-map.ts standalone/middle-earth/dist/Middle-earth.html standalone/middle-earth/dist/Middle-earth.pgmaps-map.zip --name=Middle-earth --description=\"The Middle-earth atlas: zoom in, follow a journey, or read along by chapter.\" --credits=\"A private study of Josh Puckett's map (joshpuckett.me/middle-earth). The survey, lettering, illustrations and text belong to their owners: keep this package to yourself. The map's Colophon has the full credits.\"",
     "middle-earth:benchmark": "node standalone/middle-earth/benchmark.mjs",
     "middle-earth:compare": "node standalone/middle-earth/compare.mjs",
     "middle-earth:test": "playwright test --config standalone/middle-earth/playwright.config.ts",

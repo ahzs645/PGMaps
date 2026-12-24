@@ -47,10 +47,17 @@ function App() {
         /* Optional in private browsing. */
       }
     } else url.searchParams.delete('read')
-    if (location.protocol === 'file:')
+    // A file, or a map package's sealed frame, may only change its hash.
+    const served = location.protocol.startsWith('http')
+    if (!served) {
       url.hash = selection && 'book' in selection ? 'read=' + url.searchParams.get('read') : ''
-    if (location.protocol === 'file:') url.search = location.search
-    history.replaceState(history.state, '', url)
+      url.search = location.search
+    }
+    try {
+      history.replaceState(history.state, '', url)
+    } catch {
+      /* A frame without an origin of its own may keep no address. */
+    }
   }, [selection, done])
   if (phase === 'error')
     return (

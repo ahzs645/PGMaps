@@ -211,7 +211,7 @@ it('moves the value above the slider when accessibility text needs more space', 
 })
 
 it('renders parking alongside rated trails without cloning an empty edge layer', async () => {
-  expect(await render(undefined, false, true, true)).toContain('Plan a loop')
+  expect(await render(undefined, false, true, true)).toContain('Plan a walk')
   expect(mock.layers.get('edge:bikes')).toMatchObject({ source: 'mini-app', type: 'line' })
   expect(mock.layers.has('edge:parking')).toBe(false)
   expect(mock.layers.get('mini-parking')).toMatchObject({
@@ -274,10 +274,13 @@ it('starts a rated trail map in source colours with a zoom-aware stroke and a re
   const menu = mock.menu.mock.calls.find(([entry]) => entry.id === 'mini-map-ratings')?.[0]
   expect(menu?.actions.map((item) => [item.label, item.selected])).toEqual([
     ['Source ratings', true],
-    ['Hiking estimates', false],
+    ['Hiking effort', false],
+    ['Hiking time', false],
+    ['BC mountain clubs', false],
+    ['Steepness', false],
   ])
   expect(view).toContain('Source ratings')
-  expect(view).not.toContain('Hiking estimates')
+  expect(view).not.toContain('Hiking effort')
   // Nothing has been rendered on the map yet. The manifest alone cannot populate the key.
   expect(view).not.toContain('Intermediate')
   const paint = mock.layers.get('mini-bikes')?.paint

@@ -7,21 +7,22 @@ them into cells on the source's own grid; and the same **map layer, picker, lege
 work for every source. The road designer's **Canopy height**, **Forest data** and **Terrain rasters**
 layers use it.
 
-| Piece                             | Where                                                   |
-| --------------------------------- | ------------------------------------------------------- |
-| Source format, themes             | `src/lib/rasterSources/types.ts`                        |
-| Built-in sources, one file each   | `src/lib/rasterSources/sources/*.json` (`catalogue.ts`) |
-| Checking a source file            | `src/lib/rasterSources/parse.ts`                        |
-| Readers (one per access kind)     | `src/lib/rasterSources/read.ts`, `tileNames.ts`         |
-| Cells, clipping, GeoTIFF          | `src/lib/rasterSources/window.ts`                       |
-| Colours, legend, `.clr`, `.qml`   | `src/lib/rasterSources/style.ts`                        |
-| Terrain: relief, hillshade, slope | `src/lib/rasterSources/terrain.ts`                      |
-| Saved files and README            | `src/lib/rasterSources/save.ts`                         |
-| Browser fetch and decode          | `src/components/raster-data/rasterDeps.ts`              |
-| Map layer (view window)           | `src/components/raster-data/RasterViewLayer.tsx`        |
-| Picker, Add your own              | `RasterSourcePicker.tsx`, `AddRasterSource.tsx`         |
-| The person's sources              | `src/components/raster-data/myRasterSources.ts`         |
-| Save for GIS                      | `RasterSaveSection.tsx`, `saveRasterForGis.ts`          |
+| Piece                             | Where                                                                        |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| Source format, themes             | `src/lib/rasterSources/types.ts`                                             |
+| Built-in sources, one file each   | `src/lib/rasterSources/sources/*.json` (`catalogue.ts`)                      |
+| Checking a source file            | `src/lib/rasterSources/parse.ts`                                             |
+| Readers (one per access kind)     | `src/lib/rasterSources/read.ts`, `tileNames.ts`                              |
+| Cells, clipping, GeoTIFF          | `src/lib/rasterSources/window.ts`                                            |
+| Colours, legend, `.clr`, `.qml`   | `src/lib/rasterSources/style.ts`                                             |
+| Terrain: relief, hillshade, slope | `src/lib/rasterSources/terrain.ts`                                           |
+| Saved files and README            | `src/lib/rasterSources/save.ts`                                              |
+| Browser fetch and decode          | `src/components/raster-data/rasterDeps.ts`                                   |
+| Map layer (view window)           | `src/components/raster-data/RasterViewLayer.tsx`                             |
+| Whole grid, stretched and lit     | `stretch.ts`, `FieldLayer.tsx` ([Geophysics rasters](geophysics-rasters.md)) |
+| Picker, Add your own              | `RasterSourcePicker.tsx`, `AddRasterSource.tsx`                              |
+| The person's sources              | `src/components/raster-data/myRasterSources.ts`                              |
+| Save for GIS                      | `RasterSaveSection.tsx`, `saveRasterForGis.ts`                               |
 
 Everything under `src/lib/rasterSources/` is DOM and network free: fetching, opening a GeoTIFF and
 decoding LERC are passed in (`ReadDeps`), so the tests stand in for each.
@@ -51,10 +52,10 @@ decoding LERC are passed in (`ReadDeps`), so the tests stand in for each.
 }
 ```
 
-- **theme**: `canopy-height`, `biomass`, `forest-loss`, `land-cover`, `forest-age`, `embedding` or
-  `other`. A page offers the themes it wants.
+- **theme**: `canopy-height`, `biomass`, `forest-loss`, `land-cover`, `forest-age`, `embedding`,
+  `terrain`, `geophysics` or `other`. A page offers the themes it wants.
 - **access.kind**:
-  - `cog`: one GeoTIFF at a link.
+  - `cog`: one GeoTIFF at a link, or a file of this site's own (`/data/…`).
   - `cog-tiles`: GeoTIFFs named by a degree tile (`{NS}`, `{EW}`, `{lat:2}`, `{lon:3}`, `{year}`;
     `corner` is the corner a tile is named by).
   - `stac`: a STAC search over the area, an asset of each item; `"sign": "planetary-computer"` asks
@@ -154,6 +155,7 @@ licence. Files of a person's source are named by its label.
 | Global Forest Change loss year, 2001–2025 | forest loss   | Google Cloud Storage, 10° GeoTIFFs | Yes               |
 | ESA WorldCover 2020, 2021                 | land cover    | Planetary Computer STAC, signed    | Yes               |
 | Impact Observatory land cover 2017–2023   | land cover    | Planetary Computer STAC, signed    | Yes               |
+| Magnetic field, gravity (BC)              | geophysics    | this site, cut from a USGS release | Yes               |
 | Meta CHM v1                               | canopy height | Amazon S3, no CORS                 | No                |
 | UMD/GLAD canopy height 2019               | canopy height | GLAD server, no CORS, 5.7 GB       | No                |
 | SCANFI v2                                 | canopy height | NRCan, no CORS                     | No                |

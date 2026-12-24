@@ -193,31 +193,34 @@ export function AddRasterSource({
           onChange={(e) => setName(e.target.value)}
         />
       </div>
-      <div className="flex items-center gap-1">
-        <StyledSelect
-          className="min-w-0 flex-1"
-          value={colouring}
-          onValueChange={(v) => setColouring(v as Colouring)}
-          aria-label={theme === 'terrain' ? 'What it holds' : 'Colours'}
-        >
-          {colouringsFor(theme).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </StyledSelect>
-        {colouring === 'ramp' &&
-          ([0, 1] as const).map((i) => (
-            <input
-              key={i}
-              type="number"
-              className="h-7 w-14 rounded-md border bg-background px-1 text-xs"
-              aria-label={i ? 'Ramp to' : 'Ramp from'}
-              value={range[i]}
-              onChange={(e) => setRange((r) => (i ? [r[0], Number(e.target.value)] : [Number(e.target.value), r[1]]))}
-            />
-          ))}
-      </div>
+      {/* Geophysics takes its colours from the map's own stretch. */}
+      {theme !== 'geophysics' && (
+        <div className="flex items-center gap-1">
+          <StyledSelect
+            className="min-w-0 flex-1"
+            value={colouring}
+            onValueChange={(v) => setColouring(v as Colouring)}
+            aria-label={theme === 'terrain' ? 'What it holds' : 'Colours'}
+          >
+            {colouringsFor(theme).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </StyledSelect>
+          {colouring === 'ramp' &&
+            ([0, 1] as const).map((i) => (
+              <input
+                key={i}
+                type="number"
+                className="h-7 w-14 rounded-md border bg-background px-1 text-xs"
+                aria-label={i ? 'Ramp to' : 'Ramp from'}
+                value={range[i]}
+                onChange={(e) => setRange((r) => (i ? [r[0], Number(e.target.value)] : [Number(e.target.value), r[1]]))}
+              />
+            ))}
+        </div>
+      )}
       <div className="flex gap-1">
         <input
           className="h-7 min-w-0 flex-1 rounded-md border bg-background px-2 text-xs"

@@ -1,3 +1,4 @@
+import { legendHeading } from '@/lib/legendHeading'
 import { useCallback, useMemo, useState } from 'react'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useSearchParams } from 'react-router-dom'
@@ -284,10 +285,14 @@ export default function ParksSection() {
     return items
   }, [activeLayers])
 
-  const showLegend =
-    (activeLayers.includes('parks') && selectedClassifications.length > 0) ||
-    (activeLayers.includes('trails') && selectedTrailTypes.length > 0) ||
-    overlayLegendItems.length > 0
+  const parksKeyed = activeLayers.includes('parks') && selectedClassifications.length > 0
+  const trailsKeyed = activeLayers.includes('trails') && selectedTrailTypes.length > 0
+  const showLegend = parksKeyed || trailsKeyed || overlayLegendItems.length > 0
+  const legend = legendHeading('Legend', [
+    ...(parksKeyed ? ['Parks'] : []),
+    ...(trailsKeyed ? ['Trails'] : []),
+    ...(overlayLegendItems.length > 0 ? ['Overlays'] : []),
+  ])
 
   return (
     <MapSectionLayout
@@ -356,9 +361,12 @@ export default function ParksSection() {
 
         {/* Legend */}
         {showLegend && (
-          <MapLegendPanel title="Legend" collapsible defaultCollapsed="mobile" contentClassName="space-y-3">
-            {activeLayers.includes('parks') && selectedClassifications.length > 0 && (
-              <MapLegendSection title="Parks" value={formatNumber(parkLegendRows.length)}>
+          <MapLegendPanel title={legend.title} collapsible defaultCollapsed="mobile" contentClassName="space-y-3">
+            {parksKeyed && (
+              <MapLegendSection
+                title={legend.grouped ? 'Parks' : undefined}
+                value={legend.grouped ? formatNumber(parkLegendRows.length) : undefined}
+              >
                 {parkLegendRows.length > 0 ? (
                   parkLegendRows.map((row) => (
                     <LegendItem
@@ -376,10 +384,10 @@ export default function ParksSection() {
               </MapLegendSection>
             )}
 
-            {activeLayers.includes('trails') && selectedTrailTypes.length > 0 && (
+            {trailsKeyed && (
               <MapLegendSection
-                title="Trails"
-                value={formatNumber(trailLegendRows.length)}
+                title={legend.grouped ? 'Trails' : undefined}
+                value={legend.grouped ? formatNumber(trailLegendRows.length) : undefined}
                 className="border-t border-border pt-3 first:border-t-0 first:pt-0"
               >
                 {trailLegendRows.length > 0 ? (
@@ -402,8 +410,8 @@ export default function ParksSection() {
 
             {overlayLegendItems.length > 0 && (
               <MapLegendSection
-                title="Overlays"
-                value={formatNumber(overlayLegendItems.length)}
+                title={legend.grouped ? 'Overlays' : undefined}
+                value={legend.grouped ? formatNumber(overlayLegendItems.length) : undefined}
                 className="border-t border-border pt-3 first:border-t-0 first:pt-0"
               >
                 {overlayLegendItems.map((item) => (

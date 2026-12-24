@@ -1,3 +1,4 @@
+import type { RatingId } from '@/lib/mapApps/trailRatings'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { MiniAppLayer, MiniAppManifest } from '@/lib/mapApps/miniApp'
@@ -24,7 +25,7 @@ import { readMiniMapIndex, type SavedMiniApp } from './files'
 import { terrainRows, type TerrainCache } from '@/lib/mapApps/trailTerrain'
 
 type Props = {
-  sourceRatings: boolean
+  rating: RatingId
   terrain: TerrainCache
   app: SavedMiniApp
   hidden: string[]
@@ -55,10 +56,10 @@ class GridRow implements ResultRow {
     readonly record: MiniMapRow,
     readonly layer: MiniAppLayer,
     readonly manifest: MiniAppManifest,
-    readonly sourceRatings: boolean,
+    readonly rating: RatingId,
   ) {}
   get color() {
-    return miniMapRowColour(this.layer, this.record, this.sourceRatings) ?? this.layer.color
+    return miniMapRowColour(this.layer, this.record, this.rating) ?? this.layer.color
   }
   get place() {
     return { title: miniMapRowTitle(this.record, this.manifest), layer: this.layer.label, detail: [] }
@@ -75,7 +76,7 @@ class GridRow implements ResultRow {
       case 2:
         return r.trail?.distance || r.lengthM || null
       case 3:
-        return miniMapDifficulty(r, this.sourceRatings) || null
+        return miniMapDifficulty(r, this.rating) || null
       case 4:
         return r.region || null
       case 5:
@@ -96,7 +97,7 @@ class GridRow implements ResultRow {
 }
 
 function SearchResults({
-  sourceRatings,
+  rating,
   rows,
   manifest,
   hidden,
@@ -104,7 +105,7 @@ function SearchResults({
   message,
 }: {
   rows: MiniMapRow[]
-  sourceRatings: boolean
+  rating: RatingId
   manifest: MiniAppManifest
   hidden: string[]
   pick(row: MiniMapRow): void
@@ -126,9 +127,7 @@ function SearchResults({
           <ListItem
             key={row.id}
             testID={'mini-map-result-' + i}
-            leading={
-              <Swatch color={miniMapRowColour(layer, row, sourceRatings) ?? layer.color} symbol={symbol(layer)} />
-            }
+            leading={<Swatch color={miniMapRowColour(layer, row, rating) ?? layer.color} symbol={symbol(layer)} />}
             supportingText={detail ? <Supporting>{detail}</Supporting> : undefined}
             trailing={distance ? <Supporting>{distance}</Supporting> : undefined}
             onPress={() => pick(row)}
@@ -143,13 +142,13 @@ function SearchResults({
 }
 
 function IndexSheet({
-  sourceRatings,
+  rating,
   mode,
   index,
   app: { manifest },
   hidden,
   done,
-}: Pick<Props, 'app' | 'hidden' | 'sourceRatings'> & {
+}: Pick<Props, 'app' | 'hidden' | 'rating'> & {
   mode: Mode
   index?: Index
   done(row?: MiniMapRow): void
@@ -185,9 +184,9 @@ function IndexSheet({
   }, [table, index, layerId, manifest])
   const matches = useMemo(() => {
     if (!Array.isArray(index)) return empty
-    if (query) return searchMiniMap(index, query, sourceRatings)
+    if (query) return searchMiniMap(index, query, rating)
     return hidden.length ? index.filter((item) => !hidden.includes(item.layer)) : index
-  }, [index, query, hidden, sourceRatings])
+  }, [index, query, hidden, rating])
   const layers = useMemo(() => new Map(manifest.layers.map((layer) => [layer.id, layer])), [manifest])
   const sources = useMemo<Array<TableSource & { id: string }>>(() => {
     if (!table) return []
@@ -214,8 +213,8 @@ function IndexSheet({
   const rows = useMemo(() => {
     if (!table) return []
     const records = layerId ? matches.filter((row) => row.layer === layerId) : matches
-    return records.map((record) => new GridRow(record, layers.get(record.layer)!, manifest, sourceRatings))
-  }, [table, layerId, matches, layers, manifest, sourceRatings])
+    return records.map((record) => new GridRow(record, layers.get(record.layer)!, manifest, rating))
+  }, [table, layerId, matches, layers, manifest, rating])
   const ordered = useMemo(
     () => (sort ? orderRows(rows, (r) => r.value(sort.index), sort.direction) : rows),
     [rows, sort],
@@ -310,14 +309,14 @@ function IndexSheet({
           hidden={hidden}
           pick={pick}
           message={message}
-          sourceRatings={sourceRatings}
+          rating={rating}
         />
       )}
     </Sheet>
   )
 }
 
-export function MiniMapTools({ app, hidden, onSelect, renderButtons, terrain, sourceRatings }: Props) {
+export function MiniMapTools({ app, hidden, onSelect, renderButtons, terrain, rating }: Props) {
   const [mode, setMode] = useState<Mode>()
   const [index, setIndex] = useState<Index>()
   const enriched = useMemo(() => (Array.isArray(index) ? terrainRows(index, terrain) : index), [index, terrain])
@@ -350,7 +349,7 @@ export function MiniMapTools({ app, hidden, onSelect, renderButtons, terrain, so
       )}
       {mode ? (
         <IndexSheet
-          sourceRatings={sourceRatings}
+          rating={rating}
           mode={mode}
           app={app}
           hidden={hidden}

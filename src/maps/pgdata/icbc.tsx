@@ -448,19 +448,27 @@ export function IcbcLayer({ icbc }: { icbc: IcbcState }) {
 
 const density = densityScale('crashes', icbcDensity.colorRamp)
 
-export function IcbcLegend({ icbc }: { icbc: IcbcState }) {
+/** The points' key is the data set's own; the density is a second group beside it. */
+export function icbcLegendGroups(icbc: IcbcState) {
+  return [
+    ...(icbc.showPoints ? [getIcbcDatasetLabel(icbc.selectedDataset)] : []),
+    ...(icbc.showHeatmap ? [density.title] : []),
+  ]
+}
+
+export function IcbcLegend({ icbc, grouped }: { icbc: IcbcState; grouped: boolean }) {
   return (
     <div className="w-full space-y-1.5 text-xs text-muted-foreground">
-      <div className="font-medium text-foreground">{getIcbcDatasetLabel(icbc.selectedDataset)}</div>
       {icbc.showPoints && (
         <div className="space-y-2">
-          <LegendSections sections={[crashTypes]} />
+          {grouped && <div className="font-medium text-foreground">{getIcbcDatasetLabel(icbc.selectedDataset)}</div>}
+          <LegendSections sections={[crashTypes]} grouped={false} />
           <MapSizeLegend className="border-t border-border pt-2" minLabel="Small" maxLabel="High" />
         </div>
       )}
       {icbc.showHeatmap && (
         <div className={cn(icbc.showPoints && 'border-t border-border pt-2')}>
-          <div className="mb-1 font-medium text-foreground">{density.title}</div>
+          {grouped && <div className="mb-1 font-medium text-foreground">{density.title}</div>}
           <MapGradientLegendItem colors={density.colors} minLabel={density.minLabel} maxLabel={density.maxLabel} />
         </div>
       )}

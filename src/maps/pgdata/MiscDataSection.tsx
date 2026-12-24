@@ -1,6 +1,7 @@
+import { legendHeading } from '@/lib/legendHeading'
 import { readWalkabilityLink, writeWalkabilityModel } from './walkabilityLink'
 import { writeCanueGrid } from './canue/grid'
-import { SurfaceControls, SurfaceLayer, SurfaceKey, useSurfaceLayer } from './SurfaceControls'
+import { SurfaceControls, SurfaceLayer, SurfaceKey, surfaceKeyGroups, useSurfaceLayer } from './SurfaceControls'
 import { defaultSurface } from './surfaceTemperature'
 import { writeDroughtRange } from '../drought/constants'
 import { useAtomSet } from '@effect/atom-react'
@@ -85,6 +86,7 @@ import {
   WALKABILITY_DEFAULT_DISPLAY_MODE,
   WalkabilityLayer,
   WalkabilityLegend,
+  walkabilityLegendGroups,
   MobileWalkabilityFeatureCard,
   WalkabilitySidebar,
   WalkabilitySourceNotes,
@@ -95,6 +97,7 @@ import {
   IcbcLayer,
   IcbcLayerControls,
   IcbcLegend,
+  icbcLegendGroups,
   IcbcSidebar,
   IcbcSourceNotes,
   MobileIcbcFeatureCard,
@@ -119,6 +122,7 @@ import {
   OpenLitterMapLayer,
   OpenLitterMapLayerControls,
   OpenLitterMapLegend,
+  litterLegendGroups,
   OpenLitterMapSidebar,
   OpenLitterMapSourceNotes,
   useOpenLitterMapData,
@@ -139,6 +143,7 @@ import {
   BcerLayer,
   BcerLayerControls,
   BcerLegend,
+  bcerLegendGroups,
   BcerSidebar,
   BcerSourceNotes,
   MobileBcerFeatureCard,
@@ -949,6 +954,24 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
                 : false
   // A legend explains what is drawn, so it goes once nothing is. Heat & shade,
   // flood, BCER and water stay: their legend rows are the layers' own toggles.
+  const legendGroups =
+    activeTab === 'heatShade'
+      ? surfaceKeyGroups(thermal.shown)
+      : activeTab === 'icbc'
+        ? icbcLegendGroups(icbc)
+        : activeTab === 'openLitterMap'
+          ? litterLegendGroups(openLitterMap)
+          : activeTab === 'bcer'
+            ? bcerLegendGroups(bcer)
+            : activeTab === 'walkability'
+              ? walkabilityLegendGroups(walkability)
+              : []
+  const miscLegend = legendHeading(MISC_LEGEND_TITLES[activeTab], legendGroups)
+  const canueLegendLabel = selectedCanueV2Selection
+    ? getCanueV2VariableLabel(selectedCanueV2Selection)
+    : selectedCanueFile
+      ? getCanueVariableLabel(selectedCanueFile, selectedCanueVariable ?? '')
+      : null
   const showLegendPanel =
     activeTab === 'ev'
       ? evShowPoints || evShowHeatmap || evShowBoundaries
@@ -1618,7 +1641,11 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
 
             {showLegendPanel && (
               <MapLegendPanel
-                title={activeTab === 'ev' ? 'EV Map Layers' : MISC_LEGEND_TITLES[activeTab]}
+                title={
+                  activeTab === 'canue' && canueLegendLabel
+                    ? renderCanueDisplayLabel(canueLegendLabel)
+                    : miscLegend.title
+                }
                 icon={<Layers className="h-3.5 w-3.5" />}
                 collapsible
                 defaultCollapsed="mobile"
@@ -1626,25 +1653,17 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
                 width="sm"
               >
                 {activeTab === 'heatShade' && (
-                  <SurfaceKey shown={thermal.shown} activeLayers={activeLayers} toggleLayer={toggleLayer} />
+                  <SurfaceKey
+                    shown={thermal.shown}
+                    activeLayers={activeLayers}
+                    toggleLayer={toggleLayer}
+                    grouped={miscLegend.grouped}
+                  />
                 )}
                 {activeTab === 'canue' && (
                   <div className="w-full space-y-2 text-xs text-muted-foreground">
                     <div>
-                      <div className="flex items-center justify-between gap-2 px-1 py-0.5 text-xs">
-                        <span className="truncate text-foreground">
-                          {selectedCanueV2Selection
-                            ? renderCanueDisplayLabel(getCanueV2VariableLabel(selectedCanueV2Selection))
-                            : selectedCanueFile
-                              ? renderCanueDisplayLabel(
-                                  getCanueVariableLabel(selectedCanueFile, selectedCanueVariable ?? ''),
-                                )
-                              : 'CANUE boundary layer'}
-                        </span>
-                        {activeCanueBoundaryData.loading && (
-                          <span className="shrink-0 text-muted-foreground">Loading</span>
-                        )}
-                      </div>
+                      {activeCanueBoundaryData.loading && <p className="px-1 text-muted-foreground">Loading</p>}
                       <MapGradientLegendItem
                         className="mt-1 px-1"
                         colors={CANUE_SCALE_COLORS}
@@ -1681,13 +1700,15 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
                     showBoundaries={evShowBoundaries}
                   />
                 )}
-                {activeTab === 'icbc' && <IcbcLegend icbc={icbc} />}
+                {activeTab === 'icbc' && <IcbcLegend icbc={icbc} grouped={miscLegend.grouped} />}
                 {activeTab === 'wars' && <WarsLegend wars={wars} />}
-                {activeTab === 'openLitterMap' && <OpenLitterMapLegend litter={openLitterMap} />}
+                {activeTab === 'openLitterMap' && (
+                  <OpenLitterMapLegend litter={openLitterMap} grouped={miscLegend.grouped} />
+                )}
                 {activeTab === 'walkability' && <WalkabilityLegend walkability={walkability} />}
                 {activeTab === 'water' && <WaterLegend water={water} />}
                 {activeTab === 'flood' && <FloodLegend flood={flood} />}
-                {activeTab === 'bcer' && <BcerLegend bcer={bcer} />}
+                {activeTab === 'bcer' && <BcerLegend bcer={bcer} grouped={miscLegend.grouped} />}
               </MapLegendPanel>
             )}
           </div>

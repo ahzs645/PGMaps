@@ -120,6 +120,8 @@ function Survey({ resource, selection, ready }: Props) {
   const progress = useRef(1)
   const resume = useRef(false)
   const redraw = useRef<(() => void) | null>(null)
+  // The settled lettering, without the current below it or the scenes above.
+  const settled = useRef<{ canvas: HTMLCanvasElement; key: readonly unknown[] | null } | null>(null)
   const subscribe = useCallback((paint: () => void) => {
     redraw.current = paint
     return () => {
@@ -335,6 +337,7 @@ function Survey({ resource, selection, ready }: Props) {
   const subscribeSheet = useCallback(
     (paint: () => void) =>
       resource.land.subscribe(() => {
+        if (settled.current) settled.current.key = null
         paint()
         // Movement already repaints the annotations. Only an idle map
         // needs another pass for the freshly resolved paper.
@@ -354,9 +357,21 @@ function Survey({ resource, selection, ready }: Props) {
   )
   const drawInk = useCallback(
     ({ context: ctx, view: v, time, pixelRatio }: DrawingFrame) => {
+      const still = reduced()
+      const key = [resource, chapter, journey, step, progress.current, pixelRatio, ...v.at, v.scale, v.width, v.height]
+      // While only water or a scene moves, the names, landmarks and their
+      // paper stay as they are. Repaint the moving marks around one copy.
+      const kept = settled.current
+      if (!still && kept?.key && kept.key.every((value, i) => value === key[i]) && !map?.isMoving()) {
+        const flowing = resource.current(ctx, v, time, ink)
+        ctx.save()
+        ctx.resetTransform()
+        ctx.drawImage(kept.canvas, 0, 0)
+        ctx.restore()
+        return drawDetail(ctx, v, time, still) || flowing
+      }
       const obstacles = controls(v, Boolean(chapter))
       const labels = createLabelLayout<Gloss>({ ...v, zoom: v.scale, obstacles })
-      const still = reduced()
       const zooming = !still && !!map?.isZooming()
       const mask = zooming ? undefined : resource.land.startMask(ctx)
       const motion = resource.names.frame(ctx, v, labels, time, still, pixelRatio, mask)
@@ -376,6 +391,14 @@ function Survey({ resource, selection, ready }: Props) {
       ctx.globalCompositeOperation = 'destination-over'
       const names = resource.names.draw(ctx, v, motion, shown, mask)
       if (mask) resource.land.revealPaper(ctx, v)
+      if (mask && !still && !names.moving && !shown.moving && !map?.isMoving() && resource.land.ready(v, pixelRatio)) {
+        const copy = (settled.current ??= { canvas: document.createElement('canvas'), key: null })
+        // Setting the size also clears the canvas.
+        copy.canvas.width = ctx.canvas.width
+        copy.canvas.height = ctx.canvas.height
+        copy.canvas.getContext('2d')!.drawImage(ctx.canvas, 0, 0)
+        copy.key = key
+      } else if (settled.current) settled.current.key = null
       const flowing = !still && resource.current(ctx, v, time, ink)
       ctx.globalCompositeOperation = 'source-over'
       ctx.canvas.dataset.letters = names.moving || shown.moving ? 'moving' : 'ready'
