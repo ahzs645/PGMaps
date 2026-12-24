@@ -1,3 +1,4 @@
+import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { toolRuntime } from '@/lib/state/runtime'
@@ -143,26 +144,36 @@ export type PlacePreview = {
   changes: MarkChange[]
   problems: PlaceProblem[]
 }
-export const placePreviewAtom = Atom.make((get): AsyncResult.AsyncResult<PlacePreview, Error> => {
-  const both = AsyncResult.all([get(placesAtom), get(campusAtom)])
-  return AsyncResult.map(both, ([{ marks, file }, { directory, modelRooms, network }]) => {
-    const hasRoom = (room: string, mark: CampusMark) =>
-      onFloor(mark) &&
-      (venueOf(mark.floor) === 'main'
-        ? !!directory.pick(room, mark.floor as Floor) ||
-          modelRooms.some((r) => r.number === room && r.floor === mark.floor)
-        : facilityPlace(network, room)?.level === mark.floor)
-    // Only the floors with marks are read, and each answers once it is here.
-    const surfaces = new Map<Storey, Surface | undefined>()
-    const covers = (mark: CampusMark) => {
-      if (!onFloor(mark)) return true
-      if (!surfaces.has(mark.floor)) surfaces.set(mark.floor, surfaceOf(get, mark.floor))
-      return surfaces.get(mark.floor)?.(mark.at)
-    }
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: CAMPUS_ZONE })
-    return { changes: markChanges(file, marks), problems: placeProblems(marks, { hasRoom, covers, today }) }
-  })
-}).pipe(Atom.withLabel('indoor-maps:place-preview'))
+export const placePreviewAtom = toolRuntime
+  .atom((get) =>
+    Effect.gen(function* () {
+      const [{ marks, file }, { directory, modelRooms, network }] = yield* Effect.all([
+        get.result(placesAtom),
+        get.result(campusAtom),
+      ])
+      const now = new Date(yield* Clock.currentTimeMillis)
+      const today = now.toLocaleDateString('en-CA', { timeZone: CAMPUS_ZONE })
+      const hasRoom = (room: string, mark: CampusMark) =>
+        onFloor(mark) &&
+        (venueOf(mark.floor) === 'main'
+          ? !!directory.pick(room, mark.floor as Floor) ||
+            modelRooms.some((r) => r.number === room && r.floor === mark.floor)
+          : facilityPlace(network, room)?.level === mark.floor)
+      // Only the floors with marks are read, and each answers once it is here.
+      const surfaces = new Map<Storey, Surface | undefined>()
+      const covers = (mark: CampusMark) => {
+        if (!onFloor(mark)) return true
+        if (!surfaces.has(mark.floor)) surfaces.set(mark.floor, surfaceOf(get, mark.floor))
+        return surfaces.get(mark.floor)?.(mark.at)
+      }
+      const preview: PlacePreview = {
+        changes: markChanges(file, marks),
+        problems: placeProblems(marks, { hasRoom, covers, today }),
+      }
+      return preview
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:place-preview'))
 
 type Surface = (at: CampusMark['at']) => boolean
 const known = new WeakMap<object, Map<string, boolean>>()
