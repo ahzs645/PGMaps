@@ -14,6 +14,7 @@ import {
   type Plant,
   type Substation,
 } from './data'
+import { readConditions, type ConditionsFile, type Fire } from './conditions'
 import { readFlow } from './model'
 
 const FOLDER = 'brazil-infrastructure'
@@ -30,6 +31,7 @@ export function useSnapshot(wanted: {
   distribution: boolean
   dataCentres: boolean
   towns: boolean
+  fires: boolean
 }) {
   const day = useFetchData<Day>(dataUrl(FOLDER, 'day.json'))
   const lines = useTable<Line>('lines.json')
@@ -41,11 +43,30 @@ export function useSnapshot(wanted: {
   const distribution = useTable<DistributionLine>('distribution.json', wanted.distribution)
   const dataCentres = useTable<DataCentre>('data-centres.json', wanted.dataCentres)
   const towns = useTable<Municipality>('municipalities.json', wanted.towns)
+  const conditions = useFetchData<ConditionsFile>(dataUrl(FOLDER, 'conditions.json'))
+  const read = useMemo(() => (conditions.data ? readConditions(conditions.data) : null), [conditions.data])
+  const fires = useTable<Fire>('fires.json', wanted.fires)
   const flow = useFlow()
-  const parts = [day, lines, plants, assets, fields, states, substations, distribution, dataCentres, towns, flow]
+  const parts = [
+    conditions,
+    fires,
+    day,
+    lines,
+    plants,
+    assets,
+    fields,
+    states,
+    substations,
+    distribution,
+    dataCentres,
+    towns,
+    flow,
+  ]
   return {
     day: day.data,
     flow: flow.flow,
+    conditions: read,
+    fires: fires.records,
     lines: lines.records,
     plants: plants.records,
     assets: assets.records,

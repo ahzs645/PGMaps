@@ -1,6 +1,7 @@
 /** What the Brazil infrastructure map draws and says, apart from React: flows by half-hour, colours, search. DOM-free. */
 import type { MapFeatureStateById } from '@pgmaps/geo-toolkit/map/map-feature-state'
 import type { MapStyleExpression } from '@pgmaps/geo-toolkit/map/layers/types'
+import { OUT_SHARE } from './conditions'
 import type { Day, Fuel, GenerationSource, Line, Sector } from './data'
 
 export const SLOTS = 48
@@ -189,13 +190,47 @@ export const substationFilter = (asked: boolean): MapStyleExpression =>
   asked
     ? ['any', ['>=', ['get', 'kv'], 230], ['>=', ['zoom'], 6]]
     : ['>=', ['get', 'kv'], ['step', ['zoom'], 500, 7, 230, 10, 100, 11, 0]]
-/** The plants named: the giants from afar, smaller ones closer in. */
-export const NAMED_PLANTS: MapStyleExpression = [
-  '>=',
-  ['get', 'mw'],
-  ['step', ['zoom'], 3400, 4, 1500, 5, 1000, 6, 300, 7, 100, 8, 30, 10, 5, 12, 0],
+/** By themselves, detections by a line come on first and the rest closer in; asked for by hand, all of them thinned by room. */
+export const fireFilter = (asked: boolean): MapStyleExpression => [
+  'all',
+  REVEALED,
+  ...(asked ? [] : [['>=', ['zoom'], ['case', ['==', ['get', 'near'], 1], 6, 8]]]),
 ]
-export const plantLabel = (locale: string): MapStyleExpression => {
+/** A name without what the register adds in brackets, such as a former one. */
+export const shortName = (name: string) => name.replace(/ \(.*\)$/, '')
+
+export const FIRE_COLOR = '#ff5a1f'
+/** A detection's square by how many there were at the place, like heat in a thermal image. */
+export const HEAT = [
+  { from: 1, color: '#f0441e' },
+  { from: 3, color: '#ff9a2e' },
+  { from: 8, color: '#ffe27a' },
+] as const
+/**
+ * The light along a line where fire was within 2 km. From zoom 9 it is as wide as those 4 km are on the ground (at 8
+ * degrees south, about the middle of the grid's fires); from further out it is widened to be seen.
+ */
+export const EXPOSED_PAINT = {
+  width: ['interpolate', ['exponential', 2], ['zoom'], 5, 9, 9, 26, 13, 416],
+  blur: ['interpolate', ['exponential', 2], ['zoom'], 5, 6, 9, 12, 13, 90],
+  opacity: byZoom([
+    [5, 0.85],
+    [9, 0.5],
+    [10.5, 0.3],
+    [13, 0.16],
+  ]),
+}
+export const OUT_COLOR = '#ff8f0f'
+const IS_OUT = ['>=', ['get', 'out'], OUT_SHARE]
+
+/** The plants named: the giants from afar, smaller ones closer in, and one with much of it out a little sooner. */
+export const NAMED_PLANTS: MapStyleExpression = [
+  'any',
+  ['>=', ['get', 'mw'], ['step', ['zoom'], 3400, 4, 1500, 5, 1000, 6, 300, 7, 100, 8, 30, 10, 5, 12, 0]],
+  ['all', IS_OUT, ['>=', ['get', 'mw'], ['step', ['zoom'], 1500, 5, 500, 6, 200, 7, 0]]],
+]
+/** A plant's name and size, and how much of it is out where that is much. `out` is the word for it, or null to leave it off. */
+export const plantLabel = (locale: string, out: string | null): MapStyleExpression => {
   const number = (value: unknown, digits: number) => ['number-format', value, { locale, 'max-fraction-digits': digits }]
   const mw = ['get', 'mw']
   return [
@@ -206,6 +241,13 @@ export const plantLabel = (locale: string): MapStyleExpression => {
     {},
     ['case', ['>=', mw, 1000], ['concat', number(['/', mw, 1000], 1), ' GW'], ['concat', number(mw, 1), ' MW']],
     { 'font-scale': 0.85 },
+    [
+      'case',
+      out === null ? false : IS_OUT,
+      ['concat', '\n', ['to-string', ['round', ['*', ['get', 'out'], 100]]], '% ', out ?? ''],
+      '',
+    ],
+    { 'font-scale': 0.85, 'text-color': '#ffb45e' },
   ]
 }
 
@@ -233,13 +275,21 @@ export const DASH_FRAMES: readonly number[][] = Array.from({ length: 14 }, (_, i
 })
 
 /** A plant's circle grows with the square root of its MW, so its area reads as its size. `k` scales them all. */
-const plantRadius = (k: number) =>
-  byZoom([
+const plantRadii = (k: number) =>
+  [
     [3, ['interpolate', ['linear'], ['sqrt', ['get', 'mw']], 0, 0.6 * k, 10, 2 * k, 106, 13 * k]],
     [10, ['interpolate', ['linear'], ['sqrt', ['get', 'mw']], 0, 3.5 * k, 10, 8 * k, 106, 42 * k]],
-  ])
-export const PLANT_RADIUS = plantRadius(1)
-export const STORY_PLANT_RADIUS = plantRadius(1.5)
+  ] as const
+export const PLANT_RADIUS = byZoom(plantRadii(1))
+export const STORY_PLANT_RADIUS = byZoom(plantRadii(1.5))
+/** The gauge round a plant with much of it out: an image whose ring has this radius in pixels at size 1. */
+export const GAUGE_RADIUS = 26
+export const GAUGE_STEPS = 20
+export const GAUGE_LAYOUT = {
+  image: ['concat', 'brazil-out-', ['to-string', ['max', 1, ['round', ['*', ['get', 'out'], GAUGE_STEPS]]]]],
+  // Clear of the plant's own circle, and never too small to read.
+  size: byZoom(plantRadii(1).map(([zoom, radius]) => [zoom, ['/', ['max', 7, ['+', 3, radius]], GAUGE_RADIUS]])),
+}
 export const FUEL_COLOR = [
   'match',
   ['get', 'fuel'],

@@ -12,7 +12,20 @@ import { releaseGeoJsonSource, retainGeoJsonSource } from '@pgmaps/geo-toolkit/m
 import { useReducedMotion } from '@pgmaps/geo-toolkit/ui/motion'
 import { DAYLIGHT_BOUNDS, DAYLIGHT_SIZE, daylightPixels, slotInstant } from './daylight'
 import type { Sector } from './data'
-import { assetFilter, DASH_FRAMES, DASH_WIDTH, dashOpacity, SECTOR_KEYS, SECTORS } from './model'
+import {
+  assetFilter,
+  DASH_FRAMES,
+  DASH_WIDTH,
+  dashOpacity,
+  fireFilter,
+  GAUGE_LAYOUT,
+  GAUGE_RADIUS,
+  GAUGE_STEPS,
+  HEAT,
+  OUT_COLOR,
+  SECTOR_KEYS,
+  SECTORS,
+} from './model'
 
 const FRAME_MS = 70
 const FLOW_LAYERS = [
@@ -212,6 +225,124 @@ export function AssetDiamonds({
       layout={{
         'icon-image': ['concat', 'brazil-sector-', ['get', 'sector']],
         'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.42, 7, 0.7, 12, 1],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      }}
+    />
+  )
+}
+
+const PIXEL = 32
+/** A satellite's hot pixel: a plain square in the colour of its heat, with a dark edge to stand on any ground. */
+function hotPixel(color: string) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = PIXEL
+  const context = canvas.getContext('2d')!
+  context.fillStyle = 'rgba(20, 6, 2, 0.75)'
+  context.fillRect(4, 4, 24, 24)
+  context.fillStyle = color
+  context.fillRect(7, 7, 18, 18)
+  return context.getImageData(0, 0, PIXEL, PIXEL).data
+}
+const heatId = (from: number) => `brazil-heat-${from}`
+
+/** The fires' marks, over the unseen circles that own `source` and answer the pointer. */
+export function FireMarks({
+  source,
+  asked,
+  visible,
+  order,
+}: {
+  source: string
+  asked: boolean
+  visible: boolean
+  order: number
+}) {
+  const { map, isLoaded } = useMap()
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const releases = HEAT.map(({ from, color }) =>
+      retainMapImage(map, { id: heatId(from), width: PIXEL, height: PIXEL, pixelRatio: 2, data: hotPixel(color) }),
+    )
+    return () => releases.forEach((release) => release())
+  }, [map, isLoaded])
+  return (
+    <SymbolLayer
+      id="brazil-fires"
+      source={source}
+      visible={visible}
+      order={order}
+      filter={fireFilter(asked) as unknown as ExpressionSpecification}
+      layout={{
+        'icon-image': [
+          'step',
+          ['get', 'count'],
+          heatId(HEAT[0].from),
+          ...HEAT.slice(1).flatMap(({ from }) => [from, heatId(from)]),
+        ] as unknown as ExpressionSpecification,
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.32, 8, 0.6, 13, 1.1],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+        'symbol-sort-key': ['get', 'count'],
+      }}
+    />
+  )
+}
+
+const GAUGE = 2 * (GAUGE_RADIUS + 6) * 2
+/** A dial round a plant: the share out in orange, clockwise from the top, and the rest of the ring dark. */
+function gauge(share: number) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = GAUGE
+  const context = canvas.getContext('2d')!
+  const top = -Math.PI / 2
+  const arc = (color: string, width: number, turn: number) => {
+    context.beginPath()
+    context.arc(GAUGE / 2, GAUGE / 2, GAUGE_RADIUS * 2, top, top + turn * 2 * Math.PI)
+    context.strokeStyle = color
+    context.lineWidth = width
+    context.stroke()
+  }
+  arc('rgba(8, 10, 14, 0.78)', 16, 1)
+  arc(OUT_COLOR, 10, share)
+  return context.getImageData(0, 0, GAUGE, GAUGE).data
+}
+
+export function OutGauges({
+  source,
+  filter,
+  visible,
+  order,
+}: {
+  source: string
+  filter: ExpressionSpecification
+  visible: boolean
+  order: number
+}) {
+  const { map, isLoaded } = useMap()
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const releases = Array.from({ length: GAUGE_STEPS }, (_, i) =>
+      retainMapImage(map, {
+        id: `brazil-out-${i + 1}`,
+        width: GAUGE,
+        height: GAUGE,
+        pixelRatio: 2,
+        data: gauge((i + 1) / GAUGE_STEPS),
+      }),
+    )
+    return () => releases.forEach((release) => release())
+  }, [map, isLoaded])
+  return (
+    <SymbolLayer
+      id="brazil-out-gauges"
+      source={source}
+      visible={visible}
+      order={order}
+      filter={filter}
+      layout={{
+        'icon-image': GAUGE_LAYOUT.image as unknown as ExpressionSpecification,
+        'icon-size': GAUGE_LAYOUT.size as unknown as ExpressionSpecification,
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
       }}

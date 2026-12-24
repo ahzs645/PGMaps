@@ -14,7 +14,14 @@ const ASSET_GAP = 58
 const ENERGY_ZOOM = 7
 
 /** Layers that come on by themselves with the zoom, until someone sets them by hand. */
-export const AUTO_LAYERS = { substations: 6, motorways: 8, dataCentres: 9, distribution: 10, railways: 11 } as const
+export const AUTO_LAYERS = {
+  fires: 5,
+  substations: 6,
+  motorways: 8,
+  dataCentres: 9,
+  distribution: 10,
+  railways: 11,
+} as const
 
 const project = ([lng, lat]: Position, world: number): Position => [
   ((lng + 180) / 360) * world,
