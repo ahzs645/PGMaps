@@ -85,7 +85,9 @@ type Shelter = {
   /** Eight sides, open under a peaked roof. `length` and `width` are across it. */
   | { kind: 'gazebo'; eave: number; height: number }
   /** The David Douglas garden's: two columns through a roof that is lowest over them, timbers over its walk, a tree. */
-  | { kind: 'rotary' | 'arbour' | 'sculpture' }
+  | { kind: 'rotary' }
+  | { kind: 'arbour' }
+  | { kind: 'sculpture' }
 )
 export const shelters = pieces.shelters as Shelter[]
 export const walls = pieces.walls as unknown as HillWall[]
@@ -112,8 +114,10 @@ export const standingPieces: readonly { id: string; at: XY; since?: number }[] =
   ...seats,
 ]
 
-/** The places whose ground these stand on: one for each light, five for each flight, one for each shelter, two for each bridge
- * and one in front of each wall. */
+/**
+ * The places whose ground these stand on: one for each light, five for each flight, one for each shelter, two for each
+ * bridge and one in front of each wall.
+ */
 const outdoorPlaces: readonly XY[] = [
   ...lights.map(({ at }) => at),
   ...flights.flatMap(along),
