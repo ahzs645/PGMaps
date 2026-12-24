@@ -2445,13 +2445,17 @@ not show the marks yet.
 in tenths of a metre east and north of a point on campus. `campusSite.ts` reads it. It was traced from
 UNBC's overhead map of March 2026 and its parking maps, and set on the ground by the
 corners of the buildings and by aerial photos. No imagery is in the repo. The Maintenance Building was moved to where the
-photos show it. The stalls by the residences and the laboratories are not drawn.
+photos show it. The stalls by the residences are not drawn.
 In December 2026 every row of stalls was set on the painted lines of the aerial photos again. UNBC's overhead map
 draws a row of stalls as a box, and those boxes had been taken for kerbs, which doubled many rows.
 
 - **On the map** `ParkingStalls.tsx` draws the stalls and the kerbs round them from zoom 16.5.
   `keepOnGround` keeps them before the floors and buildings. A line drawn after a floor shows the sides of the
   terrain's tiles too, as long streaks.
+- **Roads the basemap does not have** are in `campus-roads.json`, each as the shape of its pavement: so far the road
+  and loop at Lab Parking. `CampusRoads.tsx` draws them in the basemap's road colours, just before its own roads, so
+  one opens onto the road it joins. Its corners there lie on the middle of that road. They are left out over
+  satellite images.
 - **To print**, **Floor plans** in the campus editor has **Campus map, in colour** (`campusPage.ts`): north to
   the right and each building in UNBC's colour for it, as on UNBC's own map. **Point out a place**
   puts a box and an arrow at a lot or a building. **Places outdoors** adds the muster points, parking and

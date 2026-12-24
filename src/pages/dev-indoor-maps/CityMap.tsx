@@ -42,6 +42,7 @@ import type { ClosedArea } from './campusRules'
 import { AreaCard, OutdoorAreas, PlaceCard } from './ClosedAreaLayers'
 import { areaColour, areaWords } from './closedAreaView'
 import { OutdoorMarks } from './OutdoorMarks'
+import { CampusRoads } from './CampusRoads'
 import { ParkingStalls } from './ParkingStalls'
 import { city, cityLines, extent, fitCampus, original, pixel, shellHash } from './alignment'
 import { MatchCorners } from './MatchCorners'
@@ -956,6 +957,7 @@ export default function CityMap({
             />
           )}
           {campus && outline && <MapLineLayer data={outlines} color="#ffbf36" width={3} interactive={false} />}
+          {!outline && base === 'map' && <CampusRoads dark={dark} />}
           {!outline && <ParkingStalls colour={base === 'satellite' ? '#ffffff' : dark ? '#7d8f95' : '#98a19d'} />}
           <OutdoorAreas areas={areas} onArea={setTapped} />
           {placeEditor ? (

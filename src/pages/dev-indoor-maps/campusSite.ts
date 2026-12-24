@@ -44,6 +44,7 @@ export const lotNames: Record<string, string> = {
   B: 'Parking Lot B',
   C: 'Parking Lot C',
   '03': 'Parking by McCaffray Hall',
+  Lab: 'Lab Parking',
   Library: 'Parking by the library',
   Residence: 'Residence Parking Lot',
   South: 'Sport Centre south parking',
