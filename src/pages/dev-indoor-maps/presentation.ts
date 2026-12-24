@@ -267,8 +267,7 @@ export function indoorLegend(
     { id: 'walkway', label: 'Walking areas', colour: drawn(c.walkway), symbol: 'area' },
     { id: 'staff', label: 'Staff areas', colour: drawn(c.staff), symbol: 'area' },
   )
-  if (options.lockers)
-    entries.push({ id: 'lockers', label: 'Lockers · NUGSS 2020', colour: drawn(c.lockers), symbol: 'area' })
+  if (options.lockers) entries.push({ id: 'lockers', label: 'Lockers', colour: drawn(c.lockers), symbol: 'area' })
   entries.push(
     ...campusRooms.map(
       ([id, label]): IndoorLegendEntry => ({

@@ -301,6 +301,16 @@ holds no rule of its own.
 - Field's main building is the visitor's own drawing, so GeoToolkit moves that camera
   (`show(index, guide)`), reads the trip's floors ahead and gives each step its metres.
   MapLibre on the phone ignores a negative bearing: keep `headingOf` between 0 and 360.
+- On a phone's browser (`phone` in `DevIndoorMaps.tsx`, narrower than 768 px) a found route folds the form
+  away: its time and length, **Start**, and one **From / To** line with **Change**. The sheet rises only that far,
+  and has **Start** when it is lowered too. Choosing the second end asks for the route without **Show route**.
+- Following on a phone hides the sheet, the site's toolbar and the floor bar, and keeps the screen on
+  (`useFollowing.ts`). The buttons say **Back**, **Next step**, **Exit** and **Done**, a swipe over the instruction
+  does the same, and **Back to this step** appears once the map is moved. Held sideways (`SHORT`), the cards stand
+  beside the map.
+- The overview draws the parts of the route on the building's other floors as broken lines (`floorOverlay.ts`).
+- Outdoor lines are drawn before the main building's floor (`keepPathsOnDeck`): Floor 2 carries the depth of the
+  raised deck, which hides any line drawn after it.
 - The layout follows Mappedin and Apple Maps by eye. Nothing was taken from either.
 
 ### Reopen a route at an instruction

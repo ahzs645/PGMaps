@@ -32,6 +32,8 @@ import type { Planner } from './TrailPlanner'
 import { STEEPEST_WALKED, type NetworkSlopes } from './campusGround'
 import { campusPalette, slopeColours } from './presentation'
 import { deckWalk } from './deckWalk'
+import { keepPathsOnDeck } from './floorLayer'
+import type { CampusFlight } from './campusFlight'
 import { useDark } from './useDark'
 
 /** The campus map's colours (shared with the phone) and the casing that lifts a line off the basemap. */
@@ -628,9 +630,11 @@ export function JourneyLayers({
   ends,
   inside,
   spot,
+  flight,
   onStep,
 }: {
   pitch: number
+  flight: CampusFlight
   trails: TrailData
   overview: Overview
   outside: ReturnType<typeof outdoorRoute>
@@ -655,15 +659,18 @@ export function JourneyLayers({
     followed.current = following
     // `FollowCamera` has the map while a step is followed.
     if (following) return
-    const h = map.getContainer().clientHeight
-    map.fitBounds(extent(o.extent), {
-      duration: back ? 600 : 0,
-      pitch: angle(),
-      bearing: 0,
-      maxZoom: 18.8,
-      padding: { top: cameraTop(map.getContainer(), 150, 0.28), left: 55, right: 62, bottom: Math.min(182, h * 0.28) },
-    })
-  }, [map, isLoaded, o, following, focus])
+    const fit = () => {
+      const container = map.getContainer()
+      const bottom = Math.min(182, container.clientHeight * 0.28)
+      const camera = map.cameraForBounds(extent(o.extent), {
+        bearing: 0,
+        maxZoom: 18.8,
+        padding: { top: cameraTop(container, 150, 0.28), left: 55, right: 62, bottom },
+      })
+      return camera && { ...camera, bearing: 0, pitch: angle() }
+    }
+    flight.start(map, fit, !angle(), back ? 600 : 0)
+  }, [map, isLoaded, o, following, focus, flight])
   const active = useMemo(() => collection(section ? [section] : []), [section])
   const data = useMemo(() => {
     return {
@@ -672,6 +679,7 @@ export function JourneyLayers({
       paths: collection(paths),
     }
   }, [o, inside, paths])
+  useEffect(() => (map && isLoaded ? keepPathsOnDeck(map) : undefined), [map, isLoaded])
   const style = { interactive: false, sourceTolerance: 0, opacity: 1 }
   return (
     <>

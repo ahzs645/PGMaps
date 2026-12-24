@@ -5,6 +5,24 @@ import { floorMesh, type FloorProjection } from './floorMesh'
 
 const FADE = 220
 
+/**
+ * Keeps the main building's floor drawn after the outdoor paths. Floor 2 holds the depth of the raised deck round
+ * it, so a path drawn later disappears there, and adding any line moves all of them to the top. The other venues'
+ * floors have no deck.
+ */
+export function keepPathsOnDeck(map: MapGL) {
+  const raise = () => {
+    const order = map.getLayersOrder()
+    const line = Math.max(...order.map((id, i) => (id.startsWith('line-layer-') ? i : 0)))
+    for (const id of order.slice(0, line)) if (id.startsWith('unbc-floor-main-')) map.moveLayer(id)
+  }
+  raise()
+  map.on('styledata', raise)
+  return () => {
+    map.off('styledata', raise)
+  }
+}
+
 /** A change of direction continues from the visible fraction, even mid-gesture. */
 export function floorFade(now = () => performance.now()) {
   let from = 0

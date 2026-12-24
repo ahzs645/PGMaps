@@ -3,7 +3,7 @@ import { shutColour } from './drawShut'
 import { ShutEntrances } from './ShutEntrances'
 import type { ShutPlace } from './shutPlaces'
 import type { IndoorPaths } from './indoorPaths'
-import { belowToolbar, cameraTop } from './mobileToolbar'
+import { belowToolbar, cameraTop, SHORT } from './mobileToolbar'
 import { doorWalks } from './deckWalk'
 import type { EditorMapView } from './editorMapView'
 import { campusFlight, type CampusFlight } from './campusFlight'
@@ -24,6 +24,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { Navigation } from 'lucide-react'
 import { Map, MapControls, useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
@@ -161,6 +162,22 @@ function FollowCamera({
 }) {
   const { map, isLoaded } = useMap()
   const above = useEffectEvent(() => flat)
+  // The step whose view was left, by moving the map or turning the phone, until it is asked for again.
+  const [left, setLeft] = useState<readonly XY[]>()
+  const [again, setAgain] = useState(0)
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const leave = (event: object) => {
+      if ('originalEvent' in event && event.originalEvent) setLeft(points)
+    }
+    const turned = () => setAgain((n) => n + 1)
+    map.on('movestart', leave)
+    window.addEventListener('orientationchange', turned)
+    return () => {
+      map.off('movestart', leave)
+      window.removeEventListener('orientationchange', turned)
+    }
+  }, [map, isLoaded, points])
   useEffect(() => {
     if (!map || !isLoaded || !points?.length) return
     const heading = headingOf(points) ?? map.getBearing()
@@ -168,24 +185,48 @@ function FollowCamera({
       const container = map.getContainer()
       const { clientWidth: width, clientHeight: height } = container
       const compact = width < 700
+      // On a phone held sideways the cards stand to the left of the map, not over and under it.
+      const beside = window.matchMedia(SHORT).matches ? 288 : 0
       const { center, zoom, bearing } = stepCamera(
         points,
         {
-          width,
+          width: width - beside,
           height,
-          top: cameraTop(container, compact ? 190 : 110, 0.4),
-          bottom: compact ? Math.min(180, height * 0.3) : 60,
-          side: 60,
+          // Clear of the cards, which fill a phone's width.
+          top: beside ? 40 : cameraTop(container, compact ? 150 : 110, 0.4),
+          bottom: beside ? 40 : compact ? Math.min(190, height * 0.3) : 60,
+          side: beside ? 40 : 60,
         },
         storey ? { min: INSIDE + 0.3, max: 20 } : { min: 15.5, max: 19.5 },
         heading,
       )
       const pitch = flat ? 0 : TILT
-      return { center: storey ? onStorey(map, center, storey, pitch, bearing) : center, zoom, bearing, pitch }
+      return {
+        center: storey ? onStorey(map, center, storey, pitch, bearing) : center,
+        zoom,
+        bearing,
+        pitch,
+        offset: [beside / 2, 0] as [number, number],
+      }
     }
     flight.start(map, step, above(), 600)
-  }, [map, isLoaded, points, storey, flight])
-  return null
+  }, [map, isLoaded, points, storey, flight, again])
+  if (!points || left !== points) return null
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      touchSize="lg"
+      data-map-chrome
+      className="absolute bottom-[calc(12rem+env(safe-area-inset-bottom))] left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md md:bottom-4 [@media(max-height:500px)]:bottom-4 [@media(max-height:500px)]:left-[60%]"
+      onClick={() => {
+        setLeft(undefined)
+        setAgain((n) => n + 1)
+      }}
+    >
+      <Navigation /> Back to this step
+    </Button>
+  )
 }
 
 /** Follows the page's requests, and frames the campus again once nothing else is framing the map. */
@@ -888,6 +929,7 @@ export default function CityMap({
               ends={{ start: !!trip.floors.start, end: !!trip.floors.end }}
               inside={inside}
               spot={spot}
+              flight={flight}
               onStep={onStep}
             />
           ) : null}
