@@ -2580,6 +2580,30 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   closes and never sent anywhere. `sheetFont.ts` measures each line with the font it is drawn in. The PDF draws letters
   as shapes with searchable text under them; the SVG keeps real text, except in a person's own font.
 
+### Maps of the campus plan
+
+**Floor plans** can also save the maps of UNBC's *Campus Master Plan 2040* (2019), drawn again from our own campus
+drawing, and one of the botanical garden's concept plan. None is chosen at first. `planMaps.ts` lists them with the
+figure each stands for, its layers and their colours; `planPage.ts` draws a page; both are tested in `planMaps.test.ts`.
+
+- **`campus-plan.json`** has what they show: GeoJSON, one feature a line, with a `kind` from `planKinds` in
+  `planLayers.ts` and a `status`, `existing` (when the plan was made) or `proposed`. `maps` limits a feature to some
+  maps. The file's `buildings` says what each building is for and how it is heated. Write it with `formatPlan`.
+- **How it was read:** positions come from the vector drawings in the report's PDF, laid on our building outlines
+  (0.4 to 1.3 m for most buildings, 3 to 5 m at the residences). The concept plan and the details of the Agora Walk and
+  the Quadrangle are paintings, so what only they show was traced by eye, as was the garden. Texts are ours. No picture
+  or artwork of the report is in the repo.
+- **Region maps:** the outline of the province is the Freshwater Atlas's watershed groups. The lines between UNBC's
+  regions are bent to fit towns, as the report's map is a sketch. `campus-region.json` has the roads (City of Prince
+  George) and rivers (Freshwater Atlas) under the city maps, made by `scripts/indoor-maps/plan_base.py`.
+- **Unsure:** the report draws old and new walking paths alike, so which are proposed is worked out from its map of
+  today's paths. Heating loops are sketched, not surveyed. Three numbered landscape areas have no name in the report.
+  Facilities Management (building 20) was built after the plan, on two of its sites.
+- Maps of what is proposed say so under the map and are drawn with proposed buildings dashed. They are never part of
+  the live map.
+- Not made again, because they are not maps: climate charts, the parking table, photos, sign drawings, road sections
+  and the wellbeing wheel.
+
 ## Rooms on the campus map
 
 At zoom 16.8 the buildings' roofs give way to one floor of each building, drawn

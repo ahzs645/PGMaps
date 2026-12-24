@@ -13,6 +13,11 @@ import { outsideDoors, planExits, planSite } from '../floorPlanSource'
 import { facilityFloorScene, mainFloorScene, venueFrame, venueOf, type Storey } from '../mapFloors'
 import { campusPage, campusTargets } from '../campusPage'
 import { mapToSite, type CampusSite } from '../campusSite'
+import cityUrl from '../campus-region.json?url'
+import planUrl from '../campus-plan.json?url'
+import { readCampusPlan } from '../planLayers'
+import { planMaps } from '../planMaps'
+import { planPage, type CityBase } from '../planPage'
 import type { Floor } from '../campus'
 import { faceIds, faceOf, type ChosenFonts, type FaceId } from '../overheadFaces'
 import { overheadPage } from '../overheadPage'
@@ -41,6 +46,8 @@ export interface PlanRequest {
   colour?: CampusChoices
   /** The map in the design of UNBC's overhead map, after the coloured one. */
   overhead?: CampusChoices
+  /** Maps of the campus plan, by the ids of `planMaps`. */
+  maps?: readonly string[]
   paper: PlanPaper
   format: 'pdf' | 'svg' | 'png'
   /** As it is printed. */
@@ -91,6 +98,19 @@ export const chooseFontsAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('indoor-maps:choose-fonts'))
+
+/** What the maps of the campus plan show. */
+export const campusPlanAtom = toolRuntime
+  .atom(
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      return yield* Effect.tryPromise({
+        try: async (signal) => readCampusPlan(await files.json(planUrl, signal)),
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:campus-plan'))
 
 const fontFilesAtom = toolRuntime
   .atom(
@@ -156,7 +176,7 @@ export const overheadPreviewAtom = toolRuntime
 
 /** The chosen floors as one PDF, one SVG or PNG, or a ZIP file of them. The PDF library loads with the first. */
 export const floorPlansAtom = toolRuntime
-  .fn(({ storeys, site, colour, overhead, paper, format, date, symbols }: PlanRequest, get) =>
+  .fn(({ storeys, site, colour, overhead, maps = [], paper, format, date, symbols }: PlanRequest, get) =>
     Effect.gen(function* () {
       const files = yield* DataFiles
       const campus = yield* get.result(campusAtom)
@@ -166,7 +186,12 @@ export const floorPlansAtom = toolRuntime
             catch: failed,
           })
         : undefined
-      const drawing = colour || overhead ? yield* get.result(campusSiteAtom) : undefined
+      const chosenMaps = planMaps.filter(({ id }) => maps.includes(id))
+      const plan = chosenMaps.length ? yield* get.result(campusPlanAtom) : undefined
+      const city = chosenMaps.some(({ base }) => base === 'city')
+        ? yield* Effect.tryPromise({ try: (signal) => files.json<CityBase>(cityUrl, signal), catch: failed })
+        : undefined
+      const drawing = colour || overhead || plan ? yield* get.result(campusSiteAtom) : undefined
       const fontFiles = overhead ? yield* get.result(fontFilesAtom) : undefined
       const chosenFonts = get(chosenFontsAtom)
       const order = planOrder(storeys) as Storey[]
@@ -191,8 +216,8 @@ export const floorPlansAtom = toolRuntime
       }
       return yield* Effect.tryPromise({
         try: async () => {
-          const maps = Number(!!colour) + Number(!!overhead)
-          const pages = plans.length + Number(site) + maps
+          const first = Number(!!colour) + Number(!!overhead)
+          const pages = plans.length + Number(site) + first + chosenMaps.length
           const options = { paper, date, pages: pages > 1 ? pages : undefined }
           const drawn = [
             ...(drawing && colour
@@ -211,11 +236,18 @@ export const floorPlansAtom = toolRuntime
               ? [
                   sitePage(planSite(campus, fit, roads, symbols), {
                     ...options,
-                    page: 1 + maps,
+                    page: 1 + first,
                   }),
                 ]
               : []),
-            ...plans.map((plan, i) => floorPage(plan, { ...options, symbols, page: i + 1 + pages - plans.length })),
+            ...plans.map((plan, i) =>
+              floorPage(plan, { ...options, symbols, page: i + 1 + pages - plans.length - chosenMaps.length }),
+            ),
+            ...(drawing && plan
+              ? chosenMaps.map((map, i) =>
+                  planPage(map, plan, drawing, { ...options, city, page: i + 1 + pages - chosenMaps.length }),
+                )
+              : []),
           ]
           const [{ planFonts, planPdf, planSvgs }, { zipBlob }] = await Promise.all([
             import('../floorPlanFile'),
