@@ -32,7 +32,7 @@ python3 -I scripts/illustrated-map/fetch-live-atlas.py /absolute/path/to/sources
 python3 -I scripts/illustrated-map/build-live-atlas.py --sources /absolute/path/to/sources
 ```
 
-Run the build again after `build-geographic-map.py` changes the drawing's land or coastal coverage: the live map must have the same inside the drawing's frame.
+Run the build again after `build-geographic-map.py` changes the drawing's land or coastal coverage: the live map must have the same inside the drawing's frame. The build also writes `coastal-solid.generated.json`, the coastal region with its gaps filled, which the workshop's drawing cuts its hatch to (`hatchGaps: 'filled'`).
 
 ## Schematic reference export
 

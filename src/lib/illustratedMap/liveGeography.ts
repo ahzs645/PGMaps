@@ -8,9 +8,9 @@ import proj4 from 'proj4'
 import { RecentCache } from '@/lib/recentCache'
 import type { HatchTileAreas, LngLatRings } from '@pgmaps/geo-toolkit/patterns'
 import data from './geography.generated.json'
-import { geographyPaths } from './geographyPaths'
 import { svgPathLines, svgPathRings } from './svgRings'
 import {
+  coastalPath,
   drawnRoads,
   type HiddenRoadStretch,
   landPath,
@@ -54,7 +54,7 @@ function geography() {
   cache ??= {
     land: rings(landPath('land')),
     bcLand: rings(landPath('bcLand')),
-    coastal: rings(geographyPaths().coastalCoverage),
+    coastal: rings(coastalPath('filled')),
     northern: rings(NORTHERN_REFERENCE_COVERAGE.d),
     // The frame less page 8's journey region, as one even-odd polygon: the frame and the region.
     page8: (

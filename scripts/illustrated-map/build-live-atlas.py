@@ -5,7 +5,8 @@ The drawing's own geography (`geography*.generated.json`) stops at its frame, wh
 Gwaii and everything north of about 54.8 N. This joins that geography, unchanged inside the frame,
 to the same sources outside it, and adds what comes in as a live map zooms: rivers by stream order,
 mountains with the zoom level each one first stands at, names, and a coarse grid of forest cover and
-hill shade. The drawing never reads the result.
+hill shade. The drawing never reads the result, but for one small file: the coastal region with its gaps
+filled (`coastal-solid.generated.json`), in the drawing's own coordinates.
 
 Requires numpy, Pillow, pyproj, pyshp and Shapely. It downloads nothing: `fetch-live-atlas.py` fills
 the `--sources` folder, with
@@ -55,6 +56,9 @@ SIMPLIFY_AWAY = 400
 MIN_ISLAND_AWAY = 1.5e6
 MIN_LAKE_AWAY = 60e6
 COASTAL_ZONES = {"CWH", "CDF", "MH"}
+# The hatch runs on through gaps in the coastal zones up to twice this wide, metres, and through any
+# hole they close round: alpine tops and valley floors of other zones, which would tatter it.
+COASTAL_CLOSING = 12_000
 # Cells of the cover grid along the world: about 1.4 km on the ground in the middle of the province.
 GRID_WORLD = 2**14
 DEM_ZOOM = 8
@@ -209,6 +213,13 @@ def extremum(grid, radius, largest=True):
     return out
 
 
+def solid(region, reach=COASTAL_CLOSING):
+    """A region with its gaps and holes filled. Lakes are the land's own holes and are cut there."""
+    closed = region.simplify(200).buffer(reach, quad_segs=4).buffer(-reach, quad_segs=4)
+    whole = unary_union([Polygon(p.exterior) for p in polygons(unary_union([closed, region]))])
+    return unary_union([Polygon(p.exterior) for p in polygons(whole.simplify(120))])
+
+
 def averaged(grid, radius):
     """The mean within `radius` cells either way, by running sums."""
     size = 2 * radius + 1
@@ -232,6 +243,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--sources", type=Path, required=True)
     parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--solid", type=Path, default=LIB / "coastal-solid.generated.json")
     args = parser.parse_args()
     src = args.sources
     data = json.loads((LIB / "geography.generated.json").read_text())
@@ -276,6 +288,14 @@ def main():
     beyond = unary_union([Polygon(p.exterior) for p in polygons(beyond) if p.area > 4e7]).difference(frame)
     seaward = shore.intersection(province).difference(frame).intersection(coastal_zone.buffer(5000, quad_segs=2))
     coastal = unary_union([coastal_drawn, clean(beyond, 600, 4e7).buffer(0), clean(seaward, 600, 0).buffer(700)])
+    zones_only = coastal.intersection(bc).area
+    coastal = solid(coastal)
+    print("coastal km2 on land", round(zones_only / 1e6), "with its gaps filled", round(coastal.intersection(bc).area / 1e6))
+    sheet = lambda x, y: (left + (x - minx) * scale, top + (maxy - y) * scale)
+    rings = [[sheet(x, y) for x, y in p.exterior.coords] for p in polygons(coastal.intersection(frame.buffer(40 / scale)))]
+    d = "".join("M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in ring[:-1]) + "Z" for ring in rings)
+    args.solid.write_text(json.dumps({"d": d}) + "\n")
+    print("coastal-solid", len(d) // 1000, "kB")
 
     # Cover and shade, on one grid of web mercator cells.
     dem, dx, dy = elevation(src / "dem")

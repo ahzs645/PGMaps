@@ -72,6 +72,32 @@ describe('the live atlas', () => {
       }
   })
 
+  it('hatches the coast without gaps, and stops before the plateau', () => {
+    const coastal = inkRegion(unpackPolygons(file.coastal, file.unit).flat())
+    // Alpine tops and valley floors between Terrace and the Nass, which the coastal zones leave out,
+    // then the ice above Bella Coola and the Homathko.
+    for (const [lng, lat] of [
+      [-128.6, 54.52],
+      [-128.75, 55.0],
+      [-128.2, 55.0],
+      [-129.0, 54.9],
+      [-126.2, 52.2],
+      [-125.0, 51.3],
+      [-123.1, 50.0],
+    ])
+      expect(holds(coastal, lng, lat), `${lng}, ${lat}`).toBe(true)
+    for (const [name, lng, lat] of [
+      ['Smithers', -127.17, 54.78],
+      ['Burns Lake', -125.76, 54.23],
+      ['Tatla Lake', -124.6, 51.9],
+      ['Lillooet', -121.93, 50.69],
+      ['Prince George', -122.75, 53.92],
+    ] as const)
+      expect(holds(coastal, lng, lat), name).toBe(false)
+    // One outline each, no holes.
+    expect(file.coastal.every((rings) => rings.length === 1)).toBe(true)
+  })
+
   it('keeps mountains to the ranges: none on the plateaus or the Peace plains until close by', () => {
     const within = ([w, s, e, n]: number[], level: number) =>
       file.peaks.filter(([lng, lat, , , l]) => l <= level && lng > w && lng < e && lat > s && lat < n)

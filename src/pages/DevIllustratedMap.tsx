@@ -295,6 +295,8 @@ export default function DevIllustratedMap() {
       hatchStyle,
       patchHatch,
       ridgeHatch,
+      // As the live map: the hatch runs on over alpine tops and valley floors.
+      hatchGaps: 'filled',
       ...(hatchEdge === 'whole' ? { hatchEdge } : {}),
       channelGap,
       labelSet,

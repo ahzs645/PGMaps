@@ -5,6 +5,7 @@ import {
   boxTouchesLand,
   buildGeographicLandMaskSvg,
   buildGeographicMapSvg,
+  coastalPath,
   drawnMotifs,
   drawnRoads,
   landPath,
@@ -153,6 +154,23 @@ describe('ridge hatch style', () => {
     expect(svg).toContain('<g clip-path="url(#geo-land-clip)"><g clip-path="url(#geo-style-clip)"')
     expect(svg).toContain('&quot;hatchStyle&quot;:&quot;ridge&quot;')
     expect(Number(svg.match(/data-stroke-count="(\d+)"/)![1])).toBeGreaterThan(15_000)
+  })
+})
+
+describe('hatch gaps', () => {
+  it('runs the hatch on over alpine tops only when asked, and records it', () => {
+    const style = (svg: string) => svg.match(/<clipPath id="geo-style-clip"[^>]*><path d="([^"]*)"/)![1]
+    const zones = buildGeographicMapSvg({ coverage: 'coastal' })
+    const filled = buildGeographicMapSvg({ coverage: 'coastal', hatchGaps: 'filled' })
+    expect(style(zones)).toBe(coastalPath('zones'))
+    expect(style(filled)).toBe(coastalPath('filled'))
+    expect(zones).not.toContain('hatchGaps')
+    expect(filled).toContain('&quot;hatchGaps&quot;:&quot;filled&quot;')
+    // Every ring is an outline: no hole is left for the clip's even-odd rule to cut.
+    const rings = svgPathRings(coastalPath('filled'))
+    const inside = rings.map((ring) => ringsContain([ring]))
+    for (const [i, ring] of rings.entries())
+      expect(inside.some((holds, j) => j !== i && holds(ring[0][0], ring[0][1]))).toBe(false)
   })
 })
 
