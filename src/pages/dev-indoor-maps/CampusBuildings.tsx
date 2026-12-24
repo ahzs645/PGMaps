@@ -5,8 +5,8 @@ import { useRead } from '@/lib/state/web/hooks'
 import { siteToMap, type CampusSite } from './campusSite'
 import { campusSiteAtom } from './state/web'
 
-/** Buildings of campus the basemap does not have: Maintenance and Facilities Management. */
-const missing = ['12', '20']
+/** The building of campus the basemap does not have: Facilities Management. */
+const missing = ['20']
 
 export const missingBuildings = (
   site: CampusSite,

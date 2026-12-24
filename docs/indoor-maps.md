@@ -2715,6 +2715,8 @@ back to the campus of today, and so does opening a building, a place or directio
 - The buildings from 03 to 10 are one drawing. `shellOwners.ts` gives each of its triangles to the building it stands
   in, and folds up those of buildings that were not there yet. A shared wall stays with the older one. The links that
   the drawing has as part of Building 07 but came with 08, 09 and 10 are outlined in `areas`.
+- **Lights, outdoor stairs and ramps** have no dates of their own. `notStanding` gives each the year of the oldest road,
+  path or lot of today beside it. Marks show only when an entry in `campus-history.json` names them in `marks`.
 - The last step adds the proposed sites of `campus-plan.json` as flat areas. They have no height, as no design exists.
 
 ### Maps of the campus plan

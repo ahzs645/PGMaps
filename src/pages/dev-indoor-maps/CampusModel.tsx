@@ -89,6 +89,7 @@ function useSame(set?: ReadonlySet<string>) {
 const cityFootprints: Record<string, number[]> = {
   // With the shed and the container behind it.
   '11': [35185043059583, 35185043059584],
+  '12': [35184413387676],
   '16': [35184413387651],
   '17': [35184413387650],
   '18': [35184458183219],
@@ -213,10 +214,11 @@ function useExterior(
   floors: ReadonlyRef<FloorPicker>,
   walkShown?: ReadonlyRef<boolean>,
   strength?: ReadonlyRef<number>,
+  shown = true,
 ) {
   const { map, isLoaded } = useMap()
   useEffect(() => {
-    if (!map || !isLoaded) return
+    if (!map || !isLoaded || !shown) return
     const opacity = () => (1 - (floors.current?.cover(venue) ?? 0) ** 2) * (strength?.current ?? 1)
     const offsetMetres = () => terrainOffset(venue, map.getCenterElevation())
     const cut = () => {
@@ -263,7 +265,7 @@ function useExterior(
       if (map.getLayer(id)) map.removeLayer(id)
       if (raised && map.getLayer(raised.id)) map.removeLayer(raised.id)
     }
-  }, [map, isLoaded, id, venue, mesh, floors, walkShown, strength])
+  }, [map, isLoaded, id, venue, mesh, floors, walkShown, strength, shown])
 }
 
 function facilityShell(venue: '11' | '14', fit: FittedTransformation, dark: boolean, doors: readonly WallDoor[]) {
@@ -378,10 +380,9 @@ export function CampusModel({
   )
   const walkShown = useRef(outdoorPaths)
   const solid = useRef(strength)
-  const unseen = useRef(0)
   useExterior('unbc-building-187676', 'main', main, floors, walkShown, solid)
-  useExterior('unbc-building-187629', '11', lab, floors, undefined, left?.has('11') ? unseen : solid)
-  useExterior('unbc-sport-roof', '14', centre, floors, undefined, left?.has('14') ? unseen : solid)
+  useExterior('unbc-building-187629', '11', lab, floors, undefined, solid, !left?.has('11'))
+  useExterior('unbc-sport-roof', '14', centre, floors, undefined, solid, !left?.has('14'))
   useCourtyard(frame, dark, onStanding, pieces)
   useEffect(() => {
     walkShown.current = outdoorPaths

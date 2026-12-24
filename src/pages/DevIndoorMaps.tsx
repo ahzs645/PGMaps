@@ -598,7 +598,14 @@ const markFloor = (mark: CampusMark) => (onFloor(mark) ? storeyName(mark.floor) 
 
 /** Where the one map is on the page. */
 function MapSlot({ stage }: { stage: HTMLElement }) {
-  return <div className="absolute inset-0" ref={(node) => void node?.appendChild(stage)} />
+  // Only when it moves: putting it back where it is would take the focus from whatever has it.
+  const hold = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node && stage.parentElement !== node) node.appendChild(stage)
+    },
+    [stage],
+  )
+  return <div className="absolute inset-0" ref={hold} />
 }
 
 /** The Library's floor with most of its study rooms, close enough to read them. */
