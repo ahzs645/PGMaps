@@ -203,6 +203,7 @@ describe('editing paths', () => {
     ).toMatch(/door/)
     expect(pathProblems(on({ ...start.edits, points: { n0313: [-122.81, 53.89] } }))).not.toEqual([])
   })
+  // Slow, as it builds the whole map once for each path.
   it('builds the map, its levels and its routes after any single change', () => {
     const paths = [...edgesByPath(walks).keys()]
     let removed = 0
@@ -226,7 +227,7 @@ describe('editing paths', () => {
     expect(outdoorLevels(network(bent.edits)).size).toBe(current(bent).edges.length)
     createTrailData(network(bent.edits))
     expect(new Set(current(bent).edges.map((e) => e.id)).size).toBe(current(bent).edges.length)
-  })
+  }, 30_000)
   it('reads back what it writes, and refuses another kind of file', () => {
     const { edits } = addPath(start, [{ edge, at: middle(start, edge) }, { at: metres(9, middle(start, edge)) }], 'New')
     const named = describePath(on(edits), 'L07', { name: 'Library walk', kind: 'road' })

@@ -37,6 +37,7 @@ describe('UNBC revised paths', () => {
     for (const n of ['n0304', 'n0313', 'n0079', 'n0009', 'n0245', 'n0246'])
       expect(walks.nodes[n]).toEqual(packet.nodes[n])
   })
+  // Slow, as it walks every pair of paths: the work grows with the square of their number.
   it('connects every pair in both directions on the connected campus and keeps the lab separate', () => {
     for (const a of choices)
       for (const b of choices)
@@ -54,7 +55,7 @@ describe('UNBC revised paths', () => {
         }
     expect(walks.edges.some((e) => e.assumptionId === 'M01')).toBe(false)
     expect(readRoute(campus, '?from=P01&to=e0343@0.2')).toBeUndefined()
-  })
+  }, 30_000)
   it('joins Ring Road to both arcs, the basement apron and the west approach without an indoor leg', () => {
     const road = network.onEdge('e4001', network.point('n0063'))
     for (const id of ['W26', 'W28', 'W29', 'W31', 'W32']) {
