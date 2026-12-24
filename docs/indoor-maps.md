@@ -2163,6 +2163,7 @@ Two things are live, and `libraryFeed.ts` reads both:
 - **Opening hours** come straight from LibCal's hours feed, which other websites may read. The Library's and the
   Archives' office pages show them too.
 - **Free times** come through `scripts/library-worker`, because LibCal does not let another site's page read them.
+  It is not online yet; its README has the steps.
   `VITE_LIBRARY_URL` is its address. Without one the page links to the library instead. `npm run dev` answers
   in its place.
 
