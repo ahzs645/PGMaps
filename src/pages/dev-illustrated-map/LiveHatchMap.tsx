@@ -599,6 +599,7 @@ export default function LiveHatchMap(props: LiveHatchMapProps) {
           <LiveLegend
             pieces={pieces}
             hatchColor={recipe.color}
+            areas={areas}
             hatchLabel={props.coverage === 'province' ? 'Forest' : 'Rainforest'}
             families={families}
             frame={frame}

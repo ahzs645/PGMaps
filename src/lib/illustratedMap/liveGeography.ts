@@ -53,6 +53,26 @@ export function compassPlace([px, py]: readonly [number, number]): Point {
   return toLngLat.forward([(px - x) / inset, (y - py) / inset]) as Point
 }
 
+/** The hatch's areas in the compass inset's units, as path data; the whole inset where all land is hatched. */
+export function compassHatch({ coverage }: Pick<HatchTileAreas, 'coverage'>): string[] {
+  if (!coverage) return ['M0,0H232V229H0Z']
+  return coverage.map((rings) =>
+    rings
+      .map((ring) => {
+        // The inset is an icon: a point nearer the last than it can show is left out.
+        let last: Point | null = null
+        const points = ring.flatMap((lngLat): string[] => {
+          const point = compassInsetPoint(lngLat)
+          if (last && Math.hypot(point[0] - last[0], point[1] - last[1]) < 0.3) return []
+          last = point
+          return [`${point[0].toFixed(1)},${point[1].toFixed(1)}`]
+        })
+        return points.length > 2 ? `M${points.join('L')}Z` : ''
+      })
+      .join(''),
+  )
+}
+
 /** Smaller than this on the compass, a view is marked by a dot, inset units. */
 const COMPASS_DOT = 14
 /** A view (west, south, east, north) outlined on the compass's inset, curved as Albers curves it. */

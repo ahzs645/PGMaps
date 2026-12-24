@@ -1,17 +1,17 @@
 /**
- * The live illustrated map's legend, made of the drawing's own signs. Its compass has page 8's journey
- * region in green and outlines what the map is looking at, and a click there goes there. Its rows switch the map's layers,
+ * The live illustrated map's legend, made of the drawing's own signs. Its compass is green
+ * where the map is hatched and outlines what the map is looking at, and a click there goes there. Its rows switch the map's layers,
  * the same switches as the sidebar's, and its landmarks find the drawing's pieces, the next one at
  * each press.
  */
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Maximize } from 'lucide-react'
+import type { HatchTileAreas } from '@pgmaps/geo-toolkit/patterns'
 import { Button } from '@/components/ui/button'
 import { useMap } from '@/components/ui/map'
 import { LegendItem, MapLegendPanel, MapLegendSection } from '@/components/ui/map-panels'
-import { journeyInsetAccent } from '@/lib/illustratedMap/geographic'
 import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
-import { compassPlace, compassView, type LiveIllustration } from '@/lib/illustratedMap/liveGeography'
+import { compassHatch, compassPlace, compassView, type LiveIllustration } from '@/lib/illustratedMap/liveGeography'
 import { STAMP_SHEET } from '@/lib/illustratedMap/liveGrowth'
 import {
   legendLandmarks,
@@ -21,7 +21,7 @@ import {
   type LegendSwitches,
 } from '@/lib/illustratedMap/liveLegend'
 import { STAMP_CELL, stampMarkup } from '@/lib/illustratedMap/liveStamps'
-import { compassWithInsetAccent } from '@/lib/illustratedMap/symbols'
+import { compassWithAreas } from '@/lib/illustratedMap/symbols'
 import type { NameFamilies } from './LiveNames'
 
 export interface LiveLegendProps {
@@ -32,6 +32,8 @@ export interface LiveLegendProps {
   pieces: readonly LiveIllustration[]
   symbols: boolean
   hatchColor: string
+  /** Where the map is hatched, for the compass. */
+  areas: HatchTileAreas
   /** What the hatch stands for in the chosen coverage. */
   hatchLabel: string
   /** The drawing's lettering, for the labels. */
@@ -83,11 +85,11 @@ function point(map: { getContainer(): HTMLElement }, ids: readonly string[]) {
 
 const COMPASS = { width: 232, height: 229 }
 
-function Compass() {
+function Compass({ areas }: { areas: HatchTileAreas | null }) {
   const { map } = useMap()
   const root = useRef<SVGSVGElement>(null)
-  const markup = useMemo(() => compassWithInsetAccent(journeyInsetAccent(), 'smallcaps'), [])
-  // The green ground is page 8's journey region and stays put; the outline is what the map shows,
+  const markup = useMemo(() => compassWithAreas(areas ? compassHatch(areas) : []), [areas])
+  // The green ground is the map's own hatch; the outline is what the map shows,
   // written straight to the drawing as the map moves.
   useEffect(() => {
     if (!map) return
@@ -123,7 +125,7 @@ function Compass() {
       className="h-24 w-24 cursor-pointer rounded-md"
       style={{ background: MAP_PALETTE.paper }}
       role="img"
-      aria-label="Compass: the green ground is the journey from the rainforest to the Rockies, and the red outline is what the map shows. Click a place on it to go there."
+      aria-label="Compass: the green ground is where the map is hatched, and the red outline is what the map shows. Click a place on it to go there."
       onClick={go}
     >
       <defs>
@@ -147,6 +149,7 @@ export default function LiveLegend({
   pieces,
   symbols,
   hatchColor,
+  areas,
   hatchLabel,
   families,
   frame,
@@ -195,7 +198,7 @@ export default function LiveLegend({
     <MapLegendPanel width="fit" title={label('Legend')} collapsible defaultCollapsed="mobile" data-testid="live-legend">
       <div className="space-y-2">
         <div className="flex items-end justify-between gap-2">
-          <Compass />
+          <Compass areas={legendShows('hatching', switches) ? areas : null} />
           <Button type="button" size="xs" variant="outline" onClick={() => map?.fitBounds(frame, { padding: 16 })}>
             <Maximize className="h-3.5 w-3.5" aria-hidden />
             Whole map

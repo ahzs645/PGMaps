@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import './geographyTesting'
-import { compassInsetPoint, compassPlace, compassView, liveIllustrations } from './liveGeography'
+import {
+  compassHatch,
+  compassInsetPoint,
+  compassPlace,
+  compassView,
+  liveHatchAreas,
+  liveIllustrations,
+} from './liveGeography'
 import { legendLandmarks, legendShows, toggleLegend, type LegendLayerId } from './liveLegend'
 
 const all = {
@@ -47,6 +54,39 @@ describe('the compass', () => {
     const north = compassInsetPoint([-122.7, 58.8])
     expect(north[1]).toBeLessThan(compassInsetPoint(kamloops)[1])
     expect(compassInsetPoint([-115, 49.5])[0]).toBeGreaterThan(compassInsetPoint(kamloops)[0])
+  })
+  it('is green where the map is hatched: the coast and its islands, not the interior', () => {
+    const green = compassHatch(liveHatchAreas('coastal'))
+    const holds = (lngLat: [number, number]) => {
+      const [x, y] = compassInsetPoint(lngLat)
+      return green.some((d) => {
+        let inside = false
+        for (const ring of d.split('Z').filter(Boolean)) {
+          const points = ring
+            .slice(1)
+            .split('L')
+            .map((pair) => pair.split(',').map(Number))
+          points.forEach(([ax, ay], i) => {
+            const [bx, by] = points[(i + 1) % points.length]
+            if (ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) inside = !inside
+          })
+        }
+        return inside
+      })
+    }
+    for (const wet of [
+      [-125.7, 49.8], // Vancouver Island
+      [-127.5, 52.5], // the Great Bear coast
+      [-132.2, 53.5], // Haida Gwaii
+    ] as [number, number][])
+      expect(holds(wet)).toBe(true)
+    for (const dry of [
+      [-120.3, 50.7], // Kamloops
+      [-122.7, 53.9], // Prince George
+      [-120.8, 56.2], // Fort St. John
+    ] as [number, number][])
+      expect(holds(dry)).toBe(false)
+    expect(compassHatch(liveHatchAreas('province'))).toHaveLength(1)
   })
   it('shows the view as an outline, and a view too small to see as a dot', () => {
     expect(compassView([-125, 49, -118, 52]).dot).toBeNull()

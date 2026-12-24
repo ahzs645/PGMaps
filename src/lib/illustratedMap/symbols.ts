@@ -588,6 +588,14 @@ const provinceInsetWith = (accent: string, clipId: string) =>
   `<g clip-path="url(#${clipId})">` +
   path(accent, MOSS, 'none', 0) +
   `</g><g fill="none" stroke="${CANOPY}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${bcBoundaryPaths}</g></g>`
+/** The inset with whole areas in green, its islands' ground too, each area even-odd. */
+const provinceInsetAreas = (areas: readonly string[]) =>
+  `<g data-part="geographic-bc-inset">` +
+  `<defs><clipPath id="compass-bc-areas-inset">${bcBoundaryPaths}</clipPath></defs>` +
+  `<g fill="${WHITE}">${bcBoundaryPaths}</g>` +
+  `<g data-part="inset-areas" clip-path="url(#compass-bc-areas-inset)" fill="${MOSS}" fill-rule="evenodd">` +
+  areas.map((d) => `<path d="${d}"/>`).join('') +
+  `</g><g fill="none" stroke="${CANOPY}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${bcBoundaryPaths}</g></g>`
 const provinceInset = provinceInsetWith(COMPASS_JOURNEY_ACCENT, 'compass-bc-geographic-inset')
 /**
  * BC Albers metres to the compass inset's units: its uniform scale (`bcInset.provenance`) and the
@@ -634,6 +642,8 @@ const compass = compassMarkup(provinceInset)
  */
 export const compassWithInsetAccent = (accent: string, bc: 'badge' | 'smallcaps' = 'badge', face?: LetteringSource) =>
   compassMarkup(provinceInsetWith(accent, 'compass-bc-region-inset'), bc, face)
+/** The compass with `areas` (SVG path data in inset units) green on its inset, for a live map's legend. */
+export const compassWithAreas = (areas: readonly string[]) => compassMarkup(provinceInsetAreas(areas), 'smallcaps')
 /** The catalogue compass (`compass-bc`, its own journey accent) with its BC in the given lettering. */
 export const compassWithLettering = (bc: 'badge' | 'smallcaps', face?: LetteringSource) =>
   compassMarkup(provinceInset, bc, face)
