@@ -1168,7 +1168,7 @@ is right on site.
 
 **Buildings and floors** in the Basemap menu has two choices. **Simple** is the drawing's own colours and the one that
 the map starts with. **Real materials** gives each closed building what it is built of, and the floors inside too: see
-"Real materials inside" below. The browser remembers the choice (`state/buildingLook.ts`). The rest of this section's
+"Real materials inside" below. The same choice is first in the **Developer** panel. The browser remembers the choice (`state/buildingLook.ts`). The rest of this section's
 code and data load with the second choice only.
 
 `building-materials.json` is the one file to edit:

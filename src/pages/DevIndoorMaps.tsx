@@ -95,6 +95,7 @@ import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { cn } from '@/lib/utils'
 import { failureText, settledSuccess } from '@/lib/state/results'
+import { BuildingLookChoice } from './dev-indoor-maps/BuildingLookChoice'
 import { GuideDrawing, GuidePanel, useGuide } from './dev-indoor-maps/CampusGuide'
 import { entryName } from './dev-indoor-maps/guide'
 import {
@@ -1557,6 +1558,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         className="text-sm"
         contentClassName="space-y-2 [&>button]:w-full [&>button]:justify-start [&>a]:w-full [&>a]:justify-start"
       >
+        {/* The same choice as in the Basemap menu. */}
+        <BuildingLookChoice />
         <ToggleRow
           label="Show indoor paths"
           icon={Route}
