@@ -141,7 +141,10 @@ describe('the campus drawing', () => {
         }),
       )
     }
-    const planted = new Set(['garden-beds', 'garden-pond', 'community-garden'])
+    const planted = new Set([
+      ...['garden-beds', 'garden-pond', 'community-garden'],
+      ...['display-garden-beds', 'display-garden-ponds', 'display-garden-plots'],
+    ])
     const apart = paved.flatMap((a, i) =>
       paved.slice(i + 1).flatMap((b) => {
         if (!a.walk && !b.walk) return []

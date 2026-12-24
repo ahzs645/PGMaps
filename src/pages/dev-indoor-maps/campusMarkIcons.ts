@@ -51,8 +51,15 @@ const info: IconNode = [
   ['path', { d: 'M12 20v-9', key: 'stem' }],
   ['path', { d: 'M12 4.5h.01', key: 'dot' }],
 ]
+/** An arched footbridge: its rail, its deck and four posts between them. */
+const bridge: IconNode = [
+  ['path', { d: 'M3 12q9-8 18 0', key: 'rail' }],
+  ['path', { d: 'M3 18q9-8 18 0', key: 'deck' }],
+  ['path', { d: 'M3 12v6M9 8.5v6M15 8.5v6M21 12v6', key: 'posts' }],
+]
 const Lot = createLucideIcon('parking', lot)
 const Info = createLucideIcon('information', info)
+const Bridge = createLucideIcon('bridge', bridge)
 
 /** The same icon for the page and, as its shapes, for the map's canvas. */
 const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
@@ -91,6 +98,7 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   'parking-lot': [Lot, lot],
   'campus-building': [Building, building],
   path: [Path, path],
+  bridge: [Bridge, bridge],
   garden: [Garden, garden],
   ramp: [Ramp, ramp],
   'hearing-help': [Ear, ear],

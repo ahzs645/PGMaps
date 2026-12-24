@@ -146,6 +146,8 @@ describe('finding a mark', () => {
     for (const query of ['Khasdzoon', 'botanical garden', 'David Douglas'])
       expect(found(query), query).toContain('garden-botanical')
     expect(found('labyrinth')).toEqual(['garden-labyrinth'])
+    expect(found('Rotary Pavilion')).toContain('garden-rotary-pavilion')
+    for (const query of ['Barber Bridge', 'footbridge']) expect(found(query), query).toEqual(['garden-barber-bridge'])
     expect(found('community garden')).toContain('garden-community')
   })
 

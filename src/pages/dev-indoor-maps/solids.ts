@@ -10,6 +10,9 @@ export type Vector = readonly [east: number, north: number, up: number]
 export const STEEL: RGB = [31, 94, 92]
 export const GLOBE: RGB = [240, 238, 224]
 export const CONCRETE: RGB = [168, 167, 160]
+export const GREY: RGB = [148, 154, 156]
+export const TIMBER: RGB = [188, 106, 54]
+export const BEAM: RGB = [128, 68, 38]
 
 export type Ring = readonly [radius: number, height: number]
 export type Piece = (x: number, y: number, up: number, colour: RGB, facing: number) => void
@@ -78,6 +81,26 @@ export function bar(add: Piece, from: Vector, to: Vector, wide: number, deep: nu
     [to, 1],
   ] as const)
     quad(corner(p, 1, deep), corner(p, -1, deep), corner(p, -1, 0), corner(p, 1, 0), shade(out * c, out * s))
+}
+
+export function upright(add: Piece, [x, y]: Vector, top: number, wide: number, colour: RGB) {
+  bar(add, [x - wide / 2, y, top], [x + wide / 2, y, top], wide, top, colour)
+}
+
+/** One flat face, seen from both sides. */
+export function slab(add: Piece, [a, b, c, d]: Vector[], colour: RGB) {
+  const [u, v] = [b, d].map((p) => p.map((value, i) => value - a[i]))
+  const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+  const size = Math.hypot(...normal)
+  const level = Math.abs(normal[2]) / size
+  const light = level + (1 - level) * shade(normal[0] / size, normal[1] / size)
+  for (const p of [a, b, c, a, c, d]) add(...p, colour, light)
+}
+
+/** A shelter's own axes: metres along its long side, across it to the right, and up. */
+export const placed = (toward: number) => {
+  const [s, c] = [Math.sin((toward * Math.PI) / 180), Math.cos((toward * Math.PI) / 180)]
+  return (ahead: number, right: number, up: number): Vector => [ahead * s + right * c, ahead * c - right * s, up]
 }
 
 /**

@@ -26,6 +26,7 @@ import { modelRooms, type NumberPacket } from '../modelNumbers'
 import type { VisitorFloors } from '../visitorFloors'
 import groundUrl from '../campus-ground.bin?url'
 import groundGrid from '../campus-ground.json'
+import { overBridges } from '../bridgeDecks'
 import { groundReader, type GroundHeight } from '../campusGround'
 import { notAsked, requestAtoms } from '@/lib/state/reads'
 import visitor from '../visitor.json'
@@ -358,7 +359,7 @@ export const groundAtom = toolRuntime
     Effect.gen(function* () {
       const files = yield* DataFiles
       return yield* Effect.tryPromise({
-        try: async (signal) => groundReader(groundGrid, await files.bytes(groundUrl, signal)),
+        try: async (signal) => overBridges(groundReader(groundGrid, await files.bytes(groundUrl, signal))),
         catch: failed,
       })
     }),

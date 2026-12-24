@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { bridges } from './bridgeDecks'
 import ground from './campus-history-ground.json'
 import raw from './campus-history.json'
 import marksFile from './campus-marks.json'
@@ -27,12 +28,14 @@ const standing = (year: number) => {
 }
 
 describe('campus history', () => {
-  it('dates every building, parking lot and shelter on the map', () => {
+  it('dates every building, parking lot, shelter and bridge on the map', () => {
     const on = (pick: (item: (typeof history.opened)[number]) => readonly string[]) =>
       history.opened.flatMap(pick).sort()
     expect(on(({ building }) => (building ? [building] : []))).toEqual(site.buildings.map(({ id }) => id).sort())
     expect(on(({ lots }) => lots ?? [])).toEqual(site.lots.map(({ id }) => id).sort())
-    expect(on(({ pieces }) => pieces ?? [])).toEqual([...shelters.map(({ id }) => id), 'fire-circle'].sort())
+    expect(on(({ pieces }) => pieces ?? [])).toEqual(
+      [...shelters, ...bridges, { id: 'fire-circle' }].map(({ id }) => id).sort(),
+    )
   })
   it('shows each building and lot by its mark once it is there', () => {
     const dated = history.opened.flatMap(({ marks }) => marks ?? [])

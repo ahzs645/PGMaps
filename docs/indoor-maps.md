@@ -1028,8 +1028,9 @@ not have these pieces.
 
 #### Street lights, stairs, ramps and shelters
 
-`outdoor-pieces.json` has 159 lights, eleven flights of outdoor steps, two ramps, three shelters and four buildings of the
-botanical garden, and `outdoorPieces.ts` builds them. They were found and placed by eye from street-level and campus photographs taken from several spots, then
+`outdoor-pieces.json` has 159 lights, eleven flights of outdoor steps, two ramps, three shelters, four buildings of the
+new botanical garden, and the pavilion, arbour, sculpture and two bridges of the older one. `outdoorPieces.ts` builds
+them, with those of the older garden in `gardenPieces.ts`. They were found and placed by eye from street-level and campus photographs taken from several spots, then
 moved 0.6 m east and 0.8 m north, which is how far those photographs sit from this map. No photograph is kept.
 
 - A light is good to about 1 to 2 m. Each has a kind, and sizes belong to the kind: 10 to 11 m on the roads and in
@@ -1052,6 +1053,15 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
   the west and 3.9 m on the east, are from the survey of July 2024. The shed (2.6 m) and the office (3.5 m) are newer than
   the survey: their heights are judged from their shadows. The pavilion's posts, deck and railings, and its lower roof on
   the north (about 3.1 m), are judged by eye. The five steps `cabin`, first placed from the street, now meet its deck.
+- The older garden, between Lots A and B, has the Irving K. Barber Bridge (`barber-bridge`): 19.5 m from bank to bank by
+  the aerial photo, its middle 1.05 m over its ends by the survey. The posts, rails and beams follow photographs and are
+  judged by eye. The short bridge by the waterfall pond has its place and length from the aerial photo; its rise (0.25 m)
+  and rail (0.85 m) are estimates.
+- The Rotary Pavilion's roof is 8.7 by 9.7 m from the aerial photo, set where the survey has it, as a roof leans in an
+  aerial photo. From the survey the roof is 5.4 m up on the west, 5.2 m where it is lowest and 6.4 m on the east, and the
+  two columns go through it to 10.2 m. The columns are good to about 0.5 m; the braces, beams and rods are by eye.
+- The arbour over the brick walk is 2.9 m high by the survey, the rest of it by eye. The sculpture behind it is about
+  3.2 m, judged from its shadow, and only its rough shape is drawn.
 - Left off because their place or shape was too uncertain: the steps at the Library's north door, a low flight on the
   plaza south-west of the Library and the covered passage at Neyoh. Dropped kerbs are not drawn.
 
@@ -1940,7 +1950,8 @@ Over 12% is usually not a slope at all: the ground drops one or two metres
 within a few metres, which is a stair, a wall or the bank beside a trace that
 is slightly off its path. The page says "stairs or bank" there and quotes no
 figure past 20%. A stair, curb or ramp narrower than the grid can also be
-missed entirely. The slopes therefore never make a route step-free, and the
+missed entirely. On a footbridge `overBridges` (`bridgeDecks.ts`) reads the deck and not the hollow
+under it, from the bridge's two ends and its rise. The slopes therefore never make a route step-free, and the
 stricter profiles still refuse outdoor trips. About 299 m of the 5.87 km network
 has no reading.
 
@@ -2266,8 +2277,10 @@ stairs and crosswalks stay on the same nodes.
 W64 and W65 are the walks at the south and east of the Agora. W66 to W70
 go round the Sport Centre: the south sidewalk, three doors and the way over
 to the south lot. W71 and W72 go round the pond by Lot B, and W74 round the
-building east of it. W73 joins W06 to L17 over Campus Ring Road. e8104 is a flight
-of about ten wide steps down to the pond, some 2 m by the LiDAR survey. W69
+building east of it. W75 to W80 are the walks of the older botanical garden, by the lookout, the ramp, the short bridge
+and the south rock garden, and the way in to the Rotary Pavilion. W72 crosses the long bridge. W73 joins W06 to L17 over Campus Ring Road. e8104 is a flight
+of about ten wide steps down to the pond, some 2 m by the LiDAR survey. Its treads are about 0.85 m deep on the aerial
+and are drawn on the ground. W69
 over the Sport Centre drive, W71 over the drive to Lot B and W73 have no painted
 crosswalk. Whether the doors on W67, W68 and W70 can be used needs a check
 on site. These walks come from UNBC's overview map and the aerial.
@@ -2279,8 +2292,8 @@ Rotary Community Garden, and W55 on to the compost garden. Both have gates that 
 
 Every path is in one connected network apart from L16, which goes through
 Building 04. The remaining loose ends are doors, parking lots (n0204, n0267,
-n1803, n1902, n2005, n2302, n5102, n5202, n5301, n6906, n8120), the bus shelter
-(n0337), the kerb of Campus Ring Road (n0008) and
+n1803, n1902, n2005, n2302, n5102, n5202, n5301, n6906, n8120, n8316), the bus shelter
+(n0337), the older garden's rock garden (n8366) and pavilion (n8368), the kerb of Campus Ring Road (n0008) and
 the edge of the mapped area (n2504, n5503).
 
 Before W39 to W46 were added, the walking preview was swept with the
@@ -2842,7 +2855,8 @@ The `garden` marks are the new botanical garden south-west of the residences and
 the air. Their names are from the garden society's pages (ddbotgarden.bc.ca). The David Douglas Botanical Garden Society
 runs two gardens: this one has been Khasdzoon Yusk'ut Botanical Garden since June 2025, and the older one between Lots A
 and B, which the basemap names, is the David Douglas Educational Display Garden. A search for `David Douglas` finds the
-new one too. The rose and peace gardens on the society's plan could not be told from the air and have no mark.
+new one too. The older garden also has marks for the Rotary Pavilion and, as a `bridge`, the Irving K. Barber Bridge.
+Their names are from a video of the society's and the bridge's plaque. The rose and peace gardens on the society's plan could not be told from the air and have no mark.
 
 In December 2026 street photos from July 2024 added the bike lockers, the Forestry Laboratory's bike
 rack, two campus map boards, two car chargers, six Help Line phones and a pay station in the Sport
@@ -2896,10 +2910,15 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
     (`plot`), and the gravel end of Campus Ring Road, which the basemap has as a track.
     The paths' gravel was found by its colour and smoothed; the rest was traced by eye. The edges of the beds, the track
     and the pond are softer than a kerb: allow 0.5 m. Compost boxes, seats, fences and the greenhouse are left out.
+  - David Douglas Botanical Garden, between Lots A and B, from the same photo and in the same way: its beds and cattails,
+    two ponds, brick and paved walks, gravel trails and raised beds. Where trees hide an edge it was carried on from what
+    shows on both sides. The gravel path in the north rock garden is drawn but not in directions, as it was not seen to
+    meet a walk. Left out: seats, boulders, signs, the garden shed, the sand and bark in the terrace's beds, the dry
+    basin in the middle of the east loop, and the End View Vista and Lilac Walk, whose places are not known.
 
   Their edges were traced from an aerial photo, to about 0.3 m. Shapes that meet share their edge, or overlap: a strip
   of ground between two walks shows as a break in the path, and `campusPage.test.ts` looks for one.
-  `campus-site.json` has the garden's outlines too, for the printed map, and the tree lines there were cut back to the
+  `campus-site.json` has both gardens' outlines too, for the printed map, and the tree lines there were cut back to the
   trees that still stand.
 - **To print**, **Floor plans** in the campus editor has **Campus map, in colour** (`campusPage.ts`): north to
   the right and each building in UNBC's colour for it, as on UNBC's own map. **Point out a place**
@@ -2923,7 +2942,9 @@ back to the campus of today, and so does opening a building, a place or directio
 - **`campus-history.json`** has what opened when: a `year`, what it is on the map (`building`, `lots`, `pieces`), a
   short `note` and a `source`. `from` is when work on a building began, and its outline is dashed until it opens. A
   date known only from air photos is the first photo that shows it, and its note says "By 2003". To add something,
-  add an entry: `campusHistory.test.ts` fails when a building, lot or shelter on the map has no date.
+  add an entry: `campusHistory.test.ts` fails when a building, lot, shelter or footbridge on the map has no date.
+  The Rotary Pavilion's year is from the garden society's video. It may be the Rotary Centennial Gazebo of the same year,
+  but nothing found says so, so each has its own entry.
 - **`campus-history-ground.json`** has the roads, lots, paths and trails, each with the years it was there: `from`, and
   `until` for the first year it was gone. In this view they replace the basemap's roads inside the `area` polygon, as
   the basemap only has those of today. They were traced from the City's air photos of 1993 to 2026, to about a metre.
