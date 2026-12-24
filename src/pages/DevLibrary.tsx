@@ -11,6 +11,7 @@ import {
   CloudRain,
   CloudSun,
   CircleDot,
+  Drill,
   Clock3,
   Compass,
   FileText,
@@ -214,6 +215,15 @@ const devEntries: DevEntry[] = [
       { label: 'Areas', href: '/dev/bcer?view=areas' },
       { label: 'Formations', href: '/dev/bcer?view=formations' },
     ],
+  },
+  {
+    title: 'BC drillhole explorer',
+    description:
+      'Mineral drillholes, drilling reports not digitized yet and coal boreholes on a map, with each hole in 3D and its geology and assays by depth. Opens a data package you have; the site includes no drillhole data.',
+    href: '/dev/drillholes',
+    icon: Drill,
+    color: 'bg-rose-700',
+    label: '/dev/drillholes',
   },
   {
     title: 'Walking distance',

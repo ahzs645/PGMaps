@@ -137,6 +137,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     href: '/dev/forestry/cutblock-editor',
   },
   {
+    id: 'drillholes',
+    label: 'Drillhole data package',
+    detail: 'The package you opened in the BC drillhole explorer.',
+    role: 'work',
+    note: 'Remove it in the explorer. Keep the zip to open it again.',
+    databases: [{ name: 'pgmaps-drillholes-v1' }],
+    href: '/dev/drillholes',
+  },
+  {
     id: 'visual-quality',
     label: 'Visual quality',
     detail:

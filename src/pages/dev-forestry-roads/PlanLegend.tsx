@@ -1,3 +1,4 @@
+import { legendHeading } from '@/lib/legendHeading'
 import { legendOrder } from '@/lib/legendOrder'
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -82,9 +83,14 @@ export function PlanLegend({
   const contours = !!display && showContours && display.contours.features.length > 0
   const terrain = !!display && (terrainLayer !== 'none' || contours)
   if (!sections.length && !terrain) return null
+  const legend = legendHeading('Legend', [
+    ...sections.map((section) => section.title),
+    ...(terrain ? [TERRAIN_TITLE] : []),
+  ])
   const content = (className: string) => (
     <div className={className} data-testid="road-plan-legend-content">
       <PlanLegendSections
+        grouped={legend.grouped}
         sections={sections}
         display={terrain ? display : null}
         terrainLayer={terrainLayer}
@@ -107,7 +113,7 @@ export function PlanLegend({
           className="flex w-full shrink-0 items-center justify-between gap-2 rounded-sm py-0.5 text-left text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           onClick={() => onExpandedChange(!expanded)}
         >
-          Legend
+          {legend.title}
           <ChevronDown
             className={`size-3.5 text-muted-foreground transition-transform ${expanded ? '' : '-rotate-90'}`}
             aria-hidden="true"
@@ -124,7 +130,7 @@ export function PlanLegend({
   return (
     <div data-testid="road-terrain-legend" data-placement="map">
       <MapLegendPanel
-        title="Legend"
+        title={legend.title}
         collapsible
         collapsed={!expanded}
         onCollapsedChange={(value) => onExpandedChange(!value)}
@@ -142,14 +148,18 @@ export function PlanLegend({
   )
 }
 
+const TERRAIN_TITLE = 'Terrain'
+
 /** The legend's sections, the same whether it sits on the map or under it. */
 function PlanLegendSections({
+  grouped,
   sections,
   display,
   terrainLayer,
   contours,
   terrainName,
 }: {
+  grouped: boolean
   sections: PlanLegendSection[]
   /** The terrain's display, or null when the terrain has nothing to key. */
   display: TerrainDisplay | null
@@ -162,7 +172,7 @@ function PlanLegendSections({
       {sections.map((section) => (
         <MapLegendSection
           key={section.id}
-          title={section.title}
+          title={grouped ? section.title : undefined}
           description={section.description}
           actions={
             section.action && (
@@ -234,7 +244,7 @@ function PlanLegendSections({
         </MapLegendSection>
       ))}
       {display && (
-        <MapLegendSection title="Terrain" data-legend-section="terrain">
+        <MapLegendSection title={grouped ? TERRAIN_TITLE : undefined} data-legend-section="terrain">
           {terrainLayer === 'hillshade' && (
             <LegendItem color="#a3a3a3" swatchShape="square" label="Terrain hillshade" />
           )}

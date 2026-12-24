@@ -1,3 +1,4 @@
+import { legendHeading } from '@/lib/legendHeading'
 import { LegendList } from '@/components/ui/legend-list'
 import { RoadSelect } from './Controls'
 import type { RoadSelectionRange } from './roadSelection'
@@ -2207,6 +2208,9 @@ function TerrainColourLegend({
   const collapsed = chosen ?? short
   const top = TERRAIN_SLOPE_STOPS[TERRAIN_SLOPE_STOPS.length - 1].value
   const last = TERRAIN_SLOPE_STOPS.length - 1
+  const groundTitle = colour === 'slope' ? 'Ground slope' : 'Ground elevation'
+  const roadKeyed = maxGradePercent !== undefined || batters || unfinished
+  const legend = legendHeading('Legend', [groundTitle, ...(roadKeyed ? ['Road'] : [])])
   // The heights note sits in the section's corner, where the plan's legend puts a section's action.
   const heights =
     exaggeration !== 1 ? (
@@ -2221,7 +2225,7 @@ function TerrainColourLegend({
   return (
     <div data-testid="road-3d-legend" ref={(element) => setPane(element?.parentElement ?? null)}>
       <MapLegendPanel
-        title="Legend"
+        title={legend.title}
         collapsible
         collapsed={collapsed}
         onCollapsedChange={setChosen}
@@ -2232,7 +2236,7 @@ function TerrainColourLegend({
       >
         <div className="mt-1 space-y-3 border-t pt-1.5">
           {colour === 'slope' ? (
-            <MapLegendSection title="Ground slope" actions={heights}>
+            <MapLegendSection title={legend.grouped ? groundTitle : undefined} actions={heights}>
               <MapGradientLegendItem
                 className="py-1"
                 aria-label="Ground slope in degrees and percent"
@@ -2257,7 +2261,7 @@ function TerrainColourLegend({
               />
             </MapLegendSection>
           ) : (
-            <MapLegendSection title="Ground elevation" actions={heights}>
+            <MapLegendSection title={legend.grouped ? groundTitle : undefined} actions={heights}>
               <MapGradientLegendItem
                 className="py-1"
                 aria-label="Ground elevation colours"
@@ -2268,7 +2272,7 @@ function TerrainColourLegend({
               />
             </MapLegendSection>
           )}
-          {(maxGradePercent !== undefined || batters || unfinished) && (
+          {roadKeyed && (
             <MapLegendSection title="Road">
               <LegendList>
                 {batters && (

@@ -701,6 +701,31 @@ a,
 .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact:not(:is(.cw, .tw) *) .maplibregl-ctrl-attrib-button {
   border-radius: calc(var(--radius) - 3px);
 }
+/* A legend's title and chevron show the keyboard's place with a soft tint, not the browser's dark box. The clear
+   outline is what a high-contrast mode draws, where tints are dropped. */
+[data-map-legend-panel] button[aria-expanded]:focus-visible {
+  --legend-focus-tint: color-mix(in srgb, currentColor 14%, transparent);
+  outline: 2px solid transparent;
+  border-radius: 1px;
+  background-color: var(--legend-focus-tint);
+  box-shadow: 0 0 0 3px var(--legend-focus-tint);
+}
+/* The credits are on the legend's row (`map-credits-row.ts`): they hold no height under it. The map writes
+   the height inline, so only `!important` gets past it. */
+[data-map-credits-beside] {
+  --map-bottom-right-controls-height: 0px !important;
+}
+/* A legend that reaches over the scale bar of a narrow map on a wide page: the scale goes above it, as on a phone. */
+[data-map-scale-lifted] [data-map-scale] {
+  bottom: calc(var(--map-timeline-height, 0px) + var(--map-legend-stack-height, 0px) + 0.5rem);
+}
+/* A page narrowed to a phone with its table open keeps the map's extension under the desktop's pane, whose height is
+   now 0: the credits clear the sheet like the legend, instead of going behind it. */
+[data-workspace-mobile='true'] .geo-map-under-pane > .maplibregl-control-container > .maplibregl-ctrl-bottom-right {
+  bottom: calc(
+    var(--map-mobile-sheet-visible-height, 0px) + var(--map-safe-bottom-offset, 0px) + var(--map-timeline-height, 0px)
+  );
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

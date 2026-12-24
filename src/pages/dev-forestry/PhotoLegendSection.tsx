@@ -13,15 +13,18 @@ export function PhotoLegendSection({
   shown,
   hidden,
   onToggle,
+  grouped,
 }: {
   shown: PhotoLegendShown
+  /** False where the photo is all the legend keys, so the panel's title names it. */
+  grouped: boolean
   hidden: ReadonlySet<PlanLegendKey>
   onToggle?: (key: PlanLegendKey) => void
 }) {
   const rows = photoLegendRows(shown)
   if (!rows.length) return null
   return (
-    <MapLegendSection title="Own photo" data-legend-section="photo">
+    <MapLegendSection title={grouped ? 'Own photo' : undefined} data-legend-section="photo">
       {rows.map((row) => {
         const active = !hidden.has(row.key)
         return (

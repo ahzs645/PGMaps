@@ -25,6 +25,14 @@ describe('the catalogue', () => {
       else expect(s.style && s.values).toBeTruthy()
   })
 
+  it('takes a file of this site, and no other path', () => {
+    const own = RASTER_SOURCES.find(({ id }) => id === 'bc-magnetic')!
+    const problems = (url: string) => parseRasterSource({ ...own, access: { kind: 'cog', url } }).problems
+    expect(problems('/data/geophysics/bc-magnetic.tif')).toEqual([])
+    for (const url of ['/data/../secret.tif', '//elsewhere.org/a.tif', '/api/a.tif', 'http://x/a.tif'])
+      expect(problems(url)).toHaveLength(1)
+  })
+
   it('groups by theme with drawn sources first', () => {
     const [canopy] = sourcesByTheme(['canopy-height'])
     expect(canopy.sources.slice(0, 2).map((s) => s.id)).toEqual(['meta-chm-v2', 'eth-2020'])

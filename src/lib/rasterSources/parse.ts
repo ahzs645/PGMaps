@@ -19,6 +19,9 @@ const ACCESS_KINDS: RasterAccess['kind'][] = [
   'files',
   'none',
 ]
+/** A file this site serves itself. */
+const sitePath = (value: unknown) =>
+  typeof value === 'string' && /^\/data\/[\w./-]+$/.test(value) && !value.includes('..')
 const httpsUrl = (value: unknown) => typeof value === 'string' && /^https:\/\/\S+$/.test(value)
 
 /** A preset style resolved, or the style as given. */
@@ -48,7 +51,7 @@ export function parseRasterSource(raw: unknown): { source: RasterSource | null; 
   if (!access || !ACCESS_KINDS.includes(access.kind as RasterAccess['kind']))
     problems.push(`"access.kind" must be one of ${ACCESS_KINDS.join(', ')}.`)
   else {
-    if (access.kind === 'cog' && !httpsUrl(access.url))
+    if (access.kind === 'cog' && !httpsUrl(access.url) && !sitePath(access.url))
       problems.push('"access.url" must be an https link to a GeoTIFF.')
     if (access.kind === 'esri-tiled-image' && !httpsUrl(access.url))
       problems.push('"access.url" must be an https link to an ImageServer.')

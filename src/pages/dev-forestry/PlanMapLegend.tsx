@@ -1,3 +1,4 @@
+import { legendHeading } from '@/lib/legendHeading'
 import { legendOrder } from '@/lib/legendOrder'
 import { createContext, useContext } from 'react'
 import { cn } from '@/lib/utils'
@@ -157,12 +158,16 @@ export type PlanMapLegendProps = PlanLegendInput & {
 export function PlanMapLegend(props: PlanMapLegendProps) {
   const sections = planLegendSections(props)
   if (!sections.length) return null
+  const legend = legendHeading(
+    'Legend',
+    sections.map((section) => section.title),
+  )
   const toggles = props.onToggle ? { hidden: props.hidden ?? new Set<PlanLegendKey>(), onToggle: props.onToggle } : null
   const exposureShown = !toggles?.hidden.has('exposure')
   return (
     <LegendToggles.Provider value={toggles}>
       <MapLegendPanel
-        title="Legend"
+        title={legend.title}
         collapsible
         defaultCollapsed="mobile"
         collapsed={props.collapsed}
@@ -182,11 +187,16 @@ export function PlanMapLegend(props: PlanMapLegendProps) {
               <PhotoLegendSection
                 key={section.id}
                 shown={props.photo}
+                grouped={legend.grouped}
                 hidden={toggles?.hidden ?? new Set<PlanLegendKey>()}
                 onToggle={toggles?.onToggle}
               />
             ) : (
-              <MapLegendSection key={section.id} title={section.title} data-legend-section={section.id}>
+              <MapLegendSection
+                key={section.id}
+                title={legend.grouped ? section.title : undefined}
+                data-legend-section={section.id}
+              >
                 {legendOrder(section.rows, kindOf).map((row) => (
                   <Row key={row.id} row={row} />
                 ))}

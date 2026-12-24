@@ -1,3 +1,4 @@
+import { legendHeading } from '@/lib/legendHeading'
 import { coverageSwatches, networkLabels, networkLegend, rgbaCss } from './networkLegend'
 import { LegendSections } from '@/components/ui/legend-sections'
 import { carrierDiscoveryPath, carrierUnavailable, useCarrierInventory } from './useCarrierInventory'
@@ -971,6 +972,10 @@ export function NetworkCoverageSection() {
       }
     }),
   })
+  const legend = legendHeading(
+    key.title,
+    key.sections.map((section) => section.title),
+  )
   const sidebar = (
     <MapSidebarShell
       className={MAP_SIDEBAR_CLASS}
@@ -1537,7 +1542,7 @@ export function NetworkCoverageSection() {
           ))}
         {key.sections.length > 0 && (
           <MapLegendPanel
-            title={key.title}
+            title={legend.title}
             collapsible
             defaultCollapsed="mobile"
             onCollapsedChange={(collapsed) => {
@@ -1547,7 +1552,7 @@ export function NetworkCoverageSection() {
             width="md"
             contentClassName="space-y-2"
           >
-            <LegendSections sections={key.sections} />
+            <LegendSections sections={key.sections} grouped={legend.grouped} />
           </MapLegendPanel>
         )}
         {rasterView === 'grid' && <NetworkGridNavigation sourceLevel={sourceLevel} table={table.action} />}

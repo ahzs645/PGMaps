@@ -275,7 +275,7 @@ export default function CrimeDataSection() {
               <div className="space-y-2">
                 {/* Point legends */}
                 {legendItems.length > 0 && (
-                  <MapLegendSection title="Layers">
+                  <MapLegendSection>
                     {legendItems.map((item) => (
                       <LegendItem key={item.label} color={item.color} label={item.label} />
                     ))}

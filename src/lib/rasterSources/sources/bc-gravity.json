@@ -1,0 +1,28 @@
+{
+  "id": "bc-gravity",
+  "label": "Gravity (Bouguer)",
+  "theme": "geophysics",
+  "detail": "Gravity with the pull of the land above sea level taken out, in cells of about 2.4 km",
+  "page": "https://doi.org/10.5066/P970GDD5",
+  "credit": "Geophysics: USGS, Geological Survey of Canada",
+  "licence": "USGS data release, credit asked for",
+  "checked": "2026-12-24",
+  "access": {
+    "kind": "cog",
+    "url": "/data/geophysics/bc-gravity.tif"
+  },
+  "values": {
+    "unit": "mGal",
+    "type": "uint16",
+    "scale": 0.01,
+    "offset": -400,
+    "nodata": [0]
+  },
+  "style": {
+    "kind": "ramp",
+    "min": -200,
+    "max": 35,
+    "colors": ["#313695", "#ffffbf", "#a50026"]
+  },
+  "minZoom": 0
+}

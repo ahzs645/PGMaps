@@ -16,6 +16,7 @@ export type RasterTheme =
   | 'forest-age'
   | 'embedding'
   | 'terrain'
+  | 'geophysics'
   | 'other'
 
 export const RASTER_THEME_LABELS: Record<RasterTheme, string> = {
@@ -26,6 +27,7 @@ export const RASTER_THEME_LABELS: Record<RasterTheme, string> = {
   'forest-age': 'Forest age',
   embedding: 'Satellite embeddings',
   terrain: 'Terrain',
+  geophysics: 'Geophysics',
   other: 'Other data',
 }
 
@@ -37,7 +39,7 @@ export const RASTER_THEME_LABELS: Record<RasterTheme, string> = {
  * `files`: GeoTIFFs the person picks. `none`: listed, not readable here (`unavailable` says why).
  */
 export type RasterAccess =
-  | { kind: 'cog'; url: string }
+  | { kind: 'cog'; /** An https link, or a file of this site's own (`/data/…`). */ url: string }
   | {
       kind: 'cog-tiles'
       /** URL with `{NS}`, `{EW}`, `{lat}`, `{lon}` (`{lat:2}`, `{lon:3}` zero-padded) and `{year}`. */

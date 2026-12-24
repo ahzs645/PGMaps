@@ -12,8 +12,11 @@ export function LegendSections({
   active,
   toggle,
   swatch,
+  grouped = true,
 }: {
   sections: readonly LegendSection[]
+  /** False where the panel's title already names the only section (`legendHeading`). */
+  grouped?: boolean
   active?: (entry: LegendEntry) => boolean
   toggle?: (entry: LegendEntry) => void
   swatch?: (entry: LegendEntry) => ReactNode
@@ -21,7 +24,13 @@ export function LegendSections({
   return (
     <>
       {legendSections([], sections).map(({ title, columns, entries, order }, index) => (
-        <MapLegendSection key={index} role="group" aria-label={title} title={title} columns={columns}>
+        <MapLegendSection
+          key={index}
+          role="group"
+          aria-label={title || undefined}
+          title={grouped ? title : undefined}
+          columns={columns}
+        >
           {legendOrder(entries, kindOf, order).map((entry, row) => (
             <LegendItem
               key={row}

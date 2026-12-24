@@ -1421,17 +1421,29 @@ behaviour is summarised in [interface motion](interface-motion.md#mobile-sheet-s
   Keep a layer's colour ramp in one constant that both the layer and its
   legend read. Size the panel with its `width` prop (`sm`, `md`, `lg`, `fit`),
   not a `className` width, `100vw` or `md:` breakpoint: the widths follow the
-  map rather than the viewport, and a collapsed panel shrinks to its title. Don't
+  map rather than the viewport, and a collapsed panel shrinks to its title. `md`, the
+  default, is as wide as its content between 12 and 18 rem, on phones too. Don't
   fix a width on the content either (`md:w-56`); it overflows the panel's
-  padding. MapLibre's attribution keeps the bottom-right corner and the panel
-  sits on top of it (the map publishes the attribution's height as
-  `--map-bottom-right-controls-height`, the panel publishes its footprint as
-  `--map-legend-panel-visible-height`), so opening a legend moves nothing below
-  it; anything else in a bottom corner stacks above both. Zoom and compass stay
+  padding. The panel has the bottom-right corner, and MapLibre's attribution sits on
+  its row, to its left (`keepCreditsBesideLegend` in `map-credits-row.ts`, in every `Map` and
+  `SharedMap`). Where there is no room beside it (a wide legend open on a small phone, credits
+  opened there, a scale bar in the way) the panel sits on top of the attribution instead, so the
+  credits are never covered. Do not set a legend's `bottom` or `right` yourself: the map
+  publishes the attribution's height as `--map-bottom-right-controls-height` (0 while the
+  credits are on the row) and the panel its footprint as `--map-legend-panel-visible-height`,
+  and anything else in a bottom corner stacks above both. Zoom and compass stay
   top right on phones too, below the floating toolbar. The legend clears a
   mounted timeline by itself; `elevated` is deprecated and does nothing. Don't
   render a panel that only says its layers are off: drop it, unless its rows
   are the only way to turn those layers back on.
+- A legend's title and chevron mark keyboard focus with a soft tint (`src/index.css`), not the
+  browser's dark outline (the owner's choice, 24 December 2026). A click or tap marks nothing.
+- One title a legend: section headings tell groups apart, so a legend with a
+  single group has none ("Legend" over "Layers" is two titles for one list).
+  Where the groups depend on what is switched on, pass their names to
+  `legendHeading` (`@/lib/legendHeading`): it returns the panel's title, which is
+  the lone group's name where that says more than "layers", and whether to draw
+  the section headings.
 - Run `npm run e2e -- tests/e2e/map-legends.spec.ts` to check expanded legends
   at 320, 926 and 1280 px, plus a 240 px touch case for Sewage. Add the URL
   that exercises a new legend or layout to the test. It compares `scrollWidth`
@@ -1808,7 +1820,9 @@ uses the shared pieces in `src/components/raster-data/` over the source catalogu
 `src/lib/rasterSources/` ([Raster data sources](raster-sources.md)): `RasterSourcePicker` (sources by
 theme, years, the ones that cannot be read with why, **Add your own**), `RasterViewLayer` with
 `useRasterView` (read by view window, drawn at the window's corners), and `RasterSaveSection` (Save for
-GIS over the host's areas, the view or a drawn area). Never write a reader or a picker for one dataset:
+GIS over the host's areas, the view or a drawn area). A field of readings where the shape matters more
+than any class, such as magnetics, uses `useField`, `FieldLayer` and `FieldControls`
+([Geophysics rasters](geophysics-rasters.md)). Never write a reader or a picker for one dataset:
 add a source file, or an access kind to `read.ts` when a new kind of host needs one.
 
 ## Imagery by date

@@ -35,7 +35,11 @@ export interface MapKeyData {
   /** Only continuous measures use a blended ramp. Class breaks stay discrete. */
   scale?: {
     colors: readonly string[]
+    /** What the ramp shows, above it, where the legend holds something else as well. */
+    label?: string
     minLabel: string
+    /** The value of the middle colour, where it is not halfway between the ends. */
+    midLabel?: string
     maxLabel: string
     description: string
   }
@@ -47,6 +51,7 @@ export function MapKey({ legend, overlaySize }: { legend: MapKeyData; overlaySiz
   const singleScale = overlaySize && !items.length
   return (
     <>
+      {scale?.label && !singleScale && <p className="mb-1 text-xs font-medium">{scale.label}</p>}
       {scale && (
         <MapGradientLegendItem
           variant={singleScale ? 'overlay' : 'stacked'}
@@ -54,9 +59,10 @@ export function MapKey({ legend, overlaySize }: { legend: MapKeyData; overlaySiz
           colors={scale.colors}
           minLabel={scale.minLabel}
           maxLabel={scale.maxLabel}
+          ticks={scale.midLabel ? [scale.minLabel, scale.midLabel, scale.maxLabel] : undefined}
           role="img"
           aria-label={scale.description}
-          className={singleScale ? 'bg-background/95 text-foreground shadow-sm' : undefined}
+          className={singleScale ? 'bg-background/95 text-foreground shadow-sm' : scale.label ? 'mb-2' : undefined}
         />
       )}
       {!!items.length && (
@@ -80,14 +86,12 @@ export function MapPaneLegend({ legend }: { legend: MapKeyData }) {
   const [choice, setChoice] = useState<boolean>()
   const count = legend.items.length + Number(!!legend.scale)
   if (!count) return null
-  const inset = width >= 440 && height >= 338 && 'right-16'
   if (count === 1) {
     return (
       <MapLegendPanel
         width="fit"
         className={cn(
           'pointer-events-none shadow-sm',
-          inset,
           legend.scale && 'border-0 bg-transparent p-0 workspace-desktop:p-0',
         )}
       >
@@ -95,7 +99,8 @@ export function MapPaneLegend({ legend }: { legend: MapKeyData }) {
       </MapLegendPanel>
     )
   }
-  const small = width < 340 || height < 285
+  // A scale beside the items makes the panel taller, over a selection in the middle of the map.
+  const small = width < 340 || height < (legend.scale ? 345 : 285)
   const collapsed = choice ?? (small || legend.items.length > 8)
   return (
     <MapLegendPanel
@@ -120,8 +125,9 @@ export function MapPaneLegend({ legend }: { legend: MapKeyData }) {
       collapsed={collapsed}
       onCollapsedChange={setChoice}
       className={cn(
-        'max-h-[max(4rem,calc(100%_-_7rem))] shadow-sm',
-        inset,
+        // Taller, it would reach the zoom buttons above it.
+        height < 338 ? 'max-h-[max(4rem,calc(100%_-_7rem))]' : 'max-h-[calc(100%_-_10rem)]',
+        'shadow-sm',
         height < 200 &&
           !collapsed &&
           'max-h-[max(3.25rem,calc(100%_-_6rem))] px-1.5 py-1 workspace-desktop:px-1.5 workspace-desktop:py-1',

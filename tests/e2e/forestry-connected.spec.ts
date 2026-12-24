@@ -127,7 +127,7 @@ test('a road can wait for its block, and arrive with one', async ({ page }) => {
 test('a tool opened on its own offers the plan, and the law links open their section', async ({ page }) => {
   await importBlock(page)
   await page.goto('/dev/forestry/timber-volume')
-  await expect(page.getByRole('region', { name: 'Forestry plan' })).toContainText('Bench', { timeout: 45_000 })
+  await expect(page.getByRole('status', { name: 'Forestry plan' })).toContainText('Bench', { timeout: 45_000 })
   await button(page, 'Work on this block').click()
   await expect(button(page, 'Estimate volume')).toBeVisible({ timeout: 45_000 })
   await button(page, 'Back to plan').click()
