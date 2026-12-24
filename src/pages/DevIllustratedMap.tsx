@@ -49,7 +49,7 @@ import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
 import MapThemePanel from './dev-illustrated-map/MapThemePanel'
 import { draw, useDrawing, type DrawingJob, type DrawingState } from './dev-illustrated-map/useDrawing'
 import { DEFAULT_LIVE_DETAIL, type LiveDetail } from './dev-illustrated-map/liveDetail'
-import { LIVE_DENSITY_RANGE, STANDARD_DENSITY, type LiveDensityKind } from '@/lib/illustratedMap/liveDensity'
+import { LIVE_DENSITY_RANGE, DEFAULT_LIVE_DENSITY, type LiveDensityKind } from '@/lib/illustratedMap/liveDensity'
 import { toggleLegend } from '@/lib/illustratedMap/liveLegend'
 import { LIVE_ATLAS_SOURCES } from '@/lib/illustratedMap/liveAtlas'
 
@@ -941,7 +941,7 @@ export default function DevIllustratedMap() {
               type="button"
               size="xs"
               variant="outline"
-              onClick={() => setDetail((previous) => ({ ...previous, density: STANDARD_DENSITY }))}
+              onClick={() => setDetail((previous) => ({ ...previous, density: DEFAULT_LIVE_DENSITY }))}
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden />
               Reset densities

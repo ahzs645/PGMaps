@@ -8,6 +8,8 @@ import type { LiveAtlasFile } from './liveAtlas'
 export type LiveDensityKind = 'mountains' | 'trees' | 'rivers' | 'names'
 export type LiveDensity = Record<LiveDensityKind, number>
 export const STANDARD_DENSITY: LiveDensity = { mountains: 1, trees: 1, rivers: 1, names: 1 }
+/** What the map opens with: the few great mountains, so they do not crowd the drawing's own signs. */
+export const DEFAULT_LIVE_DENSITY: LiveDensity = { ...STANDARD_DENSITY, mountains: 0.25 }
 export const LIVE_DENSITY_RANGE = { min: 0.25, max: 2, step: 0.25 } as const
 
 /** The rules the atlas was made by (`build-live-atlas.py`): `PEAK_SPACING`, `PEAK_LEVELS`, `LONE_PEAK_LEVEL`. */

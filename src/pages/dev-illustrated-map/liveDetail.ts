@@ -1,4 +1,4 @@
-import { STANDARD_DENSITY, type LiveDensity } from '@/lib/illustratedMap/liveDensity'
+import { DEFAULT_LIVE_DENSITY, type LiveDensity } from '@/lib/illustratedMap/liveDensity'
 
 /** What the live map adds to the drawing's layers as it zooms, each on unless switched off. */
 export interface LiveDetail {
@@ -27,5 +27,5 @@ export const DEFAULT_LIVE_DETAIL: LiveDetail = {
   connections: true,
   coast: true,
   names: true,
-  density: STANDARD_DENSITY,
+  density: DEFAULT_LIVE_DENSITY,
 }

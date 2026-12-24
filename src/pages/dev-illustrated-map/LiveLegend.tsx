@@ -201,7 +201,7 @@ export default function LiveLegend({
             Whole map
           </Button>
         </div>
-        <MapLegendSection title="Show or hide" role="group" aria-label="Show or hide">
+        <MapLegendSection role="group" aria-label="Show or hide">
           {rows.map(([id, text, swatch]) => (
             <LegendItem
               key={id}
@@ -213,12 +213,11 @@ export default function LiveLegend({
             />
           ))}
         </MapLegendSection>
-        <MapLegendSection
-          title="Find on the map"
-          value={label(landmarks.find(({ id }) => id === named)?.label ?? '')}
-          role="group"
-          aria-label="Find on the map"
-        >
+        <MapLegendSection role="group" aria-label="Find on the map">
+          {/* The name's own line, always there at one height: made room for as it came, it moved the legend. */}
+          <div className="h-5 truncate text-center leading-5" aria-hidden data-testid="live-legend-name">
+            {label(landmarks.find(({ id }) => id === named)?.label ?? '')}
+          </div>
           <div className="grid grid-cols-6 gap-0.5" onPointerLeave={() => setNamed(found)}>
             {landmarks.map((landmark) => {
               const [x, y, w, h] = landmark.sign.box
