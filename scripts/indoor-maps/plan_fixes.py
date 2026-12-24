@@ -6,6 +6,10 @@ floor and looking at what stayed empty between the walls:
 - `wall`: a wall that is missing, stops short of the one it meets, or is drawn as two thin faces
   with a gap between them. This includes the narrow gaps between a room and its window wall.
 - `floor`: a doorway between two rooms with nothing drawn in it.
+  `tint` gives it another colour than a walkway, for a room nobody walks through.
+- `door`: a doorway that has no mark. `rings` is the strip between its jambs.
+- `face`: the upright side under a floor or wall that lies above the next one, drawn along the line in
+  `rings`. Without it the map showed through between the two levels.
 - `rail`: a guard rail that stopped at a column which `wall_posts.py` no longer draws.
 - `gone`: a wall the plan doesn't have, most often one drawn across a doorway. `tint` is the colour of
   the room on both sides, if it is one room; otherwise the floor is drawn there.
@@ -26,6 +30,7 @@ FIXES = HERE / 'plan-fixes.json'
 THRESHOLD = 27  # just above the white slab, level with the walkways round it
 BAR, POST = 0x305465, 0x517485
 SPACING = 250
+JAMB = 0x84abcb  # the side of a passage's door mark, as in `door_display.py`
 GLASS = 0x83b9eb  # as between the mullions of the Building 10 bridge (`facade_details.py`)
 
 
@@ -128,7 +133,12 @@ def draw(level, patch, hidden, faces):
         if fix['kind'] == 'rail':
             rail(patch, fix['rings'][0], low)
         elif fix['kind'] == 'floor':
-            patch.cap(shape(fix), low + THRESHOLD, wp.WALK)
+            patch.cap(shape(fix), low + THRESHOLD, fix.get('tint', wp.WALK))
+        elif fix['kind'] == 'door':
+            patch.cap(shape(fix), high, wp.SILL)
+            patch.side(shape(fix).boundary, low, high, JAMB)
+        elif fix['kind'] == 'face':
+            patch.side(sh.LineString(np.reshape(fix['rings'][0], (-1, 2))), low, high, fix.get('tint', wp.SIDE))
         else:
             if high not in standing:
                 standing[high] = wp.Sheet(wp.sealed(wp.plan(top[top[:, 0, 1] == high])))

@@ -736,6 +736,10 @@ Export the labels to `src/pages/dev-indoor-maps/wall-labels.json` and run the
 script. It names any label that matches no shape. The pier at the foot of the
 Agora steps is labelled this way, because its two walls do not line up.
 
+The visitor draws each layer of a wall and each piece of a stair tread as a box of its own. The
+sides of those boxes stood inside the wall and showed as dotted lines along its top. `buried_faces.py`
+takes them away as the last step, on every floor. Tops and outer sides stay as drawn.
+
 An outer wall ends the room behind it. Where the visitor fills that wall with
 the room's colour, or lets the room stand up to 60 mm outside it, the script
 draws the wall over it. The space a column leaves outside a corner of the
@@ -749,7 +753,9 @@ columns, for tests and review.
 
 `exterior-walls.json` names the exterior's triangles by position. Run the
 script again whenever `campus-exterior.bin` changes. `campusGround.test.ts`
-fails when the two do not match.
+fails when the two do not match. The file also starts the frames of 11 outside
+doors 10 mm above Floor 1. They started at 1 mm, under the height where the map
+cuts the exterior, and left a dotted line on Floor 1.
 
 #### Rooms the drawing leaves as floor
 
@@ -771,8 +777,12 @@ applies it (`plan_fixes.py`):
 - `wall` adds a wall that was missing, stopped short of the next one, or was
   two thin faces with a gap between them.
 - `floor` fills a doorway that had nothing drawn in it, or a stair landing, vestibule or alcove that
-  the visitor left white. The last 19 entries are those: each lies open to the hall in the campus
-  floor plan. White boxes with a cross in that drawing are shafts and stay white.
+  the visitor left white. Each lies open to the hall in the campus floor plan. White boxes with a
+  cross in that drawing are shafts and stay white. `tint` gives the floor another colour, for a room
+  nobody walks through.
+- `door` marks a doorway that has no mark, in the same blue as the others.
+- `face` draws the upright side under a floor or wall that lies above the next one. Building 08 is
+  1 m above the hall of 07, and the map showed white between the two.
 - `rail` carries a guard rail past a column the map no longer draws.
 - `gone` takes away a wall the drawing doesn't have, most often one drawn
   across a doorway. It closes the ends that are left and draws the floor, or
@@ -780,6 +790,10 @@ applies it (`plan_fixes.py`):
 - `screen` draws a glazed screen, pane by pane and post by post, where the map had a solid wall or a
   guard rail. The one round the top of stair 06-309 is in the drawing and in photographs. The door
   beside it, the door of 06-308 and the fire doors by 06-302 were already on the map.
+
+The closed room between the landing of stair 08-S101 and Building 09, by its outside door, had no
+floor on the map. It is now a plain grey room without a number, and no directions lead into it. Its
+floor is drawn level with the hall of 07. That height is assumed: check it on site.
 
 The map cuts every building at the campus height of the floor on show. Building 06's Floor 3 is
 1.7 m higher, so its outside walls stopped short of its floor. `split_level.py` draws the walls and

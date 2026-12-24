@@ -9,7 +9,8 @@ A post is a compact stretch thicker than the walls that meet it. `wall-labels.js
 rule for a shape: keep it, remove it, fill it, or run the wall through it. On Floor 1 the patch
 also holds room 07-239 under the outdoor stairs (`round_room.py`). Rooms that the visitor numbers
 but leaves as bare floor are filled here too (`open_rooms.py`), and what the campus floor plan has
-and the visitor leaves out is drawn (`plan_fixes.py`). Run without the model: python3 scripts/indoor-maps/wall_posts.py
+and the visitor leaves out is drawn (`plan_fixes.py`). Last, sides that stand buried inside a wall or
+a tread go (`buried_faces.py`). Run without the model: python3 scripts/indoor-maps/wall_posts.py
 """
 import argparse
 from collections import Counter
@@ -31,6 +32,7 @@ SHELL = 'exterior-walls.json'
 LABELS = PAGE / 'wall-labels.json'
 SHAPES = 'wall-posts.json'
 WALL_BANDS = (0x758c9c, 0x7895a5, 0x8a9da9, 0x96abb4)  # the exterior's own wall colours
+FRAME_FOOT = 10  # the map cuts the exterior 5 mm above Floor 1, and a frame that starts lower left a dotted line
 ACTIONS = ('keep', 'wall', 'remove', 'solid', 'gap')
 CUT = 610  # wall tops above their slab
 # Half the thickness searched for, thickest first: a pier in a 350 mm wall, then a 380 mm column
@@ -757,6 +759,12 @@ def read(level, tile, folder=PAGE):
     return raw[:split], meta, faces, origin, panels, twins
 
 
+def one_theatre(tile, origin, twins):
+    """The triangles that Floors 1 and 2 show with one drawing of their theatres only, flat or stepped."""
+    shared = HEADER.unpack_from(gzip.decompress(tile))[3] // 3
+    return np.array([o // 3 >= shared and o // 3 not in twins for o in origin.tolist()], dtype=bool)
+
+
 def beside(area, reach, walls):
     """The area and what lies within reach of it, on its own side of the walls."""
     return union([p for p in parts(less(area.buffer(reach), walls)) if p.intersects(area)])
@@ -930,6 +938,8 @@ def simplify(level, tile, labels, folder=PAGE):
     split_level.draw(level, patch, faces, folder)
     import open_rooms
     added = open_rooms.draw(level, patch, hidden, faces)
+    import buried_faces
+    buried_faces.drop(patch, hidden, faces, one_theatre(tile, origin, twins))
     meta['posts'] = dict(
         omit=steps(sorted({t for i in hidden if origin[i] >= 0
                            for t in (int(origin[i]) // 3, *twins.get(int(origin[i]) // 3, ()))})),
@@ -1089,7 +1099,21 @@ def shell_walls(shell, shapes):
                 if piece.length > 1:
                     (a, b) = piece.coords
                     walls.append([*map(round, (*a, *b)), low, high, int(faces[quads[q][0], 0, 3])])
+    frames = door_frames(faces)
+    omit.update(i for members in frames.values() for i in members)
+    walls += [[*ends, FRAME_FOOT, top, RAIL] for *ends, top in frames]
     return dict(shell=digest(shell), omit=steps(sorted(omit)), walls=walls)
+
+
+def door_frames(faces):
+    """The outside doors on Floor 1 whose frame starts under the cut, as {(x, z, x, z, top): triangles}."""
+    foot, top = faces[:, :, 1].min(axis=1), faces[:, :, 1].max(axis=1)
+    quads = {}
+    for i in np.flatnonzero((foot > 0) & (foot < FRAME_FOOT) & (top > foot) & (faces[:, 0, 3] == RAIL)):
+        ends = np.unique(faces[i][:, [0, 2]], axis=0)
+        if len(ends) == 2:
+            quads.setdefault((*map(int, ends.ravel()), int(top[i])), []).append(int(i))
+    return {k: found for k, found in quads.items() if len(found) == 2}
 
 
 def build(folder=PAGE, write=True):
