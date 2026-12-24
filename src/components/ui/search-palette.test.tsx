@@ -135,4 +135,20 @@ describe('SearchPalette', () => {
     expect(close.preventDefault).toHaveBeenCalled()
     expect(target.current.focus).toHaveBeenCalled()
   })
+
+  it('shows a pane about the highlighted option, and its toolbar over the list', () => {
+    const tree = mount({
+      toolbar: <nav data-toolbar="" />,
+      aside: (tool) => <aside data-about="">{tool ? tool.name : 'Nothing'}</aside>,
+    })
+    const about = () => tree.root.findByProps({ 'data-about': '' }).children.join('')
+    expect(tree.root.findAllByProps({ 'data-toolbar': '' })).toHaveLength(1)
+    expect(about()).toBe('Fit road')
+    act(() =>
+      view?.update(
+        <Palette items={[]} aside={(tool) => <aside data-about="">{tool ? tool.name : 'Nothing'}</aside>} />,
+      ),
+    )
+    expect(about()).toBe('Nothing')
+  })
 })

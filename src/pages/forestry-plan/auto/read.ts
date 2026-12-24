@@ -10,7 +10,7 @@
  *
  * DOM- and network-free: `fetch`, the basin history and the terrain are passed in.
  */
-import { area, groundOverlay, SQ_M_PER_HA, toAlbers, type Shape } from '@/lib/geo/albersOverlay'
+import { area, groundOverlay, intersection, SQ_M_PER_HA, toAlbers, toLngLat, type Shape } from '@/lib/geo/albersOverlay'
 import { FUEL_TYPING_VRI_FIELDS } from '@/lib/forestry/fuelTyping/vri'
 import { fuelTypeText, summarizeFuelTypes, typeStands } from '@/lib/forestry/fuelTyping/summary'
 import { bestAvailable } from '@/lib/forestry/timberVolume/methods'
@@ -33,7 +33,10 @@ import { footprint, type Basin } from '../../eca/model'
 import { basinsToMeasure, findWatersheds } from '../../eca/nearby'
 import type { AccessFacts } from './access'
 import { readDeferrals } from './deferrals'
+import { measureRelief, type Heights } from './relief'
+import { STAND_FIELDS, standsOf } from './stands'
 import { gapMetres } from './gaps'
+import { LEAST_OVERLAP_HA } from './published'
 import { readPublished, readTreated, readTrees } from './readBeside'
 import { readHazard } from './readHazard'
 import { readWater } from './readWater'
@@ -41,11 +44,11 @@ import {
   FACTS_VERSION,
   MAX_VIEWPOINTS,
   NEIGHBOUR_METRES,
-  PARTS,
   VIEW_METRES,
   type BasinFacts,
   neverRead,
   type BlockFacts,
+  type Neighbour,
   type Part,
   type Place,
   type Viewpoint,
@@ -68,10 +71,16 @@ export interface Readers {
   access: (block: Shape, signal?: AbortSignal) => Promise<AccessFacts>
   /** Bare ground covering every point given. */
   terrain: (points: { lng: number; lat: number }[], signal?: AbortSignal) => Promise<ElevationSource>
+  /** Ground heights over the block and just past it. */
+  heights: (block: Shape, signal?: AbortSignal) => Promise<Heights>
   readOn: string
   signal?: AbortSignal
   onStep?: (part: Part) => void
 }
+
+/** Said instead of an answer when most of a block's reads got no reply at all. Nothing is kept. */
+export const NO_CONNECTION =
+  'The map services could not be reached, so nothing was kept. It is read again once you are online.'
 
 const words = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
 const plain = (value: unknown) => words(value)?.replace(/ Natural Resource (?:Region|District)$/, '')
@@ -136,11 +145,24 @@ async function readNeighbours(geometry: Shape, { fetch, signal, readOn }: Reader
     signal?.throwIfAborted()
     return undefined
   })
-  return near.map(({ geometry: _, ...n }, i) => ({ ...n, ...(trees?.[i] ? { trees: trees[i] } : {}) }))
+  const own = toAlbers(geometry)
+  return near.map(({ geometry: opening, ...n }, i): Neighbour => {
+    const shared = n.metres === 0 ? intersection(own, toAlbers(opening)) : null
+    const insideHa = area(shared) / SQ_M_PER_HA
+    const inside = insideHa >= LEAST_OVERLAP_HA && shared ? toLngLat(shared) : undefined
+    return {
+      ...n,
+      ...(n.metres === 0 ? { insideHa: inside ? insideHa : 0 } : {}),
+      ...(inside ? { inside } : {}),
+      ...(trees?.[i] ? { trees: trees[i] } : {}),
+    }
+  })
 }
 
 async function readInventory(geometry: Shape, { fetch, signal, readOn }: Readers) {
-  const fields = [...new Set<string>([...VRI_AREA_FIELDS, ...FUEL_TYPING_VRI_FIELDS, 'FOR_MGMT_LAND_BASE_IND'])]
+  const fields = [
+    ...new Set<string>([...VRI_AREA_FIELDS, ...FUEL_TYPING_VRI_FIELDS, 'FOR_MGMT_LAND_BASE_IND', ...STAND_FIELDS]),
+  ]
   const { features, truncated } = await readVriForArea(geometry, fetch, { signal, fields })
   const { pieces, areaHa } = clipVriToArea(geometry, features)
   const inForest = new Set(
@@ -150,6 +172,7 @@ async function readInventory(geometry: Shape, { fetch, signal, readOn }: Readers
   const asOfYear = Number(readOn.slice(0, 4))
   const options = { season: 'growing' as const, asOfYear }
   return {
+    stands: standsOf(pieces, features),
     land: {
       forestHa: pieces.reduce((sum, p) => sum + (inForest.has(p.featureId) ? p.areaHa : 0), 0),
       mappedHa: pieces.reduce((sum, p) => sum + p.areaHa, 0),
@@ -247,7 +270,35 @@ async function readViewpoints(geometry: Shape, { fetch, signal, terrain }: Reade
   }
 }
 
-export async function readBlockFacts(block: BlockToRead, readers: Readers): Promise<BlockFacts> {
+/** This many requests in a row with no reply is a lost connection, not one service that is down. */
+const LOST_IN_A_ROW = 4
+
+/**
+ * One block's records. Throws `NO_CONNECTION` when the connection was not there or was lost on the way:
+ * a record full of holes would pass for a block that was read, and would not be asked for again.
+ */
+export async function readBlockFacts(block: BlockToRead, given: Readers): Promise<BlockFacts> {
+  let [answered, lost, inARow, longest] = [0, 0, 0, 0]
+  const facts = await readParts(block, {
+    ...given,
+    fetch: async (...ask) => {
+      try {
+        const reply = await given.fetch(...ask)
+        answered++
+        inARow = 0
+        return reply
+      } catch (e) {
+        lost++
+        longest = Math.max(longest, ++inARow)
+        throw e
+      }
+    },
+  })
+  if (lost > answered || longest >= LOST_IN_A_ROW) throw Error(NO_CONNECTION)
+  return facts
+}
+
+async function readParts(block: BlockToRead, readers: Readers): Promise<BlockFacts> {
   const { geometry } = block
   const { signal, readOn, onStep, fetch } = readers
   const facts: BlockFacts = {
@@ -266,7 +317,8 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
       keep(await read())
     } catch (e) {
       signal?.throwIfAborted()
-      fail(name)(e instanceof Error ? e.message : PARTS[name] + ' could not be read.')
+      // A browser words an unanswered request its own way, and always as a TypeError.
+      fail(name)(e instanceof Error && !(e instanceof TypeError) ? e.message : 'It could not be reached.')
     }
   }
   const { held } = block
@@ -295,6 +347,12 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
         (v) => (facts.treated = v),
       ),
     ])
+  const readStands = () =>
+    part(
+      'inventory',
+      () => readInventory(geometry, readers),
+      (v) => Object.assign(facts, v),
+    )
   const readOnIt = async (wanted: (part: Part) => boolean) => {
     if (wanted('water'))
       await part(
@@ -314,11 +372,22 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
         () => readHazard(geometry, readers, fail('hazard')),
         (v) => (facts.hazard = v),
       )
+    if (wanted('relief'))
+      await part(
+        'relief',
+        async () => measureRelief(geometry, facts.water?.lines ?? [], await readers.heights(geometry, signal)),
+        (v) => (facts.relief = v),
+      )
   }
   if (held && older.length) {
     const wanted = (name: Part) => older.includes(name)
     Object.assign(facts, held, { missing: held.missing.filter((m) => !wanted(m.part)) })
-    await Promise.all([wanted('access') && readAccess(), wanted('neighbours') && readBeside(), readOnIt(wanted)])
+    await Promise.all([
+      wanted('access') && readAccess(),
+      wanted('neighbours') && readBeside(),
+      wanted('inventory') && readStands(),
+      readOnIt(wanted),
+    ])
     return facts
   }
   // Two lanes: each part makes its own few requests, and a browser allows six to one host.
@@ -358,11 +427,7 @@ export async function readBlockFacts(block: BlockToRead, readers: Readers): Prom
         )
     })(),
     (async () => {
-      await part(
-        'inventory',
-        () => readInventory(geometry, readers),
-        (v) => Object.assign(facts, v),
-      )
+      await readStands()
       await readOnIt(() => true)
       await readBeside()
       await part(

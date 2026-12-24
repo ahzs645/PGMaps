@@ -288,6 +288,9 @@ export function campusStats(data: StatsPacket): CampusStats & { findFurthest(): 
     links[next[to[e]]++] = e
   }
 
+  // The packet names a lift so while its landing is in doubt. One checked since keeps its place in the search,
+  // which is the directions' own, and needs no warning.
+  const doubtful = data.targets.lift.some(([, , name]) => name.endsWith('not confirmed'))
   const open = (kind: number, profile: StatProfile, unconfirmed: boolean) => {
     if (kind === LEVEL || kind === LIFT) return true
     if (kind === UNCONFIRMED) return unconfirmed
@@ -757,7 +760,7 @@ export function campusStats(data: StatsPacket): CampusStats & { findFurthest(): 
         floors,
         lifts,
         nearest: found.target.place,
-        ...(found.unconfirmed && { unconfirmedLift: true }),
+        ...(found.unconfirmed && doubtful && { unconfirmedLift: true }),
         ...(kind === 'exit' && {
           needsLift: needsLift([...leave(room), ...climb(leave(room), profile)], found.target, profile),
         }),
@@ -813,10 +816,20 @@ export function campusStats(data: StatsPacket): CampusStats & { findFurthest(): 
           ({ target, arrival }): Nearest => ({
             ...walked(reached, arrival),
             place: target.place,
-            ...(!sure.length && { unconfirmedLift: true }),
+            ...(!sure.length && doubtful && { unconfirmedLift: true }),
             ...(kind === 'exit' && { needsLift: needsLift(reached.starts, target, profile) }),
           }),
         )
+    },
+    closest(point, profile) {
+      const reached = originOf(point, profile)
+      let best: { target: Place; arrival: Arrival } | undefined
+      for (const target of reached ? [...roomList, ...targetLists.washroom] : []) {
+        if (storeys[target.row[4]] !== point.storey) continue
+        const arrival = arrive(reached!.sure, target, profile)
+        if (arrival && arrival.length < (best?.arrival.length ?? Infinity)) best = { target, arrival }
+      }
+      return best && { ...walked(reached!, best.arrival), place: best.target.place }
     },
     field,
     group(kind, profile, by) {
@@ -894,9 +907,11 @@ export function campusStats(data: StatsPacket): CampusStats & { findFurthest(): 
 }
 
 /** A packet made for another drawing or graph is refused. */
-export function readCampusStats(bytes: Uint8Array, manifest: { revision: string; outline: string }): CampusStats {
+export function readStatsPacket(bytes: Uint8Array, manifest: { revision: string; outline: string }): StatsPacket {
   const data: StatsPacket = JSON.parse(strFromU8(gunzipSync(bytes)))
   if (data.graph !== manifest.revision || data.outline !== manifest.outline)
     throw Error('The walking statistics do not match this campus drawing.')
-  return campusStats(data)
+  return data
 }
+export const readCampusStats = (...packet: Parameters<typeof readStatsPacket>) =>
+  campusStats(readStatsPacket(...packet))

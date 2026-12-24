@@ -81,7 +81,7 @@ export function basinCuts(
 }
 
 /** Ground set aside from harvest by a mapped order. Uncoded and conditional orders are not counted. */
-const CLOSED = {
+export const CLOSED = {
   ogma: 'old growth area',
   'uwr-no-harvest': 'no-harvest winter range',
   'wha-no-harvest': 'no-harvest wildlife habitat',

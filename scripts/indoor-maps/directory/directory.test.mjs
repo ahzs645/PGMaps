@@ -277,6 +277,36 @@ test('gives the order of the groups in a shared room, and says nothing when ther
   assert.ok(!('order' in packet))
 })
 
+test('keeps which rooms are entered through another', () => {
+  const entrances = { '07-204': ['07-205'] }
+  assert.deepEqual(edited((r) => (r.entrances = entrances)).packet.entrances, entrances)
+  assert.ok(!('entrances' in packet))
+})
+
+test('carries links, hours, an icon and a marker to the published file, and leaves the rest as it was', () => {
+  const reviewed = structuredClone(base)
+  const extra = {
+    links: [{ title: 'Menu', url: 'https://x.ca/menu' }],
+    hours: { ...hours, dates: [{ from: '2026-12-24', to: '2027-01-03', spans: [], note: 'Winter closure' }] },
+    icon: 'coffee',
+    show: 'icon',
+  }
+  Object.assign(reviewed.groups[0], extra)
+  assert.deepEqual(problems(reviewed, { packet }), [])
+  const built = rebuildDirectory({ packet, base, reviewed })
+  const { id } = reviewed.groups[0]
+  const was = packet.groups.find((g) => g.id === id)
+  assert.deepEqual(
+    built.groups.find((g) => g.id === id),
+    { ...was, ...extra },
+  )
+  assert.deepEqual(
+    built.groups.filter((g) => g.id !== id),
+    packet.groups.filter((g) => g.id !== id),
+  )
+})
+
+const hours = { week: { mon: [['08:30', '16:30']] }, source: 'Posted on the door', checked: '2026-12-01' }
 test('says what is wrong with an edit', () => {
   const first = (change) => (r) => Object.assign(r.groups[0], change)
   const room = (change) => (r) => Object.assign(r.groups[0].rooms[0], change)
@@ -291,6 +321,20 @@ test('says what is wrong with an edit', () => {
     [first({ url: 'http://x.ca/' }), 'url', /https/],
     [first({ url: 'javascript:alert(1)' }), 'url', /https/],
     [first({ aka: 'till' }), 'aka', /list/],
+    [first({ icon: 'spoon' }), 'icon', /no icon called spoon/],
+    [first({ show: 'photo' }), 'show', /logo, icon or name/],
+    [first({ show: 'icon' }), 'show', /Choose an icon/],
+    [first({ show: 'logo' }), 'show', /Choose a logo/],
+    [first({ links: 'https://x.ca/' }), 'links', /list/],
+    [first({ links: [{ title: '', url: 'https://x.ca/' }] }), 'links', /Link 1 needs a title/],
+    [first({ links: [{ title: 'Menu', url: 'http://x.ca/' }] }), 'links', /“Menu” has to start with https/],
+    [first({ links: [{ title: 'Menu', url: 'javascript:alert(1)' }] }), 'links', /https/],
+    [first({ links: ['Menu', 'Food'].map((title) => ({ title, url: 'https://x.ca/' })) }), 'links', /listed twice/],
+    [first({ hours: { ...hours, week: {} } }), 'hours', /one day or more/],
+    [first({ hours: { ...hours, week: { mon: [['08:30', '25:00']] } } }), 'hours', /Monday has a time/],
+    [first({ hours: { ...hours, source: undefined } }), 'hours', /where the hours come from/],
+    [first({ hours: { ...hours, source: 'http://x.ca/' } }), 'hours', /https/],
+    [first({ hours: { ...hours, checked: undefined } }), 'hours', /day the hours were checked/],
     [first({ parent: 'nobody' }), 'parent', /no group nobody/],
     [first({ parent: 'cashier' }), 'parent', /part of itself/],
     [first({ logo: 'nobody' }), 'logo', /no logo called nobody/],
@@ -303,6 +347,15 @@ test('says what is wrong with an edit', () => {
     [(r) => r.groups[0].rooms.push(r.groups[0].rooms[0]), 'rooms', /07-204 is listed twice/],
     [first({ rooms: '07-204' }), 'rooms', /list/],
     [first({ together: true }), 'together', /two rooms/],
+    [first({ front: '07-204' }), 'front', /one place/],
+    [
+      (r) => {
+        r.groups[0].rooms.push({ room: '07-205', source: 'reported' })
+        Object.assign(r.groups[0], { together: true, front: '07-206' })
+      },
+      'front',
+      /one of its rooms/,
+    ],
     [(r) => (r.sections.physics = 'shop'), 'sections', /physics/, 'physics'],
     [(r) => (r.names.physics = ''), 'names', /physics/, 'physics'],
     [(r) => (r.order = { '06-254': ['cashier'] }), 'order', /Cashier is not at 06-254/, undefined],
@@ -310,11 +363,15 @@ test('says what is wrong with an edit', () => {
     [(r) => (r.order = { '06-254': ['pub', 'pub'] }), 'order', /twice/, undefined],
     [(r) => (r.order = { '06-254': 'pub' }), 'order', /list/, undefined],
     [(r) => (r.order = { pub: ['pub'] }), 'order', /not a room number/, undefined],
+    [(r) => (r.entrances = { '07-204': '07-205' }), 'entrances', /list/, undefined],
+    [(r) => (r.entrances = { '07-204': ['09-999'] }), 'entrances', /09-999 is not on the map/, undefined],
+    [(r) => (r.entrances = { '07-204': ['07-206'], '07-205': ['07-206'] }), 'entrances', /two rooms/, undefined],
+    [(r) => (r.entrances = { '07-204': ['07-205'], '07-205': ['07-206'] }), 'entrances', /nothing can be/, undefined],
   ]) {
     const reviewed = structuredClone(base)
     edit(reviewed)
     const found = problems(reviewed, { packet, rooms: (number) => number !== '09-999', logos: ['nugss'] })
-    const at = field === 'order' ? undefined : id
+    const at = ['order', 'entrances'].includes(field) ? undefined : id
     assert.deepEqual(
       found.map((p) => [p.id, p.field]),
       [[at, field]],

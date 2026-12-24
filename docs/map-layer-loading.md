@@ -1247,6 +1247,26 @@ zero final empty share. Mid-drag and settled captures showed continuous imagery.
 The second run used two extra zoom-in requests and filled 15 ms later on zoom-out.
 These are single browser runs. The simulator checks cover interaction and appearance.
 
+### Trip planner (`/dev/trip-planner`), 23 December 2026
+
+A new page, so there is no before. Chromium with software rendering (`--executable`: presence and
+requests only, no frame timings) in a cloud container, over the finished trip at zoom 5.8, with
+`scripts/map-loading/setups/trip-planner.mjs`. Burn scars are DataBC's WMS drawn in the page's own
+style (`SLD_BODY`), where most of the view has no fire and is rightly empty; temperature is a MSC
+GeoMet forecast. Both are `useMapLayerHandoff` with `MapRasterHandoff`, and the last row of each
+changes the tile URL. No sampled frame lost the layer or went fully empty.
+
+| Layer | Interaction | Frames | Requests (during) | Peak extra empty share | Filled after gesture, ms |
+| --- | --- | --- | --- | --- | --- |
+| Burn scars | Drag | 220 | 6 (6) | 0.7% | 0 |
+| | Zoom in | 98 | 23 (19) | 3% | 0 |
+| | Zoom out | 102 | 7 (7) | 4% | 0 |
+| | Other years | 11 | 9 (9) | 3.1% | 409 |
+| Temperature | Drag | 189 | 6 (6) | 4.5% | 0 |
+| | Zoom in | 44 | 10 (10) | 0% | 0 |
+| | Zoom out | 58 | 16 (16) | 29.3% | 836 |
+| | Next hours | 20 | 27 (27) | 0% | 0 |
+
 ### Weather radar (`/dev/weather`), 14 December 2026
 
 A new page, so there is no before. Chromium with software rendering (`--executable`: presence
@@ -1301,6 +1321,57 @@ same two setups). No frame was without the radar or the NEXRAD scan, and no gest
 empty. The map was idle 13–17 ms after each previous-frame step, so `tileBbox3857` still writes the
 URL MapLibre 6 asks for. One long frame (172 ms) came with the first wxtools palette. CC's 5.3% of
 newly empty view lasted 71 ms.
+
+### Brazil's transmission lines (`/dev/brazil-infrastructure`), 23 December 2026
+
+A new layer, so there is no before. Playwright's Chromium with software rendering, São Paulo at zoom 7, with
+`scripts/map-loading/setups/brazil-infrastructure.mjs` and `--host /data/brazil-infrastructure/`: presence and
+requests count, frame timings do not. The lines are one GeoJSON source of 2,370 lines. A half-hour changes only the
+feature state of the lines whose flow changed, and flow or voltage only the paint. The dashes that travel along the
+lines never let the map go idle, which the script waits for, so it was measured with reduced motion.
+
+| Interaction | Frames | Frames without the lines | Requests | Peak extra empty share |
+| --- | --- | --- | --- | --- |
+| Drag | 169 | 0 | 0 | 0.2% |
+| Zoom in | 31 | 0 | 0 | 0% |
+| Zoom out | 47 | 0 | 0 | 2.4% |
+| Next half-hour | 2 | 0 | 0 | 0% |
+| Play (4 s) | 11 | 0 | 0 | 0% |
+| Flow → voltage | 7 | 0 | 0 | 0% |
+
+With the dashes running, a five-second move out from zoom 7 to 6 drew the lines at each of the 3 frames checked (13
+drawn in software). Frame times on a real GPU are still to be measured.
+
+### Brazil's day and night (`/dev/brazil-infrastructure?view=story`), 23 December 2026
+
+A new layer, so there is no before. Software rendering again, with `scripts/map-loading/setups/brazil-story.mjs`:
+presence and requests count, frame timings do not. The layer is one 70 × 70 canvas worked out in the browser and
+repainted in place when the clock moves, so it asks for nothing. It covers South America and not the whole world, so
+moving out shows its edge.
+
+| Interaction | Frames | Frames without the layer | Requests |
+| --- | --- | --- | --- |
+| Drag | 184 | 0 | 0 |
+| Zoom in | 31 | 0 | 0 |
+| Zoom out | 44 | 0 | 0 |
+| Next scene (camera and clock) | 12 | 0 | 0 |
+| Last half-hour | 3 | 0 | 0 |
+
+### Brazil's fires (`/dev/brazil-infrastructure`), 24 December 2026
+
+A new layer, so there is no before. Software rendering, Maranhão at zoom 8.5, with
+`scripts/map-loading/setups/brazil-fires.mjs`, `--host /data/brazil-infrastructure/` and reduced motion: presence and
+requests count, frame timings do not. The fires are one file of 3,700 points, fetched once the map nears zoom 5; a
+filter on zoom brings more of them on, so moving asks for nothing. The glow along the lines is worked out in the browser
+from the lines already loaded. The setup folds the legend, which the drag would otherwise start on. The one request below is the distributors' circuits,
+which load as the map nears zoom 10.
+
+| Interaction | Frames | Frames without the fires | Requests | Peak extra empty share |
+| --- | --- | --- | --- | --- |
+| Drag | 225 | 0 | 0 | 0.4% |
+| Zoom in | 36 | 0 | 1 | 0% |
+| Zoom out | 57 | 0 | 0 | 0.1% |
+| Previous half-hour | 2 | 0 | 0 | 0% |
 
 ### Weather forecast rasters (`/dev/weather`), 19 December 2026
 

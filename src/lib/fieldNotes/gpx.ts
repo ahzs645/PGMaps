@@ -24,7 +24,13 @@ function sample(e: Element) {
   return { ...(t ? { time: new Date(t).toISOString() } : {}), ...(z ? { elevationM: decimal(z) } : {}) }
 }
 /** Keep segment boundaries. A receiver outage must not become a straight line in the log. */
-export function readGpx(text: string, newId: () => string, at: string) {
+export function readGpx(
+  text: string,
+  newId: () => string,
+  at: string,
+  /** Told which item of the file each note is from: the segments of one track share it. */
+  from?: (note: FieldNote, item: Element) => void,
+) {
   if (text.length > 6 * 1024 * 1024 || /<!DOCTYPE|<!ENTITY/i.test(text))
     throw Error('Use GPX up to 6 MB without document types or entities.')
   const root = new DOMParser({ onError: onErrorStopParsing }).parseFromString(text, 'application/xml').documentElement
@@ -43,6 +49,7 @@ export function readGpx(text: string, newId: () => string, at: string) {
       points: path.map(point),
       ...(kind === 'track' && fixes.some((v) => v.time || v.elevationM !== undefined) ? { fixes } : {}),
     })
+    from?.(notes[notes.length - 1], item)
   }
   for (const p of children(root, 'wpt')) add(p, [p], 'point')
   for (const route of children(root, 'rte')) add(route, children(route, 'rtept'), 'line')

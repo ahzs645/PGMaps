@@ -165,7 +165,7 @@ export function HistoryDialog({ onHistoryOpenChange, plan, block, library, edit 
                 {w}
               </InlineAlert>
             ))}
-            <section className="space-y-2 rounded-xl border border-border bg-background p-3 shadow-sm md:p-4">
+            <section className="space-y-2 rounded-lg border border-border bg-background p-3 shadow-sm md:p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
                   {phaseNames[phase]}{' '}

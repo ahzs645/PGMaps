@@ -1,8 +1,44 @@
 // Joins the published profiles and contact pages to the reviewed organizations. No network or files:
 // the refresh, the dev server and the page's own editor all use it.
+import { parseHours } from '../../../src/pages/dev-indoor-maps/openHours.ts'
 
 /** The kinds a group can be, as `groupKinds` in offices.ts names them. */
 export const kinds = ['student', 'service', 'food', 'library', 'research', 'administration', 'academic']
+/** The pictures a group can have on the map in place of a logo. `placeIcons.ts` draws them. */
+export const icons = [
+  'food',
+  'coffee',
+  'shop',
+  'book',
+  'study',
+  'computer',
+  'printing',
+  'lab',
+  'science',
+  'art',
+  'music',
+  'radio',
+  'news',
+  'sport',
+  'health',
+  'care',
+  'child',
+  'access',
+  'people',
+  'talk',
+  'nature',
+  'world',
+  'money',
+  'records',
+  'mail',
+  'security',
+  'repairs',
+  'office',
+  'building',
+  'help',
+]
+/** What stands for a group on the map. */
+export const shows = ['logo', 'icon', 'name']
 
 /** Where UNBC gives a section's office. */
 export const contactPage = (id) => 'https://www.unbc.ca/' + id + '/contact'
@@ -20,7 +56,7 @@ const postcode = /\b[A-Z]\d[A-Z] ?\d[A-Z]\d\b/i
  * sorts and places the groups; a contact page's own room is used where the review gives none.
  */
 export function buildDirectory({ people, locations, reviewed, retrieved }) {
-  const { groups: written, sections, names, order } = reviewed
+  const { groups: written, sections, names, order, entrances } = reviewed
   const groups = new Map(written.map((group) => [group.id, { ...group }]))
   const unsorted = new Set()
   for (const person of people)
@@ -58,6 +94,7 @@ export function buildDirectory({ people, locations, reviewed, retrieved }) {
       version: 1,
       retrieved,
       ...(order && Object.keys(order).length && { order }),
+      ...(entrances && Object.keys(entrances).length && { entrances }),
       groups: [...groups.values()].map(({ rooms, ...group }) => ({
         ...group,
         ...(rooms && { rooms: rooms.map(({ says: _, ...room }) => room) }),
@@ -114,6 +151,39 @@ const isWeb = (value) => typeof value === 'string' && /^https:\/\/[\w-]+(\.[\w-]
 /** The page shows a bay that is not drawn, such as 09-272B, at its room. */
 const bayRoom = (room) => room.replace(/(\d)[A-Z]$/, '$1')
 
+function linkProblems(links) {
+  if (links === undefined) return []
+  if (!Array.isArray(links) || !links.every(isRecord)) return ['The links have to be a list.']
+  const found = links.flatMap(({ title, url }, i) => {
+    const which = isText(title) ? 'The link “' + title + '”' : 'Link ' + (i + 1)
+    return [
+      !isText(title) || /[\r\n]/.test(title) ? which + ' needs a title on one line.' : '',
+      isWeb(url) ? '' : which + ' has to start with https://.',
+    ].filter(Boolean)
+  })
+  const twice = links.find(({ url }, i) => isWeb(url) && links.findIndex((other) => other.url === url) < i)
+  return twice ? [...found, twice.url + ' is listed twice.'] : found
+}
+/** Hours are only worth showing when someone can check them again. */
+function hoursProblems(value) {
+  let hours
+  try {
+    hours = parseHours(value)
+  } catch (error) {
+    return [error.message.replace(/^Hours: /, '')]
+  }
+  return [
+    Object.values(hours.week).some((spans) => spans.length) || hours.dates?.length
+      ? ''
+      : 'Give the hours of one day or more, or remove them.',
+    hours.source ? '' : 'Say where the hours come from: a page, or where they are posted.',
+    /^https?:/.test(hours.source ?? '') && !isWeb(hours.source)
+      ? 'The page for the hours has to start with https://.'
+      : '',
+    hours.checked ? '' : 'Give the day the hours were checked.',
+  ].filter(Boolean)
+}
+
 /**
  * What is wrong with the reviewed file, in words for the person editing it. An empty list is a file that can
  * be built. `packet` is the directory built from it. Without one, a parent or an order that names a group
@@ -128,7 +198,7 @@ export function problems(reviewed, { rooms: known, logos, packet } = {}) {
     !isRecord(reviewed.names)
   )
     return [{ message: 'The file needs a list of groups, and its sections and names.' }]
-  const { groups, sections, names, order } = reviewed
+  const { groups, sections, names, order, entrances } = reviewed
   const found = []
   const written = new Map(groups.map((group) => [group.id, group]))
   const published = new Map(packet?.groups.map((group) => [group.id, group]))
@@ -137,7 +207,7 @@ export function problems(reviewed, { rooms: known, logos, packet } = {}) {
 
   const ids = new Set()
   for (const group of groups) {
-    const { id, name, kind, url, parent, logo, aka, floor, rooms, together } = group
+    const { id, name, kind, url, links, hours, icon, show, parent, logo, aka, floor, rooms, together, front } = group
     const say = (field, message) => found.push({ ...(typeof id === 'string' && { id }), field, message })
     if (!isId(id)) say('id', 'The id needs small letters and numbers with single hyphens, such as campus-farm.')
     else if (ids.has(id)) say('id', 'Another group already has the id ' + id + '.')
@@ -160,6 +230,12 @@ export function problems(reviewed, { rooms: known, logos, packet } = {}) {
       say('parent', 'It is part of itself, through ' + parent + '.')
     if (logo !== undefined && (!isText(logo) || (pictures && !pictures.has(logo))))
       say('logo', 'There is no logo called ' + logo + '.')
+    if (icon !== undefined && !icons.includes(icon)) say('icon', 'There is no icon called ' + icon + '.')
+    if (show !== undefined && !shows.includes(show)) say('show', 'Show it on the map as its logo, icon or name.')
+    else if ((show === 'logo' && !logo) || (show === 'icon' && !icon))
+      say('show', 'Choose ' + (show === 'logo' ? 'a logo' : 'an icon') + ' to show it as one on the map.')
+    for (const message of linkProblems(links)) say('links', message)
+    if (hours !== undefined) for (const message of hoursProblems(hours)) say('hours', message)
 
     if (together !== undefined && typeof together !== 'boolean') say('together', 'Together is either on or off.')
     if (rooms !== undefined && !(Array.isArray(rooms) && rooms.every(isRecord))) {
@@ -184,6 +260,9 @@ export function problems(reviewed, { rooms: known, logos, packet } = {}) {
     }
     if (together === true && (rooms || packet) && roomsOf(group).length < 2)
       say('together', 'Combining rooms needs two rooms or more.')
+    if (front !== undefined && !together) say('front', 'A front room needs the rooms shown as one place.')
+    else if (front !== undefined && (rooms || packet) && !roomsOf(group).includes(front))
+      say('front', 'The front room has to be one of its rooms.')
   }
 
   for (const [id, kind] of Object.entries(sections))
@@ -217,6 +296,25 @@ export function problems(reviewed, { rooms: known, logos, packet } = {}) {
           )
             wrong(name + ' is not at ' + room + ', so it cannot be in the order there.')
         }
+    }
+
+  const unclear = (message) => found.push({ field: 'entrances', message })
+  const inside = new Set()
+  if (entrances !== undefined && !isRecord(entrances))
+    unclear('The rooms inside have to be given by the room they are entered through.')
+  else
+    for (const [enter, within] of Object.entries(entrances ?? {})) {
+      if (!Array.isArray(within) || !within.length)
+        unclear('The rooms entered through ' + enter + ' have to be a list.')
+      for (const room of [enter, ...(Array.isArray(within) ? within : [])]) {
+        if (!isRoom(room)) unclear(room + ' is not a room number. Write it like 06-350.')
+        else if (known && !known(room)) unclear(room + ' is not on the map.')
+        if (room === enter) continue
+        if (inside.has(room)) unclear(room + ' is entered through two rooms.')
+        if (room in entrances)
+          unclear(room + ' is entered through ' + enter + ', so nothing can be entered through it.')
+        inside.add(room)
+      }
     }
   return found
 }

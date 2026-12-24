@@ -8,6 +8,7 @@
  */
 import type Geometry from 'jsts/org/locationtech/jts/geom/Geometry.js'
 import BufferOp from 'jsts/org/locationtech/jts/operation/buffer/BufferOp.js'
+import BufferParameters from 'jsts/org/locationtech/jts/operation/buffer/BufferParameters.js'
 import DistanceOp from 'jsts/org/locationtech/jts/operation/distance/DistanceOp.js'
 import OverlayOp from 'jsts/org/locationtech/jts/operation/overlay/OverlayOp.js'
 import UnaryUnionOp from 'jsts/org/locationtech/jts/operation/union/UnaryUnionOp.js'
@@ -178,6 +179,17 @@ export function toLngLat(g: Geometry): Shape {
   return j.type === 'Polygon'
     ? { type: 'Polygon', coordinates: j.coordinates.map(ring) }
     : { type: 'MultiPolygon', coordinates: j.coordinates.map((poly) => poly.map(ring)) }
+}
+
+/** A shape without the strips and spikes narrower than `metres`. The rest of its edge stays where it was. */
+export function withoutStrips(shape: Geometry, metres: number): Geometry {
+  const square = new BufferParameters()
+  square.setJoinStyle(BufferParameters.JOIN_MITRE)
+  const thinned = BufferOp.bufferOp(shape, -metres / 2, square)
+  if (thinned.isEmpty()) return thinned
+  // Grown a little past where it was, so the parts that stay keep their own corners.
+  const grown = BufferOp.bufferOp(thinned, metres / 2 + 0.5, square)
+  return robust((a, b) => OverlayOp.intersection(a, b) as Geometry, shape, grown)
 }
 
 /** The footprint grown by `metres` in BC Albers, back in WGS84: what a read near the footprint asks for. */

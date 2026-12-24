@@ -8,6 +8,7 @@
  * print; nothing is estimated here. Returns HTML for the report PDF renderer (`reportPdfBlob`), which
  * draws headings, paragraphs, lists, tables and SVG. No DOM or network access.
  */
+import { drainageSites } from './foundRoadSearch'
 import { labelStation } from './roadStationing'
 import { fitLabel, LABEL_LINE_HEIGHT, textWidth } from '@/lib/mapSheet/textMetrics'
 import { chartStats } from './chartsSheet'
@@ -39,6 +40,8 @@ export interface SummaryRoad {
    * (`baseCosts`), so the breakdown still prints. Ignored when the analysis has engineering costs.
    */
   baseCosts?: EngineeringCosts
+  /** What a route search allowed for drainage (`heldDrainageAllowance`), printed beside the estimate, never in it. */
+  drainage?: { amount: number; crossings: number; crossDrains: number }
   /**
    * The slope sheet beside the estimate (`slopeSheetCheck`): null where the sheet does not reach the
    * road. `highCase` is the road with the sheet's steeper stretches full-benched (`slopeSheetCase`),
@@ -112,6 +115,7 @@ interface RoadFigures {
   costs: EngineeringCosts | null
   /** The costs are the base rates only: no haul, borrow, waste, culverts or mobilization were priced. */
   baseOnly: boolean
+  drainage?: SummaryRoad['drainage']
   range?: RoadEstimateRange
   slopeSheet?: SummaryRoad['slopeSheet'] & {
     /** What full-benching the sheet's steeper stretches adds to the estimate, as the estimate is counted. */
@@ -139,6 +143,7 @@ function figures(road: SummaryRoad, contingency: boolean, rule?: GradeRule): Roa
     fillM3: a.fillVolumeM3,
     costs,
     baseOnly: !a.engineering && !!road.baseCosts,
+    ...(road.drainage ? { drainage: road.drainage } : {}),
     ...(road.range ? { range: road.range } : {}),
     ...(road.slopeSheet
       ? {
@@ -280,6 +285,20 @@ function slopeSheetSection(roads: readonly RoadFigures[], settings: ReportPackag
         )}</p>`
       : ''
   }`
+}
+
+/** The route search's drainage allowance and the total with it, for the roads that still hold one. */
+function drainageNote(roads: readonly RoadFigures[]) {
+  const held = roads.filter((r) => r.drainage)
+  if (!held.length) return ''
+  return `<p data-drainage-allowance>${escape(
+    `Not in these figures: the route search’s drainage allowance, until culverts are placed. ${held
+      .map(
+        (r) =>
+          `${r.name}: ${money(r.drainage!.amount)} for ${drainageSites(r.drainage!)}, ${money(r.estimate + r.drainage!.amount)} with the estimate`,
+      )
+      .join('; ')}.`,
+  )}</p>`
 }
 
 /** Names the roads priced at the base rates only and what their estimate leaves out. */
@@ -719,6 +738,7 @@ export function estimateHtml(input: SummaryInput): string {
     tilesSvg(tiles),
     findings.length ? `<h2>Findings</h2><ul>${findings.map((f) => `<li>${escape(f)}</li>`).join('')}</ul>` : '',
     ranged.length ? rangeSection(roads, input.estimate ?? {}) : '<p>No road has calculated results to price.</p>',
+    drainageNote(roads),
   ]
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape(input.projectName)} · preliminary estimate</title><style>body{font:13px/1.45 Inter,Arial,sans-serif;color:#1d232a;max-width:960px;margin:24px auto;padding:0 20px}h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:20px 0 6px;border-bottom:1px solid #d1d5db;padding-bottom:4px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{text-align:right;padding:4px 6px;border-bottom:1px solid #e3e6ea}th:first-child,td:first-child{text-align:left}th{background:#eef2f5}svg{width:100%;height:auto;margin:6px 0}</style></head><body data-package-summary>${parts.join('')}</body></html>`
 }

@@ -168,7 +168,7 @@ function Screen({ close, info, publish, retry, map, campusView, ...shell }: Prop
         const step = trip.steps.findIndex((step) => step.level === target.go)
         if (step >= 0) c.show(step)
       }
-    } else if (target.storey === level) room(target.room)
+    } else if ('room' in target && target.storey === level) room(target.room)
   })
   const path = useLiveAction((edge: string, point: XY) => {
     if (campus && !trip && !c.routing) c.send({ type: 'path', edge, point })

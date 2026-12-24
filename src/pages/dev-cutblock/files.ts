@@ -1,3 +1,4 @@
+import { shapesGpx, type FieldShape } from '@/lib/forestry/shapesGpx'
 import { validRoadWidth } from '@/lib/forestry/planRoad'
 import { csvRows } from '@pgmaps/geo-toolkit/export'
 import type { Surface, Path } from '@pgmaps/geo-toolkit/editing'
@@ -180,6 +181,19 @@ export function exportLayer(
   }
   if (!features.length) throw Error('No saved shapes in this layer.')
   return { type: 'FeatureCollection', features }
+}
+/** Every saved boundary and permanent line in one file, to carry on a GPS. */
+export function exportGpx(project: Project, compare: string[] = project.compare) {
+  const boundaries = project.blocks.some((b) => b.geometry) ? exportLayer(project, 'blocks', compare).features : []
+  const lines = project.lines.some((l) => !l.temporary) ? exportLayer(project, 'lines').features : []
+  return shapesGpx(
+    [...boundaries, ...lines].map(({ geometry, properties: p }) => ({
+      name: String(p?.name),
+      note: p?.GROSS_HA === undefined ? undefined : `${Number(p?.GROSS_HA).toFixed(1)} ha gross`,
+      geometry: geometry as FieldShape['geometry'],
+    })),
+    'Cutblocks',
+  )
 }
 export function reviewTable(project: Project, issues: Problem[], compare: string[]) {
   return csvRows([

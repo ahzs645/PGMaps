@@ -120,6 +120,8 @@ const details = new Map(
     colours.wallTop,
     colours.glassFrame,
     colours.label,
+    colours.liftCar,
+    colours.liftCarUnsure,
   ].map((colour) => [rgb(colour), colour]),
 )
 

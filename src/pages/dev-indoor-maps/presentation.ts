@@ -111,6 +111,12 @@ export const drawingColours = {
   end: '#9c3155',
   lift: '#215476',
   liftUnsure: '#8e561a',
+  /** Areas nobody can go through now, and those a trip goes round where it can. */
+  closed: '#b3261e',
+  avoid: '#a15c00',
+  /** A lift's car. Stronger than any room, so that it is found before them. */
+  liftCar: '#9a68b4',
+  liftCarUnsure: '#c08a4e',
 } as const
 
 // The floor drawings come with their colours built in: the campus viewer is a pinned package and
@@ -261,8 +267,7 @@ export function indoorLegend(
     { id: 'walkway', label: 'Walking areas', colour: drawn(c.walkway), symbol: 'area' },
     { id: 'staff', label: 'Staff areas', colour: drawn(c.staff), symbol: 'area' },
   )
-  if (options.lockers)
-    entries.push({ id: 'lockers', label: 'Lockers · NUGSS 2020', colour: drawn(c.lockers), symbol: 'area' })
+  if (options.lockers) entries.push({ id: 'lockers', label: 'Lockers', colour: drawn(c.lockers), symbol: 'area' })
   entries.push(
     ...campusRooms.map(
       ([id, label]): IndoorLegendEntry => ({

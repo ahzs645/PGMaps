@@ -1,5 +1,8 @@
 import type { EaseToOptions, Map as MapGL } from 'maplibre-gl'
 
+/** A phone's sheet can still be coming back this long after a move arrives, over the map it was worked out for. */
+const SETTLES = 1200
+
 /** Where a move ends, worked out for the map as it is when asked. */
 type Destination = (flat: boolean) => EaseToOptions | undefined
 
@@ -13,7 +16,7 @@ export function campusFlight(now = () => performance.now()) {
   function start(map: Pick<MapGL, 'easeTo'>, to: Destination, flat: boolean, duration: number) {
     const camera = to(flat)
     if (!camera) return
-    // Set before the move: starting it ends the one before, and a move of no length ends at once.
+    // Set before the move: starting it ends the one before.
     const flight = { to, flat, until: now() + duration }
     current = flight
     map.easeTo({ ...camera, duration }, { flight })
@@ -22,13 +25,15 @@ export function campusFlight(now = () => performance.now()) {
     start,
     /** Goes on to the same place, taking the time that was left. False when nothing is on its way. */
     again(map: Pick<MapGL, 'easeTo'>, { flat = current?.flat, atLeast = 0 } = {}) {
-      if (!current) return false
+      if (!current || now() > current.until + SETTLES) return false
       start(map, current.to, !!flat, Math.max(atLeast, current.until - now()))
       return true
     },
-    /** For the map's `moveend`: a drag, a zoom button or arriving ends the move. */
+    /** For the map's `moveend`: a drag or a zoom button ends the move. Arriving keeps it until the map has settled. */
     ended(event: object) {
-      if (current && 'flight' in event && event.flight === current) current = undefined
+      const taken = 'originalEvent' in event && !!event.originalEvent
+      const early = 'flight' in event && event.flight === current && !!current && now() < current.until
+      if (taken || early) current = undefined
     },
   }
 }

@@ -18,7 +18,8 @@
  *   `packed-arrays-v2`), with its content key; to an engine listing `scene-keys` that still holds that key, the key
  *   alone, and the whole package if it answers `pgmaps-engine-scene-needed`. A page that readies its next scene while
  *   the last is on screen packs it ahead a step at a time (`prepareScene`), and `setScene` then only hands it over.
- *   `snowRuns` goes only to `snow-runs-v1`, and measured crown shapes (`trees.profiles`) only to `crown-profiles-v1`.
+ *   `snowRuns` goes only to `snow-runs-v1`, and measured crown shapes (`trees.profiles`) only to `crown-profiles-v1`,
+ *   their tips only to `crown-tips-v1` and named drawings only to `tree-drawings-v1`.
  *   Each `pgmaps-engine-ready` reaches `onReady` with its message (a live-tile scene's `generation` in it); `nextReady`
  *   waits for one.
  * - **A still view**: `setCamera` posts `pgmaps-camera` as given (`viewingGap`, `projection` and all), and again after
@@ -59,6 +60,10 @@ export const SCENE_MESHES = 'scene-meshes-v1'
 export const SNOW_RUNS = 'snow-runs-v1'
 /** In an engine's hello: it takes `trees.profiles` in a scene package, a measured crown's reach each way. */
 export const CROWN_PROFILES = 'crown-profiles-v1'
+/** In an engine's hello: it takes `trees.crownTips` beside them. */
+export const CROWN_TIPS = 'crown-tips-v1'
+/** In an engine's hello: it takes `trees.drawings`, trees drawn by name. */
+export const TREE_DRAWINGS = 'tree-drawings-v1'
 /** In an engine's hello: it takes a frame's `points`. */
 export const FRAME_POINTS = 'frame-points-v1'
 /** In an engine's hello: it takes `pgmaps-render-options` (`engineRenderOptions.ts`). */
@@ -408,11 +413,14 @@ export function createEngineSession(
       next = { ...next }
       delete next.snowRuns
     }
-    if (next.trees.profiles && !has(CROWN_PROFILES)) {
-      const trees = { ...next.trees }
-      delete trees.profiles
-      next = { ...next, trees }
+    const trees = { ...next.trees }
+    if (!has(CROWN_PROFILES)) delete trees.profiles
+    if (!has(CROWN_PROFILES) || !has(CROWN_TIPS)) delete trees.crownTips
+    if (!has(TREE_DRAWINGS)) {
+      delete trees.drawings
+      delete trees.drawingIds
     }
+    if (Object.keys(trees).length < Object.keys(next.trees).length) next = { ...next, trees }
     return sceneForEngine(next, accepted)
   }
   const packing = () => ({ narrow: engineAccepts(accepted, ACCEPTS_NARROW_ARRAYS) })

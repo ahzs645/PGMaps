@@ -315,7 +315,6 @@ export function LidarLayersPane({ overlays }: { overlays?: ReadonlyArray<MapLaye
         onOpenChange={setGalleryOpen}
         gallery={frame.gallery}
         offers={lidarDrawsGalleryLayer}
-        note="They are drawn on every LiDAR map over the imagery and under the LiDAR layers, for reference only."
       />
     </>
   )

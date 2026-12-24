@@ -63,6 +63,13 @@ function tidy<T extends object>(value: T, required: readonly string[]): T {
 const tidyGroup = (group: ReviewedGroup): ReviewedGroup => ({
   ...tidy(group, ['name', 'url']),
   ...(group.rooms && { rooms: group.rooms.map((room) => tidy(room, ['room', 'source'])) }),
+  ...(group.links && { links: group.links.map((link) => tidy(link, ['title', 'url'])) }),
+  ...(group.hours && {
+    hours: {
+      ...tidy(group.hours, []),
+      ...(group.hours.dates && { dates: group.hours.dates.map((entry) => tidy(entry, ['from'])) }),
+    },
+  }),
 })
 
 /** The file with the changes in it. What was not changed keeps its place. */
@@ -80,6 +87,42 @@ export function reviewedWith(file: Reviewed, draft: Draft): Reviewed {
   const order = ordersNow({ file, draft })
   if (Object.keys(order).length) next.order = order
   else delete next.order
+  return next
+}
+
+/** An organizations.json from this editor, or why it is not one. */
+export function readReviewed(text: string): Reviewed {
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    throw Error('This file could not be read as JSON.')
+  }
+  if (isRecord(value) && 'trails' in value && 'paths' in value)
+    throw Error('This is the path editor’s file. Import it in Edit paths.')
+  const good =
+    isRecord(value) &&
+    Array.isArray(value.groups) &&
+    value.groups.every((g) => isRecord(g) && typeof g.id === 'string' && typeof g.name === 'string') &&
+    isRecord(value.sections) &&
+    isRecord(value.names) &&
+    (value.order === undefined || (isRecord(value.order) && Object.values(value.order).every(Array.isArray)))
+  if (!good) throw Error('This is not an organizations.json from this editor.')
+  return value as Reviewed
+}
+/** What another copy of the file has different, as changes to this one. */
+export function importReviewed({ file, draft }: Pick<Desk, 'file' | 'draft'>, other: Reviewed): Draft {
+  if (!same(other.sections, file.sections) || !same(other.names, file.names))
+    throw Error('This file sorts or names UNBC’s own sections differently, which this editor does not change.')
+  const next = emptyDraft(draft.base)
+  const compare = <T>(into: Record<string, Change<T>>, was: Record<string, T>, now: Record<string, T>) => {
+    for (const key of new Set([...Object.keys(was), ...Object.keys(now)]))
+      if (!same(was[key], now[key]))
+        into[key] = { ...(key in was && { was: was[key] }), ...(key in now && { now: now[key] }) }
+  }
+  const byId = (groups: ReviewedGroup[]) => Object.fromEntries(groups.map((g) => [g.id, g]))
+  compare(next.groups, byId(file.groups), byId(other.groups))
+  compare(next.order, file.order ?? {}, other.order ?? {})
   return next
 }
 
@@ -181,12 +224,17 @@ export function changeGroup(desk: Desk, id: string, patch: Partial<ReviewedGroup
 }
 
 /** Sets a group's rooms, and drops what only made sense with the ones that went. */
-function changeRooms(desk: Desk, id: string, rooms: ReviewedRoom[]): Draft {
+export function changeRooms(desk: Desk, id: string, rooms: ReviewedRoom[]): Draft {
   const gone = (groupNow(desk, id)?.rooms ?? [])
     .map(({ room }) => room)
     .filter((room) => !rooms.some((other) => other.room === room))
   const next = rooms.map(({ enter, ...room }) => (enter && !gone.includes(enter) ? { ...room, enter } : room))
-  let draft = changeGroup(desk, id, { rooms: next, ...(next.length < 2 && { together: undefined }) })
+  const front = reviewedNow(desk, id)?.front
+  let draft = changeGroup(desk, id, {
+    rooms: next,
+    ...(front && gone.includes(front) && { front: undefined }),
+    ...(next.length < 2 && { together: undefined, front: undefined }),
+  })
   const still = new Set(next.flatMap(({ room }) => [room, roomOfBay(room)]))
   for (const room of new Set(gone.flatMap((room) => [room, roomOfBay(room)])))
     if (!still.has(room)) draft = leaveOrder({ ...desk, draft }, room, id)
@@ -306,6 +354,56 @@ export function possibleParents(groups: readonly OfficeGroup[], id: string) {
     for (const group of groups) if (group.parent && parts.has(group.parent)) parts.add(group.id)
   }
   return groups.filter((group) => !parts.has(group.id))
+}
+
+const steps: Partial<Record<keyof ReviewedGroup, string>> = {
+  name: 'change name',
+  short: 'change second name',
+  kind: 'change type',
+  url: 'change website',
+  links: 'change links',
+  hours: 'change hours',
+  icon: 'change map icon',
+  show: 'change map marker',
+  aka: 'change search words',
+  parent: 'change what it is part of',
+  logo: 'change logo',
+  note: 'change note',
+  place: 'change where it is',
+  together: 'change rooms shown as one',
+  front: 'change front room',
+}
+/** What changed in a group, in a few words: "hours, website". */
+export const changedParts = (was: ReviewedGroup, now: ReviewedGroup): string =>
+  (Object.keys({ ...was, ...now }) as (keyof ReviewedGroup)[])
+    .filter((key) => !same(was[key], now[key]))
+    .map((key) => steps[key]?.replace('change ', '') ?? key)
+    .join(', ')
+
+/** What a step did, in words that follow "Undo:". */
+export function stepName(desk: Desk, before: Draft, after: Draft): string {
+  const [was, now] = [before, after].map((draft) => (id: string) => groupNow({ ...desk, draft }, id))
+  const removed = (id: string) =>
+    !now(id) ||
+    (!!inFile(desk, id) && !!reviewedNow({ ...desk, draft: before }, id) && !reviewedNow({ ...desk, draft: after }, id))
+  const ids = [...new Set([...changedGroups(before), ...changedGroups(after)])].filter((id) => !same(was(id), now(id)))
+  const [id] = ids
+  if (!id) return same(before.order, after.order) ? 'change' : 'change order'
+  // Its parts lose what they were part of in the same step.
+  const gone = ids.filter(removed)
+  if (gone.length === 1 && ids.every((id) => gone.includes(id) || was(id)?.parent === gone[0]))
+    return 'remove organization'
+  if (ids.length > 1) return 'change ' + ids.length + ' organizations'
+  const [old, next] = [was(id), now(id)]
+  if (!old || !next) return 'add organization'
+  const keys = (Object.keys({ ...old, ...next }) as (keyof ReviewedGroup)[]).filter((key) => !same(old[key], next[key]))
+  if (keys.includes('rooms')) {
+    const by = (next.rooms?.length ?? 0) - (old.rooms?.length ?? 0)
+    return by > 0 ? 'add room' : by < 0 ? 'remove room' : 'change rooms'
+  }
+  // A logo or an icon taken away takes its marker with it.
+  const main = keys.find((key) => key === 'logo' || key === 'icon') ?? (keys.length === 1 ? keys[0] : undefined)
+  return (main && steps[main]) ?? 'change organization'
 }
 
 export type History = {

@@ -33,6 +33,7 @@ const DevGov = lazy(() => import('@/pages/DevGov'))
 const DevGovAir = lazy(() => import('@/pages/DevGovAir'))
 const DevLidar = lazy(() => import('@/pages/DevLidar'))
 const DevLidarChange = lazy(() => import('@/pages/DevLidarChange'))
+const DevLidarWalk = lazy(() => import('@/pages/DevLidarWalk'))
 const DevAirphotos = lazy(() => import('@/pages/DevAirphotos'))
 const DevLidarRestoration = lazy(() => import('@/pages/DevLidarRestoration'))
 const DevNechako = lazy(() => import('@/pages/DevNechako'))
@@ -68,6 +69,7 @@ const DevViewshedTerrain = lazy(() => import('@/pages/DevViewshedTerrain'))
 const DevAvastVolume = lazy(() => import('@/pages/DevAvastVolume'))
 const DevThlbImpact = lazy(() => import('@/pages/DevThlbImpact'))
 const DevFuelTypes = lazy(() => import('@/pages/DevFuelTypes'))
+const OpenGround = lazy(() => import('@/pages/open-ground/OpenGround'))
 const FishHabitat = lazy(() => import('@/pages/dev-fish-habitat/FishHabitat'))
 const DevCutblocks = lazy(() => import('@/pages/DevCutblocks'))
 const DevForestry = lazy(() => import('@/pages/DevForestry'))
@@ -81,11 +83,15 @@ const WatershedEca = lazy(() => import('@/pages/eca/WatershedEca'))
 const DevForestryCastor = lazy(() => import('@/pages/DevForestryCastor'))
 const DevForestryBlockSheets = lazy(() => import('@/pages/DevForestryBlockSheets'))
 const DevTrace = lazy(() => import('@/pages/DevTrace'))
+const DevBrazilInfrastructure = lazy(() =>
+  import('@/pages/DevBrazilInfrastructure').then((m) => ({ default: m.DevBrazilInfrastructure })),
+)
 const DevForestryRoads = lazy(() => import('@/pages/ForestryRoadWorkspace'))
 const Help = lazy(() => import('@/pages/help/Help'))
 const StreamExamples = lazy(() => import('@/pages/dev-streams/StreamExamples'))
 const DevTransit = lazy(() => import('@/pages/DevTransit'))
 const DevIsochrone = lazy(() => import('@/pages/DevIsochrone'))
+const DevTripPlanner = lazy(() => import('@/pages/DevTripPlanner'))
 const DevAskMap = lazy(() => import('@/pages/DevAskMap'))
 const DevFlatten = lazy(() => import('@/pages/DevFlatten'))
 const DevOutdoors = lazy(() => import('@/pages/DevOutdoors'))
@@ -220,6 +226,7 @@ function Application() {
             <Route path="/dev/gov/air" element={<DevGovAir />} />
             <Route path="/dev/lidar/*" element={<DevLidar />} />
             <Route path="/dev/lidar/change" element={<DevLidarChange />} />
+            <Route path="/dev/lidar/walk" element={<DevLidarWalk />} />
             <Route path="/dev/lidar/restoration" element={<DevLidarRestoration />} />
             <Route path="/dev/nechako" element={<DevNechako />} />
             <Route path="/dev/nechako/portal" element={<DevNechakoPortal />} />
@@ -284,10 +291,12 @@ function Application() {
                 <Route path="/dev/forestry/fuel-types" element={<DevFuelTypes />} />
               </Route>
               <Route path="/dev/forestry/fish-habitat" element={<FishHabitat />} />
+              <Route path="/dev/forestry/open-ground" element={<OpenGround />} />
             </Route>
             <Route path="/dev/legal-rules" element={<LegalWorkbench />} />
             <Route path="/dev/contract-review" element={<ContractReview />} />
             <Route path="/dev/trace" element={<DevTrace />} />
+            <Route path="/dev/brazil-infrastructure" element={<DevBrazilInfrastructure />} />
             {/* The road designer's help; `/help/*` also takes the old static help's addresses. */}
             <Route path="/help" element={<Help />} />
             <Route path="/help/*" element={<Help />} />
@@ -299,6 +308,7 @@ function Application() {
             <Route path="/dev/viewshed/terrain" element={<DevViewshedTerrain />} />
             <Route path="/dev/transit" element={<DevTransit />} />
             <Route path="/dev/isochrone" element={<DevIsochrone />} />
+            <Route path="/dev/trip-planner" element={<DevTripPlanner />} />
             <Route path="/dev/ask-map" element={<DevAskMap />} />
             <Route path="/dev/flatten" element={<DevFlatten key="sf" />} />
             <Route path="/dev/flatten/pg" element={<DevFlatten key="pg" cityId="pg" />} />

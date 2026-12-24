@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["cadastre", "private land", "parcel", "lot", "pmbc"],
   "opacity": 0.5,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 13 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_CADASTRE.PMBC_PARCEL_FABRIC_POLY_SVW",

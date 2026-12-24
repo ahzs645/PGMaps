@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { usePanelRead } from '@/lib/state/web/hooks'
 import { Button } from '@/components/ui/button'
 import { CheckboxField } from '@/components/ui/form-field'
@@ -9,19 +9,26 @@ import { LEAST_PART_HA, roadTakenOut, SMALL_PART_HA } from './cut'
 import { pathOf, viewOf } from './outline'
 import { ha, joined } from './wording'
 
+const none: string[] = []
 const idle: Cutting = { status: 'idle' }
 
 /** Offers the block without the ground a rule closes to harvest or another company has published, shown before it is used. */
 export function TakeOut({
-  ids,
+  ids = none,
+  shapes,
   geometry,
   hectares,
   road,
   followers,
   busy,
   use,
+  close,
 }: {
-  ids: string[]
+  ids?: string[]
+  /** Ground already read, to take out with it. */
+  shapes?: Shape[]
+  /** Set where a window opens on the preview: it starts at once, and cancelling closes the window. */
+  close?: () => void
   geometry: Shape
   hectares: number
   /** The road kept for the block, which comes along with the cut. */
@@ -31,7 +38,12 @@ export function TakeOut({
   busy: boolean
   use: (cut: Shape) => void
 }) {
-  const { state, start, cancel } = usePanelRead(cutAtom, idle)
+  const { state, start, cancel: reset } = usePanelRead(cutAtom, idle)
+  const cancel = close ?? reset
+  const waiting = Boolean(close) && state.status === 'idle'
+  useEffect(() => {
+    if (waiting) start({ ids, geometry, shapes })
+  }, [waiting, start, ids, geometry, shapes])
   const [smallOut, setSmallOut] = useState(false)
   const read = state.status === 'done' ? state.cut : undefined
   const cut = useMemo(() => (read && smallOut && read.larger ? { ...read, ...read.larger } : read), [read, smallOut])
@@ -43,7 +55,7 @@ export function TakeOut({
     () => (road && cut?.geometry ? roadTakenOut(road, geometry, cut.geometry) : 0),
     [road, cut, geometry],
   )
-  if (state.status === 'reading')
+  if (waiting || state.status === 'reading')
     return (
       <div className="mt-3 flex items-center gap-2">
         <p role="status">Reading where that ground is…</p>
@@ -55,7 +67,7 @@ export function TakeOut({
   if (!cut)
     return (
       <div className="mt-3">
-        <Button size="sm" disabled={busy} onClick={() => start({ ids, geometry })}>
+        <Button size="sm" disabled={busy} onClick={() => start({ ids, geometry, shapes })}>
           Take that ground out
         </Button>
         {state.status === 'done' && (
@@ -66,7 +78,10 @@ export function TakeOut({
       </div>
     )
   return (
-    <section aria-label="The block without that ground" className="mt-3 space-y-2 border-t pt-3">
+    <section
+      aria-label="The block without that ground"
+      className={close ? 'space-y-2' : 'mt-3 space-y-2 border-t pt-3'}
+    >
       {drawn && (
         <svg
           viewBox={drawn.view}
@@ -89,7 +104,8 @@ export function TakeOut({
           <>
             <strong>{ha(cut.hectares)}</strong> of {ha(hectares)} is left, in{' '}
             {cut.parts === 1 ? 'one piece' : `${cut.parts} pieces of ${joined(cut.sizes.slice(0, cut.parts).map(ha))}`}.
-            {cut.smallHa >= 0.05 && ` ${ha(cut.smallHa)} in leftover pieces under ${LEAST_PART_HA} ha comes out too.`}
+            {cut.smallHa >= 0.05 &&
+              ` ${ha(cut.smallHa)} in leftover pieces under ${LEAST_PART_HA} ha and thin strips comes out too.`}
             {roadM >= 1 && ` ${Math.round(roadM)} m of its road runs through the ground taken out, so check the road.`}
             {followers.length > 0 && ` This also changes ${followers.join(', ')}, which follows this schedule.`}
           </>

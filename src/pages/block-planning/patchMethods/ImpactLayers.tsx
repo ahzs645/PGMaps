@@ -93,25 +93,19 @@ export function ImpactLayers({
           lineWidth={2}
         />
       )}
-      {illustration === 'final' && link && (
-        <MapLineLayer
+      {/* The result is one patch with the outline its class gives it. Its openings are drawn only while
+          they are what is being explained, never as shapes inside a patch. */}
+      {illustration !== 'final' && (
+        <MapFillLayer
           interactive={false}
-          data={collection(link.outline)}
-          sourceKey="impact-join-outline"
-          color="#095962"
-          width={2}
-          dashArray={[4, 2]}
+          sourceKey="impact-original"
+          data={collection(...(detail?.originals ?? []))}
+          fillColor="#31827d"
+          lineColor="#1d6667"
+          fillOpacity={0.16}
+          lineWidth={1.2}
         />
       )}
-      <MapFillLayer
-        interactive={false}
-        sourceKey="impact-original"
-        data={collection(...(detail?.originals ?? []))}
-        fillColor="#31827d"
-        lineColor="#1d6667"
-        fillOpacity={0.16}
-        lineWidth={1.2}
-      />
       {g.canopy && (
         <>
           <MapLineLayer
@@ -152,7 +146,8 @@ export function ImpactLayers({
       )}
       {edges.length > 0 && (
         <>
-          {edges.length <= 5 &&
+          {illustration !== 'final' &&
+            edges.length <= 5 &&
             edges.map(({ line, gap }, i) => {
               const [a, b] = line.coordinates
               return (

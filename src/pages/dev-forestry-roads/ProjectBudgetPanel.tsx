@@ -256,7 +256,7 @@ export function ProjectBudgetPanel({
         ))}
       </dl>
       <p className="text-2xs leading-4 text-muted-foreground">
-        Beside the covered estimate, never inside it: route searches still compare roads on construction alone. A
+        Beside the covered estimate, never inside it: route searches compare roads on construction and drainage alone. A
         not-assessed item is left out of the budget, which is not the same as costing nothing.
         {summary.allowances > 0 && ` Allowances are ${money(summary.allowances, currency)} of the project items.`}
       </p>

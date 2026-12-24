@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["power line", "hydro", "utility"],
   "opacity": 0.9,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 8 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_BASEMAPPING.GBA_TRANSMISSION_LINES_SP",
@@ -18,7 +19,7 @@
         "label": "Lines"
       }
     ],
-    "minZoom": 6,
+    "minZoom": 8,
     "identify": [
       {
         "field": "CIRCUIT_NAME",

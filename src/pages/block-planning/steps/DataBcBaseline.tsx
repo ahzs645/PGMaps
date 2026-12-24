@@ -22,6 +22,7 @@ import { setArea } from '../edits'
 import { PLAN_FILE_ACCEPT } from '../fileTypes'
 import { orderBoundaryInfo } from '../plan'
 import { baselineReadAtom, type BaselineReadState } from '../state/baseline'
+import { ReadyUnitOffer } from '../ReadyUnitOffer'
 import type { StepProps } from './types'
 
 const ha = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
@@ -74,7 +75,8 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
           </span>
           <span className="block">
             DataBC supplies consolidated cutblocks and historical fire perimeters. Cutblocks already include RESULTS
-            openings. The {YOUNG_WINDOW_YEARS}-year lookback starts before {earliestYear}
+            openings. A large unit can hold thousands: the read takes minutes and the patches much longer. The{' '}
+            {YOUNG_WINDOW_YEARS}-year lookback starts before {earliestYear}
             {earliestYear === BOARD_YEAR ? ' for comparison with the Board’s figures' : ''}.
           </span>
           <span className="block" data-testid="block-planning-offline-note">
@@ -87,6 +89,7 @@ export function DataBcBaseline({ plan, edit, importFiles }: Pick<StepProps, 'pla
       summary={order?.warning ? <span className="text-warning">Boundary mismatch</span> : summary || 'No boundary'}
       defaultOpen
     >
+      <ReadyUnitOffer plan={plan} />
       {unit ? (
         <div className="flex items-start gap-3 text-xs" data-testid="block-planning-unit">
           <div className="min-w-0 flex-1 space-y-0.5">

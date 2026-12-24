@@ -62,6 +62,21 @@ describe('recorded trees in a live scene', () => {
       [1.75, 0.5],
     ])
     expect(live(drawnTrees(trees, spruce)).trees).not.toHaveProperty('profiles')
+    expect(scene.trees).not.toHaveProperty('crownTips')
+    const tipped = treesWith(trees, (tree, i) => {
+      tree.crownShape = i === 1 ? { ...shape(1), tip: new Float32Array(8).fill(3) } : shape(1)
+    })
+    const { crownTips } = live(drawnTrees(tipped, spruce)).trees
+    // A crown with no tip of its own carries its upper row on.
+    expect(Array.from(crownTips!).filter((_, i) => i % 8 === 0)).toEqual([0.5, 3, 0.5, 0.5])
+  })
+
+  it('names the drawings asked for, beside the species an engine without them draws', () => {
+    const scene = live(drawnTrees(trees, (_, i) => ({ species: 'fir', drawing: [undefined, 'b', 'a', 'b'][i] })))
+    expect(scene.trees.drawingIds).toEqual(['b', 'a'])
+    expect(Array.from(scene.trees.drawings!)).toEqual([0, 1, 2, 1])
+    expect(scene.trees.species).toEqual(['fir'])
+    expect(live(drawnTrees(trees, spruce)).trees).not.toHaveProperty('drawings')
   })
 
   it('stands the dead as snags among the treated stems and not among the trees', () => {

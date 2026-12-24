@@ -10,6 +10,7 @@ import {
   type BlocksAccess,
   type GalleryAccess,
   type GalleryLayer,
+  type GalleryPreview,
   type GalleryStyle,
   type IdentifyField,
   type TilesAccess,
@@ -146,6 +147,14 @@ function parseTiles(v: Record<string, unknown>): TilesAccess {
   }
 }
 
+function parsePreview(raw: unknown): GalleryPreview {
+  const v = strictObject(raw, 'preview', ['place', 'at', 'zoom'])
+  const [lon, lat] = list(v.at, 'preview.at', 2, 2)
+  if (typeof lon !== 'number' || typeof lat !== 'number' || !(lon > -140 && lon < -113 && lat > 48 && lat < 61))
+    throw Error('preview.at must be a longitude and latitude in British Columbia.')
+  return { place: text(v.place, 'preview.place', 40), at: [lon, lat], zoom: int(v.zoom, 'preview.zoom', 3, 16) }
+}
+
 const LAYER_KEYS = [
   'id',
   'label',
@@ -158,6 +167,7 @@ const LAYER_KEYS = [
   'keywords',
   'opacity',
   'caution',
+  'preview',
   'access',
 ] as const
 
@@ -206,6 +216,7 @@ export function parseGalleryLayer(raw: unknown): { layer: GalleryLayer | null; p
         keywords,
         opacity,
         ...(v.caution !== undefined ? { caution: text(v.caution, 'caution', 300) } : {}),
+        ...(v.preview !== undefined ? { preview: parsePreview(v.preview) } : {}),
         access,
       },
       problems: [],

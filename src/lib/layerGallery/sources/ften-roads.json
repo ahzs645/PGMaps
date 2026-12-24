@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["fsr", "road permit", "forest service road"],
   "opacity": 0.9,
+  "preview": { "place": "Squamish", "at": [-123.15, 49.7], "zoom": 12 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_FOREST_TENURE.FTEN_ROAD_SECTION_LINES_SVW",
@@ -30,7 +31,7 @@
         "label": "Retired"
       }
     ],
-    "minZoom": 9,
+    "minZoom": 12,
     "identify": [
       {
         "field": "FOREST_FILE_ID",

@@ -36,7 +36,8 @@ test('backfacing facets contribute zero, not absolute area',()=>{assert.equal(ap
 test('polygon fallback sample must be inside donut, not its hole',()=>{const outer=box(0,0,100,100).coordinates[0],hole=box(10,10,80,80).coordinates[0];const g={type:'Polygon',coordinates:[outer,hole]};const points=polygonGridSamples(g,1000);assert.ok(points.length>0);assert.ok(points.every(p=>pointInPolygon(g,p.lng,p.lat)))})
 test('each disconnected multipolygon component retains an interior sample',()=>{const g={type:'MultiPolygon',coordinates:[box(0,0,10,10).coordinates,box(1000,0,10,10).coordinates]};const samples=polygonGridSamples(g,2000);assert.equal(samples.length,2);assert.ok(samples.every(p=>pointInPolygon(g,p.lng,p.lat)))})
 test('fully visible block reports its own polygon area',()=>{const g=box(-100,1300,200,200),r=computeAnalysis(plane,input([target('a','block',g)]),terrain);approx(r.targets[0].visibleAreaMeters,polygonAreaMeters(g),1e-5)})
-test('actual sightlines are bounded',()=>{const a=demoInput();a.settings.sampleBudget=10000;const r=computeAnalysis(plane,a,terrain);assert.ok(r.actualSightlineCount<=MAX_TOTAL_SIGHTLINES)})
+// The largest budget there is: 3.5 to 5 s on a busy runner, which the usual 5 s limit cut off.
+test('actual sightlines are bounded',()=>{const a=demoInput();a.settings.sampleBudget=10000;const r=computeAnalysis(plane,a,terrain);assert.ok(r.actualSightlineCount<=MAX_TOTAL_SIGHTLINES)},30_000)
 test('surface target offset is not passed off as ground alteration',()=>{const a=demoInput();a.settings.targetOffsetMeters=10;assert.equal(computeAnalysis(plane,a,terrain).quality.numericalReady,false)})
 test('unknown normal does not become a flat slope',()=>assert.ok(terrainNormal({elevationAt(){return NaN}},-122,54,10).every(Number.isNaN)))
 

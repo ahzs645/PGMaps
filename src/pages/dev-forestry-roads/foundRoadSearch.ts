@@ -41,6 +41,8 @@ export interface FoundRoadSearchSettings {
   preset?: SearchPresetId
   /** How the line was found, from the result's first note; absent when the search needed no fallback. */
   how?: string
+  /** What the comparison added to the build cost for water it modelled under the road, before any culvert was placed. */
+  drainageAllowance?: { amount: number; crossings: number; crossDrains: number }
   /** The road's horizontal points when found (`routePointsKey`), to say when it has been edited since. */
   pointsKey: string
 }
@@ -73,6 +75,7 @@ export function foundRoadSearchSettings(input: {
   currency?: EvidenceCurrency
   maxTerrainSlopePercent: number | null
   switchbacks: SwitchbackRouteOptions
+  drainage?: { allowance: number; crossings: number; crossDrains: number } | null
   note?: string
   date: Date
 }): FoundRoadSearchSettings {
@@ -95,9 +98,66 @@ export function foundRoadSearchSettings(input: {
     switchbacks: { ...input.switchbacks },
     ...(preset ? { preset: preset.id } : {}),
     ...(how ? { how: how.slice(0, MAX_FOUND_ROAD_NOTE_CHARS) } : {}),
+    ...(input.drainage?.allowance
+      ? {
+          drainageAllowance: {
+            amount: input.drainage.allowance,
+            crossings: input.drainage.crossings,
+            crossDrains: input.drainage.crossDrains,
+          },
+        }
+      : {}),
     pointsKey: routePointsKey(input.alignment.points),
   }
 }
+
+type Drained = Pick<Alignment, 'points' | 'searchSettings' | 'engineering' | 'crossingRecords'>
+
+/**
+ * The drainage allowance a route comparison added to this road's build cost, while it still holds. It
+ * goes when the line is edited. A culvert that is placed is priced in the build, so it takes one site
+ * of its kind out of the allowance, and the road does not get cheaper for having drainage designed.
+ */
+export function heldDrainageAllowance(alignment: Drained) {
+  const record = alignment.searchSettings
+  const held = record?.drainageAllowance
+  if (!held || routePointsKey(alignment.points) !== record.pointsKey) return
+  const culverts = alignment.engineering?.culverts ?? []
+  const streams = culverts.filter((c) => c.kind === 'stream').length
+  if (!culverts.length && !alignment.crossingRecords?.length) return held
+  const priced = held.crossings * record.crossingCost + held.crossDrains * record.crossDrainCost
+  // Some of the streams were left out of the amount, so what one more takes away is not known.
+  if (Math.abs(priced - held.amount) > 1) return
+  const crossings = alignment.crossingRecords?.length ? 0 : Math.max(0, held.crossings - streams)
+  const crossDrains = Math.max(0, held.crossDrains - (culverts.length - streams))
+  const amount = crossings * record.crossingCost + crossDrains * record.crossDrainCost
+  return amount ? { amount, crossings, crossDrains } : undefined
+}
+
+/** The road's cost as every screen and printout gives it: the build, and drainage where a comparison priced it. */
+export function planningCost(alignment: Drained, build: number) {
+  const drainage = heldDrainageAllowance(alignment)
+  return { build, drainage, total: build + (drainage?.amount ?? 0) }
+}
+
+/** Whether the road's cost holds anything for water: an allowance, or culverts or crossings of its own. */
+export const drainagePriced = (alignment: Drained) =>
+  !!heldDrainageAllowance(alignment) || !!alignment.engineering?.culverts?.length || !!alignment.crossingRecords?.length
+
+/** What the cost leaves out for water, or null when it holds something. */
+export const drainageGap = (alignment: Drained) =>
+  drainagePriced(alignment)
+    ? null
+    : alignment.searchSettings?.drainageAllowance
+      ? 'drainage, no longer priced since the line moved'
+      : 'drainage not priced'
+
+const some = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+export const drainageSites = ({ crossings, crossDrains }: { crossings: number; crossDrains: number }) =>
+  [
+    ...(crossings ? [some(crossings, 'modelled stream')] : []),
+    ...(crossDrains ? [some(crossDrains, 'low point')] : []),
+  ].join(' and ')
 
 /** Validates a saved record. Every bound matches what the search itself accepts. */
 export function parseFoundRoadSearchSettings(raw: unknown): FoundRoadSearchSettings {
@@ -108,6 +168,14 @@ export function parseFoundRoadSearchSettings(raw: unknown): FoundRoadSearchSetti
     if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)
       throw Error(`Found-road search ${label} must be ${min}–${max.toLocaleString('en-CA')}.`)
     return value
+  }
+  const allowance = (value: unknown) => {
+    const a = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
+    return {
+      amount: num(a.amount, 'drainage allowance', 0, 1e9),
+      crossings: num(a.crossings, 'modelled streams', 0, 1e6),
+      crossDrains: num(a.crossDrains, 'cross-drain sites', 0, 1e6),
+    }
   }
   const text = (value: unknown, label: string, max: number) => {
     if (typeof value !== 'string' || value.length > max) throw Error(`Found-road search ${label} must be text.`)
@@ -150,6 +218,7 @@ export function parseFoundRoadSearchSettings(raw: unknown): FoundRoadSearchSetti
     switchbacks: parseSwitchbackRouteOptions(r.switchbacks),
     ...(r.preset === undefined ? {} : { preset: r.preset as SearchPresetId }),
     ...(r.how === undefined ? {} : { how: text(r.how, 'note', MAX_FOUND_ROAD_NOTE_CHARS) }),
+    ...(r.drainageAllowance === undefined ? {} : { drainageAllowance: allowance(r.drainageAllowance) }),
     pointsKey: text(r.pointsKey, 'fingerprint', 100),
   }
 }
@@ -192,6 +261,14 @@ export function foundRoadSearchRows(
       label: 'Search prices',
       value: `Stream crossing ${money(record.crossingCost, record.currency)}; cross-drain ${money(record.crossDrainCost, record.currency)} (planning allowances)`,
     },
+    ...(record.drainageAllowance
+      ? [
+          {
+            label: 'Drainage allowance',
+            value: `${money(record.drainageAllowance.amount, record.currency)} for ${drainageSites(record.drainageAllowance)}, beside the construction estimate${edited ? '. It no longer applies, because the line moved' : ''}`,
+          },
+        ]
+      : []),
     ...(record.crossDrainAllowanceNote
       ? [{ label: 'Cross-drain allowance', value: record.crossDrainAllowanceNote }]
       : []),

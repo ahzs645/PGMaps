@@ -52,14 +52,34 @@ describe('campus camera', () => {
   it('lets go once the move has ended or the person has taken over', () => {
     const { flight, map, moves, stop } = setup()
     expect(flight.again(map)).toBe(false)
-    flight.start(map, building, false, 0)
-    expect(flight.again(map)).toBe(false)
     flight.start(map, building, false, 700)
     stop()
     expect(flight.again(map)).toBe(false)
     flight.start(map, building, false, 700)
     map.easeTo({ zoom: 17, duration: 300 })
     expect(flight.again(map)).toBe(false)
-    expect(moves).toHaveLength(4)
+    expect(moves).toHaveLength(3)
+  })
+
+  it('frames the place again while a phone’s sheet is still coming back over it', () => {
+    const { flight, map, moves, stop, wait } = setup()
+    let height = 667
+    flight.start(map, () => ({ offset: [0, height] }), true, 0)
+    height = 319
+    wait(900)
+    expect(flight.again(map)).toBe(true)
+    expect(moves[1]).toEqual({ offset: [0, 319], duration: 0 })
+    // The same after a move that took its time.
+    flight.start(map, building, false, 700)
+    wait(700)
+    stop()
+    wait(1000)
+    expect(flight.again(map)).toBe(true)
+    // Not once it has settled, nor after the person has moved the map.
+    wait(1300)
+    expect(flight.again(map)).toBe(false)
+    flight.start(map, building, false, 0)
+    flight.ended({ type: 'moveend', originalEvent: {} })
+    expect(flight.again(map)).toBe(false)
   })
 })

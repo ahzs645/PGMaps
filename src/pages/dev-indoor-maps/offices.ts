@@ -1,11 +1,14 @@
 /**
  * Who is where: UNBC's published offices, services, student groups and people joined to the map's
  * rooms. `scripts/indoor-maps/directory/refresh.mjs` writes the file. Names stay in search and the
- * panel, never on the map's labels. No DOM.
+ * panel. On the map's labels, only a group whose rooms are one place is named. No DOM.
  */
+import type { DirectoryIcon, DirectoryLink, DirectoryShow } from '../../../scripts/indoor-maps/directory/build.mjs'
 import type { CampusMapData, Destination } from './campusJourney'
-import { facilityPlace } from './facilityRoutes'
+import { facilityPlace, isFacility } from './facilityRoutes'
 import type { ModelRoom } from './modelNumbers'
+import type { Hours } from './openHours'
+import type { RoomLabel } from './roomLabels'
 
 export const groupKinds = {
   student: 'Student organizations',
@@ -28,6 +31,13 @@ export type OfficeGroup = {
   aka?: string[]
   parent?: string
   logo?: string
+  /** Stands for it on the map where it has no logo. */
+  icon?: DirectoryIcon
+  /** What stands for it on the map, where that is more than its rooms' own labels. */
+  show?: DirectoryShow
+  /** Pages besides its website, such as a booking form or a menu. */
+  links?: DirectoryLink[]
+  hours?: Hours
   note?: string
   /** Where it is when no room is known. */
   place?: string
@@ -38,6 +48,8 @@ export type OfficeGroup = {
   rooms?: { room: string; what?: string; source: string; enter?: string }[]
   /** Its rooms on a floor are one place. Choosing any of them shows them all, each still with its own number. */
   together?: boolean
+  /** With `together`, the room that stands for the others on its floor. Finding any of them leads to it. */
+  front?: string
 }
 export type OfficePerson = {
   slug: string
@@ -57,11 +69,15 @@ export type OfficePacket = {
   people: OfficePerson[]
   /** Which group comes first in a room that several share, by room. Any left out follow in the file's order. */
   order?: Record<string, string[]>
+  /** Rooms that are walked to through another, such as a reception: that room, then the ones inside. */
+  entrances?: Record<string, string[]>
 }
 export type OfficeEntry = { group: OfficeGroup; person?: undefined } | { person: OfficePerson; group?: undefined }
 /** An entry as a link names it. */
 export type OfficeRef = { group: string } | { person: string }
 export type OfficePlace = Destination | ModelRoom
+/** A place directions can lead to. The map's other rooms have a location only. */
+export type WalkPlace = Exclude<OfficePlace, { number: string }>
 type OfficeCampus = Pick<CampusMapData, 'network'> & {
   directory: Pick<CampusMapData['directory'], 'pick'>
   floors: CampusMapData['floors']
@@ -74,11 +90,35 @@ export const officeRef = (entry: OfficeEntry): OfficeRef =>
   entry.group ? { group: entry.group.id } : { person: entry.person.slug }
 export const officeKey = (entry: OfficeEntry) => (entry.group ? entry.group.id : 'person/' + entry.person.slug)
 
+/** What stands for a group on the map besides its rooms' own labels: what it asks for, or an icon given it for want of a logo. */
+export const markerOf = ({
+  show,
+  icon,
+  logo,
+}: Pick<OfficeGroup, 'show' | 'icon' | 'logo'>): DirectoryShow | undefined =>
+  show ?? (icon && !logo ? 'icon' : undefined)
+
+/** What an organization's entry can be without. */
+export const missingParts = {
+  room: 'No room',
+  logo: 'No logo',
+  website: 'No website of its own',
+  hours: 'No hours',
+} as const
+export type MissingPart = keyof typeof missingParts
+/** Whether an entry lacks a part. A page several entries give is not one's own. */
+export function lacks(group: OfficeGroup, part: MissingPart, all: readonly OfficeGroup[]) {
+  if (part === 'room') return !group.rooms?.length
+  if (part !== 'website') return !group[part]
+  return !group.url || all.some((other) => other.id !== group.id && other.url === group.url)
+}
+
 /** The number a room is known by, whichever list it comes from. */
 export const placeNumber = (place: OfficePlace) =>
   'number' in place ? place.number : 'key' in place ? place.name : place.id
-const floorOf = (place: OfficePlace) => ('floor' in place ? place.floor : 'level' in place ? place.level : undefined)
-const placeKey = (place: OfficePlace) => ('floor' in place ? place.floor : '') + '/' + placeNumber(place)
+const floorOf = (place: OfficePlace): string | undefined =>
+  'floor' in place ? place.floor : isFacility(place) ? place.level : undefined
+export const placeKey = (place: OfficePlace) => ('floor' in place ? place.floor : '') + '/' + placeNumber(place)
 
 /** A published room on the map. A bay such as 09-272B that is not drawn is shown at its room, 09-272. */
 export function officePlace(campus: OfficeCampus, number: string): OfficePlace | undefined {
@@ -170,10 +210,54 @@ export function officeDirectory(packet: OfficePacket, campus: OfficeCampus) {
     if (place) occupied.get(placeKey(place))?.sort((a, b) => turn(a) - turn(b))
   }
   const at = (place: OfficePlace) => occupied.get(placeKey(place)) ?? []
+  /** A group's rooms on the map, its front room first where it has one. */
+  function placesOf(entry: OfficeEntry) {
+    const { group } = entry
+    const front = group?.together ? group.front : undefined
+    return [...roomsOf(entry)]
+      .sort((a, b) => Number(b === front) - Number(a === front))
+      .flatMap((number) => placeOf(number) ?? [])
+  }
+  function combined(place: OfficePlace): { group: OfficeGroup; rooms: OfficePlace[] } | undefined {
+    const group = at(place).find((entry) => entry.group?.together)?.group
+    if (!group) return undefined
+    const near = placesOf({ group }).filter((room) => floorOf(room) === floorOf(place))
+    return near.length > 1 ? { group, rooms: near } : undefined
+  }
+  /** The room that stands for this one: the front room of the place it is part of, or itself. */
+  function frontOf(place: OfficePlace): OfficePlace {
+    const one = combined(place)
+    const front = one?.group.front && placeOf(one.group.front)
+    return front && floorOf(front) === floorOf(place) ? front : place
+  }
+  const inward = new Map<string, string>()
+  const lead = (room: string, enter: string) => {
+    const place = placeOf(room)
+    if (place) inward.set(placeKey(place), enter)
+  }
+  for (const [enter, rooms] of Object.entries(packet.entrances ?? {})) for (const room of rooms) lead(room, enter)
+  for (const { rooms } of packet.groups) for (const { room, enter } of rooms ?? []) if (enter) lead(room, enter)
+  /** Where directions go for a room the map has only a location for: the room it is entered through, if known. */
+  function wayIn(place: OfficePlace): WalkPlace | undefined {
+    if (!('number' in place)) return undefined
+    const front = frontOf(place)
+    const enter = inward.get(placeKey(place))
+    const way = 'number' in front ? enter && placeOf(enter) : front
+    return way && !('number' in way) ? way : undefined
+  }
+
+  /** An entry's rooms by floor, its main room's floor first. The map shows one floor at a time. */
+  function floorsOf(entry: OfficeEntry): OfficePlace[][] {
+    const floors = new Map<string | undefined, OfficePlace[]>()
+    for (const place of new Set(placesOf(entry)))
+      floors.set(floorOf(place), [...(floors.get(floorOf(place)) ?? []), place])
+    return [...floors.values()]
+  }
 
   return {
     retrieved: packet.retrieved,
     size: { groups: packet.groups.length, people: packet.people.length },
+    groups: packet.groups as readonly OfficeGroup[],
     placeOf,
     group: (id: string) => groups.get(id),
     find: (ref: OfficeRef): OfficeEntry | undefined => {
@@ -187,13 +271,43 @@ export function officeDirectory(packet: OfficePacket, campus: OfficeCampus) {
     peopleIn: (id: string) => members.get(id) ?? [],
     /** Everyone and everything published at a room. */
     at,
-    /** The group whose rooms are one place here, with those on this floor, the main one first. */
-    combined(place: OfficePlace): { group: OfficeGroup; rooms: OfficePlace[] } | undefined {
-      const group = at(place).find((entry) => entry.group?.together)?.group
-      if (!group) return undefined
-      const rooms = roomsOf({ group }).flatMap((number) => placeOf(number) ?? [])
-      const near = rooms.filter((room) => floorOf(room) === floorOf(place))
-      return near.length > 1 ? { group, rooms: near } : undefined
+    /** The same, with those of the rooms a front room stands for. */
+    here: (place: OfficePlace) =>
+      frontOf(place) === place && combined(place)?.group.front
+        ? [...new Set([place, ...combined(place)!.rooms].flatMap(at))]
+        : at(place),
+    /** Where to show an entry: its front room, or its first. */
+    mainOf: (entry: OfficeEntry): OfficePlace | undefined => placesOf(entry)[0],
+    /** The group whose rooms are one place here, with those on this floor, the front or main one first. */
+    combined,
+    frontOf,
+    wayIn,
+    floorsOf,
+    /**
+     * The map's labels for groups whose rooms are one place: the name once a floor, at the front or main room.
+     * A group with a marker has it at its main room, and once a floor where its rooms are one place.
+     */
+    mapLabels(): ReadonlyMap<string, RoomLabel> {
+      const labels = new Map<string, RoomLabel>()
+      for (const group of packet.groups.filter((g) => g.together)) {
+        const rooms = placesOf({ group })
+        for (const floor of new Set(rooms.map(floorOf))) {
+          const [main, ...others] = rooms.filter((room) => floorOf(room) === floor).map(placeNumber)
+          if (!others.length) continue
+          labels.set(main, { rank: 'room', text: group.name + '\n' + [main, ...others].join(', ') })
+          for (const number of others) labels.set(number, { rank: 'never', text: number })
+        }
+      }
+      for (const group of packet.groups) {
+        const show = markerOf(group)
+        const mark = show === 'name' ? undefined : show && show + '/' + group[show]
+        for (const [place] of show ? floorsOf({ group }).slice(0, group.together ? undefined : 1) : []) {
+          const number = placeNumber(place)
+          const name = labels.get(number) ?? { rank: 'room', text: (group.short ?? group.name) + '\n' + number }
+          labels.set(number, { ...name, ...(mark && { mark }) })
+        }
+      }
+      return labels
     },
     search(query: string, limit = { groups: 5, people: 6 }): OfficeEntry[] {
       const number = /^\s*\d{1,2}\s*-/.test(query) ? query.toUpperCase().replace(/\s/g, '').replace(/^\d-/, '0$&') : ''

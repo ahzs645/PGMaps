@@ -1,0 +1,15 @@
+{
+  "format": "pgmaps-ready-units/v1",
+  "units": [
+    {
+      "district": "Prince George",
+      "ndu": "McGregor Plateau",
+      "readOn": "2026-12-23",
+      "openings": 7018,
+      "fires": 38,
+      "mb": 11,
+      "file": "prince-george-mcgregor-plateau.json.gz",
+      "patches": "prince-george-mcgregor-plateau-patches.json.gz"
+    }
+  ]
+}

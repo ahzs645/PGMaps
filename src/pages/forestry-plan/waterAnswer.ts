@@ -1,7 +1,8 @@
 /** The answer on streams, wetlands and lakes, in words. DOM- and network-free. */
 import type { Answer } from './answers'
 import { LEAST_OVERLAP_HA } from './auto/published'
-import { RESERVES, type WaterBody, type WaterFacts } from './auto/water'
+import type { ReliefFacts } from './auto/relief'
+import { NARROW_M, RESERVES, type WaterBody, type WaterFacts } from './auto/water'
 import { ha, joined, measure, sentence, some } from './wording'
 
 const LAW = 'Forest Planning and Practices Regulation, ss. 47 to 51'
@@ -16,7 +17,28 @@ const joinOr = (items: string[]) =>
 export const bodyName = ({ name, kind, ha: size }: WaterBody) =>
   name ?? (size === undefined ? `a ${kind}` : `a ${ha(size)} ${kind}`)
 
-export function waterAnswer(water: WaterFacts, gross: number): Omit<Answer, 'topic' | 'from'> {
+/** Where the water leaves the ground: what a planner needs before any hectares of reserve. */
+function layout({ split, bodies }: WaterFacts, relief?: ReliefFacts) {
+  const on = bodies.some((b) => b.insideM || b.insideHa)
+  const said: string[] = []
+  if (split?.pieces.length && (split.pieces.length > 1 || on))
+    said.push(
+      split.pieces.length > 1
+        ? `The water splits the block into ${split.pieces.length} pieces: ${some(split.pieces.map(ha), 4)}.`
+        : `The water leaves one piece of ${ha(split.pieces[0])}.`,
+    )
+  if (split && split.narrowHa >= 0.1)
+    said.push(`${sentence(ha(split.narrowHa))} of that is in strips narrower than ${NARROW_M} m.`)
+  if (relief?.gullies)
+    said.push(
+      relief.gullyM >= 1
+        ? `${metres(relief.gullyM)} of stream runs in a gully up to ${Math.round(relief.deepestM)} m deep and ${Math.round(relief.widestM)} m across.`
+        : `The side of a gully ${Math.round(relief.deepestM)} m deep reaches ${ha(relief.gullyHa)} of the block.`,
+    )
+  return said.length ? said.join(' ') + ' ' : ''
+}
+
+export function waterAnswer(water: WaterFacts, gross: number, relief?: ReliefFacts): Omit<Answer, 'topic' | 'from'> {
   const { bodies, reserveHa, mostHa, managementHa, noWidths } = water
   const missed = 'Small streams are often missing from the map, so look for them on the ground.'
   if (!bodies.length)
@@ -64,23 +86,35 @@ export function waterAnswer(water: WaterFacts, gross: number): Omit<Answer, 'top
       ? 'Stream widths could not be read. '
       : 'Widths are worked out from the ground upstream unless a crew measured them. ') +
     'Distances are flat, not along the slope. ' +
+    (relief && !relief.lidar
+      ? 'No 1 m LiDAR covers this block, so a narrow gully would not show in the ground heights. '
+      : '') +
     missed
-  if (!keeps && !mightKeep && !managed)
+  const lead = layout(water, relief)
+  // What the water does to the block comes first. Each stream is in the table under it.
+  const more = lead ? { more: found.trim() } : {}
+  const start = lead || found
+  const gully = Boolean(relief?.gullies)
+  if (!keeps && !mightKeep && !managed && !gully)
     return {
       verdict: 'meets',
-      words: found + 'None of them keeps trees on the block.',
+      ...more,
+      words: start + 'None of them keeps trees on the block.',
       assumes,
       law: LAW,
       water: bodies,
     }
   return {
     verdict: 'settle',
-    words: found + strips + management,
-    next: keeps
-      ? 'Measure the streams in the field, or take the likely reserve out now.'
-      : mightKeep
-        ? 'Measure the streams in the field. A wider one keeps a reserve.'
-        : 'Decide what to leave in the management zone.',
+    ...more,
+    words: start + strips + management,
+    next: gully
+      ? 'Set the edge at the top of the gully, then measure the streams in the field.'
+      : keeps
+        ? 'Measure the streams in the field, or take the likely reserve out now.'
+        : mightKeep
+          ? 'Measure the streams in the field. A wider one keeps a reserve.'
+          : 'Decide what to leave in the management zone.',
     assumes,
     law: LAW,
     ...(keeps ? { closed: [RESERVES] } : {}),

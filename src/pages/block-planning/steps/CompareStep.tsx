@@ -3,8 +3,11 @@ import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { SelectField } from '@/components/ui/form-field'
 import { ToolSection, ToolDisclosure } from '@/components/ui/tool-section'
+import { TextButton } from '@/components/ui/text-button'
+import type { Period } from '../../forest-patches/analysis'
 import { explainPatches } from '../../forest-patches/explanation'
-import { movementTowardTarget, table } from '../../forest-patches/project'
+import { bins, movementTowardTarget, table } from '../../forest-patches/project'
+import { CLASS_COLOURS, CLASS_NAMES } from '../colors'
 import { ArchivedChecks } from '../ArchivedChecks'
 import { BoardCheckSection } from '../BoardCheckSection'
 import { FieldPriorities } from '../FieldPriorities'
@@ -27,10 +30,20 @@ import {
 } from '../planningIndex'
 import { footprintName, orderBoundaryInfo, periodYears } from '../plan'
 import { scheduleProject, type PlanAnalysis } from '../planAnalysis'
+import { closerThan, gapHa, gapWords, uncutSchedule, wholeUnit } from '../targetReading'
 import { shownResult } from '../usePlanAnalysis'
+import { cn } from '@/lib/utils'
 import type { StepProps } from './types'
 
 const pct = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
+
+const whole = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
+
+/** A gap from a target in few characters, for a table whose help says what plus and minus are. */
+const signed = (ha: number | null) => {
+  const n = Math.round(ha ?? 0)
+  return n ? (n > 0 ? '+' : '−') + whole.format(Math.abs(n)) : 'on target'
+}
 
 const raw = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 
@@ -64,7 +77,7 @@ function PlanningIndexSection({ plan, edit, result }: Pick<StepProps, 'plan' | '
           />
         ))}
       </div>
-      <CalculationFormula expression={indexFormula(weights)} />
+      <CalculationFormula expression={indexFormula(weights, leftOut)} />
       <div data-testid="block-planning-index">
         <CalculationTable
           caption="Schedules ranked by the planning index · raw value (scaled 0–1)"
@@ -87,7 +100,14 @@ function PlanningIndexSection({ plan, edit, result }: Pick<StepProps, 'plan' | '
       </div>
       {leftOut.length > 0 && (
         <p className="text-2xs text-muted-foreground">
-          Left out because a schedule has no value: {leftOut.join(', ')}.
+          Left out:{' '}
+          {INDEX_INDICATORS.filter((ind) => leftOut.includes(ind.id))
+            .map((ind) => ind.label.toLowerCase())
+            .join(', ')}
+          .{' '}
+          {wholeUnit(plan)
+            ? 'A schedule has no value for it.'
+            : 'The targets are for the whole unit, and only some of its openings are loaded.'}
         </p>
       )}
     </ToolSection>
@@ -209,13 +229,17 @@ export function CompareStep({
           options={[
             { value: 'schedules', label: 'Schedules' },
             { value: 'impact', label: 'Block impact' },
-            { value: 'methods', label: 'Patch methods' },
           ]}
           onChange={setComparison}
         />
       </div>
       <div hidden={comparison !== 'schedules'} className="space-y-1">
         <CompareSchedules {...props} onImpact={() => setComparison('impact')} />
+        <div className="border-t border-border/60 px-3 py-2">
+          <Button size="xs" variant="ghost" className="-ml-2" onClick={() => setComparison('methods')}>
+            Test a different joining distance
+          </Button>
+        </div>
       </div>
       {comparison === 'impact' && methods.impact && (
         <ImpactEditor methods={methods} inline={inlineResults} {...props} />
@@ -227,6 +251,24 @@ export function CompareStep({
   )
 }
 
+/** One schedule's young forest as a bar: its length against the schedule with the most, split by patch size. */
+function SizeMix({ period, most, lit }: { period: Period; most: number; lit: number | null }) {
+  return (
+    <div className="flex h-1.5 gap-0.5" style={{ width: `${most > 0 ? (period.totalHa / most) * 100 : 0}%` }}>
+      {period.classes.map(
+        (c, b) =>
+          c.ha > 0 && (
+            <span
+              key={c.bin}
+              className={cn('min-w-0.5 rounded-full', lit !== null && lit !== b && 'opacity-25')}
+              style={{ flex: `${c.ha} 0 0`, background: CLASS_COLOURS[bins[b]] }}
+            />
+          ),
+      )}
+    </div>
+  )
+}
+
 function CompareSchedules({
   onImpact,
   plan,
@@ -234,6 +276,8 @@ function CompareSchedules({
   analysis,
   shown,
   setShown,
+  sizeClass,
+  setSizeClass,
   oldForestMapOn,
   setOldForestMapOn,
 }: StepProps & { onImpact: () => void }) {
@@ -253,11 +297,12 @@ function CompareSchedules({
   if (analysis.status === 'failed') return <InlineAlert tone="error">{analysis.error}</InlineAlert>
   if (!result) return <InlineAlert loading>Calculating the young-forest patches…</InlineAlert>
   const index = years.indexOf(shown.year)
-  /** A period with no young forest at one end cannot be measured, so it is not counted as holding steady. */
-  const away = (values: (boolean | 0 | null)[]) => {
-    const measured = values.filter((v) => v !== null)
-    return `${measured.filter(Boolean).length} of ${measured.length}`
-  }
+  const unit = wholeUnit(plan)
+  const uncut = uncutSchedule(plan)
+  const without = uncut && result.runs.find((r) => r.schedule === uncut.id)?.periods[index]
+  const most = Math.max(...result.runs.map((r) => r.periods[index].totalHa))
+  const between = result.runs.map((r) => Math.round(r.periods[index].unclassifiedHa))
+  const [least, greatest] = [Math.min(...between), Math.max(...between)]
   return (
     <>
       <ToolSection
@@ -265,86 +310,117 @@ function CompareSchedules({
         help={
           <>
             <span className="block">
-              Each class’s share of young forest. An arrow down means it moved closer to its Table 7 target since the
-              period before. An arrow up means farther. The order asks for a trend toward the targets.
+              Hectares of young forest, aged 0–20, in each patch size. The bar is the same split, its length against the
+              schedule with the most. Press a size to light its patches on the map, or a schedule to show it there.
             </span>
             <span className="mt-1.5 block">
-              Five-year periods that ended farther from the targets, of those that could be measured:
+              {unit
+                ? 'Plus and minus are hectares over and under the size’s target share of that schedule’s young forest. The order asks for a trend toward the targets, not a pass in any one year.'
+                : 'The order’s targets are for the whole reporting unit, so they are not compared with only some of its openings.'}
             </span>
-            {result.runs.map((run) => (
-              <span key={run.schedule} className="mt-1 block">
-                <strong>{names[run.schedule]}</strong>: {away(run.distanceGrowth.map((v) => v && v > 0))} for the four
-                classes together, {away(run.movedAway)} for any one class
+            {uncut && (
+              <span className="mt-1.5 block">
+                {unit
+                  ? `Closer and farther compare each share with ${uncut.name} in the same year.`
+                  : `More and less are against ${uncut.name} in the same year.`}
               </span>
-            ))}
-            <span className="mt-1.5 block">
-              Adding the four together is PGMaps’ own measure. The order gives no score for it.
-            </span>
+            )}
           </>
         }
         summary={`${result.runs.length} schedules`}
         defaultOpen
       >
         {analysis.status === 'running' && <InlineAlert loading>Recalculating…</InlineAlert>}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[20rem] table-fixed text-xs" data-testid="block-planning-compare">
-            <thead>
-              <tr className="text-left">
-                <th className="w-[4.75rem] py-1 pr-2 font-medium">Patch size</th>
-                {result.runs.map((run) => (
-                  <th key={run.schedule} className="py-1 pr-2 font-medium">
-                    {names[run.schedule]}
+        <table className="w-full table-fixed text-xs tabular-nums" data-testid="block-planning-compare">
+          <thead>
+            <tr className="align-top">
+              <th className="w-[26%] py-1 pr-2 text-left font-medium">Young ha</th>
+              {table.labels.map((label, b) => (
+                <th key={label} className="py-1 pl-1 text-right font-medium">
+                  <TextButton
+                    tone="muted"
+                    aria-pressed={sizeClass === b}
+                    aria-label={`${CLASS_NAMES[b]}, ${label}`}
+                    title={`${label}. ${sizeClass === b ? 'Show every patch size' : 'Light these patches on the map'}`}
+                    className="-mx-1 gap-1 px-1 whitespace-nowrap text-foreground aria-pressed:bg-muted"
+                    onClick={() => setSizeClass(sizeClass === b ? null : b)}
+                  >
+                    <span
+                      aria-hidden
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ background: CLASS_COLOURS[bins[b]] }}
+                    />
+                    {/* The full name wraps in a narrow panel, and then no two dots line up. */}
+                    {b === 3 ? 'X-large' : CLASS_NAMES[b]}
+                  </TextButton>
+                  {unit && (
+                    <span className="block text-2xs font-normal text-muted-foreground">
+                      target {pct.format(result.runs[0].periods[index].classes[b].target)}%
+                    </span>
+                  )}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {result.runs.map((run) => {
+              const now = run.periods[index]
+              return [
+                <tr key={run.schedule} className="border-t align-top">
+                  <th scope="row" className="py-1.5 pr-2 text-left font-normal">
+                    <TextButton
+                      tone="muted"
+                      className="text-left text-foreground aria-pressed:font-medium"
+                      aria-pressed={run.schedule === shown.schedule}
+                      title="Show this schedule on the map"
+                      onClick={() => setShown({ schedule: run.schedule })}
+                    >
+                      {names[run.schedule]}
+                    </TextButton>
+                    <span className="block text-2xs text-muted-foreground">{whole.format(now.totalHa)} ha</span>
                   </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {table.labels.map((label, b) => {
-                const target = result.runs[0].periods[index].classes[b].target
-                return (
-                  <tr key={label} className="border-t align-top">
-                    <th scope="row" className="py-1 pr-2 text-left font-normal">
-                      {label}
-                      <span className="block text-2xs text-muted-foreground">target {pct.format(target)}%</span>
-                    </th>
-                    {result.runs.map((run) => {
-                      const now = run.periods[index].classes[b].percent
-                      const before = index > 0 ? run.periods[index - 1].classes[b].percent : null
-                      return (
-                        <td key={run.schedule} className="whitespace-nowrap py-1 pr-1">
-                          {now === null ? '—' : `${pct.format(now)}%`}{' '}
-                          {index > 0 && now !== null && <Movement before={before} after={now} target={target} />}
-                        </td>
-                      )
-                    })}
-                  </tr>
-                )
-              })}
-              <tr className="border-t">
-                <th scope="row" className="py-1 pr-2 text-left font-normal">
-                  Unclassified
-                </th>
-                {result.runs.map(({ schedule, periods }) => (
-                  <td key={schedule} className="py-1 pr-2">
-                    {periods[index].totalHa
-                      ? ((100 * periods[index].unclassifiedHa) / periods[index].totalHa).toFixed(2) + '%'
-                      : '—'}
+                  {now.classes.map((c, b) => {
+                    const change = without && run.schedule !== uncut.id ? c.ha - without.classes[b].ha : 0
+                    const closer = unit && without && run.schedule !== uncut.id ? closerThan(without, now, b) : null
+                    return (
+                      <td key={c.bin} className="py-1.5 pl-1 text-right">
+                        {whole.format(c.ha)}
+                        {unit && now.totalHa > 0 && (
+                          <span className="block whitespace-nowrap text-2xs" title={gapWords(gapHa(now, b))}>
+                            {signed(gapHa(now, b))}
+                          </span>
+                        )}
+                        {closer !== null && Math.abs(closer) >= 0.05 && (
+                          <span className={cn('block text-2xs', closer > 0 ? 'text-muted-foreground' : 'text-warning')}>
+                            {closer > 0 ? 'closer' : 'farther'}
+                          </span>
+                        )}
+                        {!unit && Math.abs(change) >= 0.5 && (
+                          <span className="block text-2xs text-muted-foreground">
+                            {whole.format(Math.abs(change))} {change > 0 ? 'more' : 'less'}
+                          </span>
+                        )}
+                      </td>
+                    )
+                  })}
+                </tr>,
+                <tr key={run.schedule + ' mix'} aria-hidden>
+                  <td colSpan={now.classes.length + 1} className="pb-2">
+                    <SizeMix period={now} most={most} lit={sizeClass} />
                   </td>
-                ))}
-              </tr>
-              <tr className="border-t">
-                <th scope="row" className="py-1 pr-2 text-left font-normal">
-                  Young (ha)
-                </th>
-                {result.runs.map((run) => (
-                  <td key={run.schedule} className="whitespace-nowrap py-1 pr-1">
-                    {pct.format(run.periods[index].totalHa)}
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                </tr>,
+              ]
+            })}
+          </tbody>
+        </table>
+        {greatest > 0 && (
+          <p className="text-2xs text-muted-foreground" data-testid="block-planning-between-sizes">
+            {least === greatest
+              ? `${whole.format(greatest)} ha more`
+              : `${whole.format(least)} to ${whole.format(greatest)} ha more`}{' '}
+            is in patches between two sizes, so in none of them.
+          </p>
+        )}
       </ToolSection>
 
       {published && <PublishedFigures unit={published} plan={plan} />}
@@ -357,7 +433,7 @@ function CompareSchedules({
         setOldForestMapOn={setOldForestMapOn}
       />
 
-      <PlanningIndexSection plan={plan} edit={edit} result={result} />
+      {unit && <PlanningIndexSection plan={plan} edit={edit} result={result} />}
 
       <ToolSection
         title="Explain a figure"
@@ -388,6 +464,7 @@ function CompareSchedules({
               scenario="proposed"
               onComparison={() => {}}
               nameOf={nameOf}
+              unit={unit}
             />
             <ToolDisclosure label="Field measurement priorities">
               <FieldPriorities

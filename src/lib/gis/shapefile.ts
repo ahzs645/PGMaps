@@ -45,12 +45,15 @@ function header(view: DataView, shapeType: number, lengthBytes: number, box: num
 
 function bounds(points: Coordinate[]) {
   if (!points.length) return [0, 0, 0, 0]
-  return [
-    Math.min(...points.map((p) => p[0])),
-    Math.min(...points.map((p) => p[1])),
-    Math.max(...points.map((p) => p[0])),
-    Math.max(...points.map((p) => p[1])),
-  ]
+  // Not `Math.min(...)`: a contour layer has more points than a call can take arguments.
+  const box = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const [x, y] of points) {
+    box[0] = Math.min(box[0], x)
+    box[1] = Math.min(box[1], y)
+    box[2] = Math.max(box[2], x)
+    box[3] = Math.max(box[3], y)
+  }
+  return box
 }
 
 /** dBase III limits: a numeric field holds at most 19 characters, a text field 254 bytes. */
@@ -92,15 +95,19 @@ export function encodeDbf(
     const values = rows.map((row) => row[f.name])
     if (f.type === 'N') {
       const decimals = f.decimals ?? 0
-      const widest = Math.max(
+      const widest = values.reduce<number>(
+        (most, v) =>
+          typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e21
+            ? Math.max(most, numberText(v, decimals).length)
+            : most,
         0,
-        ...values.map((v) =>
-          typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e21 ? numberText(v, decimals).length : 0,
-        ),
       )
       return { ...f, length: Math.min(DBF_MAX_NUMBER_WIDTH, Math.max(f.length, widest)) }
     }
-    const widest = Math.max(0, ...values.map((v) => (v == null ? 0 : encoder.encode(String(v)).length)))
+    const widest = values.reduce<number>(
+      (most, v) => (v == null ? most : Math.max(most, encoder.encode(String(v)).length)),
+      0,
+    )
     return { ...f, length: Math.min(DBF_MAX_TEXT_BYTES, Math.max(f.length, widest)) }
   })
   const recordLength = 1 + sized.reduce((sum, f) => sum + f.length, 0)

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
-import { decode } from 'fast-png'
+import { decode, encode } from 'fast-png'
 import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { openStep, openTab, steps } from './step-tools'
 import { choose, expectSelected } from './styled-select'
 const samples = JSON.parse(readFileSync('src/pages/dev-cutblock/examples.json', 'utf8')) as Record<
@@ -41,6 +42,13 @@ async function example(page: Page, id: string) {
   // A phone uncovers the map with the block on it.
   if ((page.viewportSize()?.width ?? 1280) < 768) await expect(page.getByRole('dialog')).toHaveCount(0)
 }
+/** The exact figures sit behind the (i) beside the block's hectares. */
+async function aboutBlock(page: Page, text: string) {
+  await button(page, 'About this block').click()
+  await expect(page.getByText(text).filter({ visible: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByText(text).filter({ visible: true })).toHaveCount(0)
+}
 async function unitsPainted(page: Page) {
   await expect
     .poll(async () => {
@@ -66,7 +74,7 @@ test('real FTEN block → road buffer → preview, apply, undo, reload and separ
     .first()
     .click()
   await example(page, '1006009')
-  await expect(page.getByText('15.040 ha')).toBeVisible()
+  await aboutBlock(page, '15.040 ha')
   await act(page, 'Preview units').click()
   await expect(page.getByText('4.041 ha')).toBeVisible()
   await expect(page.getByText('10.999 ha')).toBeVisible()
@@ -90,11 +98,117 @@ test('real FTEN block → road buffer → preview, apply, undo, reload and separ
   })
   expect((await download(page, 'Review CSV')).toString()).toContain('Opening 1665275')
 })
+test('the ground shows under a block, stays on, and the block goes to a GPS', async ({ page }) => {
+  await open(page)
+  await example(page, '1006009')
+  await page.getByRole('button', { name: 'Basemap' }).press('Enter')
+  // By their words, one after another: the first used to close the panel.
+  for (const name of ['Hillshade', 'Contours', 'Slope']) await page.getByText(name, { exact: true }).click()
+  await page.keyboard.press('Escape')
+  await page.reload()
+  await page.getByRole('button', { name: 'Basemap' }).press('Enter')
+  for (const name of ['Hillshade', 'Contours', 'Slope'])
+    await expect(page.getByRole('checkbox', { name })).toBeChecked()
+  await page.keyboard.press('Escape')
+  await tab(page, 'Review')
+  const gpx = (await download(page, 'GPS file (GPX)')).toString()
+  expect(gpx).toContain('<name>Opening 1665275</name><desc>15.0 ha gross</desc>')
+})
+test('contours keep to what the ground holds, and LiDAR files for the view can be added', async ({ page }) => {
+  // Flat general ground, and an NRCan that does not answer.
+  await page.route('https://datacube.services.geo.ca/**', (r) => r.fulfill({ status: 503, body: '' }))
+  const url = 'https://nrs.objectstore.gov.bc.ca/gdwuts/093/a.tif'
+  await page.route('**/arcgis/rest/services/**/query', (r) =>
+    r.fulfill({
+      json: {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            geometry: {
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [-122.8, 53.8],
+                  [-122.7, 53.8],
+                  [-122.7, 53.9],
+                  [-122.8, 53.8],
+                ],
+              ],
+            },
+            properties: { OBJECTID: 1, maptile: '093g_test', filename: 'a.tif', year: 2024, s3Url: url },
+          },
+        ],
+      },
+    }),
+  )
+  await open(page)
+  await button(page, 'Basemap').click()
+  await page.getByRole('checkbox', { name: 'Contours' }).check()
+  const spacing = page.getByRole('group', { name: 'Metres between lines' })
+  await expect(spacing).toContainText('10 m')
+  await expect(spacing).not.toContainText('5')
+  await expect(page.locator('[data-ground-text]')).toHaveText('General, about 20 m. LiDAR did not answer.')
+
+  await button(page, 'Elevation settings').click()
+  const dialog = page.getByRole('dialog', { name: 'Elevation' })
+  await expect(dialog.getByRole('link', { name: 'Download a.tif' }).first()).toHaveAttribute('href', url)
+  await dialog
+    .getByLabel('LiDAR ground files')
+    .setInputFiles({ name: 'notes.tif', mimeType: 'image/tiff', buffer: Buffer.from('not a tiff') })
+  await expect(dialog.getByText('This is not a GeoTIFF.')).toBeVisible()
+  await button(page, 'Remove notes.tif').click()
+  await expect(dialog.getByText('notes.tif')).toHaveCount(0)
+})
+
+/** A Terrarium elevation tile rising 1 m a cell eastward from 700 m. */
+const SLOPE_TILE = Buffer.from(
+  encode({
+    width: 256,
+    height: 256,
+    channels: 3,
+    data: Uint8Array.from({ length: 256 * 256 * 3 }, (_, i) => {
+      const metres = 32768 + 700 + (Math.floor(i / 3) % 256)
+      return [metres >> 8, metres & 255, 0][i % 3]
+    }),
+  }),
+)
+test('the contours and the ground in view download for ArcGIS Pro', async ({ page }) => {
+  // No LiDAR anywhere, so the export is general ground: a slope of 1 m for every cell across a tile.
+  await page.route('https://datacube.services.geo.ca/**', (r) => r.fulfill({ status: 503, body: '' }))
+  await page.route('**/elevation-tiles-prod/terrarium/**', (r) =>
+    r.fulfill({ contentType: 'image/png', body: SLOPE_TILE }),
+  )
+  await open(page)
+  await button(page, 'Basemap').click()
+  await page.getByRole('checkbox', { name: 'Contours' }).check()
+  await button(page, 'Export contours').click()
+  const dialog = page.getByRole('dialog', { name: 'Export contours' })
+  // With no LiDAR in the view there is no ground to choose.
+  await expect(dialog.getByRole('group', { name: 'Drawn from' })).toHaveCount(0)
+  const take = async (name: string) => {
+    const waiting = page.waitForEvent('download')
+    await dialog.getByRole('button', { name, exact: true }).click()
+    const file = await waiting
+    return { name: file.suggestedFilename(), bytes: await readFile((await file.path())!) }
+  }
+  const pack = await take('Contours')
+  expect(pack.name).toMatch(/^contours_\d+m_.*\.gpkg$/)
+  expect(pack.bytes.subarray(0, 15).toString()).toBe('SQLite format 3')
+  await dialog.getByRole('button', { name: 'Shapefile' }).click()
+  const shapes = await take('Contours')
+  expect(shapes.name).toMatch(/\.zip$/)
+  expect(shapes.bytes.includes('contours.shp')).toBe(true)
+  const raster = await take('Elevation raster')
+  expect(raster.name).toMatch(/^elevation_.*\.tif$/)
+  expect(raster.bytes.subarray(0, 2).toString()).toBe('II')
+})
+
 test('a reviewed FTEN opening becomes one scheduled block and keeps its year on repeat', async ({ page }) => {
   test.setTimeout(180000)
   await open(page)
   await example(page, '1006009')
-  await expect(page.getByText('15.040 ha')).toBeVisible()
+  await aboutBlock(page, '15.040 ha')
   await tab(page, 'Review')
   await act(page, 'Schedule selected block').click()
   const candidate = page.getByRole('region', { name: 'Candidate block' })
@@ -136,14 +250,14 @@ test('multipart section selection, explode, reassign, merge, clear, restore and 
   await choose(page.getByLabel('Merge into'), { label: 'B' })
   await act(page, 'Merge blocks').click()
   await act(page, 'Apply changes').click()
-  await expect(page.getByText('37.693 ha')).toBeVisible()
+  await aboutBlock(page, '37.693 ha')
   await act(page, 'Clear shape').click()
   await act(page, 'Apply changes').click()
-  await expect(page.getByText('Recorded area 0.000 ha')).toBeVisible()
+  await aboutBlock(page, 'Recorded area 0.000 ha')
   await quick(page, 'Undo').click()
   await act(page, 'Remove shape record').click()
   await act(page, 'Apply changes').click()
-  await expect(page.getByText('Recorded area 37.693 ha')).toBeVisible()
+  await aboutBlock(page, 'Recorded area 37.693 ha')
 })
 test('real invalid ring is located and a draft remains available but export is blocked', async ({ page }) => {
   await open(page)

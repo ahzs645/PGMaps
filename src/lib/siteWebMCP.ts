@@ -40,6 +40,15 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     tags: ['walking', 'isochrone', 'travel time', 'places', 'prince george', 'san francisco'],
   },
   {
+    id: 'trip-planner',
+    title: 'Trip planner',
+    description:
+      'A camping loop through B.C. worked out leg by leg on the road network, rated for grades, with open road, land and weather layers and places to stop.',
+    path: '/dev/trip-planner',
+    stage: 'lab',
+    tags: ['trip', 'rv', 'camping', 'routes', 'grades', 'weather', 'traffic cameras', 'layers'],
+  },
+  {
     id: 'ask-map',
     title: 'Ask the map',
     description:

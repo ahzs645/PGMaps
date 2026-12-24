@@ -6,23 +6,30 @@ arrangement of the same commands, the same panels and the same project. Every fo
 a person works on something opens in the **Ribbon**, as road design does, unless they chose another
 interface before (visual quality starts in Guided mode on a phone):
 
-| Tool                                            | Layout file                          | Kit                                                  | Interfaces                                 |
-| ----------------------------------------------- | ------------------------------------ | ---------------------------------------------------- | ------------------------------------------ |
-| Block planning (`/dev/forestry/block-planning`) | `public/block-planning-layouts.json` | `src/pages/block-planning/interface/`                | Guided mode, Ribbon, Guided map, Dashboard |
-| Road design (`/dev/forestry/road-design`)       | `public/workspace-layouts.json`      | `src/pages/dev-forestry-roads/interface/roadKit.tsx` | Ribbon, Guided map, Guided mode, Dashboard |
-| Visual quality (`/dev/forestry/visual-quality`) | `public/visuals-layouts.json`        | `src/pages/dev-forestry/interface/visualsKit.tsx`    | Guided mode, Ribbon                        |
-| Legal review (`/dev/forestry/legal-review`)     | `public/legal-review-layouts.json`   | `src/pages/legal-review/interface/`                  | Guided mode, Ribbon                        |
-| Timber volume (`/dev/forestry/timber-volume`)   | `public/timber-volume-layouts.json`  | `src/pages/dev-forestry-volume/interface/`           | Ribbon, Guided mode                        |
-| Cutblock editor and Standards unit builder      | `public/cutblock-layouts.json`       | `src/pages/dev-cutblock/interface/tool.ts`           | Ribbon, Guided mode                        |
-| THLB impact (`/dev/forestry/thlb-impact`)       | `public/thlb-layouts.json`           | `src/pages/dev-thlb/interface/tool.ts`               | Ribbon, Guided mode                        |
-| Fuel types (`/dev/forestry/fuel-types`)         | `public/fuel-types-layouts.json`     | `src/pages/dev-fuel-types/interface/tool.ts`         | Ribbon, Guided mode                        |
-| Watershed ECA (`/dev/forestry/eca`)             | `public/eca-layouts.json`            | `src/pages/eca/interface/tool.ts`                    | Ribbon, Guided mode                        |
+| Tool                                               | Layout file                          | Kit                                                  | Interfaces                                 |
+| -------------------------------------------------- | ------------------------------------ | ---------------------------------------------------- | ------------------------------------------ |
+| Block planning (`/dev/forestry/block-planning`)    | `public/block-planning-layouts.json` | `src/pages/block-planning/interface/`                | Guided mode, Ribbon, Guided map, Dashboard |
+| Road design (`/dev/forestry/road-design`)          | `public/workspace-layouts.json`      | `src/pages/dev-forestry-roads/interface/roadKit.tsx` | Ribbon, Guided map, Guided mode, Dashboard |
+| Visual quality (`/dev/forestry/visual-quality`)    | `public/visuals-layouts.json`        | `src/pages/dev-forestry/interface/visualsKit.tsx`    | Guided mode, Ribbon                        |
+| Legal review (`/dev/forestry/legal-review`)        | `public/legal-review-layouts.json`   | `src/pages/legal-review/interface/`                  | Guided mode, Ribbon                        |
+| Timber volume (`/dev/forestry/timber-volume`)      | `public/timber-volume-layouts.json`  | `src/pages/dev-forestry-volume/interface/`           | Ribbon, Guided mode                        |
+| Cutblock editor and Standards unit builder         | `public/cutblock-layouts.json`       | `src/pages/dev-cutblock/interface/tool.ts`           | Ribbon, Guided mode                        |
+| THLB impact (`/dev/forestry/thlb-impact`)          | `public/thlb-layouts.json`           | `src/pages/dev-thlb/interface/tool.ts`               | Ribbon, Guided mode                        |
+| Fuel types (`/dev/forestry/fuel-types`)            | `public/fuel-types-layouts.json`     | `src/pages/dev-fuel-types/interface/tool.ts`         | Ribbon, Guided mode                        |
+| Watershed ECA (`/dev/forestry/eca`)                | `public/eca-layouts.json`            | `src/pages/eca/interface/tool.ts`                    | Ribbon, Guided mode                        |
+| UNBC campus editor (`/dev/indoor-maps?edit=paths`) | `public/campus-editor-layouts.json`  | `src/pages/dev-indoor-maps/editor/tool.ts`           | Ribbon, Guided map, Guided mode, Dashboard |
 
 The road designer's guide to its own file is
 [forestry-road-design/workspace-layouts.md](forestry-road-design/workspace-layouts.md); the
 format and the renderers described there are this kit's, so everything it says about sections,
 `primary`, `more`, `rows`, the compact ribbon, Find tools, Customize ribbon and the header strip
 holds for every tool.
+
+The kit has no keyboard shortcuts of its own. A command's `shortcut` only shows its keys in the
+tooltip. The campus editor listens for its keys in `editor/useEditorKeys.ts`, decides what they
+mean in `editor/editorKeys.ts` (no DOM), and gives the single letters to the map's own list with
+`MapPageKeyBindings`. Its search, checks and selection come from the steps through
+`editor/registry.ts`; see [indoor-maps.md](indoor-maps.md#the-campus-editor).
 
 ## What is shared and what each tool brings
 
@@ -135,7 +142,7 @@ chooser, or the layout's icon stands in.
 
 ## Adding a tool
 
-A tool that is a few steps beside a map or a result (the last five in the table) needs no page
+A tool that is a few steps beside a map or a result (the last six in the table) needs no page
 shell of its own. It takes the step shell, which does everything in the longer list below:
 
 1. `defineStepTool({ storage, title, file, commands, widgets, steps, workspace, columns, … })`

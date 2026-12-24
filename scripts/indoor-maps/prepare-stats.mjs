@@ -74,6 +74,7 @@ try {
   const { roomLabel } = await load('roomLabels.ts')
   const { isStairNumber } = await load('modelNumbers.ts')
   const { drawingColours } = await load('presentation.ts')
+  const { checkLinks } = await load('campusRules.ts')
   const ground = local('campus-ground.json')
 
   const kind = Object.fromEntries(statKinds.map((name, i) => [name, i]))
@@ -114,6 +115,7 @@ try {
     nodeOf.set(vertex, addNode(storey, ...drawn(x, y, db.levels[level][1], storey)))
   }
   const lifts = new Map()
+  const checked = new Set(local('confirmed-lifts.json'))
   for (const e of db.e) {
     const change = e.change == null ? undefined : db.t[e.change]
     const name = names[e.k]
@@ -124,12 +126,26 @@ try {
     const via = level
       ? (e.via ?? []).map(([x, y], i) => drawn(x, y, e.z?.[i + 1] ?? db.levels[db.v[e.a][2]][1], storey).map(mm))
       : []
+    // Also one that has been checked since: the directions still take it only where nothing else joins two places.
     addEdge(a, b, e.m, name === 'lift' && change.uncertain ? 'unconfirmed lift' : name, via)
     if (name === 'lift')
       for (const vertex of [e.a, e.b]) {
-        const confirmed = !change.uncertain || lifts.get(vertex)?.confirmed === true
+        const confirmed = !change.uncertain || checked.has(change.name) || lifts.get(vertex)?.confirmed === true
         lifts.set(vertex, { id: change.id, name: change.name, confirmed })
       }
+  }
+
+  // Our own links (link-edits.json), which the page's directions join to the same points.
+  const added = checkLinks(local('link-edits.json'))
+  if (added.problems.length) throw Error('Check link-edits.json: ' + added.problems[0].message)
+  for (const { id, floor, from, to } of added.items) {
+    const index = storeys.indexOf(floor)
+    const [a, b] = [from, to].map(([x, z]) =>
+      nodes.findIndex(([storey, u, v]) => storey === index && Math.hypot(u - mm(x), v - mm(z)) <= 50),
+    )
+    if (a < 0 || b < 0) throw Error('No network points for the added link ' + id)
+    const [[, ax, az], [, bx, bz]] = [nodes[a], nodes[b]]
+    addEdge(a, b, Math.hypot(ax - bx, az - bz) / 1000, 'level')
   }
 
   // The visitor's directory. The solver refuses the area over the theatre seats, 06-213.

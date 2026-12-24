@@ -191,7 +191,7 @@ export function SaveExportDialog({
               ) : (
                 file !== null && (
                   <FramePages
-                    className="min-h-[50vh] flex-1"
+                    className="min-h-[50vh] flex-1 max-md:order-last"
                     title={output.label}
                     html={chosen === 'summary' ? file : textPage(file)}
                     page={chosen === 'summary' ? 'document' : 'screen'}

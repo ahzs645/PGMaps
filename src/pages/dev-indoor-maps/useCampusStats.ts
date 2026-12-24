@@ -7,10 +7,13 @@ import { statTargets } from './campusStatsTypes'
 import { closestRoom, distanceClasses, metresText, roomTint, spreadOf, timeText, walkFloors } from './campusStatsView'
 import type { Storey } from './mapFloors'
 import { campusStatsAtom } from './state/stats'
+import { stepMapAtom } from './state/web'
+import type { StepMap } from './stepMap'
 import { useDark } from './useDark'
 import type { XY } from './walking'
 
 const idle = notAsked<CampusStats, Error>('indoor-maps:stats-idle')
+const noMap = notAsked<StepMap, Error>('indoor-maps:step-map-idle')
 const kinds = Object.keys(statTargets) as StatTarget[]
 /** The closest, and two others to compare it with. */
 const CHOICES = 3
@@ -34,6 +37,8 @@ export function useCampusStats(
   reveal: (storey: Storey, points: XY[]) => void,
 ) {
   const { data: stats, error, retry } = useRead(open ? campusStatsAtom : idle)
+  // Only for how the line is drawn. Without it the walk is shown along the middle of each hallway.
+  const { data: map } = useRead(open ? stepMapAtom : noMap)
   const dark = useDark()
   const [profile, setProfile] = useState<StatProfile>(start?.profile ?? 'walk')
   const [from, setFrom] = useState<StatStart | undefined>(start?.from)
@@ -71,7 +76,7 @@ export function useCampusStats(
     const found = nearby?.get(kind)?.[choice]
     return found && standing ? { ...found, from: standing.room ?? standing, to: found.place } : longest
   }, [nearby, kind, choice, standing, longest])
-  const trip = useMemo(() => (walk?.line.length ? { floors: walkFloors(walk) } : undefined), [walk])
+  const trip = useMemo(() => (walk?.line.length ? { floors: walkFloors(walk, map) } : undefined), [walk, map])
 
   const rows = useMemo(
     () => (open && colour ? stats?.field(colour, profile) : undefined),

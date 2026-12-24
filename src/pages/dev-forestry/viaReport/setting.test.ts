@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { collectPlacesFromMap, placesFromFeatures, type BasemapQueryMap } from '../basemapContext'
-import {
-  compassWord,
-  groundAspect,
-  placesAround,
-  reportSetting,
-  settingLocation,
-  speciesName,
-  standCharacter,
-} from './setting'
+import { speciesName } from '@/lib/forestry/vriSpecies'
+import { compassWord, groundAspect, placesAround, reportSetting, settingLocation, standCharacter } from './setting'
 import type { SettingPlace } from './setting'
 
 // A square of ground near 50° N, about 1.4 km a side; names are placeholders.

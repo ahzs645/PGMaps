@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["fwa", "lake"],
   "opacity": 0.7,
+  "preview": { "place": "Kelowna", "at": [-119.49, 49.89], "zoom": 11 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_BASEMAPPING.FWA_LAKES_POLY",
@@ -22,7 +23,7 @@
         "label": "Lakes and names"
       }
     ],
-    "minZoom": 8,
+    "minZoom": 11,
     "identify": [
       {
         "field": "GNIS_NAME_1",

@@ -4,9 +4,12 @@ import { CROSS_DRAIN_COST_DEFAULT, DEFAULT_CROSS_DRAIN_LENGTH_M } from './culver
 import {
   calendarDay,
   crossDrainAllowanceNote,
+  drainageGap,
   foundRoadSearchRows,
+  planningCost,
   foundRoadSearchSettings,
   foundRoadSearchSummary,
+  heldDrainageAllowance,
   parseFoundRoadSearchSettings,
 } from './foundRoadSearch'
 import { parseProject, projectReportHtml, serializeProject } from './project'
@@ -35,6 +38,28 @@ const record = (
   })
 
 describe('found-road search settings', () => {
+  it('keeps the drainage allowance until the line is edited or a culvert is placed', () => {
+    const road = createDemoProject().alignments[0]
+    const searchSettings = record(road, { drainage: { allowance: 11_000, crossings: 1, crossDrains: 2 } })
+    const plain = { ...road, engineering: undefined, searchSettings }
+    expect(parseFoundRoadSearchSettings(JSON.parse(JSON.stringify(searchSettings)))).toEqual(searchSettings)
+    expect(heldDrainageAllowance(plain)).toEqual({ amount: 11_000, crossings: 1, crossDrains: 2 })
+    expect(heldDrainageAllowance({ ...plain, points: road.points.slice(1) })).toBeUndefined()
+    // A culvert is priced in the build, so it takes one site of its own kind and no more.
+    const placed = (...culverts: { kind?: string }[]) => ({ ...plain, engineering: { culverts } as never })
+    expect(heldDrainageAllowance(placed({}))).toEqual({ amount: 9_500, crossings: 1, crossDrains: 1 })
+    expect(heldDrainageAllowance(placed({ kind: 'stream' }))).toEqual({ amount: 3_000, crossings: 0, crossDrains: 2 })
+    expect(heldDrainageAllowance(placed({ kind: 'stream' }, {}, {}))).toBeUndefined()
+    expect(planningCost(plain, 14_000)).toMatchObject({ build: 14_000, total: 25_000 })
+    expect(drainageGap(plain)).toBeNull()
+    expect(drainageGap({ ...plain, points: road.points.slice(1) })).toMatch(/since the line moved/)
+    expect(drainageGap({ ...plain, searchSettings: undefined })).toBe('drainage not priced')
+    expect(record(road, { drainage: null })).not.toHaveProperty('drainageAllowance')
+    expect(() => parseFoundRoadSearchSettings({ ...searchSettings, drainageAllowance: { amount: -1 } })).toThrow(
+      'drainage allowance',
+    )
+  })
+
   it('keeps the goal, limits, corridor, ground window, switchbacks, prices and day', () => {
     const project = createDemoProject()
     const road = project.alignments[0]

@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["mto", "mineral", "placer", "claim", "coal"],
   "opacity": 0.4,
+  "preview": { "place": "Kamloops", "at": [-120.33, 50.68], "zoom": 8 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_MINERAL_TENURE.MTA_ACQUIRED_TENURE_SVW",

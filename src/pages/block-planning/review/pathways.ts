@@ -11,6 +11,7 @@ import { firstShortfall, metOnlyWithD4, oldForestCurrent } from '../records'
 import type { FactSet } from '../../../../packages/legal-rules/src/contract'
 import { entryOf, periodYears, type Plan } from '../plan'
 import type { PlanAnalysis } from '../planAnalysis'
+import { wholeUnit } from '../targetReading'
 import { distributionTrend, trendEvidence } from '../../forest-patches/legalEvidence'
 import type { Measurement } from '../../../../packages/legal-rules/engine/spatialFacts'
 import patchOperation from '../../../../packages/legal-rules/spatial/patch-analysis.json'
@@ -57,9 +58,10 @@ export const trendYearOf = (plan: Plan) => {
  * The schedule under review over the trend interval: how much the distribution's summed distance
  * from the Table 7 targets grew (the test from `bc.pgtsa.biodiversity` 1.3.0), whether any one class
  * moved away (the test of earlier releases, and the evidence of which classes did), and both in words.
+ * Null until the whole unit is loaded: the targets are shares of a unit's young forest, not of a few openings.
  */
 export function measuredTrend(plan: Plan, result: PlanAnalysis | undefined) {
-  if (!result) return null
+  if (!result || !wholeUnit(plan)) return null
   const year = trendYearOf(plan)
   const run = result.runs.find((r) => r.schedule === plan.reviewSchedule)
   const index = periodYears(plan.area.startYear).indexOf(year)
@@ -131,7 +133,9 @@ export function pathways(plan: Plan, facts: FactSet | undefined, result: PlanAna
         ? trend.growth === null
           ? `No complete distribution for ${trend.year - 5}–${trend.year}.`
           : `${trend.year - 5}–${trend.year}, schedule under review, method pg-2005-buffer-v1. ${trend.evidence}`
-        : 'Set the reporting unit (step 1) so the patches can be calculated.',
+        : plan.area.ndu
+          ? 'The targets are for the whole reporting unit, and only some of its openings are loaded. Load the unit in Area, or answer the trend question below from a unit analysis you hold.'
+          : 'Set the reporting unit in Area first.',
     },
     {
       id: 'determination',

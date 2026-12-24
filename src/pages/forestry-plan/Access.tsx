@@ -3,6 +3,7 @@ import { Map, MapMarker, MarkerContent, WORKSPACE_MAP_CONTROLS } from '@/compone
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { basemapStyles } from '@/components/ui/map-satellite-imagery'
 import { InfoTip } from '@/components/ui/info-tip'
+import { CLOSED_MILLS } from '@/lib/forestry/mills'
 import type { Plan } from '../block-planning/plan'
 import { connectBlocks, accessFor, type Connection } from './auto/connect'
 import {
@@ -61,7 +62,7 @@ function AccessMap({
   const hauls = connection.links
     .filter((l) => l.road)
     .flatMap((l) => {
-      const haul = accessFor(plan, facts, l.blockId, scheduleId)?.mills[0]?.line
+      const haul = accessFor(plan, facts, l.blockId, scheduleId)?.mills.find((m) => !CLOSED_MILLS[m.id])?.line
       return haul && haul.length > 1 ? [line(haul)] : []
     })
   const points = [
@@ -169,7 +170,8 @@ export function Access({
   const access = accessFor(plan, facts, blockId, scheduleId)
   if (!access) return null
   const { name } = plan.blocks.find((b) => b.id === blockId)!
-  const [nearest, ...others] = access.mills
+  // A plan kept from before may still hold a mill known to be closed.
+  const [nearest, ...others] = access.mills.filter((m) => !CLOSED_MILLS[m.id])
   const link = connection.links.find((l) => l.blockId === blockId)
   const arrange = toArrange(access, link?.own)
   return (
@@ -179,9 +181,9 @@ export function Access({
           <h2 className="flex items-center gap-1 text-lg font-semibold">
             Getting to {name}
             <InfoTip label="About roads and mills">
-              From the Digital Road Atlas, forest tenure roads and the province’s list of mills. New road is measured in
-              straight lines, so a real road is longer. Load limits are the ministry’s, for forest service roads only:
-              check other bridges and gates before relying on a route.
+              From the Digital Road Atlas, forest tenure roads and the province’s list of mills, without those announced
+              as closed. New road is measured in straight lines, so a real road is longer. Load limits are the
+              ministry’s, for forest service roads only: check other bridges and gates before relying on a route.
             </InfoTip>
           </h2>
           {wayIn(access, link).map((text) => (

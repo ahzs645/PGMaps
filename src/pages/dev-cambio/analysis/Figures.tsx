@@ -23,7 +23,7 @@ export function FrequencyPlot({ fit, period }: { fit: Frequency; period: number 
   const points = (key: 'dischargeM3s' | 'upperM3s' | 'lowerM3s', reverse = false) =>
     (reverse ? [...estimates].reverse() : estimates).map((e) => [x(e.years), y(e[key])].join(',')).join(' ')
   return (
-    <figure className="rounded-xl border bg-background p-3">
+    <figure className="rounded-lg border bg-background p-3">
       <figcaption className="text-sm font-medium">Instantaneous peak flow · m³/s</figcaption>
 
       <FigureMenu

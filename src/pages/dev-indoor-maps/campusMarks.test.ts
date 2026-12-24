@@ -1,0 +1,208 @@
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'fflate'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { visitorDirectory } from '../../../scripts/indoor-maps/directory/rooms.mjs'
+import {
+  formatMarks,
+  isMark,
+  markKinds,
+  markProblems,
+  noDirections,
+  onFloor,
+  readMarks,
+  searchMarks,
+} from './campusMarks'
+import { indoors } from './campusJourney'
+import { campusStats, type StatsPacket } from './campusStats'
+import entrances from './entrances.json'
+import { markEnd } from './useMarkEnds'
+import { createWalking } from './walking'
+
+const text = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8')
+const read = (name: string) => JSON.parse(text(name))
+const file = text('./campus-marks.json')
+const marks = readMarks(JSON.parse(file))
+const one = (id: string) => marks.find((mark) => mark.id === id)!
+const found = (query: string) => searchMarks(marks, query).map((mark) => mark.id)
+
+describe('the campus marks file', () => {
+  it('reads and saves as the same text', () => {
+    expect(marks.length).toBeGreaterThan(10)
+    expect(JSON.parse(formatMarks(marks))).toEqual(JSON.parse(file))
+    expect(formatMarks(marks)).toBe(file)
+  })
+
+  it('holds the defibrillators of the official map, and says how exact each is', () => {
+    const aeds = marks.filter((mark) => mark.kind === 'aed')
+    expect(aeds.map(({ id }) => id)).toEqual(['aed-07', 'aed-14'])
+    for (const { id, note, source } of aeds) {
+      expect(note, id).toMatch(/within about 10 metres/)
+      expect(source, id).toMatch(/^UNBC Emergency Preparedness Map/)
+    }
+  })
+
+  it('has every muster point of the official map, which has no 5 or 6', () => {
+    const points = marks.filter((mark) => mark.kind === 'assembly-point')
+    expect(points.map(({ name }) => name)).toEqual(
+      [1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13].map((n) => 'Muster point ' + n),
+    )
+    expect(points.every((mark) => !onFloor(mark))).toBe(true)
+  })
+
+  it('names what is wrong with a mark', () => {
+    const good = { id: 'atm-1', kind: 'bank-machine', name: 'ATM', floor: '1', building: '07', at: [1, 2] }
+    expect(markProblems(good)).toEqual([])
+    expect(isMark(good)).toBe(true)
+    const wrong: [object, RegExp][] = [
+      [{ id: '07-204' }, /id must be/],
+      [{ kind: 'toString' }, /kind "toString"/],
+      [{ name: ' ' }, /needs a name/],
+      [{ floor: '6' }, /no floor "6"/],
+      [{ floor: '14-1' }, /not in building 07/],
+      [{ building: '14' }, /not in building 14/],
+      [{ at: [1] }, /two distances/],
+      [{ at: [1, NaN] }, /two distances/],
+      [{ room: 'Cashier' }, /room number/],
+      [{ note: '' }, /note is empty/],
+      [{ colour: 'red' }, /"colour" is not part/],
+    ]
+    for (const [change, problem] of wrong) {
+      const problems = markProblems({ ...good, ...change })
+      expect(problems, JSON.stringify(change)).toHaveLength(1)
+      expect(problems[0]).toMatch(problem)
+    }
+    const twice = { format: 'campus-marks', version: 1, marks: [good, good] }
+    expect(() => readMarks(twice)).toThrow('atm-1: Another mark has the same id.')
+    expect(() => readMarks({ marks: [] })).toThrow('not a campus marks file')
+  })
+})
+
+describe('finding a mark', () => {
+  it('by its name, its kind and the words people use', () => {
+    for (const query of ['bank machine', 'ATM', 'bmo', 'cash machine'])
+      expect(found(query), query).toEqual(['bank-machine-07'])
+    for (const query of ['pay station', 'parking pay', 'pay stations'.slice(0, -1)])
+      expect(found(query)).toHaveLength(3)
+    expect(found('security')).toEqual(['information-desk-07'])
+    expect(found('vending')).toHaveLength(2)
+    expect(found('fireplace')).toEqual(['fireplace-07'])
+    expect(found('water fountain')).toEqual(['bottle-filler-06'])
+    expect(found('naloxone')).toHaveLength(13)
+    expect(found('naloxone injectable')).toEqual(['naloxone-07-security', 'naloxone-05-medical-clinic'])
+    expect(found('muster')).toHaveLength(11)
+    expect(found('printer')).toHaveLength(3)
+    expect(found('pregnant parking')).toHaveLength(3)
+    expect(found('accessible parking')).toHaveLength(10)
+    expect(found('')).toEqual([])
+    expect(found('a')).toEqual([])
+  })
+
+  it('lists everything for cyclists, and the parking lots', () => {
+    expect(found('bike').sort()).toEqual([
+      'bike-repair-09',
+      'bike-shelter-08',
+      'bike-shelter-bus-loop',
+      'path-university-way',
+      'shower-07',
+      'shower-08',
+    ])
+    expect(found('shower')).toHaveLength(2)
+    expect(found('parking lot').filter((id) => id.startsWith('parking-lot-'))).toHaveLength(8)
+    expect(found('residence')).toEqual(expect.arrayContaining(['residence-1', 'residence-2']))
+  })
+
+  it('offers an emergency exit only to someone who asks for one', () => {
+    expect(found('exit')).toEqual([])
+    expect(found('door')).toEqual([])
+    expect(found('emergency exit')).toEqual(['exit-07-south-west', 'exit-07-south-east'])
+  })
+})
+
+describe('walking to a mark', () => {
+  let campus: Parameters<typeof markEnd>[1]
+  const packet: StatsPacket = JSON.parse(
+    new TextDecoder().decode(gunzipSync(readFileSync(new URL('./campus-stats.bin', import.meta.url)))),
+  )
+  const stats = campusStats(packet)
+  beforeAll(async () => {
+    const { directory } = await visitorDirectory()
+    campus = {
+      directory,
+      network: createWalking(read('./trails.json'), read('./campus-paths.json'), read('./approaches.json')),
+    } as typeof campus
+  })
+
+  it('never leads to an emergency exit, nor lists one as an entrance', () => {
+    const exits = marks.filter((mark) => mark.kind === 'emergency-exit')
+    expect(exits).toHaveLength(2)
+    for (const exit of exits) {
+      expect(markEnd(exit, campus, stats)).toBeUndefined()
+      const doors = entrances.candidates.filter((door) => door.floor === exit.floor)
+      const away = doors.map((door) => Math.hypot(door.x - exit.at[0], door.z - exit.at[1]))
+      expect(Math.min(...away)).toBeGreaterThan(5)
+    }
+  })
+
+  it('never leads to what is for an alarm or a fire, wherever it is', () => {
+    const never = Object.keys(markKinds).filter((kind) => noDirections(kind as keyof typeof markKinds))
+    expect(never.sort()).toEqual(['assembly-point', 'emergency-exit', 'fire-alarm', 'fire-extinguisher', 'refuge-area'])
+    for (const kind of never)
+      expect(markEnd({ ...one('cashier-windows-07'), kind: kind as 'fire-alarm' }, campus, stats), kind).toBeUndefined()
+  })
+
+  it('ends on the closest path for a mark outdoors, if there is one', () => {
+    const { network } = campus
+    const { x_m_per_degree: mx, y_m_per_degree: my } = network.walks.projection
+    const [lng, lat] = network.onEdge(network.walks.edges[0].id, [-122.8136, 53.8915]).coordinate
+    // Made up. No bus stops here.
+    const stop = (north: number) => ({
+      id: 'made-up',
+      kind: 'bus-stop' as const,
+      name: 'Made up',
+      floor: 'outdoors' as const,
+      at: [lng, lat + north / my] as [number, number],
+    })
+    const end = markEnd(stop(3), campus)!
+    expect(end.metres).toBeLessThanOrEqual(3.01)
+    expect(end.place.name).not.toContain('map point')
+    const { coordinate } = end.place as unknown as { coordinate: [number, number] }
+    expect(Math.hypot((coordinate[0] - lng) * mx, (coordinate[1] - lat) * my)).toBeLessThan(7)
+    expect(markEnd(stop(5000), campus)).toBeUndefined()
+  })
+
+  it('ends at a listed place on the same floor, close by, for every other mark indoors', () => {
+    const ends = marks
+      .filter((mark) => onFloor(mark) && !markKinds[mark.kind].avoid)
+      .map((mark) => {
+        const end = markEnd(mark, campus, stats)
+        expect(end, mark.id).toBeDefined()
+        const { place, metres = 0 } = end!
+        // The Sport Centre's places are in a list of their own, which says their building.
+        if (indoors(place)) expect(place.floor, mark.id).toBe(mark.floor)
+        else expect(mark.building, mark.id).toBe('14')
+        expect(metres, mark.id).toBeLessThan(30)
+        return [mark.id, place.name, Math.round(metres)]
+      })
+    expect(ends).toContainEqual(['cashier-windows-07', '07-204', 0])
+  })
+
+  it('ends beside a path for those of the marks outdoors that are near one', () => {
+    const far = marks
+      .filter((mark) => !onFloor(mark) && !noDirections(mark.kind) && !markEnd(mark, campus))
+      .map((mark) => mark.id)
+    // The walking paths do not go there yet. The places still show on the map.
+    expect(far.sort()).toEqual([
+      'accessible-parking-sport-south',
+      'parking-lot-a',
+      'parking-lot-b',
+      'parking-lot-c',
+      'parking-lot-sport-south',
+      'power-plant',
+    ])
+  })
+
+  it('needs no walking network where the mark has a listed room', () => {
+    expect(markEnd(one('cashier-windows-07'), campus)?.metres).toBeUndefined()
+    expect(markEnd(one('bank-machine-07'), campus)).toBeUndefined()
+  })
+})

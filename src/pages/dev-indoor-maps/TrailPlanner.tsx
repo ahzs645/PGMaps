@@ -14,8 +14,11 @@ export function useTrailPlanner(network: Walking, collapse: () => void, ground?:
   const { walkBetween, decisions, walks, anchor, nameOf, pathLength } = network
   const [mode, setMode] = useState<TrailMode>('walk')
   const [selected, select] = useState('')
-  const [from, setFrom] = useState<Stop>()
-  const [to, setTo] = useState<Stop>()
+  const [start, setFrom] = useState<Stop>()
+  const [end, setTo] = useState<Stop>()
+  // The paths may have been edited since these were chosen.
+  const from = useMemo(() => start && network.again(start), [network, start])
+  const to = useMemo(() => end && network.again(end), [network, end])
   const route = useMemo(() => (from && to ? walkBetween(from, to) : undefined), [from, to, walkBetween])
   const profile = useMemo(() => (route && ground ? walkProfile(route.coordinates, ground) : undefined), [route, ground])
   const slopes = useMemo(() => (ground ? networkSlopes(network, ground) : undefined), [network, ground])
@@ -62,13 +65,11 @@ export function useTrailPlanner(network: Walking, collapse: () => void, ground?:
             : '19 paths and one bus shelter'
   const subtitle =
     mode === 'walk'
-      ? route?.floorSensitive
-        ? 'Floor 2 transition unresolved'
-        : route
-          ? distanceText(route.metres)
-          : route === null
-            ? 'Open campus directions for the indoor connection'
-            : 'Tap a path or use the list'
+      ? route
+        ? distanceText(route.metres)
+        : route === null
+          ? 'Open campus directions for the indoor connection'
+          : 'Tap a path or use the list'
       : review
         ? review.outcome
         : original
@@ -151,11 +152,8 @@ function RouteSummary({
       </div>
       {!route.metres && <p className="text-sm">Both stops are at the same point.</p>}
       {profile && route.metres > 0 && <WalkSlope profile={profile} onPoint={onPoint} />}
-      {(route.floorSensitive || route.warnings.length > 0) && (
-        <InlineAlert title="Route assumptions" tone="warning">
-          {route.floorSensitive && (
-            <p>The Building 8 bus loop path mentions Floor 2. The level change is unresolved.</p>
-          )}
+      {route.warnings.length > 0 && (
+        <InlineAlert title="On the way" tone="warning">
           {route.warnings.map((message) => (
             <p key={message}>{message}</p>
           ))}
@@ -191,8 +189,11 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
             <StopPicker network={p.network} label="Walk from" value={from} onChange={p.setFrom} />
             <StopPicker network={p.network} label="Walk to" value={to} onChange={p.setTo} />
             <div className="flex items-center justify-between gap-3">
-              <TextButton onClick={() => p.example('L12')}>Bus shelter → Parking lot C</TextButton>
+              {p.network.choices.includes('L12') && (
+                <TextButton onClick={() => p.example('L12')}>Bus shelter → Parking lot C</TextButton>
+              )}
               <Button
+                className="ml-auto"
                 aria-label="Swap walking stops"
                 variant="outline"
                 size="icon-xs"
@@ -207,7 +208,7 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
             </div>
             <p className="text-xs leading-5 text-muted-foreground">
               Tap two points on a path to measure a walk. Listed stops mark a point along each trace. Slopes come from
-              LiDAR ground, which does not show stairs or curbs. Entrances and access are unconfirmed.
+              LiDAR ground, which does not show stairs or curbs.
             </p>
             {(from || to) && (
               <Button variant="outline" className="w-full" onClick={onDirections}>
@@ -307,7 +308,7 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
                   {p.network.choices.length - p.network.originalChoices.length} added paths
                 </div>
               )}
-              <p>Dashes show entrance links. Check crossings, doors and levels on site.</p>
+              <p>Dashes show entrance links.</p>
             </>
           )}
           {mode === 'review' && <p>Gold points mark the 35 proposals. Select one for the recorded decision.</p>}

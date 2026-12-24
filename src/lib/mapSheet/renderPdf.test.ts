@@ -47,6 +47,27 @@ describe('sheet renderers', () => {
     expect(new TextDecoder().decode(pdf.output('arraybuffer').slice(0, 5))).toBe('%PDF-')
   })
 
+  it('centres turned text along its own line, as the SVG does', () => {
+    const pdf = createSheetPdf({ jsPDF, GState }, 200, 200)
+    const text = vi.spyOn(pdf, 'text')
+    const label = { op: 'text', x: 100, y: 100, text: 'Ring Road', size: 10, color: '#000000' } as const
+    drawSheetPdf(pdf, { jsPDF, GState }, [
+      { ...label, align: 'center', angle: 90 },
+      { ...label, align: 'right', baseline: 'middle', angle: -90 },
+      { ...label, angle: 30 },
+    ])
+    pdf.setFontSize(10)
+    const width = pdf.getTextWidth('Ring Road')
+    const [up, down, plain] = text.mock.calls.map(([, x, y, options]) => ({ x, y, options }))
+    expect(up.x).toBeCloseTo(100)
+    expect(up.y).toBeCloseTo(100 + width / 2)
+    expect(up.options).toMatchObject({ angle: 90 })
+    expect(up.options).not.toHaveProperty('align')
+    expect(down.x).toBeCloseTo(100 - 3.58)
+    expect(down.y).toBeCloseTo(100 - width)
+    expect([plain.x, plain.y]).toEqual([100, 100])
+  })
+
   it('folds text into WinAnsi', () => {
     expect(pdfText('1 − 2 · 3 – 4 ≥ 95 m³')).toBe('1 - 2 - 3  -  4 >= 95 m3')
     expect(pdfText('54°4\'0"N')).toBe('54°4\'0"N')

@@ -1,0 +1,871 @@
+{
+  "format": "campus-marks",
+  "version": 1,
+  "marks": [
+    {
+      "id": "exit-07-south-west",
+      "kind": "emergency-exit",
+      "name": "Emergency exit",
+      "floor": "1",
+      "building": "07",
+      "at": [14, 38.25],
+      "note": "For emergencies only. It is not an entrance or a usual way out.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "exit-07-south-east",
+      "kind": "emergency-exit",
+      "name": "Emergency exit",
+      "floor": "1",
+      "building": "07",
+      "at": [17.1, 37.35],
+      "note": "For emergencies only. It is not an entrance or a usual way out.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "naloxone-07-cashier",
+      "kind": "naloxone",
+      "name": "Naloxone kit",
+      "floor": "1",
+      "building": "07",
+      "at": [10.3, 40],
+      "note": "On the wall beside the cashier windows. Nasal naloxone for emergency use.",
+      "source": "campus photographs, 2026. UNBC Emergency Preparedness Map, February 2025, shows it too."
+    },
+    {
+      "id": "information-desk-07",
+      "kind": "information",
+      "name": "Information and Security desk",
+      "floor": "1",
+      "building": "07",
+      "at": [-2, 37],
+      "room": "07-207",
+      "note": "In front of the Security office.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "bank-machine-07",
+      "kind": "bank-machine",
+      "name": "BMO bank machine",
+      "floor": "1",
+      "building": "07",
+      "at": [-3.4, 42.3],
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "pay-station-07-entrance-east",
+      "kind": "pay-station",
+      "name": "Parking pay station",
+      "floor": "1",
+      "building": "07",
+      "at": [31.9, 32.6],
+      "note": "East of the pair by the main entrance.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "pay-station-07-entrance-west",
+      "kind": "pay-station",
+      "name": "Parking pay station",
+      "floor": "1",
+      "building": "07",
+      "at": [29.5, 33.6],
+      "note": "West of the pair by the main entrance.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "pay-station-07-bookstore",
+      "kind": "pay-station",
+      "name": "Parking pay station",
+      "floor": "1",
+      "building": "07",
+      "at": [31.3, 90.8],
+      "note": "At the front of the Bookstore.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "cashier-windows-07",
+      "kind": "service-window",
+      "name": "Cashier windows",
+      "floor": "1",
+      "building": "07",
+      "at": [6, 40.3],
+      "room": "07-204",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "good-earth-counter-07",
+      "kind": "food",
+      "name": "Good Earth counter",
+      "floor": "1",
+      "building": "07",
+      "at": [-2.8, 62.4],
+      "room": "07-228",
+      "note": "In the Canfor Winter Garden.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "vending-07-bank",
+      "kind": "vending",
+      "name": "Vending machines",
+      "floor": "1",
+      "building": "07",
+      "at": [-3.8, 40.9],
+      "note": "Two machines beside the bank machine.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "vending-07-cashier",
+      "kind": "vending",
+      "name": "Vending machines",
+      "floor": "1",
+      "building": "07",
+      "at": [2.6, 35.5],
+      "note": "Two machines across from the cashier windows.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "fireplace-07",
+      "kind": "fireplace",
+      "name": "Stone fireplace",
+      "floor": "1",
+      "building": "07",
+      "at": [9.5, 65.4],
+      "room": "07-217",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "bottle-filler-06",
+      "kind": "water",
+      "name": "Bottle-filling fountain",
+      "floor": "2",
+      "building": "06",
+      "at": [-8.8, 111.8],
+      "note": "By the washrooms.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "directory-06",
+      "kind": "directory",
+      "name": "Directory board",
+      "floor": "2",
+      "building": "06",
+      "at": [-8.7, 126.2],
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "lockers-06",
+      "kind": "lockers",
+      "name": "Lockers",
+      "floor": "3",
+      "building": "06",
+      "at": [-18.2, 128],
+      "note": "Along the theatre wall.",
+      "source": "campus photographs, 2026"
+    },
+    {
+      "id": "bike-shelter-bus-loop",
+      "kind": "bike-shelter",
+      "name": "Bike shelter",
+      "floor": "outdoors",
+      "at": [-122.813507, 53.891255],
+      "note": "By the bus loop.",
+      "source": "PGPIRG cycling map, May 2013"
+    },
+    {
+      "id": "bike-shelter-08",
+      "kind": "bike-shelter",
+      "name": "Bike shelter",
+      "floor": "outdoors",
+      "at": [-122.813808, 53.894004],
+      "note": "Between buildings 08 and 10.",
+      "source": "PGPIRG cycling map, May 2013"
+    },
+    {
+      "id": "bike-repair-09",
+      "kind": "bike-repair",
+      "name": "Bike repair stand",
+      "floor": "outdoors",
+      "at": [-122.813128, 53.893484],
+      "note": "Outside Building 09. It has basic tools and a pump.",
+      "source": "PGPIRG cycling map, May 2013, and unbc.ca/sustainability/cycling"
+    },
+    {
+      "id": "shower-07",
+      "kind": "shower",
+      "name": "Shower for cyclists",
+      "floor": "1",
+      "building": "07",
+      "at": [49.2, 106.2],
+      "note": "Inside one of the washrooms here, most likely an all-gender one: 07-247 or 07-248.",
+      "source": "PGPIRG cycling map, May 2013. UNBC still lists two showers."
+    },
+    {
+      "id": "shower-08",
+      "kind": "shower",
+      "name": "Shower for cyclists",
+      "floor": "1",
+      "building": "08",
+      "at": [1.8, -77.7],
+      "note": "Inside one of the washrooms here, most likely the all-gender one: 08-132.",
+      "source": "PGPIRG cycling map, May 2013. UNBC still lists two showers."
+    },
+    {
+      "id": "parking-lot-a",
+      "kind": "parking-lot",
+      "name": "Parking Lot A",
+      "floor": "outdoors",
+      "at": [-122.811328, 53.892133],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "parking-lot-b",
+      "kind": "parking-lot",
+      "name": "Parking Lot B",
+      "floor": "outdoors",
+      "at": [-122.811311, 53.893905],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "parking-lot-c",
+      "kind": "parking-lot",
+      "name": "Parking Lot C",
+      "floor": "outdoors",
+      "at": [-122.812804, 53.895289],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "parking-lot-residence",
+      "kind": "parking-lot",
+      "name": "Residence Parking Lot",
+      "floor": "outdoors",
+      "at": [-122.815898, 53.890412],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "residence-1",
+      "kind": "campus-building",
+      "name": "Residence 1 (Neyoh)",
+      "floor": "outdoors",
+      "at": [-122.816351, 53.891649],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "residence-2",
+      "kind": "campus-building",
+      "name": "Residence 2 (Keyoh)",
+      "floor": "outdoors",
+      "at": [-122.817489, 53.891563],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "childcare-centre",
+      "kind": "campus-building",
+      "name": "Childcare Centre",
+      "floor": "outdoors",
+      "at": [-122.817449, 53.890903],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "bioenergy-plant",
+      "kind": "campus-building",
+      "name": "Bioenergy Plant",
+      "floor": "outdoors",
+      "at": [-122.816922, 53.892932],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "power-plant",
+      "kind": "campus-building",
+      "name": "Power Plant",
+      "floor": "outdoors",
+      "at": [-122.81494, 53.892616],
+      "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
+    },
+    {
+      "id": "maintenance-building",
+      "kind": "campus-building",
+      "name": "Maintenance Building",
+      "floor": "outdoors",
+      "at": [-122.813501, 53.895095],
+      "source": "PGPIRG cycling map, May 2013"
+    },
+    {
+      "id": "path-university-way",
+      "kind": "path",
+      "name": "Path to University Way",
+      "floor": "outdoors",
+      "at": [-122.810702, 53.893873],
+      "note": "It starts beside Parking Lot B. The rest of it is not on this map.",
+      "source": "PGPIRG cycling map, May 2013"
+    },
+    {
+      "id": "muster-point-1",
+      "kind": "assembly-point",
+      "name": "Muster point 1",
+      "floor": "outdoors",
+      "at": [-122.811864, 53.892051],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-2",
+      "kind": "assembly-point",
+      "name": "Muster point 2",
+      "floor": "outdoors",
+      "at": [-122.811817, 53.893456],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-3",
+      "kind": "assembly-point",
+      "name": "Muster point 3",
+      "floor": "outdoors",
+      "at": [-122.811914, 53.894077],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-4",
+      "kind": "assembly-point",
+      "name": "Muster point 4",
+      "floor": "outdoors",
+      "at": [-122.814536, 53.892445],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-7",
+      "kind": "assembly-point",
+      "name": "Muster point 7",
+      "floor": "outdoors",
+      "at": [-122.81713, 53.891334],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-8",
+      "kind": "assembly-point",
+      "name": "Muster point 8",
+      "floor": "outdoors",
+      "at": [-122.814383, 53.891183],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-9",
+      "kind": "assembly-point",
+      "name": "Muster point 9",
+      "floor": "outdoors",
+      "at": [-122.814849, 53.893753],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-10",
+      "kind": "assembly-point",
+      "name": "Muster point 10",
+      "floor": "outdoors",
+      "at": [-122.814225, 53.895045],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-11",
+      "kind": "assembly-point",
+      "name": "Muster point 11",
+      "floor": "outdoors",
+      "at": [-122.813976, 53.889264],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-12",
+      "kind": "assembly-point",
+      "name": "Muster point 12",
+      "floor": "outdoors",
+      "at": [-122.812043, 53.888023],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "muster-point-13",
+      "kind": "assembly-point",
+      "name": "Muster point 13",
+      "floor": "outdoors",
+      "at": [-122.817597, 53.893194],
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "aed-07",
+      "kind": "aed",
+      "name": "Defibrillator",
+      "floor": "1",
+      "building": "07",
+      "at": [1.4, 35.3],
+      "room": "07-207",
+      "note": "By the Security desk. The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025, and campus photographs, 2026"
+    },
+    {
+      "id": "aed-14",
+      "kind": "aed",
+      "name": "Defibrillator",
+      "floor": "14-2",
+      "building": "14",
+      "at": [3.6, 53],
+      "note": "By the entrance lobby. The official map shows it to within about 10 metres and does not say which floor.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-07-security",
+      "kind": "naloxone",
+      "name": "Naloxone kit, injectable",
+      "floor": "1",
+      "building": "07",
+      "at": [-0.6, 38.7],
+      "room": "07-207",
+      "note": "By the Security desk. The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-05-medical-clinic",
+      "kind": "naloxone",
+      "name": "Naloxone kit, injectable",
+      "floor": "1",
+      "building": "05",
+      "at": [61.2, 17.5],
+      "note": "By the medical clinic. The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-05",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "1",
+      "building": "05",
+      "at": [72.6, -23.5],
+      "note": "The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-07-study",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "1",
+      "building": "07",
+      "at": [24.4, -15.5],
+      "note": "The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-04",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "2",
+      "building": "04",
+      "at": [-35.3, -56.1],
+      "note": "The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-06",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "2",
+      "building": "06",
+      "at": [-45.5, 134.9],
+      "note": "The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-09",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "1",
+      "building": "09",
+      "at": [40.6, -84.2],
+      "note": "The official map shows it to within about 10 metres. It says Floor 2, the building's own number for this floor.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-10-floor-1",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "1",
+      "building": "10",
+      "at": [13.2, -166.3],
+      "note": "The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-10-floor-3",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "3",
+      "building": "10",
+      "at": [-3.7, -168.4],
+      "note": "The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-14",
+      "kind": "naloxone",
+      "name": "Naloxone kit, nasal spray",
+      "floor": "14-1",
+      "building": "14",
+      "at": [2.2, -4.2],
+      "note": "The official map shows it to within about 10 metres.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-residence-1",
+      "kind": "naloxone",
+      "name": "Naloxone kits, Residence 1",
+      "floor": "outdoors",
+      "at": [-122.816331, 53.891626],
+      "note": "Nasal spray, on every floor.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "naloxone-residence-2",
+      "kind": "naloxone",
+      "name": "Naloxone kits, Residence 2",
+      "floor": "outdoors",
+      "at": [-122.817468, 53.891499],
+      "note": "Nasal spray, on every floor.",
+      "source": "UNBC Emergency Preparedness Map, February 2025"
+    },
+    {
+      "id": "parking-lot-sport-west",
+      "kind": "parking-lot",
+      "name": "Sport Centre west parking",
+      "floor": "outdoors",
+      "at": [-122.813841, 53.88928],
+      "source": "UNBC campus and parking maps, March 2026, and aerial photos"
+    },
+    {
+      "id": "parking-lot-sport-south",
+      "kind": "parking-lot",
+      "name": "Sport Centre south parking",
+      "floor": "outdoors",
+      "at": [-122.812042, 53.888094],
+      "source": "UNBC campus and parking maps, March 2026, and aerial photos"
+    },
+    {
+      "id": "parking-lot-lab",
+      "kind": "parking-lot",
+      "name": "Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.814602, 53.893835],
+      "source": "UNBC pregnancy parking map and aerial photos"
+    },
+    {
+      "id": "parking-lot-03",
+      "kind": "parking-lot",
+      "name": "Parking by McCaffray Hall",
+      "floor": "outdoors",
+      "at": [-122.812508, 53.891653],
+      "source": "UNBC campus and parking maps, March 2026, and aerial photos"
+    },
+    {
+      "id": "accessible-parking-library",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, by the library",
+      "floor": "outdoors",
+      "at": [-122.812742, 53.893396],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-lab",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.814443, 53.893756],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-building-10",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, the loop at Building 10",
+      "floor": "outdoors",
+      "at": [-122.813625, 53.893996],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-lot-a",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Lot A",
+      "floor": "outdoors",
+      "at": [-122.812046, 53.892365],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-lot-b",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Lot B",
+      "floor": "outdoors",
+      "at": [-122.811607, 53.893414],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-lot-c",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Lot C",
+      "floor": "outdoors",
+      "at": [-122.813075, 53.89507],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-residence",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, the residences",
+      "floor": "outdoors",
+      "at": [-122.817106, 53.891252],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-sport-west",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Sport Centre west",
+      "floor": "outdoors",
+      "at": [-122.81381, 53.888984],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-sport-front",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Sport Centre front",
+      "floor": "outdoors",
+      "at": [-122.813469, 53.889197],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "accessible-parking-sport-south",
+      "kind": "accessible-parking",
+      "name": "Accessible parking, Sport Centre south",
+      "floor": "outdoors",
+      "at": [-122.812804, 53.888146],
+      "source": "Aerial photos: the marked stalls"
+    },
+    {
+      "id": "pregnancy-parking-lot-a",
+      "kind": "pregnancy-parking",
+      "name": "Pregnancy parking, Lot A",
+      "floor": "outdoors",
+      "at": [-122.811786, 53.892431],
+      "note": "Two spots, first come, first served. Parking rates apply.",
+      "source": "UNBC pregnancy parking map and aerial photos"
+    },
+    {
+      "id": "pregnancy-parking-lab",
+      "kind": "pregnancy-parking",
+      "name": "Pregnancy parking, Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.814698, 53.893946],
+      "note": "Two spots, first come, first served. Parking rates apply.",
+      "source": "UNBC pregnancy parking map and aerial photos"
+    },
+    {
+      "id": "pregnancy-parking-sport",
+      "kind": "pregnancy-parking",
+      "name": "Pregnancy parking, Sport Centre",
+      "floor": "outdoors",
+      "at": [-122.813711, 53.889102],
+      "note": "Two spots, first come, first served. Parking rates apply.",
+      "source": "UNBC pregnancy parking map and aerial photos"
+    },
+    {
+      "id": "library-services-desk",
+      "kind": "information",
+      "name": "Library Services Desk",
+      "floor": "1",
+      "building": "05",
+      "at": [44.6, 14.3],
+      "room": "05-136",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-research-help",
+      "kind": "information",
+      "name": "Research help",
+      "floor": "1",
+      "building": "05",
+      "at": [39.8, 8],
+      "room": "05-136",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-writing-help",
+      "kind": "information",
+      "name": "Writing help",
+      "floor": "1",
+      "building": "05",
+      "at": [43, -2.5],
+      "note": "Part of the Academic Success Centre.",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-reserves",
+      "kind": "collection",
+      "name": "Course reserves",
+      "floor": "1",
+      "building": "05",
+      "at": [37, 6],
+      "room": "05-136A",
+      "note": "A printer and a self-checkout are here too.",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-self-checkout-1",
+      "kind": "self-checkout",
+      "name": "Self-checkout",
+      "floor": "1",
+      "building": "05",
+      "at": [49.4, 12.9],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-printers-1",
+      "kind": "printer",
+      "name": "Printers and copiers",
+      "floor": "1",
+      "building": "05",
+      "at": [51.8, 4.5],
+      "note": "One black and white, one colour.",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026, and its print, copy and scan page"
+    },
+    {
+      "id": "library-printer-1",
+      "kind": "printer",
+      "name": "Printer and copier",
+      "floor": "1",
+      "building": "05",
+      "at": [48.4, -5.7],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-public-computers",
+      "kind": "computers",
+      "name": "Public computers",
+      "floor": "1",
+      "building": "05",
+      "at": [55.8, 3.3],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-computers-1",
+      "kind": "computers",
+      "name": "Computers",
+      "floor": "1",
+      "building": "05",
+      "at": [61.6, -4.5],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-self-checkout-2",
+      "kind": "self-checkout",
+      "name": "Self-checkout",
+      "floor": "2",
+      "building": "05",
+      "at": [46.7, 9.9],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-maps",
+      "kind": "collection",
+      "name": "Maps",
+      "floor": "2",
+      "building": "05",
+      "at": [37.5, 6.1],
+      "room": "05-205",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-journals",
+      "kind": "collection",
+      "name": "Journals",
+      "floor": "2",
+      "building": "05",
+      "at": [45.3, -11.3],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-books-a-kza",
+      "kind": "collection",
+      "name": "Books A to KZA",
+      "floor": "2",
+      "building": "05",
+      "at": [65.9, -5.9],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-micromaterials",
+      "kind": "collection",
+      "name": "Micromaterials",
+      "floor": "2",
+      "building": "05",
+      "at": [44.1, -32.9],
+      "room": "05-222",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-printer-2",
+      "kind": "printer",
+      "name": "Printer and copier",
+      "floor": "2",
+      "building": "05",
+      "at": [72, 16],
+      "room": "05-234",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026, and its print, copy and scan page"
+    },
+    {
+      "id": "library-books-l-z",
+      "kind": "collection",
+      "name": "Books L to Z",
+      "floor": "3",
+      "building": "05",
+      "at": [65.9, -8],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "library-computers-3",
+      "kind": "computers",
+      "name": "Computers",
+      "floor": "3",
+      "building": "05",
+      "at": [57.3, -26.2],
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "washroom-gender-neutral-05-floor-1",
+      "kind": "washroom",
+      "name": "Accessible, gender-neutral washroom",
+      "floor": "1",
+      "building": "05",
+      "at": [51.2, 23],
+      "room": "05-144",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "washroom-gender-neutral-05-floor-2",
+      "kind": "washroom",
+      "name": "Accessible, gender-neutral washroom",
+      "floor": "2",
+      "building": "05",
+      "at": [51, -39.3],
+      "room": "05-231",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "washroom-gender-neutral-05-floor-3",
+      "kind": "washroom",
+      "name": "Accessible, gender-neutral washroom",
+      "floor": "3",
+      "building": "05",
+      "at": [51, -39.5],
+      "room": "05-326",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    },
+    {
+      "id": "washroom-gender-neutral-05-floor-4",
+      "kind": "washroom",
+      "name": "Accessible, gender-neutral washroom",
+      "floor": "4",
+      "building": "05",
+      "at": [34.6, 18],
+      "room": "05-403A",
+      "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
+    }
+  ]
+}

@@ -14,6 +14,7 @@ import type { Floor } from '../campus'
 import directoryUrl from '../campus-directory.json?url'
 import { readDecisions, readReview, type Decisions } from '../floorReview'
 import { officeDirectory, type OfficePacket } from '../offices'
+import type { TablePlan } from '../officeTable'
 import {
   change,
   changeCount,
@@ -247,6 +248,12 @@ export const organizationPreviewAtom = Atom.make((get) =>
     },
   ),
 ).pipe(Atom.withLabel('indoor-maps:organization-preview'))
+
+/** A spreadsheet read but not yet taken. The person looks at what it would change first. */
+export const officeTableAtom = Atom.make<TablePlan | undefined>(undefined).pipe(
+  Atom.keepAlive,
+  Atom.withLabel('indoor-maps:office-table'),
+)
 
 /** Writes the project's own files. Only the local dev server can. */
 export const saveOrganizationsAtom = toolRuntime

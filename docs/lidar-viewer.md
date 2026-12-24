@@ -7,7 +7,8 @@ Start with the [LiDAR processing and inventory guide](research/lidar-workflows.m
 embedded upstream application, or second copy of the workspace implementation.
 
 For the two-date Plumas example, see [Compare repeat LiDAR surveys](lidar-change.md)
-at `/dev/lidar/change/`.
+at `/dev/lidar/change/`. To walk through one hectare of it at eye level, see
+[Walk a LiDAR hectare](lidar-walk.md) at `/dev/lidar/walk/`.
 
 See the [CPU measurements, GPU options and FAIB comparison](research/lidar-processing-and-faib.md)
 for a full-tile benchmark, a one-hectare height experiment and the steps toward provincial products.

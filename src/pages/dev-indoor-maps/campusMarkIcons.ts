@@ -1,0 +1,133 @@
+import { createElement } from 'react'
+import type { IconNode, LucideIcon } from 'lucide-react'
+import Artwork, { __iconNode as artwork } from 'lucide-react/dist/esm/icons/palette.js'
+import Banknote, { __iconNode as banknote } from 'lucide-react/dist/esm/icons/banknote.js'
+import Bell, { __iconNode as bell } from 'lucide-react/dist/esm/icons/bell-ring.js'
+import Coffee, { __iconNode as coffee } from 'lucide-react/dist/esm/icons/coffee.js'
+import Extinguisher, { __iconNode as extinguisher } from 'lucide-react/dist/esm/icons/fire-extinguisher.js'
+import Fireplace, { __iconNode as fireplace } from 'lucide-react/dist/esm/icons/flame-kindling.js'
+import FirstAid, { __iconNode as firstAid } from 'lucide-react/dist/esm/icons/briefcase-medical.js'
+import Heart, { __iconNode as heart } from 'lucide-react/dist/esm/icons/heart-pulse.js'
+import Info, { __iconNode as info } from 'lucide-react/dist/esm/icons/info.js'
+import Lock, { __iconNode as lock } from 'lucide-react/dist/esm/icons/lock-keyhole.js'
+import LogOut, { __iconNode as logOut } from 'lucide-react/dist/esm/icons/log-out.js'
+import Note, { __iconNode as note } from 'lucide-react/dist/esm/icons/sticky-note.js'
+import Parking, { __iconNode as parking } from 'lucide-react/dist/esm/icons/circle-parking.js'
+import Phone, { __iconNode as phone } from 'lucide-react/dist/esm/icons/phone.js'
+import Pill, { __iconNode as pill } from 'lucide-react/dist/esm/icons/pill.js'
+import Signpost, { __iconNode as signpost } from 'lucide-react/dist/esm/icons/signpost.js'
+import Toilet, { __iconNode as toilet } from 'lucide-react/dist/esm/icons/toilet.js'
+import Users, { __iconNode as users } from 'lucide-react/dist/esm/icons/users.js'
+import Vending, { __iconNode as vending } from 'lucide-react/dist/esm/icons/cup-soda.js'
+import Water, { __iconNode as water } from 'lucide-react/dist/esm/icons/glass-water.js'
+import Counter, { __iconNode as counter } from 'lucide-react/dist/esm/icons/hand-coins.js'
+import Refuge, { __iconNode as refuge } from 'lucide-react/dist/esm/icons/shield-check.js'
+import Chair, { __iconNode as chair } from 'lucide-react/dist/esm/icons/armchair.js'
+import Bandage, { __iconNode as bandage } from 'lucide-react/dist/esm/icons/bandage.js'
+import Eye, { __iconNode as eye } from 'lucide-react/dist/esm/icons/eye.js'
+import Accessible, { __iconNode as accessible } from 'lucide-react/dist/esm/icons/accessibility.js'
+import Car, { __iconNode as car } from 'lucide-react/dist/esm/icons/car.js'
+import Charger, { __iconNode as charger } from 'lucide-react/dist/esm/icons/plug-zap.js'
+import Bike, { __iconNode as bike } from 'lucide-react/dist/esm/icons/bike.js'
+import Bus, { __iconNode as bus } from 'lucide-react/dist/esm/icons/bus.js'
+import Ramp, { __iconNode as ramp } from 'lucide-react/dist/esm/icons/triangle-right.js'
+import Ear, { __iconNode as ear } from 'lucide-react/dist/esm/icons/ear.js'
+import Moon, { __iconNode as moon } from 'lucide-react/dist/esm/icons/moon.js'
+import Recycle, { __iconNode as recycle } from 'lucide-react/dist/esm/icons/recycle.js'
+import Wrench, { __iconNode as wrench } from 'lucide-react/dist/esm/icons/wrench.js'
+import Shower, { __iconNode as shower } from 'lucide-react/dist/esm/icons/shower-head.js'
+import Building, { __iconNode as building } from 'lucide-react/dist/esm/icons/building-2.js'
+import Lot, { __iconNode as lot } from 'lucide-react/dist/esm/icons/square-parking.js'
+import Path, { __iconNode as path } from 'lucide-react/dist/esm/icons/route.js'
+import Baby, { __iconNode as baby } from 'lucide-react/dist/esm/icons/baby.js'
+import Printer, { __iconNode as printer } from 'lucide-react/dist/esm/icons/printer.js'
+import Monitor, { __iconNode as monitor } from 'lucide-react/dist/esm/icons/monitor.js'
+import Scan, { __iconNode as scan } from 'lucide-react/dist/esm/icons/scan-barcode.js'
+import Books, { __iconNode as books } from 'lucide-react/dist/esm/icons/library.js'
+import type { MarkKind } from './campusMarks'
+
+/** The same icon for the page and, as its shapes, for the map's canvas. */
+const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
+  'emergency-exit': [LogOut, logOut],
+  aed: [Heart, heart],
+  naloxone: [Pill, pill],
+  'first-aid': [FirstAid, firstAid],
+  'fire-extinguisher': [Extinguisher, extinguisher],
+  'fire-alarm': [Bell, bell],
+  'emergency-phone': [Phone, phone],
+  'assembly-point': [Users, users],
+  'refuge-area': [Refuge, refuge],
+  'evacuation-chair': [Chair, chair],
+  'bleeding-control': [Bandage, bandage],
+  eyewash: [Eye, eye],
+  information: [Info, info],
+  'bank-machine': [Banknote, banknote],
+  'pay-station': [Parking, parking],
+  'service-window': [Counter, counter],
+  food: [Coffee, coffee],
+  vending: [Vending, vending],
+  water: [Water, water],
+  washroom: [Toilet, toilet],
+  lockers: [Lock, lock],
+  directory: [Signpost, signpost],
+  'accessible-parking': [Accessible, accessible],
+  'pregnancy-parking': [Baby, baby],
+  'visitor-parking': [Car, car],
+  'car-charger': [Charger, charger],
+  'bike-rack': [Bike, bike],
+  'bus-stop': [Bus, bus],
+  'bike-shelter': [Bike, bike],
+  'bike-repair': [Wrench, wrench],
+  shower: [Shower, shower],
+  'parking-lot': [Lot, lot],
+  'campus-building': [Building, building],
+  path: [Path, path],
+  ramp: [Ramp, ramp],
+  'hearing-help': [Ear, ear],
+  'quiet-space': [Moon, moon],
+  printer: [Printer, printer],
+  computers: [Monitor, monitor],
+  'self-checkout': [Scan, scan],
+  collection: [Books, books],
+  recycling: [Recycle, recycle],
+  'notice-board': [Note, note],
+  fireplace: [Fireplace, fireplace],
+  artwork: [Artwork, artwork],
+}
+export const iconOfMark = (kind: MarkKind): LucideIcon => icons[kind][0]
+export const MarkIcon = ({ kind }: { kind: MarkKind }) =>
+  createElement(icons[kind][0], { className: 'size-4 shrink-0', 'aria-hidden': true })
+
+/** The icon's shapes, in a box of 24. */
+export const markShapes = (kind: MarkKind): IconNode => icons[kind][1]
+
+/** Lucide draws in a box of 24 with these few shapes. */
+function outline(node: IconNode) {
+  const all = new Path2D()
+  for (const [tag, a] of node) {
+    const n = (key: string) => Number(a[key] ?? 0)
+    const shape = new Path2D(tag === 'path' ? a.d : undefined)
+    if (tag === 'circle') shape.arc(n('cx'), n('cy'), n('r'), 0, 2 * Math.PI)
+    else if (tag === 'ellipse') shape.ellipse(n('cx'), n('cy'), n('rx'), n('ry'), 0, 0, 2 * Math.PI)
+    else if (tag === 'rect') shape.roundRect(n('x'), n('y'), n('width'), n('height'), n('rx'))
+    else if (tag === 'line') {
+      shape.moveTo(n('x1'), n('y1'))
+      shape.lineTo(n('x2'), n('y2'))
+    } else if (tag === 'polyline' || tag === 'polygon') {
+      const v = a.points
+        .trim()
+        .split(/[\s,]+/)
+        .map(Number)
+      for (let i = 0; i < v.length; i += 2) shape.lineTo(v[i], v[i + 1])
+      if (tag === 'polygon') shape.closePath()
+    }
+    all.addPath(shape)
+  }
+  return all
+}
+const paths = new Map<MarkKind, Path2D>()
+export function markPath(kind: MarkKind) {
+  let path = paths.get(kind)
+  if (!path) paths.set(kind, (path = outline(icons[kind][1])))
+  return path
+}

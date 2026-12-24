@@ -115,7 +115,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
           <div className="grid gap-6 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
             <section
               aria-labelledby="drought-selection-title"
-              className="min-w-0 space-y-5 self-start rounded-xl border bg-background p-4 sm:p-5"
+              className="min-w-0 space-y-5 self-start rounded-lg border bg-background p-4 sm:p-5"
             >
               <div>
                 <h2 id="drought-selection-title" className="text-base font-semibold">
@@ -211,7 +211,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
 
             <div className="min-w-0 space-y-5">
               {!current ? (
-                <section className="flex min-h-64 flex-col justify-center rounded-xl border border-dashed bg-background/60 p-6 text-center">
+                <section className="flex min-h-64 flex-col justify-center rounded-lg border border-dashed bg-background/60 p-6 text-center">
                   <h2 className="text-lg font-semibold">
                     {period === '' ? 'Choose a published climate period' : 'Choose a BGC unit and soil regime'}
                   </h2>
@@ -233,7 +233,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
               ) : (
                 <>
                   <section
-                    className="rounded-xl border bg-background p-4 sm:p-5"
+                    className="rounded-lg border bg-background p-4 sm:p-5"
                     aria-labelledby="drought-results-title"
                   >
                     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -267,7 +267,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
                   </section>
 
                   <section
-                    className="rounded-xl border bg-background p-4 sm:p-5"
+                    className="rounded-lg border bg-background p-4 sm:p-5"
                     aria-labelledby="drought-period-chart-title"
                   >
                     <h3 id="drought-period-chart-title" className="font-semibold">
@@ -321,7 +321,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
 
           {current && (
             <section
-              className="min-w-0 overflow-hidden rounded-xl border bg-background"
+              className="min-w-0 overflow-hidden rounded-lg border bg-background"
               aria-labelledby="drought-species-title"
             >
               <div className="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
@@ -403,7 +403,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
           )}
 
           {current && (
-            <section className="rounded-xl border bg-background p-4 sm:p-5" aria-labelledby="drought-soils-title">
+            <section className="rounded-lg border bg-background p-4 sm:p-5" aria-labelledby="drought-soils-title">
               <h2 id="drought-soils-title" className="text-base font-semibold">
                 Compare soil assumptions
               </h2>
@@ -427,7 +427,7 @@ export function PublishedExplorer({ active }: { active: boolean }) {
       )}
 
       <section
-        className="space-y-3 rounded-xl border bg-muted/20 p-4 text-xs leading-5 text-muted-foreground sm:p-5"
+        className="space-y-3 rounded-lg border bg-muted/20 p-4 text-xs leading-5 text-muted-foreground sm:p-5"
         aria-labelledby="published-source-title"
       >
         <h2 id="published-source-title" className="text-sm font-semibold text-foreground">

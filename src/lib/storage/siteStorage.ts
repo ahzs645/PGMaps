@@ -128,6 +128,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     href: '/dev/forestry/road-design',
   },
   {
+    id: 'ground-files',
+    label: 'LiDAR added to the block maps',
+    detail: 'Bare-earth GeoTIFFs added under Basemap, drawn as contours, slope and shading.',
+    role: 'work',
+    note: 'Remove one under Basemap, Add LiDAR.',
+    databases: [{ name: 'pgmaps-ground-files-v1' }],
+    href: '/dev/forestry/cutblock-editor',
+  },
+  {
     id: 'visual-quality',
     label: 'Visual quality',
     detail:

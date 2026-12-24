@@ -13,6 +13,7 @@ import { drawingAppearance } from '@/pages/dev-indoor-maps/presentation'
 import { visitorLabels } from '@/pages/dev-indoor-maps/roomLabels'
 import { campusData, itinerary, loadCampus, located, solve } from './campus'
 import { toByteArray } from 'base64-js'
+import { intoCars } from '@/pages/dev-indoor-maps/liftCars'
 import { journeyFloors } from '@/pages/dev-indoor-maps/tripShape'
 import { isMainFloor, type SceneEvent, type Command, type Level } from './model'
 import { floorScene, nativeFloor, nativeRoute, numberedRoom, visitorDrawing, visitorNumbers } from './nativeFloor'
@@ -172,7 +173,7 @@ function mount(
             if (controller.signal.aborted) return
             if (!trip.steps.length) throw Error('Choose two different destinations.')
             const [floors, height] = await Promise.all([
-              journeyFloors(trip, routeWorker, controller.signal),
+              journeyFloors(trip, routeWorker, controller.signal).then(intoCars),
               trip.overview?.walks.length ? ground() : undefined,
             ])
             if (controller.signal.aborted) return

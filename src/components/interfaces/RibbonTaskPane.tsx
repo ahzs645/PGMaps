@@ -1,3 +1,4 @@
+import { pressIsInside } from '@/components/ui/dismiss-layer'
 import { createContext, useCallback, useContext, useId, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
@@ -219,6 +220,10 @@ export function RibbonTaskPane({
         className="lp-task-sheet"
         overlayClassName="lp-task-backdrop"
         onCloseAutoFocus={(event) => event.preventDefault()}
+        // A finger picking from a menu opened in this pane is told apart only once the menu has gone.
+        onInteractOutside={(event) => {
+          if (pressIsInside(event.detail.originalEvent as PointerEvent, [])) event.preventDefault()
+        }}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           focusPane()

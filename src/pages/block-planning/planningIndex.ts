@@ -11,6 +11,7 @@ import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
 import { periodDistance } from '../forest-patches/legalEvidence'
 import { periodYears, scheduleHarvests, type Plan } from './plan'
 import type { PlanAnalysis } from './planAnalysis'
+import { wholeUnit } from './targetReading'
 
 export const INDEX_INDICATORS = [
   {
@@ -49,8 +50,9 @@ export type IndexWeights = Record<IndicatorId, number>
 export const DEFAULT_INDEX_WEIGHTS: IndexWeights = { targetDistance: 1, movedAway: 1, earlyArea: 1, totalArea: 1 }
 export const MAX_INDEX_WEIGHT = 5
 
-/** Each schedule's raw indicators. Null where the calculation gives no value. */
+/** Each schedule's raw indicators. Null where there is no value, and against the targets until the whole unit is loaded. */
 export function indicatorValues(plan: Plan, result: PlanAnalysis): Record<string, Record<IndicatorId, number | null>> {
+  const unit = wholeUnit(plan)
   const start = plan.area.startYear
   const last = periodYears(start).at(-1)!
   // A schedule whose young forest runs out sooner has fewer periods to measure. Only the periods every
@@ -68,8 +70,10 @@ export function indicatorValues(plan: Plan, result: PlanAnalysis): Record<string
       return [
         run.schedule,
         {
-          targetDistance: measured.length ? measured.reduce((a, b) => a + b, 0) / measured.length : null,
-          movedAway: run.movedAway.filter((v, i) => i > 0 && shared[i - 1] && shared[i] && v === true).length,
+          targetDistance: unit && measured.length ? measured.reduce((a, b) => a + b, 0) / measured.length : null,
+          movedAway: unit
+            ? run.movedAway.filter((v, i) => i > 0 && shared[i - 1] && shared[i] && v === true).length
+            : null,
           earlyArea: area(start + 10),
           totalArea: area(last + 1),
         },
@@ -130,13 +134,12 @@ export function planningIndex(plan: Plan, result: PlanAnalysis, weights: IndexWe
   return { rows, leftOut: left }
 }
 
-/** The formula as the planner reads it, with the weights in use. */
-export function indexFormula(weights: IndexWeights) {
-  const terms = INDEX_INDICATORS.filter((ind) => (weights[ind.id] ?? 0) > 0).map(
-    (ind) => `${weights[ind.id]}·${ind.id}`,
-  )
-  const sum = INDEX_INDICATORS.reduce((s, ind) => s + (weights[ind.id] ?? 0), 0)
+/** The formula as the planner reads it: the weights in use, without the indicators left out. */
+export function indexFormula(weights: IndexWeights, leftOut: readonly IndicatorId[] = []) {
+  const counted = INDEX_INDICATORS.filter((ind) => !leftOut.includes(ind.id))
+  const terms = counted.filter((ind) => (weights[ind.id] ?? 0) > 0).map((ind) => `${weights[ind.id]}·${ind.id}`)
+  const sum = counted.reduce((s, ind) => s + (weights[ind.id] ?? 0), 0)
   return terms.length
     ? `index = 100 × (${terms.join(' + ')}) ÷ ${sum}, each indicator scaled 0 (worst schedule) to 1 (best)`
-    : 'index = none: every weight is 0'
+    : 'index = none: every weight in use is 0'
 }

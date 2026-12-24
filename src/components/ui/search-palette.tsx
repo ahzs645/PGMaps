@@ -66,6 +66,14 @@ export interface SearchPaletteProps<T> {
    * shortcuts, so a shortcut that should still work while it is open is handled here.
    */
   onKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void
+  /** Controls above the list, such as the tabs that choose what is searched. */
+  toolbar?: ReactNode
+  /**
+   * A pane beside the list about the highlighted option (null with none): what a layer looks like before
+   * it is turned on. The palette is then wider and keeps one height, and a phone, with no room for the
+   * pane, shows the list alone.
+   */
+  aside?: (item: T | null) => ReactNode
 }
 
 // Centred across the screen and anchored below its top, so the box stays put while the list under
@@ -100,6 +108,8 @@ export function SearchPalette<T>({
   resultsLabel = 'Search results',
   onKeyDown,
   theme,
+  toolbar,
+  aside,
 }: SearchPaletteProps<T>) {
   const inputRef = useRef<HTMLInputElement>(null)
   const picked = useRef(false)
@@ -118,6 +128,33 @@ export function SearchPalette<T>({
     },
   })
 
+  const results = (
+    <>
+      <SearchResultList
+        combobox={combobox}
+        aria-label={resultsLabel}
+        className={cn('min-h-0 overflow-y-auto overscroll-contain p-2', aside && 'flex-1', !items.length && 'hidden')}
+        optionAs="button"
+        getKey={getKey}
+        getGroup={getGroup}
+        groupHeadingClassName="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+        optionClassName={({ active, disabled }) =>
+          cn(
+            'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors',
+            active ? 'bg-accent text-accent-foreground' : 'text-foreground hover:bg-accent',
+            disabled && 'cursor-default text-muted-foreground',
+          )
+        }
+        renderOption={renderOption}
+      />
+      {!items.length && (
+        <p role="status" className="px-4 py-8 text-center text-sm text-muted-foreground">
+          {empty}
+        </p>
+      )}
+    </>
+  )
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -125,7 +162,12 @@ export function SearchPalette<T>({
         theme={theme}
         showClose={false}
         style={PALETTE_POSITION}
-        className="top-[min(15vh,6rem)] flex max-h-[min(32rem,calc(100dvh_-_min(15vh,6rem)_-_1rem))] flex-col gap-0 overflow-hidden p-0"
+        className={cn(
+          'flex flex-col gap-0 overflow-hidden p-0',
+          aside
+            ? 'top-[min(6vh,3rem)] h-[min(44rem,calc(100dvh_-_min(6vh,3rem)_-_1rem))] max-h-none md:max-w-[min(60rem,calc(100vw_-_2rem))]'
+            : 'top-[min(15vh,6rem)] max-h-[min(32rem,calc(100dvh_-_min(15vh,6rem)_-_1rem))]',
+        )}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           picked.current = false
@@ -166,27 +208,21 @@ export function SearchPalette<T>({
           buttonIcon={<X className="h-4 w-4" aria-hidden="true" />}
         />
         {status}
-        <SearchResultList
-          combobox={combobox}
-          aria-label={resultsLabel}
-          className={cn('min-h-0 overflow-y-auto overscroll-contain p-2', !items.length && 'hidden')}
-          optionAs="button"
-          getKey={getKey}
-          getGroup={getGroup}
-          groupHeadingClassName="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-          optionClassName={({ active, disabled }) =>
-            cn(
-              'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors',
-              active ? 'bg-accent text-accent-foreground' : 'text-foreground hover:bg-accent',
-              disabled && 'cursor-default text-muted-foreground',
-            )
-          }
-          renderOption={renderOption}
-        />
-        {!items.length && (
-          <p role="status" className="px-4 py-8 text-center text-sm text-muted-foreground">
-            {empty}
-          </p>
+        {aside ? (
+          <div className="flex min-h-0 flex-1">
+            <div className="flex min-h-0 w-full flex-col md:w-[22rem] md:shrink-0 md:border-r md:border-border">
+              {toolbar}
+              {results}
+            </div>
+            <div className="hidden min-w-0 flex-1 overflow-y-auto overscroll-contain md:block">
+              {aside(items[combobox.activeIndex] ?? null)}
+            </div>
+          </div>
+        ) : (
+          <>
+            {toolbar}
+            {results}
+          </>
         )}
         <div className="flex shrink-0 items-center justify-between border-t border-border px-4 py-2 text-xs text-muted-foreground">
           <span>{countLabel(items.length)}</span>

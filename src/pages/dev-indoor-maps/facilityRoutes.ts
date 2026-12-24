@@ -30,9 +30,7 @@ export const labDoor: XY = [-122.8156345, 53.8932276]
 export const facilityName = (code: Facility) =>
   code === '14' ? 'Northern Sport Centre' : 'Enhanced Forestry Laboratory'
 export const accessNote = (code: Facility) =>
-  code === '14'
-    ? 'Check in at reception. Some areas require a fob.'
-    : 'Arrange lab access before visiting. No elevator has been confirmed.'
+  code === '14' ? 'Check in at reception. Some areas require a fob.' : 'Arrange lab access before visiting.'
 export type FacilityStop = Stop & { facility: Facility; level: FacilityLevel }
 export function isFacility(value: unknown): value is FacilityStop {
   return !!value && typeof value === 'object' && 'facility' in value
@@ -332,18 +330,38 @@ export function connections(level: FacilityLevel) {
     return []
   })
 }
+/** The lift and stairs of these two buildings, once for each floor that one stops at. */
+export const facilityPlaces = () =>
+  edges.flatMap(({ transfer, from, to }) =>
+    transfer ? [from, to].map((id) => ({ transfer, level: nodes.get(id)!.level, at: nodes.get(id)!.at })) : [],
+  )
 const route = createOutdoorRouter(edges, () => 'provisional')
 const stairs = new Set(edges.filter((e) => e.transfer?.kind === 'stairs').map((e) => e.id))
 const elevators = new Set(edges.filter((e) => e.transfer?.kind === 'elevator').map((e) => e.id))
 export const entranceKey = (code: Facility) => (code === '14' ? sportRoom : 'entry')
-export function facilityJourney(code: Facility, from: string, to: string, profile: Profile, lift: boolean) {
+/** How a lift or stair of these two buildings is written where it is marked as out of service. */
+export const facilityClimb = (level: FacilityLevel, { kind, title }: Pick<DrawingConnection, 'kind' | 'title'>) =>
+  kind === 'elevator' ? { lift: title } : { stairs: level.slice(0, 2) + ' ' + title }
+export function facilityJourney(
+  code: Facility,
+  from: string,
+  to: string,
+  profile: Profile,
+  lift: boolean,
+  out?: (climb: { lift: string } | { stairs: string }) => boolean,
+) {
   if (profile === 'strict') throw Error('These floor routes are estimates. No verified accessible route is available.')
   if (from === to) throw Error('Choose a different starting point or destination.')
-  const result = route(
-    { node: from },
-    { node: to },
-    { includeProvisional: true, closed: profile === 'nosteps' || (lift && code === '14') ? stairs : elevators },
+  const broken = edges.flatMap(({ id, from, transfer }) =>
+    transfer && out?.(facilityClimb(nodes.get(from)!.level, transfer)) ? [id] : [],
   )
+  const go = (closed: ReadonlySet<string>) =>
+    route({ node: from }, { node: to }, { includeProvisional: true, closed: new Set([...closed, ...broken]) })
+  const result =
+    go(profile === 'nosteps' || (lift && code === '14') ? stairs : elevators) ??
+    // With its usual stairs or lift out of service, a person who can take either takes the other.
+    (broken.length && profile === 'walk' ? go(new Set()) : undefined)
+  if (!result && broken.length) throw Error('The lift or stairs between these levels are out of service.')
   if (!result)
     throw Error('No stair-free connection is mapped between these levels. Contact the facility before visiting.')
   const steps: { facility: FacilitySection; message: string; metres?: number }[] = []

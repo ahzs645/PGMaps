@@ -1,4 +1,3 @@
-// node --import tsx --test scripts/indoor-directory-plugin.test.mjs
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import fs, { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -8,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { after, before, beforeEach } from 'node:test'
 import { createServer } from 'vite'
-import { indoorDirectoryPlugin } from './indoor-directory-plugin'
+import { indoorDirectoryPlugin } from './indoor-directory-plugin.ts'
 import { buildDirectory, contactPage, formatReviewed, serialize } from './indoor-maps/directory/build.mjs'
 
 const reviewed = {
@@ -83,7 +82,7 @@ function ask(method, { body, headers = own, path = '/maps/__dev_indoor_directory
   })
 }
 const edited = () => {
-  const next = structuredClone(reviewed)
+  const next = globalThis.structuredClone(reviewed)
   next.groups[0].name = 'Thirsty Moose'
   next.order = { '10-2078': ['physics'] }
   return next
@@ -153,7 +152,7 @@ test('refuses an edit with problems and names them', async () => {
     [(r) => (delete r.groups[0].rooms, (r.order = { '06-254': ['pub'] })), 'order'],
     [(r) => ((r.sections.physics = null), (r.groups[0].parent = 'physics')), 'parent'],
   ]) {
-    const next = structuredClone(reviewed)
+    const next = globalThis.structuredClone(reviewed)
     change(next)
     const reply = await ask('PUT', { body: { hash: hashNow(), reviewed: next } })
     assert.equal(reply.status, 422)

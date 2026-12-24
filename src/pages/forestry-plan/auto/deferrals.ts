@@ -12,6 +12,9 @@ import type { Deferrals } from './facts'
 
 /** Stands for them where ground to take out of a block is named (`Answer.closed`). */
 export const DEFERRALS = 'old-growth-deferrals'
+/** The same without big-treed old growth, which many districts still harvest. */
+export const RAREST = 'ancient-and-remnant-deferrals'
+export const BIG_TREED = 'big-treed old growth'
 
 async function readRecords(block: Shape, fetch: Fetch, signal?: AbortSignal) {
   const own = toAlbers(block)
@@ -35,7 +38,7 @@ async function readRecords(block: Shape, fetch: Fetch, signal?: AbortSignal) {
           ? 'ancient forest'
           : p.REMNANT_OLD_ECOSYS_IND === 'Y'
             ? 'a remnant of old forest'
-            : 'big-treed old growth'
+            : BIG_TREED
     return [{ geometry, overlap, what, checked: p.FIELD_VERIFIED_IND === 'Y' }]
   })
 }
@@ -50,3 +53,5 @@ export async function readDeferrals(block: Shape, fetch: Fetch, signal?: AbortSi
 /** Their shapes, for taking out of the block. */
 export const readDeferralShapes = async (block: Shape, fetch: Fetch, signal?: AbortSignal) =>
   (await readRecords(block, fetch, signal)).map((r) => r.geometry)
+export const readRarestShapes = async (block: Shape, fetch: Fetch, signal?: AbortSignal) =>
+  (await readRecords(block, fetch, signal)).flatMap((r) => (r.what === BIG_TREED ? [] : [r.geometry]))

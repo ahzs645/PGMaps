@@ -4,7 +4,7 @@ import { Route } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FormField, FORM_ROW_INPUT_CLASS } from '@/components/ui/form-field'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
-import { MAX_ROAD_WIDTH_M, validRoadWidth, type PlanRoad } from '@/lib/forestry/planRoad'
+import { MAX_ROAD_WIDTH_M, roadCostText, validRoadWidth, type PlanRoad } from '@/lib/forestry/planRoad'
 import { lineLengthM } from '../block-planning/crossings/geometry'
 import { changeParts, type Workspace } from '../block-planning/store'
 import { reachText, giveRoad, setRoadWidth } from './design'
@@ -121,6 +121,7 @@ export function Roads({
                 <span className="block text-xs text-muted-foreground">
                   {Math.round(lineLengthM(road.geometry.coordinates)).toLocaleString()} m
                   {chosen && ' · ' + reachText(road, chosen.shape.geometry)}
+                  {road.cost && ' · ' + roadCostText(road.cost)}
                 </span>
               </span>
               {current ? (

@@ -14,6 +14,7 @@ import { rememberFacts } from '../../../block-planning/store'
 import { gatheredAtom } from '../../state/web'
 import { withFacts, type Part } from '../facts'
 import { accessReader } from '../readAccess'
+import { readHeights } from '../readHeights'
 import { readClosed, takeOut, type Cut } from '../../cut'
 import { readBlockFacts, type BlockToRead, type Readers } from '../read'
 
@@ -61,6 +62,7 @@ export const lookupAtom = toolRuntime
               history,
               terrain,
               access,
+              heights: readHeights,
               readOn,
               signal,
               onStep: (part) => onProgress({ ...step, part }),
@@ -80,12 +82,16 @@ export const lookupAtom = toolRuntime
 export type Cutting = { status: 'idle' } | { status: 'reading' } | { status: 'done'; cut?: Cut; failed?: string }
 /** What is left of a block without the ground some mapped orders close to harvest. Nothing is saved. */
 export const cutAtom = toolRuntime
-  .fn((ask: { ids: string[]; geometry: BlockToRead['geometry'] }) =>
+  .fn((ask: { ids: string[]; geometry: BlockToRead['geometry']; shapes?: BlockToRead['geometry'][] }) =>
     readStates({
       first: { status: 'reading' } as Cutting,
       read: Effect.map(Fetch, ({ fetch }) =>
         readWithProgress<Cutting, Cut, ReadFailure>(
-          async (signal) => takeOut(ask.geometry, await readClosed(ask.ids, ask.geometry, fetch, signal)),
+          async (signal) =>
+            takeOut(ask.geometry, [
+              ...(ask.shapes ?? []),
+              ...(ask.ids.length ? await readClosed(ask.ids, ask.geometry, fetch, signal) : []),
+            ]),
           readFailure,
         ),
       ),

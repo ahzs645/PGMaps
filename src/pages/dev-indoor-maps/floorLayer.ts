@@ -5,6 +5,24 @@ import { floorMesh, type FloorProjection } from './floorMesh'
 
 const FADE = 220
 
+/**
+ * Keeps the main building's floor drawn after the outdoor paths. Floor 2 holds the depth of the raised deck round
+ * it, so a path drawn later disappears there, and adding any line moves all of them to the top. The other venues'
+ * floors have no deck.
+ */
+export function keepPathsOnDeck(map: MapGL) {
+  const raise = () => {
+    const order = map.getLayersOrder()
+    const line = Math.max(...order.map((id, i) => (id.startsWith('line-layer-') ? i : 0)))
+    for (const id of order.slice(0, line)) if (id.startsWith('unbc-floor-main-')) map.moveLayer(id)
+  }
+  raise()
+  map.on('styledata', raise)
+  return () => {
+    map.off('styledata', raise)
+  }
+}
+
 /** A change of direction continues from the visible fraction, even mid-gesture. */
 export function floorFade(now = () => performance.now()) {
   let from = 0
@@ -45,6 +63,8 @@ export function floorReplaced(
 export interface FloorLayer extends CustomLayerInterface, FloorProjection {
   setSteps: (shown: boolean) => void
   setShown: (shown: boolean) => void
+  /** How solid it is once it is there, from 0 to 1. `opacity` does not count it. */
+  setStrength: (strength: number) => void
   /** The fraction on screen, from 0 to 1. */
   opacity: () => number
   /** Whether the transition has finished in either direction. */
@@ -67,6 +87,7 @@ export function floorLayer(
   let map: MapGL | undefined
   const fade = floorFade()
   let steps = false
+  let strength = 1
   const mesh = floorMesh(scene, () => map!.getCanvas(), exteriorWalls(shell, scene.frame, scene.storey, scene))
   return {
     id,
@@ -77,7 +98,7 @@ export function floorLayer(
       mesh.upload(context as WebGL2RenderingContext)
     },
     render(context, args) {
-      const alpha = fade.opacity()
+      const alpha = fade.opacity() * strength
       if (!fade.settled()) map?.triggerRepaint()
       const projection = args.defaultProjectionData?.mainMatrix ?? args.modelViewProjectionMatrix
       if (!map || !alpha || !projection) return
@@ -103,6 +124,11 @@ export function floorLayer(
     },
     setShown(shown) {
       fade.setShown(shown)
+      map?.triggerRepaint()
+    },
+    setStrength(next) {
+      if (strength === next) return
+      strength = next
       map?.triggerRepaint()
     },
     opacity: fade.opacity,

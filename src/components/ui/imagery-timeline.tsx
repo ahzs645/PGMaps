@@ -208,7 +208,7 @@ export function ImageryTimeline({
       <section
         data-map-export-ignore
         aria-label={label}
-        className="absolute inset-x-2.5 bottom-2.5 z-30 flex items-center gap-2 rounded-xl border bg-background/95 p-2 text-xs shadow-xl"
+        className="absolute inset-x-2.5 bottom-2.5 z-30 flex items-center gap-2 rounded-lg border bg-background/95 p-2 text-xs shadow-xl"
       >
         <InlineAlert tone={timeline.error ? 'error' : 'info'} loading={!timeline.error} className="min-w-0 flex-1">
           {timeline.error || feed.loadingText}

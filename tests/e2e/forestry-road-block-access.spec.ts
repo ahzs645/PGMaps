@@ -104,7 +104,7 @@ test('a planned block is compared from its nearest FSRs by goal, and the chosen 
   const options = routes.getByRole('radio')
   await expect(options.first()).toBeVisible({ timeout: 180_000 })
   await expect(routes.getByRole('radio', { checked: true })).toHaveCount(1)
-  await expect(options.first()).toContainText(/loaded ↑ [\d.—%]+ · empty ↑ [\d.—%]+/)
+  await expect(options.first()).toContainText(/ground ↑ [\d.—%]+ loaded, [\d.—%]+ empty/)
   // The overall leader of each goal is starred across every start.
   await expect(routes).toContainText('★ Lowest cost')
   await expect(page.getByTestId('workspace-toast-error')).toHaveCount(0)

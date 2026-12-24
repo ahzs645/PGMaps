@@ -9,6 +9,7 @@
   "checked": "2026-12-07",
   "keywords": ["park", "protected area", "ecological reserve", "conservancy"],
   "opacity": 0.5,
+  "preview": { "place": "Prince George", "at": [-122.75, 53.92], "zoom": 5 },
   "access": {
     "kind": "wms",
     "layer": "WHSE_TANTALIS.TA_PARK_ECORES_PA_SVW",
@@ -30,7 +31,7 @@
         "label": "Ecological reserves"
       }
     ],
-    "minZoom": 4,
+    "minZoom": 5,
     "identify": [
       {
         "field": "PROTECTED_LANDS_NAME",

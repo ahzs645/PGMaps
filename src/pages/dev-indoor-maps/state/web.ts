@@ -13,6 +13,10 @@ import stairsUrl from '../fifth-stairs.bin?url'
 import { registerFifth, type FifthPlan } from '../fifthFloor'
 import cellsUrl from '../facility-cells.json?url'
 import { readDetails, readFacilityFloors, type FacilityDetails } from '../roomAreas'
+import marksUrl from '../campus-marks.json?url'
+import siteUrl from '../campus-site.json?url'
+import { readCampusSite } from '../campusSite'
+import { readMarks } from '../campusMarks'
 import officesUrl from '../campus-directory.json?url'
 import { officeDirectory, type OfficePacket } from '../offices'
 import numberUrl from '../model-numbers.json?url'
@@ -24,6 +28,7 @@ import { groundReader, type GroundHeight } from '../campusGround'
 import { notAsked, requestAtoms } from '@/lib/state/reads'
 import visitor from '../visitor.json'
 import type { GuidePacket } from '../guide'
+import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
 import { withBase } from '@/lib/dataUrl'
@@ -32,18 +37,23 @@ import type { ApproachPacket } from '../entrances'
 import approachesUrl from '../approaches.json?url'
 import pathsUrl from '../campus-paths.json?url'
 import type { CampusPaths } from '../campusPaths'
+import pathEditsUrl from '../path-edits.json?url'
+import type { PathEdits } from '../pathEditsFile'
 import trailsUrl from '../trails.json?url'
-import { createWalking, type TrailPacket } from '../walking'
+import { createWalking, type TrailPacket, type Walking } from '../walking'
 import { workerCall, type WorkerStarter } from '@/lib/state/worker'
 import type { BuildingSearch, BuildingView } from '@/lib/photoMatching/buildingFit'
 import { afterQuiet } from '@/lib/state/quiet'
 import { toolRuntime } from '@/lib/state/runtime'
 import { withLowerFloors } from '../lowerFloors'
+import { withRoomNames } from '../roomNames'
 import type { Campus, Floor } from '../campus'
-import { journeyFloors } from '../tripShape'
-import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
+import { otherWay, planTrip, type PlannedTrip, type TripRequest } from '../planTrip'
+import { readGraph } from '../routeGraph'
+import type { RouteWorker } from '../ruledRoute'
+import { shippedRules } from '../shippedRules'
+import { decodeOpenIndoorDrawing, runIndoorWorker } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
-import { campusJourney, type Request } from '../campusJourney'
 
 const failed = (error: unknown) => (error instanceof Error ? error : new Error('Unable to open the campus map.'))
 
@@ -56,11 +66,12 @@ export const campusAtom = toolRuntime
       const files = yield* DataFiles
       return yield* Effect.tryPromise({
         try: async (signal) => {
-          const [{ campus }, packet, paths, approaches, numbers] = await Promise.all([
+          const [{ campus }, packet, paths, approaches, edits, numbers] = await Promise.all([
             import(/* @vite-ignore */ campusUrl()) as Promise<{ campus: Campus }>,
             files.json<TrailPacket>(trailsUrl, signal),
             files.json<CampusPaths>(pathsUrl, signal),
             files.json<ApproachPacket>(approachesUrl, signal),
+            files.json<PathEdits>(pathEditsUrl, signal),
             files.json<NumberPacket>(numberUrl, signal),
           ])
           if (
@@ -69,10 +80,10 @@ export const campusAtom = toolRuntime
             typeof campus.selectIndoorJourney !== 'function'
           )
             throw new Error('Rebuild the indoor viewer with GeoToolkit support.')
-          const connected = withLowerFloors(campus)
+          const connected = withRoomNames(withLowerFloors(campus))
           return {
             ...connected,
-            network: createWalking(packet, paths, approaches),
+            network: createWalking(packet, paths, approaches, edits),
             modelRooms: modelRooms(numbers, visitor.sha256, connected.directory),
           }
         },
@@ -81,6 +92,41 @@ export const campusAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('indoor-maps:viewer'))
+
+/** The exits, pay stations and the like. A failure leaves the map working without them. */
+export const marksAtom = toolRuntime
+  .atom(
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      return yield* Effect.tryPromise({
+        try: async (signal) => readMarks(await files.json<unknown>(marksUrl, signal)),
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:marks'))
+/** The campus as lines: the parking stalls, and the coloured map to print. */
+export const campusSiteAtom = toolRuntime
+  .atom(
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      return yield* Effect.tryPromise({
+        try: async (signal) => readCampusSite(await files.json<unknown>(siteUrl, signal)),
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:campus-site'))
+/** The same with this browser's changes. */
+export const editedMarksAtom = toolRuntime
+  .atom((get) =>
+    Effect.gen(function* () {
+      const { placesAtom } = yield* Effect.tryPromise({ try: () => import('./places'), catch: failed })
+      const { marks } = yield* get.result(placesAtom)
+      return marks
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:edited-marks'))
 
 /** Who is where. It opens after the map and a failure leaves the map working. */
 export const officesAtom = toolRuntime
@@ -106,6 +152,18 @@ export const editedOfficesAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('indoor-maps:edited-offices'))
+
+/** The walking paths with this browser's changes. */
+export const editedNetworkAtom = toolRuntime
+  .atom((get) =>
+    Effect.gen(function* () {
+      const { pathPreviewAtom } = yield* Effect.tryPromise({ try: () => import('./paths'), catch: failed })
+      const { network } = yield* get.result(pathPreviewAtom)
+      return network
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:edited-paths'))
+export const editedNetworkIdle = notAsked<Walking, Error>('indoor-maps:edited-paths-idle')
 
 // The visitor draws its own floors. The campus map draws the same files itself, and their names carry
 // a hash that only the module's own text gives.
@@ -173,23 +231,93 @@ export const floorAtom = Atom.family((floor: Floor) =>
     .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:floor-' + floor)),
 )
 
+/** What lies round each hallway, for saying only the turns that need it. Read with the first directions. */
+export const stepMapAtom = toolRuntime
+  .atom((get) =>
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      const { manifest } = yield* get.result(campusAtom)
+      return yield* Effect.tryPromise({
+        try: async (signal) => {
+          const [{ readStatsPacket }, { stepMap }, { default: url }, { default: obstacles }] = await Promise.all([
+            import('../campusStats'),
+            import('../stepMap'),
+            import('../campus-stats.bin?url'),
+            import('../route-obstacles.json'),
+          ])
+          return stepMap(readStatsPacket(await files.bytes(url, signal), manifest), obstacles)
+        },
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:step-map'))
+
+/** The packaged route worker with its text, for asking a copy of it that has our own links and closures. */
+export const routeWorkerAtom = toolRuntime
+  .atom((get) =>
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      const { routeWorker: url } = yield* get.result(assetsAtom)
+      return yield* Effect.tryPromise({
+        try: async (signal): Promise<RouteWorker> => {
+          if (!url) throw Error('The visitor has no route worker.')
+          const text = new TextDecoder().decode(await files.bytes(url, signal))
+          return {
+            url,
+            text,
+            graph: readGraph(text),
+            async run(copy, input, stop) {
+              const script = URL.createObjectURL(new Blob([copy], { type: 'text/javascript' }))
+              try {
+                return await runIndoorWorker(() => new Worker(script, { type: 'module' }), input, stop)
+              } finally {
+                URL.revokeObjectURL(script)
+              }
+            },
+          }
+        },
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:route-worker'))
+
+/** Without `rules` a trip is under the ones the page ships with, and without `at` it is walked now. */
+export type RouteAsk = Omit<TripRequest, 'worker' | 'stepMap'>
+
 // A new trip, changing either endpoint or leaving the page stops the previous worker.
 export const routeAtom = toolRuntime
-  .fn((req: Request, get) =>
+  .fn((ask: RouteAsk, get) =>
     Effect.gen(function* () {
-      const journey = yield* Effect.tryPromise({ try: (signal) => campusJourney(req, signal), catch: failed })
-      // Without the worker the route is still drawn wherever one floor holds a whole leg.
-      const worker = yield* get.result(assetsAtom).pipe(
-        Effect.map((a) => a.routeWorker),
-        Effect.orElseSucceed(() => undefined),
-      )
+      const now = yield* Clock.currentTimeMillis
+      // Without the worker a trip is the visitor's own, drawn wherever one floor holds a whole leg.
+      const worker = yield* get.result(routeWorkerAtom).pipe(Effect.orElseSucceed(() => undefined))
+      // Without its map a trip keeps the visitor's own steps.
+      const stepMap = yield* get.result(stepMapAtom).pipe(Effect.orElseSucceed(() => undefined))
       return yield* Effect.tryPromise({
-        try: async (signal) => ({ ...journey, floors: await journeyFloors(journey, worker, signal) }),
+        try: (signal) =>
+          planTrip({ ...ask, rules: ask.rules ?? shippedRules, at: ask.at ?? new Date(now), worker, stepMap }, signal),
         catch: failed,
       })
     }),
   )
   .pipe(Atom.withLabel('indoor-maps:directions'))
+
+/** What sent a trip another way than usual, for the editor's trial walk. */
+export const otherWayAtom = toolRuntime
+  .fn(({ ask, trip }: { ask: RouteAsk; trip?: PlannedTrip }, get) =>
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis
+      const worker = yield* get.result(routeWorkerAtom).pipe(Effect.orElseSucceed(() => undefined))
+      return yield* Effect.tryPromise({
+        try: (signal) =>
+          otherWay({ ...ask, rules: ask.rules ?? shippedRules, at: ask.at ?? new Date(now), worker }, trip, signal),
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:other-way'))
 
 export const guideIdle = notAsked<GuidePacket, Error>('indoor-maps:guide-idle')
 export const guideAtom = toolRuntime

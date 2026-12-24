@@ -83,6 +83,16 @@ describe('the gallery catalogue', () => {
     expect(parseGalleryLayer({ ...raw, colour: 'red' }).problems[0]).toMatch(/unknown key: colour/)
   })
 
+  it('pictures every layer that has something to draw, no further out than it draws', () => {
+    expect(GALLERY_LAYERS.filter((l) => !l.preview).map((l) => l.id)).toEqual(['special-purpose-areas'])
+    for (const { id, preview, access } of GALLERY_LAYERS)
+      if (preview && access.kind !== 'categorical-blocks')
+        expect(preview.zoom, id).toBeGreaterThanOrEqual(access.minZoom)
+    const raw = JSON.parse(readFileSync('src/lib/layerGallery/sources/bec.json', 'utf8'))
+    raw.preview.at = [53.92, -122.75]
+    expect(parseGalleryLayer(raw).problems[0]).toMatch(/longitude and latitude/)
+  })
+
   it('groups by theme and searches names, keywords and object names', () => {
     const groups = layersByTheme()
     expect(groups[0].theme).toBe('ecology')

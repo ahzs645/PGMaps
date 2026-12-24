@@ -16,20 +16,24 @@ import {
   changeCount,
   changeGroup,
   changeRoom,
+  changedParts,
   emptyDraft,
   groupNow,
+  importReviewed,
   moveInOrder,
   moveRoom,
   newId,
   onto,
   possibleParents,
   readDraft,
+  readReviewed,
   redo,
   removeGroup,
   removeRoom,
   revertGroup,
   reviewedWith,
   startHistory,
+  stepName,
   undo,
   type Desk,
   type Draft,
@@ -120,7 +124,7 @@ describe('the rooms of an organization', () => {
     const desk = after(
       (d) => addRoom(d, 'paper', '06-352'),
       (d) => changeRoom(d, 'paper', '06-350', { enter: '06-352' }),
-      (d) => changeGroup(d, 'paper', { together: true }),
+      (d) => changeGroup(d, 'paper', { together: true, front: '06-352' }),
       (d) => removeRoom(d, 'paper', '06-352'),
     )
     expect(desk.draft).toEqual(emptyDraft('one'))
@@ -247,6 +251,29 @@ describe('a draft kept in the browser', () => {
   })
 })
 
+describe('importing a copy of the file', () => {
+  const desk: Desk = { file, packet, draft: emptyDraft('one') }
+  it('takes what the copy has different, and gives the same file back', () => {
+    const [first, ...rest] = desk.file.groups
+    const other: Reviewed = {
+      ...desk.file,
+      groups: [{ ...first, name: 'Renamed' }, ...rest.slice(1), { ...first, id: 'another' }],
+      order: { '06-350': ['another', first.id] },
+    }
+    const draft = importReviewed(desk, readReviewed(JSON.stringify(other)))
+    expect(Object.keys(draft.groups).sort()).toEqual([first.id, rest[0].id, 'another'].sort())
+    expect(draft.groups[rest[0].id]).not.toHaveProperty('now')
+    expect(reviewedWith(desk.file, draft)).toEqual(other)
+    expect(changeCount(importReviewed(desk, desk.file))).toBe(0)
+  })
+  it('says what is wrong with another file', () => {
+    expect(() => readReviewed('{')).toThrow(/JSON/)
+    expect(() => readReviewed('{"type":"FeatureCollection"}')).toThrow(/organizations.json/)
+    expect(() => readReviewed('{"version":1,"trails":"a","points":{},"paths":{}}')).toThrow(/Edit paths/)
+    expect(() => importReviewed(desk, { ...desk.file, names: { a: 'b' } })).toThrow(/sections/)
+  })
+})
+
 describe('the project’s own file', () => {
   it('has nothing to fix, and stays so when any shared room is put in another order', async () => {
     const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -269,5 +296,53 @@ describe('the project’s own file', () => {
       const draft = moveInOrder({ file, packet, draft: emptyDraft('one') }, placeNumber(place), ids, ids[0], 1)
       expect(problems(reviewedWith(file, draft), known)).toEqual([])
     }
+  })
+})
+
+describe('what a step is called', () => {
+  const step = (edit: (desk: Desk) => Draft, from = start) => stepName(from, from.draft, edit(from))
+  const hours = {
+    week: { mon: [['08:30', '16:30'] as [string, string]] },
+    source: 'On the door',
+    checked: '2026-12-01',
+  }
+
+  it('names the field, the room or the organization', () => {
+    expect(step((d) => changeGroup(d, 'paper', { hours }))).toBe('change hours')
+    expect(step((d) => changeGroup(d, 'paper', { url: 'https://o.ca/' }))).toBe('change website')
+    expect(step((d) => changeGroup(d, 'paper', { icon: 'news' }))).toBe('change map icon')
+    expect(step((d) => addRoom(d, 'paper', '06-352'))).toBe('add room')
+    expect(step((d) => removeRoom(d, 'paper', '06-350'))).toBe('remove room')
+    expect(step((d) => addGroup(d, { id: 'new', name: 'New', kind: 'service' }))).toBe('add organization')
+    expect(step((d) => removeGroup(d, 'paper'))).toBe('remove organization')
+    // Its part leaves it in the same step.
+    expect(step((d) => removeGroup(d, 'union'))).toBe('remove organization')
+    expect(step((d) => moveInOrder(d, '06-370', ['union', 'food-bank'], 'food-bank', -1))).toBe('change order')
+  })
+
+  it('has the same name undone', () => {
+    const desk = after((d) => changeGroup(d, 'paper', { hours }))
+    expect(stepName(desk, desk.draft, start.draft)).toBe('change hours')
+  })
+
+  it('counts an import that changes several', () => {
+    const desk = after((d) => changeGroup(d, 'paper', { note: 'One' }))
+    expect(stepName(desk, start.draft, changeGroup(desk, 'union', { note: 'Two' }))).toBe('change 2 organizations')
+  })
+
+  it('lists what changed in one', () => {
+    const [was] = file.groups
+    expect(changedParts(was, { ...was, hours, url: 'https://o.ca/' })).toBe('website, hours')
+    expect(changedParts(was, was)).toBe('')
+  })
+
+  it('keeps the new fields in a saved draft, and drops them when they are emptied', () => {
+    const extra = { hours, icon: 'news', show: 'icon', links: [{ title: 'Shop', url: 'https://o.ca/shop' }] } as const
+    const desk = after((d) => changeGroup(d, 'paper', { ...extra, links: [...extra.links] }))
+    expect(readDraft(JSON.stringify(desk.draft))).toEqual(desk.draft)
+    expect(readReviewed(formatReviewed(result(desk)))).toEqual(result(desk))
+    expect(importReviewed(start, readReviewed(formatReviewed(result(desk))))).toEqual(desk.draft)
+    const back = changeGroup(desk, 'paper', { hours: undefined, icon: undefined, show: undefined, links: [] })
+    expect(back).toEqual(start.draft)
   })
 })

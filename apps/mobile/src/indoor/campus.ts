@@ -1,5 +1,6 @@
 import { outdoorLevels, outdoorRuns } from '@/pages/dev-indoor-maps/outdoorVisibility'
 import { withLowerFloors } from '@/pages/dev-indoor-maps/lowerFloors'
+import { withRoomNames } from '@/pages/dev-indoor-maps/roomNames'
 import type { Campus, Outline, Trip as VisitorTrip } from '@/pages/dev-indoor-maps/campus'
 import { floorName } from '@/pages/dev-indoor-maps/campus'
 import { reviewEntrances } from '@/pages/dev-indoor-maps/entrances'
@@ -22,6 +23,7 @@ import { routeParams } from '@/pages/dev-indoor-maps/routeLink'
 import trails from '@/pages/dev-indoor-maps/trails.json?raw'
 import approaches from '@/pages/dev-indoor-maps/approaches.json?raw'
 import paths from '@/pages/dev-indoor-maps/campus-paths.json?raw'
+import pathEdits from '@/pages/dev-indoor-maps/path-edits.json?raw'
 import roads from '@/pages/dev-indoor-maps/unbc-roads.geojson?raw'
 import sport from '@/pages/dev-indoor-maps/unbc-187677.geojson?raw'
 import lab from '@/pages/dev-indoor-maps/unbc-187629.geojson?raw'
@@ -36,8 +38,8 @@ export function located(place: CampusPlace): Destination {
 export function loadCampus(campus: Campus): CampusMapData {
   if (campus.outlineHash !== shellHash) throw Error('Campus placement needs updating.')
   return {
-    ...withLowerFloors(campus),
-    network: createWalking(JSON.parse(trails), JSON.parse(paths), JSON.parse(approaches)),
+    ...withRoomNames(withLowerFloors(campus)),
+    network: createWalking(JSON.parse(trails), JSON.parse(paths), JSON.parse(approaches), JSON.parse(pathEdits)),
   }
 }
 

@@ -1,3 +1,9 @@
+import { markColour, markKinds, type CampusMark, type MarkKind } from './campusMarks'
+import { isInside } from './areaShape'
+import type { ClosedArea } from './campusRules'
+import { areaColour, areaMiddle, areaWords, hatchLines } from './closedAreaView'
+import type { Opening } from './doorOpenings'
+import { BADGE, drawShutBadge, drawShutDoor } from './drawShut'
 import type { FloorProjection } from './floorMesh'
 import {
   storeyElevation,
@@ -19,7 +25,9 @@ import {
   type Box,
   type LabelCandidate,
   type LabelRank,
+  type RoomLabel,
 } from './roomLabels'
+import type { ShutPlace } from './shutPlaces'
 import type { JourneyFloors } from './tripShape'
 import type { DoorJoin } from './outdoorVisibility'
 import type { XY } from './walking'
@@ -27,7 +35,10 @@ import type { XY } from './walking'
 type Point = readonly [number, number]
 
 /** What a click on the overlay means. */
-export type FloorHit = { room: string; storey: Storey; unlisted?: boolean } | { go: Storey }
+export type FloorHit =
+  | { room: string; storey: Storey; unlisted?: boolean }
+  | { mark: CampusMark; storey: Storey }
+  | { go: Storey }
 
 export interface OverlayRoute {
   floors: JourneyFloors
@@ -49,8 +60,18 @@ export interface OverlayState {
   projectGround?: (at: XY) => Point
   /** One colour for all of them, or that of its type for each with a `tone`. */
   paths?: readonly (FloorLine & { tone?: string })[]
+  /** What is blocked off now, on any floor. */
+  areas?: readonly ClosedArea[]
+  /** The doors that are shut and the lifts that are broken now, with each door's opening as it is drawn. */
+  shut?: readonly { place: ShutPlace; opening?: Opening }[]
   /** Fills by room id, in place of the rooms' own colours. */
   tint?: ReadonlyMap<string, string>
+  /** False leaves the rooms' names out. */
+  labels?: boolean
+  /** What some rooms are called in place of their own labels, by room number. */
+  named?: ReadonlyMap<string, RoomLabel>
+  /** The picture of a label's `mark`, once it can be drawn. */
+  picture?: (mark: string) => HTMLImageElement | undefined
   /** The chosen place, by room number. */
   selected?: {
     storey: Storey
@@ -63,6 +84,8 @@ export interface OverlayState {
   }
   hovered?: FloorHit
   inspected?: string
+  /** Exits, pay stations and the like, and how to draw the icon of each kind in a box of 24. */
+  marks?: { all: readonly CampusMark[]; icon: (kind: MarkKind) => Path2D }
 }
 
 // Web map badges have white arrows in either appearance. Keep the
@@ -90,8 +113,10 @@ export interface LabelFades {
 }
 export const labelFades = (): LabelFades => ({ at: 0, alpha: new Map() })
 
-const sizes = new WeakMap<FloorLabel, { lines: string[]; width: number; height: number }>()
-function measured(context: CanvasRenderingContext2D, label: FloorLabel) {
+/** An office's logo or icon, in pixels. Its name is under it. */
+const MARK = 26
+const sizes = new WeakMap<RoomLabel, { lines: string[]; width: number; height: number }>()
+function measured(context: CanvasRenderingContext2D, label: RoomLabel) {
   let size = sizes.get(label)
   if (!size) {
     const { font, line } = styles[label.rank]
@@ -99,25 +124,56 @@ function measured(context: CanvasRenderingContext2D, label: FloorLabel) {
     const lines = label.text.includes('\n') ? label.text.split('\n') : wrap(label.text)
     const width = Math.max(...lines.map((l) => context.measureText(l).width))
     size = label.rank === 'amenity' ? { lines, width: 22, height: 15 } : { lines, width, height: lines.length * line }
+    if (label.mark) size = { lines, width: Math.max(width, MARK), height: size.height + MARK + 2 }
     sizes.set(label, size)
   }
   return size
 }
 
-const passed = new WeakMap<DisplayFloor, { floors: JourneyFloors; labels: Set<FloorLabel> }>()
-/** The labels a trip goes past on this floor. */
-function alongRoute(scene: DisplayFloor, floors: JourneyFloors) {
+const heights = new WeakMap<DisplayFloor, Map<string, number>>()
+/** The top of the floor or the room under a mark: Floor 1 has slabs a metre apart. */
+function surface(scene: DisplayFloor, x: number, z: number) {
+  let known = heights.get(scene)
+  if (!known) heights.set(scene, (known = new Map()))
+  const key = x + ' ' + z
+  const last = known.get(key)
+  if (last !== undefined) return last
+  const { frame, positions: p, indices, plain, storey } = scene
+  const base = storeyElevation(storey) * frame.metre
+  const [px, py] = frame.put(x, z, 0)
+  let top = -Infinity
+  for (let i = 0; i < plain; i += 3) {
+    const [a, b, c] = [3 * indices[i], 3 * indices[i + 1], 3 * indices[i + 2]]
+    const side = (m: number, n: number) => (p[n] - p[m]) * (py - p[m + 1]) - (p[n + 1] - p[m + 1]) * (px - p[m])
+    const [s, t, u] = [side(a, b), side(b, c), side(c, a)]
+    // A wall face has no area seen from above.
+    if (Math.min(s, t, u) < 0 && Math.max(s, t, u) > 0) continue
+    if (!(s + t + u)) continue
+    const height = Math.max(p[a + 2], p[b + 2], p[c + 2])
+    if (height <= base + 1.7 * frame.metre) top = Math.max(top, height)
+  }
+  const height = Number.isFinite(top) ? top / frame.metre : storeyElevation(storey) + 0.1
+  known.set(key, height)
+  return height
+}
+
+interface AlongRoute {
+  labels: Set<FloorLabel>
+  near: (at: readonly number[]) => boolean
+}
+const passed = new WeakMap<DisplayFloor, AlongRoute & { floors: JourneyFloors }>()
+/** What a trip goes past on this floor: its labels, and any other point. */
+function alongRoute(scene: DisplayFloor, floors: JourneyFloors): AlongRoute {
   const last = passed.get(scene)
-  if (last?.floors === floors) return last.labels
+  if (last?.floors === floors) return last
   const { frame, storey } = scene
   const lines = floors.stretches
     .filter((s) => s.storey === storey)
     .map((s) => s.points.map(([x, z]) => frame.put(x, z, 0)))
-  const labels = new Set(
-    scene.labels.filter((l) => lines.some((line) => distanceTo(line, l.at[0], l.at[1]) <= NEAR_ROUTE * frame.metre)),
-  )
-  passed.set(scene, { floors, labels })
-  return labels
+  const near = ([x, y]: readonly number[]) => lines.some((line) => distanceTo(line, x, y) <= NEAR_ROUTE * frame.metre)
+  const found = { floors, near, labels: new Set(scene.labels.filter((l) => near(l.at))) }
+  passed.set(scene, found)
+  return found
 }
 
 /**
@@ -164,7 +220,13 @@ interface Fade {
 /** Point-only destinations get a small target once the plan is close enough. */
 const ROOMS_FROM = 5
 /** The screen-space targets. Room surfaces are tested in the floor's coordinates. */
-export type Hits = { box: Box; hit: FloorHit | undefined; drawn: boolean }[]
+export type Hits = {
+  box: Box
+  hit: FloorHit | undefined
+  drawn: boolean
+  /** A blocked area, by its own shape on the screen. Its name has none. */
+  area?: { id: string; ring?: Point[] }
+}[]
 
 function drawFloor(
   context: CanvasRenderingContext2D,
@@ -228,6 +290,26 @@ function drawFloor(
     if (hit) hits.push({ box, hit, drawn: true })
   }
 
+  function badge(mark: CampusMark, [x, y]: Point, size: number) {
+    context.beginPath()
+    context.arc(x, y, size / 2, 0, 2 * Math.PI)
+    context.fillStyle = markColour(mark)
+    context.fill()
+    context.lineWidth = 1.5
+    context.strokeStyle = '#ffffff'
+    context.stroke()
+    const zoom = (size * 0.62) / 24
+    context.save()
+    context.translate(x - 12 * zoom, y - 12 * zoom)
+    context.scale(zoom, zoom)
+    context.lineWidth = 2.4
+    context.stroke(state.marks!.icon(mark.kind))
+    context.restore()
+  }
+  const marks = (state.marks?.all ?? [])
+    .filter((mark) => mark.floor === storey)
+    .map((mark) => ({ mark, at: frame.put(...mark.at, surface(scene, ...mark.at)) }))
+
   if (state.tint) {
     // Room by room: two numbers of one suite share a shape, which a joint even-odd path would cancel.
     const paint = (area: { rings: readonly (readonly number[][])[] } | undefined, fill: string) => {
@@ -253,6 +335,44 @@ function drawFloor(
         paint(area, colour(drawingColours.rooms.other))
     for (const [id, fill] of state.tint) paint(scene.rooms.get(id), fill)
   }
+
+  // On the floor and under the trip, so a line that goes round one is seen to.
+  const blocked = state.areas?.filter((area) => area.floor === storey) ?? []
+  const areaHits: Hits = []
+  for (const area of blocked) {
+    const ring = area.ring.map(([x, z]) => on(frame.put(x, z, storeyElevation(storey) + 0.1)))
+    const points = ring.filter((p) => p !== null)
+    if (points.length < ring.length || !points.length) continue
+    const fill = areaColour(area)
+    context.beginPath()
+    points.forEach((p, i) => (i ? context.lineTo(...p) : context.moveTo(...p)))
+    context.closePath()
+    context.save()
+    context.globalAlpha = 0.16
+    context.fillStyle = fill
+    context.fill()
+    context.restore()
+    context.lineWidth = 2
+    context.strokeStyle = fill
+    context.stroke()
+    for (const line of hatchLines(area.ring, 0.6))
+      stroke(
+        line.map(([x, z]) => on(frame.put(x, z, storeyElevation(storey) + 0.1))),
+        1.5,
+        fill,
+      )
+    const [xs, ys] = [points.map((p) => p[0]), points.map((p) => p[1])]
+    areaHits.push({
+      box: { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) },
+      hit: undefined,
+      drawn: false,
+      area: { id: area.id, ring: points },
+    })
+  }
+
+  const shut = state.shut?.filter(({ place }) => place.floor === storey) ?? []
+  const onFloor = ([x, z]: XY) => on(frame.put(x, z, storeyElevation(storey) + 0.1))
+  for (const { place, opening } of shut) if (opening) drawShutDoor(context, opening, onFloor, scale, place.look)
 
   const chosen = selected?.storey === storey ? selected : undefined
   const active = state.inspected ?? chosen?.id
@@ -360,6 +480,16 @@ function drawFloor(
       const at = state.projectGround(ground)
       joins.push({ leg: [at, door.at(-1)!], door, active })
     }
+    // The whole trip at a glance: broken lines go on along the floors above and below. A step has only its own.
+    const whole = route.step === undefined
+    const elsewhere = whole ? stretches.filter((s) => s.storey !== storey && sameVenue(s.storey)).map(place) : []
+    if (elsewhere.length) {
+      context.save()
+      context.setLineDash([7, 7])
+      for (const points of elsewhere) stroke(points, 7, casing)
+      for (const points of elsewhere) stroke(points, 4, route.colour)
+      context.restore()
+    }
     for (const { leg } of joins) stroke(leg, 10, casing)
     for (const line of here) stroke(place(line), 9, casing)
     for (const { leg } of joins) stroke(leg, 6, campusPalette(dark).route.outdoors)
@@ -387,19 +517,20 @@ function drawFloor(
     }
     for (const key of ['start', 'end'] as const) {
       const line = key === 'start' ? start : end
-      if (line?.storey !== storey) continue
+      if (!line || (line.storey !== storey && !(whole && sameVenue(line.storey)))) continue
+      const solid = line.storey === storey
       const tip = key === 'start' ? line.points[0] : line.points.at(-1)!
       const at = on(frame.put(tip[0], tip[1], storeyElevation(line.storey) + tip[2]))
       if (!at || !visible(at)) continue
       context.beginPath()
       context.arc(at[0], at[1], 13, 0, 2 * Math.PI)
-      context.fillStyle = drawingColours[key]
+      context.fillStyle = solid ? drawingColours[key] : '#ffffff'
       context.fill()
       context.lineWidth = 2
-      context.strokeStyle = '#ffffff'
+      context.strokeStyle = solid ? '#ffffff' : drawingColours[key]
       context.stroke()
       context.font = `700 12px ${FONT}`
-      context.fillStyle = '#ffffff'
+      context.fillStyle = solid ? '#ffffff' : drawingColours[key]
       context.fillText(names[key], at[0], at[1] + 0.5)
       taken.push(around(at, 30, 30))
     }
@@ -439,20 +570,46 @@ function drawFloor(
     if (at && visible(at) && area.unlisted)
       chip(at, area.unlisted + ' · ' + storeyName(storey), drawingColours.selection)
   } else if (chosen) {
+    const mark = marks.find((m) => m.mark.id === chosen.id)
     const text = scene.labels.find((l) => l.id === chosen.id)
-    const at = on(text?.at ?? frame.put(chosen.x, chosen.z, storeyElevation(storey) + 0.1))
+    const at = on(mark?.at ?? text?.at ?? frame.put(chosen.x, chosen.z, storeyElevation(storey) + 0.1))
     if (at && visible(at)) {
       const shown = chosen.name ?? selectedRoomLabel(chosen.id, text)
-      context.beginPath()
-      context.arc(at[0], at[1], 7, 0, 2 * Math.PI)
-      context.fillStyle = drawingColours.selection
-      context.fill()
-      context.lineWidth = 3
-      context.strokeStyle = '#ffffff'
-      context.stroke()
-      taken.push(around(at, 18, 18))
-      chip([at[0], at[1] - 25], shown, drawingColours.selection)
+      if (mark) {
+        badge(mark.mark, at, 28)
+        hits.push({ box: around(at, 28, 28), hit: { mark: mark.mark, storey: storey as Storey }, drawn: true })
+      } else {
+        context.beginPath()
+        context.arc(at[0], at[1], 7, 0, 2 * Math.PI)
+        context.fillStyle = drawingColours.selection
+        context.fill()
+        context.lineWidth = 3
+        context.strokeStyle = '#ffffff'
+        context.stroke()
+      }
+      const size = mark ? 28 : 18
+      taken.push(around(at, size, size))
+      chip([at[0], at[1] - (mark ? 30 : 25)], shown, drawingColours.selection)
     }
+  }
+
+  for (const area of blocked) {
+    const [x, z] = areaMiddle(area.ring)
+    const at = on(frame.put(x, z, storeyElevation(storey) + 0.1))
+    if (scale < ROOMS_FROM || !at || !visible(at) || !free(around(at, 90, 22))) continue
+    chip(at, areaWords(area) + ' · ' + area.name, areaColour(area))
+    areaHits.push({ box: taken[taken.length - 1], hit: undefined, drawn: false, area: { id: area.id } })
+  }
+
+  for (const { place, opening } of shut) {
+    const at = onFloor(place.at)
+    if (scale < LIFTS_FROM || !at || !visible(at)) continue
+    // Beside the door, so that the door itself is seen.
+    const badge: Point = opening ? [at[0], at[1] - BADGE] : at
+    drawShutBadge(context, badge, place.look)
+    taken.push(around(badge, BADGE + 2, BADGE + 2))
+    const [reach, middle] = opening ? [30, [at[0], at[1] - BADGE / 2] as Point] : [24, at]
+    areaHits.push({ box: around(middle, 26, reach), hit: undefined, drawn: false, area: { id: place.id } })
   }
 
   if (scale >= LIFTS_FROM)
@@ -482,11 +639,12 @@ function drawFloor(
   const along = route && alongRoute(scene, route.floors)
   const seen: (LabelCandidate & { label: FloorLabel; key: string; lines: string[] })[] = []
   for (const label of scene.labels) {
-    if (label.rank === 'never' || label.id === chosen?.id) continue
+    if (label.rank === 'never' || label.id === chosen?.id || chosen?.also?.includes(label.id)) continue
+    const words = state.named?.get(label.id) ?? label
     // At campus scale most rooms cannot be picked or named yet. Keep fading labels until gone.
     const key = storey + ' ' + label.id
     const shown = fade.had(key)
-    const tooSmall = !shown && scale < showsFrom[label.rank]
+    const tooSmall = state.labels === false || words.rank === 'never' || (!shown && scale < showsFrom[words.rank])
     if (tooSmall && scale < ROOMS_FROM) continue
     const at = on(label.at)
     if (!at || !visible(at, 0)) continue
@@ -496,11 +654,22 @@ function drawFloor(
       const reach = Math.min(44, 2.2 * scale)
       hits.push({ box: around(at, reach, reach), hit: { room: label.id, storey }, drawn: false })
     }
-    if (tooSmall || (along && label.rank !== 'landmark' && !along.has(label))) continue
-    seen.push({ ...label, ...measured(context, label), x, y, key, label, shown })
+    if (tooSmall || (along && label.rank !== 'landmark' && !along.labels.has(label))) continue
+    seen.push({ ...words, ...measured(context, words), x, y, key, label, shown })
   }
-  const kept = new Set(chooseLabels(seen, scale, taken))
-  seen.forEach(({ label, rank, x, y, width: w, height: h, lines, key }, i) => {
+  // Marks come after the rooms' own labels, so a washroom's sign stays where the two meet.
+  const badges = marks.flatMap(({ mark, at }) => {
+    const spot = mark.id !== chosen?.id && (!along || along.near(at)) && on(at)
+    if (!spot || !visible(spot, 0)) return []
+    const key = storey + ' mark ' + mark.id
+    const rank: LabelRank = markKinds[mark.kind].group === 'feature' ? 'room' : 'amenity'
+    // Two of a kind may stand side by side, so each has a text of its own.
+    return [
+      { item: mark, key, rank, text: mark.id, x: spot[0], y: spot[1], width: 20, height: 20, shown: fade.had(key) },
+    ]
+  })
+  const kept = new Set(chooseLabels([...seen, ...badges], scale, taken))
+  seen.forEach(({ label, rank, x, y, width: w, height: h, lines, key, mark }, i) => {
     const alpha = fade.to(key, kept.has(i))
     if (!alpha) return
     const { font, line, strength } = styles[rank]
@@ -518,11 +687,25 @@ function drawFloor(
       context.fillStyle = dark ? '#dfe9ec' : '#2d6378'
       context.fillText(lines[0], x, y + 0.5)
     } else {
+      const picture = mark && state.picture?.(mark)
+      if (picture) {
+        context.beginPath()
+        context.roundRect(x - MARK / 2, box.y0, MARK, MARK, 6)
+        // White in the dark as well: a logo is drawn for it.
+        context.fillStyle = '#ffffff'
+        context.fill()
+        context.lineWidth = 1
+        context.strokeStyle = '#8fb3c2'
+        context.stroke()
+        const { naturalWidth: wide = 1, naturalHeight: tall = 1 } = picture
+        const [across, down] = [wide, tall].map((side) => (side * (MARK - 8)) / Math.max(wide, tall, 1))
+        context.drawImage(picture, x - across / 2, box.y0 + (MARK - down) / 2, across, down)
+      }
       context.lineWidth = 3.5
       context.strokeStyle = halo
       context.fillStyle = ink
       lines.forEach((text, n) => {
-        const row = y + (n - (lines.length - 1) / 2) * line
+        const row = y + (mark ? (MARK + 2) / 2 : 0) + (n - (lines.length - 1) / 2) * line
         context.strokeText(text, x, row)
         context.fillText(text, x, row)
       })
@@ -531,7 +714,16 @@ function drawFloor(
     if (kept.has(i))
       hits.push({ box, hit: label.caption || storey === '5' ? undefined : { room: label.id, storey }, drawn: true })
   })
+  badges.forEach(({ item: mark, key, x, y }, i) => {
+    const on = kept.has(seen.length + i)
+    const alpha = fade.to(key, on)
+    if (!alpha) return
+    context.globalAlpha = alpha
+    badge(mark, [x, y], 20)
+    if (on) hits.push({ box: around([x, y], 20, 20), hit: { mark, storey: storey as Storey }, drawn: true })
+  })
   context.globalAlpha = 1
+  hits.push(...areaHits)
   return hits
 }
 
@@ -544,13 +736,22 @@ export function wrap(text: string): string[] {
   return [text.slice(0, cut), text.slice(cut + 1)]
 }
 
+/** The blocked area at a point on the screen, unless something with a name of its own is over it. */
+export function areaAt(hits: Hits, { x, y }: { x: number; y: number }): string | undefined {
+  const within = ({ box }: Hits[number]) => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1
+  const found = hits.filter((h) => h.area && within(h) && (!h.area.ring || isInside([x, y], h.area.ring)))
+  const name = found.find((h) => !h.area!.ring)
+  return (name ?? (hits.some((h) => h.drawn && h.hit && within(h)) ? undefined : found[0]))?.area?.id
+}
+
 /** A label or route chip, then the actual room surface, then point-only destinations. */
 export function pointed(
   hits: Hits,
   floors: Pick<OverlayState, 'layer' | 'scene'>[],
   { x, y }: { x: number; y: number },
 ): FloorHit | undefined {
-  const found = hits.filter(({ box, drawn }) => {
+  const found = hits.filter(({ box, drawn, area }) => {
+    if (area) return false
     const slack = drawn ? 4 : 0
     return x >= box.x0 - slack && x <= box.x1 + slack && y >= box.y0 - slack && y <= box.y1 + slack
   })

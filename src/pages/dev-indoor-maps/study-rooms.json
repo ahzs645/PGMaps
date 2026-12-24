@@ -1,0 +1,395 @@
+{
+  "source": "https://unbc.libcal.com/reserve/study-rooms",
+  "read": "2026-12-23",
+  "rooms": [
+    {
+      "id": 11258,
+      "name": "Study Room 1",
+      "room": "05-243",
+      "seats": 4,
+      "photo": "https://libapps-ca.s3.amazonaws.com/accounts/140967/images/StudyRoom01.jpg",
+      "has": [
+        "Wall-mounted whiteboard",
+        "One ethernet port available for you to connect a laptop",
+        "Three electrical outlets"
+      ],
+      "access": [
+        "Door width: 32\" (81cm)",
+        "Aisle width: 60\" (152 cm) or greater",
+        "Table height clearance: 27\" (69 cm) or greater",
+        "Table depth clearance: 19\" (48 cm) or greater",
+        "Turn around space: 60\" (152 cm) or greater"
+      ],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the main glass doors on the second floor.",
+        "Immediately take a right.",
+        "Study Room 1 is on your immediate right."
+      ],
+      "power": true
+    },
+    {
+      "id": 11261,
+      "name": "Study Room 2",
+      "room": "05-245",
+      "seats": 4,
+      "photo": "https://libapps-ca.s3.amazonaws.com/accounts/140967/images/StudyRoom02.jpg",
+      "has": [
+        "Wall-mounted whiteboard",
+        "Two ethernet ports available for you to connect a laptop",
+        "Three electrical outlets"
+      ],
+      "access": [
+        "Door width: 36\" (91cm)",
+        "Aisle width: 60\" (152 cm) or greater",
+        "Table height clearance: 27\" (69 cm) or greater",
+        "Table depth clearance: 19\" (48 cm) or greater",
+        "Turn around space: 60\" (152 cm) or greater"
+      ],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the main glass doors on the second floor.",
+        "Immediately take a right.",
+        "Study Room 2 is directly in front of you on the right."
+      ],
+      "power": true,
+      "accessible": true
+    },
+    {
+      "id": 11262,
+      "name": "Study Room 3",
+      "room": "05-246",
+      "seats": 4,
+      "photo": "https://libapps-ca.s3.amazonaws.com/accounts/140967/images/StudyRoom03.jpg",
+      "has": [
+        "52-inch flat panel display with HDMI connector",
+        "Two wall-mounted whiteboards",
+        "One ethernet port available for you to connect a laptop",
+        "Three electrical outlets"
+      ],
+      "access": [
+        "Door width: 36\" (91cm)",
+        "Aisle width: 36\" (91 cm) or greater",
+        "Table height clearance: 27\" (69 cm) or greater",
+        "Table depth clearance: 19\" (48 cm) or greater",
+        "Turn around space: less than 60\" (152 cm)"
+      ],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the main glass doors on the second floor.",
+        "Immediately take a right.",
+        "Study Room 3 is directly in front of you on the left."
+      ],
+      "power": true
+    },
+    {
+      "id": 11263,
+      "name": "Study Room 4",
+      "room": "05-247",
+      "seats": 4,
+      "photo": "https://libapps-ca.s3.amazonaws.com/accounts/140967/images/StudyRoom04.jpg",
+      "has": [
+        "One wall-mounted whiteboard",
+        "Ceiling-mounted projector with VGA connector",
+        "One ethernet port available for you to connect a laptop",
+        "Three electrical outlets"
+      ],
+      "access": [
+        "Door width: 36\" (91cm)",
+        "Aisle width: 36\" (91 cm) or greater",
+        "Table height clearance: 27\" (69 cm) or greater",
+        "Table depth clearance: 19\" (48 cm) or greater",
+        "Turn around space: less than 60\" (152 cm)"
+      ],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the main glass doors on the second floor.",
+        "Immediately take a right.",
+        "Head east with the the stacks on your left and the study rooms on your right.",
+        "Take your second right.",
+        "Study Room 4 is the first room on your right."
+      ],
+      "power": true
+    },
+    {
+      "id": 11264,
+      "name": "Study Room 5",
+      "room": "05-248",
+      "seats": 4,
+      "photo": "https://libapps-ca.s3.amazonaws.com/accounts/140967/images/StudyRoom05.jpg",
+      "has": [
+        "One wall-mounted whiteboard",
+        "Three ethernet ports available for you to connect a laptop",
+        "Three electrical outlets"
+      ],
+      "access": [
+        "Door width: 36\" (91cm)",
+        "Aisle width: 60\" (152 cm) or greater",
+        "Table height clearance: 27\" (69 cm) or greater",
+        "Table depth clearance: 19\" (48 cm) or greater",
+        "Turn around space: 60\" (152 cm) or greater"
+      ],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the main glass doors on the second floor.",
+        "Immediately take a right.",
+        "Head east with the the stacks on your left and the study rooms on your right.",
+        "Take your second right.",
+        "Study Room 5 is the second room on your right."
+      ],
+      "power": true,
+      "accessible": true
+    },
+    {
+      "id": 11265,
+      "name": "Study Room 6",
+      "room": "05-252",
+      "seats": 4,
+      "photo": "https://libapps-ca.s3.amazonaws.com/accounts/140967/images/StudyRoom06.jpg",
+      "has": ["Two wall-mounted whiteboards", "No ethernet ports", "Two electrical outlets"],
+      "access": [
+        "Door width: 32\" (81cm)",
+        "Aisle width: 36\" (91 cm) or greater",
+        "Table height clearance: 27\" (69 cm) or greater",
+        "Table depth clearance: 19\" (48 cm) or greater",
+        "Turn around space: less than 60\" (152 cm)"
+      ],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the main glass doors on the second floor.",
+        "Immediately take a right.",
+        "Head east with the the stacks on your left and the study rooms on your right.",
+        "Take your second right.",
+        "Study Room 6 is the first room on your left."
+      ],
+      "power": true
+    },
+    {
+      "id": 11266,
+      "name": "Study Room 7",
+      "room": "05-250",
+      "seats": 6,
+      "photo": "https://libapps-ca.s3.amazonaws.com/accounts/140967/images/StudyRoom07.jpg",
+      "has": [
+        "Two large wall-mounted whiteboards",
+        "Ethernet ports available for you to connect a laptop",
+        "Multiple electrical outlets"
+      ],
+      "access": [
+        "Door width: 36\" (91cm)",
+        "Aisle width: 36\" (91 cm) or greater",
+        "Table height clearance: 27\" (69 cm) or greater",
+        "Table depth clearance: 19\" (48 cm) or greater",
+        "Turn around space: less than 60\" (152 cm)"
+      ],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the main glass doors on the second floor.",
+        "Immediately take a right.",
+        "Head east with the the stacks on your left and the study rooms on your right.",
+        "Study Room 7 opens on your right after the bathroom hallway."
+      ],
+      "power": true
+    },
+    {
+      "id": 11267,
+      "name": "Study Room 8",
+      "room": "05-255",
+      "seats": 4,
+      "has": [
+        "55-inch flat panel display",
+        "VCR, DVD, and Blu-ray player",
+        "Six ethernet ports available for you to connect a laptop",
+        "Three electrical outlets",
+        "No whiteboard"
+      ],
+      "access": [
+        "Door width: 32\" (81cm)",
+        "Aisle width: 36\" (91 cm) or greater",
+        "Table height clearance: less than 27\" (69 cm)",
+        "Table depth clearance: less than 19\" (48 cm)",
+        "Turn around space: less than 60\" (152 cm)"
+      ],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the main glass doors on the second floor.",
+        "Immediately take a right.",
+        "Head east with the the stacks on your left and the study rooms on your right.",
+        "Take a right at the study carrel hallway (just before the Instruction Lab).",
+        "Study Room 8 is the straight ahead at the end of the hallway."
+      ],
+      "power": true
+    },
+    {
+      "id": 11268,
+      "name": "Study Room 10",
+      "room": "05-218",
+      "seats": 2,
+      "photo": "https://libapps-ca.s3.amazonaws.com/accounts/140967/images/StudyRoom10.jpg",
+      "has": [
+        "One wall-mounted whiteboard",
+        "Two ethernet ports available for you to connect a laptop",
+        "Four electrical outlets"
+      ],
+      "access": [
+        "Door width: 32\" (81cm)",
+        "Aisle width: 36\" (91 cm) or greater",
+        "Table height clearance: 27\" (69 cm) or greater",
+        "Table depth clearance: 19\" (48 cm) or greater",
+        "Turn around space: less than 60\" (152 cm)"
+      ],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the main glass doors on the second floor.",
+        "Take a left, keeping the map cabinets on your left.",
+        "Turn right and head down the hallway with the stacks on your right.",
+        "Study Room 10 is the first study room on your left."
+      ],
+      "power": true
+    },
+    {
+      "id": 11271,
+      "name": "Study Room 11",
+      "room": "05-219",
+      "seats": 2,
+      "photo": "https://libapps-ca.s3.amazonaws.com/accounts/140967/images/StudyRoom11.jpg",
+      "has": [
+        "One wall-mounted whiteboard",
+        "Two ethernet ports available for you to connect a laptop",
+        "Four electrical outlets"
+      ],
+      "access": [
+        "Door width: 32\" (81cm)",
+        "Aisle width: 36\" (91 cm) or greater",
+        "Table height clearance: less than 27\" (69 cm)",
+        "Table depth clearance: less than 19\" (48 cm)",
+        "Turn around space: less than 60\" (152 cm)"
+      ],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the main glass doors on the second floor.",
+        "Take a left, keeping the map cabinets on your left.",
+        "Turn right and head down the hallway with the stacks on your right.",
+        "Study Room 11 is the second study room on your left."
+      ],
+      "power": true
+    },
+    {
+      "id": 11272,
+      "name": "Study Room 12",
+      "room": "05-219A",
+      "seats": 2,
+      "photo": "https://libapps-ca.s3.amazonaws.com/accounts/140967/images/StudyRoom12.jpg",
+      "has": [
+        "One wall-mounted whiteboard",
+        "Two ethernet ports available for you to connect a laptop",
+        "Four electrical outlets"
+      ],
+      "access": [
+        "Door width: 32\" (81cm)",
+        "Aisle width: 36\" (91 cm) or greater",
+        "Table height clearance: less than 27\" (69 cm)",
+        "Table depth clearance: less than 19\" (48 cm)",
+        "Turn around space: less than 60\" (152 cm)"
+      ],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the main glass doors on the second floor.",
+        "Take a left, keeping the map cabinets on your left.",
+        "Turn right and head down the hallway with the stacks on your right.",
+        "Study Room 12 is the third study room on your left."
+      ],
+      "power": true
+    },
+    {
+      "id": 11269,
+      "name": "Study Room 13",
+      "room": "05-223",
+      "seats": 2,
+      "photo": "https://libapps-ca.s3.amazonaws.com/accounts/140967/images/StudyRoom13.jpg",
+      "has": [
+        "One wall-mounted whiteboard",
+        "Four ethernet ports available for you to connect a laptop",
+        "Four electrical outlets"
+      ],
+      "access": [
+        "Door width: 32\" (81cm)",
+        "Aisle width: 36\" (91 cm) or greater",
+        "Table height clearance: less than 27\" (69 cm)",
+        "Table depth clearance: less than 19\" (48 cm)",
+        "Turn around space: less than 60\" (152 cm)"
+      ],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the main glass doors on the second floor.",
+        "Take a left, keeping the map cabinets on your left.",
+        "Turn right and head down the hallway with the stacks on your right.",
+        "Go past the first three study rooms and the lounge seating.",
+        "Study Room 13 is the last study room on the left."
+      ],
+      "power": true
+    },
+    {
+      "id": 11270,
+      "name": "Study Room 14",
+      "room": "05-341",
+      "seats": 2,
+      "photo": "https://libapps-ca.s3.amazonaws.com/accounts/140967/images/StudyRoom14.jpg",
+      "has": ["One ethernet port available for you to connect a laptop", "Three electrical outlets", "No whiteboard"],
+      "access": [
+        "Door width: 33\" (84cm)",
+        "Aisle width: 60\" (152 cm) or greater",
+        "Table height clearance: less than 27\" (69 cm)",
+        "Table depth clearance: less than 19\" (48 cm)",
+        "Turn around space: 60\" (152 cm) or greater"
+      ],
+      "notes": ["The third floor of the library is a quiet study space; please keep noise to a minimum."],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the green door on the third floor.",
+        "Take a right.",
+        "Study Room 14 is on the right."
+      ],
+      "power": true
+    },
+    {
+      "id": 20467,
+      "name": "Study Room 15",
+      "room": "05-342",
+      "seats": 2,
+      "photo": "https://libapps-ca.s3.amazonaws.com/accounts/140967/images/StudyRoom15.jpg",
+      "has": ["Three electrical outlets", "No ethernet ports", "No whiteboard"],
+      "access": [
+        "Door width: 33\" (84 cm)",
+        "Aisle width: 60\" (152 cm) or greater",
+        "Table height clearance: 27\" (69 cm) or greater",
+        "Table depth clearance: 19\" (48 cm) or greater",
+        "Turn around space: 60\" (152 cm) or greater"
+      ],
+      "notes": ["The third floor of the library is a quiet study space; please keep noise to a minimum."],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the green door on the third floor.",
+        "Take a right.",
+        "Study Room 15 is on the right."
+      ],
+      "power": true,
+      "accessible": true
+    },
+    {
+      "id": 11259,
+      "name": "Assistive Technology Room 9",
+      "room": "05-207",
+      "seats": 4,
+      "photo": "https://libapps-ca.s3.amazonaws.com/accounts/140967/images/StudyRoom09.jpg",
+      "has": [
+        "Motorized height-adjustable desk",
+        "Desktop computer with the following assistive technology software: Dragon NaturallySpeaking: speech recognition software, Kurzwell 3000: text-to-speech software, JAWS: screen reader software",
+        "Book magnifier",
+        "Two ethernet ports available for you to connect a laptop",
+        "Ten electrical outlets",
+        "Whiteboard"
+      ],
+      "access": [
+        "Door width: 32\" (81cm)",
+        "Aisle width: 60\" (152 cm) or greater",
+        "Table height clearance: 27\" (69 cm) or greater",
+        "Table depth clearance: 19\" (48 cm) or greater",
+        "Turn around space: 60\" (152 cm) or greater"
+      ],
+      "directions": [
+        "Take the main staircase or the elevator up and head through the main glass doors on the second floor.",
+        "Immediately take a left and head past the map cabinets.",
+        "Turn left again and the Assistive Technology Room 9 is straight ahead."
+      ],
+      "power": true,
+      "accessible": true
+    }
+  ]
+}
