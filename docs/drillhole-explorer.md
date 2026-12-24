@@ -79,7 +79,11 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
   in reach. **It must keep its check beside it**: each hole is hidden in turn and
   estimated from the others, and the page says how often the estimate was right.
   That is often poor. Call it an estimate between holes; never use the words
-  resource, reserve, tonnage or value for it.
+  resource, reserve, tonnage or value for it. It runs in a worker in the browser,
+  phones included. Hiding each hole in turn on the real package, ordinary kriging,
+  a flattened search and distance to the first or third power did no better, and
+  the same loop compiled to WebAssembly was two to three times faster on work that
+  already takes well under a second. So neither was added.
 - **Charts** (`summary.ts`): grade by rock counts metres that are both assayed and
   logged, split evenly where rows overlap. Two metals are compared by rank, so one
   very rich sample does not decide it, and only where both were assayed.

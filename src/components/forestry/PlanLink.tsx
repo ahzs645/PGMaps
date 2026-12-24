@@ -1,6 +1,6 @@
 import { createContext, useContext, useState } from 'react'
-import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Notification } from '@/components/ui/notification'
 import type { PlanRoad } from '@/lib/forestry/planRoad'
 
 /** Work started in a tool that can join the plan: a road, the blocks proposed beside it, or both. */
@@ -29,62 +29,74 @@ export interface PlanLink {
 /** The site provides this on an ordinary visit. Standalone and offline copies have none, so nothing shows. */
 export const PlanLinkContext = createContext<PlanLink | null>(null)
 
-/** Shown where a tool would show a block sent from the plan, when it was opened on its own. */
-export function PlanLinkCard({ design }: { design?: () => PlanDesign | null }) {
+/**
+ * Offers the plan to a tool opened on its own: the block it is working on, or a place for what was
+ * drawn here. An offer rather than a control, so it floats in the notification stack until used or
+ * closed.
+ */
+export function PlanLinkCard({ design, settled = true }: { design?: () => PlanDesign | null; settled?: boolean }) {
   const link = useContext(PlanLinkContext)
   const [dismissed, setDismissed] = useState(false)
   const [failure, setFailure] = useState('')
   const invite = link?.invite
   const ready = design?.() ?? null
   if (!link || dismissed || (!invite && !ready)) return null
+  const send = (design: PlanDesign) => {
+    try {
+      link.send(design)
+    } catch (e) {
+      setFailure(e instanceof Error ? e.message : 'Could not send this to the plan.')
+    }
+  }
+  const accept = invite && (
+    <Button size="xs" touchSize="sm" variant="outline" className="shrink-0" onClick={link.accept}>
+      Work on this block
+    </Button>
+  )
+  const add = ready && (
+    <Button size="xs" touchSize="sm" className="shrink-0" disabled={!settled} onClick={() => send(ready)}>
+      {ready.road ? 'Add road to plan' : 'Add blocks to plan'}
+    </Button>
+  )
   return (
-    <section
+    <Notification
+      id="plan-link"
       aria-label="Forestry plan"
-      data-plan-bar=""
-      className="m-2 flex min-w-0 flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs text-card-foreground [overflow-wrap:anywhere]"
+      icon={null}
+      title={invite && `Your plan · ${invite.name}`}
+      message={
+        <>
+          {invite &&
+            `${invite.hectares.toLocaleString(undefined, { maximumFractionDigits: 1 })} ha · ${invite.schedule}, ${invite.year}`}
+          {invite && ready && <br />}
+          {ready && nameOf(ready)}
+        </>
+      }
+      // One offer keeps to a line, so it covers little of what is under it.
+      action={accept && add ? undefined : accept || add}
+      actions={
+        accept &&
+        add && (
+          <>
+            {accept}
+            {add}
+          </>
+        )
+      }
+      onDismiss={() => setDismissed(true)}
+      dismissLabel="Hide the plan offer"
     >
-      {invite && (
-        <p className="min-w-0 grow basis-40">
-          Your plan · <span className="font-medium">{invite.name}</span> ·{' '}
-          {invite.hectares.toLocaleString(undefined, { maximumFractionDigits: 1 })} ha · {invite.schedule},{' '}
-          {invite.year}
-        </p>
-      )}
-      {ready && (
-        <p className="min-w-0 grow basis-40 text-muted-foreground">
-          {ready.road ? `${ready.road.name} can join your forestry plan` : 'These blocks can join your forestry plan'}
-          {ready.road && ready.blocks.length > 0 && `, with ${ready.blocks.length} proposed`}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-1">
-        {invite && (
-          <Button size="xs" variant="outline" onClick={link.accept}>
-            Work on this block
-          </Button>
-        )}
-        {ready && (
-          <Button
-            size="xs"
-            onClick={() => {
-              try {
-                link.send(ready)
-              } catch (e) {
-                setFailure(e instanceof Error ? e.message : 'Could not send this to the plan.')
-              }
-            }}
-          >
-            {ready.road ? 'Add road to plan' : 'Add blocks to plan'}
-          </Button>
-        )}
-        <Button size="icon-sm" variant="ghost" aria-label="Hide the plan card" onClick={() => setDismissed(true)}>
-          <X />
-        </Button>
-      </div>
       {failure && (
-        <p role="alert" className="basis-full text-destructive">
+        <p role="alert" className="mt-1 text-xs text-destructive">
           {failure}
         </p>
       )}
-    </section>
+    </Notification>
   )
+}
+
+function nameOf({ road, blocks }: PlanDesign): string {
+  const count = `${blocks.length} proposed ${blocks.length === 1 ? 'block' : 'blocks'}`
+  if (!road) return count
+  return blocks.length ? `${road.name}, with ${count}` : road.name
 }

@@ -151,7 +151,7 @@ export function Underground({
             aria-label="Colour holes by"
             value={String(colored)}
             onChange={(event) => onPaint(event.target.value === 'rock' ? 'rock' : Number(event.target.value))}
-            className={`${SELECT} w-28 sm:w-36`}
+            className={`${SELECT} w-22 sm:w-36`}
           >
             <option value="rock">Rock type</option>
             {metals.map((metal) => (

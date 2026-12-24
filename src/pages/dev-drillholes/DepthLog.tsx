@@ -36,6 +36,7 @@ export function DepthLog({
   const [cutoffs, setCutoffs] = useState<Record<number, number>>({})
   const cutoff = metal === null ? 0 : (cutoffs[metal] ?? scaleOf(metal).usual)
   const samples = metal === null ? [] : samplesOf(assays, metal)
+  const highest = samples.reduce((most, { value }) => Math.max(most, value), 0)
   const best = bestIntervals(samples, cutoff)
   const top = best.slice(0, SHOWN)
   const shown = all ? available : metal === null ? [] : [metal]
@@ -57,7 +58,7 @@ export function DepthLog({
               aria-label="Metal"
               value={String(metal)}
               onChange={(event) => onMetal(Number(event.target.value))}
-              className={`${SELECT} w-28 sm:w-36`}
+              className={`${SELECT} w-22 sm:w-36`}
             >
               {available.map((index) => (
                 <option key={index} value={String(index)}>
@@ -114,7 +115,11 @@ export function DepthLog({
                   </p>
                 </>
               ) : (
-                <p className="mt-1 text-muted-foreground">No sample reaches this grade.</p>
+                <p className="mt-1 text-muted-foreground">
+                  {highest > 0
+                    ? `No sample reaches this grade. The highest is ${formatGrade(metal, highest)}.`
+                    : 'Not detected in any sample.'}
+                </p>
               )}
             </section>
           )}

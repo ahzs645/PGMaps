@@ -32,12 +32,12 @@ export function EstimateBar({
   return (
     <section aria-label="Estimate between holes" className="mt-2 rounded-md border p-2 text-xs">
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className="mr-auto font-medium">Between holes</h4>
+        <h4 className="mr-auto font-medium max-sm:basis-full">Between holes</h4>
         <StyledSelect
           aria-label="Lowest grade shown"
           value={String(from)}
           onChange={(event) => onFrom(Number(event.target.value))}
-          className={`${SELECT} w-36`}
+          className={`${SELECT} max-sm:flex-1 sm:w-36`}
         >
           {breaks.map((least, index) => (
             <option key={least} value={String(index + 2)}>
@@ -49,7 +49,7 @@ export function EstimateBar({
           aria-label="Distance from holes"
           value={String(reach)}
           onChange={(event) => onReach(Number(event.target.value))}
-          className={`${SELECT} w-28`}
+          className={`${SELECT} max-sm:flex-1 sm:w-28`}
         >
           {REACHES.map((metres) => (
             <option key={metres} value={String(metres)}>

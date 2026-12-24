@@ -4,6 +4,10 @@
   --workspace-gutter: 0.75rem;
   padding-inline: var(--workspace-gutter);
 }
+/* Level with the panels: the gutter is its side margin. */
+.lp-workspace [data-plan-bar] {
+  margin-inline: 0;
+}
 /* On a phone the panels take the width: one 8px margin, none added by the canvas body, and 8px inside each panel. */
 @media (max-width: 767px) {
   .lp-workspace,
@@ -12,9 +16,6 @@
   }
   .lp-workspace .lp-canvas-body {
     padding-inline: 0;
-  }
-  .lp-workspace [data-plan-bar] {
-    margin-inline: 0;
   }
   .lp-workspace .lp-canvas-body section.rounded-xl:not([data-fullscreen]) {
     padding-inline: 0.5rem;

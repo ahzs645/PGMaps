@@ -104,7 +104,7 @@ export function LogStrip({
           names.map(({ at, unit }) => (
             <span
               key={at}
-              className="absolute left-24 w-24 -translate-y-1/2 truncate bg-card pr-1"
+              className="absolute left-24 max-w-24 -translate-y-1/2 truncate bg-card pr-1"
               style={{ top: `${at}%` }}
               title={unit}
             >
