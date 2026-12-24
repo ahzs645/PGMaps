@@ -66,18 +66,18 @@ export type { SheetProps } from './Sheet.types'
  * the keyboard itself.
  */
 export function Sheet(next: SheetProps) {
-  // Keep the table and its detent until SwiftUI finishes sliding it out. Replacing
-  // it with an empty, full-height form during dismissal makes the table blink out.
-  const table = useRef<SheetProps | null>(null)
+  // Keep the last content, title and detent until SwiftUI finishes sliding the sheet out. Its owner has
+  // usually let go of them by then, and an empty form under another title would show on the way down.
+  const last = useRef<SheetProps | null>(null)
   const [retained, retain] = useState(false)
   useLayoutEffect(() => {
     if (!next.visible) return
-    table.current = next.ownsScroll && !next.sideWidth ? next : null
+    last.current = next.sideWidth || next.page || next.fullScreen ? null : next
     // Leave the presenter mounted through the closing animation. A closed
     // form should never build its list of native rows on map and tab changes.
     retain(!next.page && !next.sideWidth && !next.fullScreen)
   }, [next])
-  const props = !next.visible && retained && table.current ? table.current : next
+  const props = !next.visible && retained && last.current ? last.current : next
   const theme = useTheme()
   const preview = usePreview()
   const reduced = useReduceMotion()
@@ -288,7 +288,7 @@ export function Sheet(next: SheetProps) {
     <BottomSheet
       isPresented={next.visible}
       onDismiss={() => {
-        table.current = null
+        last.current = null
         retain(false)
         next.onDismiss?.()
       }}

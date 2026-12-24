@@ -10,6 +10,7 @@ import {
   type LineLayerSpecification,
   type FilterSpecification,
 } from '@maplibre/maplibre-react-native'
+import { clusterCount } from '../maps/clusterCount'
 import { StoryPins } from './StoryPins'
 import type { StoryTour } from './reading'
 import { pressCluster } from '../maps/pressCluster'
@@ -219,7 +220,7 @@ function FeatureLayer({
                   type="symbol"
                   filter={['has', 'point_count']}
                   layout={{
-                    'text-field': ['to-string', ['get', 'point_count_abbreviated']],
+                    'text-field': clusterCount,
                     'text-font': labels.font,
                     'text-size': 12,
                     'text-allow-overlap': true,

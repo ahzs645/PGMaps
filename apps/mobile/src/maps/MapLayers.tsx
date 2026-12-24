@@ -1,5 +1,6 @@
 import { EV_AREA_PAINT, evDensityFill } from '@/maps/pgdata/evChargingModel'
 import { ICBC_CRASH_TYPE_LEGEND } from '@/maps/pgdata/icbcData'
+import { clusterCount } from './clusterCount'
 import { CanueGrid } from './CanueGrid'
 import { BasinsLayer, SurfaceRaster } from './EnvironmentalLayers'
 import { ParcelLayers, type ParcelLayersState } from './ParcelLayers'
@@ -645,7 +646,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
                 filter={['has', 'point_count']}
                 layout={{
                   visibility,
-                  'text-field': ['to-string', ['get', 'point_count_abbreviated']],
+                  'text-field': clusterCount,
                   'text-font': counts.font,
                   'text-anchor': 'center',
                   'text-size': 12,
