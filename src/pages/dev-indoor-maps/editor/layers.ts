@@ -34,6 +34,8 @@ const steps: Partial<Record<string, { shows?: readonly EditorLayer[]; needs?: re
   doors: { needs: ['paths', 'doors'] },
   places: { needs: ['marks'] },
   access: { shows: ['paths'], needs: ['doors', 'areas'] },
+  // Its maps are a picture of their own, on the bare campus.
+  plan: {},
   walk: { shows: ['paths', 'marks'] },
 }
 const always: readonly EditorLayer[] = ['labels', 'doors', 'areas']

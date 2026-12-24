@@ -195,6 +195,7 @@ const EditorLayersMenu = lazy(() => import('./dev-indoor-maps/editor/EditorLayer
 const CampusEditor = lazy(() => import('./dev-indoor-maps/editor/CampusEditor'))
 const HistoryPanel = lazy(() => import('./dev-indoor-maps/CampusHistory').then((m) => ({ default: m.HistoryPanel })))
 const AccessEditLayers = lazy(() => import('./dev-indoor-maps/AccessEditLayers'))
+const PlanEditLayers = lazy(() => import('./dev-indoor-maps/PlanEditLayers'))
 const PathEditLayers = lazy(() => import('./dev-indoor-maps/PathEditLayers'))
 const CampusPhoto = lazy(() => import('./dev-indoor-maps/CampusPhotoWorkspace'))
 
@@ -592,6 +593,7 @@ const editorViews: Record<EditorStep, Mode> = {
   offices: 'offices',
   places: 'map',
   access: 'map',
+  plan: 'map',
   walk: 'map',
 }
 const markFloor = (mark: CampusMark) => (onFloor(mark) ? storeyName(mark.floor) : 'Outdoors')
@@ -904,6 +906,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     setOpened(undefined)
     setAsVisitor(false)
     switchView('map')
+    // The maps of the plan go as far as the province.
+    if (editor === 'plan' && step !== 'plan') setAim({ at: 'campus' })
     setEditor(step)
     if (walk?.shown && walk.to && !isMark(walk.to) && 'name' in walk.to)
       directions(walk.from, walk.to, walk.profile, walk.via)
@@ -1374,7 +1378,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   }
   function hit(target: FloorHit) {
     // The places' own editor takes what is tapped on the map.
-    if (placing) return
+    if (placing || editor === 'plan') return
     if ('go' in target) return showFloor(target.go)
     // The rooms are only there to see while the paths are edited.
     if (pathEditor) return
@@ -2504,6 +2508,13 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                   </Suspense>
                 )
               }
+              planEditor={
+                editor === 'plan' && (
+                  <Suspense fallback={null}>
+                    <PlanEditLayers onChoose={() => snap('half')} />
+                  </Suspense>
+                )
+              }
               pathView={pathEditor ? pathFloors : undefined}
               editorView={
                 editor && {
@@ -2521,7 +2532,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               outline={outline}
               editing={editing}
               indoorPaths={displayedPaths}
-              areas={editor !== 'access' && inLayers('areas') ? areas : undefined}
+              areas={editor !== 'access' && editor !== 'plan' && inLayers('areas') ? areas : undefined}
               shut={shut}
               accessEditor={
                 editor === 'access'
@@ -2642,27 +2653,32 @@ function CampusMap({ campus }: { campus: WebCampus }) {
             className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2"
           >
             <div className="pointer-events-auto flex flex-wrap items-stretch gap-2" data-map-chrome>
-              <ActionMenu
-                label={'Floor · ' + (here ? storeyName(here) : outsideLabel)}
-                align="start"
-                width={224}
-                items={floorItems}
-                triggerClassName={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'h-auto gap-2 pl-1.5 pr-2',
-                  mapControl,
-                )}
-                trigger={
-                  <>
-                    <span className="grid size-6 place-items-center rounded bg-primary text-xs font-bold text-primary-foreground">
-                      {here ? storeyBadge(here) : <MapIcon className="size-3.5" aria-hidden="true" />}
-                    </span>
-                    <span className="truncate">{here ? storeyName(here) : seen.agora ? 'Agora steps' : 'Campus'}</span>
-                    <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
-                  </>
-                }
-              />
-              {!guiding && (
+              {/* The plan is seen from above and has no floors. */}
+              {editor !== 'plan' && (
+                <ActionMenu
+                  label={'Floor · ' + (here ? storeyName(here) : outsideLabel)}
+                  align="start"
+                  width={224}
+                  items={floorItems}
+                  triggerClassName={cn(
+                    buttonVariants({ variant: 'outline', size: 'sm' }),
+                    'h-auto gap-2 pl-1.5 pr-2',
+                    mapControl,
+                  )}
+                  trigger={
+                    <>
+                      <span className="grid size-6 place-items-center rounded bg-primary text-xs font-bold text-primary-foreground">
+                        {here ? storeyBadge(here) : <MapIcon className="size-3.5" aria-hidden="true" />}
+                      </span>
+                      <span className="truncate">
+                        {here ? storeyName(here) : seen.agora ? 'Agora steps' : 'Campus'}
+                      </span>
+                      <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
+                    </>
+                  }
+                />
+              )}
+              {!guiding && editor !== 'plan' && (
                 <SegmentedControl
                   label="Map view"
                   options={angles}
@@ -2675,10 +2691,10 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               )}
               {editor && (
                 <Suspense fallback={null}>
-                  <EditorLayersMenu step={editor} className={mapControl} />
+                  <EditorLayersMenu step={editor} className={cn(mapControl, editor === 'plan' && 'min-h-9')} />
                 </Suspense>
               )}
-              {showFifth && !trip && (here === '4' || here === '5') && (
+              {showFifth && !trip && editor !== 'plan' && (here === '4' || here === '5') && (
                 <SegmentedControl
                   label="Visible floors"
                   options={comparisonFloors}

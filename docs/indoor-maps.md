@@ -1909,13 +1909,13 @@ Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
 
 ### The campus editor
 
-Paths, doors, offices, places, access and a trial walk are six steps of one workspace
+Paths, doors, offices, places, access, the campus plan and a trial walk are seven steps of one workspace
 (`editor/`), on the interfaces that road design uses
 ([workspace-interfaces.md](workspace-interfaces.md)): Ribbon, Guided map, Guided
 mode and Dashboard, which adds a list of everything changed. The layouts are in
 `public/campus-editor-layouts.json`. Undo, Save, Import and Download act on the
 file of the open step: one for paths and doors, one for offices, one for places,
-and the four of access together.
+one for the campus plan, and the four of access together.
 
 The page keeps one map. It is drawn into its own element (`stage` in
 `DevIndoorMaps.tsx`), which moves between the page and the workspace, so the
@@ -2062,6 +2062,28 @@ Changes stay in that browser. **Save to project** writes `door-hours.json`, `clo
 **Import** reads it, or any one of the four. Nothing is imported from a file with an error. `accessDraft.ts` has the
 edits, `areaDraw.ts` the drawing and `accessFiles.ts` the files. The Sport Centre and the forestry lab can have
 areas and lifts out of service, but not door times.
+
+### Edit the campus plan
+
+The step **Campus plan** (`?edit=plan`) shows one of the [maps of the campus plan](#maps-of-the-campus-plan) at a time, in
+its own colours, in place of the campus model. What is proposed is paler, dashed or hollow. A row of the legend
+switches its layer off and on. Only this step and **Floor plans** read `campus-plan.json`.
+
+- **Change.** Tap something, or choose it in the list. Its kind, status, name, number, sort, text, circle, direction,
+  arrows and maps are in the panel. Drag a corner, or a **+** to add one; the handle with four arrows moves all of it.
+  With more than 160 corners in view, zoom in to see them. The panel also goes from corner to corner without the map.
+- **Add.** **Add to the plan** (D) lists the layers of the open map first. Tap the corners, then **Finish** (Enter).
+  Backspace takes a corner back and Esc ends it. **Snap** puts corners on the sides of what is on show and of the
+  buildings.
+- **Buildings** sets what each one is for and how it is heated.
+- **Files.** **Download** gives every layer (`campus-plan.json`), **Export changes** only what was changed, with the ids
+  of what was removed. **Import** reads either. What a file leaves out stays, so a whole file never removes anything.
+  With a fault in it, nothing is brought in until the person asks for the rest.
+
+Changes stay in that browser (`pgmaps-indoor-plan`, only what differs from the file) and are in the exported maps before
+they are saved. **Save to project** writes the file through `scripts/indoor-plan-plugin.ts`. `planDraft.ts` has the
+edits, `planOutline.ts` the corners, `planFile.ts` the files, `planOnMap.ts` what the map draws and `state/plan.ts` the
+draft.
 
 ### Drawing decisions
 
@@ -2852,7 +2874,7 @@ figure each stands for, its layers and their colours; `planPage.ts` draws a page
   as `document-kit` and some drawing programs leave an SVG's clip paths out. A name that crosses the frame is left out.
   An SVG of a page can go in a `document-kit` figure (`image(png, { svg, width, height })`) or a slide (`writePptx`).
 - Maps of what is proposed say so under the map and are drawn with proposed buildings dashed. They are never part of
-  the live map.
+  the live map that visitors see; [the campus editor](#edit-the-campus-plan) shows and edits them.
 - Not made again, because they are not maps: climate charts, the parking table, photos, sign drawings, road sections
   and the wellbeing wheel.
 

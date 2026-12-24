@@ -21,9 +21,9 @@ const KERB = '#8b8f8d'
 const STALL = '#bfc2c0'
 const BUILDING = '#dcdcdc'
 const WALL = '#3c3c3c'
-const proposedLook: PlanLook = { colour: '#f3e2c3', edge: '#6b5a3a', width: 0.7, dash: [2.4, 1.4] }
+export const proposedLook: PlanLook = { colour: '#f3e2c3', edge: '#6b5a3a', width: 0.7, dash: [2.4, 1.4] }
 /** The edges of the campus drawing in metres east and north of its origin. */
-const CAMPUS_FRAME = { west: -450, east: 365, south: -708, north: 340 }
+export const CAMPUS_FRAME = { west: -450, east: 365, south: -708, north: 340 }
 
 /** The buildings UNBC gives no number on its maps. */
 const unnumbered: Record<string, string[]> = {

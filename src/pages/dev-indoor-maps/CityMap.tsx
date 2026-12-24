@@ -494,6 +494,7 @@ export default function CityMap({
   outdoorPaths,
   planner,
   pathEditor,
+  planEditor,
   pathView,
   editorView,
   past,
@@ -545,6 +546,8 @@ export default function CityMap({
   planner?: Planner
   /** Drawn in place of the planner's own paths while they are edited. */
   pathEditor?: ReactNode
+  /** A map of the campus plan being edited, in place of the campus and its floors. */
+  planEditor?: ReactNode
   /** While the paths are edited: a floor on show under them, or the campus after one. */
   pathView?: 'floor' | 'outdoors'
   /** What the campus editor's Layers menu and lists ask of the map. */
@@ -621,7 +624,7 @@ export default function CityMap({
   const project = saved.draft?.project ?? original
   const fit = useMemo(() => fitCampus(project), [project])
   const overview = trip?.overview
-  const campus = !planner && !overview && !review
+  const campus = !planner && !overview && !review && !planEditor
   const [fitSlot, setFitSlot] = useState<HTMLElement | null>(null)
   const deckFit = campus && !outline ? fit : undefined
   const data = useMemo(
@@ -657,6 +660,7 @@ export default function CityMap({
   const inside =
     (!planner || pathView === 'floor') &&
     !review &&
+    !planEditor &&
     !sportFocus &&
     !agora &&
     !outline &&
@@ -868,7 +872,7 @@ export default function CityMap({
           <CampusGround shaded={base === 'map' && !!planner} dark={dark} />
           <SatelliteImagery visible={base === 'satellite'} />
           {/* Before the views that frame a route, whose own camera move then has the last word. */}
-          <CampusTilt flat={flat || outline} flight={flight} />
+          <CampusTilt flat={flat || outline || !!planEditor} flight={flight} />
           <InsideWatch aim={looking} onChange={setSeen} />
           <CampusCamera
             aim={looking}
@@ -904,7 +908,7 @@ export default function CityMap({
               areas={past?.read.history.areas}
             />
           )}
-          {(seen.near || inside) && (
+          {(seen.near || inside) && !planEditor && (
             <FloorLayers
               ref={floors}
               standing={standing}
@@ -948,6 +952,8 @@ export default function CityMap({
           )}
           {review ? (
             <EntranceLayers pitch={flat ? 0 : TILT} trails={data} entrance={review} open={onLocate} />
+          ) : planEditor ? (
+            planEditor
           ) : pathEditor ? (
             pathEditor
           ) : planner ? (
@@ -966,7 +972,7 @@ export default function CityMap({
               onStep={onStep}
             />
           ) : null}
-          {!campus && (
+          {!campus && !planEditor && (
             <MapLineLayer
               data={outlines}
               layerOrder={10}
@@ -1019,7 +1025,9 @@ export default function CityMap({
               onEnter={onEnter}
             />
           )}
-          {!inside && !planner && <ShutEntrances shut={shut} fit={fit} near={seen.near} onOpen={tapShut} />}
+          {!inside && !planner && !planEditor && (
+            <ShutEntrances shut={shut} fit={fit} near={seen.near} onOpen={tapShut} />
+          )}
           {campus && accessEditor?.layers({ fit, floors, inside, storey: storeys[venue] })}
           {campus && sportFocus && (
             <>
@@ -1073,7 +1081,9 @@ export default function CityMap({
             </Suspense>
           )}
           {/* A followed step's cards take its place. */}
-          {activeStep === undefined && <IndoorLegend entries={legend} title={classes && stats?.title} steady />}
+          {activeStep === undefined && !planEditor && (
+            <IndoorLegend entries={legend} title={classes && stats?.title} steady />
+          )}
         </Map>
         {past && (
           <Suspense fallback={null}>

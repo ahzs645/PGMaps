@@ -1,5 +1,5 @@
 import * as Effect from 'effect/Effect'
-import { Atom } from 'effect/reactivity'
+import { AsyncResult, Atom } from 'effect/reactivity'
 import { DataFiles, LocalFiles, type LocalFile } from '@/lib/state/services'
 import { toolRuntime } from '@/lib/state/runtime'
 import { fitCampus, original } from '../alignment'
@@ -14,8 +14,6 @@ import { facilityFloorScene, mainFloorScene, venueFrame, venueOf, type Storey } 
 import { campusPage, campusTargets } from '../campusPage'
 import { mapToSite, type CampusSite } from '../campusSite'
 import cityUrl from '../campus-region.json?url'
-import planUrl from '../campus-plan.json?url'
-import { readCampusPlan } from '../planLayers'
 import { planMaps } from '../planMaps'
 import { planPage, type CityBase } from '../planPage'
 import type { Floor } from '../campus'
@@ -23,6 +21,7 @@ import { faceIds, faceOf, type ChosenFonts, type FaceId } from '../overheadFaces
 import { overheadPage } from '../overheadPage'
 import type { FacilityLevel } from '../facilityRoutes'
 import roadsUrl from '../unbc-roads.geojson?url'
+import { planAtom } from './plan'
 import { campusAtom, campusSiteAtom, floorAtom, interiorAtom } from './web'
 
 const failed = (error: unknown) => (error instanceof Error ? error : new Error('The floor plans could not be drawn.'))
@@ -99,18 +98,10 @@ export const chooseFontsAtom = toolRuntime
   )
   .pipe(Atom.withLabel('indoor-maps:choose-fonts'))
 
-/** What the maps of the campus plan show. */
-export const campusPlanAtom = toolRuntime
-  .atom(
-    Effect.gen(function* () {
-      const files = yield* DataFiles
-      return yield* Effect.tryPromise({
-        try: async (signal) => readCampusPlan(await files.json(planUrl, signal)),
-        catch: failed,
-      })
-    }),
-  )
-  .pipe(Atom.withLabel('indoor-maps:campus-plan'))
+/** What the maps of the campus plan show, with this browser's changes. */
+export const campusPlanAtom = Atom.make((get) => AsyncResult.map(get(planAtom), ({ plan }) => plan)).pipe(
+  Atom.withLabel('indoor-maps:campus-plan'),
+)
 
 const fontFilesAtom = toolRuntime
   .atom(

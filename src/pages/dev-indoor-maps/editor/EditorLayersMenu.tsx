@@ -28,6 +28,8 @@ export default function EditorLayersMenu({ step, className }: { step: EditorStep
   const [open, setOpen] = useAtom(layersOpenAtom)
   const free = list.filter((layer) => !layerNeeded(step, layer))
   const changed = layersChanged(choices)
+  // Its own legend has the layers of the campus plan.
+  const plan = step === 'plan'
   return (
     <ToolbarPopover
       label="Layers"
@@ -56,28 +58,32 @@ export default function EditorLayersMenu({ step, className }: { step: EditorStep
                 <RotateCcw />
               </Button>
             )}
-            <LayersHideAllButton
-              shown={free.some((layer) => layerShown(choices, step, layer))}
-              hideTitle="Hide everything this step does not need"
-              showTitle="Show everything"
-              // One change, so that each row does not start from the one before it.
-              onToggle={(on) => setChoices(free.reduce((all, layer) => switchLayer(all, layer, on), choices))}
-            />
+            {!plan && (
+              <LayersHideAllButton
+                shown={free.some((layer) => layerShown(choices, step, layer))}
+                hideTitle="Hide everything this step does not need"
+                showTitle="Show everything"
+                // One change, so that each row does not start from the one before it.
+                onToggle={(on) => setChoices(free.reduce((all, layer) => switchLayer(all, layer, on), choices))}
+              />
+            )}
           </span>
         </div>
         <ul aria-label="Layers" className="space-y-0.5">
-          <LayerSwitchGroup
-            name="On the map"
-            icon={<Layers className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-            layers={list.map((layer) => ({
-              key: layer,
-              ...editorLayers[layer],
-              visible: layerShown(choices, step, layer),
-              unavailable: layerNeeded(step, layer) ? 'This step works on them, so they stay on.' : undefined,
-              status: layerNeeded(step, layer) ? 'Always on here' : undefined,
-              onVisibleChange: (on) => setChoices(switchLayer(choices, layer, on)),
-            }))}
-          />
+          {!plan && (
+            <LayerSwitchGroup
+              name="On the map"
+              icon={<Layers className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+              layers={list.map((layer) => ({
+                key: layer,
+                ...editorLayers[layer],
+                visible: layerShown(choices, step, layer),
+                unavailable: layerNeeded(step, layer) ? 'This step works on them, so they stay on.' : undefined,
+                status: layerNeeded(step, layer) ? 'Always on here' : undefined,
+                onVisibleChange: (on) => setChoices(switchLayer(choices, layer, on)),
+              }))}
+            />
+          )}
           <BaseMapGroup
             basemap={{
               value: choices.base,
@@ -89,9 +95,11 @@ export default function EditorLayersMenu({ step, className }: { step: EditorStep
             }}
           />
         </ul>
-        <Strength label="Floor" value={choices.floor} onChange={(floor) => setChoices({ ...choices, floor })} />
+        {!plan && (
+          <Strength label="Floor" value={choices.floor} onChange={(floor) => setChoices({ ...choices, floor })} />
+        )}
         <Strength
-          label="Outside of the buildings"
+          label={plan ? 'Areas and buildings of the plan' : 'Outside of the buildings'}
           value={choices.outside}
           onChange={(outside) => setChoices({ ...choices, outside })}
         />

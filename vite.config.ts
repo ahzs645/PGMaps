@@ -14,6 +14,7 @@ import { appSiteAssociation } from './scripts/app-site-association-plugin'
 import { indoorDirectoryPlugin } from './scripts/indoor-directory-plugin'
 import { indoorMarksPlugin } from './scripts/indoor-marks-plugin'
 import { indoorPathsPlugin } from './scripts/indoor-paths-plugin'
+import { indoorPlanPlugin } from './scripts/indoor-plan-plugin'
 import { libraryPlugin } from './scripts/library-plugin'
 import { indoorAccessPlugin } from './scripts/indoor-access-plugin'
 import { localReview } from './scripts/local-review'
@@ -231,6 +232,7 @@ export default defineConfig({
     libraryPlugin(),
     indoorMarksPlugin(),
     indoorAccessPlugin(),
+    indoorPlanPlugin(),
     remediationDevDataPlugin(),
     waterTempDevDataPlugin(),
     // iOS universal links for share links, from src/config/site.json (docs/library-and-sharing.md).

@@ -21,6 +21,7 @@ import { organizationPreviewAtom, organizationsAtom } from '../state/review'
 import { useOpenAccess } from '../useTapAccess'
 import { snowPriorities } from '../snow'
 import { revertSnow, snowName, snowOf, snowRoute } from '../snowDraft'
+import { usePlanChangeRows } from '../usePlanChangeRows'
 import type { EditorStep } from './steps'
 
 /** Everything changed so far, in every file, and what has to be fixed before it can be saved. */
@@ -48,6 +49,7 @@ export function ChangesView({
   const choosePath = useChoosePath()
   const actAccess = useAtomSet(accessAtom)
   const openAccess = useOpenAccess()
+  const plan = usePlanChangeRows(() => onStep('plan')).map(({ key, ...row }) => <Row key={key} {...row} />)
   if (!desk || !preview || !groups || !offices || !places || !placePreview || !access || !wasAccess) return null
   const nameOf = (id: string) => desk.edits.paths[id]?.name ?? preview.network.nameOf(id)
   const doors = doorRows(desk)
@@ -193,12 +195,14 @@ export function ChangesView({
       <Part title="Offices" rows={organizations} />
       <Part title="Places" rows={marks} />
       <Part title="Access" rows={rules} />
+      <Part title="Campus plan" rows={plan} />
       {!paths.length &&
         !entrances.length &&
         !snow.length &&
         !organizations.length &&
         !marks.length &&
-        !rules.length && (
+        !rules.length &&
+        !plan.length && (
           <p role="status" className="p-3 text-sm text-muted-foreground">
             Nothing has changed yet.
           </p>
