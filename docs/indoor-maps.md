@@ -2450,8 +2450,7 @@ In December 2026 every row of stalls was set on the painted lines of the aerial 
 draws a row of stalls as a box, and those boxes had been taken for kerbs, which doubled many rows.
 
 - **On the map** `ParkingStalls.tsx` draws the stalls and the kerbs round them from zoom 16.5.
-  `keepOnGround` keeps them before the floors and buildings. A line drawn after a floor shows the sides of the
-  terrain's tiles too, as long streaks.
+  `keepOnGround` keeps them before the floors and buildings.
 - **Roads the basemap does not have** are in `campus-roads.json`, each as the shape of its pavement: so far the road
   and loop at Lab Parking. `CampusRoads.tsx` draws them in the basemap's road colours, just before its own roads, so
   one opens onto the road it joins. Its corners there lie on the middle of that road. They are left out over
@@ -2509,6 +2508,10 @@ the basement show the selected drawing alone.
 - **Depth.** The ground beside the building is higher than some floors. The layer
   clears the depth buffer first, so terrain never hides a floor, and sets its own
   near and far planes, because floor, tint and stairs are centimetres apart.
+  MapLibre hangs a side from each edge of a terrain tile to cover the gaps between
+  tiles. With the depth cleared nothing hides them, and a route, path or outline
+  drawn after a floor ran down them as long streaks. `dropTileSides` leaves the
+  sides off for the rest of the frame.
 - **Placement.** The main building uses the City alignment above, including a
   locally saved draft. The other two are turned, never stretched, onto City
   outlines 187677 and 187629 by `place-floors.py`, which fits walls to the outline

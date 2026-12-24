@@ -1,6 +1,6 @@
 import type { Map as MapGL } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
-import { floorFade, floorReplaced, keepOnGround, keepPathsOnDeck } from './floorLayer'
+import { dropTileSides, floorFade, floorReplaced, keepOnGround, keepPathsOnDeck } from './floorLayer'
 
 describe('campus and room transitions', () => {
   it('keeps a prepared floor invisible and reverses mid-zoom without a jump', () => {
@@ -94,5 +94,24 @@ describe('the parking stalls', () => {
     expect(order).toEqual(['roads', 'stalls', 'model', 'unbc-floor-main-0', 'path'])
     stop()
     expect(heard.size).toBe(0)
+  })
+})
+
+describe('lines drawn after a floor', () => {
+  it('meet no tile sides until the frame is done, and the next frame has them again', () => {
+    const heard: (() => void)[] = []
+    const terrain = { getSkirtLength: (zoom: number) => zoom * 2 }
+    const map = { terrain, once: (_: string, hear: () => void) => heard.push(hear) } as unknown as MapGL
+    for (let frame = 0; frame < 3; frame++) {
+      expect(terrain.getSkirtLength(17)).toBe(34)
+      // One for each floor on screen.
+      dropTileSides(map)
+      dropTileSides(map)
+      expect(terrain.getSkirtLength(17)).toBe(0)
+      expect(heard).toHaveLength(1)
+      heard.pop()!()
+    }
+    expect(terrain.getSkirtLength(17)).toBe(34)
+    expect(() => dropTileSides({ ...map, terrain: null } as unknown as MapGL)).not.toThrow()
   })
 })
