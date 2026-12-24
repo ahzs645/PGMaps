@@ -20,6 +20,20 @@ node --import tsx scripts/illustrated-map/compose-region.ts geography.json out/ 
 
 See **Reusing the style elsewhere** in [the geographic guide](../../docs/illustrated-map-geographic.md).
 
+## The live map's data
+
+`fetch-live-atlas.py` downloads the open sources into a folder and `build-live-atlas.py` turns them into `public/illustrated-map/live/`, about 2 MB, in a few minutes. Only the second needs numpy, Pillow, pyproj, pyshp and Shapely.
+
+```sh
+python3 -I scripts/illustrated-map/fetch-live-atlas.py /absolute/path/to/sources
+```
+
+```sh
+python3 -I scripts/illustrated-map/build-live-atlas.py --sources /absolute/path/to/sources
+```
+
+Run the build again after `build-geographic-map.py` changes the drawing's land or coastal coverage: the live map must have the same inside the drawing's frame.
+
 ## Schematic reference export
 
 Run from the PGMaps checkout after installing its dependencies:

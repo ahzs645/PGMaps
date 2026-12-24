@@ -46,6 +46,8 @@ import { hatchRecipeFromSettings, type MapThemeMap } from '@/lib/illustratedMap/
 import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
 import MapThemePanel from './dev-illustrated-map/MapThemePanel'
 import { draw, useDrawing, type DrawingJob, type DrawingState } from './dev-illustrated-map/useDrawing'
+import { DEFAULT_LIVE_DETAIL, type LiveDetail } from './dev-illustrated-map/liveDetail'
+import { LIVE_ATLAS_SOURCES } from '@/lib/illustratedMap/liveAtlas'
 
 type View = 'map' | 'live' | 'elements' | 'hatching' | 'compare'
 type MapGeometry = 'geographic' | 'schematic'
@@ -67,6 +69,20 @@ const DEFAULT_VIEW: View = 'live'
 const FILL_CLASS = 'h-full min-h-0 rounded-none border-0'
 // The map engine loads with its tab only.
 const LiveHatchMap = lazy(() => import('./dev-illustrated-map/LiveHatchMap'))
+/** The live map's own layers (`LiveDetail`), each a switch under *Map layers*. */
+const LIVE_DETAILS: { id: Exclude<keyof LiveDetail, 'hatch'>; label: string; description: string }[] = [
+  { id: 'trees', label: 'Woods', description: 'Trees by the kind of forest that grows there, more at every zoom.' },
+  {
+    id: 'mountains',
+    label: 'Mountains',
+    description: 'Real summits, the tall and the named first, more as there is room.',
+  },
+  { id: 'rivers', label: 'Rivers', description: 'Freshwater Atlas streams of order 6 and up.' },
+  { id: 'coast', label: 'Coast lines', description: 'Lines offshore that follow the shore.' },
+  { id: 'names', label: 'More names', description: 'Seas, ranges, lakes, islands, towns and summits.' },
+  { id: 'shade', label: 'Relief in the hatch', description: 'Heavier strokes on slopes turned from the light.' },
+]
+
 const LAYERS = [
   { id: 'hatching', label: 'Forest hatching' },
   { id: 'roads', label: 'Highways and connections' },
@@ -251,6 +267,8 @@ export default function DevIllustratedMap() {
   const [layers, setLayers] = useState({ hatching: true, roads: true, symbols: true, labels: true })
   // The live map's ground under the hatch; both off by default, the drawing has none.
   const [ground, setGround] = useState({ relief: false, grain: false })
+  // What the live map brings in as it zooms; the drawing and its exports have none of it.
+  const [detail, setDetail] = useState<LiveDetail>(DEFAULT_LIVE_DETAIL)
   const [elementId, setElementId] = useState('all')
   const [overlay, setOverlay] = useState(50)
   const [comparisonMode, setComparisonMode] = useState('overlay')
@@ -423,11 +441,10 @@ export default function DevIllustratedMap() {
   const viewControls =
     view === 'live' ? (
       <p className="text-xs leading-5 text-muted-foreground">
-        The illustrated map on a live map. The hatch is drawn as tiles of one continuous field: a pan shows more of it,
-        with no repeat or seam. The strokes keep their size on screen up to zoom {hatchStyle === 'patch' ? 13 : 10}, and
-        grow past it, drawn sharp at every zoom. Highways, places, names and illustrations stand on the ground at their
-        drawn size at the drawing&rsquo;s scale, and grow and shrink with the map round it. The Map layers switches
-        apply here too. Real geography only.
+        The illustrated map on a live map of the whole province. The hatch grows as you zoom: each stroke parts in two
+        and new ones come in between, so it keeps its texture at every scale. Woods, mountains, rivers and names come in
+        round the drawing&rsquo;s own places and illustrations, which grow and shrink with the map. The Map layers
+        switches apply here too. Real geography only.
       </p>
     ) : view === 'map' ? (
       <p className="text-xs leading-5 text-muted-foreground">
@@ -627,6 +644,19 @@ export default function DevIllustratedMap() {
           >
             <option value="contour">Continuous bands</option>
             <option value="patch">Page 8 · patches</option>
+          </SelectField>
+        )}
+        {view === 'live' && (
+          <SelectField
+            label="Hatch as the map zooms"
+            value={detail.hatch}
+            onChange={(event) =>
+              setDetail((previous) => ({ ...previous, hatch: event.target.value as LiveDetail['hatch'] }))
+            }
+            description="Growing with the map, each stroke parts in two as you zoom in and new ones come in between, so nothing is ever redrawn. Redrawn at each zoom shows the drawing's own hatch, made again at every whole zoom level. The live map only."
+          >
+            <option value="grow">Grows with the map</option>
+            <option value="tiles">Redrawn at each zoom</option>
           </SelectField>
         )}
         {isGeographic && coverage !== 'province' && (
@@ -833,6 +863,17 @@ export default function DevIllustratedMap() {
         </p>
         {view === 'live' && (
           <>
+            <p className="pt-1 text-xs font-medium text-muted-foreground">Come in as you zoom, live map only</p>
+            {LIVE_DETAILS.map((item) => (
+              <ToggleRow
+                key={item.id}
+                label={item.label}
+                description={item.description}
+                active={detail[item.id]}
+                tone="primary"
+                onClick={() => setDetail((previous) => ({ ...previous, [item.id]: !previous[item.id] }))}
+              />
+            ))}
             <p className="pt-1 text-xs font-medium text-muted-foreground">Under the hatch, live map only</p>
             <ToggleRow
               label="Relief"
@@ -859,14 +900,17 @@ export default function DevIllustratedMap() {
         </p>
         <p className="text-xs leading-5 text-muted-foreground">
           {isGeographic
-            ? 'Page 8 is the style reference. Hatch coverage and the decorative motifs are illustration choices, not mapped forest or activity locations.'
+            ? 'Page 8 is the style reference. Hatch coverage, trees and the decorative motifs are illustration choices, not mapped forest or activity locations; the live map stands its trees by forest zone.'
             : 'Page 8 is the visual reference. Compare proportions and placement there; the reconstructed drawing is an editable interpretation.'}
         </p>
         {isGeographic && (
           <>
             <p className="text-xs leading-5 text-muted-foreground">{GEOGRAPHIC_MAP_INFO.projection}</p>
             <p className="text-xs leading-5 text-muted-foreground">
-              {GEOGRAPHIC_MAP_INFO.sources.map((source, index) => (
+              {(view === 'live'
+                ? [...GEOGRAPHIC_MAP_INFO.sources, ...LIVE_ATLAS_SOURCES]
+                : GEOGRAPHIC_MAP_INFO.sources
+              ).map((source, index) => (
                 <span key={source.url}>
                   {index > 0 && ' · '}
                   <a
@@ -920,6 +964,7 @@ export default function DevIllustratedMap() {
             land={landFilter}
             layers={layers}
             ground={ground}
+            detail={detail}
             hiddenRoads={hiddenRoads}
             labelSet={labelSet}
             composition={composition}
