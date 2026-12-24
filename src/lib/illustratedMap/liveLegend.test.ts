@@ -93,6 +93,26 @@ describe('the compass', () => {
     const { dot, d } = compassView([-123.2, 49.2, -123, 49.3])
     expect(d).toMatch(/^M.*Z$/)
     expect(dot).not.toBeNull()
+    // A view past the southern border stays one closed box, and none leaves the compass's square.
+    const places = (path: string) =>
+      path
+        .slice(1, -1)
+        .split('L')
+        .map((pair) => pair.split(',').map(Number))
+    for (const view of [
+      [-121, 48.2, -114, 51.5],
+      [-141, 47, -112, 61],
+      [-400, -85, 300, 85],
+    ] as [number, number, number, number][]) {
+      const outline = compassView(view).d
+      expect(outline).toMatch(/^M[^MZ]*Z$/)
+      for (const [x, y] of places(outline)) {
+        expect(Math.abs(x - 116)).toBeLessThanOrEqual(112)
+        expect(Math.abs(y - 114.5)).toBeLessThanOrEqual(110.5)
+      }
+    }
+    expect(compassView([-125, 49, -118, 52]).d.split('L')).toHaveLength(32)
+    expect(compassView([-90, 41, -86, 44]).d).toBe('')
     // The whole world is a view too.
     expect(compassView([-400, -85, 300, 85]).d).not.toMatch(/NaN|Infinity/)
   })

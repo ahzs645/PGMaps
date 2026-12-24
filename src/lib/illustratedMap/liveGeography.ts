@@ -75,7 +75,34 @@ export function compassHatch({ coverage }: Pick<HatchTileAreas, 'coverage'>): st
 
 /** Smaller than this on the compass, a view is marked by a dot, inset units. */
 const COMPASS_DOT = 14
-/** A view (west, south, east, north) outlined on the compass's inset, curved as Albers curves it. */
+/** The compass's whole square, as corners: BC reaches over the ring, and a view of its corner past it. */
+const COMPASS_EDGE: Point[] = [
+  [228, 225],
+  [4, 225],
+  [4, 4],
+  [228, 4],
+]
+/** What of a shape is within the compass's square, closed along it (Sutherland and Hodgman's clip). */
+function withinCompass(shape: Point[]): Point[] {
+  return COMPASS_EDGE.reduce((points, a, i) => {
+    const b = COMPASS_EDGE[(i + 1) % COMPASS_EDGE.length]
+    const inside = ([x, y]: Point) => (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])
+    return points.flatMap((point, j): Point[] => {
+      const before = points[(j + points.length - 1) % points.length]
+      const [from, to] = [inside(before), inside(point)]
+      const t = from / (from - to)
+      const crossing: Point[] =
+        from >= 0 !== to >= 0 ? [[before[0] + (point[0] - before[0]) * t, before[1] + (point[1] - before[1]) * t]] : []
+      return to >= 0 ? [...crossing, point] : crossing
+    })
+  }, shape)
+}
+
+/**
+ * A view (west, south, east, north) outlined on the compass's inset, curved as Albers curves it. The
+ * outline is always closed: a view past the compass follows its edge. Empty for a view of
+ * nothing on the compass.
+ */
 export function compassView([west, south, east, north]: readonly [number, number, number, number]): {
   d: string
   dot: Point | null
@@ -99,8 +126,9 @@ export function compassView([west, south, east, north]: readonly [number, number
     const values = points.map((point) => point[axis])
     return Math.max(...values) - Math.min(...values)
   }
+  const seen = withinCompass(points)
   return {
-    d: `M${points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join('L')}Z`,
+    d: seen.length ? `M${seen.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join('L')}Z` : '',
     dot:
       Math.max(span(0), span(1)) < COMPASS_DOT
         ? compassInsetPoint([(lng[0] + lng[1]) / 2, (lat[0] + lat[1]) / 2])

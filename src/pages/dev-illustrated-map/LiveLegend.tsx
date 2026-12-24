@@ -96,7 +96,7 @@ function Compass({ areas }: { areas: HatchTileAreas | null }) {
     const write = () => {
       const bounds = map.getBounds()
       const { d, dot } = compassView([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()])
-      root.current?.querySelector('[data-view]')?.setAttribute('d', dot ? '' : d)
+      root.current?.querySelectorAll('[data-view]').forEach((path) => path.setAttribute('d', dot ? '' : d))
       const mark = root.current?.querySelector('[data-dot]')
       mark?.setAttribute('transform', dot ? `translate(${dot[0]} ${dot[1]})` : 'translate(-99 -99)')
     }
@@ -128,14 +128,14 @@ function Compass({ areas }: { areas: HatchTileAreas | null }) {
       aria-label="Compass: the green ground is where the map is hatched, and the red outline is what the map shows. Click a place on it to go there."
       onClick={go}
     >
-      <defs>
-        <clipPath id="live-legend-compass">
-          <circle cx="116" cy="115" r="69" />
-        </clipPath>
-      </defs>
       <g dangerouslySetInnerHTML={{ __html: markup }} />
-      <g clipPath="url(#live-legend-compass)" fill="none" stroke={MAP_PALETTE.pin} strokeWidth="2.5">
-        <path data-view="" strokeLinejoin="round" />
+      {/* Over the ring too, where BC's corners are: edged in white there to be seen. */}
+      <g fill="none" strokeLinejoin="round">
+        <clipPath id="live-legend-ring">
+          <circle cx="116" cy="115" r="83" />
+        </clipPath>
+        <path data-view="" clipPath="url(#live-legend-ring)" stroke={MAP_PALETTE.paper} strokeWidth="6" />
+        <path data-view="" stroke={MAP_PALETTE.pin} strokeWidth="3" />
       </g>
       <circle data-dot="" r="5.5" fill={MAP_PALETTE.pin} stroke={MAP_PALETTE.paper} strokeWidth="2" />
     </svg>
