@@ -171,11 +171,12 @@ function useExterior(
   },
   floors: ReadonlyRef<FloorPicker>,
   walkShown?: ReadonlyRef<boolean>,
+  strength?: ReadonlyRef<number>,
 ) {
   const { map, isLoaded } = useMap()
   useEffect(() => {
     if (!map || !isLoaded) return
-    const opacity = () => 1 - (floors.current?.cover(venue) ?? 0) ** 2
+    const opacity = () => (1 - (floors.current?.cover(venue) ?? 0) ** 2) * (strength?.current ?? 1)
     const offsetMetres = () => terrainOffset(venue, map.getCenterElevation())
     const cut = () => {
       const storey = floors.current?.storey(venue)
@@ -211,7 +212,7 @@ function useExterior(
       if (walk && map.getLayer(walk.ground.id)) map.removeLayer(walk.ground.id)
       if (map.getLayer(id)) map.removeLayer(id)
     }
-  }, [map, isLoaded, id, venue, mesh, floors, walkShown])
+  }, [map, isLoaded, id, venue, mesh, floors, walkShown, strength])
 }
 
 function facilityShell(venue: '11' | '14', fit: FittedTransformation, dark: boolean) {
@@ -230,6 +231,7 @@ export function CampusModel({
   outdoorPaths,
   walks,
   onStanding,
+  strength = 1,
 }: {
   fit: FittedTransformation
   dark: boolean
@@ -240,6 +242,8 @@ export function CampusModel({
   /** Show `upperWalk`, the part of the outdoor paths on the raised decks. */
   outdoorPaths: boolean
   walks?: DoorWalk[]
+  /** How solid the walls and roofs are, from 0 to 1. */
+  strength?: number
 }) {
   useModelFootprints()
   const frame = useMemo(() => venueFrame('main', fit), [fit])
@@ -258,15 +262,20 @@ export function CampusModel({
   const lab = useMemo(() => facilityShell('11', fit, dark), [fit, dark])
   const centre = useMemo(() => facilityShell('14', fit, dark), [fit, dark])
   const walkShown = useRef(outdoorPaths)
-  useExterior('unbc-building-187676', 'main', main, floors, walkShown)
-  useExterior('unbc-building-187629', '11', lab, floors)
-  useExterior('unbc-sport-roof', '14', centre, floors)
+  const solid = useRef(strength)
+  useExterior('unbc-building-187676', 'main', main, floors, walkShown, solid)
+  useExterior('unbc-building-187629', '11', lab, floors, undefined, solid)
+  useExterior('unbc-sport-roof', '14', centre, floors, undefined, solid)
   useCourtyard(frame, dark, ground?.base, onStanding)
   const { map, isLoaded } = useMap()
   useEffect(() => {
     walkShown.current = outdoorPaths
     map?.triggerRepaint()
   }, [map, outdoorPaths])
+  useEffect(() => {
+    solid.current = strength
+    map?.triggerRepaint()
+  }, [map, strength])
   useEffect(() => {
     if (!map || !isLoaded || !walks) return
     // Ground paths are draped on the DEM, cutaways use a rigid model

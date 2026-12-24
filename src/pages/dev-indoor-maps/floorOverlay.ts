@@ -66,6 +66,8 @@ export interface OverlayState {
   shut?: readonly { place: ShutPlace; opening?: Opening }[]
   /** Fills by room id, in place of the rooms' own colours. */
   tint?: ReadonlyMap<string, string>
+  /** False leaves the rooms' names out. */
+  labels?: boolean
   /** What some rooms are called in place of their own labels, by room number. */
   named?: ReadonlyMap<string, RoomLabel>
   /** The picture of a label's `mark`, once it can be drawn. */
@@ -631,7 +633,7 @@ function drawFloor(
     // At campus scale most rooms cannot be picked or named yet. Keep fading labels until gone.
     const key = storey + ' ' + label.id
     const shown = fade.had(key)
-    const tooSmall = words.rank === 'never' || (!shown && scale < showsFrom[words.rank])
+    const tooSmall = state.labels === false || words.rank === 'never' || (!shown && scale < showsFrom[words.rank])
     if (tooSmall && scale < ROOMS_FROM) continue
     const at = on(label.at)
     if (!at || !visible(at, 0)) continue

@@ -5,6 +5,7 @@ import type { ShutPlace } from './shutPlaces'
 import type { IndoorPaths } from './indoorPaths'
 import { belowToolbar, cameraTop } from './mobileToolbar'
 import { doorWalks } from './deckWalk'
+import type { EditorMapView } from './editorMapView'
 import { campusFlight, type CampusFlight } from './campusFlight'
 import { outdoorRoute, pathCeiling } from './outdoorVisibility'
 import { CampusGround, CampusModel } from './CampusModel'
@@ -86,6 +87,7 @@ import { headingOf, stepCamera } from './stepCamera'
 import { useDark } from './useDark'
 
 const PlaceEditLayers = lazy(() => import('./PlaceEditLayers'))
+const EditorMapTools = lazy(() => import('./editor/EditorMapTools'))
 
 const forestry = JSON.parse(rawForestry) as GeoJSON.Feature<GeoJSON.Polygon>
 const sport = JSON.parse(rawSport) as GeoJSON.Feature<GeoJSON.Polygon>
@@ -441,6 +443,8 @@ export default function CityMap({
   outdoorPaths,
   planner,
   pathEditor,
+  pathView,
+  editorView,
   trip,
   stats,
   review,
@@ -489,6 +493,10 @@ export default function CityMap({
   planner?: Planner
   /** Drawn in place of the planner's own paths while they are edited. */
   pathEditor?: ReactNode
+  /** While the paths are edited: a floor on show under them, or the campus after one. */
+  pathView?: 'floor' | 'outdoors'
+  /** What the campus editor's Layers menu and lists ask of the map. */
+  editorView?: EditorMapView
   trip?: ShownTrip
   stats?: ShownStats
   review?: Entrance
@@ -532,7 +540,8 @@ export default function CityMap({
   onLocate: () => void
 }) {
   const [saved, setSaved] = useState(initialDraft)
-  const [base, setBase] = useState<ImageryBasemap>('map')
+  const [ownBase, setBase] = useState<ImageryBasemap>('map')
+  const base = editorView?.base ?? ownBase
   const [seen, setSeen] = useState<{ near: boolean; inside: boolean; venue: Venue }>({
     near: false,
     inside: false,
@@ -589,7 +598,7 @@ export default function CityMap({
   // A trip that stays indoors is drawn on its floors however far out the map has to go to show it.
   // So are rooms coloured by distance, which are read as a whole floor.
   const inside =
-    !planner &&
+    (!planner || pathView === 'floor') &&
     !review &&
     !sportFocus &&
     !agora &&
@@ -776,7 +785,7 @@ export default function CityMap({
             >
               {/* The picker opens downwards. Keep its choices above the legend and phone sheet. */}
               <div className="order-first">
-                <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={setBase} />
+                <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={editorView?.onBase ?? setBase} />
               </div>
               <div ref={setFitSlot} className="contents" />
             </MapControls>
@@ -792,7 +801,7 @@ export default function CityMap({
           <InsideWatch aim={looking} onChange={setSeen} />
           <CampusCamera
             aim={looking}
-            idle={campus && activeStep === undefined}
+            idle={(campus || !!pathView) && activeStep === undefined}
             flat={flat || outline}
             drawing={drawing}
             fit={fit}
@@ -817,6 +826,7 @@ export default function CityMap({
               upperWalk={data.upperWalk}
               outdoorPaths={outdoorPaths || !!planner}
               walks={outdoorPaths ? walks : undefined}
+              strength={editorView?.outside}
             />
           )}
           {(seen.near || inside) && (
@@ -856,6 +866,9 @@ export default function CityMap({
               onCover={setCovered}
               venue={venue}
               onOpen={setOpened}
+              labels={editorView?.labels}
+              strength={editorView?.floor}
+              onSeveral={editorView && ((taps, at) => editorView.onSeveral(taps, at, setTapped))}
             />
           )}
           {review ? (
@@ -939,7 +952,7 @@ export default function CityMap({
           {campus && !outline && (
             <>
               {outdoorPaths && <TraceLines data={traces} faint />}
-              {outdoorPaths && !stats && !accessEditor && (
+              {outdoorPaths && !stats && !editorView?.quietPaths && (
                 <PathPicker data={traces} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />
               )}
               {!stats && !accessEditor && outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
@@ -964,6 +977,11 @@ export default function CityMap({
                 </Button>
               </MarkerContent>
             </MapMarker>
+          )}
+          {editorView && (
+            <Suspense fallback={null}>
+              <EditorMapTools floors={floors} fit={fit} storey={inside ? storeys[venue] : undefined} />
+            </Suspense>
           )}
           {/* A followed step's cards take its place. */}
           {activeStep === undefined && <IndoorLegend entries={legend} title={classes && stats?.title} steady />}

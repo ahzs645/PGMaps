@@ -45,6 +45,8 @@ export function floorReplaced(
 export interface FloorLayer extends CustomLayerInterface, FloorProjection {
   setSteps: (shown: boolean) => void
   setShown: (shown: boolean) => void
+  /** How solid it is once it is there, from 0 to 1. `opacity` does not count it. */
+  setStrength: (strength: number) => void
   /** The fraction on screen, from 0 to 1. */
   opacity: () => number
   /** Whether the transition has finished in either direction. */
@@ -67,6 +69,7 @@ export function floorLayer(
   let map: MapGL | undefined
   const fade = floorFade()
   let steps = false
+  let strength = 1
   const mesh = floorMesh(scene, () => map!.getCanvas(), exteriorWalls(shell, scene.frame, scene.storey, scene))
   return {
     id,
@@ -77,7 +80,7 @@ export function floorLayer(
       mesh.upload(context as WebGL2RenderingContext)
     },
     render(context, args) {
-      const alpha = fade.opacity()
+      const alpha = fade.opacity() * strength
       if (!fade.settled()) map?.triggerRepaint()
       const projection = args.defaultProjectionData?.mainMatrix ?? args.modelViewProjectionMatrix
       if (!map || !alpha || !projection) return
@@ -103,6 +106,11 @@ export function floorLayer(
     },
     setShown(shown) {
       fade.setShown(shown)
+      map?.triggerRepaint()
+    },
+    setStrength(next) {
+      if (strength === next) return
+      strength = next
       map?.triggerRepaint()
     },
     opacity: fade.opacity,

@@ -1617,6 +1617,29 @@ The page keeps one map. It is drawn into its own element (`stage` in
 camera, floors and loaded drawings stay. Nothing of the editor loads before
 someone opens it.
 
+What serves every step:
+
+- **Find on the map** (`/`) searches rooms, offices, people, paths, doors, lifts
+  and stairs. Choosing one goes to its step, selects it and shows it.
+- **Check the map** (`C`) lists what may need fixing, with a count, why it matters,
+  **Show on map** and **Open**. The checks run in slices of about 8 ms, so the page
+  stays usable, and run again after a change.
+- **Layers** (`L`) shows or hides labels, indoor walking lines, outdoor paths, doors, marks,
+  blocked areas and the photo, and makes the floor or the outside of the buildings
+  see-through. A step's own things stay on. The browser remembers it; a visitor's
+  map does not read it.
+- A tap on several things at once gives a list to choose from.
+- The position of what is chosen is above its form: latitude and longitude, and the
+  drawing's metres on a floor. Right-click or long-press the map for any other spot.
+- **Keyboard shortcuts** (`?`) lists every key. They do nothing while someone types, or
+  while a window is open.
+
+A step joins in through one `StepPart` (`editor/registry.ts`), collected in
+`editor/parts.ts`: `search` gives items, `checks` gives problems, and `selection`
+says what is chosen and how to show, nudge, remove or let go of it. The keys, the
+position and the lists work from those. `editor/layers.ts` says which layers a step
+needs. A new list for a tap goes in `pickListAtom` (`state/editorView.ts`).
+
 ### Floor plans to print
 
 **Floor plans** in the campus editor makes a PDF, or an SVG for each page, on Letter or Tabloid paper. The first
@@ -1672,7 +1695,12 @@ Choose one in the list or on the map.
 - Drag a point to move it, or a **+** to add one. Several paths can meet at a
   point, and they move together. Square points are fixed.
 - **Draw a path**, or **Carry on from here** at the end of one. Tap each
-  point, then **Finish**.
+  point, then **Finish** or Enter. Esc takes back the last point.
+- Hold Shift and tap paths, or hold Shift and drag a box, to choose several. On a
+  phone, use **Choose several**. Kind, open or closed, note and removal then apply
+  to all of them as one step of Undo. Paths that a door needs stay open.
+- Choose a floor in the floor menu to see the rooms under the paths. **Campus
+  outdoors** goes back.
 - With **Snap** on, a point let go near another path joins
   it, and a point let go on a door connects the path there. If the door already
   met another path, that path is carried on to the same point, so both keep it.
@@ -1682,7 +1710,7 @@ Choose one in the list or on the map.
 - **Disconnect** takes a door out of directions. A reviewed door stays in the
   **Doors** list to put back.
 - **Try a walk** (`?edit=walk`) gives directions with the changes before they are
-  saved, outdoors and to any room.
+  saved, outdoors and to any room. The walk is still there after a change in another step.
 
 The corridors indoors come from OpenIndoorMaps and are not edited here. The two
 networks meet at the doors. The bus loop door at 06-201 meets the middle of a

@@ -23,7 +23,9 @@
       "settingsOpen": true,
       "quickAccess": [
         "undo",
-        "redo"
+        "redo",
+        "findOnMap",
+        "checkMap"
       ],
       "label": "Campus editor ribbon",
       "tabsLabel": "Ribbon tabs",
@@ -192,6 +194,14 @@
               ]
             },
             {
+              "label": "Map",
+              "items": [
+                "findOnMap",
+                "checkMap",
+                "layers"
+              ]
+            },
+            {
               "label": "Print",
               "items": [
                 "floorPlans"
@@ -209,7 +219,8 @@
               "items": [
                 "interfaceSwitch",
                 "customizeRibbon",
-                "fullscreen"
+                "fullscreen",
+                "shortcuts"
               ]
             }
           ]
@@ -236,12 +247,16 @@
       "controls",
       "undo",
       "redo",
+      "findOnMap",
+      "checkMap",
+      "layers",
       "save",
       "open",
       "export",
       "exportShapes",
       "exportTable",
       "floorPlans",
+      "shortcuts",
       "interfaceSwitch",
       "fullscreen"
     ],
@@ -300,6 +315,7 @@
           "hint": "Walk your changes, then save or download them.",
           "commands": [
             "walk",
+            "checkMap",
             "save",
             "export"
           ]

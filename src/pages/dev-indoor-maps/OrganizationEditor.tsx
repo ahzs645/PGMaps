@@ -22,7 +22,7 @@ import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
 import { cn } from '@/lib/utils'
 import { SearchableSelectField } from '@pgmaps/geo-toolkit/ui/searchable-select-field'
 import { indoors, type CampusMapData } from './campusJourney'
-import { EditorChanges, inField, plural, type EditorFile } from './EditorChanges'
+import { EditorChanges, plural, type EditorFile } from './EditorChanges'
 import { isFacility } from './facilityRoutes'
 import { HoursFields } from './HoursFields'
 import { findModelRooms, placeDescription, type ModelRoom } from './modelNumbers'
@@ -125,17 +125,6 @@ export default function OrganizationEditor({
   const { data: desk, error, retry } = useRead(organizationsAtom)
   const { data: preview } = useRead(organizationPreviewAtom)
   const act = useAtomSet(organizationsAtom)
-  const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.defaultPrevented || !desk || inField(e.target)) return
-    if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return
-    act(e.shiftKey ? 'redo' : 'undo')
-    e.preventDefault()
-  })
-  useEffect(() => {
-    const listen = (e: KeyboardEvent) => onKey(e)
-    window.addEventListener('keydown', listen)
-    return () => window.removeEventListener('keydown', listen)
-  }, [])
   if (!desk || !preview || !file)
     return error ? (
       <SidebarSection>

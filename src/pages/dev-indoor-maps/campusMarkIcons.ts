@@ -84,6 +84,7 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   fireplace: [Fireplace, fireplace],
   artwork: [Artwork, artwork],
 }
+export const iconOfMark = (kind: MarkKind): LucideIcon => icons[kind][0]
 export const MarkIcon = ({ kind }: { kind: MarkKind }) =>
   createElement(icons[kind][0], { className: 'size-4 shrink-0', 'aria-hidden': true })
 

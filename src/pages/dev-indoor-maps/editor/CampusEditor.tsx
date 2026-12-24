@@ -1,25 +1,51 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type ComponentProps, type ReactNode } from 'react'
-import { useAtom, useAtomSet } from '@effect/atom-react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react'
+import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
 import { StepToolGate } from '@/components/interfaces/StepToolGate'
 import { StepWorkspace, useStepWorkspace } from '@/components/interfaces/StepWorkspace'
 import type { Opened } from '@/components/interfaces/stepTool'
 import { workspaceNotice } from '@/components/interfaces/WorkspaceNotice'
 import { TilePane } from '@/components/ui/tiled-workspace'
 import AccessEditor, { useAccessFile } from '../AccessEditor'
+import { isApplePlatform } from '@/lib/platform'
 import { plural } from '../EditorChanges'
 import { OfficeTableImport } from '../OfficeTableImport'
 import OrganizationEditor, { useOfficeFile } from '../OrganizationEditor'
 import PathEditor, { useChoosePath, usePathFile } from '../PathEditor'
 import type { PlacesPage } from '../PlaceParts'
 import PlacesEditor, { usePlacesFile } from '../PlacesEditor'
-import { accessToolAtom } from '../state/access'
-import { pathToolAtom } from '../state/paths'
+import type { DisplayStorey } from '../mapFloors'
+import { accessPreviewAtom, accessToolAtom } from '../state/access'
+import { editorMapAtom, editorRunAtom, layersOpenAtom, pickListAtom } from '../state/editorView'
+import { pathsAtom, pathToolAtom } from '../state/paths'
+import { placePreviewAtom } from '../state/places'
 import { placeToolAtom } from '../state/placeTool'
+import { organizationsAtom } from '../state/review'
+import type { XY } from '../walking'
 import { ChangesView } from './ChangesView'
+import { ChosenPlace } from './ChosenPlace'
+import { copyText } from './copyText'
+import { nudgeBy, type KeyRequest } from './editorKeys'
+import { useEditorParts } from './parts'
+import { metresText, positionText } from './positions'
 import type { EditorStep } from './steps'
 import { EDITOR_TOOL, type EditorCommand } from './tool'
+import { useEditorKeys } from './useEditorKeys'
 
 const FloorPlanDialog = lazy(() => import('../FloorPlanDialog'))
+const loadSearch = () => import('./EditorSearch')
+const EditorSearch = lazy(loadSearch)
+const ProblemPane = lazy(() => import('./ProblemPane'))
+const ShortcutsDialog = lazy(() => import('./ShortcutsDialog'))
 
 type Props = {
   step: EditorStep
@@ -34,6 +60,14 @@ type Props = {
   /** Stands in for the office editor: what a visitor sees, or a person's own entry. */
   visitor?: ReactNode
   walk: ReactNode
+  /** Opens a person's entry, with their room on the map. */
+  onPerson: (slug: string) => void
+  /** Brings a place on a floor into view, in the drawing's own metres. */
+  onLook: (storey: DisplayStorey, at: XY) => void
+  /** Goes a floor up or down. */
+  onFloor: (by: 1 | -1) => void
+  /** The room chosen now, if it is on a floor. */
+  chosen?: { name: string; storey: DisplayStorey; at: XY; clear: () => void }
 }
 
 /** The campus map's editor in the shared workspace: paths, doors, offices and places, and a walk to try them. */
@@ -52,6 +86,10 @@ function Editor({
   places,
   visitor,
   walk,
+  onPerson,
+  onLook,
+  onFloor,
+  chosen,
 }: Props & { opened: Opened<typeof EDITOR_TOOL> }) {
   const workspace = useStepWorkspace(EDITOR_TOOL, opened, step)
   const [tool, setTool] = useAtom(pathToolAtom)
@@ -66,6 +104,9 @@ function Editor({
   const input = useRef<HTMLInputElement>(null)
   const [printing, setPrinting] = useState(false)
   const [read, setRead] = useState<{ text: string; error?: boolean }>()
+  const [showing, setShowing] = useState<'search' | 'shortcuts'>()
+  const [checking, setChecking] = useState(false)
+  const [layersOpen, setLayersOpen] = useAtom(layersOpenAtom)
 
   // The kit's tabs, guide and header all open a step, so the page follows whichever is open.
   const follow = useEffectEvent((open: EditorStep) => {
@@ -79,6 +120,8 @@ function Editor({
     () => (step === 'access' ? () => setAccessTool(({ part, snap }) => ({ part, snap })) : undefined),
     [step, setAccessTool],
   )
+  // Ready before / is pressed, as what is typed next is meant for it.
+  useEffect(() => void loadSearch(), [])
   const { phone } = workspace
   const show = useEffectEvent(() => {
     if (!phone) return
@@ -118,12 +161,155 @@ function Editor({
     else if (id === 'exportShapes') paths?.exportShapes()
     else if (id === 'exportTable') groups?.downloadTable?.()
     else if (id === 'floorPlans') setPrinting(true)
+    else if (id === 'findOnMap') setShowing('search')
+    else if (id === 'checkMap') setChecking(!checking)
+    else if (id === 'layers') setLayersOpen(!layersOpen)
+    else if (id === 'shortcuts') setShowing('shortcuts')
     else if (id === 'open') input.current?.click()
     else if (id === 'export') file?.download()
     else file?.[id]()
   }
   const drawing = step === 'paths' || step === 'doors'
-  const elsewhere = { disabled: !file, reason: file ? undefined : 'Open Paths, Doors, Offices, Places or Access first.' }
+
+  /** Opens a step before something is chosen in it: a page that changes step lets go of what was chosen. */
+  function goTo(next: EditorStep, options?: { reveal: boolean }) {
+    if (next !== step) onStep(next)
+    workspace.showStep(next, options)
+  }
+  const campusMap = useAtomValue(editorMapAtom)
+  const parts = useEditorParts({
+    step,
+    campus: offices.campus,
+    goTo,
+    onMark: places.onShow,
+    onPlace: offices.onShow,
+    onOffice: offices.onOpen,
+    onPerson,
+    onLook,
+    chosen: chosen && {
+      name: chosen.name,
+      spot: () =>
+        campusMap && {
+          at: campusMap.offFloor(chosen.storey, chosen.at),
+          floor: { storey: chosen.storey, metres: chosen.at },
+        },
+      show: () => onLook(chosen.storey, chosen.at),
+      clear: chosen.clear,
+    },
+  })
+  const selection = parts.find((part) => part.steps.includes(step))?.selection
+  const spot = selection?.spot?.()
+  const placed = spot && { ...spot, floor: spot.floor ?? campusMap?.onFloor(spot.at) }
+
+  const [picks, setPicks] = useAtom(pickListAtom)
+  /** Esc: the smallest thing first. */
+  function stepBack() {
+    if (picks) setPicks(undefined)
+    else if (drawing && tool.draw) {
+      const { spots, end } = tool.draw
+      // The point a path is carried on from is the path's own.
+      const left = spots.length > (end ? 1 : 0)
+      choosePath({ path: tool.path, draw: left ? { end, spots: spots.slice(0, -1) } : undefined })
+    } else if (drawing && tool.connect) choosePath({ path: tool.path, node: tool.node })
+    // Choosing a room for an office has its own Esc.
+    else if (!offices.picking && selection?.clear) selection.clear()
+    else return false
+    return true
+  }
+  /** Does what a key asks for. False leaves the key to the browser and the map. */
+  function act(request: KeyRequest): boolean {
+    // A dialog that is still on its way has the keys already.
+    if (showing) return true
+    const { action } = request
+    switch (action) {
+      case 'undo':
+      case 'redo':
+        if (!file) return false
+        // Nothing left to undo is still not the browser's to undo.
+        if (action === 'undo' ? file.canUndo : file.canRedo) file[action]()
+        return true
+      case 'step':
+        goTo(EDITOR_TOOL.steps[request.step - 1].id)
+        return true
+      case 'search':
+        setShowing('search')
+        return true
+      case 'help':
+        setShowing('shortcuts')
+        return true
+      case 'check':
+        setChecking(!checking)
+        return true
+      case 'layers':
+        setLayersOpen(!layersOpen)
+        return true
+      case 'panels':
+        if (workspace.placement.inRibbon) workspace.placement.toggleFold()
+        else workspace.layout.setCollapsed(!workspace.layout.collapsed)
+        return true
+      case 'draw':
+        if (!tool.draw || !drawing) run('drawPath')
+        return true
+      case 'finish':
+        if (ready) paths?.finish()
+        return ready
+      case 'back':
+        return stepBack()
+      case 'remove':
+        selection?.remove?.()
+        return !!selection?.remove
+      case 'nudge':
+        selection?.nudge?.(...nudgeBy(request.key, request.far, campusMap?.bearing() ?? 0))
+        return !!selection?.nudge
+      case 'show':
+        selection?.show?.()
+        return !!selection?.show
+      case 'copy':
+      case 'copyMetres': {
+        const text = placed && (action === 'copy' ? positionText(placed.at) : placed.floor && metresText(placed.floor))
+        if (text) void copyText(text).then(setRead)
+        else
+          setRead({
+            text: placed ? 'Show a floor first to copy its metres.' : 'Choose something first to copy its position.',
+          })
+        return true
+      }
+      case 'floorUp':
+      case 'floorDown':
+        onFloor(action === 'floorUp' ? 1 : -1)
+        return true
+    }
+  }
+  useEditorKeys(
+    () => ({
+      drawing: drawing && !!tool.draw,
+      cross: campusMap?.cross(),
+      canNudge: !!selection?.nudge,
+      canRemove: !!selection?.remove,
+      steps: EDITOR_TOOL.steps.length,
+    }),
+    act,
+  )
+  const setRunner = useAtomSet(editorRunAtom)
+  const pressed = useEffectEvent(act)
+  useEffect(() => {
+    setRunner({ run: (request) => void pressed(request), say: setRead })
+    return () => setRunner(undefined)
+  }, [setRunner])
+  // What the checks read, so that they run again after a change.
+  const pathDesk = useAtomValue(pathsAtom)
+  const officeDesk = useAtomValue(organizationsAtom)
+  const placeDesk = useAtomValue(placePreviewAtom)
+  const accessDesk = useAtomValue(accessPreviewAtom)
+  const revision = useMemo(
+    () => [pathDesk, officeDesk, placeDesk, accessDesk],
+    [pathDesk, officeDesk, placeDesk, accessDesk],
+  )
+  const elsewhere = {
+    disabled: !file,
+    reason: file ? undefined : 'Open Paths, Doors, Offices, Places or Access first.',
+  }
+  const mod = isApplePlatform() ? '⌘' : 'Ctrl+'
   const fix = file?.blocked ? { disabled: true, reason: 'Fix what the panel lists first.' } : elsewhere
   const total = (paths?.count ?? 0) + (groups?.count ?? 0) + (marks?.count ?? 0) + (access?.count ?? 0)
   const editor = (list: 'paths' | 'doors') =>
@@ -136,10 +322,24 @@ function Editor({
       status={offices.picking ? 'Select a room to add' : total ? plural(total, 'unsaved change') : 'No changes'}
       notice={workspaceNotice(read, { dismiss: () => setRead(undefined) })}
       states={{
-        drawPath: { pressed: !!tool.draw && drawing, label: ready ? 'Finish path' : undefined },
+        drawPath: {
+          pressed: !!tool.draw && drawing,
+          label: ready ? 'Finish path' : undefined,
+          shortcut: ready ? 'Enter' : 'D',
+        },
         snap: { pressed: tool.join },
-        undo: { ...elsewhere, disabled: !file?.canUndo, label: file?.undoes && 'Undo: ' + file.undoes },
-        redo: { ...elsewhere, disabled: !file?.canRedo, label: file?.redoes && 'Redo: ' + file.redoes },
+        undo: {
+          ...elsewhere,
+          disabled: !file?.canUndo,
+          label: file?.undoes && 'Undo: ' + file.undoes,
+          shortcut: mod + 'Z',
+        },
+        redo: {
+          ...elsewhere,
+          disabled: !file?.canRedo,
+          label: file?.redoes && 'Redo: ' + file.redoes,
+          shortcut: mod + 'Shift+Z',
+        },
         save: {
           ...fix,
           disabled: fix.disabled || !file?.count || file.saving,
@@ -148,9 +348,14 @@ function Editor({
         },
         export: fix,
         open: elsewhere,
+        findOnMap: { shortcut: '/' },
+        checkMap: { pressed: checking, shortcut: 'C' },
+        layers: { pressed: layersOpen, shortcut: 'L' },
+        shortcuts: { shortcut: '?' },
         exportTable: { disabled: step !== 'offices' || !groups, reason: 'Open Offices first.' },
       }}
       onCommand={run}
+      stepsLead={selection && placed && <ChosenPlace selection={selection} spot={placed} />}
       steps={{
         paths: editor('paths'),
         doors: editor('doors'),
@@ -170,9 +375,9 @@ function Editor({
           <TilePane title="Changes">
             {() => (
               <ChangesView
-                onStep={workspace.showStep}
+                onStep={goTo}
                 onOffice={(id) => {
-                  workspace.showStep('offices')
+                  goTo('offices')
                   offices.onOpen(id)
                 }}
                 onPlace={(mark) => {
@@ -199,6 +404,22 @@ function Editor({
         }}
       />
       <OfficeTableImport />
+      <Suspense>
+        {showing === 'search' && <EditorSearch parts={parts} step={step} onClose={() => setShowing(undefined)} />}
+        {showing === 'shortcuts' && <ShortcutsDialog onClose={() => setShowing(undefined)} />}
+        {checking && (
+          <ProblemPane
+            checks={parts.flatMap((part) => part.checks ?? [])}
+            revision={revision}
+            onClose={() => setChecking(false)}
+            onMap={() => {
+              if (!phone) return
+              setChecking(false)
+              workspace.clearView()
+            }}
+          />
+        )}
+      </Suspense>
       {printing && (
         <Suspense>
           <FloorPlanDialog onClose={() => setPrinting(false)} />

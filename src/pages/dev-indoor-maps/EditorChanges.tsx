@@ -79,7 +79,3 @@ export function EditorChanges({ file, children }: { file: EditorFile; children?:
     </SidebarSection>
   )
 }
-
-/** Typing keeps the browser's own keys. */
-export const inField = (target: EventTarget | null) =>
-  target instanceof HTMLElement && !!target.closest('input, textarea, select, [contenteditable], [role="dialog"]')

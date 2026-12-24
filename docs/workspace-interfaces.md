@@ -25,6 +25,12 @@ format and the renderers described there are this kit's, so everything it says a
 `primary`, `more`, `rows`, the compact ribbon, Find tools, Customize ribbon and the header strip
 holds for every tool.
 
+The kit has no keyboard shortcuts of its own. A command's `shortcut` only shows its keys in the
+tooltip. The campus editor listens for its keys in `editor/useEditorKeys.ts`, decides what they
+mean in `editor/editorKeys.ts` (no DOM), and gives the single letters to the map's own list with
+`MapPageKeyBindings`. Its search, checks and selection come from the steps through
+`editor/registry.ts`; see [indoor-maps.md](indoor-maps.md#the-campus-editor).
+
 ## What is shared and what each tool brings
 
 The shared pieces live in `src/components/interfaces/` and name no tool:

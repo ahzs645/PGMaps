@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { useAtom, useAtomSet } from '@effect/atom-react'
-import { DoorOpen } from 'lucide-react'
+import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
+import { DoorOpen, Spline } from 'lucide-react'
 import { useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
@@ -10,8 +10,10 @@ import { useRead } from '@/lib/state/web/hooks'
 import { cn } from '@/lib/utils'
 import { extent } from './alignment'
 import { floorName } from './campus'
-import { doorRows, doorwayNear, linkDoorRow, meetDoor, moveDoor } from './doorDraft'
+import { doorRows, doorwayNear, linkDoorRow, meetDoor, moveDoor, type DoorRow } from './doorDraft'
+import { layerShown } from './editor/layers'
 import { FitButton } from './FitButton'
+import { pathsAt, pathsIn, stretchAt, togglePath } from './manyPaths'
 import { cameraTop } from './mobileToolbar'
 import {
   addBend,
@@ -25,8 +27,10 @@ import {
   type PathDesk,
   type Spot,
 } from './pathDraft'
+import { PathBox } from './PathBox'
 import { finishDrawing } from './PathEditor'
 import { campusPalette } from './presentation'
+import { editorLayersAtom, pickListAtom, type PickItem } from './state/editorView'
 import { pathPreviewAtom, pathsAtom, pathToolAtom } from './state/paths'
 import { useDark } from './useDark'
 import type { XY } from './walking'
@@ -37,6 +41,10 @@ const REACH = 12
 const DOOR_REACH = 18
 /** Doors show from this zoom, or sooner while one is being chosen. */
 const DOORS = 17
+/** Paths this much further from a tap than the nearest one could also have been meant, in pixels. */
+const CLOSE = 4
+/** Doors this close together on the screen are under one tap. */
+const TOGETHER = 14
 /** A stretch shorter than this on screen has no + of its own. */
 const ROOM = 46
 const colours = { chosen: '#ea580c', changed: '#8a86f0', closed: '#94a3b8' }
@@ -51,20 +59,42 @@ const collection = (lines: { id: string; at: XY[]; tone?: string }[]): GeoJSON.F
 })
 
 /** The paths on the map while they are edited: every one can be chosen, and the chosen one has handles. */
-export default function PathEditLayers({ onChoose }: { onChoose: () => void }) {
+export default function PathEditLayers({ step, onChoose }: { step: 'paths' | 'doors'; onChoose: () => void }) {
   const { data: desk } = useRead(pathsAtom)
   const { data: preview } = useRead(pathPreviewAtom)
   if (!desk || !preview) return null
-  return <Layers desk={desk} changed={preview.changed} onChoose={onChoose} />
+  return (
+    <Layers
+      step={step}
+      desk={desk}
+      changed={preview.changed}
+      nameOf={(id) => desk.edits.paths[id]?.name ?? preview.network.nameOf(id)}
+      onChoose={onChoose}
+    />
+  )
 }
 
-function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]; onChoose: () => void }) {
+function Layers({
+  step,
+  desk,
+  changed,
+  nameOf,
+  onChoose,
+}: {
+  step: 'paths' | 'doors'
+  desk: PathDesk
+  changed: string[]
+  nameOf: (id: string) => string
+  onChoose: () => void
+}) {
+  const doorsOn = layerShown(useAtomValue(editorLayersAtom), step, 'doors')
+  const setPicks = useAtomSet(pickListAtom)
   const act = useAtomSet(pathsAtom)
   const [tool, setTool] = useAtom(pathToolAtom)
   const { map, isLoaded } = useMap()
   const dark = useDark()
   const palette = campusPalette(dark)
-  const { path, node: point, draw, join, show, connect } = tool
+  const { path, node: point, draw, join, show, connect, many } = tool
   const [zoom, setZoom] = useState(17)
   const [refit, setRefit] = useState(0)
   /** The point under the finger, and what it would join. */
@@ -77,7 +107,7 @@ function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]
     [desk],
   )
   const framing = useEffectEvent(() => {
-    const own = path ? places(path).flat() : []
+    const own = tool.at ?? (path ? [path] : (many ?? [])).flatMap((id) => places(id).flat())
     return own.length ? own : allPaths(desk).flatMap((id) => places(id).flat())
   })
   useEffect(() => {
@@ -97,7 +127,7 @@ function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]
     return () => void map.off('zoomend', read)
   }, [map, isLoaded])
 
-  const { all, links, closed } = useMemo(() => {
+  const { all, links, closed, tappable } = useMemo(() => {
     const marked = new Set(changed)
     const now = current(desk)
     const at = (e: { from: string; to: string }) => [now.nodes[e.from].coordinate, now.nodes[e.to].coordinate]
@@ -111,19 +141,25 @@ function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]
       closed: collection(
         allPaths(desk).flatMap((id) => (desk.edits.paths[id]?.closed ? places(id).map((at) => ({ id, at })) : [])),
       ),
+      tappable: collection(allPaths(desk).flatMap((id) => places(id).map((at) => ({ id, at })))),
     }
   }, [desk, changed, places])
   const doors = useMemo(() => doorRows(desk), [desk])
   const drawing = !!draw
-  const doorsShown = zoom < DOORS && !connect ? [] : doors.filter((row) => row.path || connect || draw || drag)
+  const doorsShown =
+    (zoom < DOORS || !doorsOn) && !connect ? [] : doors.filter((row) => row.path || connect || draw || drag)
   const chosen = useMemo(() => {
-    if (!path) return { line: collection([]), stretch: collection([]) }
+    if (!path)
+      return {
+        line: collection((many ?? []).flatMap((id) => places(id).map((at) => ({ id, at })))),
+        stretch: collection([]),
+      }
     const edge = tool.edge ? current(desk).edges.find((e) => e.id === tool.edge) : undefined
     return {
       line: collection(places(path).map((at) => ({ id: path, at }))),
       stretch: collection(edge ? [{ id: edge.id, at: [placeOf(desk, edge.from)!, placeOf(desk, edge.to)!] }] : []),
     }
-  }, [desk, path, tool.edge, places])
+  }, [desk, path, many, tool.edge, places])
   /** The stretches either side of the point being dragged. */
   const moving = useMemo(() => {
     if (!drag) return collection([])
@@ -171,11 +207,64 @@ function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]
     const spot = landing(at, { path, node })
     return shared && !(spot && 'door' in spot) ? undefined : spot
   }
-  function choosePath(edge: string) {
-    const id = current(desk).edges.find((e) => e.id === edge)?.sourceRoute
-    if (!id) return
-    setTool(id === path ? { join, show, path, edge } : { join, show, path: id })
+  /** A tap on a path: chooses it, or its stretch there once it is chosen. With Shift, or while several are chosen, adds it. */
+  function choosePath(id: string, at: XY | null, shift: boolean) {
+    if (many || shift) {
+      setTool({ join, show, many: togglePath(many ?? (path ? [path] : []), id) })
+      return onChoose()
+    }
+    const edge = id === path && at ? stretchAt(desk, id, at) : undefined
+    setTool({ join, show, path: id, edge })
     onChoose()
+  }
+  function tapPath(id: string, { lngLat: at, shiftKey }: { lngLat: [number, number] | null; shiftKey: boolean }) {
+    const pixel = reach() / REACH
+    const under = at ? pathsAt(desk, at, reach(), CLOSE * pixel) : [id]
+    offer(
+      under.map((path) => ({
+        id: path,
+        kind: 'Path',
+        name: nameOf(path),
+        detail: [path, desk.edits.paths[path]?.closed && 'Closed', many?.includes(path) && 'Chosen']
+          .filter(Boolean)
+          .join(' · '),
+        icon: Spline,
+        open: () => choosePath(path, at, shiftKey),
+      })),
+      at,
+      () => choosePath(under[0] ?? id, at, shiftKey),
+    )
+  }
+  /** Asks which was meant when a tap is on several things. */
+  function offer(items: PickItem[], at: XY | null, only: () => void) {
+    if (at && items.length > 1) setPicks({ at, items })
+    else {
+      setPicks(undefined)
+      only()
+    }
+  }
+  function chooseDoor(row: DoorRow) {
+    if (connect && path && point) {
+      act({ edit: (now) => linkDoorRow(now, row, point) })
+      setTool({ join, show, path, node: point })
+    } else setTool({ join, show, path: row.path, node: row.to })
+    onChoose()
+  }
+  function tapDoor(row: DoorRow) {
+    const here = map?.project(row.door)
+    const under = doorsShown.filter(({ door }) => here && map!.project(door).dist(here) <= TOGETHER)
+    offer(
+      under.map((other) => ({
+        id: other.room,
+        kind: 'Door',
+        name: other.room,
+        detail: [floorName(other.floor), other.path && nameOf(other.path)].filter(Boolean).join(' · '),
+        icon: DoorOpen,
+        open: () => chooseDoor(other),
+      })),
+      row.door,
+      () => chooseDoor(row),
+    )
   }
   function finish() {
     finishDrawing(desk, tool, act, setTool)
@@ -214,29 +303,15 @@ function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]
       <MapLineLayer {...shared} data={chosen.stretch} layerOrder={31} color={dark ? '#ffffff' : '#0f172a'} width={7} />
       <MapLineLayer {...shared} data={moving} layerOrder={32} color={colours.chosen} width={3} dashArray={[2, 1]} />
       {!draw && (
-        <>
-          <MapLineLayer
-            data={all}
-            layerOrder={42}
-            sourceTolerance={0}
-            color="#000000"
-            width={15}
-            opacity={0}
-            onFeatureClick={(id) => choosePath(id)}
-          />
-          <MapLineLayer
-            data={closed}
-            layerOrder={42}
-            sourceTolerance={0}
-            color="#000000"
-            width={15}
-            opacity={0}
-            onFeatureClick={(id) => {
-              setTool({ join, show, path: id })
-              onChoose()
-            }}
-          />
-        </>
+        <MapLineLayer
+          data={tappable}
+          layerOrder={42}
+          sourceTolerance={0}
+          color="#000000"
+          width={15}
+          opacity={0}
+          onFeatureClick={tapPath}
+        />
       )}
       {draw && (
         <MapSketchDraft
@@ -356,11 +431,7 @@ function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]
           }}
           onClick={() => {
             if (Date.now() - dragged.current < 250) return
-            if (connect && path && point) {
-              act({ edit: (now) => linkDoorRow(now, row, point) })
-              setTool({ join, show, path, node: point })
-            } else setTool({ join, show, path: row.path, node: row.to })
-            onChoose()
+            tapDoor(row)
           }}
         >
           <MarkerContent>
@@ -387,7 +458,24 @@ function Layers({ desk, changed, onChoose }: { desk: PathDesk; changed: string[]
           </MarkerContent>
         </MapMarker>
       )}
-      <FitButton label={path ? 'Fit this path' : 'Fit all paths'} onClick={() => setRefit((i) => i + 1)} />
+      {!draw && (
+        <PathBox
+          onBox={(corners) => {
+            const found = pathsIn(desk, corners)
+            setPicks(undefined)
+            if (!found.length) return
+            setTool({ join, show, many: [...new Set([...(many ?? (path ? [path] : [])), ...found])] })
+            onChoose()
+          }}
+        />
+      )}
+      <FitButton
+        label={path ? 'Fit this path' : many?.length ? 'Fit these paths' : 'Fit all paths'}
+        onClick={() => {
+          setTool({ ...tool, at: undefined })
+          setRefit((i) => i + 1)
+        }}
+      />
     </>
   )
 }

@@ -7,6 +7,7 @@ import { InlineAlert, SearchInput, SidebarSection } from '@/components/ui/map-pa
 import { ListState, ResultRow } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TextButton } from '@/components/ui/text-button'
+import { keyBelongsElsewhere, type TargetLike } from '@/lib/geo/mapCameraKeys'
 import { downloadText } from '@/lib/download'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
@@ -21,8 +22,8 @@ import {
   type MarkFloor,
   type MarkGroup,
 } from './campusMarks'
-import { EditorChanges, inField, plural, type EditorFile } from './EditorChanges'
-import { moveMark, redoesMarks, removeMark, revertMark, takeMarks, undoesMarks } from './marksDraft'
+import { EditorChanges, plural, type EditorFile } from './EditorChanges'
+import { moveMark, redoesMarks, revertMark, takeMarks, undoesMarks } from './marksDraft'
 import { nudged, spotOn } from './markPlace'
 import PlaceForm from './PlaceForm'
 import {
@@ -58,22 +59,11 @@ export default function PlacesEditor({ file, onMap, ...page }: PlacesPage & { fi
     const spot = onFloor(mark) ? spotOn(mark.floor, at, campus!.modelRooms) : { floor: mark.floor, at }
     act({ edit: (marks) => moveMark(marks, mark.id, spot), field: 'nudge ' + mark.id })
   }
+  // The rest are the editor's own keys.
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.defaultPrevented || !desk || inField(e.target)) return
-    const { key } = e
-    const move = arrows[key]
-    if (key === 'Escape' && tool.tap) setTool((now) => ({ ...now, tap: undefined, missed: undefined }))
-    else if (key === 'Escape' && chosen && onItself(e.target)) choose()
-    else if ((e.metaKey || e.ctrlKey) && key.toLowerCase() === 'z') act(e.shiftKey ? 'redo' : 'undo')
-    else if (e.metaKey || e.ctrlKey || e.altKey || !chosen || !campus || !onItself(e.target)) return
-    else if (move) {
-      const step = e.shiftKey ? 1 : 0.1
-      nudge(chosen, move[0] * step, move[1] * step)
-    } else if (key === 'Delete' || key === 'Backspace') {
-      act({ edit: (marks) => removeMark(marks, chosen.id) })
-      choose()
-    } else return
-    // The map's own arrow keys would pan it.
+    if (e.key !== 'Escape' || !tool.tap || e.defaultPrevented || keyBelongsElsewhere(e.target as TargetLike | null))
+      return
+    setTool((now) => ({ ...now, tap: undefined, missed: undefined }))
     e.preventDefault()
     e.stopPropagation()
   })
@@ -110,17 +100,6 @@ export default function PlacesEditor({ file, onMap, ...page }: PlacesPage & { fi
     </div>
   )
 }
-
-/** To the right and up, on the screen. */
-const arrows: Partial<Record<string, readonly [number, number]>> = {
-  ArrowRight: [1, 0],
-  ArrowLeft: [-1, 0],
-  ArrowUp: [0, 1],
-  ArrowDown: [0, -1],
-}
-/** Whether a key is meant for the chosen place: not while a list, a menu or a switch has it. */
-const onItself = (target: EventTarget | null) =>
-  target === document.body || (target instanceof Element && !!target.closest('.maplibregl-map, [data-nudge]'))
 
 /** The places' file and its commands. Undefined until it is read. */
 export function usePlacesFile(): EditorFile | undefined {

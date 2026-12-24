@@ -23,6 +23,7 @@ import { mainOpenings } from './doorOpenings'
 import { openingOf } from './doorPlaces'
 import type { FacilityLevel } from './facilityRoutes'
 import { floorLayer, floorReplaced, type FloorLayer } from './floorLayer'
+import { tapsAt, type Tap } from './editorMapView'
 import { campusShells } from './CampusModel'
 import { markPath } from './campusMarkIcons'
 import type { CampusMark } from './campusMarks'
@@ -119,6 +120,9 @@ export function FloorLayers({
   venue,
   onOpen,
   standing,
+  labels,
+  strength = 1,
+  onSeveral,
   ref,
 }: {
   campus: Campus
@@ -154,6 +158,12 @@ export function FloorLayers({
   onOpen: (open: boolean) => void
   /** What stands in the courtyard, from the campus model. */
   standing: ReadonlyRef<Float32Array | undefined>
+  /** False leaves the rooms' names out. */
+  labels?: boolean
+  /** How solid the floors are, from 0 to 1. */
+  strength?: number
+  /** Several things were under one tap. False leaves it to the first of them. */
+  onSeveral?: (taps: readonly Tap[], at: [lng: number, lat: number]) => boolean
   ref?: Ref<FloorPicker>
 }) {
   const { map, isLoaded } = useMap()
@@ -208,9 +218,9 @@ export function FloorLayers({
   const open = useRef(false)
 
   // Each building keeps its last floor until the next one is here, then shows the new one over it.
-  useVenueLayer('main', shown, mainScene, steps, drawn, standing)
-  useVenueLayer('14', shown, sportScene, false, drawn)
-  useVenueLayer('11', shown, labScene, false, drawn)
+  useVenueLayer('main', shown, mainScene, steps, strength, drawn, standing)
+  useVenueLayer('14', shown, sportScene, false, strength, drawn)
+  useVenueLayer('11', shown, labScene, false, strength, drawn)
 
   const overlay = useEffectEvent((context: CanvasRenderingContext2D, width: number, height: number) => {
     const visible = [...drawn.current.values()].filter((floor) => coverage(floor) > 0)
@@ -254,6 +264,7 @@ export function FloorLayers({
           ? indoorPaths?.get(scene.storey)
           : undefined,
       tint: scene.storey === '5' ? undefined : tint?.get(scene.storey),
+      labels,
       named,
       marks: marks && {
         all: held.current ? marks.map((mark) => (mark.id === held.current!.id ? held.current! : mark)) : marks,
@@ -334,6 +345,13 @@ export function FloorLayers({
     if (point) onPoint(point, hit && 'room' in hit ? hit.room : undefined)
     return true
   })
+  const several = useEffectEvent((point: { x: number; y: number }) => {
+    if (!onSeveral || !map) return false
+    const taps = tapsAt(hits.current, visibleLayers.current, point)
+    if (taps.length < 2) return false
+    const { lng, lat } = map.unproject([point.x, point.y])
+    return onSeveral(taps, [lng, lat])
+  })
   const leave = useEffectEvent(() => {
     if (ready.current) onCover(undefined)
     if (open.current) onOpen(false)
@@ -363,6 +381,7 @@ export function FloorLayers({
     let pointing = false
     const click = (e: { point: { x: number; y: number } }) => {
       if (isStill()) return
+      if (several(e.point)) return
       const area = areaAt(hits.current, e.point)
       if (area) return inspectArea(area)
       const hit = at(e.point)
@@ -415,7 +434,7 @@ export function FloorLayers({
   useEffect(() => {
     if (selected || route) inspected.current = undefined
     map?.triggerRepaint()
-  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, named, marks, areas, shut])
+  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, labels, named, marks, areas, shut])
 
   const needsMain = !reviewFifth || compareFourth
   const problem = shown && (fifth.error ? fifth : needsMain && main.error ? main : others.error ? others : undefined)
@@ -466,6 +485,7 @@ function useVenueLayer(
   shown: boolean,
   scene: DisplayFloor | undefined,
   steps: boolean,
+  strength: number,
   held: RefObject<Map<Venue, DrawnFloor>>,
   standing?: ReadonlyRef<Float32Array | undefined>,
 ) {
@@ -502,7 +522,9 @@ function useVenueLayer(
     floor?.layer.setShown(shown)
     if (!shown) floor?.previous?.setShown(false)
     floor?.layer.setSteps(steps)
-  }, [map, isLoaded, steps, shown, scene, venue, held])
+    floor?.layer.setStrength(strength)
+    floor?.previous?.setStrength(strength)
+  }, [map, isLoaded, steps, strength, shown, scene, venue, held])
   useEffect(() => {
     if (!map || !isLoaded) return
     const drawn = held.current

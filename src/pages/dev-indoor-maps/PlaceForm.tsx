@@ -6,6 +6,7 @@ import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import { useAtomSet } from '@effect/atom-react'
 import { SearchableSelectField } from '@pgmaps/geo-toolkit/ui/searchable-select-field'
+import { NUDGE } from './editor/editorKeys'
 import { MarkIcon } from './campusMarkIcons'
 import {
   buildingOf,
@@ -226,7 +227,7 @@ export default function PlaceForm({
             />
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2" data-nudge role="group" aria-label="Move a little">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Move a little">
           {pad.map(({ label, icon: Icon, by }) => (
             <Button
               key={label}
@@ -235,7 +236,7 @@ export default function PlaceForm({
               aria-label={'Move ' + label.toLowerCase()}
               title={'Move ' + label.toLowerCase()}
               onClick={(e) => {
-                const step = e.shiftKey ? 1 : 0.1
+                const step = e.shiftKey ? NUDGE.far : NUDGE.near
                 onNudge(by[0] * step, by[1] * step)
               }}
             >
@@ -254,7 +255,7 @@ export default function PlaceForm({
           </Button>
         </div>
         <p className="text-xs leading-5 text-muted-foreground">
-          Drag it on the map, or use the arrow keys: 10 cm a press, 1 m with Shift.
+          Drag it on the map, or use the arrow keys: 20 cm a press, 2 m with Shift.
           {inside && ' The numbers are the floor drawing’s own metres.'}
         </p>
       </SidebarSection>

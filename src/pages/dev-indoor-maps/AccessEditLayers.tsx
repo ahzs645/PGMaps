@@ -12,6 +12,7 @@ import { useAtom, useAtomSet } from '@effect/atom-react'
 import { Check, Move, Plus, Undo2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useMap } from '@/components/ui/map'
+import { keyBelongsElsewhere, type TargetLike } from '@/lib/geo/mapCameraKeys'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import { useRead } from '@/lib/state/web/hooks'
 import { cn } from '@/lib/utils'
@@ -50,7 +51,6 @@ import { areaState, doorState, type ClosedArea, type DoorRule } from './campusRu
 import { areaColour, areaMiddle, hatchLines } from './closedAreaView'
 import { climbKey } from './climbs'
 import { linkSpots, openingOf, type DoorSpot } from './doorPlaces'
-import { inField } from './EditorChanges'
 import type { FloorPicker } from './FloorLayers'
 import { inBuilding } from './outdoorWalls'
 import { venueFrame, venueOf, type DisplayStorey, type Storey } from './mapFloors'
@@ -564,15 +564,14 @@ export default function AccessEditLayers({
     }
   }, [map, drawing])
 
+  // While something is drawn. The rest are the editor's own keys.
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.defaultPrevented || inField(e.target)) return
+    if (e.defaultPrevented || keyBelongsElsewhere(e.target as TargetLike | null)) return
     const button = e.target instanceof HTMLElement && !!e.target.closest('button, a')
     if (draw && e.key === 'Escape') stop()
     else if (draw && 'corners' in draw && e.key === 'Enter' && !button) {
       if (draw.how === 'corners') finishNow()
     } else if (draw && 'corners' in draw && (e.key === 'Backspace' || e.key === 'Delete')) takeBack()
-    else if (!draw && e.key === 'Escape' && (chosen || picks)) setTool({ part, snap: tool.snap, show: tool.show })
-    else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') act(e.shiftKey ? 'redo' : 'undo')
     else return
     e.preventDefault()
   })
@@ -787,6 +786,7 @@ export default function AccessEditLayers({
               type="button"
               aria-label={`Corner ${i + 1} of ${area.ring.length}. Arrow keys move it, Delete removes it.`}
               data-testid="area-corner"
+              data-own-delete
               className={cn(
                 round,
                 'size-5 cursor-grab border-white focus-visible:ring-2 focus-visible:ring-foreground',

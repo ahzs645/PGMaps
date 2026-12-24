@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
-import { ArrowLeft, Check, Lock, Plus, Spline, Trash2, Undo2, X } from 'lucide-react'
+import { ArrowLeft, Check, ListChecks, Lock, Plus, Spline, Trash2, Undo2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { CheckboxField, FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
@@ -13,7 +13,8 @@ import { readGeoFile } from '@/lib/geoFileImport'
 import { failureText, settledSuccess } from '@/lib/state/results'
 import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
 import { doorRows, meetDoor } from './doorDraft'
-import { EditorChanges, inField, plural, type EditorFile } from './EditorChanges'
+import { EditorChanges, plural, type EditorFile } from './EditorChanges'
+import { ManyPaths } from './ManyPaths'
 import { DoorList, DoorsHere } from './PathDoors'
 import {
   addPath,
@@ -53,7 +54,11 @@ import {
 } from './state/paths'
 import { distanceText, type XY } from './walking'
 
-const kinds: Record<PathKind | 'path', string> = { path: 'Path', stairs: 'Outdoor stairs', road: 'Along a road' }
+export const pathKinds: Record<PathKind | 'path', string> = {
+  path: 'Path',
+  stairs: 'Outdoor stairs',
+  road: 'Along a road',
+}
 
 /** Moves, adds and removes the campus walking paths and their doors. The map shows and routes on them at once. */
 export default function PathEditor({
@@ -72,24 +77,6 @@ export default function PathEditor({
   const act = useAtomSet(pathsAtom)
   const tool = useAtomValue(pathToolAtom)
   const choose = useChoosePath()
-  const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.defaultPrevented || inField(e.target)) return
-    if (e.key === 'Escape' && tool.connect) choose({ path: tool.path, node: tool.node })
-    else if (e.key === 'Escape' && (tool.draw || tool.node || tool.edge)) choose({ path: tool.path })
-    else if (tool.draw || !desk) return
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && tool.path && (tool.node || tool.edge)) {
-      const { path, node, edge } = tool
-      act({ edit: (now) => (node ? removePoint(now, path, node) : removeStretch(now, path, edge!)) })
-      choose({ path })
-    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') act(e.shiftKey ? 'redo' : 'undo')
-    else return
-    e.preventDefault()
-  })
-  useEffect(() => {
-    const listen = (e: KeyboardEvent) => onKey(e)
-    window.addEventListener('keydown', listen)
-    return () => window.removeEventListener('keydown', listen)
-  }, [])
   if (!desk || !preview || !file)
     return error ? (
       <SidebarSection>
@@ -107,14 +94,22 @@ export default function PathEditor({
     // Leaving a field ends its step for Undo.
     <div onBlur={() => act('settle')}>
       <Changes {...shared} file={file} />
-      {tool.draw ? <Drawing {...shared} /> : path ? <Form key={path} {...shared} id={path} /> : <List {...shared} />}
+      {tool.draw ? (
+        <Drawing {...shared} />
+      ) : tool.many ? (
+        <ManyPaths {...shared} many={tool.many} />
+      ) : path ? (
+        <Form key={path} {...shared} id={path} />
+      ) : (
+        <List {...shared} />
+      )}
     </div>
   )
 }
 
 /** `show` brings the path into view. */
 export type Next = Omit<PathTool, 'join' | 'show'> & { show?: true }
-type Shared = {
+export type Shared = {
   desk: PathEditing
   preview: PathPreview
   nameOf: (id: string) => string
@@ -309,6 +304,11 @@ function List({ desk, preview: { changed, doors, wrong }, nameOf, choose, list }
           { value: 'changed', label: 'Changed · ' + (inDoors ? doors : changed).length },
         ]}
       />
+      {!inDoors && (
+        <Button size="sm" variant="outline" onClick={() => choose({ many: [] })}>
+          <ListChecks /> Choose several
+        </Button>
+      )}
       <div className="-mx-3">
         {rows.map((id) => {
           const lines = pathLinesNow(desk, id)
@@ -396,8 +396,8 @@ function Drawing({ desk, nameOf, tool, choose }: Shared) {
         </Button>
       </div>
       <p className="text-xs leading-5 text-muted-foreground">
-        Double-click or choose Finish on the last point. A path only connects to another where it has a point on it, not
-        where the two lines cross.
+        Double-click, press Enter or choose Finish on the last point. Esc takes the last point back. A path only
+        connects to another where it has a point on it, not where the two lines cross.
       </p>
     </SidebarSection>
   )
@@ -556,7 +556,7 @@ function Form({
           value={edit?.kind ?? 'path'}
           onChange={(e) => set({ kind: e.target.value === 'path' ? undefined : (e.target.value as PathKind) })}
         >
-          {Object.entries(kinds).map(([value, label]) => (
+          {Object.entries(pathKinds).map(([value, label]) => (
             <option key={value} value={value}>
               {label}
             </option>
@@ -585,11 +585,13 @@ function Form({
       </SidebarSection>
       {!node && !edge && line}
       <SidebarSection className="flex flex-wrap gap-2">
-        {!isAdded(id) && (changed.includes(id) || touchedPaths(desk).includes(id)) && (
-          <Button size="sm" variant="outline" onClick={() => act({ edit: (now) => revertPath(now, id) })}>
-            <Undo2 /> Put back as reviewed
-          </Button>
-        )}
+        {!isAdded(id) &&
+          (changed.includes(id) || touchedPaths(desk).includes(id)) &&
+          revertPath(desk, id) !== desk.edits && (
+            <Button size="sm" variant="outline" onClick={() => act({ edit: (now) => revertPath(now, id) })}>
+              <Undo2 /> Put back as reviewed
+            </Button>
+          )}
         {!held && (
           <ConfirmRemoveButton
             label="Remove path"
