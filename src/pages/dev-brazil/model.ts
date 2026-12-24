@@ -1,6 +1,7 @@
 /** What the Brazil infrastructure map draws and says, apart from React: flows by half-hour, colours, search. DOM-free. */
 import type { MapFeatureStateById } from '@pgmaps/geo-toolkit/map/map-feature-state'
 import type { MapStyleExpression } from '@pgmaps/geo-toolkit/map/layers/types'
+import { OUT_SHARE } from './conditions'
 import type { Day, Fuel, GenerationSource, Line, Sector } from './data'
 
 export const SLOTS = 48
@@ -189,13 +190,31 @@ export const substationFilter = (asked: boolean): MapStyleExpression =>
   asked
     ? ['any', ['>=', ['get', 'kv'], 230], ['>=', ['zoom'], 6]]
     : ['>=', ['get', 'kv'], ['step', ['zoom'], 500, 7, 230, 10, 100, 11, 0]]
-/** The plants named: the giants from afar, smaller ones closer in. */
-export const NAMED_PLANTS: MapStyleExpression = [
-  '>=',
-  ['get', 'mw'],
-  ['step', ['zoom'], 3400, 4, 1500, 5, 1000, 6, 300, 7, 100, 8, 30, 10, 5, 12, 0],
+/** By themselves, fires by a line come on first and the rest closer in; asked for by hand, all of them thinned by room. */
+export const fireFilter = (asked: boolean): MapStyleExpression => [
+  'all',
+  REVEALED,
+  ...(asked ? [] : [['any', ['==', ['get', 'near'], 1], ['>=', ['zoom'], 8]]]),
 ]
-export const plantLabel = (locale: string): MapStyleExpression => {
+/** A name without what the register adds in brackets, such as a former one. */
+export const shortName = (name: string) => name.replace(/ \(.*\)$/, '')
+
+export const FIRE_COLOR = '#ff5a1f'
+export const OUT_COLOR = '#ff8f0f'
+const IS_OUT = ['>=', ['get', 'out'], OUT_SHARE]
+export const PLANT_RIM = {
+  color: ['case', IS_OUT, OUT_COLOR, ['==', ['get', 'phase'], 0], '#0b0b0b', ['get', 'color']],
+  width: ['case', IS_OUT, 2.2, ['==', ['get', 'phase'], 0], 0.5, 1],
+}
+
+/** The plants named: the giants from afar, smaller ones closer in, and one with much of it out a little sooner. */
+export const NAMED_PLANTS: MapStyleExpression = [
+  'any',
+  ['>=', ['get', 'mw'], ['step', ['zoom'], 3400, 4, 1500, 5, 1000, 6, 300, 7, 100, 8, 30, 10, 5, 12, 0]],
+  ['all', IS_OUT, ['>=', ['get', 'mw'], ['step', ['zoom'], 1500, 5, 500, 6, 200, 7, 0]]],
+]
+/** A plant's name and size, and how much of it is out where that is much. `out` is the word for it, or null to leave it off. */
+export const plantLabel = (locale: string, out: string | null): MapStyleExpression => {
   const number = (value: unknown, digits: number) => ['number-format', value, { locale, 'max-fraction-digits': digits }]
   const mw = ['get', 'mw']
   return [
@@ -206,6 +225,13 @@ export const plantLabel = (locale: string): MapStyleExpression => {
     {},
     ['case', ['>=', mw, 1000], ['concat', number(['/', mw, 1000], 1), ' GW'], ['concat', number(mw, 1), ' MW']],
     { 'font-scale': 0.85 },
+    [
+      'case',
+      out === null ? false : IS_OUT,
+      ['concat', '\n', ['to-string', ['round', ['*', ['get', 'out'], 100]]], '% ', out ?? ''],
+      '',
+    ],
+    { 'font-scale': 0.85, 'text-color': '#ffb45e' },
   ]
 }
 

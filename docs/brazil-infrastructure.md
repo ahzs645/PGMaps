@@ -69,10 +69,10 @@ filters in `model.ts`):
 | Zoom | What comes on |
 | --- | --- |
 | 2 to 4 | The largest plants in each area, the giants named with their GW, the main corridors, a few assets of each sector |
-| 5 | Plants from 5 MW where there is room, every line in full from 6 |
+| 5 | Plants from 5 MW where there is room, every line in full from 6, fires within 2 km of a line |
 | 6 | 500 kV substations, the assets' names, plants named from 300 MW |
 | 7 | 230 kV substations, line voltages, the energy assets' diamonds, plants of any size where there is room |
-| 8 | Highways |
+| 8 | Highways, the other fires where there is room |
 | 9 | Data centres, substation names |
 | 10 | The distributors' circuits, 100 kV substations, the lines' names |
 | 11 | Everything: every plant, asset and substation, and railways |
@@ -80,7 +80,7 @@ filters in `model.ts`):
 Plants and assets are thinned by room, not only by size. `revealZooms` gives each one the zoom at which nothing more
 important is within 12 pixels (58 for assets), so a lone small plant shows before a crowded larger one.
 
-Substations, distribution, data centres, highways and railways start on "auto" and load just before they show. A switch
+Fires, substations, distribution, data centres, highways and railways start on "auto" and load just before they show. A switch
 set by hand stays as set at any zoom, and a fuel or sector singled out shows whole at any zoom.
 
 ## Watch the day
@@ -93,14 +93,34 @@ reduced motion. Closing it brings back the layers as they were.
   snapshot. Each scene has a condition (`holds`); a new day that no longer meets it drops the scene. The tests pin the
   scenes and figures of the current day, so they need a look when the snapshot is rebuilt.
 - `daylight.ts` works out the sun's height over the country for the hour. It is also a layer switch, "Day and night".
-- Solar farms and dams brighten with **the country's** output from that source. ONS gives no hourly output per plant
-  here, and the card says so. Only plants of 30 MW and more are drawn, the solar farms at 1.5 times their usual radius.
+- Solar farms and dams brighten with **the country's** output from that source. ONS measures the larger
+  plants hour by hour, but a day later and not the small ones, and the card says whose output it is. Only plants of 30 MW and more are drawn, the solar farms at 1.5 times their usual radius.
 - Rooftop solar has no locations, so it is a figure in the card and never a mark on the map.
 
 A line's card also charts its 48 half-hours, and clicking the chart moves the clock.
 
 **Left out, because the data cannot support it:** what happens when a line fails (no impedances), risk levels (only
 four lines ever pass 80% of their rating) and towers or clearances (no tower positions).
+
+## Plants out of service, and fires
+
+Also additions. The idea came from [GeoWatch](https://geowatch.tokens4humanity.com/), a live map of hazards in Brazil and
+the United States. Nothing was copied from it: the data comes from ONS and INPE, and the code is ours.
+
+- **Plants out of service.** ONS lists what 241 plants could offer hour by hour. One with 25% or more missing at 23:00
+  has an orange ring and "88% out" in its label; the card gives the MW. ONS gives no reason, and the card says it may be
+  planned maintenance. Where a plant made more than ONS listed as available, what it made counts as available.
+- **What each plant made**, 24 hours of it, charted on the card of the larger plants, under a line at their full size.
+- **Reservoirs**, for the 60 dams that store water. Run-of-river ones are always about full, so they are left out.
+- **Fires**: INPE's satellite detections for the day, those within about 2 km of each other drawn as one mark. The whole
+  day shows at once: the times are when satellites passed, so moving them with the clock would mislead. Only the
+  satellites that place a fire within about a kilometre say which line it is near; the weather satellites do not.
+- **Worth a look**, a list in the panel: the three plants with most MW out and the three routes with most fire by them.
+
+The plants' figures are for the day before the map's, the last ONS had measured, and carry that date.
+
+**Left out of what GeoWatch shows:** power cuts by city, civil-defence alerts and river levels. They matter only live,
+and this page is one day's snapshot. The utilities' outage maps also have no open licence.
 
 ## Sources
 
@@ -111,6 +131,8 @@ four lines ever pass 80% of their rating) and towers or clearances (no tower pos
 | Substations, distribution circuits | ANEEL, as compiled by Infraestrutura Brasil | ODbL |
 | Power plants | ANEEL SIGA | ODbL |
 | Generation, marginal cost | ONS | CC BY |
+| Plants' output and availability, reservoirs | ONS | CC BY |
+| Fires | INPE, Banco de Dados de Queimadas | Free, with that credit |
 | Refineries, platforms, LNG, ethanol, fields | ANP | Open data |
 | Ports, airports, mines, factories | Wikidata | CC0 |
 | Data centres | OpenStreetMap | ODbL |
@@ -125,6 +147,9 @@ link, which the page gives. Reading them from EPE and ANEEL directly would remov
 ```bash
 node scripts/brazil-infrastructure/build.mjs --date 2026-12-23 --cache tmp/brazil-infrastructure
 ```
+
+Then `conditions.mjs`, with the same options, for the plants out of service and the fires. It reads the lines and plants
+the first script wrote. Run it after midnight in Brasília (03:00 UTC), when INPE's day is complete.
 
 `--date` is the day of ONS's programme. The lines' flows are whatever day the reference site holds, so use today's date.
 The cache keeps the downloads; use an empty folder for a new day. Then run

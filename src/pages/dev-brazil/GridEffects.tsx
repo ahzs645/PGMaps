@@ -12,7 +12,16 @@ import { releaseGeoJsonSource, retainGeoJsonSource } from '@pgmaps/geo-toolkit/m
 import { useReducedMotion } from '@pgmaps/geo-toolkit/ui/motion'
 import { DAYLIGHT_BOUNDS, DAYLIGHT_SIZE, daylightPixels, slotInstant } from './daylight'
 import type { Sector } from './data'
-import { assetFilter, DASH_FRAMES, DASH_WIDTH, dashOpacity, SECTOR_KEYS, SECTORS } from './model'
+import {
+  assetFilter,
+  DASH_FRAMES,
+  DASH_WIDTH,
+  dashOpacity,
+  FIRE_COLOR,
+  fireFilter,
+  SECTOR_KEYS,
+  SECTORS,
+} from './model'
 
 const FRAME_MS = 70
 const FLOW_LAYERS = [
@@ -214,6 +223,73 @@ export function AssetDiamonds({
         'icon-size': ['interpolate', ['linear'], ['zoom'], 3, 0.42, 7, 0.7, 12, 1],
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
+      }}
+    />
+  )
+}
+
+const FLAME = 'brazil-fire'
+/** A small flame with a dark rim, unlike any plant's dot. */
+function flame() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = DIAMOND
+  const context = canvas.getContext('2d')!
+  const drop = (size: number, bottom: number) => {
+    context.beginPath()
+    context.moveTo(32, bottom - size * 1.5)
+    context.bezierCurveTo(32 + size * 0.2, bottom - size, 32 + size * 0.75, bottom - size * 0.85, 32 + size * 0.6, bottom - size * 0.35) // prettier-ignore
+    context.bezierCurveTo(32 + size * 0.45, bottom, 32 - size * 0.45, bottom, 32 - size * 0.6, bottom - size * 0.35)
+    context.bezierCurveTo(32 - size * 0.7, bottom - size * 0.75, 32 - size * 0.15, bottom - size * 0.9, 32, bottom - size * 1.5) // prettier-ignore
+    context.closePath()
+  }
+  context.lineJoin = 'round'
+  drop(36, 59)
+  context.strokeStyle = '#0b0b0b'
+  context.lineWidth = 7
+  context.stroke()
+  context.fillStyle = FIRE_COLOR
+  context.fill()
+  drop(18, 56)
+  context.fillStyle = '#ffe08a'
+  context.fill()
+  return context.getImageData(0, 0, DIAMOND, DIAMOND).data
+}
+
+/** The fires' marks, over the unseen circles that own `source` and answer the pointer. */
+export function FireMarks({
+  source,
+  asked,
+  visible,
+  order,
+}: {
+  source: string
+  asked: boolean
+  visible: boolean
+  order: number
+}) {
+  const { map, isLoaded } = useMap()
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    return retainMapImage(map, { id: FLAME, width: DIAMOND, height: DIAMOND, pixelRatio: 2, data: flame() })
+  }, [map, isLoaded])
+  return (
+    <SymbolLayer
+      id="brazil-fires"
+      source={source}
+      visible={visible}
+      order={order}
+      filter={fireFilter(asked) as unknown as ExpressionSpecification}
+      layout={{
+        'icon-image': FLAME,
+        // One by a line is larger.
+        'icon-size': [
+          'interpolate', ['linear'], ['zoom'],
+          3, ['case', ['==', ['get', 'near'], 1], 0.42, 0.22],
+          12, ['case', ['==', ['get', 'near'], 1], 0.8, 0.5],
+        ], // prettier-ignore
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+        'symbol-sort-key': ['get', 'near'],
       }}
     />
   )

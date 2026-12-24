@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import { Clapperboard, Factory, UtilityPole, Zap } from 'lucide-react'
+import { Clapperboard, CloudSun, Factory, UtilityPole, Zap } from 'lucide-react'
 import { OutlookChart } from '@pgmaps/geo-toolkit/ui/outlook-chart'
 import { MapTimeline } from '@pgmaps/geo-toolkit/ui/map-timeline'
 import type { TimelineBucket } from '@pgmaps/geo-toolkit/calculations/timeline'
@@ -33,10 +33,14 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { BrazilMap, type LayerState } from './dev-brazil/BrazilMap'
 import type { Fuel, Sector } from './dev-brazil/data'
 import { ALL_ZOOM, AUTO_LAYERS } from './dev-brazil/detail'
+import { highlights, type Highlight } from './dev-brazil/conditions'
 import { DayStoryCard, useSceneCamera, useSceneClock } from './dev-brazil/DayStory'
+import { Highlights } from './dev-brazil/Highlights'
 import { RAIL_ZOOM, WAY_COLOR } from './dev-brazil/GridEffects'
 import {
   currentSlot,
+  FIRE_COLOR,
+  OUT_COLOR,
   flowAt,
   FUEL_KEYS,
   FUELS,
@@ -77,7 +81,7 @@ const ONE_ROW = [
   '[&>:last-child]:mt-0 [&>:last-child]:min-w-0 [&>:last-child]:flex-1',
   '[&_[role=slider]+div]:hidden',
 ].join(' ')
-const LAYER_KEYS = ['transmission', 'plants', 'substations', 'distribution', 'dataCentres', 'motorways', 'railways', 'daylight'] as const // prettier-ignore
+const LAYER_KEYS = ['transmission', 'plants', 'substations', 'distribution', 'dataCentres', 'motorways', 'railways', 'daylight', 'fires'] as const // prettier-ignore
 /** What the story draws, whatever the panel's switches say; they are as they were when it closes. */
 const STORY_LAYERS: LayerState = {
   transmission: true,
@@ -88,6 +92,7 @@ const STORY_LAYERS: LayerState = {
   motorways: false,
   railways: false,
   daylight: true,
+  fires: false,
 }
 const NO_SECTORS: Sector[] = []
 
@@ -158,8 +163,9 @@ export function DevBrazilInfrastructure() {
     distribution: wanted('distribution'),
     dataCentres: wanted('dataCentres') || searching,
     towns: searching,
+    fires: wanted('fires'),
   })
-  const { day, plants, assets } = data
+  const { day, plants, assets, conditions } = data
 
   // The story: `view=story`, and `scene=3` for one of its scenes.
   const { lines, flow } = data
@@ -226,6 +232,20 @@ export function DevBrazilInfrastructure() {
     flyTo(found.at, 11)
   }
 
+  const standouts = useMemo(
+    () => (conditions && plants && data.lines ? highlights(conditions, plants, data.lines) : []),
+    [conditions, plants, data.lines],
+  )
+  function look(item: Highlight) {
+    if (item.type === 'plant') {
+      pick({ type: 'plant', id: item.id, item: item.item, at: item.item.at })
+      return
+    }
+    setLayers((all) => ({ ...all, transmission: true, fires: all.fires || 'auto' }))
+    select({ type: 'line', id: item.id, item: item.item, at: item.at })
+    flyTo(item.at, 9)
+  }
+
   const buckets = useMemo<TimelineBucket[]>(
     () =>
       Array.from({ length: SLOTS }, (_, i) => {
@@ -281,6 +301,10 @@ export function DevBrazilInfrastructure() {
     layerSwitch('motorways', t('Highways', 'Rodovias'), t('Motorways and trunk roads in the basemap', 'Autoestradas e vias principais do mapa-base'), WAY_COLOR.motorways, 'line'),
     layerSwitch('railways', t('Railways', 'Ferrovias'), t('Railways in the basemap', 'Ferrovias do mapa-base'), WAY_COLOR.railways, 'line',
       layers.railways && zoom < RAIL_ZOOM ? t('Zoom in to see', 'Aproxime o mapa') : undefined),
+  ] // prettier-ignore
+  const around: MapLayerSwitch[] = [
+    layerSwitch('fires', t('Fires', 'Fogo'), t('Seen by satellite that day, from INPE. The ones within 2 km of a line come on first.', 'Vistos por satélite no dia, do INPE. Os que estão a até 2 km de uma linha aparecem primeiro.'), FIRE_COLOR, 'dot',
+      layers.fires && !data.fires ? loading('fires') : conditions ? `${num(conditions.fires.places)} ${t('places', 'locais')}` : undefined),
     layerSwitch('daylight', t('Day and night', 'Dia e noite'), t('Where the sun is up at the hour shown', 'Onde há sol na hora mostrada'), '#e27042', 'dot'),
   ] // prettier-ignore
   const sectorSwitches: MapLayerSwitch[] = SECTOR_KEYS.map((sector) => ({
@@ -304,7 +328,12 @@ export function DevBrazilInfrastructure() {
         : [],
     [line, flow],
   )
-  const card = selected && !scene && cardFor(selected, words, { flow: data.flow, slot })
+  const measured = selected?.type === 'plant' ? conditions?.plants.get(selected.item.id) : undefined
+  const output = measured?.output
+  /** The whole plant's size, as ONS counts it where it does. */
+  const size = measured?.installed ?? (selected?.type === 'plant' ? selected.item.mw : 0)
+  const plantDay = useMemo(() => output?.map((mw, hour) => [hour, mw] as const) ?? [], [output])
+  const card = selected && !scene && cardFor(selected, words, { flow: data.flow, slot, conditions, lines })
   const details = card && (
     <>
       {card.figure && <p className="mt-2 text-2xl font-semibold tabular-nums leading-tight">{card.figure}</p>}
@@ -331,6 +360,28 @@ export function DevBrazilInfrastructure() {
             {lineDay.some(([, mw]) => mw < 0) &&
               lineDay.some(([, mw]) => mw > 0) &&
               t('Below zero it runs the other way.', 'Abaixo de zero, o fluxo se inverte.')}
+          </p>
+        </>
+      )}
+      {conditions && plantDay.length > 1 && (
+        <>
+          <OutlookChart
+            className="mt-3"
+            series={plantDay}
+            band={plantDay.map(([hour, mw]) => [hour, 0, mw] as const)}
+            label={t('Power made over the day', 'Geração ao longo do dia')}
+            unit="MW"
+            height={72}
+            threshold={{ value: size, label: `${t('Full size', 'Capacidade')} ${num(size, 0)} MW` }}
+            // Another day than the timeline's, so the clock stays out of it.
+            time={-1}
+            now={-1}
+            formatTime={(hour) => slotLabel(Math.min(23, Math.max(0, Math.round(hour))) * 2)}
+            formatValue={(value) => num(value, 0)}
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t('What it made on', 'O que gerou em')} {date(conditions.plantDate)},{' '}
+            {t('measured by ONS', 'medido pelo ONS')}.
           </p>
         </>
       )}
@@ -394,6 +445,17 @@ export function DevBrazilInfrastructure() {
           </InlineAlert>
         )}
       </SidebarSection>
+      {conditions && standouts.length > 0 && (
+        <SidebarSection
+          title={t('Worth a look', 'Vale ver')}
+          subtitle={t(
+            `Plants out on ${date(conditions.plantDate)}, and fire by the lines the day after`,
+            `Usinas fora em ${date(conditions.plantDate)} e fogo junto às linhas no dia seguinte`,
+          )}
+        >
+          <Highlights items={standouts} onPick={look} />
+        </SidebarSection>
+      )}
       <SidebarSection title={t('Layers', 'Camadas')}>
         <ul aria-label={t('Map layers', 'Camadas do mapa')} className="rounded-md border p-1">
           <LayerSwitchGroup
@@ -405,6 +467,11 @@ export function DevBrazilInfrastructure() {
             name={t('Large assets', 'Grandes ativos')}
             icon={<Factory className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
             layers={sectorSwitches}
+          />
+          <LayerSwitchGroup
+            name={t('Around the grid', 'Em volta da rede')}
+            icon={<CloudSun className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+            layers={around}
           />
           <BaseMapGroup
             basemap={{
@@ -499,8 +566,8 @@ export function DevBrazilInfrastructure() {
           </p>
           <p>
             {t(
-              'Plants: ANEEL SIGA (ODbL). Generation and marginal cost: ONS (CC BY). Oil, gas and ethanol: ANP. Ports, airports, mines and other plants: Wikidata (CC0). Data centres, roads and railways: © OpenStreetMap contributors (ODbL). Boundaries: IBGE.',
-              'Usinas: SIGA/ANEEL (ODbL). Geração e custo marginal: ONS (CC BY). Petróleo, gás e etanol: ANP. Portos, aeroportos, minas e outras fábricas: Wikidata (CC0). Data centers, rodovias e ferrovias: © colaboradores do OpenStreetMap (ODbL). Limites: IBGE.',
+              'Plants: ANEEL SIGA (ODbL). Generation, marginal cost, plants’ output and availability, reservoirs: ONS (CC BY). Fires: INPE, Banco de Dados de Queimadas. Oil, gas and ethanol: ANP. Ports, airports, mines and other plants: Wikidata (CC0). Data centres, roads and railways: © OpenStreetMap contributors (ODbL). Boundaries: IBGE.',
+              'Usinas: SIGA/ANEEL (ODbL). Geração, custo marginal, produção e disponibilidade das usinas, reservatórios: ONS (CC BY). Fogo: INPE, Banco de Dados de Queimadas. Petróleo, gás e etanol: ANP. Portos, aeroportos, minas e outras fábricas: Wikidata (CC0). Data centers, rodovias e ferrovias: © colaboradores do OpenStreetMap (ODbL). Limites: IBGE.',
             )}
           </p>
           <p>
@@ -545,6 +612,7 @@ export function DevBrazilInfrastructure() {
               data={data}
               layers={scene ? STORY_LAYERS : layers}
               substationsAsked={switches.substations === true}
+              firesAsked={switches.fires === true}
               sectors={scene ? NO_SECTORS : sectors}
               fuels={fuels}
               planned={planned}
@@ -558,20 +626,37 @@ export function DevBrazilInfrastructure() {
               <MapLegendPanel
                 title={mode === 'flow' ? t('Line loading', 'Carregamento') : t('Voltage', 'Tensão')}
                 width="fit"
-                // The lines are pale, for the imagery, so in the key each has a dark rim to show on a light panel.
-                className="[&_[role=listitem]>span]:h-1 [&_[role=listitem]>span]:ring-1 [&_[role=listitem]>span]:ring-neutral-600"
                 collapsible
                 defaultCollapsed="mobile"
               >
                 <div className="max-w-52 space-y-1.5">
+                  {/* The lines are pale, for the imagery, so in the key each has a dark rim to show on a light panel. */}
+                  <div className="[&_[role=listitem]>span]:h-1 [&_[role=listitem]>span]:ring-1 [&_[role=listitem]>span]:ring-neutral-600">
+                    <MapKey
+                      legend={{
+                        title: t('Transmission lines', 'Linhas de transmissão'),
+                        items: (mode === 'flow' ? LOADINGS : VOLTAGES).map(({ color, label }) => ({
+                          color,
+                          label: t(...label),
+                          shape: 'line',
+                        })),
+                      }}
+                    />
+                  </div>
                   <MapKey
                     legend={{
-                      title: t('Transmission lines', 'Linhas de transmissão'),
-                      items: (mode === 'flow' ? LOADINGS : VOLTAGES).map(({ color, label }) => ({
-                        color,
-                        label: t(...label),
-                        shape: 'line',
-                      })),
+                      title: t('Marks', 'Marcas'),
+                      items: [
+                        ...(layers.plants && conditions
+                          ? [
+                              {
+                                color: OUT_COLOR,
+                                label: t('Ring: 25% or more of a plant out', 'Anel: 25% ou mais da usina fora'),
+                              },
+                            ]
+                          : []),
+                        ...(layers.fires ? [{ color: FIRE_COLOR, label: t('Fire that day', 'Fogo no dia') }] : []),
+                      ].map((item) => ({ ...item, shape: 'dot' as const })),
                     }}
                   />
                   {mode === 'flow' && (
@@ -640,7 +725,7 @@ export function DevBrazilInfrastructure() {
             {card && (
               <ResponsiveFeatureDetail
                 popup={
-                  <MapOverlay position="top-left" className="w-72 p-0">
+                  <MapOverlay position="top-left" className="ml-7 w-72 p-0">
                     <SelectedItemCard
                       className="border-0"
                       eyebrow={

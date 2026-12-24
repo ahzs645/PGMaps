@@ -1357,6 +1357,21 @@ moving out shows its edge.
 | Next scene (camera and clock) | 12 | 0 | 0 |
 | Last half-hour | 3 | 0 | 0 |
 
+### Brazil's fires (`/dev/brazil-infrastructure`), 24 December 2026
+
+A new layer, so there is no before. Software rendering, Maranhão at zoom 8.5, with
+`scripts/map-loading/setups/brazil-fires.mjs`, `--host /data/brazil-infrastructure/` and reduced motion: presence and
+requests count, frame timings do not. The fires are one file of 3,700 points, fetched once the map nears zoom 5; a
+filter on zoom brings more of them on, so moving asks for nothing. The one request below is the distributors' circuits,
+which load as the map nears zoom 10.
+
+| Interaction | Frames | Frames without the fires | Requests | Peak extra empty share |
+| --- | --- | --- | --- | --- |
+| Drag | 192 | 0 | 0 | 0.4% |
+| Zoom in | 32 | 0 | 1 | 0.1% |
+| Zoom out | 60 | 0 | 0 | 0.5% |
+| Previous half-hour | 2 | 0 | 0 | 0% |
+
 ### Weather forecast rasters (`/dev/weather`), 19 December 2026
 
 A new layer, so there is no before. Real Chrome on the GPU, MapLibre 6, live MSC GeoMet, BC at zoom 4.6, with

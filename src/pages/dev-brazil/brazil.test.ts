@@ -21,6 +21,7 @@ import {
   DASH_FRAMES,
   flowAt,
   flowState,
+  fireFilter,
   FUEL_KEYS,
   FUELS,
   loading,
@@ -38,6 +39,7 @@ import {
   totalMw,
 } from './model'
 import { DAYLIGHT_SIZE, daylightPixels, slotInstant } from './daylight'
+import { highlights, OUT_SHARE, outShare, readConditions, type ConditionsFile, type Fire } from './conditions'
 import { assetZooms, plantZooms, revealZooms } from './detail'
 import { cardFor } from './selection'
 import { dayScenes } from './story'
@@ -199,7 +201,8 @@ describe('the committed snapshot', () => {
 
 describe('map paint', () => {
   it('is accepted by MapLibre', async () => {
-    const { DASH_WIDTH, dashOpacity, FUEL_COLOR, LINE_OPACITY, LINE_PAINT, PLANT_RADIUS } = await import('./model')
+    const { DASH_WIDTH, dashOpacity, FUEL_COLOR, LINE_OPACITY, LINE_PAINT, PLANT_RADIUS, PLANT_RIM } =
+      await import('./model')
     const all = [
       LINE_PAINT.flow.color,
       LINE_PAINT.flow.width,
@@ -212,6 +215,8 @@ describe('map paint', () => {
       dashOpacity(1),
       FUEL_COLOR,
       PLANT_RADIUS,
+      PLANT_RIM.color,
+      PLANT_RIM.width,
     ]
     for (const expression of all)
       expect(createExpression(expression, 'layers[0].paint.line-width').result).toBe('success')
@@ -254,7 +259,76 @@ describe('what each zoom adds', () => {
     expect(shown(NAMED_PLANTS, 3, { mw: 7000 })).toBe(true)
     expect([7, 9, 10].map((zoom) => shown(substationFilter(false), zoom, { kv: 138 }))).toEqual([false, false, true])
     expect(shown(substationFilter(true), 3, { kv: 230 })).toBe(true)
-    expect(createExpression(plantLabel('pt-BR'), 'layers[0].layout.text-field').result).toBe('success')
+    expect(createExpression(plantLabel('pt-BR', 'fora'), 'layers[0].layout.text-field').result).toBe('success')
+  })
+})
+
+describe('what went on round the grid', () => {
+  const lines = unpackTable<Line>(snapshot('lines.json'))
+  const plants = unpackTable<Plant>(snapshot('plants.json'))
+  const fires = unpackTable<Fire>(snapshot('fires.json'))
+  const conditions = readConditions(snapshot('conditions.json') as ConditionsFile)
+  const plant = (name: string) => plants.findIndex((one) => one.name.startsWith(name))
+
+  it('belongs to the snapshot: its day, its plants and its lines', () => {
+    expect(conditions.date).toBe((snapshot('day.json') as Day).date)
+    expect(conditions.plantDate < conditions.date).toBe(true)
+    const known = new Set(plants.map(({ id }) => id))
+    for (const day of conditions.plants.values()) {
+      expect(known.has(day.id)).toBe(true)
+      if (day.output) expect(day.output).toHaveLength(24)
+      expect(outShare(day)).toBeGreaterThanOrEqual(0)
+      expect(outShare(day)).toBeLessThanOrEqual(1)
+    }
+    for (const line of conditions.lines.keys()) expect(lines[line]).toBeDefined()
+    expect(fires).toHaveLength(conditions.fires.places)
+    expect(fires.reduce((sum, { count }) => sum + count, 0)).toBe(conditions.fires.detections)
+  })
+  it('puts a fire by a line within 2 km of it', () => {
+    const near = fires.filter(({ line }) => line !== null)
+    expect(near.length).toBeGreaterThan(50)
+    // The nearest vertex is no nearer than the line itself, so check the box round its path instead.
+    for (const { at, line, km } of near) {
+      expect(km).toBeLessThanOrEqual(2)
+      const path = lines[line!].path.flat()
+      for (const axis of [0, 1]) {
+        const values = path.map((point) => point[axis])
+        expect(at[axis]).toBeGreaterThan(Math.min(...values) - 0.05)
+        expect(at[axis]).toBeLessThan(Math.max(...values) + 0.05)
+      }
+    }
+  })
+  it('lists the plants with most out and each route once', () => {
+    const items = highlights(conditions, plants, lines)
+    expect(items.map(({ type }) => type)).toEqual(['plant', 'plant', 'plant', 'line', 'line', 'line'])
+    expect(items[0]).toMatchObject({ id: plant('Jupiá'), out: 1362 })
+    expect(items.every((item) => item.type === 'line' || item.share >= OUT_SHARE)).toBe(true)
+    const routes = items.flatMap((item) => (item.type === 'line' ? [item.name] : []))
+    expect(new Set(routes).size).toBe(3)
+  })
+  it('says it on the cards in both languages, and why a reader should be careful', () => {
+    const power = { flow: null, slot: 30, conditions, lines }
+    const card = (name: string, language: 'en' | 'pt') => {
+      const id = plant(name)
+      return cardFor({ type: 'plant', id, item: plants[id], at: plants[id].at }, translations(language), power)
+    }
+    expect(card('Jupiá', 'en').rows).toContainEqual({ label: 'Out of service', value: '1,362 of 1,551 MW, 88%' })
+    expect(card('Jupiá', 'pt').note).toContain('manutenção')
+    expect(card('Itaipu', 'en').note).toContain('Paraguay')
+    expect(card('Furnas', 'en').rows.map(({ label }) => label)).toContain('Reservoir')
+    for (const [id, item] of fires.entries()) {
+      const { title, rows } = cardFor({ type: 'fire', id, item, at: item.at }, translations('pt'), power)
+      expect(title + rows.map(({ value }) => value).join()).not.toMatch(/undefined|null|NaN/)
+    }
+  })
+  it('brings fires by a line on first, and the rest closer in', () => {
+    const shown = (asked: boolean, zoom: number, near: number) =>
+      featureFilter(fireFilter(asked) as never, 'layers[0].filter').filter({ zoom }, {
+        type: 1,
+        properties: { near, from: 3 },
+      } as never)
+    expect([shown(false, 5, 1), shown(false, 5, 0), shown(false, 8, 0)]).toEqual([true, false, true])
+    expect([shown(true, 3, 0), shown(true, 2, 1)]).toEqual([true, false])
   })
 })
 

@@ -5,9 +5,14 @@ import { MapCircleLayer, MapFillLayer, MapLineLayer, type MapFeatureClickEvent }
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { useLanguage } from '../dev-trace/language'
 import { lineFeatures, outlineFeatures, pointFeatures, type Fuel, type Position, type Sector } from './data'
-import { AssetDiamonds, BasemapWay, Daylight, FlowDashes, FlowState, SymbolLayer } from './GridEffects'
+import { AssetDiamonds, BasemapWay, Daylight, FireMarks, FlowDashes, FlowState, SymbolLayer } from './GridEffects'
+import { fireZooms, outShare } from './conditions'
 import {
   assetFilter,
+  fireFilter,
+  FUELS,
+  PLANT_RIM,
+  shortName,
   flowState,
   FUEL_COLOR,
   GLOW_PAINT,
@@ -31,6 +36,7 @@ import type { useSnapshot } from './useSnapshot'
 const LINES = 'brazil-lines'
 const ASSETS = 'brazil-assets'
 const PLANTS = 'brazil-plants'
+const FIRES = 'brazil-fires'
 const SUBSTATIONS = 'brazil-substations'
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 
@@ -43,12 +49,14 @@ export interface LayerState {
   motorways: boolean
   railways: boolean
   daylight: boolean
+  fires: boolean
 }
 
 export function BrazilMap({
   data,
   layers,
   substationsAsked,
+  firesAsked,
   sectors,
   fuels,
   planned,
@@ -62,6 +70,7 @@ export function BrazilMap({
   layers: LayerState
   /** Turned on by hand, so the main ones show from afar too. */
   substationsAsked: boolean
+  firesAsked: boolean
   sectors: readonly Sector[]
   fuels: readonly Fuel[]
   planned: boolean
@@ -73,23 +82,29 @@ export function BrazilMap({
   onSelect: (selection: Selection) => void
 }) {
   const words = useLanguage()
-  const { flow } = data
+  const { flow, conditions } = data
   const lines = useMemo(
     () => (data.lines ? lineFeatures(data.lines, ({ kv, name }) => ({ kv, name })) : EMPTY),
     [data.lines],
   )
+  const plantsFrom = useMemo(() => (data.plants ? plantZooms(data.plants) : []), [data.plants])
   const plants = useMemo(() => {
     if (!data.plants) return EMPTY
-    const from = plantZooms(data.plants)
-    return pointFeatures(data.plants, ({ fuel, phase, mw, name }, id) => ({
+    return pointFeatures(data.plants, ({ id: number, fuel, phase, mw, name }, id) => ({
       fuel,
+      color: FUELS[fuel].color,
       phase,
       mw,
-      // Without what the register adds in brackets, such as a former name; the card has it whole.
-      name: name.replace(/ \(.*\)$/, ''),
-      from: from[id],
+      name: shortName(name),
+      from: plantsFrom[id],
+      out: outShare(conditions?.plants.get(number)),
     }))
-  }, [data.plants])
+  }, [data.plants, plantsFrom, conditions])
+  const fires = useMemo(() => {
+    if (!data.fires) return EMPTY
+    const from = fireZooms(data.fires)
+    return pointFeatures(data.fires, ({ line }, id) => ({ near: line === null ? 0 : 1, from: from[id] }))
+  }, [data.fires])
   const substations = useMemo(
     () => (data.substations ? pointFeatures(data.substations, ({ name, kv }) => ({ name, kv: kv ?? 0 })) : EMPTY),
     [data.substations],
@@ -119,6 +134,7 @@ export function BrazilMap({
     asset: data.assets,
     dataCentre: data.dataCentres,
     field: data.fields,
+    fire: data.fires,
   }
   const find = (type: Selection['type'], id: unknown, at: Position) => {
     const item = lists[type]?.[Number(id)]
@@ -130,7 +146,7 @@ export function BrazilMap({
     hoverHtml: ({ id }: Record<string, unknown>) => {
       const found = find(type, id, [0, 0])
       if (!found) return null
-      const card = cardFor(found, words, { flow: mode === 'flow' ? flow : null, slot })
+      const card = cardFor(found, words, { flow: mode === 'flow' ? flow : null, slot, conditions, lines: data.lines })
       return mapTooltipHtml({ title: card.title, subtitle: card.subtitle, lines: card.figure ? [card.figure] : [] })
     },
     onFeatureClick: (id: string, { lngLat }: MapFeatureClickEvent) => {
@@ -144,7 +160,7 @@ export function BrazilMap({
     ? plantFilter(scene.fuel ? [scene.fuel] : [], false, STORY_MIN_MW)
     : plantFilter(fuels, planned)
   const lit = scene?.lines.length ? scene.lines : null
-  // One brightness for all of a scene's plants: the snapshot has the country's output by source, not each plant's.
+  // One brightness for all of a scene's plants: the snapshot has the day's output by source only.
   const output =
     !lit && (scene?.fuel === 'solar' || scene?.fuel === 'hydro') ? data.day?.generation[scene.fuel] : undefined
   const bright = output ? 0.12 + 0.83 * (output[slot] / Math.max(...output)) : 0.85
@@ -220,8 +236,8 @@ export function BrazilMap({
         color={FUEL_COLOR}
         radius={scene?.fuel === 'solar' ? STORY_PLANT_RADIUS : PLANT_RADIUS}
         opacity={['case', ['==', ['get', 'phase'], 0], bright, 0.12]}
-        strokeColor={['case', ['==', ['get', 'phase'], 0], '#0b0b0b', FUEL_COLOR]}
-        strokeWidth={scene ? 0 : ['case', ['==', ['get', 'phase'], 0], 0.5, 1]}
+        strokeColor={PLANT_RIM.color}
+        strokeWidth={scene ? 0 : PLANT_RIM.width}
         filter={plantsShown}
         visible={layers.plants}
         pickPriority={1}
@@ -229,15 +245,18 @@ export function BrazilMap({
         {...answers('plant')}
       />
       <SymbolLayer
-        // The number in the label is written for the language, and a layer reads its layout once.
-        key={words.lang}
-        id={`brazil-plant-names-${words.lang}`}
+        // The label is written for the language and leaves out what is off in the story; a layer reads its layout once.
+        key={`${words.lang}-${Boolean(scene)}`}
+        id={`brazil-plant-names-${words.lang}${scene ? '-story' : ''}`}
         source={`circle-shared-${PLANTS}`}
         visible={layers.plants}
         order={8.5}
         filter={['all', plantsShown, NAMED_PLANTS] as unknown as ExpressionSpecification}
         layout={{
-          'text-field': plantLabel(words.lang === 'pt' ? 'pt-BR' : 'en-CA') as unknown as ExpressionSpecification,
+          'text-field': plantLabel(
+            words.lang === 'pt' ? 'pt-BR' : 'en-CA',
+            scene ? null : words.t('out', 'fora'),
+          ) as unknown as ExpressionSpecification,
           'text-font': ['Open Sans Bold'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 3, 10.5, 9, 12],
           'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
@@ -308,6 +327,20 @@ export function BrazilMap({
         layerOrder={11}
         {...answers('dataCentre')}
       />
+      <MapCircleLayer
+        data={fires}
+        sourceKey={FIRES}
+        color="#000000"
+        opacity={0}
+        strokeWidth={0}
+        radius={['interpolate', ['linear'], ['zoom'], 3, 6, 12, 13]}
+        filter={fireFilter(firesAsked)}
+        visible={layers.fires}
+        pickPriority={3}
+        layerOrder={11.3}
+        {...answers('fire')}
+      />
+      <FireMarks source={`circle-shared-${FIRES}`} asked={firesAsked} visible={layers.fires} order={11.5} />
       {/* Holds the assets' source and answers the pointer; the diamonds over it are what is seen. */}
       <MapCircleLayer
         data={assets}
