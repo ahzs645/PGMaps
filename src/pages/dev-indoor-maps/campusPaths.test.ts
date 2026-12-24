@@ -18,7 +18,7 @@ describe('UNBC revised paths', () => {
     expect(packet).toEqual(load('./trails.json'))
     expect(() => createWalking({ ...packet, sourceSha256: 'other' }, patch)).toThrow(/realigned/)
     expect(originalChoices).toHaveLength(20)
-    expect(choices).toHaveLength(86)
+    expect(choices).toHaveLength(92)
     expect(walks.review).toHaveLength(35)
     expect(walks.review.every((d) => d.nearby && d.outcome)).toBe(true)
     expect(walks.review.filter((d) => d.outcome === 'Accepted for planning')).toHaveLength(25)
@@ -37,6 +37,7 @@ describe('UNBC revised paths', () => {
     for (const n of ['n0304', 'n0313', 'n0079', 'n0009', 'n0245', 'n0246'])
       expect(walks.nodes[n]).toEqual(packet.nodes[n])
   })
+  // Slow, as it walks every pair of paths: the work grows with the square of their number.
   it('connects every pair in both directions on the connected campus and keeps the lab separate', () => {
     for (const a of choices)
       for (const b of choices)
@@ -54,7 +55,7 @@ describe('UNBC revised paths', () => {
         }
     expect(walks.edges.some((e) => e.assumptionId === 'M01')).toBe(false)
     expect(readRoute(campus, '?from=P01&to=e0343@0.2')).toBeUndefined()
-  })
+  }, 30_000)
   it('joins Ring Road to both arcs, the basement apron and the west approach without an indoor leg', () => {
     const road = network.onEdge('e4001', network.point('n0063'))
     for (const id of ['W26', 'W28', 'W29', 'W31', 'W32']) {
@@ -119,6 +120,28 @@ describe('UNBC revised paths', () => {
         .map((s) => s.id),
     ).toEqual(['W49', 'W54', 'W55'])
   })
+  it('walks through the older garden over either bridge to the Rotary Pavilion', () => {
+    const at = (id: string) => ({ id, node: id, name: id, coordinate: network.point(id) })
+    const edges = (a: string, b: string) => {
+      const line = walkBetween(at(a), at(b))!.coordinates
+      return walks.edges.flatMap(({ id, from, to }) =>
+        line.some((p, i) => i && [line[i - 1], p].every((q) => q === network.point(from) || q === network.point(to)))
+          ? [id]
+          : [],
+      )
+    }
+    // The long bridge from bank to bank, and the short one by the waterfall pond.
+    expect(edges('n8105', 'n8223')).toContain('e8227')
+    expect(edges('n8357', 'n8348')).toContain('e8355')
+    // From the ring road's sidewalk through the arbour.
+    const pavilion = walkBetween(at('n0291'), at('n8368'))!
+    expect(pavilion.steps.map(({ id }) => id)).toEqual(expect.arrayContaining(['W76', 'W75', 'W80']))
+    expect(pavilion.metres).toBeLessThan(330)
+    // Lot A's kerb is joined to the garden and, past the steps, to Lot B's.
+    const lots = walkBetween(at('n8316'), at('n2003'))!
+    expect(lots.steps.map(({ id }) => id)).toEqual(['W75', 'W71'])
+    expect(lots.warnings).toEqual([])
+  })
   it('says where a walk has outdoor steps, and only where it takes them', () => {
     const at = (id: string) => ({ id, node: id, name: id, coordinate: network.point(id) })
     const said = (a: string, b: string) => walkBetween(at(a), at(b))!.warnings
@@ -147,7 +170,7 @@ describe('UNBC revised paths', () => {
     const lines = pathLines(network)
     expect(lines.length).toBeLessThan(walks.edges.length / 2)
     // The display samples add no nodes or selectable edges to the router.
-    expect(walks.edges).toHaveLength(727)
+    expect(walks.edges).toHaveLength(798)
     expect(lines.reduce((n, line) => n + line.coordinates.length - 1, 0)).toBeLessThan(walks.edges.length * 5)
     const tips = new Set(lines.flatMap(({ coordinates }) => [coordinates[0], coordinates.at(-1)]))
     for (const id of choices) expect(tips.has(anchor(id).coordinate), id).toBe(true)

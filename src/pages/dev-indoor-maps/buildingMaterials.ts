@@ -73,18 +73,19 @@ const names = Object.keys(materials)
 /** A material's row in `materialTable`, for a drawing that has its own shapes. Row 0 is for what stays plain: doors. */
 export const materialRow = (name: string) => names.indexOf(name) + 1
 
-/** For the shader: each material's pattern, its size and its strength. */
-export const materialTable = new Float32Array([
-  0,
-  1,
-  1,
-  0,
-  ...names.flatMap((name) => {
-    const { pattern, size, strength = 1 } = materials[name]
-    const own = materialPatterns[pattern]
-    return [own.code, size?.[0] ?? own.size[0], size?.[1] ?? own.size[1], strength]
-  }),
-])
+/** For the shader: each material's pattern, its size and its strength, in order and after a plain row. */
+export const tableOf = (list: Material[]) =>
+  new Float32Array([
+    0,
+    1,
+    1,
+    0,
+    ...list.flatMap(({ pattern, size, strength = 1 }) => {
+      const own = materialPatterns[pattern]
+      return [own.code, size?.[0] ?? own.size[0], size?.[1] ?? own.size[1], strength]
+    }),
+  ])
+export const materialTable = tableOf(Object.values(materials))
 
 // The drawing's colours, from `prepare-exterior.py`.
 const frames = new Set([0x305465, 0x617e91, 0x526c79, 0x527f8d, 0x355968, 0xc3dcdf])

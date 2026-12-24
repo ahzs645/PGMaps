@@ -1028,8 +1028,9 @@ not have these pieces.
 
 #### Street lights, stairs, ramps and shelters
 
-`outdoor-pieces.json` has 159 lights, eleven flights of outdoor steps, two ramps, three shelters and four buildings of the
-botanical garden, and `outdoorPieces.ts` builds them. They were found and placed by eye from street-level and campus photographs taken from several spots, then
+`outdoor-pieces.json` has 159 lights, eleven flights of outdoor steps, two ramps, three shelters, four buildings of the
+new botanical garden, and the pavilion, arbour, sculpture and two bridges of the older one. `outdoorPieces.ts` builds
+them, with those of the older garden in `gardenPieces.ts`. They were found and placed by eye from street-level and campus photographs taken from several spots, then
 moved 0.6 m east and 0.8 m north, which is how far those photographs sit from this map. No photograph is kept.
 
 - A light is good to about 1 to 2 m. Each has a kind, and sizes belong to the kind: 10 to 11 m on the roads and in
@@ -1052,6 +1053,28 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
   the west and 3.9 m on the east, are from the survey of July 2024. The shed (2.6 m) and the office (3.5 m) are newer than
   the survey: their heights are judged from their shadows. The pavilion's posts, deck and railings, and its lower roof on
   the north (about 3.1 m), are judged by eye. The five steps `cabin`, first placed from the street, now meet its deck.
+- The older garden, between Lots A and B, has the Irving K. Barber Bridge (`barber-bridge`): 19.5 m from bank to bank by
+  the aerial photo, its middle 1.05 m over its ends by the survey. The posts, rails and beams follow photographs and are
+  judged by eye. The short bridge by the waterfall pond has its place and length from the aerial photo; its rise (0.25 m)
+  and rail (0.85 m) are estimates.
+- The Rotary Pavilion's roof is 8.7 by 9.7 m from the aerial photo, set where the survey has it, as a roof leans in an
+  aerial photo. From the survey the roof is 5.4 m up on the west, 5.2 m where it is lowest and 6.4 m on the east, and the
+  two columns go through it to 10.2 m. The columns are good to about 0.5 m; the braces, beams and rods are by eye.
+- The arbour over the brick walk is 2.9 m high by the survey, the rest of it by eye. The sculpture behind it is about
+  3.2 m, judged from its shadow, and only its rough shape is drawn.
+- `outdoor-seats.json` has ten benches and eight tables, and `benches.ts` builds them. One bench carries advertising
+  by the bus shelter. The other, of dark slats, is at the east end of the terrace by the Dining Hall with its back to
+  Campus Ring Road. Eight wooden ones are in the older botanical garden: three were also seen from the street, and the
+  way the other five face is judged from the walk beside them. Three tables are concrete with a bench on each long side, and five are round metal ones with
+  four seats fixed to them. Places and directions are from the aerial photo, good to about 0.3 m, and the kinds from
+  photos taken nearby. No photo is kept. Sizes belong to the kind and are judged by eye, to about 0.1 m.
+- Three of those tables are less sure. The ones on the terrace by the Dining Hall and on the lawn north of the Sport Centre
+  show only in the aerial photo, and the most easterly of the three on the plaza overlaps another in the photos. The round
+  tables are not all fixed: one on the plaza stood elsewhere in July 2024. The terrace is part of the building's model, so its
+  table and bench have a `deck` height in place of the ground's, and are left out while a floor is open.
+- A bench dates from the oldest path or lot beside it, as a light does. `since` is for one whose shelter or lot opened later.
+- Loose chairs and tables are not drawn. Only about half of the street-level places were looked through, and an aerial
+  photo shows nothing under trees or roofs, so a bench may be missing.
 - Left off because their place or shape was too uncertain: the steps at the Library's north door, a low flight on the
   plaza south-west of the Library and the covered passage at Neyoh. Dropped kerbs are not drawn.
 
@@ -1072,11 +1095,29 @@ only the canopy's slab and two doors behind it; the rest was missing.
 - Heights were read from the same photographs, to about 0.3 m. The yard is about 1.1 m under the dock's floor there.
   Floor 1 of this map stands higher over the ground, so the steps and the ramp climb 1.6 m here, and the flight has
   eight steps rather than the six or so of the real one.
-- Not drawn: the fence and the louvres south of the canopy, the sign, the lamps and the yellow lines on the ground.
+- Not drawn: the fence and the louvres south of the canopy (not the ones of the Dining Hall's terrace, below), the sign, the lamps and the yellow lines on the ground.
 - The floor plan of Floor 1 shows the rooms behind the bay without a dock, and no room there carries the name
   Distribution Services. Nothing indoors was changed, and no directions use the bay.
 
 The steps (`building-03-dock`) and the ramp (`building-03-dock-ramp`) are in `outdoor-pieces.json`.
+
+#### The Dining Hall's terrace and the hill beside it
+
+The building's model has the terrace between the Dining Hall and Building 03 as a plain block. `diningTerrace.ts` adds the
+two planters, their edge with the railing on it, the louvres and the wall over the door to the closed building, from the
+sizes in `dining-terrace.json`. The walk between the planters ends at a bench (`outdoor-seats.json`), whose back is what
+shows from Campus Ring Road. The wall of blocks beside the hill and its railing (`dining-hill-wall` in
+`outdoor-pieces.json`, drawn by `hillWall.ts`) stand on their own, so they stay when a floor is open. The grass is
+`dining-hill` in `campus-roads.json`.
+
+- The planters, the walk, the bench, the block wall's length and the edge of the grass are from the aerial photo, and the
+  railings, the louvres and the looks from street-level photographs, all to about 0.5 m. No photo is kept.
+- The hill's shape is from the 1 m survey (LidarBC, credited on the map), at places a metre apart. The model stands about
+  half a metre from the survey here.
+- The model's walk is 4.4 m over Floor 1, as the Dining Hall's doors are. The survey has it at 3.75 m, level with the top of
+  the hill. So the hill is raised by 0.6 m at the terrace, and by less further out, down to nothing at 12 m.
+- The planters are 0.65 m over the walk by the survey. The shrubs, the skylight on the northern planter and the timber
+  frames over the Dining Hall's windows are not drawn.
 
 #### Ground shaped to the buildings
 
@@ -1125,14 +1166,15 @@ is right on site.
 
 #### Real materials
 
-**Building colours** in the Basemap menu has two choices. **Simple** is the drawing's own blue-grey and the one that
-the map starts with. **Real materials** gives each closed building what it is built of. The browser remembers the
-choice (`state/buildingLook.ts`). The rest of this section's code and data load with the second choice only.
+**Buildings and floors** in the Basemap menu has two choices. **Simple** is the drawing's own colours and the one that
+the map starts with. **Real materials** gives each closed building what it is built of, and the floors inside too: see
+"Real materials inside" below. The browser remembers the choice (`state/buildingLook.ts`). The rest of this section's
+code and data load with the second choice only.
 
 `building-materials.json` is the one file to edit:
 
 - `materials` is the palette. Each has a `name`, a `light` and a `dark` colour, and a `pattern`: `plain`, `block`,
-  `ribs`, `corrugated`, `panels`, `boards`, `boards-up`, `seams`, `stone`, `gravel`, `concrete`, `stucco` or `glazing`.
+  `ribs`, `corrugated`, `panels`, `boards`, `boards-up`, `seams`, `stone`, `gravel`, `concrete`, `stucco`, `tiles` or `glazing`.
   `size` is one block, board or sheet in metres, across and up. `strength` is 1 unless it says otherwise.
 - `buildings` says what goes where. `outline` is a rough shape round the building in the drawing's metres; the first
   building that holds a face takes it, and the last one, without an outline, takes the rest. The outline's first side
@@ -1150,8 +1192,7 @@ choice (`state/buildingLook.ts`). The rest of this section's code and data load 
 so the exterior can be prepared again without touching the materials. A new colour in `prepare-exterior.py` counts as
 a wall or a roof until it is listed there. `materialPatterns.ts` draws the patterns on the graphics card from each
 face's metres. No photograph or picture is used, and each pattern fades out before it is as fine as the screen's
-pixels, so nothing shimmers from far away. The doors of the closed buildings, the floors and PGMaps Field stay as they
-are.
+pixels, so nothing shimmers from far away. The doors of the closed buildings and PGMaps Field stay as they are.
 
 An indoor surface can use the same palette. Nothing in the patterns assumes daylight or the ground: `pattern(tint,
 place, look)` takes a colour, a place on the face in metres and a row of the table. Add the material to `materials`
@@ -1159,7 +1200,7 @@ place, look)` takes a colour, a place on the face in metres and a row of the tab
 new shapes, give each vertex `materialColour(name, dark)` times whatever light it should have, and three numbers in
 `SurfacePattern.values`: metres across, metres up and `materialRow(name)`. Pass them to `sceneLayer` as `surface`
 with `materialTable` and `patternShader`. A new kind of pattern needs a code in `materialPatterns` and a branch in
-the shader. The floors' own layer does not take `surface` yet.
+the shader. The floors' own layer takes a `look` instead, below.
 
 Where the materials come from. Colours were judged by eye from hazy street-level pictures, so all of them are
 approximate. The web had few facts about materials: open photographs of 04 and the Agora, and articles about wood in
@@ -1179,6 +1220,59 @@ approximate. The web had few facts about materials: open photographs of 04 and t
 | 11 Forestry Laboratory | Off-white ribbed metal with blue-grey over it, glass on the greenhouse | Street-level pictures | |
 | 14 Northern Sport Centre | Grey-buff block foot, pale metal panels, dark green edges, silver metal roof | Street-level pictures; the roof's maker on the web | Height where the block ends |
 | Courtyard and decks | Stone piers under a concrete edge, pavers, brown railings | Courtyard photographs | Pavers on every deck |
+
+#### Real materials inside
+
+With **Real materials**, every floor but Floor 5 is drawn in floor and wall materials, and the two tall halls that we
+could measure stand up in it. `indoorMaterials.ts` and what it imports load only then.
+
+`dressFloor` takes the scene of the simple drawing, reads each face's material from its colour, and returns another
+scene with a `look` (`FloorLook` in `floorMesh.ts`): shaders, a material for each vertex and the halls. A scene without
+a `look` draws exactly as before, which is what the simple choice and PGMaps Field do. The simple drawing raises a room
+as a block of its use's colour. Here the block's sides go, and its top, name and outline come down to 2.5 cm over the
+slab, so a room is a floor between its walls. The legend takes the same colours from `legendColour`.
+
+`indoor-materials.json` has:
+
+- `materials`, as for the outside. An indoor surface can also use anything in `building-materials.json`.
+- `surfaces`, which colours of the simple drawing become which material. A new drawing colour keeps its own until it
+  is listed. A room's floor goes by its use, so the legend still works.
+- `roomFloors`, the materials of rooms that are raised in the simple drawing, and `blockSides`, the blocks' sides.
+
+Photographs show only the public halls. A material whose `source` names no photo is a guess by the kind of room.
+
+`indoor-halls.json` has the halls. Lengths are metres in a hall's own axes: `t` along it, `u` across it and `h` above
+Floor 1. Each part has a `shape`:
+
+| Shape | What it is |
+| --- | --- |
+| `beam` | A straight piece from one point to another, with a width and a depth. Columns, struts and rails too |
+| `box` | From and to along, across and up |
+| `wall` | A line on the plan between two heights, seen from inside the hall only |
+| `face` | A flat shape by its corners |
+| `floor` | A covering over the drawing's floor |
+| `raise` | The drawing's own cut walls round an area, carried up to a height, openings and all |
+
+`clear`, from 0 to 1, makes a wall or a face see-through and says how much it covers. `mirror` repeats a part on the other side of the hall and `at` along it, `floors` names the floors that show it, and
+`source` and `sure` say what it rests on. `swaps` gives a material of the drawing another one inside an area, such as
+the Winter Garden's stair. `hallFrames.ts` makes the faces and `hallMesh.ts` draws them in the floor's own depth.
+
+A hall must not hide the floor. Its near side is cut as low as the drawing's walls, and so is all of it below zoom 19, in
+Plan, and when the middle of the map is more than 4 m outside it. It rises between zoom 18.9 and 19.35; a room that is
+chosen is shown at 19.4 or closer. The atrium's upper fronts are see-through while they stand over the floor on show.
+Only the solid parts of the far side, such as the ground storey's wood panels, cover what is right behind them. Names, routes and closed areas are drawn over everything, as before.
+
+| Hall | From | Guesses |
+| --- | --- | --- |
+| Canfor Winter Garden (07-216) | One photograph with a camera good to about 5 cm, for the columns, struts, galleries, beams, windows and stair. The outlines are the floor drawing's; the roof's slope is the prepared exterior's | Thickness of the upper posts, the number of bars and rafters, tile size. The strut ends at the roof are read to about 0.5 m |
+| Building 03 atrium | Two photographs good to a few tenths of a metre, for the columns, beams, wood panels, skylight and colours. The storeys are `wall-storeys.json`'s | Distance between the trusses, heights of the wood and glass bands on the upper fronts, the slate band at every pair of columns |
+
+The atrium's floors are 4.233 m apart but their drawings stand 3 m apart. `floors` moves the hall down to the drawing
+on show, so what is over that floor has its true height above it. Fronts are left out where that floor's own drawing
+has the walls.
+
+Not drawn, because no photograph lets us measure them: the vault, struts and stone piers of the Student Street, the
+inside of the Agora, and furniture. The board roofs of both halls are left out because the map never looks up at them.
 
 #### Exterior and cutaway geometry
 
@@ -1887,7 +1981,8 @@ Over 12% is usually not a slope at all: the ground drops one or two metres
 within a few metres, which is a stair, a wall or the bank beside a trace that
 is slightly off its path. The page says "stairs or bank" there and quotes no
 figure past 20%. A stair, curb or ramp narrower than the grid can also be
-missed entirely. The slopes therefore never make a route step-free, and the
+missed entirely. On a footbridge `overBridges` (`bridgeDecks.ts`) reads the deck and not the hollow
+under it, from the bridge's two ends and its rise. The slopes therefore never make a route step-free, and the
 stricter profiles still refuse outdoor trips. About 299 m of the 5.87 km network
 has no reading.
 
@@ -2213,8 +2308,10 @@ stairs and crosswalks stay on the same nodes.
 W64 and W65 are the walks at the south and east of the Agora. W66 to W70
 go round the Sport Centre: the south sidewalk, three doors and the way over
 to the south lot. W71 and W72 go round the pond by Lot B, and W74 round the
-building east of it. W73 joins W06 to L17 over Campus Ring Road. e8104 is a flight
-of about ten wide steps down to the pond, some 2 m by the LiDAR survey. W69
+building east of it. W75 to W80 are the walks of the older botanical garden, by the lookout, the ramp, the short bridge
+and the south rock garden, and the way in to the Rotary Pavilion. W72 crosses the long bridge. W73 joins W06 to L17 over Campus Ring Road. e8104 is a flight
+of about ten wide steps down to the pond, some 2 m by the LiDAR survey. Its treads are about 0.85 m deep on the aerial
+and are drawn on the ground. W69
 over the Sport Centre drive, W71 over the drive to Lot B and W73 have no painted
 crosswalk. Whether the doors on W67, W68 and W70 can be used needs a check
 on site. These walks come from UNBC's overview map and the aerial.
@@ -2226,8 +2323,8 @@ Rotary Community Garden, and W55 on to the compost garden. Both have gates that 
 
 Every path is in one connected network apart from L16, which goes through
 Building 04. The remaining loose ends are doors, parking lots (n0204, n0267,
-n1803, n1902, n2005, n2302, n5102, n5202, n5301, n6906, n8120), the bus shelter
-(n0337), the kerb of Campus Ring Road (n0008) and
+n1803, n1902, n2005, n2302, n5102, n5202, n5301, n6906, n8120, n8316), the bus shelter
+(n0337), the older garden's rock garden (n8366) and pavilion (n8368), the kerb of Campus Ring Road (n0008) and
 the edge of the mapped area (n2504, n5503).
 
 Before W39 to W46 were added, the walking preview was swept with the
@@ -2789,7 +2886,8 @@ The `garden` marks are the new botanical garden south-west of the residences and
 the air. Their names are from the garden society's pages (ddbotgarden.bc.ca). The David Douglas Botanical Garden Society
 runs two gardens: this one has been Khasdzoon Yusk'ut Botanical Garden since June 2025, and the older one between Lots A
 and B, which the basemap names, is the David Douglas Educational Display Garden. A search for `David Douglas` finds the
-new one too. The rose and peace gardens on the society's plan could not be told from the air and have no mark.
+new one too. The older garden also has marks for the Rotary Pavilion and, as a `bridge`, the Irving K. Barber Bridge.
+Their names are from a video of the society's and the bridge's plaque. The rose and peace gardens on the society's plan could not be told from the air and have no mark.
 
 In December 2026 street photos from July 2024 added the bike lockers, the Forestry Laboratory's bike
 rack, two campus map boards, two car chargers, six Help Line phones and a pay station in the Sport
@@ -2843,10 +2941,15 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
     (`plot`), and the gravel end of Campus Ring Road, which the basemap has as a track.
     The paths' gravel was found by its colour and smoothed; the rest was traced by eye. The edges of the beds, the track
     and the pond are softer than a kerb: allow 0.5 m. Compost boxes, seats, fences and the greenhouse are left out.
+  - David Douglas Botanical Garden, between Lots A and B, from the same photo and in the same way: its beds and cattails,
+    two ponds, brick and paved walks, gravel trails and raised beds. Where trees hide an edge it was carried on from what
+    shows on both sides. The gravel path in the north rock garden is drawn but not in directions, as it was not seen to
+    meet a walk. Left out: seats, boulders, signs, the garden shed, the sand and bark in the terrace's beds, the dry
+    basin in the middle of the east loop, and the End View Vista and Lilac Walk, whose places are not known.
 
   Their edges were traced from an aerial photo, to about 0.3 m. Shapes that meet share their edge, or overlap: a strip
   of ground between two walks shows as a break in the path, and `campusPage.test.ts` looks for one.
-  `campus-site.json` has the garden's outlines too, for the printed map, and the tree lines there were cut back to the
+  `campus-site.json` has both gardens' outlines too, for the printed map, and the tree lines there were cut back to the
   trees that still stand.
 - **To print**, **Floor plans** in the campus editor has **Campus map, in colour** (`campusPage.ts`): north to
   the right and each building in UNBC's colour for it, as on UNBC's own map. **Point out a place**
@@ -2870,7 +2973,12 @@ back to the campus of today, and so does opening a building, a place or directio
 - **`campus-history.json`** has what opened when: a `year`, what it is on the map (`building`, `lots`, `pieces`), a
   short `note` and a `source`. `from` is when work on a building began, and its outline is dashed until it opens. A
   date known only from air photos is the first photo that shows it, and its note says "By 2003". To add something,
-  add an entry: `campusHistory.test.ts` fails when a building, lot or shelter on the map has no date.
+  add an entry: `campusHistory.test.ts` fails when a building, lot, shelter or footbridge on the map has no date.
+  **Open question, for someone who knows the garden:** is the Rotary Pavilion of 2009 (`rotary-pavilion`, its year from the
+  garden society's video) the same thing as the Rotary Centennial Gazebo of 2009 (`gazebo`, from the Rotary club's page)?
+  Probably: the 2040 plan's "Rotary Centennial Gazebo and view deck" (`callout-1`) is about 7 m from the pavilion. Nothing
+  found says so outright, so each has its own entry. If they are the same, remove `gazebo` and give its opening day,
+  June 5, and its source to `rotary-pavilion`.
 - **`campus-history-ground.json`** has the roads, lots, paths and trails, each with the years it was there: `from`, and
   `until` for the first year it was gone. In this view they replace the basemap's roads inside the `area` polygon, as
   the basemap only has those of today. They were traced from the City's air photos of 1993 to 2026, to about a metre.

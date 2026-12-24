@@ -3,6 +3,7 @@ import { groundDistance } from '../dev-georeference/transforms'
 import { fitCampus, original } from './alignment'
 import { BURIED, courtyardPlaces, LAMP_HEIGHT, lampPosts } from './courtyard'
 import { venueFrame } from './mapFloors'
+import { bridges } from './bridgeDecks'
 import { lightKinds, lights, ramps, shelters, stairs, standingPlaces, standingVertices, treads } from './outdoorPieces'
 
 const frame = venueFrame('main', fitCampus(original))
@@ -61,8 +62,33 @@ describe('Street lights, stairs and ramps', () => {
       )
       expect(Math.max(...heights)).toBeGreaterThan(2)
       expect(Math.max(...heights)).toBeLessThan(
-        { bus: 5, bike: 2.6, pavilion: 5.3, shed: 2.7, trailer: 3.6, gazebo: 3.4 }[kind],
+        {
+          ...{ bus: 5, bike: 2.6, pavilion: 5.3, shed: 2.7, trailer: 3.6, gazebo: 3.4 },
+          ...{ rotary: 10.3, arbour: 3, sculpture: 3.3 },
+        }[kind],
       )
+    }
+  })
+
+  it('arches each bridge from bank to bank, with its rails over the deck', () => {
+    const first = standingPlaces.indexOf(bridges[0].from)
+    // The far bank of each is half a metre higher.
+    const banks = flat.map((h, i) => (i >= first && i < first + 2 * bridges.length && (i - first) % 2 ? h + 0.5 : h))
+    const level = standingVertices(frame, false, flat, 0)
+    const raised = standingVertices(frame, false, banks, 0)
+    for (const { from, to, width, rise } of bridges) {
+      const at = (t: number): [number, number] => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t]
+      const run = groundDistance(from, to)
+      expect(rise / run).toBeLessThan(0.1)
+      const top = (vertices: Float32Array, t: number) => Math.max(...near(vertices, at(t), width / 2 + 0.2))
+      const [start, crown] = [0, 0.5].map((t) => top(level, t))
+      expect(crown - start).toBeGreaterThan(rise * 0.35)
+      // The rails slope, so the highest point beside the far end can be a little way back.
+      const climb = top(raised, 1) - top(level, 1)
+      expect(climb).toBeGreaterThan(0.4)
+      expect(climb).toBeLessThanOrEqual(0.501)
+      expect(start).toBeGreaterThan(0.85)
+      expect(start).toBeLessThan(1.3)
     }
   })
 

@@ -1,0 +1,98 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
+import { gunzipSync, unzipSync } from 'fflate'
+import { describe, expect, it } from 'vitest'
+import { fitCampus, original } from './alignment'
+import type { Campus, Floor } from './campus'
+import data from './indoor-materials.json'
+import { dressFloor, indoorColour, indoorRow, indoorTable, legendColour, materialOf, palette } from './indoorMaterials'
+import { mainFloorScene, venueFrame } from './mapFloors'
+import { readDetails } from './roomAreas'
+
+const read = (name: string) => readFileSync(new URL('./' + name, import.meta.url))
+const tiles = unzipSync(read('../../../scripts/indoor-maps/visitor.zip'), {
+  filter: ({ name }) => /^assets\/[1-4]-.*\.bin$/.test(name),
+})
+const frame = venueFrame('main', fitCampus(original))
+const directory: Campus['directory'] = { count: 0, get: () => undefined, search: () => [], pick: () => undefined }
+const digest = (list: ArrayBufferView) =>
+  createHash('sha256')
+    .update(new Uint8Array(list.buffer, list.byteOffset, list.byteLength))
+    .digest('hex')
+function load(floor: Floor) {
+  const tile = tiles[Object.keys(tiles).find((path) => path.startsWith('assets/' + floor + '-'))!]
+  const details = readDetails(
+    read('floor-details-' + floor + '.bin'),
+    createHash('sha256').update(tile).digest('hex'),
+    [],
+  )
+  const drawing = { ...decodeOpenIndoorDrawing(gunzipSync(tile)), details }
+  return mainFloorScene(floor, drawing, directory, frame, false, { showRooms: true, framePassages: true })
+}
+
+describe('The inside in real materials', () => {
+  it('has a colour for the light and the dark, and one drawing colour for one material', () => {
+    for (const [name, { light, dark }] of Object.entries(palette))
+      for (const hex of [light, dark]) expect(hex, name).toMatch(/^#[0-9a-f]{6}$/)
+    const colours = Object.values(data.surfaces).flat()
+    expect(new Set(colours).size).toBe(colours.length)
+    for (const name of [...Object.keys(data.surfaces), ...data.roomFloors]) expect(palette).toHaveProperty(name)
+    // Rows are bytes for the graphics card, and row 0 is plain.
+    expect(indoorTable.length / 4).toBeLessThan(200)
+    expect(indoorTable[0]).toBe(0)
+  })
+
+  it('says every material and where it comes from', () => {
+    for (const { source } of Object.values(data.materials)) expect(source.length).toBeGreaterThan(5)
+  })
+
+  it('keeps the colours of what it does not know, such as lockers, in the legend', () => {
+    expect(materialOf(0xff8c1a)).toBeUndefined()
+    expect(legendColour('#ff8c1a', false)).toBe('#ff8c1a')
+  })
+
+  it.each(['1', '2', '3', '4'] as const)('dresses Floor %s and leaves the simple drawing as it was', (floor) => {
+    const scene = load(floor)
+    const print = () => [scene.positions, scene.colours, scene.indices].map(digest)
+    const before = print()
+    const dressed = dressFloor(scene, false)
+    expect(print()).toEqual(before)
+    expect(scene.look).toBeUndefined()
+
+    const { look, indices, common, plain, depth = 0 } = dressed
+    expect(look!.kinds).toHaveLength(dressed.positions.length / 3)
+    expect(indices.length).toBeLessThanOrEqual(scene.indices.length)
+    expect(common).toBeGreaterThanOrEqual(depth)
+    for (const end of [common, plain, indices.length]) expect(end % 3).toBe(0)
+    expect(look!.halls).toBeDefined()
+
+    // Rooms are floors now, with their names on them.
+    const metre = frame.metre
+    let lowered = 0
+    for (const [id, area] of scene.rooms) {
+      const now = dressed.rooms.get(id)!
+      if (area.bottom === undefined || area.locker) expect(now).toBe(area)
+      else {
+        lowered++
+        expect((area.height - now.height) / metre).toBeCloseTo(0.575, 3)
+        expect(now.bottom).toBeUndefined()
+      }
+    }
+    expect(lowered).toBeGreaterThan(100)
+    expect(dressed.labels).toHaveLength(scene.labels.length)
+  })
+
+  it('gives nearly all of a floor a material', () => {
+    const { look } = dressFloor(load('1'), true)
+    const plain = look!.kinds.filter((kind) => kind === 0).length
+    expect(plain / look!.kinds.length).toBeLessThan(0.05)
+  })
+
+  it('gives the Winter Garden its own stair', () => {
+    const { look, colours } = dressFloor(load('1'), true)
+    const at = look!.kinds.indexOf(indoorRow('stair-carpet'))
+    expect(at).toBeGreaterThan(0)
+    expect([...colours.slice(3 * at, 3 * at + 3)]).toEqual(indoorColour('stair-carpet', true))
+  })
+})

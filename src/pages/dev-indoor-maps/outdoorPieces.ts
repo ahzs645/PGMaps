@@ -4,24 +4,32 @@
  * `outdoor-pieces.json` has the places and `docs/indoor-maps.md` ("Street lights, stairs, ramps and shelters")
  * says how they were found and how sure each kind is. Sizes are per kind, not per piece.
  */
+import { drawSeats, seats } from './benches'
+import { bridges } from './bridgeDecks'
 import { ball, courtyardPieces, courtyardPlaces, lantern } from './courtyard'
+import { arbour, bridge, rotaryPavilion, sculpture } from './gardenPieces'
+import { hillWall, type HillWall } from './hillWall'
 import type { Frame } from './mapFloors'
 import pieces from './outdoor-pieces.json'
 import {
   bar,
+  BEAM,
   CONCRETE,
   GLOBE,
+  GREY,
   pieceVertices,
-  shade,
+  placed,
+  slab,
   STEEL,
+  TIMBER,
   turned,
+  upright,
   type Piece,
   type RGB,
   type Vector,
   type XY,
 } from './solids'
 
-const GREY: RGB = [148, 154, 156]
 const HEAD: RGB = [74, 80, 82]
 
 /** Metres to the top. An arm is the distance from the pole to the end of its lamp. */
@@ -76,8 +84,13 @@ type Shelter = {
   | { kind: 'shed' | 'trailer'; corners: [number, number, number, number] }
   /** Eight sides, open under a peaked roof. `length` and `width` are across it. */
   | { kind: 'gazebo'; eave: number; height: number }
+  /** The David Douglas garden's: two columns through a roof that is lowest over them, timbers over its walk, a tree. */
+  | { kind: 'rotary' }
+  | { kind: 'arbour' }
+  | { kind: 'sculpture' }
 )
 export const shelters = pieces.shelters as Shelter[]
+export const walls = pieces.walls as unknown as HillWall[]
 
 const METRE_LAT = 111_300
 const eastNorth = (from: XY, to: XY): [number, number] => [
@@ -94,17 +107,23 @@ const along = ({ foot, head }: Flight): XY[] =>
   })
 const flights = [...stairs, ...ramps]
 
-/** Each light, flight of stairs and ramp by its id, with where it stands. */
-export const standingPieces: readonly { id: string; at: XY }[] = [
+/** Each light, flight of stairs, ramp and bench by its id, with where it stands. */
+export const standingPieces: readonly { id: string; at: XY; since?: number }[] = [
   ...lights.map(({ at }, i) => ({ id: 'light-' + i, at })),
   ...flights.map(({ id, foot }) => ({ id, at: foot })),
+  ...seats,
 ]
 
-/** The places whose ground these stand on: one for each light, five for each flight, then one for each shelter. */
+/**
+ * The places whose ground these stand on: one for each light, five for each flight, one for each shelter, two for each
+ * bridge and one in front of each wall.
+ */
 const outdoorPlaces: readonly XY[] = [
   ...lights.map(({ at }) => at),
   ...flights.flatMap(along),
   ...shelters.map(({ at }) => at),
+  ...bridges.flatMap(({ from, to }) => [from, to]),
+  ...walls.map(({ at }) => at),
 ]
 
 function light(add: Piece, kind: LightKind, toward: number, buried: number) {
@@ -235,8 +254,6 @@ function flight(
   rail(add, piece, end, (t) => rise * (piece.steps ? under(t).up : t) + 0.05)
 }
 
-const TIMBER: RGB = [188, 106, 54]
-const BEAM: RGB = [128, 68, 38]
 const PANEL: RGB = [216, 180, 132]
 const EDGE: RGB = [92, 96, 98]
 const ROOF: RGB = [222, 224, 222]
@@ -244,12 +261,6 @@ const GREEN: RGB = [38, 118, 84]
 const SHELL: RGB = [30, 98, 70]
 const WHITE: RGB = [232, 240, 235]
 const SMOKED: RGB = [118, 112, 106]
-
-/** A shelter's own axes: metres along its long side, across it to the right, and up. */
-const placed = (toward: number) => {
-  const [s, c] = [Math.sin((toward * Math.PI) / 180), Math.cos((toward * Math.PI) / 180)]
-  return (ahead: number, right: number, up: number): Vector => [ahead * s + right * c, ahead * c - right * s, up]
-}
 
 /** Metres in from a shelter's eaves to its walls, along and across. */
 const EAVES = [1.3, 1.2]
@@ -463,10 +474,6 @@ function gazebo(add: Piece, { toward, length, eave, height }: Extract<Shelter, {
   }
 }
 
-function upright(add: Piece, [x, y]: Vector, top: number, wide: number, colour: RGB) {
-  bar(add, [x - wide / 2, y, top], [x + wide / 2, y, top], wide, top, colour)
-}
-
 /** From the open side to the back, as shares of the width, and metres up. */
 const hood = [
   [0.5, 2.2],
@@ -531,18 +538,8 @@ function locker(add: Piece, at: ReturnType<typeof placed>, wide: number, deep: n
   }
 }
 
-/** One flat face, seen from both sides. */
-function slab(add: Piece, [a, b, c, d]: Vector[], colour: RGB) {
-  const [u, v] = [b, d].map((p) => p.map((value, i) => value - a[i]))
-  const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
-  const size = Math.hypot(...normal)
-  const level = Math.abs(normal[2]) / size
-  const light = level + (1 - level) * shade(normal[0] / size, normal[1] / size)
-  for (const p of [a, b, c, a, c, d]) add(...p, colour, light)
-}
-
-/** Every place whose ground is read, the courtyard's first. */
-export const standingPlaces: readonly XY[] = [...courtyardPlaces, ...outdoorPlaces]
+/** Every place whose ground is read, the courtyard's first and the benches' last. */
+export const standingPlaces: readonly XY[] = [...courtyardPlaces, ...outdoorPlaces, ...seats.map(({ at }) => at)]
 
 /** Everything that stands outdoors. `grounds` holds the height in metres under each of `standingPlaces`. */
 export function standingVertices(
@@ -571,11 +568,24 @@ export function standingVertices(
       else if (shelter.kind === 'bike') bikeShelter(add, shelter)
       else if (shelter.kind === 'pavilion') pavilion(add, shelter, buried)
       else if (shelter.kind === 'gazebo') gazebo(add, shelter, buried)
+      else if (shelter.kind === 'rotary') rotaryPavilion(add, shelter, buried)
+      else if (shelter.kind === 'arbour') arbour(add, shelter, buried)
+      else if (shelter.kind === 'sculpture') sculpture(add, shelter, buried)
       else {
         const [far, out] = [shelter.length / 2, shelter.width / 2]
         const colours: [RGB, RGB] = shelter.kind === 'shed' ? [BOARDS, DARK_ROOF] : [ROOF, GREY]
         cabin(add, placed(shelter.toward), [-far, far, -out, out], shelter.corners, buried, ...colours)
       }
     }
+    for (const piece of bridges) {
+      const [near, far] = grounds.slice(next, (next += 2))
+      if (!without?.has(piece.id))
+        bridge(start(piece.from, near), piece, [...eastNorth(piece.from, piece.to), far - near], buried)
+    }
+    for (const piece of walls) {
+      const ground = grounds[next++]
+      if (!without?.has(piece.id)) hillWall(start(piece.at, ground), piece, buried)
+    }
+    drawSeats(start, grounds.slice(-seats.length), buried, without)
   })
 }

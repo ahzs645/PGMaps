@@ -59,6 +59,7 @@ import { belowToolbar } from './mobileToolbar'
 import type { ShutPlace } from './shutPlaces'
 import { fifthFloorScene } from './fifthFloor'
 import { logoOverlayAtom } from './state/logoPictures'
+import { useIndoorMaterials } from './state/buildingLook'
 import { fifthCampusAtom, fifthCampusIdle, floorAtom, interiorAtom } from './state/web'
 
 export type Storeys = Record<Venue, DisplayStorey>
@@ -175,10 +176,18 @@ export function FloorLayers({
   const fifth = useRead(reviewFifth ? fifthCampusAtom : fifthCampusIdle)
   const others = useRead(interiorAtom)
   const frames = useMemo(() => new Map(venues.map((v) => [v, venueFrame(v, fit)])), [fit])
-  const regular = useMemo(
+  const materials = useIndoorMaterials(!reviewFifth)
+  // The materials are found by the drawing's light colours, and have dark ones of their own.
+  const night = dark && !materials
+  const drawing = useMemo(
     () =>
-      main.data && mainFloorScene(level, main.data, campus.directory, frames.get('main')!, dark, doors, vestibuleMode),
-    [main.data, level, campus, frames, dark, doors, vestibuleMode],
+      main.data && mainFloorScene(level, main.data, campus.directory, frames.get('main')!, night, doors, vestibuleMode),
+    [main.data, level, campus, frames, night, doors, vestibuleMode],
+  )
+  const regular = useMemo(
+    () => (drawing && materials ? materials.dressFloor(drawing, dark) : drawing),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the plain drawing already follows `night`
+    [drawing, materials, materials && dark],
   )
   const mainScene = useMemo(() => {
     if (!reviewFifth) return regular
@@ -192,15 +201,20 @@ export function FloorLayers({
   }
   const sport = scene('14')
   const lab = scene('11')
+  const facility = (venue: ReturnType<typeof scene>) => {
+    if (!venue) return undefined
+    const drawing = facilityFloorScene(venue.level, venue.floor, venue.frame, night, doors)
+    return materials ? materials.dressFloor(drawing, dark) : drawing
+  }
   const sportScene = useMemo(
-    () => sport && facilityFloorScene(sport.level, sport.floor, sport.frame, dark, doors),
+    () => facility(sport),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the parts are what change
-    [sport?.level, sport?.floor, sport?.frame, dark, doors],
+    [sport?.level, sport?.floor, sport?.frame, dark, doors, materials],
   )
   const labScene = useMemo(
-    () => lab && facilityFloorScene(lab.level, lab.floor, lab.frame, dark, doors),
+    () => facility(lab),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the parts are what change
-    [lab?.level, lab?.floor, lab?.frame, dark, doors],
+    [lab?.level, lab?.floor, lab?.frame, dark, doors, materials],
   )
   const shutHere = useMemo(() => {
     const openings = shut?.some((p) => p.kind && p.floor === level) && main.data ? mainOpenings(main.data) : []

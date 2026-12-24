@@ -129,6 +129,10 @@ export function floorLayer(
   const fade = floorFade()
   let steps = false
   let strength = 1
+  const focus = (map: MapGL) => {
+    const { lng, lat } = map.getCenter()
+    return { at: scene.frame.locate([lng, lat], 0), zoom: map.getZoom() }
+  }
   const mesh = floorMesh(scene, () => map!.getCanvas(), exteriorWalls(shell, scene.frame, scene.storey, scene))
   return {
     id,
@@ -151,6 +155,7 @@ export function floorLayer(
         steps,
         map.getPitch() > 0,
         standing?.(),
+        scene.look?.halls && focus(map),
       )
       dropTileSides(map)
     },

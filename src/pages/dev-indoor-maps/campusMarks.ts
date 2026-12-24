@@ -96,6 +96,7 @@ const kinds = {
   'parking-lot': { label: 'Parking lot', group: 'service', words: 'car', landmark: true },
   'campus-building': { label: 'Campus building', group: 'feature', landmark: true },
   path: { label: 'Path', group: 'feature', words: 'trail walk bike' },
+  bridge: { label: 'Bridge', group: 'feature', words: 'footbridge' },
   garden: { label: 'Garden', group: 'feature', words: 'David Douglas botanical plants flowers', landmark: true },
   'bus-stop': { label: 'Bus stop', group: 'service', words: 'transit' },
   ramp: { label: 'Ramp', group: 'service', words: 'wheelchair step-free' },

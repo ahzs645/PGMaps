@@ -27,6 +27,8 @@ export const materialPatterns = {
   stucco: { code: 11, size: [0.25, 0.25] },
   /** Panes between pale bars. */
   glazing: { code: 12, size: [1.2, 1.5] },
+  /** Carpet tiles: no joint to see, each a little lighter or darker by how it was laid. */
+  tiles: { code: 13, size: [0.6, 0.6] },
 } as const satisfies Record<string, { code: number; size: readonly [number, number] }>
 export type MaterialPattern = keyof typeof materialPatterns
 
@@ -89,6 +91,8 @@ export const patternShader = `
       float bars=max(su*joint(p.x,.03,e.x),sv*joint(p.y,.025,e.y));
       tint*=1.+look.w*((hash(floor(p))-.5)*.16*s);
       return mix(tint,vec3(dot(tint,vec3(.35)))+.3,bars*.55*look.w);
+    }else if(kind==13){
+      tone=s*((hash(floor(p))-.5)*.05+(mod(floor(p.x)+floor(p.y),2.)-.5)*.025);
     }
     return tint*(1.+tone*look.w);
   }`

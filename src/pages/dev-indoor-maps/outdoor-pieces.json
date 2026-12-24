@@ -1,4 +1,14 @@
 {
+  "walls": [
+    {
+      "id": "dining-hill-wall",
+      "at": [-122.8126907, 53.8920734],
+      "toward": 72.9,
+      "back": 1.9,
+      "thick": 0.7,
+      "tops": [[0, 4.65], [2, 4.16], [4, 3.56], [6, 2.96], [8, 2.33], [10, 1.72], [12.6, 0.84]]
+    }
+  ],
   "lights": [
     {"kind": "road", "at": [-122.8156557, 53.8926708], "toward": 100},
     {"kind": "road", "at": [-122.8158839, 53.892613], "toward": 188},
@@ -46,7 +56,7 @@
     {"kind": "lantern", "at": [-122.8141895, 53.8906206]},
     {"kind": "lantern", "at": [-122.8137869, 53.8909218]},
     {"kind": "lantern", "at": [-122.8140409, 53.8907611]},
-    {"kind": "lantern", "at": [-122.8136275, 53.8912659]},
+    {"kind": "lantern", "at": [-122.8136035, 53.8912685]},
     {"kind": "lantern", "at": [-122.8145342, 53.8910448]},
     {"kind": "lantern", "at": [-122.813815, 53.89154]},
     {"kind": "lantern", "at": [-122.8137017, 53.8910954]},
@@ -184,6 +194,13 @@
     {"id": "garden-pavilion", "kind": "pavilion", "at": [-122.8172282, 53.8903368], "toward": 159.5, "length": 6.5, "width": 4.5, "corners": [3.9, 5.2, 5.2, 3.9]},
     {"id": "garden-shed", "kind": "shed", "at": [-122.8175203, 53.8901703], "toward": 162.6, "length": 3.9, "width": 2.7, "corners": [2.6, 2.6, 2.6, 2.6]},
     {"id": "garden-gazebo", "kind": "gazebo", "at": [-122.8174174, 53.8895861], "toward": -7, "length": 6.2, "width": 6.2, "eave": 2.35, "height": 3.3},
-    {"id": "compost-garden-office", "kind": "trailer", "at": [-122.8176414, 53.8892571], "toward": 70.9, "length": 12.3, "width": 3.15, "corners": [3.5, 3.5, 3.5, 3.5]}
+    {"id": "compost-garden-office", "kind": "trailer", "at": [-122.8176414, 53.8892571], "toward": 70.9, "length": 12.3, "width": 3.15, "corners": [3.5, 3.5, 3.5, 3.5]},
+    {"id": "rotary-pavilion", "kind": "rotary", "at": [-122.8092253, 53.8931681], "toward": 73.2, "length": 8.7, "width": 9.7},
+    {"id": "display-garden-arbour", "kind": "arbour", "at": [-122.812146, 53.892618], "toward": 90, "length": 1.6, "width": 4},
+    {"id": "display-garden-sculpture", "kind": "sculpture", "at": [-122.8120866, 53.8926189], "toward": 90, "length": 0.8, "width": 0.8}
+  ],
+  "bridges": [
+    {"id": "barber-bridge", "kind": "long", "from": [-122.8115424, 53.8928517], "to": [-122.8114037, 53.8926962], "width": 1.9, "rise": 1.05},
+    {"id": "waterfall-bridge", "kind": "short", "from": [-122.8116811, 53.8927879], "to": [-122.8116735, 53.8927645], "width": 1.2, "rise": 0.25}
   ]
 }

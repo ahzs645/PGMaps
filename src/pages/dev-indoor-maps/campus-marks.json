@@ -994,6 +994,24 @@
       "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
     },
     {
+      "id": "garden-rotary-pavilion",
+      "kind": "garden",
+      "name": "Rotary Pavilion",
+      "floor": "outdoors",
+      "at": [-122.8092253, 53.8931681],
+      "note": "A timber shelter on the Northern Lights Terrace, past the pond.",
+      "source": "Aerial photo, 2026; name from the botanical garden society’s video"
+    },
+    {
+      "id": "garden-barber-bridge",
+      "kind": "bridge",
+      "name": "Irving K. Barber Bridge",
+      "floor": "outdoors",
+      "at": [-122.8114738, 53.8927735],
+      "note": "An arched timber footbridge.",
+      "source": "Aerial photo, 2026; name from its plaque"
+    },
+    {
       "id": "garden-botanical",
       "kind": "garden",
       "name": "Khasdzoon Yusk'ut Botanical Garden",

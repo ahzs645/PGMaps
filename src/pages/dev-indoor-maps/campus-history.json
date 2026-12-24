@@ -322,6 +322,18 @@
       }
     },
     {
+      "id": "rotary-pavilion",
+      "name": "Rotary Pavilion",
+      "year": 2009,
+      "note": "At the east end of the botanical garden.",
+      "pieces": [
+        "rotary-pavilion"
+      ],
+      "marks": [
+        "garden-rotary-pavilion"
+      ]
+    },
+    {
       "id": "lot-sport-centre",
       "name": "Sport Centre parking",
       "year": 2010,
@@ -372,6 +384,23 @@
         "title": "Prince George Citizen, Sept 2011: Happy trails",
         "url": "https://www.princegeorgecitizen.com/local-news/happy-trails-to-pedestrians-cyclists-and-horseback-riders-3709169"
       }
+    },
+    {
+      "id": "barber-bridge",
+      "name": "Irving K. Barber Bridge",
+      "year": 2011,
+      "from": 2010,
+      "note": "Built by volunteers.",
+      "source": {
+        "title": "Prince George Citizen: bridge and alpine garden unveiled at UNBC",
+        "url": "https://www.princegeorgecitizen.com/local-news/bridge-alpine-garden-unveiled-at-unbc-3707558"
+      },
+      "pieces": [
+        "barber-bridge"
+      ],
+      "marks": [
+        "garden-barber-bridge"
+      ]
     },
     {
       "id": "bike-shelter-bus-loop",
@@ -430,6 +459,15 @@
       "note": "By 2018."
     },
     {
+      "id": "waterfall-bridge",
+      "name": "Footbridge by the waterfall pond",
+      "year": 2020,
+      "note": "By 2020.",
+      "pieces": [
+        "waterfall-bridge"
+      ]
+    },
+    {
       "id": "20",
       "name": "Facilities Management Building",
       "year": 2021,
@@ -439,6 +477,20 @@
         "title": "BC Hydro, 2025: UNBC clean energy champ",
         "url": "https://www.bchydro.com/news/conservation/2025/unbc-clean-energy-champ.html"
       }
+    },
+    {
+      "id": "garden-arbour",
+      "name": "Arbour and sculpture at the garden entrance",
+      "year": 2021,
+      "note": "Unveiled in September.",
+      "source": {
+        "title": "Prince George Now: garden society celebrating 30 years",
+        "url": "https://www.princegeorgenow.com/watercooler/news/news/Prince_George/David_Douglas_Botanical_Garden_Society_celebrating_30_years_next_Sunday/"
+      },
+      "pieces": [
+        "display-garden-arbour",
+        "display-garden-sculpture"
+      ]
     },
     {
       "id": "fire-circle",
