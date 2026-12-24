@@ -73,13 +73,31 @@
       "citationGuidanceUrl": "https://www.census.gov/about/policies/citation.html",
       "terms": "Census policy describes employee works as generally unprotected by copyright within the United States, with stated exceptions and possible foreign protection. No worldwide public-domain or CC0 claim.",
       "noticeFiles": ["NOTICE.md"]
+    },
+    {
+      "id": "live-fwa-streams",
+      "title": "Freshwater Atlas - Stream Network",
+      "url": "https://catalogue.data.gov.bc.ca/dataset/92344413-8035-4c08-b996-65a9b3f62fca",
+      "retrievedDateUtc": "2026-12-24",
+      "usedBy": "live/atlas.json.gz",
+      "terms": "Open Government Licence - British Columbia 2.0",
+      "noticeFiles": ["OGL-BC-2.0.txt"]
+    },
+    {
+      "id": "live-terrain-tiles",
+      "title": "Terrain Tiles (AWS Open Data, Terrarium)",
+      "url": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+      "retrievedDateUtc": "2026-12-24",
+      "usedBy": "live/atlas.json.gz and live/cover.png",
+      "terms": "Attribution by source; for Canada, Open Government Licence - Canada 2.0",
+      "noticeFiles": ["NOTICE.md", "OGL-CANADA-2.0.txt"]
     }
   ],
   "noticeCopies": [
     {
       "file": "NOTICE.md",
-      "bytes": 8720,
-      "sha256": "90ab29aa6f2c8be7db9e52cc213dfeed18cbc68185c5c06d24b99c3f72da931e"
+      "bytes": 10656,
+      "sha256": "c71410d1d01e0697bdc5722f5b60e84c51c0fc999ce61157d6d7209db1d9e5ad"
     },
     {
       "file": "GSHHG-LICENSE.TXT",

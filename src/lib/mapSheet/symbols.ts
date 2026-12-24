@@ -19,6 +19,7 @@ import { ICONS, type IconId, type IconPaint } from './icons'
 import {
   estimateOrganicHatchStrokes,
   estimatePatchHatchStrokes,
+  estimateRidgeHatchStrokes,
   organicHatchRecipe,
   recipeStrokes,
   type PatchSettings,
@@ -68,8 +69,8 @@ export interface OrganicHatchFill {
   curvature: number
   color: string
   opacity?: number
-  /** `patch` draws the field patch by patch, as the page 8 reference, with `patch` settings. */
-  style?: 'patch'
+  /** `patch` draws the field patch by patch, with `patch` settings; `ridge` from line to line, nearest page 8. */
+  style?: 'patch' | 'ridge'
   patch?: PatchSettings
 }
 /** An icon repeated on a grid inside an area: marsh marks, dots. */
@@ -272,7 +273,11 @@ export function organicHatchSpacing(
 ): { spacing: number; limited: boolean } {
   const window = { x: box.x / k, y: box.y / k, width: box.w / k, height: box.h / k }
   const estimate =
-    fill.style === 'patch' ? estimatePatchHatchStrokes(window, fill) : estimateOrganicHatchStrokes(window, fill)
+    fill.style === 'patch'
+      ? estimatePatchHatchStrokes(window, fill)
+      : fill.style === 'ridge'
+        ? estimateRidgeHatchStrokes(window, fill)
+        : estimateOrganicHatchStrokes(window, fill)
   if (estimate <= MAX_ORGANIC_HATCH_STROKES) return { spacing: fill.spacing, limited: false }
   return { spacing: Math.min(12, (fill.spacing * estimate) / MAX_ORGANIC_HATCH_STROKES), limited: true }
 }

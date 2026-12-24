@@ -111,6 +111,7 @@ export function letterMotion(sheet: LetterSheet) {
     function sprites(lines: Line[]): Painter {
       return (c, boxes) => {
         const alpha = c.globalAlpha
+        let turned = false
         for (let i = 0; i < boxes.length; i++) {
           const { x, y, angle = 0 } = boxes[i]
           const { sprite: s, size, alpha: weight = 1 } = lines[i]
@@ -119,6 +120,15 @@ export function letterMotion(sheet: LetterSheet) {
           const w = s.width * k,
             h = sheet.height * k
           const res = size * ratio < 15 ? 0.5 : 1
+          // A curved name keeps glyphs far outside the view. Skip those before
+          // changing the transform, which costs more than the stamp itself.
+          const reach = Math.hypot(w, h) / 2
+          if (x + reach < 0 || x - reach > view.width || y + reach < 0 || y - reach > view.height) continue
+          if (!angle && turned) {
+            c.setTransform(sx, 0, 0, sy, 0, 0)
+            mask?.setTransform(sx, 0, 0, sy, 0, 0)
+          }
+          turned = !!angle
           const cosine = Math.cos(angle),
             sine = Math.sin(angle)
           const stamp = (target: CanvasRenderingContext2D, row: number) => {
@@ -134,7 +144,6 @@ export function letterMotion(sheet: LetterSheet) {
               w,
               h,
             )
-            if (angle) target.setTransform(sx, 0, 0, sy, 0, 0)
           }
           if (!mask) {
             stamp(c, s.maskY ?? s.y)
@@ -150,6 +159,9 @@ export function letterMotion(sheet: LetterSheet) {
             mask.globalAlpha = 1
           }
         }
+        if (!turned) return
+        c.setTransform(sx, 0, 0, sy, 0, 0)
+        mask?.setTransform(sx, 0, 0, sy, 0, 0)
       }
     }
     function caption(key: object, at: Point, lines: Line[], anchors: Point[], options: Options) {

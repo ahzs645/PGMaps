@@ -12,6 +12,8 @@ import { LocalWeather } from '@/components/weather/LocalWeather'
 import { TrailProfile } from '@/components/map/TrailProfile'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { trailSummary, type TrailRecord } from '@/lib/mapApps/trailDetails'
+import { estimates } from '@/lib/mapApps/trailRatings'
+import { DisclosureCard } from '@/components/ui/disclosure'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 
 function TrailValue({ value, color }: { value: string; color?: string }) {
@@ -90,7 +92,7 @@ export function TrailSheet({
   const title = useRef<HTMLHeadingElement>(null)
   const { trail } = row
   const terrainInfo = terrainInfoFor(trail)
-  const { length, stats, place, facts, profile, canReverse, profileColor } = trailSummary(row, reversed)
+  const { length, stats, place, facts, others, profile, canReverse, profileColor } = trailSummary(row, reversed)
   const subtitle = place || (trail.estimated ? 'Estimated terrain' : '')
   return (
     <Dialog
@@ -226,6 +228,29 @@ export function TrailSheet({
                 </div>
               ))}
             </dl>
+          )}
+          {others.length > 0 && (
+            <DisclosureCard
+              title="Other ratings"
+              summary={others.length + ' more'}
+              help={estimates.map(({ id, label, note, link }) => (
+                <span key={id} className="mb-2 block">
+                  <strong>{label}.</strong> {note}{' '}
+                  <a href={link.url} className="underline" target="_blank" rel="noreferrer">
+                    {link.title}
+                  </a>
+                </span>
+              ))}
+            >
+              <dl className="divide-y">
+                {others.map(([label, value, color]) => (
+                  <div className="flex items-center justify-between gap-3 py-2 text-right font-medium" key={label}>
+                    <dt className="shrink-0 font-normal text-muted-foreground">{label}</dt>
+                    <TrailValue value={value} color={color} />
+                  </div>
+                ))}
+              </dl>
+            </DisclosureCard>
           )}
           {estimating && (
             <p role="status" className="text-xs text-muted-foreground">

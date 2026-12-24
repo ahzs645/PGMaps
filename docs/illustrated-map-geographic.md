@@ -37,6 +37,7 @@ The renderer declares one geographic land path and one BC dry-land path. Those s
 The three coverage modes change only the pattern's permitted region:
 
 - **Coastal style** remains the default and intersects the shared BC dry-land clip with a separate broad coastal style region.
+- **`hatchGaps: 'filled'`** (24 December) runs the hatch on over what the coastal zones leave out between them: alpine tops, and valley floors of the interior zones. The region is closed over gaps up to 24 km wide, and every hole in it is filled (`solid` in `build-live-atlas.py`, written to `coastal-solid.generated.json` and into the live atlas). Lakes stay open, because they are holes in the land. The workshop and the live map use it. The default, `zones`, keeps the mapped edges, so earlier exports are unchanged.
 - **Northern BC · reference style** adds a broad northwestern field, with an authored edge west of Mount Robson and Highway 5 that tapers southwest toward the bear/Whistler area.
 - **All BC land** uses the shared BC dry-land clip without the coastal restriction.
 
@@ -108,6 +109,10 @@ The source notices live under [`public/illustrated-map/notices/geographic/`](../
 | [Canadian Geographical Names](https://open.canada.ca/data/en/dataset/e27c6eba-3c5d-4051-9db2-082dc6411c2c)                                                                                                       | Official records retrieved 26 November 2026                                                                                                 | Open Government Licence - Canada.                                                                                                                                                                                                                                           |
 | [US Census Gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2025.html)                                                                                              | 2025 Washington places file                                                                                                                 | US Government data, credited to the Census Bureau. Its copyright policy describes no copyright protection in the United States for employee works, with stated exceptions and possible foreign protection; no worldwide public-domain dedication or CC0 status is asserted. |
 | [BC BEC Map](https://catalogue.data.gov.bc.ca/dataset/f358a53b-ffde-4830-a325-a5a03ff672c3)                                                                                                                      | Version 13.1; contextual display source published 8 July 2026                                                                               | Open Government Licence - British Columbia. This map uses a generalized style extent, not an analytical ecological boundary.                                                                                                                                                |
+| [Freshwater Atlas stream network](https://catalogue.data.gov.bc.ca/dataset/92344413-8035-4c08-b996-65a9b3f62fca)                                                                                                 | Order 6 and up, retrieved 24 December 2026; the live map's rivers only                                                                      | Open Government Licence - British Columbia.                                                                                                                                                                                                                                 |
+| [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Terrarium)                                                                                                                                        | Zoom 8, retrieved 24 December 2026; the live map's light and summits only                                                                   | Open data from several agencies; attribution in the notice.                                                                                                                                                                                                                 |
+
+The live map's own atlas read the lakes, names, province boundary and BEC map again on 24 December 2026.
 
 These editions have different purposes and dates. The finished map is a sourced geographic illustration, not a surveyed legal boundary, complete hydrographic inventory, navigation product, current forest map or live road-status service. Source generalization and positional uncertainty are additional to the measured display simplification.
 
@@ -190,9 +195,35 @@ Each patch is generated on its own, from the seed and its lattice position. A st
 
 The workshop's **Hatch style** chooses **Page 8 · patches**. The export adds `geographic-northern-page8.svg`, its transparent forest layer and `hatch-page8.svg`. Every earlier export is unchanged, because the default style is still the continuous field. Map sheets offer the same field as the **Patch hatch (page 8)** area pattern.
 
+### Page 8 built from its white lines
+
+The patch field matches page 8 in its averages, but not to the eye. What the eye follows on page 8 is its white lines, so `hatchStyle: 'ridge'` (24 December, `ridgeHatchStrokes`, preset `page-8-ridges`) starts from them:
+
+- Each row has a ridge, like hills one behind another. All of them roll on shared waves, and each wavers a little by itself.
+- A nearer ridge hides what it rises over, so rows swell, pinch to a wedge and stop, and so do the lines between them.
+- Every stroke runs from one line to the next in sight, and leans with the slope it stands on. Here and there a line is left out and the strokes run through two rows.
+
+The workshop opens on it (**Page 8 · ridges**), and **Page 8 edition** picks it. `buildGeographicMapSvg`, `PAGE8_EDITION`, saved recipes, themes and earlier exports keep the style they had.
+
+`scripts/illustrated-map/judge-hatch.py` tests how near a hatch comes. It finds the white lines in a picture and compares row heights, line lengths and ends, slopes and leans with page 8, against how much page 8 varies from one part of itself to another. **Patches apart** compares small patches of the two pictures (1 is page 8 against itself). **Told apart** trains a classifier to say which picture a patch came from (0.5 is a guess; page 8 against itself gives 0.52). `fit-ridge-hatch.py` set the ridge field's shape by those figures from the west half of page 8 only. Against the west half the result is 3.10 spreads off on average, and against the east half, which it never saw, 3.64.
+
+Patches apart, lower is nearer (the live rows are screenshots of the map with all BC land hatched):
+
+|                     | ridges  | continuous | patches |
+| ------------------- | ------- | ---------- | ------- |
+| drawing             | 5.0–6.2 | 32.4       | 13.7    |
+| live map, zoom 8    | 6.0     | 36.5       | 33.0    |
+| live map, zoom 8.3  | 22.8    | 52.9       | 50.9    |
+| live map, zoom 8.5  | 20.9    | 46.7       | 62.6    |
+| live map, zoom 8.75 | 30.7    | 29.4       | 47.6    |
+
+It isn't page 8 yet: the classifier still tells every style from it nearly every time (0.98 and up). Page 8 is drawn by hand, with longer unbroken lines and steeper turns. Between whole zooms the live hatch is growing new rows, which page 8 never does, and the ridges lose most of their lead by zoom 8.75.
+
+A ridge recipe is version 3, which older readers refuse rather than draw as another style. It has no repeating tile, so `organicHatchTile` throws for it.
+
 ## The hatch on a live map
 
-The workshop is laid out as a map page (`MapSectionLayout`): its controls are the sidebar (`MapSidebarShell`), a sheet over the map on phones, and the open view fills the map's pane under the view tabs. It opens on the **Live map**, fitted to the drawing's frame so a phone shows the whole province; the **Drawing**, **Elements**, **Hatching** and **Compare with page 8** views fill the pane the same way, zoomed by a plain wheel or a pinch, and each view's own choices sit in the sidebar under its name. The live map (`/dev/illustrated-map`, `?view=` for the others) shows the same recipe and coverage on a MapLibre map, through the toolkit's `MapHatchLayer`.
+The workshop is laid out as a map page (`MapSectionLayout`): its controls are the sidebar (`MapSidebarShell`), a sheet over the map on phones, and the open view fills the map's pane under the view tabs. It opens on the **Live map**, fitted to the drawing's frame so a phone shows the whole province; the **Drawing**, **Elements**, **Hatching** and **Compare with page 8** views fill the pane the same way, zoomed by a plain wheel or a pinch, and each view's own choices sit in the sidebar under its name. The live map (`/dev/illustrated-map`, `?view=` for the others) shows the same recipe and coverage on a MapLibre map, at the scale of the whole province. **Hatch as the map zooms** chooses how: **Grows with the map** (the default; next section), or **Redrawn at each zoom**, the drawing's own field through the toolkit's `MapHatchLayer`, which this section describes.
 
 - Each 512 px tile is a window of the open field, drawn in a worker. It is inked only on BC land (lakes as holes) within the chosen coverage, on the same 4 × 4 sample grid as the strokes.
 - Tiles of one recipe meet without a seam, so a pan shows more of the same field. Nothing repeats, unlike the 512 px `fill-pattern` tile a map sheet uses.
@@ -214,14 +245,48 @@ Measured with `scripts/map-loading/measure.mjs` and `setups/illustrated-live-hat
 - Past zoom 13 each level is drawn afresh rather than stretched (3 December, at zoom 12.5 by Fraser Canyon): the layer stayed on every frame, but a zoom-out left 19.6% of the view waiting for 5.0 s and a change to the patch style 28.1% for 4.0 s, where the stretched tiles had filled at once. Not built: drawing the stretched parent tile while the sharp one is drawn.
 - With `patch-hatch-v2`, the shared field-zoom strokes, three workers and the faster stroke raster (3 December, same place and setup): the layer stayed on every frame with no frame all empty; the zoom-out left 18.9% waiting, filled 1.1 s after (was 5.0 s), and the patch style change 28.7%, filled 1.9 s after (was 4.0 s).
 
+### The hatch that grows, and what comes in with it
+
+A whole-province map is looked at from zoom 4 to street level, and tiles redrawn at each zoom swap one picture for the next: strokes jump, and a view waits for them. Here every mark is drawn on the GPU between two states instead (the toolkit's `MapGrowingInkLayer`; its API.md has the record formats).
+
+- A tile of level n holds each stroke as it is at zoom n − 1 and at zoom n, and the shader draws it in between. A tile at its end is its four children at their start (`growing-hatch.test.ts`), so nothing is ever swapped. As the map comes closer each stroke parts in two and new ones grow in between, so spacing, width and tone hold at every zoom; past zoom 20 the last level grows with the ground.
+- It is the recipe's seed, spacing, band, width and style by its own rules, **not** the drawing's field stroke for stroke: that field has no levels to grow through. Compare hatching with the drawing under **Redrawn at each zoom**. Ink is still coverage ∩ land, cut or in whole strokes, and never steered by the coast. The drawing and the exports are untouched.
+- **Map layers → Come in as you zoom** has a switch for each part, kept as page state (`LiveDetail`, `liveDetail.ts`), in no theme, recipe or export. **Woods** stand on a lattice whose cells halve at each level: a tree keeps its exact place for good and up to three come in round it, thick or thin by forest zone, gathered in stands, on dry land only (`liveGrowth.ts`). **Mountains** are real summits, each from the first zoom with room for it, the tall and the named first. They stand only in mountain country: where at least 30% of the ground within about 10 km has more than 800 m of relief (`mountain_country` in `build-live-atlas.py`). That holds the Coast Mountains, Rockies, Columbias, Cassiars, Omineca and island ranges, and leaves out the Nechako and Fraser plateaus and the Peace plains, where a named hill waits for zoom 10. **Rivers** are Freshwater Atlas streams of order 6 and up, cut at the lakes. **Coast lines** follow the shore offshore; small islands get theirs as they come close. **More names** come from the national gazetteer by its own relevance at scale, each held back until it is clear of the drawing's pieces. **Relief in the hatch** weighs strokes by the light on the slope. It is off to begin with since 24 December: strokes on sunlit slopes thin to half their width, which read as pale patches in the hatch rather than as hills.
+- **Densities** (`LiveDetail.density`, `liveDensity.ts`): woods, mountains, rivers and names have a dial each under their switch, 25% to 200%, 100% as the atlas was made. The map opens with mountains at 25% and the rest at 100% (`DEFAULT_LIVE_DENSITY`), and _Reset densities_ goes back to that. Woods change the share of the lattice that is filled. Mountains are given room again by the atlas's own rules at a spacing of 92 px over the square root of the dial (`peakLevels`, in the worker): unnamed tops still wait for zoom 8, and a hill that stands alone outside mountain country for zoom 10, so no setting puts mountains where there are no ranges. At 100% the atlas's own levels are used as they are; the rule worked out afresh agrees with at least 95% of them (`liveDensity.test.ts`). Names come in sooner or later by whole levels, each by its own roll, and a summit is never named before its mountain stands. Rivers move the zoom their smaller streams come in at: the atlas holds only order 6 and up, so there are no more to add once those are all in.
+- Trees are illustration: they stand by forest zone, not where a stand was mapped. The heights in the atlas come from a coarse grid, 100 to 240 m under a sharp summit's own, so they rank mountains and are never printed.
+- The data is `public/illustrated-map/live/atlas.json.gz` and `cover.png`, read by the live map alone (`useLiveInk.ts`). `fetch-live-atlas.py` downloads the open sources and `build-live-atlas.py` joins them: the drawing's own land and coverage inside its frame, the same sources outside it. Shores are simplified at 125 m in the province and 400 m beyond it, so from about zoom 12 a shore is drawn in straight runs.
+- Tiles are made by up to three module workers (`liveInk.worker.ts`), nearest the middle first. One still being made is stood in for by its nearest ancestor, cut to it, or by its children.
+
+Measured with `setups/illustrated-growing-ink.mjs` (24 December, 1100 × 700, software rendering; on ordinary graphics hardware the frame times will differ). Shares count the paper between strokes, so a few percent is the texture changing with the zoom.
+
+| Layer and place                            | Drag            | Zoom in | Zoom out                  | Style change              |
+| ------------------------------------------ | --------------- | ------- | ------------------------- | ------------------------- |
+| Growing hatch, zoom 7, Howe Sound          | nothing waiting | 1.8%    | nothing                   | 0.3%                      |
+| Growing hatch, zoom 11.5, Vancouver Island | 1.9%            | 7.9%    | 6.7%                      | 1.4%                      |
+| Redrawn at each zoom, the same place       | nothing         | nothing | 21.6%, filled 1.2 s after | 12.6%, filled 0.7 s after |
+| Woods and mountains, zoom 7, Howe Sound    | 1.6%            | 5.4%    | 0.3%                      | unchanged                 |
+
+The growing layers were on every frame and nothing was still waiting when a gesture ended. The first run left 31% empty for a moment on the zoom out: tiles made ahead faded in from nothing as the zoom crossed into their level. They now take the ground over whole, and only ground that was bare fades in (`growing-ink-renderer.test.ts`).
+
 ### The rest of the drawing on the live map
 
 The live map carries the whole illustration, not only its hatch, and the workshop's **Map layers** switch each part, as they do the drawing.
 
-- **Highways** are the drawing's own centrelines put back on the ground (`liveRoadsGeoJson`), hidden stretches left out, as MapLibre lines in the drawing's colours and order: white casings, supporting routes dashed. Their widths are the drawn widths at the drawing's scale and follow the map from half to one and a half times.
+- **Highways** are the drawing's own centrelines put back on the ground (`liveRoadsGeoJson`), hidden stretches left out, as MapLibre lines in the drawing's colours and order: white casings, supporting routes dashed. Their widths are the drawn widths at the drawing's scale and zoomed in, down to half zoomed out.
 - **Trees, motifs, route shields, place marks and names** (`looseIllustrations` in `geographic.ts`, `liveIllustrations`) are the drawing's own markup, each standing at its anchor on the ground as a marker (`LiveIllustrations.tsx`). Names keep the theme's fonts and the white outline width; _Page 8 labels only_ leaves out the secondary towns. The compass and the title are the sheet's furniture and stay off the map.
-- At `liveDrawingZoom` (about 5.6) one drawing unit is one CSS pixel at the frame's middle latitude, so everything is its drawn size. Round that zoom illustrations follow the map between 0.25 and 1.6 times and names between 0.4 and 1.25 times (`LIVE_ILLUSTRATION_SCALE`): names stay readable when the map is small and do not crowd it when it is large. The two scales are CSS variables on the map's container, written on each zoom frame, so zooming re-renders nothing.
+- At `liveDrawingZoom` (about 5.6) one drawing unit is one CSS pixel at the frame's middle latitude. Zoomed out from there illustrations and names shrink with the map; zoomed in, each kind settles at a size of its own (`LIVE_ILLUSTRATION_SCALE`: trees 0.62, motifs 0.66, shields 0.85, names 0.68), so the bear stands among the mountains and woods that come in with the zoom. Until 24 December they grew to 1.6 times and stayed there, two to three times the size of the live marks. Highways are no wider than drawn for the same reason. The scales are CSS variables on the map's container, written only when they change, so zooming re-renders nothing.
+- **The names that come in with the zoom** (`LiveNames.tsx`) are lettered as the drawing's are: places, lakes, islands and summits in capitals in Great Forest Small Caps, ranges and seas in Great Forest Simplified, or in the theme's fonts for those roles. A name with a letter the font lacks (Ḵ, ʔ, ə and a few more, in some Indigenous names) is set whole in BC Sans, as written (`letteredName`).
+- Victoria's Mile 0 leaf is the size of the mainland's Highway 1 signs on the live map (`sizedAs`, `MILE_ZERO`), with _Mile 0_ under the city's name. The drawing keeps page 8's, some 60% of theirs and without the words.
 - Illustrations take no pointer: a drag that starts on the bear pans the map.
+
+### The legend
+
+Page 8 has no key, so the live map's is made of the drawing's own signs (`LiveLegend.tsx`; the rows and landmarks are `liveLegend.ts`, DOM-free), lettered as the map is.
+
+- The **compass** is the drawing's. The green ground on its BC inset is where the map is hatched, in the chosen coverage and gone with the hatch switched off (`compassHatch`), so green means one thing on both. (Page 8's compass, and the drawing's, have the journey region in green instead, which that map leaves without hatch.) What the map shows is outlined in the pin's red, or marked by a dot when the view is too small to see (`compassView`). The outline is written straight to the drawing as the map moves. A click on the inset goes there; **Whole map** goes back to the drawing's frame.
+- The **rows** switch a layer each: the hatch, highways, connecting routes, rivers, woods and mountains. They are the sidebar's own switches, so the two always agree. Highways and connecting routes part the sidebar's one switch for both (`toggleLegend`).
+- The **signs** under them are the drawing's, each once, the one under the pointer named on a line above them that keeps its height, so the legend never moves: a press flies to it, the next one at each press where there are several, and the piece swells for a moment. With the illustrations off, a press brings them back.
+- It starts folded on a phone. The drawing and its exports are unchanged.
 
 ### The ground under the hatch
 

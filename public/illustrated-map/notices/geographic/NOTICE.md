@@ -58,6 +58,27 @@ Freshwater Atlas source waterbody polygons are selected by `AREA_HA >= 100` with
 
 The coastal style extent derives from the CWH, MH and CDF BEC display regions. It is generalized, fills small style exclusions, and extends offshore before being clipped by the common land mask. It is a decorative coverage region, not a current forest inventory or precise ecological boundary.
 
+## The live map's own layers
+
+Files: `illustrated-map/live/atlas.json.gz` and `illustrated-map/live/cover.png`, built by `scripts/illustrated-map/build-live-atlas.py` from sources retrieved on **24 December 2026**. They carry the drawing's geography beyond its frame, to the whole province, and add what comes in as the live map zooms. The drawing and its exports do not read them.
+
+**Contains information licensed under the Open Government Licence – British Columbia.**
+
+- Freshwater Atlas - Lakes, of 40 ha and more outside the drawing's frame.
+- Freshwater Atlas - Stream Network, of stream order 6 and more, joined by blue line, simplified at 90 m and cut at the lakes: <https://catalogue.data.gov.bc.ca/dataset/92344413-8035-4c08-b996-65a9b3f62fca>
+- BEC Map (`BEC_BIOGEOCLIMATIC_POLY`), read as a grid of about 1.4 km that chooses which trees are drawn, and for the coastal style extent outside the frame.
+
+**Contains information licensed under the Open Government Licence – Canada.**
+
+- Natural Resources Canada, Canadian Geographical Names: official names, their positions and their relevance at scale.
+- Adapted from Statistics Canada, 2021 Census Digital Boundary Files: British Columbia, clipped by the GSHHG shoreline.
+
+**GSHHG 2.3.7**, under the terms above: the shoreline outside the frame, generalized at 125 m in the province and 400 m beyond it.
+
+**Terrain Tiles** (AWS Open Data; Terrarium tiles of zoom 8): Canada terrain data contains information licensed under the Open Government Licence – Canada; SRTM and GMTED2010 courtesy of the U.S. Geological Survey. Full list: <https://github.com/tilezen/joerd/blob/master/docs/attribution.md>. The grid gives the light the hatch is weighed by, the heights summits are ranked by, and tops that have no official name.
+
+Trees are illustration: they stand by forest zone, not where a tree or a stand was mapped. Heights read from the grid are not used as spot heights.
+
 ## Washington State Department of Transportation
 
 **Source and credit: Washington State Department of Transportation.**

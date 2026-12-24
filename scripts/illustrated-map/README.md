@@ -20,6 +20,20 @@ node --import tsx scripts/illustrated-map/compose-region.ts geography.json out/ 
 
 See **Reusing the style elsewhere** in [the geographic guide](../../docs/illustrated-map-geographic.md).
 
+## The live map's data
+
+`fetch-live-atlas.py` downloads the open sources into a folder and `build-live-atlas.py` turns them into `public/illustrated-map/live/`, about 2 MB, in a few minutes. Only the second needs numpy, Pillow, pyproj, pyshp and Shapely.
+
+```sh
+python3 -I scripts/illustrated-map/fetch-live-atlas.py /absolute/path/to/sources
+```
+
+```sh
+python3 -I scripts/illustrated-map/build-live-atlas.py --sources /absolute/path/to/sources
+```
+
+Run the build again after `build-geographic-map.py` changes the drawing's land or coastal coverage: the live map must have the same inside the drawing's frame. The build also writes `coastal-solid.generated.json`, the coastal region with its gaps filled, which the workshop's drawing cuts its hatch to (`hatchGaps: 'filled'`).
+
 ## Schematic reference export
 
 Run from the PGMaps checkout after installing its dependencies:
@@ -60,3 +74,12 @@ node scripts/illustrated-map/build-bc-inset.mjs /absolute/path/to/statcan-bc-202
 The script projects to BC Albers, simplifies the retained landmasses and fits
 them uniformly. Source attribution and generalization metadata travel with the
 compass SVG. The moss-coloured journey accent remains illustrative.
+
+## How near a hatch comes to page 8
+
+`judge-hatch.py` scores pictures of hatching, 1 pixel to a drawing unit, against page 8: drawn fields or screenshots of the live map. `fit-ridge-hatch.py` fits the ridge field's shape to page 8's west half by the same figures; with 0 generations it only scores the shape in use against both halves. Both need numpy, SciPy, Pillow, scikit-image and scikit-learn.
+
+    python scripts/illustrated-map/judge-hatch.py hatch.png other.png
+    python scripts/illustrated-map/fit-ridge-hatch.py /path/to/work 0
+
+`docs/illustrated-map-geographic.md` has the scores and what they mean.

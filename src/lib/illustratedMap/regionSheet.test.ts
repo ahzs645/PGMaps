@@ -39,6 +39,18 @@ describe('region sheet', () => {
     expect(JSON.stringify(patch)).toBe(JSON.stringify(direct))
   })
 
+  it('draws a ridge recipe as ridges', () => {
+    const { recipe } = ORGANIC_HATCH_PRESETS['page-8-ridges']
+    const curves = regionSheetOps(island, { recipe }).ops.filter((op) => op.op === 'curves')
+    const direct = organicHatchOps(
+      { x: 0, y: 0, w: 300, h: 200 },
+      { ...recipe, style: 'ridge', patch: undefined },
+      recipe.scale,
+    )
+    expect(curves.length).toBeGreaterThan(0)
+    expect(JSON.stringify(curves)).toBe(JSON.stringify(direct))
+  })
+
   it('reads polygon and line paths', () => {
     expect(polygonPathRings(island.land.d)).toHaveLength(3)
     expect(pathPointLists('M1,2 L3,4 M5 6 L7 8')).toEqual([

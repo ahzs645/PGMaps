@@ -1,4 +1,4 @@
-import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { Fragment, lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Download, Globe, Layers, Map, RotateCcw, ScanEye, Shapes, Trees, Waves } from 'lucide-react'
 
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -18,15 +18,17 @@ import {
   buildHatchSwatchSvg,
   buildIllustratedMapSvg,
   buildPatchHatchSwatchSvg,
+  buildRidgeHatchSwatchSvg,
   DEFAULT_COMPOSITION_OPTIONS,
   DEFAULT_HATCH_OPTIONS,
   DEFAULT_PAGE8_HATCH_OPTIONS,
+  DEFAULT_RIDGE_HATCH_OPTIONS,
   ELEMENT_CATALOG,
   type CompositionOptions,
   type HatchOptions,
   type PatchHatchStyleOptions,
 } from '@/lib/illustratedMap'
-import { ORGANIC_HATCH_LIMITS, PATCH_HATCH_LIMITS } from '@pgmaps/geo-toolkit/patterns'
+import { ORGANIC_HATCH_LIMITS, PATCH_HATCH_LIMITS, RIDGE_HATCH_LIMITS } from '@pgmaps/geo-toolkit/patterns'
 import {
   buildGeographicLandMaskSvg,
   buildGeographicMapSvg,
@@ -46,6 +48,10 @@ import { hatchRecipeFromSettings, type MapThemeMap } from '@/lib/illustratedMap/
 import { MAP_PALETTE } from '@/lib/illustratedMap/layout'
 import MapThemePanel from './dev-illustrated-map/MapThemePanel'
 import { draw, useDrawing, type DrawingJob, type DrawingState } from './dev-illustrated-map/useDrawing'
+import { DEFAULT_LIVE_DETAIL, type LiveDetail } from './dev-illustrated-map/liveDetail'
+import { LIVE_DENSITY_RANGE, DEFAULT_LIVE_DENSITY, type LiveDensityKind } from '@/lib/illustratedMap/liveDensity'
+import { toggleLegend } from '@/lib/illustratedMap/liveLegend'
+import { LIVE_ATLAS_SOURCES } from '@/lib/illustratedMap/liveAtlas'
 
 type View = 'map' | 'live' | 'elements' | 'hatching' | 'compare'
 type MapGeometry = 'geographic' | 'schematic'
@@ -67,6 +73,42 @@ const DEFAULT_VIEW: View = 'live'
 const FILL_CLASS = 'h-full min-h-0 rounded-none border-0'
 // The map engine loads with its tab only.
 const LiveHatchMap = lazy(() => import('./dev-illustrated-map/LiveHatchMap'))
+/** The live map's own layers (`LiveDetail`), each a switch under *Map layers*. */
+const LIVE_DETAILS: {
+  id: Exclude<keyof LiveDetail, 'hatch' | 'density' | 'highways' | 'connections'>
+  label: string
+  description: string
+  /** What its dial does, where it has one (`liveDensity.ts`). */
+  dial?: { id: LiveDensityKind; description: string }
+}[] = [
+  {
+    id: 'trees',
+    label: 'Woods',
+    description: 'Trees by the kind of forest that grows there, more at every zoom.',
+    dial: { id: 'trees', description: 'How thick the woods stand.' },
+  },
+  {
+    id: 'mountains',
+    label: 'Mountains',
+    description: 'Real summits, the tall and the named first, more as there is room.',
+    dial: { id: 'mountains', description: 'How close together they stand. They keep to the ranges at any setting.' },
+  },
+  {
+    id: 'rivers',
+    label: 'Rivers',
+    description: 'Freshwater Atlas streams of order 6 and up.',
+    dial: { id: 'rivers', description: 'How soon the smaller rivers come in as you zoom.' },
+  },
+  { id: 'coast', label: 'Coast lines', description: 'Lines offshore that follow the shore.' },
+  {
+    id: 'names',
+    label: 'More names',
+    description: 'Seas, ranges, lakes, islands, towns and summits.',
+    dial: { id: 'names', description: 'How many are named at a zoom, where there is room.' },
+  },
+  { id: 'shade', label: 'Relief in the hatch', description: 'Heavier strokes on slopes turned from the light.' },
+]
+
 const LAYERS = [
   { id: 'hatching', label: 'Forest hatching' },
   { id: 'roads', label: 'Highways and connections' },
@@ -241,16 +283,21 @@ export default function DevIllustratedMap() {
   const [hatchingPreview, setHatchingPreview] = useState<HatchingPreview>('pattern')
   const [hatch, setHatch] = useState<HatchOptions>({ ...DEFAULT_HATCH_OPTIONS })
   const deferredHatch = useDeferredValue(hatch)
-  const [hatchStyle, setHatchStyle] = useState<HatchStyle>('contour')
+  const [hatchStyle, setHatchStyle] = useState<HatchStyle>('ridge')
   const [hatchEdge, setHatchEdge] = useState<HatchEdge>('cut')
   const [channelGap, setChannelGap] = useState(DEFAULT_CHANNEL_GAP)
   const deferredChannelGap = useDeferredValue(channelGap)
   const [patchHatch, setPatchHatch] = useState<PatchHatchStyleOptions>({ ...DEFAULT_PAGE8_HATCH_OPTIONS })
   const deferredPatchHatch = useDeferredValue(patchHatch)
+  const [ridgeHatch, setRidgeHatch] = useState<HatchOptions>({ ...DEFAULT_RIDGE_HATCH_OPTIONS })
+  const deferredRidgeHatch = useDeferredValue(ridgeHatch)
   const [composition, setComposition] = useState<CompositionOptions>({ ...DEFAULT_COMPOSITION_OPTIONS })
   const [layers, setLayers] = useState({ hatching: true, roads: true, symbols: true, labels: true })
   // The live map's ground under the hatch; both off by default, the drawing has none.
   const [ground, setGround] = useState({ relief: false, grain: false })
+  // What the live map brings in as it zooms; the drawing and its exports have none of it.
+  const [detail, setDetail] = useState<LiveDetail>(DEFAULT_LIVE_DETAIL)
+  const deferredDetail = useDeferredValue(detail)
   const [elementId, setElementId] = useState('all')
   const [overlay, setOverlay] = useState(50)
   const [comparisonMode, setComparisonMode] = useState('overlay')
@@ -272,6 +319,9 @@ export default function DevIllustratedMap() {
       coverage,
       hatchStyle,
       patchHatch,
+      ridgeHatch,
+      // As the live map: the hatch runs on over alpine tops and valley floors.
+      hatchGaps: 'filled',
       ...(hatchEdge === 'whole' ? { hatchEdge } : {}),
       channelGap,
       labelSet,
@@ -290,6 +340,7 @@ export default function DevIllustratedMap() {
       coverage,
       hatchStyle,
       patchHatch,
+      ridgeHatch,
       hatchEdge,
       channelGap,
       labelSet,
@@ -320,6 +371,7 @@ export default function DevIllustratedMap() {
   const overlayDrawing = useDrawing(overlayJob)
   const [downloading, setDownloading] = useState(false)
   const patchStyle = isGeographic && hatchStyle === 'patch'
+  const ridgeStyle = isGeographic && hatchStyle === 'ridge'
   const showsSwatch = view === 'hatching'
   const swatchSvg = useMemo(
     () =>
@@ -327,8 +379,10 @@ export default function DevIllustratedMap() {
         ? ''
         : patchStyle
           ? buildPatchHatchSwatchSvg(deferredPatchHatch)
-          : buildHatchSwatchSvg(deferredHatch),
-    [showsSwatch, patchStyle, deferredHatch, deferredPatchHatch],
+          : ridgeStyle
+            ? buildRidgeHatchSwatchSvg(deferredRidgeHatch)
+            : buildHatchSwatchSvg(deferredHatch),
+    [showsSwatch, patchStyle, ridgeStyle, deferredHatch, deferredPatchHatch, deferredRidgeHatch],
   )
   const showLandMask = isGeographic && view === 'hatching' && hatchingPreview === 'land-mask'
   const paths = useGeographyPaths(view === 'live' || showLandMask)
@@ -355,7 +409,7 @@ export default function DevIllustratedMap() {
           ? 'rainforest-geographic-land-mask.svg'
           : 'rainforest-hatching.svg'
         : isGeographic
-          ? `rainforest-to-rockies-geographic${coverage === 'northern' ? '-northern' : coverage === 'page8' ? '-page8-coverage' : ''}${patchStyle ? '-page8' : ''}.svg`
+          ? `rainforest-to-rockies-geographic${coverage === 'northern' ? '-northern' : coverage === 'page8' ? '-page8-coverage' : ''}${patchStyle ? '-page8' : ridgeStyle ? '-ridges' : ''}.svg`
           : 'rainforest-to-rockies-schematic.svg'
   // The live map's hatch reports its own tiles: kept as a yes/no and the last failure, so a page this
   // size re-renders when they change, not on every tile.
@@ -364,7 +418,10 @@ export default function DevIllustratedMap() {
   // The drawing's tabs follow the worker; the live map its hatch tiles; the swatch the deferred settings.
   const updating = drawsMap
     ? mapDrawing.pending || !mapDrawing.drawn
-    : deferredHatch !== hatch || deferredPatchHatch !== patchHatch || (view === 'live' && hatchDrawing)
+    : deferredHatch !== hatch ||
+      deferredPatchHatch !== patchHatch ||
+      deferredRidgeHatch !== ridgeHatch ||
+      (view === 'live' && hatchDrawing)
   const download = async () => {
     if (currentSvg !== null) return downloadText(currentSvg, filename, SVG_TYPE)
     setDownloading(true)
@@ -375,16 +432,16 @@ export default function DevIllustratedMap() {
       setDownloading(false)
     }
   }
-  const activeHatch: HatchOptions = patchStyle ? patchHatch : hatch
-  const limits = patchStyle ? PATCH_HATCH_LIMITS : ORGANIC_HATCH_LIMITS
+  const activeHatch: HatchOptions = patchStyle ? patchHatch : ridgeStyle ? ridgeHatch : hatch
+  const limits = patchStyle ? PATCH_HATCH_LIMITS : ridgeStyle ? RIDGE_HATCH_LIMITS : ORGANIC_HATCH_LIMITS
   const updateHatch = (key: keyof HatchOptions, value: number) =>
     patchStyle
       ? setPatchHatch((previous) => ({ ...previous, [key]: value }))
-      : setHatch((previous) => ({ ...previous, [key]: value }))
+      : (ridgeStyle ? setRidgeHatch : setHatch)((previous) => ({ ...previous, [key]: value }))
 
   // The workshop's settings as a theme's hatch and map settings, and a theme applied to them.
   const currentTheme = () => ({
-    hatch: hatchRecipeFromSettings(hatchStyle, hatch, patchHatch, MAP_PALETTE.hatch.toLowerCase()),
+    hatch: hatchRecipeFromSettings(hatchStyle, hatch, patchHatch, MAP_PALETTE.hatch.toLowerCase(), ridgeHatch),
     map: {
       coverage,
       labelSet,
@@ -413,6 +470,7 @@ export default function DevIllustratedMap() {
     setHatchEdge(options.hatchEdge ?? 'cut')
     if (options.hatch) setHatch({ ...DEFAULT_HATCH_OPTIONS, ...options.hatch })
     if (options.patchHatch) setPatchHatch({ ...DEFAULT_PAGE8_HATCH_OPTIONS, ...options.patchHatch })
+    if (options.ridgeHatch) setRidgeHatch({ ...DEFAULT_RIDGE_HATCH_OPTIONS, ...options.ridgeHatch })
     setLettering(options.lettering)
   }
 
@@ -423,11 +481,10 @@ export default function DevIllustratedMap() {
   const viewControls =
     view === 'live' ? (
       <p className="text-xs leading-5 text-muted-foreground">
-        The illustrated map on a live map. The hatch is drawn as tiles of one continuous field: a pan shows more of it,
-        with no repeat or seam. The strokes keep their size on screen up to zoom {hatchStyle === 'patch' ? 13 : 10}, and
-        grow past it, drawn sharp at every zoom. Highways, places, names and illustrations stand on the ground at their
-        drawn size at the drawing&rsquo;s scale, and grow and shrink with the map round it. The Map layers switches
-        apply here too. Real geography only.
+        The illustrated map on a live map of the whole province. The hatch grows as you zoom: each stroke parts in two
+        and new ones come in between, so it keeps its texture at every scale. Woods, mountains, rivers and names come in
+        round the drawing&rsquo;s own places and illustrations, which grow and shrink with the map. The Map layers
+        switches apply here too. Real geography only.
       </p>
     ) : view === 'map' ? (
       <p className="text-xs leading-5 text-muted-foreground">
@@ -612,7 +669,7 @@ export default function DevIllustratedMap() {
               size="xs"
               variant="outline"
               // The whole preset, through the path a theme takes (vector clips for print included).
-              onClick={() => applyTheme(withEdition(geographicOptions, PAGE8_EDITION))}
+              onClick={() => applyTheme(withEdition(geographicOptions, { ...PAGE8_EDITION, hatchStyle: 'ridge' }))}
             >
               Page 8 edition
             </Button>
@@ -623,10 +680,24 @@ export default function DevIllustratedMap() {
             label="Hatch style"
             value={hatchStyle}
             onChange={(event) => setHatchStyle(event.target.value as HatchStyle)}
-            description="Page 8 draws the reference's own texture patch by patch: stacked waving ribbons whose strokes lean with them, fitted to the brand guidelines by measurement."
+            description="Ridges is the nearest to page 8 of the brand guidelines: rolling white lines that swell, pinch and stop, with every stroke running from one to the next. Patches draws the same page patch by patch, each leaning its own way. Continuous bands is the first version."
           >
+            <option value="ridge">Page 8 · ridges</option>
             <option value="contour">Continuous bands</option>
             <option value="patch">Page 8 · patches</option>
+          </SelectField>
+        )}
+        {view === 'live' && (
+          <SelectField
+            label="Hatch as the map zooms"
+            value={detail.hatch}
+            onChange={(event) =>
+              setDetail((previous) => ({ ...previous, hatch: event.target.value as LiveDetail['hatch'] }))
+            }
+            description="Growing with the map, each stroke parts in two as you zoom in and new ones come in between, so nothing is ever redrawn. Redrawn at each zoom shows the drawing's own hatch, made again at every whole zoom level. The live map only."
+          >
+            <option value="grow">Grows with the map</option>
+            <option value="tiles">Redrawn at each zoom</option>
           </SelectField>
         )}
         {isGeographic && coverage !== 'province' && (
@@ -763,9 +834,11 @@ export default function DevIllustratedMap() {
             type="button"
             size="xs"
             variant="outline"
-            onClick={() =>
-              patchStyle ? setPatchHatch({ ...DEFAULT_PAGE8_HATCH_OPTIONS }) : setHatch({ ...DEFAULT_HATCH_OPTIONS })
-            }
+            onClick={() => {
+              if (patchStyle) setPatchHatch({ ...DEFAULT_PAGE8_HATCH_OPTIONS })
+              else if (ridgeStyle) setRidgeHatch({ ...DEFAULT_RIDGE_HATCH_OPTIONS })
+              else setHatch({ ...DEFAULT_HATCH_OPTIONS })
+            }}
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden />
             Reset hatching
@@ -833,6 +906,46 @@ export default function DevIllustratedMap() {
         </p>
         {view === 'live' && (
           <>
+            <p className="pt-1 text-xs font-medium text-muted-foreground">Come in as you zoom, live map only</p>
+            {LIVE_DETAILS.map((item) => (
+              <Fragment key={item.id}>
+                <ToggleRow
+                  label={item.label}
+                  description={item.description}
+                  active={detail[item.id]}
+                  tone="primary"
+                  onClick={() => setDetail((previous) => ({ ...previous, [item.id]: !previous[item.id] }))}
+                />
+                {item.dial && detail[item.id] && (
+                  <NumericRangeField
+                    label={`${item.label} density`}
+                    className="px-1 pb-1"
+                    headerClassName="text-xs font-medium"
+                    value={detail.density[item.dial.id] * 100}
+                    min={LIVE_DENSITY_RANGE.min * 100}
+                    max={LIVE_DENSITY_RANGE.max * 100}
+                    step={LIVE_DENSITY_RANGE.step * 100}
+                    unit="%"
+                    description={item.dial.description}
+                    onChange={(value) =>
+                      setDetail((previous) => ({
+                        ...previous,
+                        density: { ...previous.density, [item.dial!.id]: value / 100 },
+                      }))
+                    }
+                  />
+                )}
+              </Fragment>
+            ))}
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => setDetail((previous) => ({ ...previous, density: DEFAULT_LIVE_DENSITY }))}
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              Reset densities
+            </Button>
             <p className="pt-1 text-xs font-medium text-muted-foreground">Under the hatch, live map only</p>
             <ToggleRow
               label="Relief"
@@ -859,14 +972,17 @@ export default function DevIllustratedMap() {
         </p>
         <p className="text-xs leading-5 text-muted-foreground">
           {isGeographic
-            ? 'Page 8 is the style reference. Hatch coverage and the decorative motifs are illustration choices, not mapped forest or activity locations.'
+            ? 'Page 8 is the style reference. Hatch coverage, trees and the decorative motifs are illustration choices, not mapped forest or activity locations; the live map stands its trees by forest zone.'
             : 'Page 8 is the visual reference. Compare proportions and placement there; the reconstructed drawing is an editable interpretation.'}
         </p>
         {isGeographic && (
           <>
             <p className="text-xs leading-5 text-muted-foreground">{GEOGRAPHIC_MAP_INFO.projection}</p>
             <p className="text-xs leading-5 text-muted-foreground">
-              {GEOGRAPHIC_MAP_INFO.sources.map((source, index) => (
+              {(view === 'live'
+                ? [...GEOGRAPHIC_MAP_INFO.sources, ...LIVE_ATLAS_SOURCES]
+                : GEOGRAPHIC_MAP_INFO.sources
+              ).map((source, index) => (
                 <span key={source.url}>
                   {index > 0 && ' · '}
                   <a
@@ -915,11 +1031,22 @@ export default function DevIllustratedMap() {
             hatchStyle={hatchStyle}
             hatch={deferredHatch}
             patchHatch={deferredPatchHatch}
+            ridgeHatch={deferredRidgeHatch}
             hatchEdge={hatchEdge}
             channelGap={deferredChannelGap}
             land={landFilter}
             layers={layers}
             ground={ground}
+            detail={deferredDetail}
+            legend={{
+              switches: { layers, detail },
+              onToggle: (id) => {
+                const next = toggleLegend({ layers, detail }, id)
+                setLayers(next.layers)
+                setDetail(next.detail)
+              },
+              onShowSymbols: () => setLayers((previous) => ({ ...previous, symbols: true })),
+            }}
             hiddenRoads={hiddenRoads}
             labelSet={labelSet}
             composition={composition}
@@ -994,7 +1121,7 @@ export default function DevIllustratedMap() {
       desktopSidebarWidth={340}
       mobileInitialSheetState="collapsed"
       mobilePeekTitle="Rainforest to Rockies"
-      mobilePeekSubtitle={`${viewLabel} · ${isGeographic ? (patchStyle ? 'Page 8 patches' : 'Continuous bands') : 'Schematic'}${updating && drawsMap ? ' · updating' : ''}`}
+      mobilePeekSubtitle={`${viewLabel} · ${isGeographic ? (patchStyle ? 'Page 8 patches' : ridgeStyle ? 'Page 8 ridges' : 'Continuous bands') : 'Schematic'}${updating && drawsMap ? ' · updating' : ''}`}
     >
       <div className="absolute inset-0 flex flex-col bg-background">
         {/* On phones the navbar's floating title and search sit over the top of the pane. */}

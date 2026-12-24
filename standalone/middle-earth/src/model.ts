@@ -19,7 +19,7 @@ export type Area = Feature & {
   shore?: Point
   fieldWater?: number[]
   settlement?: import('./settlementArt').SettlementArt
-  samples?: number[]
+  samples?: ArrayLike<number>
   wood?: number
   webs?: [number, number, number, number, number, boolean][]
 }

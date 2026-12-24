@@ -191,11 +191,12 @@ await page.evaluate(
         const styled = map.getStyle().layers
         if (!map.getLayer('__measure-bg'))
           map.addLayer({ id: '__measure-bg', type: 'background', paint: { 'background-color': '#ff00ff' } }, styled[0]?.id)
-        for (const layer of styled) {
-          if (layer.id === '__measure-bg') continue
-          const visibility = followed(layer.id) ? 'visible' : 'none'
-          if ((map.getLayoutProperty(layer.id, 'visibility') ?? 'visible') !== visibility)
-            map.setLayoutProperty(layer.id, 'visibility', visibility)
+        // By the drawing order, not the style: `getStyle()` leaves custom (WebGL) layers out.
+        for (const id of map.getLayersOrder()) {
+          if (id === '__measure-bg') continue
+          const visibility = followed(id) ? 'visible' : 'none'
+          if ((map.getLayoutProperty(id, 'visibility') ?? 'visible') !== visibility)
+            map.setLayoutProperty(id, 'visibility', visibility)
         }
       }
       hide()

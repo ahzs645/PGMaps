@@ -4,7 +4,12 @@
  * icon ids PGMaps draws. Unknown fields are dropped. Throws an Error naming the first problem.
  * No DOM or network access.
  */
-import { ORGANIC_HATCH_LIMITS, PATCH_HATCH_JOIN_LIMITS, PATCH_HATCH_LIMITS } from '@pgmaps/geo-toolkit/patterns'
+import {
+  ORGANIC_HATCH_LIMITS,
+  PATCH_HATCH_JOIN_LIMITS,
+  PATCH_HATCH_LIMITS,
+  RIDGE_HATCH_LIMITS,
+} from '@pgmaps/geo-toolkit/patterns'
 import { ICON_IDS, type IconId } from '@/lib/mapSheet/icons'
 import type { StrokeStyle } from '@/lib/mapSheet/drawOps'
 import type {
@@ -124,8 +129,10 @@ function markerFill(value: unknown): MarkerFill {
 
 function organicHatch(value: unknown): OrganicHatchFill {
   const raw = object(value, 'An organic hatch')
-  if (raw.style !== undefined && raw.style !== 'patch') throw Error('Organic hatch style must be "patch" or absent.')
-  const limits = raw.style === 'patch' ? PATCH_HATCH_LIMITS : ORGANIC_HATCH_LIMITS
+  if (raw.style !== undefined && raw.style !== 'patch' && raw.style !== 'ridge')
+    throw Error('Organic hatch style must be "patch", "ridge" or absent.')
+  const limits =
+    raw.style === 'patch' ? PATCH_HATCH_LIMITS : raw.style === 'ridge' ? RIDGE_HATCH_LIMITS : ORGANIC_HATCH_LIMITS
   const setting = (key: keyof typeof ORGANIC_HATCH_LIMITS, what: string, from = raw) => {
     const { min, max } = (limits as Record<string, { min: number; max: number }>)[key]
     const entry = from[key]
@@ -144,6 +151,7 @@ function organicHatch(value: unknown): OrganicHatchFill {
     color: color(raw.color, 'Organic hatch colour'),
     ...optional(raw, 'opacity', unit),
     ...(raw.style === 'patch' ? { style: 'patch' as const, patch: patchSettings(raw.patch) } : {}),
+    ...(raw.style === 'ridge' ? { style: 'ridge' as const } : {}),
   }
 }
 

@@ -89,10 +89,18 @@ There are three backends:
 
 - `buildSnapNetwork(lines: NetworkLine[])` builds the network once per set of lines. Each line is `{ path, name, direction, tag? }`. The network has a 100 m grid index.
 - `snapToNetwork(net, p, toleranceMetres)` returns a `Snap` or null. A vertex within half the tolerance of the nearest point wins, so clicks land on junctions.
-- `routeBetween(net, from, to, { maxMetres })` finds the shortest path along the network (Dijkstra). It honours one-way lines.
+- `routeBetween(net, from, to, { maxMetres, cost })` finds the shortest path along the network (Dijkstra). It honours one-way lines. `cost(edge)` weighs an edge by something other than its length (climb, a penalty); `metres` stays the walked length. The result's `steps` name the directed edges walked, each with where it is entered and left.
 - `planLeg(net | null, from, to, toleranceMetres)` returns a `RouteLeg`: along the network, or straight and labelled.
 - `networkCoverage(net, line)` gives each segment and whether it is on the network, with on and off metres. The editor uses it to draw the straight stretches dashed.
 - `buildLineNetwork(lines, origin, options)` is the shared junction graph that the loop planner also uses.
+
+### Alternatives and forks (`alternatives.ts`, `forks.ts`)
+
+- `joiningSnaps(net, from, to, tolerance)` pairs the trails near two places that are connected, nearest first, so a stub beside the start does not hide the trail that goes there.
+- `alternativeRoutes(net, from, to, { climbOf, count, detour, overlap })` lists distinctly different ways: the shortest, a few that weigh climb more and more, and a few that avoid what is already listed. A route over `detour` (2.5) times the shortest, or sharing over `overlap` (80 %) with one listed, is left out. It is a set of good options, not every path.
+- `forksAlong(geometry, path)` lists the junctions a walk passes where another way really leaves, with the turn (`left`, `right`, `straight`) and the name walked next. Stubs under 25 m, a second copy of the same trail (within 25° over 18 m) and name changes without a choice are not forks.
+
+The Mini maps route search (`src/lib/mapApps/trailRoutes.ts`) runs these over a package's trails. Climb comes from the package's own trail profiles (`trailHeights.ts`), read along each stretch and summed with the 3 m hysteresis below; it is shown only when at least 90 % of the route has heights, and never fetched. Against the BC Trails package, rebuilding whole trails from their stretches gave the packaged climb with a median error of 0 m (95 % within 7 m, five areas).
 
 ### Fly along (`flyAlong.ts`, `web/flyAlongDriver.ts`)
 

@@ -1,14 +1,18 @@
 /** Geographic land/roads with the reconstructed page 8 illustration style. */
 import data from './geography.generated.json'
+import coastalSolid from './coastal-solid.generated.json'
 import { geographyPaths } from './geographyPaths'
 import { RecentCache } from '@/lib/recentCache'
-import { hatchStrokeMiddle, ringsContain } from '@pgmaps/geo-toolkit/patterns'
+import { hatchStrokeMiddle, ringsContain, type OrganicHatchStyle } from '@pgmaps/geo-toolkit/patterns'
 import {
+  buildRidgeHatchPaths,
+  DEFAULT_RIDGE_HATCH_OPTIONS,
   buildHatchPaths,
   buildPatchHatchPaths,
   DEFAULT_HATCH_OPTIONS,
   DEFAULT_PAGE8_HATCH_OPTIONS,
   type HatchStrokeFilter,
+  type HatchOptions,
   type PatchHatchStyleOptions,
 } from './hatching'
 import { svgPathRings } from './svgRings'
@@ -25,6 +29,8 @@ import {
 } from './symbols'
 import { TITLE_STUDY } from './title'
 
+export type HatchGaps = 'zones' | 'filled'
+
 export interface GeographicMapOptions extends IllustratedMapOptions {
   /**
    * `page8` hatches all of BC west and north of page 8's journey region and leaves that region
@@ -35,10 +41,17 @@ export interface GeographicMapOptions extends IllustratedMapOptions {
   labelSet?: 'all' | 'page8'
   /**
    * `contour` (the default) is the continuous banded field every earlier export used. `patch` is
-   * the page 8 reference's own texture, drawn patch by patch with `patchHatch` settings.
+   * the page 8 reference's texture drawn patch by patch, with `patchHatch` settings. `ridge` is that
+   * texture built from its white lines, with `ridgeHatch` settings, and the nearest to page 8.
    */
-  hatchStyle?: 'contour' | 'patch'
+  hatchStyle?: OrganicHatchStyle
+  /**
+   * `filled` runs the hatch on through gaps in the coastal zones (alpine tops, valley floors), as the
+   * live map does; `zones`, the default, stops at the zones' own mapped edges. Lakes stay open.
+   */
+  hatchGaps?: HatchGaps
   patchHatch?: Partial<PatchHatchStyleOptions>
+  ridgeHatch?: Partial<HatchOptions>
   /**
    * How the hatch meets the edge of its coverage. `cut` (the default) clips every stroke at the
    * line, as every earlier export did. `whole` keeps or leaves out each stroke whole by its middle,
@@ -428,7 +441,11 @@ function start(title: string, description: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img"><title>${escapeXml(title)}</title><desc>${escapeXml(description)}</desc>`
 }
 
-function resources(coverage: NonNullable<GeographicMapOptions['coverage']>, land: LandFilter = {}) {
+function resources(
+  coverage: NonNullable<GeographicMapOptions['coverage']>,
+  land: LandFilter = {},
+  gaps: HatchGaps = 'zones',
+) {
   // These exact path objects paint the land and clip its hatching. They never
   // carry an inset, stroke, smoothing curve or independently fitted coastline.
   // Sibling clip shapes form a union. Combining their d strings in one
@@ -439,7 +456,7 @@ function resources(coverage: NonNullable<GeographicMapOptions['coverage']>, land
       : coverage === 'page8'
         ? // The frame less the journey region: a rectangle and the region, even-odd.
           `<clipPath id="geo-style-clip" clipPathUnits="userSpaceOnUse"><path id="geo-page8-journey-region" d="M-32 -32 H${width + 32} V${height + 32} H-32 Z ${PAGE8_JOURNEY_REGION.d}" fill-rule="evenodd" clip-rule="evenodd"/></clipPath>`
-        : `<clipPath id="geo-style-clip" clipPathUnits="userSpaceOnUse"><path d="${geographyPaths().coastalCoverage}" fill-rule="evenodd" clip-rule="evenodd"/>${coverage === 'northern' ? `<path id="geo-northern-style-extent" d="${NORTHERN_REFERENCE_COVERAGE.d}"/>` : ''}</clipPath>`
+        : `<clipPath id="geo-style-clip" clipPathUnits="userSpaceOnUse"><path d="${coastalPath(gaps)}" fill-rule="evenodd" clip-rule="evenodd"/>${coverage === 'northern' ? `<path id="geo-northern-style-extent" d="${NORTHERN_REFERENCE_COVERAGE.d}"/>` : ''}</clipPath>`
   return `<defs><path id="geo-land-geometry" d="${landPath('land', land)}" fill-rule="evenodd" clip-rule="evenodd"/><path id="geo-bc-land-geometry" d="${landPath('bcLand', land)}" fill-rule="evenodd" clip-rule="evenodd"/><clipPath id="geo-land-clip" clipPathUnits="userSpaceOnUse"><use href="#geo-bc-land-geometry" xlink:href="#geo-bc-land-geometry" fill-rule="evenodd" clip-rule="evenodd"/></clipPath>${styleClip}<clipPath id="geo-frame-clip"><rect width="${width}" height="${height - data.projection.footer}"/></clipPath></defs>`
 }
 
@@ -679,6 +696,9 @@ function footer(body?: { family: string; src: string }) {
   )
 }
 
+/** The coastal region the hatch is cut to: its zones as mapped, or with the gaps between them filled. */
+export const coastalPath = (gaps: HatchGaps) => (gaps === 'filled' ? coastalSolid.d : geographyPaths().coastalCoverage)
+
 /**
  * The strokes a whole-stroke edge keeps: those whose middle is on BC's dry land and inside the
  * coverage, tested on the same rings the clip paths draw.
@@ -687,8 +707,9 @@ const strokeFilters = new RecentCache<string, HatchStrokeFilter>(4)
 function wholeStrokeFilter(
   coverage: NonNullable<GeographicMapOptions['coverage']>,
   land: LandFilter,
+  gaps: HatchGaps,
 ): HatchStrokeFilter {
-  const key = `whole:${coverage}:${land.lakes ?? true}:${land.minIslandKm2 ?? 0}:${land.minLakeKm2 ?? 0}`
+  const key = `whole:${coverage}:${gaps}:${land.lakes ?? true}:${land.minIslandKm2 ?? 0}:${land.minLakeKm2 ?? 0}`
   let filter = strokeFilters.get(key)
   if (!filter) {
     const onLand = ringsContain(svgPathRings(landPath('bcLand', land)))
@@ -708,7 +729,7 @@ function wholeStrokeFilter(
               ]),
             ]
           : [
-              ringsContain(svgPathRings(geographyPaths().coastalCoverage)),
+              ringsContain(svgPathRings(coastalPath(gaps))),
               ...(coverage === 'northern' ? [ringsContain(svgPathRings(NORTHERN_REFERENCE_COVERAGE.d))] : []),
             ]
     filter = {
@@ -730,19 +751,21 @@ export function buildGeographicMapSvg(options: GeographicMapOptions = {}): strin
   const hatchStyle = options.hatchStyle ?? 'contour'
   const hatch = { ...DEFAULT_HATCH_OPTIONS, ...options.hatch }
   const patchHatch = { ...DEFAULT_PAGE8_HATCH_OPTIONS, ...options.patchHatch }
+  const ridgeHatch = { ...DEFAULT_RIDGE_HATCH_OPTIONS, ...options.ridgeHatch }
   const lakes = options.lakes ?? true
   const whole = options.hatchEdge === 'whole'
+  const gaps = options.hatchGaps ?? 'zones'
   let svg = start(
     'Rainforest to Rockies — geographic illustration',
     'Real geographic shoreline, lake holes, province regions, highway centrelines and place coordinates projected together to BC Albers. Reconstructed page 8 symbols, glyph lettering and generated hatching provide the illustration style. Motifs are decorative regional illustrations. The title is a reconstructed study.',
   )
-  svg += `<metadata>${escapeXml(JSON.stringify({ generator: 'pgmaps-geographic-illustrated-map', version: 1, trace: false, coordinates: 'EPSG:3005', projection: data.projection, coverage, ...(hatchStyle === 'patch' ? { hatchStyle, patchHatch } : { hatch }), composition, provenance: data.provenance, ...(coverage === 'northern' ? { coverageStyle: NORTHERN_REFERENCE_COVERAGE } : {}), ...(coverage === 'page8' ? { coverageStyle: { kind: PAGE8_JOURNEY_REGION.kind, anchors: PAGE8_JOURNEY_REGION.anchors, d: PAGE8_JOURNEY_REGION.d }, labelSet: options.labelSet ?? 'all' } : {}), ...(lakes ? {} : { lakes: false }), ...(whole ? { hatchEdge: 'whole' } : {}), ...(options.minIslandKm2 ? { minIslandKm2: options.minIslandKm2 } : {}), ...(options.minLakeKm2 ? { minLakeKm2: options.minLakeKm2 } : {}) }))}</metadata>`
+  svg += `<metadata>${escapeXml(JSON.stringify({ generator: 'pgmaps-geographic-illustrated-map', version: 1, trace: false, coordinates: 'EPSG:3005', projection: data.projection, coverage, ...(hatchStyle === 'ridge' ? { hatchStyle, ridgeHatch } : hatchStyle === 'patch' ? { hatchStyle, patchHatch } : { hatch }), composition, provenance: data.provenance, ...(coverage === 'northern' ? { coverageStyle: NORTHERN_REFERENCE_COVERAGE } : {}), ...(coverage === 'page8' ? { coverageStyle: { kind: PAGE8_JOURNEY_REGION.kind, anchors: PAGE8_JOURNEY_REGION.anchors, d: PAGE8_JOURNEY_REGION.d }, labelSet: options.labelSet ?? 'all' } : {}), ...(lakes ? {} : { lakes: false }), ...(whole ? { hatchEdge: 'whole' } : {}), ...(gaps === 'filled' ? { hatchGaps: gaps } : {}), ...(options.minIslandKm2 ? { minIslandKm2: options.minIslandKm2 } : {}), ...(options.minLakeKm2 ? { minLakeKm2: options.minLakeKm2 } : {}) }))}</metadata>`
   const landFilter: LandFilter = {
     lakes,
     minIslandKm2: Math.max(0, options.minIslandKm2 ?? 0),
     minLakeKm2: Math.max(0, options.minLakeKm2 ?? 0),
   }
-  svg += resources(coverage, landFilter)
+  svg += resources(coverage, landFilter, gaps)
   const channelGap = Math.max(0, options.channelGap ?? 0)
   // The coastline stroked out of the land and its hatch. Its frame edges are kept: the stroke is
   // clipped to the frame less the gap, so land running off the map gets no water line.
@@ -779,7 +802,7 @@ export function buildGeographicMapSvg(options: GeographicMapOptions = {}): strin
           ? PAGE8_JOURNEY_REGION.right
           : bounds[2]
     const fieldWidth = Math.max(1, Math.min(width, Math.ceil(right + 8)))
-    const strokeFilter = whole ? wholeStrokeFilter(coverage, landFilter) : undefined
+    const strokeFilter = whole ? wholeStrokeFilter(coverage, landFilter, gaps) : undefined
     const clearances =
       !composition.allowIllustrationOverlap && layers.symbols
         ? drawnMotifs()
@@ -805,7 +828,7 @@ export function buildGeographicMapSvg(options: GeographicMapOptions = {}): strin
     svg += layer(
       'geo-forest-hatching',
       '03 Generated hatching clipped to geographic land',
-      `<g clip-path="url(#geo-land-clip)"${gapMask}><g${coverage !== 'province' && !whole ? ' clip-path="url(#geo-style-clip)"' : ''}${clearances && !clearanceRects.length ? ' mask="url(#geo-illustration-clearances)"' : ''} color="${MAP_PALETTE.hatch}">${clearanceOpen}${hatchStyle === 'patch' ? buildPatchHatchPaths(fieldWidth, height - data.projection.footer, patchHatch, strokeFilter) : buildHatchPaths(fieldWidth, height - data.projection.footer, hatch, strokeFilter)}${clearanceClose}</g></g>`,
+      `<g clip-path="url(#geo-land-clip)"${gapMask}><g${coverage !== 'province' && !whole ? ' clip-path="url(#geo-style-clip)"' : ''}${clearances && !clearanceRects.length ? ' mask="url(#geo-illustration-clearances)"' : ''} color="${MAP_PALETTE.hatch}">${clearanceOpen}${hatchStyle === 'ridge' ? buildRidgeHatchPaths(fieldWidth, height - data.projection.footer, ridgeHatch, strokeFilter) : hatchStyle === 'patch' ? buildPatchHatchPaths(fieldWidth, height - data.projection.footer, patchHatch, strokeFilter) : buildHatchPaths(fieldWidth, height - data.projection.footer, hatch, strokeFilter)}${clearanceClose}</g></g>`,
     )
   }
   if (gapStroke) {
@@ -951,7 +974,15 @@ export interface LooseIllustration {
   box: readonly [number, number, number, number]
   /** What a reader is shown for it. */
   title: string
+  /** The kind whose size on a live map it takes, where that is not its own. */
+  sizedAs?: 'shield'
 }
+
+/**
+ * Victoria's Mile 0 leaf on its own is a Highway 1 sign like the mainland's and as large (the
+ * sheet, as page 8, has it at some 60% of theirs), and says so under the city's name.
+ */
+const MILE_ZERO = { scale: 1.24, labelX: 32, nameY: -13, text: 'MILE 0', textY: 9, em: 19 } as const
 
 /**
  * The drawing's trees, motifs, route shields, place marks, place names and region names, each on
@@ -1009,8 +1040,58 @@ export function looseIllustrations(
       kind: 'place',
       point: p.point as [number, number],
       title: p.name,
-      ...placeMark(p.id, origin),
+      ...(p.id === 'victoria'
+        ? {
+            title: 'Mile 0, Victoria',
+            sizedAs: 'shield',
+            ...symbolPlaced('mile-zero-leaf', origin, MILE_ZERO.scale, [0, -4], [0.5, 0.82]),
+          }
+        : placeMark(p.id, origin)),
     })
+    if (p.id === 'victoria') {
+      const { labelX, nameY, textY } = MILE_ZERO
+      const name = labelPlaced(
+        definition.text,
+        origin,
+        [labelX, nameY],
+        halo,
+        'left',
+        23.923,
+        places,
+        'VICTORIA',
+        false,
+      )
+      const mile = labelPlaced(
+        MILE_ZERO.text,
+        origin,
+        [labelX, textY],
+        halo,
+        'left',
+        MILE_ZERO.em,
+        places,
+        MILE_ZERO.text,
+        false,
+      )
+      add(
+        {
+          id: 'label-victoria',
+          layer: 'labels',
+          kind: 'place-label',
+          point: p.point as [number, number],
+          // The city's name alone: the live map leaves out its own name for a place already named.
+          title: p.name,
+          markup: name.markup + mile.markup,
+          box: {
+            x: labelX,
+            y: name.box.y,
+            w: Math.max(name.box.w, mile.box.w),
+            h: mile.box.y + mile.box.h - name.box.y,
+          },
+        },
+        halo + 1,
+      )
+      continue
+    }
     const align = 'align' in definition ? definition.align : 'left'
     const em = 'secondary' in definition ? 19 : 23.923
     const text = definition.text

@@ -8,9 +8,9 @@ import proj4 from 'proj4'
 import { RecentCache } from '@/lib/recentCache'
 import type { HatchTileAreas, LngLatRings } from '@pgmaps/geo-toolkit/patterns'
 import data from './geography.generated.json'
-import { geographyPaths } from './geographyPaths'
 import { svgPathLines, svgPathRings } from './svgRings'
 import {
+  coastalPath,
   drawnRoads,
   type HiddenRoadStretch,
   landPath,
@@ -21,6 +21,7 @@ import {
   PAGE8_JOURNEY_REGION,
   type GeographicMapOptions,
 } from './geographic'
+import { COMPASS_INSET_FROM_ALBERS } from './symbols'
 
 proj4.defs(
   'EPSG:3005',
@@ -41,6 +42,72 @@ export function artboardToLngLat([x, y]: Point): Point {
   return [Math.round(lng * 1e6) / 1e6, Math.round(lat * 1e6) / 1e6]
 }
 
+/** A place in the units of the compass's BC inset, and an inset point as a place. */
+export function compassInsetPoint(lngLat: readonly [number, number]): Point {
+  const { scale: inset, x, y } = COMPASS_INSET_FROM_ALBERS
+  const [easting, northing] = toLngLat.inverse([...lngLat])
+  return [inset * easting + x, y - inset * northing]
+}
+export function compassPlace([px, py]: readonly [number, number]): Point {
+  const { scale: inset, x, y } = COMPASS_INSET_FROM_ALBERS
+  return toLngLat.forward([(px - x) / inset, (y - py) / inset]) as Point
+}
+
+/** The hatch's areas in the compass inset's units, as path data; the whole inset where all land is hatched. */
+export function compassHatch({ coverage }: Pick<HatchTileAreas, 'coverage'>): string[] {
+  if (!coverage) return ['M0,0H232V229H0Z']
+  return coverage.map((rings) =>
+    rings
+      .map((ring) => {
+        // The inset is an icon: a point nearer the last than it can show is left out.
+        let last: Point | null = null
+        const points = ring.flatMap((lngLat): string[] => {
+          const point = compassInsetPoint(lngLat)
+          if (last && Math.hypot(point[0] - last[0], point[1] - last[1]) < 0.3) return []
+          last = point
+          return [`${point[0].toFixed(1)},${point[1].toFixed(1)}`]
+        })
+        return points.length > 2 ? `M${points.join('L')}Z` : ''
+      })
+      .join(''),
+  )
+}
+
+/** Smaller than this on the compass, a view is marked by a dot, inset units. */
+const COMPASS_DOT = 14
+/** A view (west, south, east, north) outlined on the compass's inset, curved as Albers curves it. */
+export function compassView([west, south, east, north]: readonly [number, number, number, number]): {
+  d: string
+  dot: Point | null
+} {
+  const lng = [Math.max(-165, west), Math.min(-85, east)] as const
+  const lat = [Math.max(40, south), Math.min(68, north)] as const
+  const steps = 8
+  const edge = (from: Point, to: Point) =>
+    Array.from({ length: steps }, (_, i): Point => {
+      const t = i / steps
+      return compassInsetPoint([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t])
+    })
+  const corners: Point[] = [
+    [lng[0], lat[1]],
+    [lng[1], lat[1]],
+    [lng[1], lat[0]],
+    [lng[0], lat[0]],
+  ]
+  const points = corners.flatMap((corner, i) => edge(corner, corners[(i + 1) % 4]))
+  const span = (axis: 0 | 1) => {
+    const values = points.map((point) => point[axis])
+    return Math.max(...values) - Math.min(...values)
+  }
+  return {
+    d: `M${points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join('L')}Z`,
+    dot:
+      Math.max(span(0), span(1)) < COMPASS_DOT
+        ? compassInsetPoint([(lng[0] + lng[1]) / 2, (lat[0] + lat[1]) / 2])
+        : null,
+  }
+}
+
 const rings = (d: string): LngLatRings => svgPathRings(d).map((ring) => ring.map(artboardToLngLat))
 
 let cache: {
@@ -54,7 +121,7 @@ function geography() {
   cache ??= {
     land: rings(landPath('land')),
     bcLand: rings(landPath('bcLand')),
-    coastal: rings(geographyPaths().coastalCoverage),
+    coastal: rings(coastalPath('filled')),
     northern: rings(NORTHERN_REFERENCE_COVERAGE.d),
     // The frame less page 8's journey region, as one even-odd polygon: the frame and the region.
     page8: (
@@ -340,19 +407,23 @@ export function liveDrawingZoom(): number {
 }
 
 /**
- * How far illustrations and names on a live map follow the map's scale either side of the
- * drawing's own (`liveDrawingZoom`): names stay readable when the map is small and do not crowd it
- * when it is large.
+ * How far each kind of piece follows the map's scale on a live map, against its drawn size at the
+ * drawing's own (`liveDrawingZoom`). Zoomed out they shrink with the map as far as `min`; zoomed in
+ * they settle at `max`, sized to stand among the mountains (34 to 60 px) and trees (15 to 22 px)
+ * that come in with the zoom rather than tower over them. A route's number needs the most room.
  */
 export const LIVE_ILLUSTRATION_SCALE = {
-  symbols: { min: 0.25, max: 1.6 },
-  labels: { min: 0.4, max: 1.25 },
-} as const
+  tree: { min: 0.25, max: 0.62 },
+  motif: { min: 0.25, max: 0.66 },
+  shield: { min: 0.3, max: 0.85 },
+  place: { min: 0.25, max: 0.7 },
+  'place-label': { min: 0.4, max: 0.68 },
+  'region-label': { min: 0.4, max: 0.72 },
+} as const satisfies Record<LiveIllustration['kind'], { min: number; max: number }>
+export const LIVE_ILLUSTRATION_KINDS = Object.keys(LIVE_ILLUSTRATION_SCALE) as LiveIllustration['kind'][]
 
-/** Each scale at a zoom: the map's own scale against the drawing's, within its limits. */
-export function illustrationScales(zoom: number, drawingZoom = liveDrawingZoom()) {
-  const relative = 2 ** (zoom - drawingZoom)
-  const within = ({ min, max }: { readonly min: number; readonly max: number }) =>
-    Math.min(max, Math.max(min, relative))
-  return { symbols: within(LIVE_ILLUSTRATION_SCALE.symbols), labels: within(LIVE_ILLUSTRATION_SCALE.labels) }
+/** A kind's scale at a zoom: the map's own scale against the drawing's, within its limits. */
+export function illustrationScale(kind: LiveIllustration['kind'], zoom: number, drawingZoom = liveDrawingZoom()) {
+  const { min, max } = LIVE_ILLUSTRATION_SCALE[kind]
+  return Math.min(max, Math.max(min, 2 ** (zoom - drawingZoom)))
 }
