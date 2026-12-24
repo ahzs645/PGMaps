@@ -54,8 +54,11 @@ REVIEWED = {
     'L09': [('n0205', 'n0209', 4), ('n0209', 'n0211', 0)],
     # L07 is the path here. L19 is the other side of the same trees.
     'L19': [('n0333', 'n0112', 0)],
-    # The change is 14 m past the middle of a long stretch, so it goes to the next point.
-    'W27': [('n3600', 'n3702', 2), ('n3702', 'n3705', 4)],
+    # The change is 4 m before a point of the path.
+    'W27': [('n3601', 'n3703', 2), ('n3703', 'n3705', 4)],
+    # Bands that belong to the walk beside them.
+    'L13': [('n0039', 'n0267', 0)],
+    'W71': [('n8112', 'n8114', 0)],
     # A marked crossing between two priorities.
     'W40': [('n0044', 'n0288', 0)],
     # Round the courtyard by its own path. The outdoor stairs are not on the plans.
@@ -67,6 +70,7 @@ REVIEWED = {
 }
 # Whole paths that are too short to tell from a crossing, or that lead to a door on the plan's list.
 WHOLE = {
+    'L03': 1,
     'W01': 1,
     'W20': 1,
     'W21': 1,
@@ -79,6 +83,8 @@ WHOLE = {
     'W43': 2,
     'W22': 3,
     'W02': 4,
+    'W05': 4,
+    'W64': 4,
     'W06': 4,
 }
 
@@ -109,21 +115,15 @@ WALKS = [
     (
         'McCaffray Hall · north walk',
         4,
-        ['n3403', (-2, 38), (2, 45), (34, 54), (33, 64), (40, 73), (50, 78), 'n0046'],
+        ['n3403', (-2, 38), (2, 45), (34, 54), (33, 64), 'n6404'],
     ),
     ('Teaching and Learning · west walk', 4, ['n3703', (-71, 293), (-75, 302), (-64, 301)]),
     ('Bus loop · island walk', 4, [(-47, -19), (-36, -24), (-22, -26)]),
-    (
-        'Sport Centre · south walk',
-        4,
-        ['n1703', (21, -335), (23, -347), (45, -356), (62, -359), (75, -355), (90, -353), (113, -343), (106, -331)],
-    ),
-    ('Sport Centre · south exit', 4, [(51, -334), (50, -346), (47, -356)]),
     ('Sport Centre · east walk', 4, [(107, -268), (126, -263), (136, -291)]),
     ('Residence 1 · south door', 4, ['n0089', (-207, 12), (-203, 25)]),
 ]
 # Their bands lie partly over the wall they run beside. These lines go round the outside of it.
-OUTSIDE = {'Childcare Centre · north walk', 'Sport Centre · south walk', 'Sport Centre · east walk'}
+OUTSIDE = {'Childcare Centre · north walk', 'Sport Centre · east walk'}
 # UNBC's own totals, printed beside each plan's legend.
 LEGEND = {1: 627, 2: 1609, 3: 860, 4: 2472}
 

@@ -1982,10 +1982,10 @@ areas and lifts out of service, but not door times.
 
 The revision in [campus-paths.json](../src/pages/dev-indoor-maps/campus-paths.json)
 is tied to the SHA-256 of the trail source. Applying it preserves the
-original packet. The revised graph has 47 added paths. Interior bends were
+original packet. The revised graph has 58 added paths. Interior bends were
 straightened on 14 of the existing traces. Road crossings and the deck
 keep their original placement.
-The 517 routing segments form 170 continuous lines before splitting
+The 633 routing segments form 196 continuous lines before splitting
 by floor. The web map, Field and the slope overlay use the
 same curves through the revised vertices.
 
@@ -2003,10 +2003,9 @@ Each cubic uses 12 subdivisions with a 2 cm simplification tolerance.
 Each control handle spans at most one third of the shorter adjoining
 segment and extends at most 80 cm sideways. That keeps the line within
 60 cm of its original segment in the campus projection. Turns over 120
-degrees stay sharp. Preserve the 30 road intersections, three segments
-close to a road and the bus loop entrance edge as straight segments.
-The six arms that diverge by less than 10 degrees at n0087 and n0209
-also stay straight to prevent a second crossing beside either fork.
+degrees stay sharp. Preserve the 32 road intersections as straight
+segments (`roadEdges`). Two of them (e0166 and e0167) only touch the line
+of University Way, which runs along the inside of the curve beside L08.
 The terrace still uses the deck drawing. A tap on a curve projects to
 the original segment fraction for links and routing. The route highlight
 uses the curve while distances and slopes use the original samples.
@@ -2053,6 +2052,40 @@ The last edges of W21 (e3102) and W14 (e2402) are short flights of
 steps. `stairEdges` in `campusPaths.ts` names them for the stairs warning,
 and the 3D map draws the flights themselves (**Street lights, stairs, ramps
 and shelters**).
+
+The outdoor paths follow the paved and gravel surfaces seen in aerial
+imagery, which was used only for measuring. The LiDAR relief shows the
+same line where trees shade the trail from Lot B to University Way (n0190
+to n0204), which had wandered up to 12 m. The corrections:
+
+- L08 follows the paved strip on the campus side of University Way, behind
+  the barrier over the bridge. It was in the traffic lane for much of the
+  way. North of the residence parking it follows the sidewalk.
+- L01, L02, L05 to L07, L09, L10, L14, L17 and L18 follow their walks.
+  L04 and L15 keep to the middle of `ring-walk` in `campus-roads.json`.
+- W05 leaves W06 (n1601) along the gravel track. W27 starts at n3601 on the
+  sidewalk. W46 ends at n0003, where its gravel path meets L01.
+- W33 runs 0.8 m inside the edge of Campus Ring Road, where there is no
+  sidewalk. No walk is visible on the south branch of L07 (n0111), so it
+  keeps its first trace.
+
+A node can slide along its path when a line is corrected. The stops, doors,
+stairs and crosswalks stay on the same nodes.
+
+W64 and W65 are the walks at the south and east of the Agora. W66 to W70
+go round the Sport Centre: the south sidewalk, three doors and the way over
+to the south lot. W71 and W72 go round the pond by Lot B, and W74 round the
+building east of it. W73 joins W06 to L17 over Campus Ring Road. e8104 is a flight
+of about ten wide steps down to the pond, some 2 m by the LiDAR survey. W69
+over the Sport Centre drive, W71 over the drive to Lot B and W73 have no painted
+crosswalk. Whether the doors on W67, W68 and W70 can be used needs a check
+on site. These walks come from UNBC's overview map and the aerial.
+
+Every path is in one connected network apart from L16, which goes through
+Building 04. The remaining loose ends are doors, parking lots (n0204, n0267,
+n1803, n1902, n2005, n2302, n5102, n5202, n5301, n6906, n8120), the bus shelter
+(n0337), the community garden (n0211), the kerb of Campus Ring Road (n0008) and
+the edge of the mapped area (n1202, n2504, n5503).
 
 Before W39 to W46 were added, the walking preview was swept with the
 default alignment and no exclusions. It found all 3,306 directed trips between different outdoor stops. Of these, 114
@@ -2643,6 +2676,7 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   just before its own minor roads, so one opens onto the road it joins. Walks go over them a tone darker with a thin
   kerb, and the bars of a crosswalk go over every road. They are left out over satellite images.
   - The road and loop at Lab Parking. Its corners lie on the middle of the ring road.
+  - The gravel road southwest of the Bioenergy Plant. It continues past the end of this shape.
   - Campus Ring Road, as wide as it is, with the sidewalk on its outer side and the crosswalks by Building 09 and the
     Library. The basemap's line is up to 3.5 m off the middle of the road and stops growing at zoom 18.
   - The lot between the Library and Building 09, its sidewalk, and the paths from Building 09 to the lot and to Lot B.
