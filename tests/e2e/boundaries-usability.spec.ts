@@ -121,7 +121,8 @@ test('boundary pages reach past the old cutoff and filters reset paging', async 
   await expect(page.getByRole('button', { name: 'Compare', exact: true })).toHaveCount(20)
   for (let i = 0; i < 6; i++) await paging.getByRole('button', { name: 'Next' }).click()
   await expect(paging).toContainText('7 / 259')
-  await page.getByPlaceholder('Filter selected layers').fill('Prince George')
+  await page.getByRole('button', { name: 'On the map', exact: true }).click()
+  await page.getByLabel('Filter boundaries on the map').fill('Prince George')
   await expect(paging).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Prince George/ }).first()).toBeVisible()
 })
@@ -252,8 +253,8 @@ test('hiding a pending comparison terminates its worker and discards late result
 
 test('global boundary search exposes later pages and resets for a new query', async ({ page }) => {
   await page.goto('/misc?tab=boundaries')
-  const search = page.getByPlaceholder('Search all names, codes, and properties')
-  await search.fill('Prince')
+  const search = page.getByLabel('Search all boundaries')
+  await search.fill('River')
   const pagination = page.getByRole('navigation', { name: 'Boundary search pages' })
   await expect(pagination).toBeVisible()
   const results = page.locator('[data-boundary-search-results]')
@@ -300,11 +301,123 @@ test('two active layers wait for an explicit whole-layer comparison', async ({ p
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByRole('button', { name: /^Regional district / }).click()
   await page.getByRole('button', { name: /Done/ }).click()
-  const compare = page.getByRole('button', { name: 'Diff top layers', exact: true })
+  const compare = page.getByRole('button', { name: 'Show where these two differ', exact: true })
   await expect(compare).toBeEnabled()
   expect(workers).toHaveLength(0)
   await compare.click()
   await expect(page.getByText('Overlap', { exact: true })).toBeVisible()
   expect(workers).toHaveLength(1)
   await expect(page.getByRole('heading', { name: 'Diff active layers', exact: true })).toBeVisible()
+})
+
+test('the level ladder follows one area down and back up, and the link keeps the cut', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/misc?tab=boundaries')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: /^Health boundaries/ }).click()
+  await page.getByRole('button', { name: /Done/ }).click()
+
+  const card = page.locator('[data-boundary-layer="bcHealth"]')
+  const ladder = card.getByRole('group', { name: 'Health boundaries level' })
+  await expect(ladder.getByRole('button')).toHaveText(['Health Authority5', 'HSDA16', 'LHA89', 'CHSA231'])
+  await expect(card).toContainText('5 areas,')
+
+  // Down: only the areas inside the one picked, and the cut holds on the next level too.
+  await page
+    .getByRole('button', { name: /^Northern/ })
+    .first()
+    .click()
+  const popup = page.locator('.maplibregl-popup')
+  await popup.getByRole('button', { name: 'Show each HSDA inside' }).click()
+  await expect(card).toContainText('Only inside Northern')
+  await expect(card).toContainText('3 of 16 areas')
+  await ladder.getByRole('button', { name: /^LHA/ }).click()
+  await expect(card).toContainText('Only inside Northern')
+  const shared = page.url()
+
+  // Up: a parent on the path opens that parent on its own level.
+  await page
+    .getByRole('button', { name: /^Prince George/ })
+    .first()
+    .click()
+  await popup.getByRole('button', { name: 'Northern Interior' }).click()
+  await expect(ladder.getByRole('button', { name: /^HSDA/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(popup).toContainText('Northern Interior')
+  await expect(card).not.toContainText('Only inside')
+
+  await page.goto('about:blank')
+  await page.goto(shared)
+  await expect(card).toContainText('Only inside Northern')
+})
+
+test('levels that do not nest are not drawn as a hierarchy, and overlapping areas have no total', async ({ page }) => {
+  await page.goto('/misc?tab=boundaries')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: /^School catchments/ }).click()
+  await page.getByRole('button', { name: 'Choose a level for Named watersheds' }).click()
+  await page.getByRole('button', { name: 'Stream Order 9', exact: true }).click()
+  await page.getByRole('button', { name: /Done/ }).click()
+
+  const schools = page.locator('[data-boundary-layer="cityPG"]')
+  await expect(schools.getByRole('group', { name: 'School catchments map' }).getByRole('button')).toHaveText([
+    'Elementary',
+    'Secondary',
+  ])
+  await expect(schools).toContainText('in all')
+  const rivers = page.locator('[data-boundary-layer="namedWatershed"]')
+  await expect(rivers).toContainText('Stream Order 9')
+  await expect(rivers).toContainText('Areas of one level overlap, so there is no total.')
+  await expect(rivers).not.toContainText('in all')
+  // The layer drawn on top is the first in the list.
+  await expect(page.locator('[data-boundary-layer]').first()).toHaveAttribute('data-boundary-layer', 'namedWatershed')
+  await rivers.getByRole('button', { name: 'Move Named watersheds down' }).click()
+  await expect(page.locator('[data-boundary-layer]').first()).toHaveAttribute('data-boundary-layer', 'cityPG')
+
+  await rivers.getByRole('slider', { name: 'Named watersheds level' }).press('ArrowRight')
+  await expect(rivers).toContainText('Stream Order 10')
+})
+
+test('census levels say what they cover, and an area outside BC opens no BC-only level', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/misc?tab=boundaries&source=census&level=csd')
+  const ladder = page.locator('[data-boundary-layer="census"]').getByRole('group', { name: 'Census boundaries level' })
+  await expect(ladder.getByRole('button', { name: /^Division/ })).toHaveText(/29 in BC$/)
+  await expect(ladder.getByRole('button', { name: /^Subdivision/ })).toHaveText(/5,161 in Canada$/)
+  // The ladder keeps inside its card: a name that runs past it scrolls the whole sidebar sideways.
+  const card = page.locator('[data-boundary-layer="census"]')
+  expect(await card.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
+
+  const search = page.getByLabel('Search all boundaries')
+  const results = page.locator('[data-boundary-search-results]')
+  const popup = page.locator('.maplibregl-popup')
+  await search.fill('3520005')
+  await results
+    .getByRole('button', { name: /^Toronto/ })
+    .first()
+    .click()
+  await expect(popup).toContainText('3520005')
+  await expect(popup.getByRole('button', { name: /^Show each/ })).toHaveCount(0)
+
+  await search.fill('5953023')
+  await results
+    .getByRole('button', { name: /^Prince George/ })
+    .first()
+    .click()
+  await expect(popup).toContainText('5953023')
+  await expect(popup.getByRole('button', { name: 'Show each Census Tract inside' })).toBeVisible()
+})
+
+test('the boundary search runs in a worker, and Select all takes every match, not one page', async ({ page }) => {
+  const workers: string[] = []
+  page.on('worker', (worker) => workers.push(worker.url()))
+  await page.goto('/misc?tab=boundaries')
+  const search = page.getByLabel('Search all boundaries')
+  await search.fill('Nechako')
+  const found = page.getByText(/^\d+ matches$/)
+  await expect(found).toBeVisible()
+  expect(workers.filter((url) => url.includes('boundarySearch'))).toHaveLength(1)
+  const total = Number((await found.textContent())!.match(/\d+/)![0])
+  expect(total).toBeGreaterThan(20)
+  await page.getByRole('button', { name: 'Select all', exact: true }).click()
+  await expect(page.getByText(new RegExp(`^${total} boundaries in \\d+ layers$`))).toBeVisible()
 })

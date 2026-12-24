@@ -1,4 +1,3 @@
-import { fetchJson } from '@/lib/fetchJson'
 import type { BoundarySource, RegionLevel } from './types'
 
 export interface BoundarySearchRecord {
@@ -13,19 +12,6 @@ export interface BoundarySearchRecord {
   bounds: [number, number, number, number]
   fields: Array<[string, string]>
   searchText: string
-}
-
-interface BoundarySearchCatalog {
-  version: 1
-  records: BoundarySearchRecord[]
-}
-
-interface BoundarySearchManifest {
-  version: 1
-  catalog: {
-    file: string
-    revision: string
-  }
 }
 
 export interface BoundarySearchFilters {
@@ -97,12 +83,12 @@ function recordScore(record: BoundarySearchRecord, normalizedQuery: string) {
   return 5
 }
 
-export function searchBoundaryCatalog(
-  records: BoundarySearchRecord[],
+/** The records a search finds, best first. */
+function rankBoundaries(
+  records: readonly BoundarySearchRecord[],
   query: string,
-  filters: BoundarySearchFilters = {},
-  limit = 80,
-): BoundarySearchMatch[] {
+  filters: BoundarySearchFilters,
+): BoundarySearchRecord[] {
   const normalizedQuery = normalizeBoundarySearchText(query)
   const tokens = normalizedQuery.split(' ').filter(Boolean)
   if (tokens.length === 0) return []
@@ -118,29 +104,85 @@ export function searchBoundaryCatalog(
           ? tokens.every((token) => record.searchText.includes(token))
           : searchableValues(record).some((value) => valueMatches(value, normalizedQuery, matchMode))),
     )
-    .map((record) => ({
-      record,
-      matchedField: matchedField(record, normalizedQuery, tokens, matchMode),
-      score: recordScore(record, normalizedQuery),
-    }))
+    .map((record) => ({ record, score: recordScore(record, normalizedQuery) }))
     .sort(
       (a, b) =>
         a.score - b.score || a.record.name.localeCompare(b.record.name) || a.record.code.localeCompare(b.record.code),
     )
-    .slice(0, limit)
-    .map(({ record, matchedField }) => ({ record, matchedField }))
+    .map(({ record }) => record)
 }
 
-export async function loadBoundarySearchCatalog(signal?: AbortSignal): Promise<BoundarySearchRecord[]> {
-  const manifest = await fetchJson<BoundarySearchManifest>('/data/boundary-search/manifest.json', signal)
-  if (manifest.version !== 1) throw new Error(`Unsupported boundary search manifest version: ${manifest.version}`)
-  const separator = manifest.catalog.file.includes('?') ? '&' : '?'
-  const catalog = await fetchJson<BoundarySearchCatalog>(
-    `/data/boundary-search/${manifest.catalog.file}${separator}v=${encodeURIComponent(manifest.catalog.revision)}`,
-    signal,
-  )
-  if (catalog.version !== 1 || !Array.isArray(catalog.records)) {
-    throw new Error('Boundary search catalog is invalid')
+/** Which field of each record the query is in. Costly, so only for the records shown. */
+function withMatchedFields(
+  records: BoundarySearchRecord[],
+  query: string,
+  mode: BoundarySearchMatchMode = 'contains',
+): BoundarySearchMatch[] {
+  const normalizedQuery = normalizeBoundarySearchText(query)
+  const tokens = normalizedQuery.split(' ').filter(Boolean)
+  return records.map((record) => ({ record, matchedField: matchedField(record, normalizedQuery, tokens, mode) }))
+}
+
+export function searchBoundaryCatalog(
+  records: BoundarySearchRecord[],
+  query: string,
+  filters: BoundarySearchFilters = {},
+  limit = 80,
+): BoundarySearchMatch[] {
+  return withMatchedFields(rankBoundaries(records, query, filters).slice(0, limit), query, filters.match)
+}
+
+/** One kind of area the catalogue holds: what the filters offer. */
+export type BoundaryFacet = Pick<BoundarySearchRecord, 'group' | 'source' | 'sourceLabel' | 'level' | 'levelLabel'>
+
+/** What drawing and framing a found area needs, without its text. */
+export type BoundaryTarget = Pick<BoundarySearchRecord, 'id' | 'source' | 'level' | 'bounds'>
+
+export interface BoundarySearchPage {
+  total: number
+  page: number
+  pageCount: number
+  /** The layers all the matches are in, not only this page's. */
+  layers: Array<Pick<BoundarySearchRecord, 'source' | 'level'>>
+  items: BoundarySearchMatch[]
+}
+
+const distinct = <T>(items: readonly T[], key: (item: T) => string): T[] => [
+  ...new Map(items.map((item) => [key(item), item])).values(),
+]
+const layerKey = ({ source, level }: Pick<BoundarySearchRecord, 'source' | 'level'>) => `${source}:${level}`
+
+/** The search over a loaded catalogue. The last ranking is kept, so turning a page does not search again. */
+export function createBoundarySearch(records: readonly BoundarySearchRecord[]) {
+  let last: { key: string; found: BoundarySearchRecord[] } | null = null
+  const ranked = (query: string, filters: BoundarySearchFilters) => {
+    const key = JSON.stringify([normalizeBoundarySearchText(query), filters])
+    if (last?.key !== key) last = { key, found: rankBoundaries(records, query, filters) }
+    return last.found
   }
-  return catalog.records
+  return {
+    facets: distinct(records, layerKey).map(
+      ({ group, source, sourceLabel, level, levelLabel }): BoundaryFacet => ({
+        group,
+        source,
+        sourceLabel,
+        level,
+        levelLabel,
+      }),
+    ),
+    page(query: string, filters: BoundarySearchFilters, page: number, pageSize: number): BoundarySearchPage {
+      const found = ranked(query, filters)
+      const pageCount = Math.max(1, Math.ceil(found.length / pageSize))
+      const shown = Math.max(0, Math.min(page, pageCount - 1))
+      return {
+        total: found.length,
+        page: shown,
+        pageCount,
+        layers: distinct(found, layerKey).map(({ source, level }) => ({ source, level })),
+        items: withMatchedFields(found.slice(shown * pageSize, (shown + 1) * pageSize), query, filters.match),
+      }
+    },
+    targets: (query: string, filters: BoundarySearchFilters): BoundaryTarget[] =>
+      ranked(query, filters).map(({ id, source, level, bounds }) => ({ id, source, level, bounds })),
+  }
 }

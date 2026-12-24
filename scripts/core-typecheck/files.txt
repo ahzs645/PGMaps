@@ -699,6 +699,9 @@ src/maps/scorebuilder/lib/controlHistory.ts
 src/maps/scorebuilder/lib/customRecipes.ts
 src/maps/scorebuilder/lib/recipeCatalogue.ts
 src/maps/scorebuilder/lib/scoreScale.ts
+src/lib/studyArea/hierarchy.ts
+src/lib/studyArea/searchIndex.ts
+src/maps/boundaries/state/search.ts
 src/maps/scorebuilder/lib/equationGroups.ts
 src/maps/scorebuilder/lib/indexCatalogue.ts
 src/maps/scorebuilder/lib/indexMonitors.ts

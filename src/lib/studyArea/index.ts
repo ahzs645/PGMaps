@@ -1,4 +1,6 @@
 export * from './types'
 export * from './options'
+export * from './hierarchy'
 export * from './regions'
+export * from './searchCatalog'
 export * from './searchIndex'

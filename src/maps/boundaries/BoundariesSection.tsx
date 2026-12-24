@@ -1,20 +1,21 @@
-import { StyledSelect } from '@/components/ui/form-field'
 import { useObserveMapViewport } from '@/components/ui/map-viewport'
-import { PostalHierarchyControls } from '@/maps/boundaries/PostalHierarchyControls'
+import { AreaPath } from '@/maps/boundaries/AreaPath'
+import { BoundaryLayerCard, regionsInside } from '@/maps/boundaries/BoundaryLayerCard'
+import { LAYER_HELP } from '@/maps/boundaries/layerHelp'
+import { BoundarySearchBox } from '@/maps/boundaries/BoundarySearchBox'
+import { BoundariesState } from '@/maps/boundaries/state/web'
+import { useBoundarySearch } from '@/maps/boundaries/useBoundarySearch'
 import { migrateEconomicRegionShareState } from '@/maps/boundaries/economicRegionShareState'
 import { migratePostalShareState } from '@/maps/boundaries/postalShareState'
 import area from '@turf/area'
 import bbox from '@turf/bbox'
 import createWebShareEngine from '@firstform/json-url/web-share'
 import {
-  ArrowDown,
-  ArrowUp,
   ChevronUp,
   ChevronsUpDown,
   EyeOff,
   Focus,
   GitCompareArrows,
-  GripVertical,
   Layers,
   Loader2,
   Plus,
@@ -29,22 +30,26 @@ import { MapFillLayer, MapPmtilesFillLayer } from '@/components/ui/map-layers'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
-import { LegendItem, MapLegendPanel, MapSidebarShell, SearchInput, SidebarSection } from '@/components/ui/map-panels'
-import { StatGroup } from '@/components/ui/stat-group'
+import { LegendItem, MapLegendPanel, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { StudyAreaSourcePickerDialog, StudyAreaSourcePickerPanel } from '@/components/StudyAreaSourcePicker'
 import {
+  areaMatches,
+  areaPath,
+  areaPathText,
   BOUNDARY_EXPLORER_SOURCE_OPTIONS,
   getDefaultLevelForSource,
   getLevelOptionsForSource,
   getStudyAreaLevelLabel,
   isValidLevelForSource,
-  loadBoundarySearchCatalog,
+  levelLiesInside,
+  levelRelation,
+  loadBoundaryCounts,
   loadStudyAreaRegions,
   regionCollator,
-  searchBoundaryCatalog,
   studyAreaRegionsToFeatureCollection,
   type BoundarySearchRecord,
-  type BoundarySearchMatchMode,
+  type BoundaryTarget,
+  type AreaRef,
   type BoundarySource,
   type RegionLevel,
   type StudyAreaRegion,
@@ -191,6 +196,7 @@ interface BoundariesShareState {
   selectedId?: string | null
   selectedParentId?: string | null
   query?: string
+  within?: Partial<Record<BoundarySource, AreaRef>>
 }
 
 interface PolygonClickMeta {
@@ -204,7 +210,7 @@ interface BoundarySearchTarget {
 
 interface BoundarySearchBatchTarget {
   requestId: number
-  records: BoundarySearchRecord[]
+  records: BoundaryTarget[]
 }
 
 const BC_DA_SIMPLIFIED_LEVEL = 'da' satisfies RegionLevel
@@ -413,14 +419,27 @@ function layerReferenceCount(layer: ActiveLayerView) {
   return layer.filteredRegions.length
 }
 
+/** What a layer shows, in a line. The total is left out where areas overlap: it would count the same land twice. */
 function layerSummaryText(
   layer: ActiveLayerView,
   visibleLayerRegionsByKey: Record<string, StudyAreaRegion[]>,
-  loadingChunkCount: number,
+  /** Every area of a level that loads as the map moves. */
+  chunkedTotal: number | null,
 ) {
+  if (isDbPmtilesLayer(layer)) return 'Drawn from tiles, so there is no list or total.'
+  if (layer.error) return 'Not loaded.'
   if (layer.loading) return 'Loading'
-  if (isDbPmtilesLayer(layer)) return 'PMTiles on map'
-  return `${formatNumber(layerVisibleCount(layer, visibleLayerRegionsByKey))} / ${formatNumber(layerReferenceCount(layer))} ${layer.optionLabel}${isChunkedCensusLayer(layer) && loadingChunkCount > 0 ? ` · ${loadingChunkCount} loading` : ''}`
+  const shown = visibleLayerRegionsByKey[layer.key] ?? layer.filteredRegions
+  const chunked = isChunkedCensusLayer(layer)
+  const every = chunked ? chunkedTotal : layer.regions.length
+  const { max, total } = levelRange(shown)
+  return `${[
+    `${formatNumber(shown.length)}${every && every !== shown.length ? ` of ${formatNumber(every)}` : ''} ${(every || shown.length) === 1 ? 'area' : 'areas'}${chunked ? ' loaded for this view' : ''}`,
+    shown.length > 1 && !chunked && levelRelation(layer.source) !== 'overlapping' && `${formatArea(total)} in all`,
+    shown.length > 1 && `largest ${formatArea(max)}`,
+  ]
+    .filter(Boolean)
+    .join(', ')}.`
 }
 
 function pmtilesFeatureName(properties: Record<string, unknown>) {
@@ -486,14 +505,13 @@ function formatArea(value: number) {
   return formatSquareKm(value, { digits: value >= 1000 ? 0 : value >= 10 ? 1 : 2 }) || '--'
 }
 
-function formatGzipMiB(bytes: number) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return null
-  const mib = bytes / 1024 / 1024
-  return `${formatNumber(mib, { maximumFractionDigits: mib >= 10 ? 0 : 1 })} MiB gzip`
-}
-
 function sourceLabel(source: BoundarySource) {
   return BOUNDARY_EXPLORER_SOURCE_OPTIONS.find((option) => option.value === source)?.label ?? source
+}
+
+function RegionParents({ region }: { region: StudyAreaRegion }) {
+  const parents = parentText(region.source, region.level, region.code, region.feature.properties ?? {})
+  return parents ? <div className="mt-1 text-xs leading-4 text-muted-foreground">{parents}</div> : null
 }
 
 const REGION_COLUMNS = [
@@ -514,33 +532,14 @@ function regionSearchText(region: StudyAreaRegion) {
   const cached = regionSearchTextCache.get(region)
   if (cached != null) return cached
   const properties = region.feature.properties ?? {}
+  const area = { ...region, properties }
   const text = [
     region.name,
     region.code,
     sourceLabel(region.source),
     getStudyAreaLevelLabel(region.level),
-    properties.parentCdId,
-    properties.parentCdName,
-    properties.parentCsdId,
-    properties.parentCsdName,
-    properties.parentCtId,
-    properties.parentCtName,
-    properties.parentDaId,
-    properties.parentChsaId,
-    properties.parentChsaName,
-    properties.parentLhaId,
-    properties.parentLhaName,
-    properties.parentHsdaId,
-    properties.parentHsdaName,
-    properties.parentHealthAuthorityId,
-    properties.parentHealthAuthorityName,
-    properties.CDUID,
-    properties.CDNAME,
-    properties.CSDUID,
-    properties.CSDNAME,
+    ...[...areaPath(area), ...areaMatches(area)].flatMap((ref) => [ref.code, ref.name]),
     properties.north_south,
-    properties.CTUID,
-    properties.CTNAME,
   ]
     .filter((value) => value != null)
     .join(' ')
@@ -549,65 +548,10 @@ function regionSearchText(region: StudyAreaRegion) {
   return text
 }
 
-function censusParentRows(properties: Record<string, unknown>, currentLevel?: RegionLevel) {
-  return [
-    {
-      level: 'cd' as RegionLevel,
-      label: 'Census division',
-      code: properties.parentCdId ?? properties.CDUID,
-      name: properties.parentCdName ?? properties.CDNAME,
-    },
-    {
-      level: 'csd' as RegionLevel,
-      label: 'Subdivision',
-      code: properties.parentCsdId ?? properties.CSDUID,
-      name: properties.parentCsdName ?? properties.CSDNAME,
-    },
-    {
-      level: 'ct' as RegionLevel,
-      label: 'Census tract',
-      code: properties.parentCtId ?? properties.CTUID,
-      name: properties.parentCtName ?? properties.CTNAME,
-    },
-    {
-      level: 'da' as RegionLevel,
-      label: 'Dissemination area',
-      code: properties.parentDaId ?? properties.DAUID,
-      name: properties.parentDaName ?? properties.DANAME,
-    },
-    {
-      level: 'chsa' as RegionLevel,
-      label: 'CHSA',
-      code: properties.parentChsaId,
-      name: properties.parentChsaName,
-    },
-    {
-      level: 'lha' as RegionLevel,
-      label: 'Local Health Area',
-      code: properties.parentLhaId,
-      name: properties.parentLhaName,
-    },
-    {
-      level: 'hsda' as RegionLevel,
-      label: 'HSDA',
-      code: properties.parentHsdaId,
-      name: properties.parentHsdaName,
-    },
-    {
-      level: 'healthAuthority' as RegionLevel,
-      label: 'Health Authority',
-      code: properties.parentHealthAuthorityId,
-      name: properties.parentHealthAuthorityName,
-    },
-  ].filter((row) => row.level !== currentLevel && (row.code || row.name))
-}
-
-function censusParentSummary(properties: Record<string, unknown>, currentLevel?: RegionLevel) {
-  const rows = censusParentRows(properties, currentLevel)
-  if (rows.length === 0) return null
-  return rows
-    .map((row) => `${row.label}: ${row.name ?? row.code}${row.code && row.name ? ` (${row.code})` : ''}`)
-    .join(' · ')
+/** The areas an area lies inside, in one line, with the health areas a census area is matched to. */
+function parentText(source: BoundarySource, level: RegionLevel, code: string, properties: Record<string, unknown>) {
+  const area = { source, level, code, properties }
+  return [areaPathText(areaPath(area)), areaPathText(areaMatches(area))].filter(Boolean).join(' · ')
 }
 
 function levelRange(regions: StudyAreaRegion[]) {
@@ -731,6 +675,18 @@ function loadBoundaryExplorerStudyAreaRegions(source: BoundarySource, level: Reg
   }
 
   return loadStudyAreaRegions(source, level, signal)
+}
+
+/** The cuts of a shared link that still make sense for the levels it opens. */
+function sharedWithin(value: unknown, levels: Partial<Record<BoundarySource, RegionLevel>>) {
+  if (!value || typeof value !== 'object') return {}
+  return Object.fromEntries(
+    Object.entries(value).filter(([source, area]) => {
+      const { level, code, name } = (area ?? {}) as Partial<AreaRef>
+      const shown = isBoundarySource(source) ? levels[source] : undefined
+      return shown && level && typeof code === 'string' && typeof name === 'string' && levelLiesInside(shown, level)
+    }),
+  ) as Partial<Record<BoundarySource, AreaRef>>
 }
 
 function isPolygonFocus(value: unknown): value is PolygonFocus {
@@ -1075,10 +1031,6 @@ function TrackMapBounds({
   return null
 }
 
-const STUDY_AREA_GROUP_ORDER = Array.from(
-  new Set(BOUNDARY_EXPLORER_SOURCE_OPTIONS.map((option) => option.group ?? 'Other')),
-)
-
 function BoundariesSection() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -1099,16 +1051,12 @@ function BoundariesSection() {
     initialLayer ? { ...DEFAULT_SOURCE_LEVELS, [initialLayer.source]: initialLayer.level } : DEFAULT_SOURCE_LEVELS,
   )
   const [query, setQuery] = useState('')
-  const [boundarySearchQuery, setBoundarySearchQuery] = useState('')
-  const [boundarySearchMatchMode, setBoundarySearchMatchMode] = useState<BoundarySearchMatchMode>('contains')
-  const [boundarySearchGroup, setBoundarySearchGroup] = useState('')
-  const [boundarySearchSource, setBoundarySearchSource] = useState<BoundarySource | ''>('')
-  const [boundarySearchLevel, setBoundarySearchLevel] = useState<RegionLevel | ''>('')
-  const [boundarySearchRecords, setBoundarySearchRecords] = useState<BoundarySearchRecord[]>([])
-  const [boundarySearchRequested, setBoundarySearchRequested] = useState(false)
-  const [boundarySearchAttempt, setBoundarySearchAttempt] = useState(0)
-  const [boundarySearchState, setBoundarySearchState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
-  const [boundarySearchError, setBoundarySearchError] = useState<string | null>(null)
+  const search = useBoundarySearch()
+  /** Each source's layer can be cut to the areas inside one parent. */
+  const [within, setWithin] = useState<Partial<Record<BoundarySource, AreaRef>>>({})
+  /** An area to select once its level has loaded. */
+  const [pendingArea, setPendingArea] = useState<{ key: string; code: string } | null>(null)
+  const [publishedCounts, setPublishedCounts] = useState<Record<string, number>>({})
   const [boundarySearchTarget, setBoundarySearchTarget] = useState<BoundarySearchTarget | null>(null)
   const [boundarySearchBatchTarget, setBoundarySearchBatchTarget] = useState<BoundarySearchBatchTarget | null>(null)
   const [boundarySearchLayers, setBoundarySearchLayers] = useState<ActiveLayer[]>([])
@@ -1164,25 +1112,13 @@ function BoundariesSection() {
   const isMobile = useIsMobile()
 
   useEffect(() => {
-    if (!boundarySearchRequested) return
     const controller = new AbortController()
-    queueMicrotask(() => {
-      if (controller.signal.aborted) return
-      setBoundarySearchState('loading')
-      setBoundarySearchError(null)
-    })
-    loadBoundarySearchCatalog(controller.signal)
-      .then((records) => {
-        setBoundarySearchRecords(records)
-        setBoundarySearchState('ready')
-      })
-      .catch((error) => {
-        if ((error as Error).name === 'AbortError') return
-        setBoundarySearchState('error')
-        setBoundarySearchError((error as Error).message || 'Unable to load the boundary search catalog.')
-      })
+    // Only a label beside each level: without it a level is counted once it has loaded.
+    loadBoundaryCounts(controller.signal)
+      .then(setPublishedCounts)
+      .catch(() => undefined)
     return () => controller.abort()
-  }, [boundarySearchAttempt, boundarySearchRequested])
+  }, [])
 
   useEffect(() => {
     if (!initialShareToken) return
@@ -1245,6 +1181,7 @@ function BoundariesSection() {
         setSelectedId(typeof shareState.selectedId === 'string' ? shareState.selectedId : null)
         setSelectedParentId(typeof shareState.selectedParentId === 'string' ? shareState.selectedParentId : null)
         setQuery(typeof shareState.query === 'string' ? shareState.query : '')
+        setWithin(sharedWithin(shareState.within, nextLevels))
         setFitSelectedRegion(false)
         setCompareIds([])
         setSurfaceDifferenceMode(false)
@@ -1275,77 +1212,6 @@ function BoundariesSection() {
     })
     return layers
   }, [activeSources, boundarySearchLayers, sourceLevels])
-
-  const boundarySearchGroups = useMemo(
-    () => [...new Set(boundarySearchRecords.map((record) => record.group))].sort(regionCollator.compare),
-    [boundarySearchRecords],
-  )
-  const boundarySearchSources = useMemo(() => {
-    const bySource = new globalThis.Map<BoundarySource, string>()
-    boundarySearchRecords.forEach((record) => {
-      if (boundarySearchGroup && record.group !== boundarySearchGroup) return
-      bySource.set(record.source, record.sourceLabel)
-    })
-    return [...bySource.entries()]
-      .map(([value, label]) => ({ value, label }))
-      .sort((a, b) => regionCollator.compare(a.label, b.label))
-  }, [boundarySearchGroup, boundarySearchRecords])
-  const boundarySearchLevels = useMemo(() => {
-    const byLevel = new globalThis.Map<RegionLevel, string>()
-    boundarySearchRecords.forEach((record) => {
-      if (boundarySearchGroup && record.group !== boundarySearchGroup) return
-      if (boundarySearchSource && record.source !== boundarySearchSource) return
-      byLevel.set(record.level, record.levelLabel)
-    })
-    return [...byLevel.entries()]
-      .map(([value, label]) => ({ value, label }))
-      .sort((a, b) => regionCollator.compare(a.label, b.label))
-  }, [boundarySearchGroup, boundarySearchRecords, boundarySearchSource])
-  const boundarySearchMatches = useMemo(
-    () =>
-      boundarySearchQuery.trim().length < 2
-        ? []
-        : searchBoundaryCatalog(
-            boundarySearchRecords,
-            boundarySearchQuery,
-            {
-              group: boundarySearchGroup || undefined,
-              source: boundarySearchSource || undefined,
-              level: boundarySearchLevel || undefined,
-              match: boundarySearchMatchMode,
-            },
-            boundarySearchRecords.length,
-          ),
-    [
-      boundarySearchGroup,
-      boundarySearchLevel,
-      boundarySearchMatchMode,
-      boundarySearchQuery,
-      boundarySearchRecords,
-      boundarySearchSource,
-    ],
-  )
-  const searchPagination = usePagination(
-    boundarySearchMatches,
-    20,
-    JSON.stringify([
-      boundarySearchQuery,
-      boundarySearchGroup,
-      boundarySearchSource,
-      boundarySearchLevel,
-      boundarySearchMatchMode,
-    ]),
-  )
-  const boundarySearchResults = searchPagination.items
-  const boundarySearchMatchLayers = useMemo<ActiveLayer[]>(() => {
-    const seen = new Set<string>()
-    return boundarySearchMatches.flatMap(({ record }) => {
-      const key = cacheKey(record.source, record.level)
-      if (seen.has(key)) return []
-      seen.add(key)
-      return [{ source: record.source, level: record.level, key }]
-    })
-  }, [boundarySearchMatches])
 
   const activeCensusChunkLevel = useMemo<ChunkedCensusLevel | null>(() => {
     const chunkedLayer = activeLayers.find((layer) => isChunkedCensusLayer(layer) && !isDbPmtilesLayer(layer))
@@ -1664,7 +1530,8 @@ function BoundariesSection() {
           } satisfies BoundaryCacheEntry)
         : cache[layer.key]
       const regions = chunkedLayer && !pmtilesLayer ? censusChunkRegions : (entry?.regions ?? EMPTY_REGIONS)
-      const filteredRegions = term ? regions.filter((region) => regionSearchText(region).includes(term)) : regions
+      const inside = regionsInside(regions, within[layer.source] ?? null)
+      const filteredRegions = term ? inside.filter((region) => regionSearchText(region).includes(term)) : inside
 
       return {
         ...layer,
@@ -1692,6 +1559,7 @@ function BoundariesSection() {
     censusLoadingChunkIds.length,
     query,
     sourceOpacities,
+    within,
   ])
 
   const enabledParentBoundaryViews = useMemo<ParentBoundaryView[]>(
@@ -1836,9 +1704,6 @@ function BoundariesSection() {
   const activeErrors = activeLayerViews.filter((layer) => layer.error)
   const topLayerKey = activeLayerViews[activeLayerViews.length - 1]?.key ?? null
   const hasDbPmtilesLayer = activeLayerViews.some(isDbPmtilesLayer)
-  const hasNamedWatershedLayer = activeLayerViews.some(isNamedWatershedLayer)
-  const activeRange = useMemo(() => levelRange(allRegions), [allRegions])
-  const visibleRange = useMemo(() => levelRange(allMapVisibleRegions), [allMapVisibleRegions])
   const fitRegions = useMemo(
     () =>
       activeLayerViews
@@ -1879,6 +1744,9 @@ function BoundariesSection() {
       selectedId,
       selectedParentId,
       query: query.trim() ? query : undefined,
+      within: activeSources.some((source) => within[source])
+        ? Object.fromEntries(activeSources.flatMap((source) => (within[source] ? [[source, within[source]]] : [])))
+        : undefined,
     }
   }, [
     activeSources,
@@ -1892,6 +1760,7 @@ function BoundariesSection() {
     selectedPolygonFocuses,
     sourceLevels,
     sourceOpacities,
+    within,
   ])
 
   useEffect(() => {
@@ -1944,6 +1813,7 @@ function BoundariesSection() {
       if (removingSource) {
         const removedScope = cacheKey(nextSource, sourceLevels[nextSource] ?? getDefaultLevelForSource(nextSource))
         clearPolygonFocusForScopes(new Set([removedScope]))
+        setWithin((current) => ({ ...current, [nextSource]: undefined }))
       }
       setActiveSources((current) => {
         if (current.includes(nextSource)) {
@@ -1995,6 +1865,11 @@ function BoundariesSection() {
         enabledCensusParentLevels.forEach((level) => scopesToClear.add(`census-parent:${level}`))
       }
       setSourceLevels((current) => ({ ...current, [source]: nextLevel }))
+      // The cut holds while the new level still lies inside it, so one area can be followed down the ladder.
+      setWithin((current) => {
+        const kept = current[source]
+        return kept && !levelLiesInside(nextLevel, kept.level) ? { ...current, [source]: undefined } : current
+      })
       if (source === 'census' && nextLevel !== BC_DA_SIMPLIFIED_LEVEL) {
         setEnabledCensusParentLevels([])
       }
@@ -2024,6 +1899,34 @@ function BoundariesSection() {
     [activeSources, handleVariantChange],
   )
 
+  const levelCount = (source: BoundarySource, level: RegionLevel) => {
+    const key = cacheKey(source, level)
+    const loaded = cache[key]?.state === 'ready' ? cache[key].regions.length : null
+    return loaded ?? publishedCounts[key] ?? null
+  }
+  const loadedAreaName = (source: BoundarySource, level: RegionLevel, code: string) =>
+    cache[cacheKey(source, level)]?.regions.find((region) => region.code === code)?.name ?? null
+
+  /** Goes to an area on its own level, and selects it there. */
+  const openArea = useCallback(
+    (source: BoundarySource, area: AreaRef) => {
+      setWithin((current) => ({ ...current, [source]: undefined }))
+      handlePickerSelectLevel(source, area.level)
+      setQuery('')
+      setPendingArea({ key: cacheKey(source, area.level), code: area.code })
+    },
+    [handlePickerSelectLevel],
+  )
+  /** Goes down to a level, keeping only what lies inside one area. */
+  const openInside = useCallback(
+    (source: BoundarySource, level: RegionLevel, area: AreaRef) => {
+      setQuery('')
+      setWithin((current) => ({ ...current, [source]: area }))
+      handlePickerSelectLevel(source, level)
+    },
+    [handlePickerSelectLevel],
+  )
+
   const handleOpacityChange = useCallback((source: BoundarySource, value: number) => {
     setSourceOpacities((current) => ({ ...current, [source]: value }))
   }, [])
@@ -2043,6 +1946,7 @@ function BoundariesSection() {
         },
       ])
       handlePickerSelectLevel(record.source, record.level)
+      setWithin((current) => ({ ...current, [record.source]: undefined }))
       setQuery('')
       setFitSelectedRegion(false)
       setSelectedId(null)
@@ -2056,9 +1960,10 @@ function BoundariesSection() {
     [handlePickerSelectLevel],
   )
 
-  const selectAllBoundarySearchMatches = useCallback(() => {
-    if (boundarySearchMatches.length === 0) return
-    const records = boundarySearchMatches.map(({ record }) => record)
+  const { findAll } = search
+  const selectAllBoundarySearchMatches = useCallback(async () => {
+    const records = await findAll().catch(() => [])
+    if (records.length === 0) return
     const focuses = uniquePolygonFocuses(
       records.map((record) => ({
         id: record.id,
@@ -2067,7 +1972,12 @@ function BoundariesSection() {
     )
     setBoundarySearchTarget(null)
     setBoundarySearchBatchTarget({ requestId: Date.now(), records })
-    setBoundarySearchLayers(boundarySearchMatchLayers)
+    setBoundarySearchLayers([
+      ...new globalThis.Map(
+        records.map(({ source, level }) => [cacheKey(source, level), { source, level, key: cacheKey(source, level) }]),
+      ).values(),
+    ])
+    setWithin({})
     setQuery('')
     setFitSelectedRegion(false)
     setSelectedId(null)
@@ -2078,7 +1988,28 @@ function BoundariesSection() {
     setHiddenPolygonFocuses([])
     setCompareIds([])
     setLayerDifferenceMode(false)
-  }, [boundarySearchMatchLayers, boundarySearchMatches])
+  }, [findAll])
+
+  useEffect(() => {
+    if (!pendingArea) return
+    const layer = activeLayerViews.find((candidate) => candidate.key === pendingArea.key)
+    const region = layer?.regions.find((candidate) => candidate.code === pendingArea.code)
+    if (!layer || (layer.loading && !region)) return
+    let cancelled = false
+    queueMicrotask(() => {
+      if (cancelled) return
+      setPendingArea(null)
+      if (!region) return
+      setFitSelectedRegion(true)
+      setSelectedId(region.id)
+      setSelectedParentId(null)
+      setSelectedPmtilesFeature(null)
+      selectPolygonFocus({ id: region.id, scope: layer.key }, false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [activeLayerViews, pendingArea, selectPolygonFocus])
 
   useEffect(() => {
     if (!boundarySearchTarget) return
@@ -2359,7 +2290,9 @@ function BoundariesSection() {
               aria-expanded={selectedTrayExpanded}
             >
               <SquareStack className="size-4 shrink-0 text-muted-foreground" />
-              <h2 className="text-sm font-semibold md:truncate">{selectedFocusCards.length} selected boundaries</h2>
+              <h2 className="text-sm font-semibold md:truncate">
+                {selectedFocusCards.length} selected {selectedFocusCards.length === 1 ? 'boundary' : 'boundaries'}
+              </h2>
               <ChevronUp
                 className={cn(
                   'ml-auto size-4 shrink-0 text-muted-foreground transition-transform',
@@ -2606,257 +2539,143 @@ function BoundariesSection() {
       }
     >
       {isMobile && details}
-      <SidebarSection title="Find any boundary">
-        <SearchInput
-          icon
-          type="search"
-          value={boundarySearchQuery}
-          onFocus={() => setBoundarySearchRequested(true)}
-          onChange={(event) => {
-            setBoundarySearchRequested(true)
-            setBoundarySearchQuery(event.target.value)
-          }}
-          placeholder="Search all names, codes, and properties"
-          aria-label="Search all boundaries"
+      <SidebarSection title="Find">
+        <BoundarySearchBox
+          search={search}
+          hasLayers={activeLayerViews.length > 0}
+          mapFilter={query}
+          onMapFilterChange={setQuery}
+          openingId={boundarySearchTarget?.record.id ?? null}
+          onOpen={openBoundarySearchResult}
+          onSelectAll={selectAllBoundarySearchMatches}
+          sourceColor={(source) => SOURCE_COLORS[source].fill}
         />
-        <div className="mt-2 flex items-center gap-2">
-          <span className="shrink-0 text-xs font-medium text-muted-foreground">Match</span>
-          <StyledSelect
-            aria-label="Choose boundary search match mode"
-            value={boundarySearchMatchMode}
-            onChange={(event) => setBoundarySearchMatchMode(event.target.value as BoundarySearchMatchMode)}
-            className="h-11 md:h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs text-foreground"
-          >
-            <option value="contains">Anywhere in text</option>
-            <option value="startsWith">Starts with query</option>
-            <option value="exact">Exact field value</option>
-          </StyledSelect>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-1.5 [&>*]:min-w-0 [&>*]:grow [&>*]:basis-32">
-          <StyledSelect
-            aria-label="Filter boundary search by category"
-            value={boundarySearchGroup}
-            onChange={(event) => {
-              setBoundarySearchGroup(event.target.value)
-              setBoundarySearchSource('')
-              setBoundarySearchLevel('')
-            }}
-            className="h-11 md:h-8 min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground"
-          >
-            <option value="">All categories</option>
-            {boundarySearchGroups.map((group) => (
-              <option key={group} value={group}>
-                {group}
-              </option>
-            ))}
-          </StyledSelect>
-          <StyledSelect
-            aria-label="Filter boundary search by source"
-            value={boundarySearchSource}
-            onChange={(event) => {
-              setBoundarySearchSource(event.target.value as BoundarySource | '')
-              setBoundarySearchLevel('')
-            }}
-            className="h-11 md:h-8 min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground"
-          >
-            <option value="">All sources</option>
-            {boundarySearchSources.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </StyledSelect>
-          <StyledSelect
-            aria-label="Filter boundary search by level"
-            value={boundarySearchLevel}
-            onChange={(event) => setBoundarySearchLevel(event.target.value as RegionLevel | '')}
-            className="h-11 md:h-8 min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground"
-          >
-            <option value="">All levels</option>
-            {boundarySearchLevels.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </StyledSelect>
-        </div>
-        {boundarySearchState === 'loading' && (
-          <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="size-3.5 animate-spin" />
-            Loading the boundary catalog
-          </div>
-        )}
-        {boundarySearchState === 'error' && (
-          <div className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
-            <div>{boundarySearchError}</div>
-            <button
-              type="button"
-              onClick={() => setBoundarySearchAttempt((attempt) => attempt + 1)}
-              className="mt-1 font-medium underline underline-offset-2"
-            >
-              Try again
-            </button>
-          </div>
-        )}
-        {boundarySearchQuery.trim().length > 0 && boundarySearchQuery.trim().length < 2 && (
-          <div className="mt-2 text-xs text-muted-foreground">Enter at least two characters.</div>
-        )}
-        {boundarySearchState === 'ready' &&
-          boundarySearchQuery.trim().length >= 2 &&
-          boundarySearchResults.length === 0 && (
-            <div className="mt-2 rounded-md border border-dashed bg-muted/20 p-3 text-center text-xs text-muted-foreground">
-              No boundaries match this search and filter combination.
-            </div>
-          )}
-        {boundarySearchResults.length > 0 && (
-          <div className="mt-2 flex items-center justify-between gap-3 rounded-md border bg-muted/25 px-2.5 py-2">
-            <div className="min-w-0 text-xs text-muted-foreground">
-              <span className="font-semibold text-foreground">
-                {formatNumber(boundarySearchMatches.length)} matches
-              </span>{' '}
-              across {formatNumber(boundarySearchMatchLayers.length)} layers
-            </div>
-            <button
-              type="button"
-              onClick={selectAllBoundarySearchMatches}
-              className="inline-flex h-11 md:h-7 shrink-0 items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium text-foreground transition-colors hover:bg-accent"
-              title={`Select all ${formatNumber(boundarySearchMatches.length)} matching boundaries on the map`}
-            >
-              <SquareStack className="size-3.5" />
-              Select all
-            </button>
-          </div>
-        )}
-        {boundarySearchResults.length > 0 && (
-          <div
-            key={searchPagination.page}
-            data-boundary-search-results
-            className="mt-2 max-h-72 divide-y overflow-y-auto rounded-md border bg-background"
-          >
-            {boundarySearchResults.map(({ record, matchedField }) => {
-              const opening = boundarySearchTarget?.record.id === record.id
-              const identityField =
-                matchedField && !['boundaryName', 'name', 'boundaryCode', 'code'].includes(matchedField[0])
-                  ? matchedField
-                  : null
-              return (
-                <button
-                  key={record.id}
-                  type="button"
-                  onClick={() => openBoundarySearchResult(record)}
-                  className="block w-full px-3 py-2 text-left transition-colors hover:bg-accent"
-                >
-                  <div className="flex items-start gap-2">
-                    <span
-                      className="mt-1 size-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: SOURCE_COLORS[record.source].fill }}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-start justify-between gap-2">
-                        <span className="text-xs font-semibold text-foreground">{record.name}</span>
-                        <span className="shrink-0 text-xs text-muted-foreground">{record.code}</span>
-                      </span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">
-                        {record.sourceLabel} · {record.levelLabel}
-                      </span>
-                      {identityField && (
-                        <span className="mt-0.5 block text-xs text-muted-foreground">
-                          Matched {identityField[0]}: {identityField[1]}
-                        </span>
-                      )}
-                      {opening && (
-                        <span className="mt-1 flex items-center gap-1 text-xs font-medium text-primary">
-                          <Loader2 className="size-3 animate-spin" />
-                          Opening on map
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-        )}
-        {searchPagination.pageCount > 1 && (
-          <PaginationControls
-            page={searchPagination.page}
-            pageCount={searchPagination.pageCount}
-            onPageChange={searchPagination.setPage}
-            label="Boundary search pages"
-          />
-        )}
       </SidebarSection>
 
-      <SidebarSection title="Study areas">
-        {activeSources.length === 0 && boundarySearchLayers.length === 0 ? (
-          <button
-            type="button"
-            onClick={() => handleSourcePickerOpenChange(true)}
-            className="w-full rounded-md border border-dashed bg-muted/20 p-3 text-left transition-colors hover:border-primary/50 hover:bg-muted/40"
-          >
-            <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-              <Plus className="size-3.5 text-muted-foreground" />
-              Choose study areas
-            </div>
-            <div className="mt-1 text-xs leading-4 text-muted-foreground">
-              {BOUNDARY_EXPLORER_SOURCE_OPTIONS.length} boundary sources across {STUDY_AREA_GROUP_ORDER.length}{' '}
-              categories.
-            </div>
-          </button>
-        ) : (
-          <div className="space-y-1.5">
-            {boundarySearchLayers.length > 0 && (
-              <div className="flex items-center gap-2 rounded-md border border-primary/40 bg-primary/5 px-2.5 py-2">
-                <SquareStack className="size-3.5 shrink-0 text-primary" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-medium text-foreground">Search selection</div>
-                  <div className="text-xs leading-4 text-muted-foreground">
-                    {formatNumber(selectedPolygonFocuses.length)} boundaries ·{' '}
-                    {formatNumber(boundarySearchLayers.length)} layers
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={clearSelectedFocuses}
-                  aria-label="Clear search selection"
-                  title="Clear search selection"
-                  className="flex size-6 shrink-0 items-center justify-center rounded border bg-background text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  <X className="size-3.5" />
-                </button>
+      <SidebarSection title="Layers" icon={SquareStack}>
+        <div className="space-y-2">
+          {boundarySearchLayers.length > 0 && (
+            <div className="flex items-center gap-2 rounded-md border border-primary/40 bg-primary/5 px-2.5 py-2">
+              <SquareStack className="size-3.5 shrink-0 text-primary" />
+              <div className="min-w-0 flex-1 text-xs">
+                <span className="font-medium text-foreground">Search selection</span>{' '}
+                <span className="text-muted-foreground">
+                  {formatNumber(selectedPolygonFocuses.length)} boundaries in{' '}
+                  {formatNumber(boundarySearchLayers.length)} layers
+                </span>
               </div>
-            )}
-            {activeSources.map((source) => {
-              const option = BOUNDARY_EXPLORER_SOURCE_OPTIONS.find((candidate) => candidate.value === source)
-              const levelOptions = getLevelOptionsForSource(source)
-              const selectedLevel = sourceLevels[source] ?? getDefaultLevelForSource(source)
-              return (
-                <div key={source} className="flex items-center gap-2 rounded-md border bg-background px-2.5 py-1.5">
-                  <span
-                    className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: SOURCE_COLORS[source].fill }}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-medium text-foreground">{option?.label ?? source}</div>
-                    <div className="text-xs leading-4 text-muted-foreground">
-                      {getStudyAreaLevelLabel(selectedLevel)}
-                      {levelOptions.length > 1 && ` · ${levelOptions.length} levels`}
-                    </div>
+              <button
+                type="button"
+                onClick={clearSelectedFocuses}
+                aria-label="Clear search selection"
+                title="Clear search selection"
+                className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:size-6"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          )}
+          {activeSources.length === 0 && boundarySearchLayers.length === 0 && (
+            <button
+              type="button"
+              onClick={() => handleSourcePickerOpenChange(true)}
+              className="w-full rounded-md border border-dashed bg-muted/20 p-3 text-left text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:bg-muted/40"
+            >
+              <span className="flex items-center gap-2 font-medium text-foreground">
+                <Plus className="size-3.5 text-muted-foreground" />
+                Choose study areas
+              </span>
+              <span className="mt-1 block">No boundary layers selected.</span>
+            </button>
+          )}
+          {/* As on the map: the layer drawn on top is first. */}
+          {[...activeSources].reverse().map((source) => {
+            const index = activeSources.indexOf(source)
+            const level = sourceLevels[source] ?? getDefaultLevelForSource(source)
+            const layer = activeLayerViews.find((candidate) => candidate.key === cacheKey(source, level))
+            return (
+              <BoundaryLayerCard
+                key={source}
+                source={source}
+                label={sourceLabel(source)}
+                color={SOURCE_COLORS[source].fill}
+                level={level}
+                count={(value) => levelCount(source, value)}
+                onLevelChange={(value) => handleVariantChange(source, value)}
+                summary={
+                  layer
+                    ? layerSummaryText(layer, renderedLayerRegionsByKey, activeCensusChunkManifest?.features ?? null)
+                    : null
+                }
+                loading={layer?.loading ?? false}
+                within={within[source] ?? null}
+                onClearWithin={() => setWithin((current) => ({ ...current, [source]: undefined }))}
+                opacity={sourceOpacities[source] ?? 0.22}
+                onOpacityChange={(value) => handleOpacityChange(source, value)}
+                onRemove={() => toggleSource(source)}
+                help={LAYER_HELP[source]}
+                order={
+                  activeSources.length > 1
+                    ? {
+                        top: index === activeSources.length - 1,
+                        bottom: index === 0,
+                        onRaise: () => moveSource(source, 1),
+                        onLower: () => moveSource(source, -1),
+                      }
+                    : undefined
+                }
+                drag={{
+                  active: draggedSource === source,
+                  onStart: () => setDraggedSource(source),
+                  onDrop: (from) => {
+                    moveSourceTo(draggedSource ?? from, source)
+                    setDraggedSource(null)
+                  },
+                  onEnd: () => setDraggedSource(null),
+                }}
+              >
+                {level === NORTH_SOUTH_CSD_LEVEL && (
+                  <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                    {(Object.keys(NORTH_SOUTH_CSD_COLORS) as Array<keyof typeof NORTH_SOUTH_CSD_COLORS>).map(
+                      (classification) => (
+                        <span key={classification} className="inline-flex items-center gap-1.5">
+                          <span
+                            className="size-2.5 rounded-sm"
+                            style={{ backgroundColor: NORTH_SOUTH_CSD_COLORS[classification].fill }}
+                          />
+                          {classification}
+                        </span>
+                      ),
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => toggleSource(source)}
-                    aria-label={`Remove ${option?.label ?? source}`}
-                    title="Remove study area"
-                    className="flex size-6 shrink-0 items-center justify-center rounded border bg-background text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-        )}
+                )}
+              </BoundaryLayerCard>
+            )
+          })}
+          {activeLayerViews.length >= 2 && (
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={showWholeLayerDiff}
+                disabled={Boolean(layerDiffBlockedReason)}
+                aria-pressed={layerDifferenceMode}
+                title={layerDiffLayers.map((layer) => `${layer.label} · ${layer.optionLabel}`).join(' and ')}
+                className={cn(
+                  'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 md:min-h-8',
+                  layerDifferenceMode
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'bg-background text-foreground hover:bg-accent',
+                )}
+              >
+                <GitCompareArrows className="size-3.5 shrink-0" />
+                {activeLayerViews.length === 2 ? 'Show where these two differ' : 'Show where the top two differ'}
+              </button>
+              {layerDiffBlockedReason && !activeLoading && (
+                <p className="text-xs text-muted-foreground">{layerDiffBlockedReason}</p>
+              )}
+            </div>
+          )}
+        </div>
         <StudyAreaSourcePickerDialog<BoundarySource, RegionLevel>
           open={sourcePickerOpen}
           onOpenChange={handleSourcePickerOpenChange}
@@ -2868,292 +2687,6 @@ function BoundariesSection() {
           onToggleSource={toggleSource}
           sourceLevels={sourceLevels}
           onSelectLevel={handlePickerSelectLevel}
-        />
-      </SidebarSection>
-
-      <SidebarSection title="Hierarchy / variant" icon={SquareStack}>
-        <div className="space-y-3">
-          {activeLayerViews.length === 0 && (
-            <div className="rounded-md border border-dashed bg-muted/20 p-3 text-xs text-muted-foreground">
-              No study areas selected.
-            </div>
-          )}
-          {activeLayerViews.length >= 2 && (
-            <div className="rounded-md border bg-background p-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-foreground">Layer diff</div>
-                  <div className="mt-0.5 text-xs text-muted-foreground">
-                    {layerDiffLayers.map((layer) => layer.label).join(' vs ')}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={showWholeLayerDiff}
-                  disabled={Boolean(layerDiffBlockedReason)}
-                  className={cn(
-                    'inline-flex h-11 md:h-8 items-center gap-2 rounded-md border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-                    layerDifferenceMode
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'bg-background text-muted-foreground hover:bg-accent hover:text-foreground',
-                  )}
-                  title={layerDiffBlockedReason ?? 'Diff the two top active layers'}
-                >
-                  <GitCompareArrows className="size-3.5" />
-                  Diff top layers
-                </button>
-              </div>
-              {layerDiffBlockedReason && (
-                <div className="mt-2 text-xs leading-4 text-muted-foreground">{layerDiffBlockedReason}</div>
-              )}
-            </div>
-          )}
-          {activeSources.map((source, index) => {
-            const selectedLevel = sourceLevels[source] ?? getDefaultLevelForSource(source)
-            const options = getLevelOptionsForSource(source)
-            const opacity = sourceOpacities[source] ?? 0.22
-            const selectedLayer = activeLayerViews.find((layer) => layer.key === cacheKey(source, selectedLevel))
-            const renderedCount = selectedLayer ? layerVisibleCount(selectedLayer, renderedLayerRegionsByKey) : 0
-            return (
-              <div
-                key={source}
-                onDragOver={(event) => {
-                  event.preventDefault()
-                  event.dataTransfer.dropEffect = 'move'
-                }}
-                onDrop={(event) => {
-                  event.preventDefault()
-                  const fromData = event.dataTransfer.getData('text/plain') as BoundarySource
-                  moveSourceTo(draggedSource ?? fromData, source)
-                  setDraggedSource(null)
-                }}
-                onDragEnd={() => setDraggedSource(null)}
-                className={cn('rounded-md border bg-muted/20 p-2', draggedSource === source && 'opacity-50')}
-              >
-                <div className="mb-2 flex flex-wrap items-center gap-2 px-1">
-                  <span
-                    draggable
-                    onDragStart={(event) => {
-                      setDraggedSource(source)
-                      event.dataTransfer.effectAllowed = 'move'
-                      event.dataTransfer.setData('text/plain', source)
-                    }}
-                    onDragEnd={() => setDraggedSource(null)}
-                    className="flex size-6 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground active:cursor-grabbing"
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Drag ${sourceLabel(source)} layer`}
-                    title="Drag to reorder"
-                  >
-                    <GripVertical className="size-4" aria-hidden="true" />
-                  </span>
-                  <span className="size-2.5 rounded-full" style={{ backgroundColor: SOURCE_COLORS[source].fill }} />
-                  <span className="min-w-0 flex-1 basis-20 text-xs font-semibold text-foreground">
-                    {sourceLabel(source)}
-                  </span>
-                  <span className="min-w-0 rounded border bg-background px-1.5 py-0.5 text-xs text-muted-foreground">
-                    {index === activeSources.length - 1 ? 'Top' : `Layer ${index + 1}`}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => moveSource(source, -1)}
-                    disabled={index === 0}
-                    className="flex size-11 md:size-6 items-center justify-center rounded border bg-background text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
-                    aria-label={`Move ${sourceLabel(source)} down`}
-                    title="Move lower"
-                  >
-                    <ArrowDown className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => moveSource(source, 1)}
-                    disabled={index === activeSources.length - 1}
-                    className="flex size-11 md:size-6 items-center justify-center rounded border bg-background text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40"
-                    aria-label={`Move ${sourceLabel(source)} up`}
-                    title="Move higher"
-                  >
-                    <ArrowUp className="size-3.5" />
-                  </button>
-                </div>
-                <div className="mb-2 rounded-md border bg-background p-2">
-                  <div className="mb-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span>Transparency</span>
-                    <span>{Math.round(opacity * 100)}% fill</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.04}
-                    max={0.65}
-                    step={0.01}
-                    value={opacity}
-                    onInput={(event) => handleOpacityChange(source, Number(event.currentTarget.value))}
-                    onChange={(event) => handleOpacityChange(source, Number(event.target.value))}
-                    className="w-full accent-primary"
-                    aria-label={`${sourceLabel(source)} fill opacity`}
-                    draggable={false}
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onMouseDown={(event) => event.stopPropagation()}
-                    onDragStart={(event) => {
-                      event.preventDefault()
-                      event.stopPropagation()
-                    }}
-                  />
-                </div>
-                <div className="grid gap-1.5">
-                  {options.map((option) => {
-                    const entry = cache[cacheKey(source, option.value)]
-                    const optionChunkedLevel = source === 'census' ? chunkedCensusSource(option.value) : null
-                    const optionIsActiveChunked =
-                      optionChunkedLevel != null && activeCensusChunkLevel === optionChunkedLevel
-                    const optionManifest = optionChunkedLevel
-                      ? (censusChunkManifests[optionChunkedLevel] ?? null)
-                      : null
-                    const optionDetailLevel = optionIsActiveChunked
-                      ? activeCensusChunkDetailLevel
-                      : chooseBcDaLevel(optionManifest, mapZoom)
-                    const optionRegions = optionIsActiveChunked ? censusChunkRegions : (entry?.regions ?? EMPTY_REGIONS)
-                    const range = levelRange(optionRegions)
-                    const chunkCount =
-                      optionChunkedLevel && optionDetailLevel
-                        ? Object.keys(censusChunkRegionsByKey).filter((key) =>
-                            key.startsWith(`${optionChunkedLevel}:${optionDetailLevel.id}:`),
-                          ).length
-                        : 0
-                    const totalChunkCount = optionDetailLevel?.chunks.length ?? 0
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        onClick={() => handleVariantChange(source, option.value)}
-                        className={cn(
-                          'rounded-md border px-2.5 py-2 text-left transition-colors',
-                          selectedLevel === option.value
-                            ? 'border-primary bg-primary/10'
-                            : 'border-border bg-background hover:bg-accent',
-                        )}
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="text-xs font-medium">{option.label}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {optionChunkedLevel === BC_DB_CHUNKED_LEVEL
-                              ? 'PMTiles'
-                              : optionChunkedLevel
-                                ? optionManifest
-                                  ? optionDetailLevel
-                                    ? `${formatNumber(optionRegions.length)} / ${formatNumber(optionManifest.features)} loaded`
-                                    : 'Not loaded'
-                                  : 'Not loaded'
-                                : entry
-                                  ? `${formatNumber(entry.regions.length)} areas`
-                                  : 'Not loaded'}
-                          </span>
-                        </div>
-                        <div className="mt-1 text-xs text-muted-foreground">
-                          {optionChunkedLevel && optionDetailLevel
-                            ? `Detail: ${optionDetailLevel.label} · Chunks: ${formatNumber(chunkCount)} / ${formatNumber(totalChunkCount)} · ${formatGzipMiB(optionDetailLevel.gzipBytes) ?? '--'} total`
-                            : `Area range: ${entry && entry.regions.length > 0 ? `${formatArea(range.min)} - ${formatArea(range.max)}` : '--'}`}
-                          {optionChunkedLevel && optionRegions.length > 0 && (
-                            <>
-                              {' '}
-                              · Area range: {formatArea(range.min)} - {formatArea(range.max)}
-                            </>
-                          )}
-                          {option.value === BC_DA_SIMPLIFIED_LEVEL &&
-                            selectedLevel === option.value &&
-                            enabledCensusParentLevels.length > 0 && <> · DA hidden by parent outline</>}
-                        </div>
-                        {option.value === NORTH_SOUTH_CSD_LEVEL && selectedLevel === option.value && (
-                          <div className="mt-2 flex flex-wrap gap-3 border-t border-border/70 pt-2 text-xs text-muted-foreground">
-                            {(Object.keys(NORTH_SOUTH_CSD_COLORS) as Array<keyof typeof NORTH_SOUTH_CSD_COLORS>).map(
-                              (classification) => (
-                                <span key={classification} className="inline-flex items-center gap-1.5">
-                                  <span
-                                    className="size-2.5 rounded-sm"
-                                    style={{ backgroundColor: NORTH_SOUTH_CSD_COLORS[classification].fill }}
-                                  />
-                                  {classification}
-                                </span>
-                              ),
-                            )}
-                          </div>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-                {source === 'postal' && (
-                  <PostalHierarchyControls
-                    level={
-                      selectedLevel === 'fsa' || selectedLevel === 'postalPrefix2' ? selectedLevel : 'postalRegion'
-                    }
-                    onChange={(level) => handleVariantChange(source, level)}
-                  />
-                )}
-                {source === 'namedWatershed' && selectedLayer && !selectedLayer.loading && (
-                  <div className="mt-2 rounded-md border border-sky-200 bg-sky-50 p-2.5 text-xs leading-4 text-sky-950 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100">
-                    <div className="font-semibold">Nested cumulative drainage areas</div>
-                    <div className="mt-1 text-sky-800 dark:text-sky-200">
-                      These boundaries overlap by design; they are not a province-wide partition.
-                    </div>
-                    <div className="mt-1 text-sky-800 dark:text-sky-200">
-                      This selection loads {formatNumber(selectedLayer.regions.length)} official{' '}
-                      {getStudyAreaLevelLabel(selectedLevel).toLowerCase()} watersheds and shows{' '}
-                      {formatNumber(renderedCount)} after search or focus filters.
-                    </div>
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </SidebarSection>
-
-      <SidebarSection title="Area summary">
-        <StatGroup
-          variant="tiles"
-          size="sm"
-          columns={2}
-          items={[
-            { label: 'Study areas', value: formatNumber(activeLayerViews.length) },
-            {
-              label: 'Shown on map',
-              value: activeLoading
-                ? '...'
-                : `${formatNumber(allMapVisibleRegions.length)}${hasDbPmtilesLayer ? ' + PMTiles' : ''}`,
-            },
-            {
-              label: hasNamedWatershedLayer ? 'Area sum*' : 'Total area',
-              value: activeLoading ? '...' : formatArea(visibleRange.total || activeRange.total),
-            },
-            { label: 'Largest', value: activeLoading ? '...' : formatArea(visibleRange.max || activeRange.max) },
-          ]}
-        />
-        {hasNamedWatershedLayer && (
-          <div className="mt-2 text-xs leading-4 text-muted-foreground">
-            * Named-watershed areas overlap and nest, so their displayed-area sum is not a unique land-area total.
-          </div>
-        )}
-        <div className="mt-3 space-y-2 rounded-md border bg-muted/25 p-3 text-xs text-muted-foreground">
-          {activeLayerViews.length === 0 && <div>No boundary layers selected.</div>}
-          {activeLayerViews.map((layer) => (
-            <div key={layer.key} className="flex items-center justify-between gap-3">
-              <span className="min-w-0">{layer.label}</span>
-              <span className="shrink-0 font-medium text-foreground">
-                {layerSummaryText(layer, renderedLayerRegionsByKey, censusLoadingChunkIds.length)}
-              </span>
-            </div>
-          ))}
-        </div>
-      </SidebarSection>
-
-      <SidebarSection title="Filter boundaries on map">
-        <SearchInput
-          icon
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onClear={() => setQuery('')}
-          placeholder="Filter selected layers"
-          aria-label="Filter selected layers"
         />
       </SidebarSection>
 
@@ -3296,12 +2829,7 @@ function BoundariesSection() {
                               <span>{region.code}</span>
                               <span>{formatArea(region.areaKm2)}</span>
                             </div>
-                            {region.source === 'census' &&
-                              censusParentSummary(region.feature.properties ?? {}, region.level) && (
-                                <div className="mt-1 text-xs leading-4 text-muted-foreground">
-                                  {censusParentSummary(region.feature.properties ?? {}, region.level)}
-                                </div>
-                              )}
+                            <RegionParents region={region} />
                           </button>
                           <div className="mt-2 flex items-center justify-between gap-2">
                             <span className="min-w-0 rounded border bg-background px-1.5 py-0.5 text-xs text-muted-foreground">
@@ -3485,7 +3013,12 @@ function BoundariesSection() {
                   hoverHtml={
                     hoverEnabled
                       ? (properties) => {
-                          const parents = censusParentSummary(properties, layer.level)
+                          const parents = parentText(
+                            layer.source,
+                            layer.level,
+                            pmtilesFeatureCode(properties),
+                            properties,
+                          )
                           return `<div class="min-w-48 max-w-80 rounded-md border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
 	                          <div class="font-semibold leading-5">${escapeHtml(pmtilesFeatureName(properties))}</div>
 	                          <div class="mt-1 text-muted-foreground">${escapeHtml(sourceLabel(layer.source))} &middot; ${escapeHtml(getStudyAreaLevelLabel(layer.level))}</div>
@@ -3517,7 +3050,12 @@ function BoundariesSection() {
                   hoverHtml={
                     hoverEnabled
                       ? (properties) => {
-                          const parents = censusParentSummary(properties, layer.level)
+                          const parents = parentText(
+                            layer.source,
+                            layer.level,
+                            String(properties.boundaryCode ?? ''),
+                            properties,
+                          )
                           const northSouth = northSouthValue(properties)
                           return `<div class="min-w-48 max-w-80 rounded-md border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
                           <div class="font-semibold leading-5">${escapeHtml(String(properties.boundaryName ?? ''))}</div>
@@ -3635,29 +3173,23 @@ function BoundariesSection() {
                   Cumulative drainage area; may overlap and contain other named watersheds.
                 </div>
               )}
-              {selectedRegion.source === 'census' &&
-                censusParentRows(selectedRegion.feature.properties ?? {}, selectedRegion.level).length > 0 && (
-                  <div className="mt-3 space-y-1.5 rounded border bg-muted/30 p-2 text-xs">
-                    {censusParentRows(selectedRegion.feature.properties ?? {}, selectedRegion.level).map((row) => (
-                      <div key={row.label} className="flex items-start justify-between gap-3">
-                        <span className="text-muted-foreground">{row.label}</span>
-                        <span className="text-right font-medium text-foreground">
-                          {String(row.name ?? row.code)}
-                          {Boolean(row.code && row.name) && (
-                            <span className="ml-1 text-muted-foreground">({String(row.code)})</span>
-                          )}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+              <div className="mt-2">
+                <AreaPath
+                  area={{ ...selectedRegion, properties: selectedRegion.feature.properties ?? {} }}
+                  nameOf={(level, code) => loadedAreaName(selectedRegion.source, level, code)}
+                  onOpenParent={(parent) => openArea(selectedRegion.source, parent)}
+                  onOpenInside={(level, area) => openInside(selectedRegion.source, level, area)}
+                  // Blocks come from tiles, which have no list to cut to one area.
+                  canOpenInside={(level) => level !== BC_DB_CHUNKED_LEVEL}
+                />
+              </div>
               <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded border bg-muted/30 p-2">
                   <div className="text-xs text-muted-foreground">Study area</div>
                   <div className="font-medium text-foreground">{sourceLabel(selectedRegion.source)}</div>
                 </div>
                 <div className="rounded border bg-muted/30 p-2">
-                  <div className="text-xs text-muted-foreground">Hierarchy / variant</div>
+                  <div className="text-xs text-muted-foreground">Level</div>
                   <div className="font-medium text-foreground">{getStudyAreaLevelLabel(selectedRegion.level)}</div>
                 </div>
                 <div className="rounded border bg-muted/30 p-2">
@@ -3726,28 +3258,25 @@ function BoundariesSection() {
               <div className="mt-1 text-xs text-muted-foreground">
                 {pmtilesFeatureCode(selectedPmtilesFeature.properties)}
               </div>
-              {censusParentRows(selectedPmtilesFeature.properties, BC_DB_CHUNKED_LEVEL).length > 0 && (
-                <div className="mt-3 space-y-1.5 rounded border bg-muted/30 p-2 text-xs">
-                  {censusParentRows(selectedPmtilesFeature.properties, BC_DB_CHUNKED_LEVEL).map((row) => (
-                    <div key={row.label} className="flex items-start justify-between gap-3">
-                      <span className="text-muted-foreground">{row.label}</span>
-                      <span className="text-right font-medium text-foreground">
-                        {String(row.name ?? row.code)}
-                        {Boolean(row.code && row.name) && (
-                          <span className="ml-1 text-muted-foreground">({String(row.code)})</span>
-                        )}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <div className="mt-2">
+                <AreaPath
+                  area={{
+                    source: 'census',
+                    level: BC_DB_CHUNKED_LEVEL,
+                    code: pmtilesFeatureCode(selectedPmtilesFeature.properties),
+                    name: pmtilesFeatureName(selectedPmtilesFeature.properties),
+                    properties: selectedPmtilesFeature.properties,
+                  }}
+                  onOpenParent={(parent) => openArea('census', parent)}
+                />
+              </div>
               <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded border bg-muted/30 p-2">
                   <div className="text-xs text-muted-foreground">Study area</div>
                   <div className="font-medium text-foreground">Census boundaries</div>
                 </div>
                 <div className="rounded border bg-muted/30 p-2">
-                  <div className="text-xs text-muted-foreground">Hierarchy / variant</div>
+                  <div className="text-xs text-muted-foreground">Level</div>
                   <div className="font-medium text-foreground">{getStudyAreaLevelLabel(BC_DB_CHUNKED_LEVEL)}</div>
                 </div>
                 <div className="rounded border bg-muted/30 p-2">
@@ -3811,4 +3340,10 @@ function BoundariesSection() {
   )
 }
 
-export default BoundariesSection
+export default function BoundariesPage() {
+  return (
+    <BoundariesState>
+      <BoundariesSection />
+    </BoundariesState>
+  )
+}

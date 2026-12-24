@@ -1,9 +1,9 @@
 # Boundary search catalog
 
-Open **MISC → Boundaries** at `/misc?tab=boundaries`. The explorer has two search modes.
+Open **MISC → Boundaries** at `/misc?tab=boundaries`. The **Find** box searches in two places.
 
-- **Find any boundary** searches the generated catalog across sources and levels, including layers that are not on the map yet.
-- **Filter boundaries on map** filters only the currently selected and loaded layers.
+- **All boundaries** searches the generated catalog across sources and levels, including layers that are not on the map yet. **Filters** narrows it by category, source, level and how the text must match.
+- **On the map** filters only the currently selected and loaded layers.
 
 The explorer adds a compressed `s` parameter to share layers, selections and filters. An empty view needs only the tab. Older `/dev/boundaries` links redirect to this tab and restore saved views.
 
@@ -21,6 +21,8 @@ public/data/boundary-search/catalog.json.gz
 ```
 
 The manifest carries a content revision used in the catalog request URL. The catalog is loaded lazily when the global search is first used.
+
+The catalog is about 27 MB once unpacked, so only a worker reads it (`src/maps/boundaries/boundarySearch.worker.ts`). The page asks the worker for one page of matches at a time through the atoms in `src/maps/boundaries/state/search.ts`, and for every match only on **Select all**. Never load the catalog on the page itself.
 
 Both `predev` and `prebuild` run the generator after `data:sync-from-bcdatamapper`. The GitHub Pages workflow therefore compiles the catalog from the exact `bcdatamapper` revision assembled for that deployment. `public/data/boundary-search` is generated deployment output under the already-ignored `public/data` tree and must not be force-added to PGMaps.
 

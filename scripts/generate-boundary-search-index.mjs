@@ -356,6 +356,10 @@ for (const record of records) {
   seenIds.add(record.id)
 }
 
+// How many areas each level has, so the page can say it before a level's file is loaded.
+const counts = {}
+for (const { source, level } of records) counts[`${source}:${level}`] = (counts[`${source}:${level}`] ?? 0) + 1
+
 const catalog = JSON.stringify({ version: 1, records })
 const compressed = gzipSync(catalog, { level: 9 })
 const revision = createHash('sha256').update(compressed).digest('hex').slice(0, 12)
@@ -364,7 +368,8 @@ const manifest = {
   generatedAt: new Date().toISOString(),
   records: records.length,
   sources: [...new Set(records.map((record) => record.source))].length,
-  levels: [...new Set(records.map((record) => `${record.source}:${record.level}`))].length,
+  levels: Object.keys(counts).length,
+  counts,
   catalog: {
     file: 'catalog.json.gz',
     revision,

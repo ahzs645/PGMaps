@@ -1,6 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Check, ChevronDown } from 'lucide-react'
-import type { StudyAreaLevelOption, StudyAreaSourceOption } from '@/lib/studyArea'
+import {
+  levelRelation,
+  type BoundarySource,
+  type StudyAreaLevelOption,
+  type StudyAreaSourceOption,
+} from '@/lib/studyArea'
 import { cn } from '@/lib/utils'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { SearchInput } from '@/components/ui/map-panels'
@@ -183,7 +188,7 @@ export function StudyAreaPickerRows<TSource extends string, TLevel extends strin
                           )}
                         >
                           <span className="min-w-0 flex-1 truncate font-medium">{level.label}</span>
-                          {levelIndex === 0 && (
+                          {levelIndex === 0 && levelRelation(option.value as BoundarySource) === 'nested' && (
                             <span className="shrink-0 rounded border bg-background px-1.5 py-0.5 text-[0.625rem] uppercase tracking-wide text-muted-foreground">
                               Top
                             </span>
