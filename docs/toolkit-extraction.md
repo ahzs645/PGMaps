@@ -50,6 +50,21 @@ requires a browser with CSS `@scope` support.
 Editorial and scene reading layouts also follow their nearest workspace's
 responsive mode, so a narrow story embed stacks on a wide desktop page.
 
+Grid and overlay analysis is package-owned: `@pgmaps/geo-toolkit/analysis` holds layer overlays
+(clip, intersect, erase, identity, union, update, dissolve), surface grids, depression policies, flow
+routing, floodplain grid steps and stream burning, contours and spatial weights;
+`/terrain` holds slope and aspect, sightlines, the viewshed and earth curvature. The old PG Maps paths
+(`src/lib/watershed/{surfaceGrid,drainagePolicies,flow}.ts`, `src/lib/floodplain/{grid,burn}.ts`,
+`src/lib/mapSheet/contours.ts`, `src/lib/photoMatching/curvature.ts`,
+`src/maps/scorebuilder/lib/spatialWeights.ts`, `src/features/terrain-viewshed/{model,combined}.ts`) are
+re-exports: change the package, not them. `src/lib/geo/albersOverlay.ts` keeps the BC Albers projection
+and `src/pages/dev-forestry/visibility.ts` the forestry line and area sampling, both on the package's
+primitives.
+
+Reading and writing GIS files is package-owned too: `@pgmaps/geo-toolkit/vector-files` takes a loader for
+gdal3.js, and `src/pages/dev-avast/gdal.ts` gives it PG Maps' copy. `/bc-albers` converts between WGS84 and
+EPSG:3005; `src/lib/geo/bcAlbers.ts` re-exports it.
+
 ## Independent consumer
 
 The toolkit repository's `examples/toolkit-consumer` is a separate Vite application using package exports

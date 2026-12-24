@@ -1,25 +1,33 @@
 /**
- * Overlays in BC Albers on JSTS: projecting WGS84 shapes, intersections and unions that retry on a
+ * Overlays in BC Albers on the toolkit's JSTS calls (`@pgmaps/geo-toolkit/analysis/planar`): projecting WGS84 shapes, intersections and unions that retry on a
  * coarser grid when JSTS fails to node them, and the footprint overlays the ground reads take
  * (`groundOverlay`: how much of a footprint each record covers, the footprint grown by a margin,
  * lines and points near it). Moved from the block planner's old forest calculation
  * (`src/pages/block-planning/oldForest/oldForest.ts`, which re-exports them) so the legal review
  * tool reads the ground through the same overlays. DOM- and network-free.
  */
-import GeoJSONReader from 'jsts/org/locationtech/jts/io/GeoJSONReader.js'
-import GeoJSONWriter from 'jsts/org/locationtech/jts/io/GeoJSONWriter.js'
-import GeometryFactory from 'jsts/org/locationtech/jts/geom/GeometryFactory.js'
 import type Geometry from 'jsts/org/locationtech/jts/geom/Geometry.js'
 import BufferOp from 'jsts/org/locationtech/jts/operation/buffer/BufferOp.js'
 import BufferParameters from 'jsts/org/locationtech/jts/operation/buffer/BufferParameters.js'
 import DistanceOp from 'jsts/org/locationtech/jts/operation/distance/DistanceOp.js'
 import OverlayOp from 'jsts/org/locationtech/jts/operation/overlay/OverlayOp.js'
 import UnaryUnionOp from 'jsts/org/locationtech/jts/operation/union/UnaryUnionOp.js'
-import PrecisionModel from 'jsts/org/locationtech/jts/geom/PrecisionModel.js'
 import GeometryPrecisionReducer from 'jsts/org/locationtech/jts/precision/GeometryPrecisionReducer.js'
 import IsValidOp from 'jsts/org/locationtech/jts/operation/valid/IsValidOp.js'
 import TopologyPreservingSimplifier from 'jsts/org/locationtech/jts/simplify/TopologyPreservingSimplifier.js'
 import polygonClipping from 'polygon-clipping'
+import {
+  area,
+  coarse,
+  factory,
+  intersection,
+  intersects,
+  polygonal,
+  reader,
+  robust,
+  union,
+  writer,
+} from '@pgmaps/geo-toolkit/analysis/planar'
 import { albersToLngLat, lngLatToAlbers } from './bcAlbers'
 
 // The global GeoJSON types: the road designer's standalone build lists no `geojson` package.
@@ -36,39 +44,10 @@ export type Shape = Polygon | MultiPolygon
 
 export const SQ_M_PER_HA = 10_000
 
-export const factory = new GeometryFactory()
-export const reader = new GeoJSONReader(factory)
-export const writer = new GeoJSONWriter()
+export { area, coarse, factory, intersection, intersects, polygonal, reader, robust, union, writer }
 
 /** Projected coordinates on a 1 cm grid: noise below that is what makes JSTS's overlays fail to node. */
 const snap = ([x, y]: number[]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]
-/** Retries a failed overlay on a 10 cm grid, the usual cure for a non-noded intersection. */
-export const coarse = new PrecisionModel(10)
-/** The polygons of a geometry: an overlay can leave lines and points beside them, and JSTS's overlay refuses mixed collections. */
-export function polygonal(g: Geometry): Geometry {
-  const type = (x: Geometry) => (x as unknown as { getGeometryType(): string }).getGeometryType()
-  if (type(g) !== 'GeometryCollection') return g
-  const polys: Geometry[] = []
-  const walk = (x: Geometry) => {
-    const t = type(x)
-    if (t === 'Polygon') polys.push(x)
-    else if (t === 'MultiPolygon' || t === 'GeometryCollection')
-      for (let i = 0; i < x.getNumGeometries(); i++) walk(x.getGeometryN(i))
-  }
-  walk(g)
-  return factory.createMultiPolygon(polys as never) as unknown as Geometry
-}
-
-export function robust<T>(op: (...g: Geometry[]) => T, ...raw: Geometry[]): T {
-  const inputs = raw.map(polygonal)
-  try {
-    return op(...inputs)
-  } catch (e) {
-    if (!(e instanceof Error) || !/non-noded|TopologyException|found non-noded/i.test(`${e.name} ${e.message}`)) throw e
-    return op(...inputs.map((g) => GeometryPrecisionReducer.reduce(g, coarse)))
-  }
-}
-
 /** WGS84 to BC Albers on the 1 cm grid; shared with the old forest and Mackenzie calculations. */
 export const toAlbers = (shape: { type: string; coordinates: unknown }): Geometry => {
   const ring = (r: Position[]) => r.map(([x, y]) => snap(lngLatToAlbers(x, y)))
@@ -85,14 +64,6 @@ export const toAlbers = (shape: { type: string; coordinates: unknown }): Geometr
   return g
 }
 
-export const area = (g: Geometry | null) => (g ? g.getArea() : 0)
-/** Envelopes only: the overlay that follows finds whether they really meet. */
-export const intersects = (a: Geometry, b: Geometry) => a.getEnvelopeInternal().intersects(b.getEnvelopeInternal())
-export const intersection = (a: Geometry, b: Geometry): Geometry | null => {
-  if (!intersects(a, b)) return null
-  const g = robust((x, y) => OverlayOp.intersection(x, y), a, b)
-  return g.isEmpty() || !(g.getArea() > 0) ? null : g
-}
 /**
  * Unions many polygons with polygon-clipping's sweep line: JSTS's cascaded union took 21 s for
  * A6's old stands (about 2,000 polygons) where this takes 0.4 s, with the same interior to the
@@ -120,13 +91,6 @@ export function manyUnion(list: Geometry[]): Geometry | null {
   }
   return union(list)
 }
-
-export const union = (list: Geometry[]): Geometry | null =>
-  list.length === 0
-    ? null
-    : list.length === 1
-      ? list[0]
-      : robust((c) => UnaryUnionOp.union(c), factory.createGeometryCollection(list))
 
 /** Joins WGS84 polygons into one shape (the Map 2 reader's `union`). */
 export function joinShapes(shapes: Shape[]): Shape {
