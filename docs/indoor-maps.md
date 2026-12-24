@@ -465,11 +465,127 @@ its line and its length do not change, and neither does the visitor's package.
   can't be read, the trip keeps the visitor's own steps.
 - **Out of a lift** the turn is from the way its doors face (`lift-doors.json`), taken from
   the gap in each shaft's wall on the plan. The visitor always said "Head straight".
+  A corner that cannot be seen from the doors joins that step: "Leave the lift and turn left, then
+  left again".
 - **Outdoors** (`plainWalk.ts`) the numbered pieces of trail are "the path", and turns of
   45° or more are said where paths meet.
 - A leg is left as it was unless its steps lie end to end on the drawn line and are as long
   as they say. A link saved with `instruction=` counts the plain steps.
 - PGMaps Field still shows the visitor's own steps.
+
+### Lift cars
+
+`lift-doors.json` has a row for each lift, or for the floors where it differs: `at` is the network's
+landing, `door` the middle of the opening, `out` the way the door faces, and `car` the middle of the car
+with its size. They were read from the shaft walls of the map's own drawing and checked against the
+reference drawing where it covers the lift. It does not cover the two lifts of Building 10. Floor 2 of
+Lift 07-224 has no `door`, because its open side is not clear. That lift is not in the network.
+
+`liftCars.ts` draws the line from the landing through the door into the car, and out of the car on the
+next floor. That part of the line is not counted in the length. The map fills the car and puts the badge
+in its middle.
+
+### Added links
+
+`link-edits.json` joins two points of the packaged network that the visitor's own network leaves apart,
+such as the doorway by 03-3030. Each link has an `id`, `name`, `floor`, `from`, `to`, and where it was
+learned. The points are the drawing's metres and must be on points of the network. A link works both ways,
+with or without stairs.
+
+The visitor's package does not change. Its route worker holds its network in its own text, so
+`routeGraph.ts` changes a copy of that text and the page runs the copy. When the answer is the visitor's
+own, its words are used as they are. Otherwise `routeSteps.ts` writes the steps by the same rules.
+
+The walking distances have their own copy of the network. After changing a link, rebuild them:
+
+```bash
+OPENINDOORMAPS_DIR=../openindoormaps node scripts/indoor-maps/prepare-stats.mjs --write
+```
+
+PGMaps Field does not use added links, door hours or blocked areas yet.
+
+### When doors lock
+
+`door-hours.json` says when a door can be used. It is empty until somebody has checked real hours. A door
+that is not in it is always open.
+
+```json
+{
+  "id": "lift-hall",
+  "name": "the door by 03-3030",
+  "at": { "link": "03-3030-doorway" },
+  "hours": {
+    "week": { "mon": [["07:00", "22:00"]], "fri": [["07:00", "12:00"], ["13:00", "02:00"]] },
+    "dates": [{ "from": "2026-12-25", "to": "2027-01-02", "spans": [], "note": "Holidays" }],
+    "source": "Sign on the door",
+    "checked": "2026-12-23"
+  },
+  "access": "fob"
+}
+```
+
+- `at` is one of `entrance` or `room` with a number, `link` with an added link's id, or `door` with the
+  network's own number for a door.
+- A span that closes before it opens runs past midnight. A day left out is shut all day. `dates` come
+  before the week.
+- `access` is what the door is outside its hours, or always when it has none: `locked`, `fob` or
+  `emergency`. Directions never use an emergency exit.
+- `closed` shuts a door for a while whatever its hours: `{ "reason": "New floor", "from": "2026-07-01", "to":
+  "2026-07-31" }`. Each part is optional. Its hours come back after the last date.
+- `note`, `source` and `checked` say what else to know, where the times come from and when somebody looked.
+- Times are campus time (America/Vancouver) wherever the reader is.
+
+A door that is shut now is drawn as itself: the opening in the floor plan, over its own line and width, solid red
+with a lock. One for fobs or emergencies is white with an amber outline, and has a key or an exclamation mark. Tap
+it for its times. An open door looks as it always did. Entrances 04-238 and 07-276 have no opening in the drawing,
+so they get only the badge.
+
+Directions go round a door that is locked when the trip is walked. When nothing else joins the two places
+they go through it and say so. A door that locks soon gets a note. A trip is walked now, or at the time in
+`?at=2026-07-14T06:30`. The **Leaving** choice shows only while a door or an area goes by the clock.
+
+### Blocked areas
+
+`closed-areas.json` blocks off part of a floor or of the outdoors. It is empty.
+
+```json
+{
+  "id": "works",
+  "name": "Hallway works",
+  "floor": "4",
+  "ring": [[55.4, 129.2], [58.6, 129.2], [58.6, 131.6], [55.4, 131.6]],
+  "mode": "closed",
+  "reason": "New flooring is being laid.",
+  "from": "2026-07-01",
+  "to": "2026-07-31"
+}
+```
+
+- `floor` is a floor of the drawing, with `ring` in its metres, or `outdoors`, with `ring` in longitude
+  and latitude.
+- A `closed` area is never crossed, not even by a path with both its ends outside. When nothing else joins
+  two places, the page names the area. Directions go round an `avoid` area where they can.
+- `from` and `to` are dates, or dates with times. The last date counts to its end. `hours` limits it to
+  part of each day, in the same form as a door's.
+
+The map draws an area with slanted lines only while it applies. Tap it for the reason and dates.
+
+### Lifts and stairs out of service
+
+`out-of-service.json` takes a lift or a stair out of directions. It is empty.
+
+```json
+{ "id": "lift-04", "name": "Lift 04", "at": { "lift": "Lift 04" }, "reason": "Repairs.", "to": "2026-07-20" }
+```
+
+- `at` is a `lift` by its name in the drawings, or `stairs` by their number in the walking network. `from` and `to`
+  work as they do for an area.
+- It does not touch `confirmed-lifts.json` or the notes about lifts. Those say what a lift is, this one says that it
+  is off.
+- Only lifts and stairs of the walking network can be named. Lift 07-224 and most closed stairwells are not in it.
+
+`planTrip.ts` is the one way to ask for a trip under all four files. An editor can pass it an unsaved
+draft as `rules`. `campusRules.ts` checks each file and says what is wrong with each item.
 
 ## Ground and slopes
 
@@ -573,7 +689,7 @@ journey before publishing.
 
 The building drawing shows every column, pier and boxed column, often as a
 hollow outline. The map draws a plain wall there instead, and leaves out the
-ones that stand alone, such as the four in the Multi Purpose Hall (07-216).
+ones that stand alone, such as the four in the Canfor Winter Garden (07-216).
 `wall_posts.py` finds them by shape and writes the result into each
 `floor-details-*.bin` under `posts`, beside the original cutaway, which stays
 as it was. It also runs the exterior's walls straight past the same piers
@@ -644,7 +760,9 @@ applies it (`plan_fixes.py`):
 
 - `wall` adds a wall that was missing, stopped short of the next one, or was
   two thin faces with a gap between them.
-- `floor` fills a doorway that had nothing drawn in it.
+- `floor` fills a doorway that had nothing drawn in it, or a stair landing, vestibule or alcove that
+  the visitor left white. The last 19 entries are those: each lies open to the hall in the campus
+  floor plan. White boxes with a cross in that drawing are shafts and stay white.
 - `rail` carries a guard rail past a column the map no longer draws.
 - `gone` takes away a wall the drawing doesn't have, most often one drawn
   across a doorway. It closes the ends that are left and draws the floor, or
@@ -652,6 +770,10 @@ applies it (`plan_fixes.py`):
 - `screen` draws a glazed screen, pane by pane and post by post, where the map had a solid wall or a
   guard rail. The one round the top of stair 06-309 is in the drawing and in photographs. The door
   beside it, the door of 06-308 and the fire doors by 06-302 were already on the map.
+
+The map cuts every building at the campus height of the floor on show. Building 06's Floor 3 is
+1.7 m higher, so its outside walls stopped short of its floor. `split_level.py` draws the walls and
+windows in between, and `wall_posts.py` calls it.
 
 `plan-windows.json` moves the outside windows (`plan_windows.py`). `out` lists
 the ones to take away and `in` the ones to draw, each with its two ends, sill
@@ -1036,10 +1158,12 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    cutaway vertex table and leave the original floor and theatre passes intact.
 
    The shared cutaway follows the reviewed shaft walls at all 32 stops.
-   Lift 03 has a separate return beside the lunch room. For the other
-   eight shafts, choose the low cut at the physical lobby elevation.
-   Building 04 starts at +1 m and the conference lift changes facing.
-   Preserve the opening toward the route node.
+   Lift 03's car is the walled box beside the lunch room, and its door
+   opens onto the lift hall. The small return across that hall, by the
+   railing, is not part of the lift. For the other eight shafts, choose
+   the low cut at the physical lobby elevation. Building 04 starts at
+   +1 m and the conference lift changes facing. Preserve the opening
+   toward the route node.
 
    For the cutaway, show the posts within 150 mm of doorways as simple
    blocks. Keep rectangular faces on their own axes and align round
@@ -1480,17 +1604,87 @@ Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
 
 ### The campus editor
 
-Paths, doors, offices and a trial walk are four steps of one workspace
+Paths, doors, offices, places, access and a trial walk are six steps of one workspace
 (`editor/`), on the interfaces that road design uses
 ([workspace-interfaces.md](workspace-interfaces.md)): Ribbon, Guided map, Guided
 mode and Dashboard, which adds a list of everything changed. The layouts are in
 `public/campus-editor-layouts.json`. Undo, Save, Import and Download act on the
-file of the open step: one for paths and doors, one for offices.
+file of the open step: one for paths and doors, one for offices, one for places,
+and the four of access together.
 
 The page keeps one map. It is drawn into its own element (`stage` in
 `DevIndoorMaps.tsx`), which moves between the page and the workspace, so the
 camera, floors and loaded drawings stay. Nothing of the editor loads before
 someone opens it.
+
+What serves every step:
+
+- **Find on the map** (`/`) searches rooms, offices, people, paths, doors, lifts
+  and stairs. Choosing one goes to its step, selects it and shows it.
+- **Check the map** (`C`) lists what may need fixing, with a count, why it matters,
+  **Show on map** and **Open**. The checks run in slices of about 8 ms, so the page
+  stays usable, and run again after a change.
+- **Layers** (`L`) shows or hides labels, indoor walking lines, outdoor paths, doors, marks,
+  blocked areas and the photo, and makes the floor or the outside of the buildings
+  see-through. A step's own things stay on. The browser remembers it; a visitor's
+  map does not read it.
+- A tap on several things at once gives a list to choose from.
+- The position of what is chosen is above its form: latitude and longitude, and the
+  drawing's metres on a floor. Right-click or long-press the map for any other spot.
+- **Keyboard shortcuts** (`?`) lists every key. They do nothing while someone types, or
+  while a window is open.
+
+A step joins in through one `StepPart` (`editor/registry.ts`), collected in
+`editor/parts.ts`: `search` gives items, `checks` gives problems, and `selection`
+says what is chosen and how to show, nudge, remove or let go of it. The keys, the
+position and the lists work from those. `editor/layers.ts` says which layers a step
+needs. A new list for a tap goes in `pickListAtom` (`state/editorView.ts`).
+
+### Floor plans to print
+
+**Floor plans** in the campus editor makes a PDF, or an SVG for each page, on Letter or Tabloid paper. The first
+page is the campus with its entrances. Then each floor has a page, lowest first, with its rooms, doors, stairs,
+lifts, a scale, north and a legend. Entrances and exits are green and say EXIT, so they read in black and white.
+Choose the pages to include. The drawing comes from the map as it is saved, not from edits in the browser.
+
+**Places** adds the [campus marks](#campus-marks), with a switch for safety, services and features. They are the ones in
+the editor, unsaved changes too, and those outdoors go on the campus page. Every emergency exit says EMERGENCY EXIT in
+red. Where symbols would cover each other, one moves aside with a line to a dot at its place. The foot of the page grows
+with the legend.
+
+Every page says that it is a map from PGMaps and not an official evacuation plan. It has only the exits that the map
+has entrances for. A room too small for its number has none; Tabloid has more of them than Letter.
+
+`floorPlan.ts` draws a page, `floorPlanSource.ts` gives it the campus and `floorPlanFile.ts` writes the files. A floor
+page also takes `symbols`, a list of `{ kind, label, icon, position, floor }` in the floor's own metres, for things such
+as first aid kits. `icon` is one of the shared map symbols or one or two letters. An `outline` (lines in a box of 24) on
+a `colour` replaces it, and a `caption` is written beside it. `planSymbols.ts` makes them from the marks.
+
+### A link or a QR code for a room
+
+A room's card has **Copy link** and **QR code**. `?room=07-150&floor=1` opens the room's card. **You are here** in the QR
+dialog gives `?from=07-150&floor=1` instead, which starts directions there, for a sign on a wall. The code saves as PNG or
+SVG. `qr.ts` makes it on the device.
+
+### Edit the places
+
+The **Places** step adds, moves, changes and removes the [campus marks](#campus-marks). The map shows every change at once.
+
+- **Find** one by name, kind, room or floor, or tap it on the map. Choosing one shows it on its floor.
+- **Add a place:** choose where it is and its kind, then tap the map. **Use the middle of the map** does the same by
+  keyboard. Only add what somebody has seen there.
+- **Move** it by dragging, with **Tap a new spot**, by typing its position, or with the arrow keys: 10 cm a press, 1 m
+  with Shift, the way the screen shows. Another floor of the same building keeps it straight above or below.
+- **Last checked on site** is a day, not a guess. Leave it empty when nobody has written it down.
+- **To check** lists two places at the same spot, a place outside its floor's drawing, a room that does not exist and a
+  check more than a year old. Those marked to fix first hold up **Save to project**.
+- **Import** puts the places in a file over those here, by `id`, and leaves the rest. If any is wrong, nothing comes in
+  until you choose to bring in the others. **Download** gives the whole file.
+
+Changes stay in this browser (`pgmaps-indoor-places`) until **Save to project** writes `campus-marks.json` through
+`/__dev_indoor_marks` (`scripts/indoor-marks-plugin.ts`), which runs with the development server only. It refuses a file
+with a problem, and one that changed since it was read. `marksDraft.ts` holds the changes and checks, `markPlace.ts` the
+positions, `state/places.ts` the draft, `PlacesEditor.tsx` and `PlaceForm.tsx` the panel and `PlaceEditLayers.tsx` the map.
 
 ### Edit the paths
 
@@ -1501,7 +1695,12 @@ Choose one in the list or on the map.
 - Drag a point to move it, or a **+** to add one. Several paths can meet at a
   point, and they move together. Square points are fixed.
 - **Draw a path**, or **Carry on from here** at the end of one. Tap each
-  point, then **Finish**.
+  point, then **Finish** or Enter. Esc takes back the last point.
+- Hold Shift and tap paths, or hold Shift and drag a box, to choose several. On a
+  phone, use **Choose several**. Kind, open or closed, note and removal then apply
+  to all of them as one step of Undo. Paths that a door needs stay open.
+- Choose a floor in the floor menu to see the rooms under the paths. **Campus
+  outdoors** goes back.
 - With **Snap** on, a point let go near another path joins
   it, and a point let go on a door connects the path there. If the door already
   met another path, that path is carried on to the same point, so both keep it.
@@ -1511,7 +1710,7 @@ Choose one in the list or on the map.
 - **Disconnect** takes a door out of directions. A reviewed door stays in the
   **Doors** list to put back.
 - **Try a walk** (`?edit=walk`) gives directions with the changes before they are
-  saved, outdoors and to any room.
+  saved, outdoors and to any room. The walk is still there after a change in another step.
 
 The corridors indoors come from OpenIndoorMaps and are not edited here. The two
 networks meet at the doors. The bus loop door at 06-201 meets the middle of a
@@ -1526,6 +1725,32 @@ made to another version are refused.
 
 Doors are saved by room number, with the path point each meets. `null` is a door
 that was disconnected.
+
+### Edit access
+
+**Developer → Edit access** (`?edit=access`) says when doors lock, what is blocked off and which lifts are out of
+service. It has four parts:
+
+- **Doors.** Choose one in the list or on the map, or a room for its own door. **Several doors at once** gives them
+  all the same times, and **Copy to other doors** takes the times of the chosen one.
+- **Areas.** A rectangle, an outline by its corners, or a room or a piece of a hallway with one tap. A rectangle
+  lies along the nearest wall, not along the drawing's own axes, which are turned from it. Shift keeps a side to
+  steps of 45° from that wall, and corners go to walls that are near. Enter or the first corner closes an outline,
+  Backspace takes a corner back and Esc drops it. An outline that crosses itself is refused. Zoom in and tap beside
+  the buildings to draw outdoors.
+- **Lifts.** Lifts and stairs, with a reason and dates.
+- **Links.** The added links above. Tap two points of the hallways on one floor to add one. All links work both
+  ways.
+
+**Try a walk** uses the changes before they are saved, at the day and time in **Leaving**, and says which door, area
+or lift made it go another way. The panel also warns when a change cuts rooms off. It works that out in small slices
+(`cutOffRooms.ts`), and leaves out doors that open again by their hours.
+
+Changes stay in that browser. **Save to project** writes `door-hours.json`, `closed-areas.json`,
+`out-of-service.json` and `link-edits.json`. **Download** gives all four in one file, `campus-access.json`, and
+**Import** reads it, or any one of the four. Nothing is imported from a file with an error. `accessDraft.ts` has the
+edits, `areaDraw.ts` the drawing and `accessFiles.ts` the files. The Sport Centre and the forestry lab can have
+areas and lifts out of service, but not door times.
 
 ### Drawing decisions
 
@@ -1899,6 +2124,16 @@ What a group can have besides a name, a kind and a page:
   The card and the pin give that number too. The map's own label keeps every number.
   Without it each room is found by itself. A link to a room still opens that room.
 
+- **`links`**: other pages, each `{ "title", "url" }`, in the order they are shown.
+- **`hours`**: when it is open, in the format of `openHours.ts`, which doors use too. `week` has a list of
+  times for each day, `dates` has days or runs of days with other hours or none, and `source` and `checked`
+  say where they come from and when someone last looked. Both are needed. Times are the campus's own.
+  Its card says "Open now" or when it opens next. No hours are kept yet: add only what a
+  page or a sign says.
+- **`icon`**: a picture from `placeIcons.ts` for a group without a logo.
+- **`show`**: what stands for it on the map at its main room: `logo`, `icon` or `name`. Without it, a group
+  with an icon and no logo has the icon, and any other keeps its rooms' own labels.
+
 `order` beside `groups` says who is listed first at a room that several share.
 
 `entrances` beside `groups` lists rooms that are entered through another, such as the offices round
@@ -1913,6 +2148,21 @@ opens onto a hallway: that one needs a stop of its own. The list is edited in th
 **Developer → Edit offices** (`?edit=offices`) opens the campus editor at **Offices**. It changes all
 of the above, with the map showing the result. Choose an organization in the list or on the map. Add rooms by number
 or with **Pick on map**, and move them up or down to set the main one.
+
+The list can be narrowed by type and by what is missing: a room, a logo, a website of its own or hours.
+**Find on map** shows all its rooms on a floor. Undo and Redo say what they change, and work from the keyboard.
+
+**Spreadsheet** downloads every organization as a CSV file, a row each. Edit it and bring it back with
+**Import**. Nothing changes until you have seen each change and pressed **Apply**, and one Undo takes it all back.
+A row with an error is left out and named by its number. A row or a column that is not in the file is left as it is.
+
+- A new organization needs no `id`. It needs a name, a type and a website.
+- `hours`: `Mon-Fri 08:30-12:00 13:00-16:30`, a line for each run of days.
+- `special dates`: `2027-02-15 to 2027-02-19 closed Reading week`, a line each.
+- `links`: a title, then its address, a line each. `rooms` and `search words`: commas between them.
+- An apostrophe in front of a room number stops a spreadsheet from reading it as a date. It comes off again.
+
+What each room is, and how we know, is not in the spreadsheet. A room that stays keeps both.
 
 Changes stay in that browser. On the local server, **Save to project** writes
 `organizations.json` and `campus-directory.json`. On the website, **Download** gives
@@ -1985,13 +2235,145 @@ Where the vectors came from. Replace any of them with the owner's file if one tu
 - **UNBC's own system:** HRI, drawn by [unbc-logo](https://github.com/ahzs645/unbc-logo).
 - **Redrawn from a picture:** Degrees (measured, lettering included; its typeface is unknown),
   John Prince Research Forest, NRESi, CFUR, Good Earth, the First Nations Centre, the Bird Cave,
-  the Thirsty Moose, the Access Resource Centre and the Northern Women's Centre (traced), and the
+  the Thirsty Moose, the Access Resource Centre and the Northern Women's Centre (traced), PGPIRG (its
+  tree traced, its letters measured; the line of small print under them is left out), and the
   Northern Pride Centre (bands and fades measured, its name set in Jost).
 - **Still a picture:** the Childcare Centre's, a child's crayon drawing.
 
 Logos belong to their organizations and are outside this repository's licence. They
 only identify the group beside them. Remove one if its owner asks: delete its files,
 its line in `sources.json` and its `logo` in `organizations.json`.
+
+## Library study rooms
+
+**Library study rooms** under Explore (`?view=study`) lists the UNBC Library's bookable rooms by when they
+are free, colours them on the floors and opens each one's details. Zoomed out, Building 05 says how many are
+free. A room's card in the search shows the same. Bookings are made on the library's own site.
+
+`study-rooms.json` keeps what changes rarely: names, room numbers, seats, equipment, access and
+directions. It comes from the library's public LibCal pages. The photos stay on the library's site.
+
+```sh
+node scripts/indoor-maps/study-rooms.mjs           # what has changed
+node scripts/indoor-maps/study-rooms.mjs --write   # update the file
+```
+
+LibCal's `robots.txt` asks for ten seconds between requests, so a run takes about three minutes. The Research Data
+Centre's workstations are left out: only approved researchers may book them.
+
+Two things are live, and `libraryFeed.ts` reads both:
+
+- **Opening hours** come straight from LibCal's hours feed, which other websites may read. The Library's and the
+  Archives' office pages show them too.
+- **Free times** come through `scripts/library-worker`, because LibCal does not let another site's page read them.
+  It is not online yet; its README has the steps.
+  `VITE_LIBRARY_URL` is its address. Without one the page links to the library instead. `npm run dev` answers
+  in its place.
+
+The page asks again every five minutes. LibCal lists half hours, and may leave out the one now running, so a room
+free from the next half hour is shown as "Free within 30 minutes" and no room is called taken.
+
+`room-seats.json` has the seats of the student centre's rooms, from the NUSC booking form (May 2025).
+
+## Campus marks
+
+Small things worth finding that the drawing has no room for: emergency exits,
+the bank machine, parking pay stations, vending machines, the naloxone kit, a
+fountain, a fireplace. `campus-marks.json` holds them and `campusMarks.ts`
+says what kinds there are and checks the file.
+
+```json
+{
+  "format": "campus-marks",
+  "version": 1,
+  "marks": [
+    {
+      "id": "cashier-windows-07",
+      "kind": "service-window",
+      "name": "Cashier windows",
+      "floor": "1",
+      "building": "07",
+      "at": [6, 40.3],
+      "room": "07-204",
+      "source": "campus photographs, 2026"
+    }
+  ]
+}
+```
+
+- `id` is lowercase letters, digits and dashes, and stays the same when the mark
+  moves. `kind` is a key of `markKinds`. `floor` is `B`, `1` to `4`, or a Sport
+  Centre or laboratory level such as `14-2`. `at` is x and z in the floor
+  drawing's own metres. `room`, `note`, `source` and `checked` are optional.
+  `checked` is the last day somebody saw it on site, such as `2026-03-14`.
+- **Outdoors**, `floor` is `outdoors` and `at` is longitude and latitude. Such a
+  mark has no `building` and no `room`.
+- Cameras, alarm panels and utility shut-offs are not kinds. The file is public.
+- Put a mark on the open floor in front of a wall, not in the wall. Directions
+  start their search from that point and find nothing from inside a wall.
+- `readMarks` throws with every problem in the file, one to a line.
+  `checkMarks` gives the good marks and the problems apart, `markProblems`
+  checks one mark and `formatMarks` writes the file. The campus editor's
+  [Places step](#edit-the-places) uses them.
+- **On the map.** A round icon in the colour of its group: safety, services or
+  features. It shows on its own floor only, from the same zoom as **WC**
+  (features a little closer), and gives way to room names and washrooms. During a
+  trip only marks beside the route show. `campusMarkIcons.ts` gives each kind
+  its icon, for the page and for the canvas.
+- **Search** finds a mark by its name, its kind and other words for it, such as
+  ATM. `exit` alone never lists an emergency exit.
+- **Directions** end at the mark's `room` when they can reach it. Otherwise they
+  end at the room or washroom on that floor with the shortest walk from the
+  mark, and the page says which and how far it is. Outdoors they end on the
+  closest path, up to 40 m away. They never lead to an emergency exit, a fire
+  extinguisher, a fire alarm, an assembly point or a refuge area
+  (`noDirections`), and an emergency exit is not in `entrances.json`.
+
+- **Outdoors on the map** they show from zoom 16, so the whole campus stays clear.
+  A `landmark` kind (a parking lot, a building without a floor plan) has its name
+  under it. The editor always shows them all.
+
+The bike shelters, repair stand, showers, parking lots, residences and other outer
+buildings come from PGPIRG's cycling map of May 2013. Its picture was fitted to the
+City's outline of building 187676 (about 1 m off in the middle of the points, 2.4 m
+at worst for four in five), which gave each position. UNBC's overhead map of August
+2025 still names the lots and all those buildings but Maintenance, and its cycling page still lists the repair
+stand and two showers. Each shower is inside one of
+the washrooms by its dot. The all-gender ones are the likeliest, so the marks stand
+there and their notes name them. The page also offers bike storage in the library basement and six
+lockers from NUGSS, which are not marked because their places are not given.
+
+The muster points, defibrillators and naloxone kits come from UNBC's Emergency Preparedness Map
+of February 2025, whose buildings were fitted to ours. Its symbols are large, so indoors a place is
+right to about 10 m, and the notes say so. The map has no muster point 5 or 6. It counts floors by
+each building's own room numbers: Floor 2 of 09 is Floor 1 here. The defibrillator in 07 stands
+where a photograph shows its sign. Neither defibrillator has been checked on site.
+
+Accessible stalls were read off aerial photos, by their painted signs. The pregnancy spots are those
+of UNBC's pregnancy parking map. The other pay stations are not marked: the only map of
+them is from 2015. What is in the library comes from the library's own floor maps and its printing page.
+That map puts Study Rooms 14 and 15 the other way round from LibCal's room numbers, which are used here.
+
+The lockers on Floor 3 of 06 are a mark, not a bank in
+`locker-banks.json`, because their numbers are not known.
+
+The two emergency doors on Floor 1 of 07 and the solid stone fireplace in
+07-217 are drawn by `plan-fixes.json`. PGMaps Field shares the drawing but does
+not show the marks yet.
+
+## Campus drawing
+
+`campus-site.json` is the campus as lines: buildings, kerbs, every parking stall, tree lines and names,
+in tenths of a metre east and north of a point on campus. `campusSite.ts` reads it. It was traced from
+UNBC's overhead map of March 2026 and its parking maps, and set on the ground by the
+corners of the buildings and by aerial photos. No imagery is in the repo. The Maintenance Building was moved to where the
+photos show it. The stalls by the residences and the laboratories are not drawn.
+
+- **On the map** `ParkingStalls.tsx` draws the stalls and the kerbs round them from zoom 16.5.
+- **To print**, **Floor plans** in the campus editor has **Campus map, in colour** (`campusPage.ts`): north to
+  the right and each building in UNBC's colour for it, as on UNBC's own map. **Point out a place**
+  puts a box and an arrow at a lot or a building. **Places outdoors** adds the muster points, parking and
+  the like, with a legend. It saves as a PDF, PNG or SVG.
 
 ## Rooms on the campus map
 
@@ -2013,8 +2395,10 @@ the basement show the selected drawing alone.
 | File | What it holds |
 | --- | --- |
 | `mapFloors.ts` | Turns a floor drawing's metres into map positions, names and lifts. No DOM |
+| `liftCars.ts` | Where each lift's car and door are, and the line into the car. No DOM |
 | `floorLayer.ts` | The MapLibre custom layer that draws one floor |
 | `floorOverlay.ts` | Room labels, lifts, the route and its ends, on a canvas over the map |
+| `roomSigns.ts`, `roomNames.ts`, `room-names.json` | The names on the campus signs, where the drawings use another; shared with PGMaps Field |
 | `roomLabels.ts` | Which rooms are labelled, with what words, and how close the map must be; shared with PGMaps Field |
 | `FloorLayers.tsx` | Loads the floors and swaps them |
 | `tripShape.ts` | Which floor and stretch each indoor step of a trip covers |
@@ -2047,6 +2431,9 @@ the basement show the selected drawing alone.
   main floors at the drawing's own heights above it. The Sport Centre's and the
   laboratory's storeys are drawn 4 m apart for looks: nothing measured says so.
 - **Names.** `roomLabels.ts` ranks every room, because a floor has up to 444 of them.
+  Where a sign on campus says something else than the drawing, `room-names.json` has the
+  sign's words (Canfor Winter Garden for Multi Purpose Hall 07-216). They replace the drawing's
+  on labels, cards, search and directions, and search still takes the old name.
   Landmarks (Bookstore, Library desk, lecture theatres) show at every zoom. Washrooms
   (**WC**), classrooms by number and lounges, then laboratories, then offices by number
   follow as the map comes closer. Corridors, stairs and plant rooms are labelled only
@@ -2067,7 +2454,7 @@ the basement show the selected drawing alone.
   and has no directions. Unnumbered rooms show their use and floor.
 - **Doorways and lifts.** On the web map the walking surface, slab and blue
   doorway strip have distinct depths. The strip spans the opening and is at
-  most 16 cm deep. Purple arrows mark lifts. The brown badge retains its
+  most 16 cm deep. A purple floor and arrows mark each lift's car. The brown badge retains its
   meaning for uncertain service.
 - **PGMaps Field** uses the same ranks on the Sport Centre and Forestry Laboratory
   floors (`FacilityDOM.tsx`) and `campusLabels.ts` for its building numbers. The pinned

@@ -1,0 +1,41 @@
+import { useMemo } from 'react'
+import { useAtomValue } from '@effect/atom-react'
+import { useRead } from '@/lib/state/web/hooks'
+import type { Walking } from './walking'
+import { areasAt, timedRules } from './campusRules'
+import { entranceSpots } from './doorPlaces'
+import { entranceCandidates } from './entrances'
+import { readCampusTime } from './openHours'
+import { needsNetwork, shutPlaces } from './shutPlaces'
+import { accessPlacesAtom, accessPlacesIdle, accessPreviewAtom, accessPreviewIdle, siteRulesAtom } from './state/access'
+import { useMinute } from './useMinute'
+
+/** The rules the page goes by, with the editor's unsaved ones while it is open, and what they shut at a time. */
+export function useCampusRules({
+  editing,
+  leaving,
+  network,
+}: {
+  editing: boolean
+  /** When the trip starts, in campus time. Now if it is not said. */
+  leaving?: string
+  network: Walking
+}) {
+  const site = useAtomValue(siteRulesAtom)
+  const { data: draft } = useRead(editing ? accessPreviewAtom : accessPreviewIdle)
+  const rules = draft?.rules ?? site
+  const timed = timedRules(rules)
+  const now = useMinute(timed)
+  const at = useMemo(() => (leaving && readCampusTime(leaving)) || now, [leaving, now])
+  const { data: places } = useRead(needsNetwork(rules) ? accessPlacesAtom : accessPlacesIdle)
+  const entrances = useMemo(
+    () => new Map(entranceSpots(entranceCandidates(network)).map((spot) => [spot.key, spot])),
+    [network],
+  )
+  const areas = useMemo(() => areasAt(rules, at), [rules, at])
+  const shut = useMemo(
+    () => shutPlaces(rules, at, { spots: places?.spots ?? entrances, climbs: places?.climbs }),
+    [rules, at, places, entrances],
+  )
+  return { rules, timed, areas, shut }
+}

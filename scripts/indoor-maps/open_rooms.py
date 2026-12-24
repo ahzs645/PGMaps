@@ -21,7 +21,8 @@ DOORWAY = 1120  # a wider gap joins two spaces into one
 # Numbers that share a space share its surface. The area in square metres guards the outline.
 ROOMS = {
     '1': [(('07-228',), DINING, 33),  # Good Earth Coffeehouse
-          (('07-406', '07-407'), OTHER, 9),
+          (('07-406',), OTHER, 4),  # a wall in the floor plan parts these two
+          (('07-407',), OTHER, 5),
           (('04-108',), RESEARCH, 10),
           (('04-108B',), RESEARCH, 46),
           (('04-110',), OTHER, 50),

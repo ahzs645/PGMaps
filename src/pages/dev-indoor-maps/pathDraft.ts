@@ -98,6 +98,16 @@ export const metresOf = (desk: PathDesk, lines: readonly (readonly string[])[]) 
 export function apart({ walks: { projection: p } }: PathDesk, a: XY, b: XY) {
   return Math.hypot((b[0] - a[0]) * p.x_m_per_degree, (b[1] - a[1]) * p.y_m_per_degree)
 }
+/** The place on a stretch nearest to another, how far it is, and whether that is one of its ends. */
+export function nearestOn(desk: PathDesk, at: XY, a: XY, b: XY) {
+  const { x_m_per_degree: mx, y_m_per_degree: my } = desk.walks.projection
+  const dx = (b[0] - a[0]) * mx
+  const dy = (b[1] - a[1]) * my
+  const t = ((at[0] - a[0]) * mx * dx + (at[1] - a[1]) * my * dy) / (dx * dx + dy * dy) || 0
+  const k = Math.max(0, Math.min(1, t))
+  const on: XY = [a[0] + k * (b[0] - a[0]), a[1] + k * (b[1] - a[1])]
+  return { at: on, away: apart(desk, at, on), end: k === 0 || k === 1 }
+}
 const rounded = ([x, y]: XY): XY => [Number(x.toFixed(8)), Number(y.toFixed(8))]
 
 /** How many other paths and links run through or end at each point. */
@@ -277,11 +287,61 @@ export function pathHeld(desk: PathDesk, id: string): string | undefined {
 }
 export const removePath = (desk: PathDesk, id: string): PathEdits =>
   pathHeld(desk, id) ? desk.edits : put(desk, { [id]: isAdded(id) ? undefined : null })
-/** Puts a path back as it was reviewed, with the points it runs through. */
+/**
+ * Puts a path back as it was reviewed, with the points it runs through. Paths and doors that were joined to it
+ * since then stay joined: where they meet it moves to the nearest place on the reviewed line.
+ */
 export function revertPath(desk: PathDesk, id: string): PathEdits {
-  const points = { ...desk.edits.points }
-  for (const node of linesOf(edgesByPath(desk.walks).get(id) ?? []).flat()) delete points[node]
-  return put(desk, { [id]: undefined }, points)
+  const { walks, edits, held } = desk
+  const own = edgesByPath(walks).get(id) ?? []
+  const points = { ...edits.points }
+  for (const node of linesOf(own).flat()) delete points[node]
+  const paths = { ...edits.paths }
+  delete paths[id]
+  let now: PathDesk = { ...desk, edits: { ...edits, points, paths } }
+  let lines = linesOf(own)
+  const ran = new Set(pathLinesNow(desk, id).flat())
+  const meets = new Set([
+    ...allPaths(now).flatMap((other) => (other === id ? [] : pathLinesNow(now, other).flat())),
+    ...Object.values(edits.doors ?? {}).flatMap((link) => (link && ran.has(link.to) ? [link.to] : [])),
+  ])
+  for (const node of meets) {
+    if (walks.nodes[node] || !points[node]) continue
+    let best: { line: number; after: number; at: XY; away: number } | undefined
+    lines.forEach((line, i) =>
+      line.slice(1).forEach((to, after) => {
+        const from = line[after]
+        const fixed = own.some(
+          (e) => held.edges.has(e.id) && (e.from === from ? e.to === to : e.from === to && e.to === from),
+        )
+        const on = !fixed && nearestOn(now, points[node], placeOf(now, from)!, placeOf(now, to)!)
+        if (on && (!best || on.away < best.away)) best = { line: i, after, ...on }
+      }),
+    )
+    // A path that had been taken out can only have met what still lies on its line.
+    if (!best || !(ran.has(node) || best.away < 0.05)) continue
+    const { line, after, at } = best
+    const end = lines[line].slice(after, after + 2).find((n) => apart(now, placeOf(now, n)!, at) < 0.05)
+    if (end) now = { ...now, edits: samePoint(now.edits, node, end) }
+    else {
+      now = { ...now, edits: { ...now.edits, points: { ...now.edits.points, [node]: rounded(at) } } }
+      lines = lines.map((l, i) => (i === line ? [...l.slice(0, after + 1), node, ...l.slice(after + 1)] : l))
+    }
+  }
+  const next = put(now, lines.flat().some((n) => !walks.nodes[n]) ? { [id]: { lines } } : {})
+  return same(next, edits) ? edits : next
+}
+/** Every line and door that ran to one point runs to another. */
+function samePoint(edits: PathEdits, node: string, to: string): PathEdits {
+  const paths = Object.entries(edits.paths).map(([id, edit]) => [
+    id,
+    edit?.lines ? { ...edit, lines: edit.lines.map((l) => l.map((n) => (n === node ? to : n))) } : edit,
+  ])
+  const doors = Object.entries(edits.doors ?? {}).map(([room, link]) => [
+    room,
+    link?.to === node ? { ...link, to } : link,
+  ])
+  return { ...edits, paths: Object.fromEntries(paths), ...(edits.doors && { doors: Object.fromEntries(doors) }) }
 }
 /** Reviewed paths that only moved are changed too. */
 export function touchedPaths(desk: PathDesk) {
@@ -379,7 +439,6 @@ export function cutOff(desk: PathDesk): string[] {
 /** The nearest point or stretch to a place, within `reach` metres. Points win, so a junction is reused. */
 export function spotNear(desk: PathDesk, at: XY, reach: number, except?: { path?: string; node?: string }): Spot {
   const now = current(desk)
-  const { x_m_per_degree: mx, y_m_per_degree: my } = now.projection
   let best: Spot = { at }
   let least = reach
   for (const [node, { coordinate }] of Object.entries(now.nodes)) {
@@ -390,14 +449,8 @@ export function spotNear(desk: PathDesk, at: XY, reach: number, except?: { path?
   for (const edge of now.edges) {
     if (!edge.sourceRoute || desk.held.edges.has(edge.id)) continue
     if (except && (edge.sourceRoute === except.path || edge.from === except.node || edge.to === except.node)) continue
-    const a = now.nodes[edge.from].coordinate
-    const b = now.nodes[edge.to].coordinate
-    const dx = (b[0] - a[0]) * mx
-    const dy = (b[1] - a[1]) * my
-    const t = ((at[0] - a[0]) * mx * dx + (at[1] - a[1]) * my * dy) / (dx * dx + dy * dy)
-    if (!(t > 0 && t < 1)) continue
-    const on: XY = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
-    const away = apart(desk, at, on)
+    const { at: on, away, end } = nearestOn(desk, at, now.nodes[edge.from].coordinate, now.nodes[edge.to].coordinate)
+    if (end) continue
     if (away <= least) [best, least] = [{ edge: edge.id, at: on }, away]
   }
   return best

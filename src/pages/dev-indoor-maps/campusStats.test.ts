@@ -2,13 +2,17 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import type { Destination, Journey, Request } from './campusJourney'
+import { checkRules } from './campusRules'
 import { campusStats, readCampusStats, type StatsPacket } from './campusStats'
 import type { Nearest, StatPlace, StatProfile } from './campusStatsTypes'
 import { entranceCandidates, entranceDescent, entranceThreshold } from './entrances'
 import entrances from './entrances.json'
 import { facilityJourney } from './facilityRoutes'
+import linkEdits from './link-edits.json'
 import { lowerHalls } from './lowerFloors'
 import { lowerJourney } from './lowerJourney'
+import { patchWorker, readGraph } from './routeGraph'
+import { ruledGraph } from './ruledRoute'
 import { createWalking } from './walking'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url))
@@ -29,7 +33,11 @@ const [worker] = Object.values(
 const source = new TextDecoder().decode(worker)
 let listen: (event: { data: unknown }) => void = () => {}
 let answer: Answer = {}
-new Function('globalThis', source)({
+// With the links the page adds to that network, as its own directions ask it.
+const { rules } = checkRules({ links: linkEdits, doors: { version: 1, doors: [] }, areas: { version: 1, areas: [] } })
+const graph = readGraph(source)
+const { patch } = ruledGraph(graph, rules, new Date()).question('shut')
+new Function('globalThis', patchWorker(source, graph, patch))({
   addEventListener: (_: string, listener: typeof listen) => (listen = listener),
   postMessage: (data: Answer) => (answer = data),
 })

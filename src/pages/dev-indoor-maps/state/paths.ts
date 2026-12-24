@@ -25,7 +25,7 @@ import {
 } from '../pathDraft'
 import { formatEdits, readEdits, type PathEdits } from '../pathEditsFile'
 import trailsUrl from '../trails.json?url'
-import { createWalking, type TrailPacket, type Walking } from '../walking'
+import { createWalking, type TrailPacket, type Walking, type XY } from '../walking'
 import { campusAtom } from './web'
 
 const failed = (error: unknown) => (error instanceof Error ? error : new Error('The paths could not be opened.'))
@@ -188,6 +188,10 @@ export type PathTool = {
   connect?: true
   /** A line in progress: a new path, or `path` carried on from `end`. */
   draw?: { end?: string; spots: Spot[] }
+  /** Several paths are being chosen, to change together. */
+  many?: string[]
+  /** What `show` brings into view, when that is less than the whole path. */
+  at?: XY[]
   /** Points let go near another path join it. */
   join: boolean
   /** Asks the map to show this path. Each request is a new number. */

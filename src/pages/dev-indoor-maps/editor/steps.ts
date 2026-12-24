@@ -1,3 +1,3 @@
 /** The parts of the campus editor. The page knows them before the editor itself is loaded. */
-export const editorSteps = ['paths', 'doors', 'offices', 'walk'] as const
+export const editorSteps = ['paths', 'doors', 'offices', 'places', 'access', 'walk'] as const
 export type EditorStep = (typeof editorSteps)[number]

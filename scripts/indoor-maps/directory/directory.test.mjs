@@ -283,6 +283,30 @@ test('keeps which rooms are entered through another', () => {
   assert.ok(!('entrances' in packet))
 })
 
+test('carries links, hours, an icon and a marker to the published file, and leaves the rest as it was', () => {
+  const reviewed = structuredClone(base)
+  const extra = {
+    links: [{ title: 'Menu', url: 'https://x.ca/menu' }],
+    hours: { ...hours, dates: [{ from: '2026-12-24', to: '2027-01-03', spans: [], note: 'Winter closure' }] },
+    icon: 'coffee',
+    show: 'icon',
+  }
+  Object.assign(reviewed.groups[0], extra)
+  assert.deepEqual(problems(reviewed, { packet }), [])
+  const built = rebuildDirectory({ packet, base, reviewed })
+  const { id } = reviewed.groups[0]
+  const was = packet.groups.find((g) => g.id === id)
+  assert.deepEqual(
+    built.groups.find((g) => g.id === id),
+    { ...was, ...extra },
+  )
+  assert.deepEqual(
+    built.groups.filter((g) => g.id !== id),
+    packet.groups.filter((g) => g.id !== id),
+  )
+})
+
+const hours = { week: { mon: [['08:30', '16:30']] }, source: 'Posted on the door', checked: '2026-12-01' }
 test('says what is wrong with an edit', () => {
   const first = (change) => (r) => Object.assign(r.groups[0], change)
   const room = (change) => (r) => Object.assign(r.groups[0].rooms[0], change)
@@ -297,6 +321,20 @@ test('says what is wrong with an edit', () => {
     [first({ url: 'http://x.ca/' }), 'url', /https/],
     [first({ url: 'javascript:alert(1)' }), 'url', /https/],
     [first({ aka: 'till' }), 'aka', /list/],
+    [first({ icon: 'spoon' }), 'icon', /no icon called spoon/],
+    [first({ show: 'photo' }), 'show', /logo, icon or name/],
+    [first({ show: 'icon' }), 'show', /Choose an icon/],
+    [first({ show: 'logo' }), 'show', /Choose a logo/],
+    [first({ links: 'https://x.ca/' }), 'links', /list/],
+    [first({ links: [{ title: '', url: 'https://x.ca/' }] }), 'links', /Link 1 needs a title/],
+    [first({ links: [{ title: 'Menu', url: 'http://x.ca/' }] }), 'links', /“Menu” has to start with https/],
+    [first({ links: [{ title: 'Menu', url: 'javascript:alert(1)' }] }), 'links', /https/],
+    [first({ links: ['Menu', 'Food'].map((title) => ({ title, url: 'https://x.ca/' })) }), 'links', /listed twice/],
+    [first({ hours: { ...hours, week: {} } }), 'hours', /one day or more/],
+    [first({ hours: { ...hours, week: { mon: [['08:30', '25:00']] } } }), 'hours', /Monday has a time/],
+    [first({ hours: { ...hours, source: undefined } }), 'hours', /where the hours come from/],
+    [first({ hours: { ...hours, source: 'http://x.ca/' } }), 'hours', /https/],
+    [first({ hours: { ...hours, checked: undefined } }), 'hours', /day the hours were checked/],
     [first({ parent: 'nobody' }), 'parent', /no group nobody/],
     [first({ parent: 'cashier' }), 'parent', /part of itself/],
     [first({ logo: 'nobody' }), 'logo', /no logo called nobody/],

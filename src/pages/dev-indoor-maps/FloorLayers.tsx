@@ -1,5 +1,6 @@
 import type { IndoorPaths } from './indoorPaths'
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useImperativeHandle,
@@ -18,10 +19,16 @@ import type { FittedTransformation } from '../dev-georeference/transforms'
 import type { Campus, Floor } from './campus'
 import { pointOnFloor, type RoomTint } from './campusStatsView'
 import type { StatPoint } from './campusStatsTypes'
+import { mainOpenings } from './doorOpenings'
+import { openingOf } from './doorPlaces'
 import type { FacilityLevel } from './facilityRoutes'
 import { floorLayer, floorReplaced, type FloorLayer } from './floorLayer'
+import { tapsAt, type Tap } from './editorMapView'
 import { campusShells } from './CampusModel'
+import { markPath } from './campusMarkIcons'
+import type { CampusMark } from './campusMarks'
 import {
+  areaAt,
   drawOverlay,
   pointed,
   labelFades,
@@ -40,12 +47,15 @@ import {
   venues,
   type DisplayFloor,
   type DisplayStorey,
+  type Storey,
   type Venue,
   type DoorDisplay,
   type VestibuleMode,
 } from './mapFloors'
+import { markPicture } from './placeMarks'
 import { mapScale } from './roomLabels'
 import { belowToolbar } from './mobileToolbar'
+import type { ShutPlace } from './shutPlaces'
 import { fifthFloorScene } from './fifthFloor'
 import { fifthCampusAtom, fifthCampusIdle, floorAtom, interiorAtom } from './state/web'
 
@@ -58,6 +68,16 @@ export interface FloorPicker {
   cover: (venue: Venue) => number
   /** Use the drawing actually on screen while its replacement loads. */
   storey: (venue: Venue) => DisplayStorey | undefined
+  /** The place on a floor under a point of the screen, on `storey` if one is asked for. */
+  spot: (screen: { x: number; y: number }, storey?: Storey) => StatPoint | undefined
+  /** The mark drawn under a point of the screen. */
+  mark: (screen: { x: number; y: number }) => CampusMark | undefined
+  /** Draws this in place of the mark with its id, while that is dragged. */
+  hold: (mark?: CampusMark) => void
+  /** The place on the floor on show under a point of the screen. */
+  pointAt: (screen: { x: number; y: number }) => StatPoint | undefined
+  /** Where a place on a floor on show is on the screen. */
+  screenOf: (point: StatPoint) => readonly [number, number] | undefined
 }
 
 interface DrawnFloor {
@@ -89,12 +109,20 @@ export function FloorLayers({
   selected,
   tint,
   named,
+  marks,
+  areas,
+  shut,
+  still = false,
+  onArea,
   onPoint,
   onHit,
   onCover,
   venue,
   onOpen,
   standing,
+  labels,
+  strength = 1,
+  onSeveral,
   ref,
 }: {
   campus: Campus
@@ -113,6 +141,12 @@ export function FloorLayers({
   /** Colours for the rooms, in place of their own. */
   tint?: RoomTint
   named?: OverlayState['named']
+  marks?: readonly CampusMark[]
+  areas?: OverlayState['areas']
+  shut?: readonly ShutPlace[]
+  /** An editor takes the clicks, so the rooms do not answer. */
+  still?: boolean
+  onArea?: (id: string) => void
   /** Takes every click on a floor, rooms and corridors alike, in place of `onHit`. */
   onPoint?: (point: StatPoint, room?: string) => void
   onHit: (hit: FloorHit) => void
@@ -124,6 +158,12 @@ export function FloorLayers({
   onOpen: (open: boolean) => void
   /** What stands in the courtyard, from the campus model. */
   standing: ReadonlyRef<Float32Array | undefined>
+  /** False leaves the rooms' names out. */
+  labels?: boolean
+  /** How solid the floors are, from 0 to 1. */
+  strength?: number
+  /** Several things were under one tap. False leaves it to the first of them. */
+  onSeveral?: (taps: readonly Tap[], at: [lng: number, lat: number]) => boolean
   ref?: Ref<FloorPicker>
 }) {
   const { map, isLoaded } = useMap()
@@ -160,9 +200,17 @@ export function FloorLayers({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the parts are what change
     [lab?.level, lab?.floor, lab?.frame, dark, doors],
   )
+  const shutHere = useMemo(() => {
+    const openings = shut?.some((p) => p.kind && p.floor === level) && main.data ? mainOpenings(main.data) : []
+    return shut?.map((place) => {
+      const { kind, at, floor } = place
+      return { place, opening: kind && floor === level ? openingOf(openings, { kind, at }) : undefined }
+    })
+  }, [shut, level, main.data])
   const drawn = useRef(new Map<Venue, DrawnFloor>())
   const hits = useRef<Hits>([])
   const hovered = useRef<FloorHit | undefined>(undefined)
+  const held = useRef<CampusMark | undefined>(undefined)
   const inspected = useRef<{ scene: DisplayFloor; id: string } | undefined>(undefined)
   const visibleLayers = useRef<DrawnFloor[]>([])
   const [fades] = useState(labelFades)
@@ -170,9 +218,9 @@ export function FloorLayers({
   const open = useRef(false)
 
   // Each building keeps its last floor until the next one is here, then shows the new one over it.
-  useVenueLayer('main', shown, mainScene, steps, drawn, standing)
-  useVenueLayer('14', shown, sportScene, false, drawn)
-  useVenueLayer('11', shown, labScene, false, drawn)
+  useVenueLayer('main', shown, mainScene, steps, strength, drawn, standing)
+  useVenueLayer('14', shown, sportScene, false, strength, drawn)
+  useVenueLayer('11', shown, labScene, false, strength, drawn)
 
   const overlay = useEffectEvent((context: CanvasRenderingContext2D, width: number, height: number) => {
     const visible = [...drawn.current.values()].filter((floor) => coverage(floor) > 0)
@@ -216,7 +264,15 @@ export function FloorLayers({
           ? indoorPaths?.get(scene.storey)
           : undefined,
       tint: scene.storey === '5' ? undefined : tint?.get(scene.storey),
+      labels,
       named,
+      marks: marks && {
+        all: held.current ? marks.map((mark) => (mark.id === held.current!.id ? held.current! : mark)) : marks,
+        icon: markPath,
+      },
+      picture: (mark: string) => markPicture(mark, () => map!.triggerRepaint()),
+      areas: shown ? areas : undefined,
+      shut: shown ? shutHere : undefined,
       selected,
       hovered: hovered.current,
       inspected: inspected.current?.scene === scene ? inspected.current.id : undefined,
@@ -227,40 +283,74 @@ export function FloorLayers({
     const opacity = String(Math.max(...visible.map(coverage)))
     if (context.canvas.style.opacity !== opacity) context.canvas.style.opacity = opacity
   })
+  const spotAt = useCallback(
+    (screen: { x: number; y: number }, wanted?: Storey) => {
+      if (!map) return undefined
+      const { lng, lat } = map.unproject([screen.x, screen.y])
+      const { clientWidth, clientHeight } = map.getCanvas()
+      let best: { point: StatPoint; away: number } | undefined
+      for (const { scene, layer } of visibleLayers.current) {
+        const { frame, storey, labels } = scene
+        if (storey === '5' || storeys[venueOf(storey)] !== storey || (wanted && wanted !== storey)) continue
+        const at = pointOnFloor(
+          frame,
+          storeyElevation(storey) + 0.05,
+          (p) => layer.project(p, clientWidth, clientHeight),
+          screen,
+          [lng, lat],
+        )
+        if (!at) continue
+        // The buildings stand apart, so a corridor belongs to the floor with the closest name.
+        const [x, y] = frame.put(...at, 0)
+        const away = Math.min(...labels.map((l) => Math.hypot(l.at[0] - x, l.at[1] - y)))
+        if (!best || away < best.away) best = { point: { storey, at }, away }
+      }
+      return best?.point
+    },
+    [map, storeys],
+  )
   useImperativeHandle(
     ref,
     () => ({
       covers: (at) => !!map && !!pointed(hits.current, visibleLayers.current, map.project(at)),
       cover: (venue) => coverage(drawn.current.get(venue)),
       storey: (venue) => drawn.current.get(venue)?.scene.storey,
+      spot: spotAt,
+      mark: (screen) => {
+        const hit = pointed(hits.current, visibleLayers.current, screen)
+        return hit && 'mark' in hit ? hit.mark : undefined
+      },
+      pointAt: (screen) => spotAt(screen),
+      screenOf: ({ storey, at }) => {
+        const floor = visibleLayers.current.find((f) => f.scene.storey === storey)
+        if (!map || !floor) return undefined
+        const { clientWidth, clientHeight } = map.getCanvas()
+        const [x, y, z] = floor.scene.frame.put(...at, storeyElevation(storey) + 0.05)
+        return floor.layer.project([x, y, z], clientWidth, clientHeight) ?? undefined
+      },
+      hold: (mark) => {
+        held.current = mark
+        map?.triggerRepaint()
+      },
     }),
-    [map],
+    [map, spotAt],
   )
   const choose = useEffectEvent((hit: FloorHit) => onHit(hit))
+  const isStill = useEffectEvent(() => still)
+  const inspectArea = useEffectEvent((id: string) => onArea?.(id))
   /** Whether the page wanted the place itself, wherever on a floor it is. */
   const place = useEffectEvent((screen: { x: number; y: number }, hit?: FloorHit) => {
     if (!onPoint || !map || (hit && 'go' in hit)) return false
-    const { lng, lat } = map.unproject([screen.x, screen.y])
-    const { clientWidth, clientHeight } = map.getCanvas()
-    let best: { point: StatPoint; away: number } | undefined
-    for (const { scene, layer } of visibleLayers.current) {
-      const { frame, storey, labels } = scene
-      if (storey === '5' || storeys[venueOf(storey)] !== storey || (hit && hit.storey !== storey)) continue
-      const at = pointOnFloor(
-        frame,
-        storeyElevation(storey) + 0.05,
-        (p) => layer.project(p, clientWidth, clientHeight),
-        screen,
-        [lng, lat],
-      )
-      if (!at) continue
-      // The buildings stand apart, so a corridor belongs to the floor with the closest name.
-      const [x, y] = frame.put(...at, 0)
-      const away = Math.min(...labels.map((l) => Math.hypot(l.at[0] - x, l.at[1] - y)))
-      if (!best || away < best.away) best = { point: { storey, at }, away }
-    }
-    if (best) onPoint(best.point, hit?.room)
+    const point = spotAt(screen, hit?.storey)
+    if (point) onPoint(point, hit && 'room' in hit ? hit.room : undefined)
     return true
+  })
+  const several = useEffectEvent((point: { x: number; y: number }) => {
+    if (!onSeveral || !map) return false
+    const taps = tapsAt(hits.current, visibleLayers.current, point)
+    if (taps.length < 2) return false
+    const { lng, lat } = map.unproject([point.x, point.y])
+    return onSeveral(taps, [lng, lat])
   })
   const leave = useEffectEvent(() => {
     if (ready.current) onCover(undefined)
@@ -290,6 +380,10 @@ export function FloorLayers({
     const at = (point: { x: number; y: number }) => pointed(hits.current, visibleLayers.current, point)
     let pointing = false
     const click = (e: { point: { x: number; y: number } }) => {
+      if (isStill()) return
+      if (several(e.point)) return
+      const area = areaAt(hits.current, e.point)
+      if (area) return inspectArea(area)
       const hit = at(e.point)
       if (place(e.point, hit)) return
       const scene =
@@ -302,15 +396,10 @@ export function FloorLayers({
     }
     const hover = (hit?: FloorHit) => {
       const before = hovered.current
-      if (
-        before &&
-        hit &&
-        'room' in before &&
-        'room' in hit &&
-        before.storey === hit.storey &&
-        before.room === hit.room
-      )
-        return
+      if (before && hit) {
+        if ('mark' in before && 'mark' in hit && before.mark === hit.mark) return
+        if ('room' in before && 'room' in hit && before.storey === hit.storey && before.room === hit.room) return
+      }
       hovered.current = hit
       if (before || hit) map.triggerRepaint()
       const over = !!hit
@@ -319,7 +408,7 @@ export function FloorLayers({
       under.style.cursor = over ? 'pointer' : ''
     }
     const move = (e: { point: { x: number; y: number } }) => {
-      if (!map.isMoving()) hover(at(e.point))
+      if (!map.isMoving()) hover(isStill() ? undefined : at(e.point))
     }
     const clear = () => hover()
     map.on('render', draw)
@@ -340,9 +429,12 @@ export function FloorLayers({
     }
   }, [map, isLoaded])
   useEffect(() => {
+    held.current = undefined
+  }, [marks])
+  useEffect(() => {
     if (selected || route) inspected.current = undefined
     map?.triggerRepaint()
-  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, named])
+  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, labels, named, marks, areas, shut])
 
   const needsMain = !reviewFifth || compareFourth
   const problem = shown && (fifth.error ? fifth : needsMain && main.error ? main : others.error ? others : undefined)
@@ -393,6 +485,7 @@ function useVenueLayer(
   shown: boolean,
   scene: DisplayFloor | undefined,
   steps: boolean,
+  strength: number,
   held: RefObject<Map<Venue, DrawnFloor>>,
   standing?: ReadonlyRef<Float32Array | undefined>,
 ) {
@@ -429,7 +522,9 @@ function useVenueLayer(
     floor?.layer.setShown(shown)
     if (!shown) floor?.previous?.setShown(false)
     floor?.layer.setSteps(steps)
-  }, [map, isLoaded, steps, shown, scene, venue, held])
+    floor?.layer.setStrength(strength)
+    floor?.previous?.setStrength(strength)
+  }, [map, isLoaded, steps, strength, shown, scene, venue, held])
   useEffect(() => {
     if (!map || !isLoaded) return
     const drawn = held.current

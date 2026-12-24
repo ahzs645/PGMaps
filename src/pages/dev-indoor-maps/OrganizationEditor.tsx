@@ -24,18 +24,24 @@ import { SearchableSelectField } from '@pgmaps/geo-toolkit/ui/searchable-select-
 import { indoors, type CampusMapData } from './campusJourney'
 import { EditorChanges, plural, type EditorFile } from './EditorChanges'
 import { isFacility } from './facilityRoutes'
+import { HoursFields } from './HoursFields'
 import { findModelRooms, placeDescription, type ModelRoom } from './modelNumbers'
 import { Logo, OfficeRow, where } from './OfficeDirectory'
 import {
   groupKinds,
+  lacks,
+  markerOf,
+  missingParts,
   officeKey,
   officeName,
   placeNumber,
   type GroupKind,
+  type MissingPart,
   type OfficeEntry,
   type OfficePlace,
   type Offices,
 } from './offices'
+import { officeTable, readOfficeTable } from './officeTable'
 import {
   addGroup,
   addRoom,
@@ -54,11 +60,19 @@ import {
   removeGroup,
   removeRoom,
   revertGroup,
+  stepName,
   type Desk,
   type Draft,
 } from './organizationDraft'
+import { placeIcons } from './placeIcons'
 import { searchMapPlaces } from './placeSearch'
-import { logoNames, organizationPreviewAtom, organizationsAtom, saveOrganizationsAtom } from './state/review'
+import {
+  logoNames,
+  officeTableAtom,
+  organizationPreviewAtom,
+  organizationsAtom,
+  saveOrganizationsAtom,
+} from './state/review'
 
 type EditorCampus = CampusMapData & { modelRooms: ModelRoom[] }
 type Edit = (edit: (desk: Desk) => Draft, field?: string) => void
@@ -88,6 +102,7 @@ export default function OrganizationEditor({
   onPick,
   onOpen,
   onShow,
+  onFind,
   onView,
   file,
 }: {
@@ -102,6 +117,8 @@ export default function OrganizationEditor({
   onPick: (take?: (place: OfficePlace) => boolean) => void
   onOpen: (id?: string) => void
   onShow: (place: OfficePlace) => void
+  /** Shows several rooms of one floor at once. */
+  onFind: (rooms: readonly OfficePlace[]) => void
   /** Shows a group as a visitor sees it. */
   onView: (id: string) => void
 }) {
@@ -128,7 +145,7 @@ export default function OrganizationEditor({
       {group ? (
         <Form
           key={group.id}
-          {...{ campus, desk, offices, group, wrong, edit, selected, picking, onPick, onOpen, onShow, onView }}
+          {...{ campus, desk, offices, group, wrong, edit, selected, picking, onPick, onOpen, onShow, onFind, onView }}
         />
       ) : (
         <List {...{ desk, offices, wrong, edit, selected, onOpen }} />
@@ -143,12 +160,17 @@ export function useOfficeFile(onOpen: (id?: string) => void): EditorFile | undef
   const { data: preview } = useRead(organizationPreviewAtom)
   const act = useAtomSet(organizationsAtom)
   const [result, save] = useOwnedRun(saveOrganizationsAtom)
+  const showTable = useAtomSet(officeTableAtom)
   if (!desk || !preview) return undefined
-  const { hash, reviewed, wrong } = preview
+  const { hash, reviewed, wrong, offices } = preview
+  const { past, future } = desk.history
+  const ids = offices.groups.map(({ id }) => id)
   return {
     count: changeCount(desk.draft),
-    canUndo: desk.history.past.length > 0,
-    canRedo: desk.history.future.length > 0,
+    canUndo: past.length > 0,
+    canRedo: future.length > 0,
+    undoes: past.length ? stepName(desk, past.at(-1)!, desk.draft) : undefined,
+    redoes: future.length ? stepName(desk, desk.draft, future[0]) : undefined,
     undo: () => act('undo'),
     redo: () => act('redo'),
     discarded: 'The offices go back to how the project has them.',
@@ -159,8 +181,19 @@ export function useOfficeFile(onOpen: (id?: string) => void): EditorFile | undef
     saved: settledSuccess(result),
     failure: failureText(result, 'The project was not saved.'),
     download: () => downloadText(formatReviewed(reviewed), 'organizations.json', 'application/json'),
-    accept: '.json,application/json',
+    downloadTable: () => downloadText(officeTable(desk, ids), 'campus-offices.csv', 'text/csv'),
+    accept: '.json,application/json,.csv,text/csv',
     take: async (file) => {
+      if (/\.csv$/i.test(file.name) || file.type === 'text/csv') {
+        const plan = readOfficeTable(desk, ids, await file.text(), file.name, {
+          rooms: (room) => !!offices.placeOf(room),
+          logos: logoNames,
+        })
+        if (!plan.changes.length && !plan.errors.length)
+          return file.name + ' has nothing that differs from the offices here.'
+        showTable(plan)
+        return undefined
+      }
       const taken = readReviewed(await file.text())
       const draft = importReviewed(desk, taken)
       act({ edit: () => draft })
@@ -244,6 +277,8 @@ function List({
 }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'changed'>('all')
+  const [kind, setKind] = useState<GroupKind | ''>('')
+  const [missing, setMissing] = useState<MissingPart | ''>('')
   const [adding, setAdding] = useState<{ room?: string }>()
   const count = changeCount(desk.draft)
   const asked = query.trim().toLowerCase()
@@ -258,10 +293,18 @@ function List({
             ? 'Changed'
             : undefined
       }
+      trailing={roomCount(offices, entry)}
       onOpen={(e) => onOpen(e.group?.id)}
     />
   )
-  const found = asked ? offices.search(query, { groups: 40, people: 0 }) : undefined
+  const fits = ({ group }: OfficeEntry) =>
+    !!group && (!kind || group.kind === kind) && (!missing || lacks(group, missing, offices.groups))
+  const narrowed = !!kind || !!missing
+  const found = asked
+    ? offices.search(query, { groups: narrowed ? Infinity : 40, people: 0 }).filter(fits)
+    : narrowed
+      ? kindNames.flatMap((kind) => offices.ofKind(kind).map((group) => ({ group }))).filter(fits)
+      : undefined
   const changed = Object.entries(desk.draft.groups).map(([id, change]) => ({
     id,
     name: (change.now ?? change.was)!.name,
@@ -324,6 +367,26 @@ function List({
                 { value: 'changed', label: 'Changed · ' + count },
               ]}
             />
+            {filter === 'all' && (
+              <div className="grid grid-cols-2 gap-2">
+                <SelectField label="Type" value={kind} onChange={(e) => setKind(e.target.value as GroupKind | '')}>
+                  <option value="">All types</option>
+                  {kindOptions}
+                </SelectField>
+                <SelectField
+                  label="Missing"
+                  value={missing}
+                  onChange={(e) => setMissing(e.target.value as MissingPart | '')}
+                >
+                  <option value="">Show all</option>
+                  {(Object.keys(missingParts) as MissingPart[]).map((part) => (
+                    <option key={part} value={part}>
+                      {missingParts[part]}
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
+            )}
             <Button size="sm" variant="outline" className="w-full" onClick={() => setAdding({})}>
               <Plus /> Add organization
             </Button>
@@ -366,10 +429,17 @@ function List({
           !adding &&
           found &&
           (found.length ? (
-            <div className="-mx-3">{found.map(row)}</div>
+            <>
+              {narrowed && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  {plural(found.length, 'organization')}
+                </p>
+              )}
+              <div className="-mx-3">{found.map(row)}</div>
+            </>
           ) : (
             <p role="status" className="text-xs text-muted-foreground">
-              No matches. You can add it as a new organization.
+              {narrowed ? 'None match.' : 'No matches. You can add it as a new organization.'}
             </p>
           ))}
         {!found && !adding && filter === 'all' && (
@@ -400,7 +470,16 @@ function List({
   )
 }
 
-const kindOptions = (Object.keys(groupKinds) as GroupKind[]).map((kind) => (
+/** "5 rooms · 2 floors", or nothing where the room's own number says it all. */
+function roomCount(offices: Offices, entry: OfficeEntry) {
+  const rooms = entry.group?.rooms?.length ?? 0
+  if (rooms < 2) return undefined
+  const floors = offices.floorsOf(entry).length
+  return <Badge>{rooms + ' rooms' + (floors > 1 ? ' · ' + floors + ' floors' : '')}</Badge>
+}
+
+const kindNames = Object.keys(groupKinds) as GroupKind[]
+const kindOptions = kindNames.map((kind) => (
   <option key={kind} value={kind}>
     {groupKinds[kind]}
   </option>
@@ -458,6 +537,7 @@ type FormProps = {
   onPick: (take?: (place: OfficePlace) => boolean) => void
   onOpen: (id?: string) => void
   onShow: (place: OfficePlace) => void
+  onFind: (rooms: readonly OfficePlace[]) => void
   onView: (id: string) => void
 }
 
@@ -543,6 +623,16 @@ function Form(props: FormProps) {
         >
           <input {...field('url')} type="url" inputMode="url" placeholder="https://" />
         </FormField>
+        <Links
+          links={group.links ?? []}
+          error={errorOf('links')}
+          onChange={(links, typed) => edit((desk) => changeGroup(desk, id, { links }), typed && id + '/links/' + typed)}
+        />
+        <HoursFields
+          value={group.hours}
+          error={errorOf('hours')}
+          onChange={(hours, typed) => edit((desk) => changeGroup(desk, id, { hours }), typed && id + '/hours/' + typed)}
+        />
         <Words
           label="Other search words"
           value={group.aka ?? []}
@@ -559,7 +649,46 @@ function Form(props: FormProps) {
           />
           <FieldError>{errorOf('parent')}</FieldError>
         </div>
-        <LogoField logo={group.logo} error={errorOf('logo')} onChange={(logo) => set('logo', logo)} />
+        <LogoField
+          logo={group.logo}
+          error={errorOf('logo')}
+          onChange={(logo) =>
+            edit((desk) => changeGroup(desk, id, { logo, ...(!logo && group.show === 'logo' && { show: undefined }) }))
+          }
+        />
+        <IconField
+          icon={group.icon}
+          error={errorOf('icon')}
+          onChange={(icon) =>
+            edit((desk) => changeGroup(desk, id, { icon, ...(!icon && group.show === 'icon' && { show: undefined }) }))
+          }
+        />
+        <SelectField
+          label="Show on the map as"
+          description={
+            rooms.length
+              ? 'At its main room, with its name under a logo or an icon.'
+              : 'It needs a room to show on the map.'
+          }
+          value={group.show ?? ''}
+          error={errorOf('show')}
+          onChange={(e) => set('show', e.target.value || undefined)}
+        >
+          <option value="">
+            {markerOf({ ...group, show: undefined })
+              ? 'Its icon'
+              : group.together
+                ? 'Its name, on each floor'
+                : 'Its rooms’ own labels'}
+          </option>
+          <option value="logo" disabled={!group.logo}>
+            Logo
+          </option>
+          <option value="icon" disabled={!group.icon}>
+            Icon
+          </option>
+          <option value="name">Name</option>
+        </SelectField>
         <FormField label="Note" error={errorOf('note')}>
           <textarea {...field('note')} rows={3} />
         </FormField>
@@ -696,6 +825,142 @@ function LogoField({ logo, error, onChange }: { logo?: string; error?: string; o
   )
 }
 
+function IconField({
+  icon,
+  error,
+  onChange,
+}: {
+  icon?: ReviewedGroup['icon']
+  error?: string
+  onChange: (icon?: ReviewedGroup['icon']) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const Chosen = icon && placeIcons[icon]?.icon
+  const choice =
+    'grid h-9 place-items-center rounded-md border hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  return (
+    <FormField label="Icon" group description="Used where there is no logo." error={error}>
+      <div className="flex items-center gap-3 text-sm text-foreground">
+        {Chosen ? (
+          <span className="flex items-center gap-2">
+            <Chosen className="size-5" /> {placeIcons[icon].label}
+          </span>
+        ) : (
+          'None'
+        )}
+        <Button size="xs" variant="outline" className="ml-auto" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Close' : icon ? 'Change icon' : 'Choose icon'}
+        </Button>
+      </div>
+      {open && (
+        <div className="mt-2 grid grid-cols-6 gap-1.5">
+          <button type="button" aria-pressed={!icon} className={cn(choice, 'text-xs')} onClick={() => onChange()}>
+            None
+          </button>
+          {(Object.keys(placeIcons) as (keyof typeof placeIcons)[]).map((name) => {
+            const { icon: Icon, label } = placeIcons[name]
+            return (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={name === icon}
+                aria-label={label}
+                title={label}
+                className={cn(choice, name === icon && 'border-primary bg-primary text-primary-foreground')}
+                onClick={() => onChange(name)}
+              >
+                <Icon className="size-4" />
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </FormField>
+  )
+}
+
+type Link = NonNullable<ReviewedGroup['links']>[number]
+
+/** Pages besides the website, each with what it is for. */
+function Links({
+  links,
+  error,
+  onChange,
+}: {
+  links: readonly Link[]
+  error?: string
+  onChange: (links: Link[], typed?: string) => void
+}) {
+  const set = (at: number, patch: Partial<Link>) =>
+    onChange(
+      links.map((link, i) => (i === at ? { ...link, ...patch } : link)),
+      at + '/' + Object.keys(patch)[0],
+    )
+  return (
+    <FormField
+      label="More links"
+      group
+      description="Such as a booking form, a menu or a club’s own page."
+      error={error}
+    >
+      <div className="space-y-2">
+        {links.map(({ title, url }, at) => {
+          const name = title || 'link ' + (at + 1)
+          return (
+            <div key={at} className="flex items-start gap-1 rounded-md border p-2">
+              <div className="min-w-0 flex-1 space-y-1">
+                <input
+                  className={FORM_INPUT_CLASS}
+                  aria-label={'Title of link ' + (at + 1)}
+                  placeholder="Title"
+                  value={title}
+                  onChange={(e) => set(at, { title: e.target.value })}
+                />
+                <input
+                  className={FORM_INPUT_CLASS}
+                  type="url"
+                  inputMode="url"
+                  aria-label={'Address of link ' + (at + 1)}
+                  placeholder="https://"
+                  value={url}
+                  onChange={(e) => set(at, { url: e.target.value })}
+                />
+              </div>
+              <div className="flex flex-col">
+                {links.length > 1 && (
+                  <MoveButtons
+                    name={name}
+                    at={at}
+                    of={links.length}
+                    onMove={(by) => {
+                      const next = [...links]
+                      next.splice(at + by, 0, ...next.splice(at, 1))
+                      onChange(next)
+                    }}
+                  />
+                )}
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  className="hover:text-danger"
+                  aria-label={'Remove ' + name}
+                  title="Remove"
+                  onClick={() => onChange(links.filter((_, i) => i !== at))}
+                >
+                  <X />
+                </Button>
+              </div>
+            </div>
+          )
+        })}
+        <Button size="xs" variant="outline" onClick={() => onChange([...links, { title: '', url: '' }])}>
+          <Plus /> Add link
+        </Button>
+      </div>
+    </FormField>
+  )
+}
+
 /** Offers the room chosen on the map, without leaving the form. */
 function SelectedRoom({ offices, group, edit, selected, picking }: FormProps) {
   if (!selected || picking) return null
@@ -725,11 +990,14 @@ function SelectedRoom({ offices, group, edit, selected, picking }: FormProps) {
 }
 
 function Rooms(props: FormProps) {
-  const { offices, group, wrong, edit, selected, picking, onPick } = props
+  const { offices, group, wrong, edit, selected, picking, onPick, onFind } = props
   const { id } = group
   const rooms = group.rooms ?? []
   const [said, setSaid] = useState('')
   const [missed, setMissed] = useState<string>()
+  // One press shows all its rooms on a floor.
+  const shown = offices.group(id)
+  const found = shown ? offices.floorsOf({ group: shown }) : []
   const problems = wrong.filter((p) => p.id === id && p.field === 'rooms')
   const wrongIn = (field: string) => wrong.find((p) => p.id === id && p.field === field)?.message
   const unplaced = problems.filter((p) => !rooms.some(({ room }) => p.message.includes(room)))
@@ -753,7 +1021,14 @@ function Rooms(props: FormProps) {
   })
   return (
     <>
-      <SidebarSection title={rooms.length ? 'Rooms · ' + rooms.length : 'Rooms'} className="space-y-3">
+      <SidebarSection
+        title={
+          rooms.length
+            ? 'Rooms · ' + rooms.length + (found.length > 1 ? ' on ' + found.length + ' floors' : '')
+            : 'Rooms'
+        }
+        className="space-y-3"
+      >
         <p role="status" className="sr-only">
           {said}
         </p>
@@ -782,6 +1057,15 @@ function Rooms(props: FormProps) {
         {unplaced.map((p) => (
           <FieldError key={p.message}>{p.message}</FieldError>
         ))}
+        {rooms.length > 1 && found.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Find its rooms on the map">
+            {found.map((places, i) => (
+              <Button key={i} size="xs" variant="outline" onClick={() => onFind(places)}>
+                <MapPin /> {found.length > 1 ? where(places[0]) + ' · ' + plural(places.length, 'room') : 'Find on map'}
+              </Button>
+            ))}
+          </div>
+        )}
         {picking ? (
           <InlineAlert title="Select a room on the map">
             <p role="status">

@@ -23,13 +23,13 @@ export interface PlainStep {
   from: number[]
   points: Spot[]
 }
-type Lift = { floors: string[]; at: number[]; out: number[] }
+type Lift = { floors: string[]; at?: number[]; out: number[] }
 /** Which way a person faces on leaving a lift, as a heading. Nothing where the drawings do not settle it. */
 export type LiftFacing = (floor: Storey, landing: Spot) => number | undefined
 export const facingFrom =
   (lifts: readonly Lift[]): LiftFacing =>
   (floor, [x, z]) => {
-    const lift = lifts.find((l) => l.floors.includes(floor) && apart([l.at[0], l.at[1]], [x, z]) < 0.1)
+    const lift = lifts.find(({ floors, at }) => at && floors.includes(floor) && apart([at[0], at[1]], [x, z]) < 0.1)
     return lift && headingOf([0, 0], [lift.out[0], lift.out[1]])
   }
 type Join = 'door' | 'lift' | 'steps' | 'ramp'
@@ -338,6 +338,15 @@ function walk(said: readonly Said[], first: number, map: StepMap, { before: from
     const ahead = along.findIndex((d) => d >= 1)
     const goes = opening.turn?.after ?? headingOf(line[0], line[ahead < 0 ? end : ahead])
     opening.degrees = turned(goes - from.heading)
+    // Along the front of the lift and then round a corner: the way on is not in sight from the door, so one
+    // word for both turns would send a person into the wall across from it.
+    const { turn } = opening
+    if (from.by === 'lift' && turn && along[turn.from] >= rules.shift) {
+      const first = turned(turn.before - from.heading)
+      const apart = [first, turn.net].every((d) => Math.abs(d) >= rules.turn && Math.abs(d) <= rules.around)
+      if (apart && !map.sees(storey, line[0], spotAt(along[turn.to] + 4)))
+        opening.words = `${turnWords(first)}, then ${side(turn.net)}${first * turn.net > 0 ? ' again' : ''}`
+    }
   }
   if (goal?.heading !== undefined) {
     const last = turns.at(-1)
@@ -346,9 +355,9 @@ function walk(said: readonly Said[], first: number, map: StepMap, { before: from
   }
 
   function opens() {
-    const { degrees } = opening
-    const straight = degrees !== undefined && Math.abs(degrees) < rules.turn
-    const turn = degrees === undefined || straight ? '' : turnWords(degrees)
+    const { degrees, words } = opening
+    const straight = !words && degrees !== undefined && Math.abs(degrees) < rules.turn
+    const turn = words ?? (degrees === undefined || straight ? '' : turnWords(degrees))
     const leave = from?.by === 'lift' ? 'the lift' : departs && !from ? said[0].message.replace(starts, '') : ''
     if (leave) return 'Leave ' + leave + (turn ? ' and ' + lower(turn) : straight ? ' and go straight ahead' : '')
     if (!turn) return from ? 'Go straight ahead' : 'Continue straight'

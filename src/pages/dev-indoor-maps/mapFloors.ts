@@ -14,6 +14,7 @@ import { levels, type Facility, type FacilityLevel } from './facilityRoutes'
 import { lngLat, mercator } from './mercator'
 import { exteriorVestibules, printingOffice, rotunda } from './modelNumbers'
 import placement from './floor-placement.json'
+import { carRing, liftCar } from './liftCars'
 import type { DrawingFloor } from './interiorDrawing'
 import { drawingColours, drawnRgb } from './presentation'
 import { roomLabel, type RoomLabel } from './roomLabels'
@@ -438,6 +439,30 @@ function lockerSurfaces(rooms: RoomAreas) {
   return { positions, colours, indices }
 }
 
+/** Each lift's badge in the middle of its car, and the car's floor for the badge to stand on. */
+function liftSurfaces(floor: Floor, frame: Frame, base: number) {
+  const positions: number[] = []
+  const colours: number[] = []
+  const indices: number[] = []
+  const lifts = placement.main[floor].lifts.map(([lift, x, y, z, unsure]): FloorLift => {
+    const name = String(lift)
+    const uncertain = !!unsure
+    const known = liftCar(name, floor)
+    const height = base + Number(y)
+    if (!known) return { name, uncertain, at: frame.put(Number(x), Number(z), height) }
+    const offset = positions.length / 3
+    const fill = channels(uncertain ? drawingColours.liftCarUnsure : drawingColours.liftCar)
+    for (const [u, v] of carRing(known)) {
+      // Clear of a floor plate that runs on under the car.
+      positions.push(...frame.put(u, v, height + 0.03))
+      colours.push(...fill)
+    }
+    indices.push(offset, offset + 1, offset + 2, offset + 2, offset + 3, offset)
+    return { name, uncertain, at: frame.put(known.car.at[0], known.car.at[1], height + 0.03) }
+  })
+  return { lifts, positions, colours, indices }
+}
+
 export function mainFloorScene(
   floor: Floor,
   drawing: IndoorDrawing & { details?: FloorDetails },
@@ -454,11 +479,15 @@ export function mainFloorScene(
   const { rooms, labels, visitorCount } = mainAreas(frame, base, { ...drawing, details })
   const lockers = lockerSurfaces(rooms)
   const lockerOffset = source.length + (mesh?.positions.length ?? 0)
-  const positions = new Float32Array(lockerOffset + lockers.positions.length)
+  const cars = liftSurfaces(floor, frame, base)
+  const carOffset = lockerOffset + lockers.positions.length
+  const positions = new Float32Array(carOffset + cars.positions.length)
   const colours = new Uint8Array(positions.length)
   colours.set(colors)
   positions.set(lockers.positions, lockerOffset)
   colours.set(lockers.colours, lockerOffset)
+  positions.set(cars.positions, carOffset)
+  colours.set(cars.colours, carOffset)
   // The visitor's horizontal door faces share the exact depth of the
   // walkway. Give the plate, walking tint and threshold distinct heights.
   for (let i = 0; i < source.length; i += 3) {
@@ -489,6 +518,7 @@ export function mainFloorScene(
     drawing.indices.length +
       (mesh?.indices.length ?? 0) +
       lockers.indices.length +
+      cars.indices.length +
       entryIndices.length +
       sills.length +
       panelEnd -
@@ -519,6 +549,7 @@ export function mainFloorScene(
   if (panels) for (let i = 0; i < panelEnd; i++) indices[write++] = panels.indices[i] + source.length / 3
   visitorRange(drawing.common)
   for (const index of lockers.indices) indices[write++] = index + lockerOffset / 3
+  for (const index of cars.indices) indices[write++] = index + carOffset / 3
   const common = write
   visitorRange(drawing.solidEnd)
   extraRange(mesh?.common ?? 0, mesh?.solidEnd ?? 0)
@@ -591,11 +622,7 @@ export function mainFloorScene(
     plain,
     rooms,
     labels: names,
-    lifts: placement.main[floor].lifts.map(([name, x, y, z, uncertain]) => ({
-      name: String(name),
-      uncertain: !!uncertain,
-      at: frame.put(Number(x), Number(z), base + Number(y)),
-    })),
+    lifts: cars.lifts,
   }
 }
 

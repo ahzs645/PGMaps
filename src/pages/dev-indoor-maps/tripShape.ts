@@ -130,10 +130,13 @@ export function readShape(path: WorkerPath, trip: Pick<Trip, 'line' | 'steps'>):
   edges.forEach((edge, i) => {
     const from = Math.max(0, points.length - 1)
     const climb = climbing.has(edge.kind)
-    for (const [, , z] of edge.pointsFeet.slice(i ? 1 : 0)) {
+    for (const [n, [, , z]] of edge.pointsFeet.entries()) {
+      if (i && !n) continue
       const [x, down] = trip.line[points.length]
       // Feet above the model's zero, where `floor1` stands; a hand's breadth clear of the floor.
-      const height = ground.floor1 + z * 0.3048 + 0.1 - storeyElevation(floors[i])
+      // The top of a climb is on the floor it reaches, where the next walk starts.
+      const floor = floors[n === edge.pointsFeet.length - 1 ? i + 1 : i]
+      const height = ground.floor1 + z * 0.3048 + 0.1 - storeyElevation(floor)
       points.push([x, down, height])
     }
     if (nodes[i + 1].building !== nodes[i].building)
@@ -240,6 +243,7 @@ export function readShape(path: WorkerPath, trip: Pick<Trip, 'line' | 'steps'>):
 
 /** The leg with its floors, or nothing when the worker is missing or answers differently. */
 export async function tripShape(worker: string | undefined, leg: IndoorLeg, signal: AbortSignal) {
+  if (leg.trip.path) return readShape(leg.trip.path, leg.trip)
   if (!worker) return undefined
   try {
     const answer = await runIndoorWorker<object, Answer>(

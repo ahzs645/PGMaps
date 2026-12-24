@@ -23,7 +23,9 @@
       "settingsOpen": true,
       "quickAccess": [
         "undo",
-        "redo"
+        "redo",
+        "findOnMap",
+        "checkMap"
       ],
       "label": "Campus editor ribbon",
       "tabsLabel": "Ribbon tabs",
@@ -113,6 +115,65 @@
               "items": [
                 "save",
                 "export",
+                "open",
+                "exportTable",
+                "floorPlans"
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Places",
+          "editor": "places",
+          "editorTitle": "Places",
+          "sections": [
+            {
+              "label": "Add",
+              "items": [
+                "addPlace"
+              ]
+            },
+            {
+              "label": "Edit",
+              "rows": 2,
+              "items": [
+                "undo",
+                "redo"
+              ]
+            },
+            {
+              "label": "File",
+              "primary": "export",
+              "rows": 2,
+              "items": [
+                "save",
+                "export",
+                "open",
+                "floorPlans"
+              ]
+            }
+          ]
+        },
+        {
+          "label": "Access",
+          "editor": "access",
+          "editorTitle": "Access",
+          "sections": [
+            {
+              "label": "Edit",
+              "rows": 2,
+              "items": [
+                "undo",
+                "redo"
+              ]
+            },
+            {
+              "label": "File",
+              "primary": "export",
+              "rows": 2,
+              "items": [
+                "save",
+                "export",
                 "open"
               ]
             }
@@ -133,6 +194,20 @@
               ]
             },
             {
+              "label": "Map",
+              "items": [
+                "findOnMap",
+                "checkMap",
+                "layers"
+              ]
+            },
+            {
+              "label": "Print",
+              "items": [
+                "floorPlans"
+              ]
+            },
+            {
               "label": "Layout",
               "items": [
                 "presets"
@@ -144,7 +219,8 @@
               "items": [
                 "interfaceSwitch",
                 "customizeRibbon",
-                "fullscreen"
+                "fullscreen",
+                "shortcuts"
               ]
             }
           ]
@@ -171,10 +247,16 @@
       "controls",
       "undo",
       "redo",
+      "findOnMap",
+      "checkMap",
+      "layers",
       "save",
       "open",
       "export",
       "exportShapes",
+      "exportTable",
+      "floorPlans",
+      "shortcuts",
       "interfaceSwitch",
       "fullscreen"
     ],
@@ -211,11 +293,29 @@
           ]
         },
         {
+          "label": "Places",
+          "icon": "map",
+          "hint": "Add what people look for, such as a first aid kit or a pay station.",
+          "commands": [
+            "addPlace",
+            "places"
+          ]
+        },
+        {
+          "label": "Access",
+          "icon": "map",
+          "hint": "Set when doors lock, block off an area, or mark a lift out of service.",
+          "commands": [
+            "access"
+          ]
+        },
+        {
           "label": "Check",
           "icon": "ruler",
           "hint": "Walk your changes, then save or download them.",
           "commands": [
             "walk",
+            "checkMap",
             "save",
             "export"
           ]

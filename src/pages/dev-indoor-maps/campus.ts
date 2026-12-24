@@ -1,5 +1,6 @@
 import type { GuideSheet, GuideOptions } from './guide'
 import type { visitorLabels } from './roomLabels'
+import type { WorkerPath } from './tripShape'
 // The public surface of OpenIndoorMaps' app/campus-map/embed.ts. Keys are opaque.
 // Only public visitor data crosses this boundary. Local axes are X right, Y up, Z down the plan.
 export interface Outline {
@@ -34,6 +35,10 @@ export type Trip = {
   metres: number
   warnings: string[]
   steps: { floor: Floor; message: string; metres?: number }[]
+  /** The walk it comes from, where that is known without asking the worker again. */
+  path?: WorkerPath
+  /** What it counts for beside other ways, over its own length (`ruledRoute.ts`). */
+  extra?: number
   /** With a guide the camera travels to the step, turned so the way ahead is up the screen. */
   show: (index?: number, guide?: StepGuide) => void
 }

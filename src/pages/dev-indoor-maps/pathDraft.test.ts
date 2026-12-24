@@ -6,6 +6,8 @@ import type { ApproachPacket } from './entrances'
 import {
   addBend,
   addPath,
+  allPaths,
+  apart,
   changePaths,
   current,
   cutOff,
@@ -104,6 +106,40 @@ describe('editing paths', () => {
     const back = removePoint(bent, trail, node!)
     expect(back.points).toEqual({})
     expect(current(on(back)).edges.map((e) => e.id)).toEqual(walks.edges.map((e) => e.id))
+  })
+  it('keeps other paths joined to one that is put back as reviewed', () => {
+    const from = middle(start, edge)
+    const drawn = on(addPath(start, [{ edge, at: from }, { at: metres(6, from) }], 'Short cut').edits)
+    const joint = pathLinesNow(drawn, 'U01')[0][0]
+    const back = on(revertPath(drawn, trail))
+    expect(cutOff(back)).toEqual([])
+    expect(pathProblems(back)).toEqual([])
+    expect(pathLinesNow(back, trail)[0]).toContain(joint)
+    expect(metresOf(back, pathLinesNow(back, trail))).toBeCloseTo(metresOf(start, pathLinesNow(start, trail)), 2)
+    // Nothing more to put back.
+    expect(revertPath(back, trail)).toBe(back.edits)
+  })
+  it('moves the joint with the path when it was put back from somewhere else', () => {
+    const { edits, node } = addBend(start, edge, middle(start, edge))
+    const moved = on(movePoint(on(edits), node!, metres(5, middle(start, edge))))
+    const drawn = on(addPath(moved, [{ node: node! }, { at: metres(12, middle(start, edge)) }], 'Short cut').edits)
+    const back = on(revertPath(drawn, trail))
+    expect(cutOff(back)).toEqual([])
+    expect(apart(back, placeOf(back, node!)!, placeOf(moved, node!)!)).toBeLessThanOrEqual(5)
+    expect(metresOf(back, pathLinesNow(back, trail))).toBeCloseTo(metresOf(start, pathLinesNow(start, trail)), 2)
+  })
+  it('joins a path again to one that was taken out and put back', () => {
+    const free = allPaths(start).find(
+      (id) => !pathHeld(start, id) && current(start).edges.some((e) => e.sourceRoute === id),
+    )!
+    const own = current(start).edges.find((e) => e.sourceRoute === free)!.id
+    const from = middle(start, own)
+    const drawn = on(addPath(start, [{ edge: own, at: from }, { at: metres(6, from) }], 'Short cut').edits)
+    const out = on(removePath(drawn, free))
+    expect(pathLinesNow(out, free)).toEqual([])
+    const back = on(revertPath(out, free))
+    expect(pathLinesNow(back, free).flat()).toContain(pathLinesNow(drawn, 'U01')[0][0])
+    expect(cutOff(back)).not.toContain('U01')
   })
   it('joins a new path only where it lands on another, and routes over it', () => {
     const from = middle(start, edge)

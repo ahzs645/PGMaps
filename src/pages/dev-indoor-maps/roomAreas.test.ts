@@ -5,6 +5,7 @@ import { gunzipSync, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
 import type { Campus, Floor } from './campus'
+import { liftCar } from './liftCars'
 import { mainFloorScene, storeyElevation, venueFrame } from './mapFloors'
 import { lowerHalls, onCampus } from './lowerFloors'
 import type { XY } from './walking'
@@ -569,10 +570,13 @@ describe('room surfaces on the public floor drawings', () => {
     const first = mainFloorScene('1', load('1'), directory, frame, false)
     const lift = first.lifts.find(({ name }) => name === 'Lift 07-224')
     expect(lift?.uncertain).toBe(true)
-    expect(lift?.at).toEqual(frame.put(-15.404, 77.54, storeyElevation('1') + 1.038))
+    // In the middle of the car, within half a metre of where the badge was placed by hand.
+    const [x, z] = liftCar('Lift 07-224', '1')!.car.at
+    expect(Math.hypot(x + 15.404, z - 77.54)).toBeLessThan(0.5)
+    expect(lift?.at).toEqual(frame.put(x, z, storeyElevation('1') + 1.068))
     const upper = mainFloorScene('2', load('2'), directory, frame, false).lifts.find((v) => v.name === lift?.name)
     expect(upper?.uncertain).toBe(true)
-    expect(upper?.at).toEqual(frame.put(-15.404, 77.54, storeyElevation('2') + 0.038))
+    expect(upper?.at).toEqual(frame.put(x, z, storeyElevation('2') + 0.068))
     for (const other of ['B', '3', '4'] as const) {
       expect(mainFloorScene(other, load(other), directory, frame, false).lifts.some((v) => v.name === lift?.name)).toBe(
         false,
@@ -590,7 +594,11 @@ describe('room surfaces on the public floor drawings', () => {
     expect(caps.length).toBeGreaterThan(0)
     expect(caps.every((index) => mesh.positions[index * 3 + 1] === 3)).toBe(true)
     const retained = (end: number) =>
-      end - 3 * drawing.details.overhead.filter((i) => i < end).length + (drawing.details.roomSills?.length ?? 0)
+      end -
+      3 * drawing.details.overhead.filter((i) => i < end).length +
+      (drawing.details.roomSills?.length ?? 0) +
+      // Two triangles for the floor of each lift's car.
+      6 * scene.lifts.length
     expect(scene.common).toBe(mesh.common + retained(drawing.common))
     expect(scene.plain).toBe(mesh.solidEnd + retained(drawing.solidEnd))
     const flat = scene.indices.subarray(scene.plain - caps.length, scene.plain)

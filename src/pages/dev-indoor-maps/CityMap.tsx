@@ -1,6 +1,11 @@
+import type { AccessView } from './AccessEditLayers'
+import { shutColour } from './drawShut'
+import { ShutEntrances } from './ShutEntrances'
+import type { ShutPlace } from './shutPlaces'
 import type { IndoorPaths } from './indoorPaths'
 import { belowToolbar, cameraTop } from './mobileToolbar'
 import { doorWalks } from './deckWalk'
+import type { EditorMapView } from './editorMapView'
 import { campusFlight, type CampusFlight } from './campusFlight'
 import { outdoorRoute, pathCeiling } from './outdoorVisibility'
 import { CampusGround, CampusModel } from './CampusModel'
@@ -8,7 +13,17 @@ import { approach, sportStop } from './sportCentre'
 import rawForestry from './unbc-187629.geojson?raw'
 import rawSport from './unbc-187677.geojson?raw'
 import type { Map as MapGL } from 'maplibre-gl'
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { Map, MapControls, useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
@@ -22,6 +37,11 @@ import {
 } from '@/components/ui/map-satellite-imagery'
 import type { LocalDraft } from '../dev-georeference/drafts'
 import type { Campus, Outline } from './campus'
+import type { ClosedArea } from './campusRules'
+import { AreaCard, OutdoorAreas, PlaceCard } from './ClosedAreaLayers'
+import { areaColour, areaWords } from './closedAreaView'
+import { OutdoorMarks } from './OutdoorMarks'
+import { ParkingStalls } from './ParkingStalls'
 import { city, cityLines, extent, fitCampus, original, pixel, shellHash } from './alignment'
 import { MatchCorners } from './MatchCorners'
 import { doorwayLines, initialDraft, type Journey } from './campusJourney'
@@ -56,15 +76,19 @@ import {
   type BuildingNumber,
 } from './TrailLayers'
 import type { Planner } from './TrailPlanner'
+import { markGroups, markKinds, onFloor, type CampusMark } from './campusMarks'
 import type { StatPoint } from './campusStatsTypes'
 import type { DistanceClasses, RoomTint } from './campusStatsView'
 import { facilityLegend } from './facilityPalette'
 import { IndoorLegend } from './IndoorLegend'
 import { slopeLegend } from './campusGround'
-import { campusPalette, drawingColours, indoorLegend } from './presentation'
+import { campusPalette, drawingColours, indoorLegend, type IndoorLegendEntry } from './presentation'
 import type { RoomLabel } from './roomLabels'
 import { headingOf, stepCamera } from './stepCamera'
 import { useDark } from './useDark'
+
+const PlaceEditLayers = lazy(() => import('./PlaceEditLayers'))
+const EditorMapTools = lazy(() => import('./editor/EditorMapTools'))
 
 const forestry = JSON.parse(rawForestry) as GeoJSON.Feature<GeoJSON.Polygon>
 const sport = JSON.parse(rawSport) as GeoJSON.Feature<GeoJSON.Polygon>
@@ -111,6 +135,8 @@ export type Aim =
   | { at: 'inside'; storey: DisplayStorey; points: XY[]; zoom?: number }
   /** A floor to look at from where the map already is, coming closer only if it has to. */
   | { at: 'floor'; storey: DisplayStorey }
+  /** A place outdoors, as longitude and latitude. */
+  | { at: 'ground'; point: XY }
 
 /** The map looks at the ground. A floor above or below it appears farther back or nearer when tilted. */
 function onStorey(map: MapGL, center: XY, storey: DisplayStorey, pitch: number, bearing: number): XY {
@@ -229,6 +255,18 @@ function CampusCamera({
         })
         return camera && { ...camera, bearing, pitch: flat ? 0 : TILT }
       })
+      return
+    }
+    if (aim.at === 'ground') {
+      const { point } = aim
+      const bearing = first ? 0 : map.getBearing()
+      go((flat) => ({
+        center: point,
+        zoom: Math.max(map.getZoom(), compact ? 18 : 18.6),
+        bearing,
+        pitch: flat ? 0 : TILT,
+        offset: [0, compact ? cameraTop(container, 108, 0.2) / 2 : 0],
+      }))
       return
     }
     const venue = venueOf(aim.storey)
@@ -382,6 +420,15 @@ export type ShownTrip = Partial<Pick<Journey, 'overview'>> & { floors: JourneyFl
 /** Whether rooms are on show, and whose. */
 export type Seen = { inside: boolean; venue: Venue; agora?: boolean }
 
+const noAreas: readonly ClosedArea[] = []
+const nothingShut: readonly ShutPlace[] = []
+/** The access editor's own drawings and taps, over whatever part of campus is on show. */
+export interface AccessOnMap {
+  layers: (view: AccessView) => ReactNode
+  /** The badge of something shut was tapped. */
+  onTap: (id: string) => void
+}
+
 export default function CityMap({
   campus: visitor,
   drawing,
@@ -397,6 +444,8 @@ export default function CityMap({
   outdoorPaths,
   planner,
   pathEditor,
+  pathView,
+  editorView,
   trip,
   stats,
   review,
@@ -412,6 +461,16 @@ export default function CityMap({
   hash,
   chosen,
   named,
+  tint = stats?.tint,
+  tintKey,
+  buildingNotes,
+  marks,
+  chosenMark,
+  onMark,
+  placeEditor,
+  areas = noAreas,
+  shut = nothingShut,
+  accessEditor,
   onSeen,
   onHit,
   onEnter,
@@ -435,6 +494,10 @@ export default function CityMap({
   planner?: Planner
   /** Drawn in place of the planner's own paths while they are edited. */
   pathEditor?: ReactNode
+  /** While the paths are edited: a floor on show under them, or the campus after one. */
+  pathView?: 'floor' | 'outdoors'
+  /** What the campus editor's Layers menu and lists ask of the map. */
+  editorView?: EditorMapView
   trip?: ShownTrip
   stats?: ShownStats
   review?: Entrance
@@ -454,13 +517,32 @@ export default function CityMap({
   chosen?: { storey: Storey; id: string; name: string; at: XY; also?: readonly string[]; label?: string }
   /** What some rooms are called in place of their own labels. */
   named?: ReadonlyMap<string, RoomLabel>
+  /** Colours for some rooms, in place of what the rooms are for. */
+  tint?: RoomTint
+  /** What those colours mean. */
+  tintKey?: readonly IndoorLegendEntry[]
+  /** A few words beside a building's number, for a view of the whole campus. */
+  buildingNotes?: ReadonlyMap<string, string>
+  marks?: readonly CampusMark[]
+  /** The one being looked at outdoors, by its id. */
+  chosenMark?: string
+  /** A mark outdoors was tapped. Those on a floor come with `onHit`. */
+  onMark: (mark: CampusMark) => void
+  /** The places are being edited: taps on the map choose, add and move them. */
+  placeEditor?: { onChoose: () => void }
+  /** What is blocked off at the time of the trip, or now. */
+  areas?: readonly ClosedArea[]
+  /** The doors that are shut then, and the lifts and stairs out of service. */
+  shut?: readonly ShutPlace[]
+  accessEditor?: AccessOnMap
   onSeen: (seen: Seen) => void
   onHit: (hit: FloorHit) => void
   onEnter: (id: string) => void
   onLocate: () => void
 }) {
   const [saved, setSaved] = useState(initialDraft)
-  const [base, setBase] = useState<ImageryBasemap>('map')
+  const [ownBase, setBase] = useState<ImageryBasemap>('map')
+  const base = editorView?.base ?? ownBase
   const [seen, setSeen] = useState<{ near: boolean; inside: boolean; venue: Venue }>({
     near: false,
     inside: false,
@@ -470,6 +552,10 @@ export default function CityMap({
   const [opened, setOpened] = useState(false)
   const [framed, setFramed] = useState(false)
   const [flight] = useState(() => campusFlight())
+  const [tapped, setTapped] = useState<string>()
+  const tappedArea = areas.find((a) => a.id === tapped)
+  const tappedShut = accessEditor ? undefined : shut.find((place) => place.id === tapped)
+  const tapShut = accessEditor?.onTap ?? setTapped
   const [refit, setRefit] = useState<{ from: Aim; aim: Aim }>()
   const floors = useRef<FloorPicker>(null)
   const standing = useRef<Float32Array | undefined>(undefined)
@@ -513,7 +599,7 @@ export default function CityMap({
   // A trip that stays indoors is drawn on its floors however far out the map has to go to show it.
   // So are rooms coloured by distance, which are read as a whole floor.
   const inside =
-    !planner &&
+    (!planner || pathView === 'floor') &&
     !review &&
     !sportFocus &&
     !agora &&
@@ -554,6 +640,11 @@ export default function CityMap({
     ],
     [drawing, fit],
   )
+  const landmarks = useMemo(
+    () => (trip ? [] : marks?.filter((mark) => !onFloor(mark) && markKinds[mark.kind].landmark)),
+    [trip, marks],
+  )
+  const shelterAt = useMemo(() => [data.shelter.coordinate], [data.shelter])
   const numbersAt = useMemo(() => numbers.map((n) => n.at), [numbers])
   const venue = step ? venueOf(step.storey) : seen.venue
   useEffect(() => {
@@ -614,6 +705,9 @@ export default function CityMap({
     lockers: storeys[venue] === '1',
   }).filter((entry) => entry.id !== 'route-current' || activeStep !== undefined)
   if (venue !== 'main') roomLegend.splice(1, 0, ...facilityLegend(storeys[venue], dark))
+  for (const [id, { label, colour }] of Object.entries(markGroups))
+    if (marks?.some((mark) => mark.floor === storeys[venue] && markKinds[mark.kind].group === id))
+      roomLegend.push({ id: 'marks-' + id, label, colour, symbol: 'point' })
   const floorSwatch: Record<string, string | undefined> = {
     ...liftBadge,
     route: route?.colour,
@@ -628,12 +722,29 @@ export default function CityMap({
           : []),
         ...roomLegend.filter((e) => e.id === 'route').map((e) => ({ ...e, label: 'Walk', colour: route!.colour })),
       ]
-    : inside
-      ? [
-          ...roomLegend.map((e) => (floorSwatch[e.id] ? { ...e, colour: floorSwatch[e.id]! } : e)),
-          ...campusLegend.filter((e) => onFloors.includes(e.id)),
-        ]
-      : campusLegend
+    : inside && tintKey
+      ? [...tintKey]
+      : inside
+        ? [
+            ...roomLegend.map((e) => (floorSwatch[e.id] ? { ...e, colour: floorSwatch[e.id]! } : e)),
+            ...campusLegend.filter((e) => onFloors.includes(e.id)),
+          ]
+        : campusLegend
+  if (campus && !trip)
+    for (const [id, { label, colour }] of Object.entries(markGroups))
+      if (
+        !legend.some((e) => e.id === 'marks-' + id) &&
+        marks?.some((mark) => !onFloor(mark) && markKinds[mark.kind].group === id)
+      )
+        legend.push({ id: 'marks-' + id, label, colour, symbol: 'point' })
+  for (const mode of ['closed', 'avoid'] as const)
+    if (areas.some((a) => a.mode === mode && (a.floor === 'outdoors' || (inside && a.floor === storeys[venue]))))
+      legend.push({ id: 'area-' + mode, label: areaWords({ mode }), colour: areaColour({ mode }), symbol: 'area' })
+  const shutHere = shut.filter((place) => (inside ? place.floor === storeys[venue] : place.kind === 'entrance'))
+  if (shutHere.some(({ look }) => look === 'shut'))
+    legend.push({ id: 'shut', label: 'Locked or closed now', colour: shutColour('shut'), symbol: 'line' })
+  if (shutHere.some(({ look }) => look === 'fob' || look === 'emergency'))
+    legend.push({ id: 'shut-some', label: 'Fob or emergency only', colour: shutColour('fob'), symbol: 'line' })
   function apply(draft: LocalDraft) {
     setSaved({ draft, warning: '' })
     onFinishMatching(true)
@@ -675,7 +786,7 @@ export default function CityMap({
             >
               {/* The picker opens downwards. Keep its choices above the legend and phone sheet. */}
               <div className="order-first">
-                <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={setBase} />
+                <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={editorView?.onBase ?? setBase} />
               </div>
               <div ref={setFitSlot} className="contents" />
             </MapControls>
@@ -691,7 +802,7 @@ export default function CityMap({
           <InsideWatch aim={looking} onChange={setSeen} />
           <CampusCamera
             aim={looking}
-            idle={campus && activeStep === undefined}
+            idle={(campus || !!pathView) && activeStep === undefined}
             flat={flat || outline}
             drawing={drawing}
             fit={fit}
@@ -716,6 +827,7 @@ export default function CityMap({
               upperWalk={data.upperWalk}
               outdoorPaths={outdoorPaths || !!planner}
               walks={outdoorPaths ? walks : undefined}
+              strength={editorView?.outside}
             />
           )}
           {(seen.near || inside) && (
@@ -743,13 +855,21 @@ export default function CityMap({
                   name: chosen.label,
                 }
               }
-              tint={stats?.tint}
+              tint={tint}
               named={named}
+              marks={marks}
+              areas={areas}
+              shut={shut}
+              still={!!accessEditor}
+              onArea={setTapped}
               onPoint={stats?.onPoint}
               onHit={onHit}
               onCover={setCovered}
               venue={venue}
               onOpen={setOpened}
+              labels={editorView?.labels}
+              strength={editorView?.floor}
+              onSeveral={editorView && ((taps, at) => editorView.onSeveral(taps, at, setTapped))}
             />
           )}
           {review ? (
@@ -794,7 +914,26 @@ export default function CityMap({
             />
           )}
           {campus && outline && <MapLineLayer data={outlines} color="#ffbf36" width={3} interactive={false} />}
-          {numbered && <BuildingNumbers numbers={numbers} onEnter={onEnter} />}
+          {!outline && <ParkingStalls colour={base === 'satellite' ? '#ffffff' : dark ? '#7d8f95' : '#98a19d'} />}
+          <OutdoorAreas areas={areas} onArea={setTapped} />
+          {placeEditor ? (
+            <Suspense fallback={null}>
+              <PlaceEditLayers floors={floors} onChoose={placeEditor.onChoose} />
+            </Suspense>
+          ) : (
+            campus && !trip && marks && <OutdoorMarks marks={marks} chosen={chosenMark} onMark={onMark} />
+          )}
+          {numbered && (
+            <BuildingNumbers
+              numbers={numbers}
+              notes={buildingNotes}
+              stops={shelterAt}
+              landmarks={landmarks}
+              onEnter={onEnter}
+            />
+          )}
+          {!inside && !planner && <ShutEntrances shut={shut} fit={fit} near={seen.near} onOpen={tapShut} />}
+          {campus && accessEditor?.layers({ fit, floors, inside, storey: storeys[venue] })}
           {campus && sportFocus && (
             <>
               <MapLineLayer data={entry} layerOrder={35} color={palette.route.outdoors} width={5} interactive={false} />
@@ -815,10 +954,10 @@ export default function CityMap({
           {campus && !outline && (
             <>
               {outdoorPaths && <TraceLines data={traces} faint />}
-              {outdoorPaths && !stats && (
+              {outdoorPaths && !stats && !editorView?.quietPaths && (
                 <PathPicker data={traces} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />
               )}
-              {!stats && outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
+              {!stats && !accessEditor && outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
                 <Shelter data={data} pick={() => onOutdoor(data.shelter)} avoid={numbered ? numbersAt : undefined} />
               )}
               {/* A trip within a facility has no outdoor overview. Both stops
@@ -841,9 +980,16 @@ export default function CityMap({
               </MarkerContent>
             </MapMarker>
           )}
+          {editorView && (
+            <Suspense fallback={null}>
+              <EditorMapTools floors={floors} fit={fit} storey={inside ? storeys[venue] : undefined} />
+            </Suspense>
+          )}
           {/* A followed step's cards take its place. */}
           {activeStep === undefined && <IndoorLegend entries={legend} title={classes && stats?.title} steady />}
         </Map>
+        {tappedArea && <AreaCard area={tappedArea} onClose={() => setTapped(undefined)} />}
+        {tappedShut && <PlaceCard {...tappedShut} onClose={() => setTapped(undefined)} />}
         {campus && !trip && (
           <>
             <FitButton label={sportFocus ? 'Fit Sport Centre' : 'Fit campus'} onClick={fitCampusAgain} />

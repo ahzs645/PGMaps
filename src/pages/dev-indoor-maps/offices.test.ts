@@ -2,7 +2,18 @@ import { existsSync, readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { visitorDirectory } from '../../../scripts/indoor-maps/directory/rooms.mjs'
 import { modelRooms } from './modelNumbers'
-import { groupKinds, officeDirectory, officeName, placeNumber, type OfficePacket, type Offices } from './offices'
+import {
+  groupKinds,
+  lacks,
+  officeDirectory,
+  officeName,
+  placeNumber,
+  type OfficeGroup,
+  type OfficePacket,
+  type Offices,
+  type WalkPlace,
+} from './offices'
+import { placeParams, readPlace, routeParams } from './routeLink'
 import visitor from './visitor.json'
 import { createWalking } from './walking'
 
@@ -176,5 +187,97 @@ describe('finding an office', () => {
 
   it('shows a bay that is not drawn at its room', () => {
     expect(placeNumber(offices.placeOf('09-272B')!)).toBe('09-272')
+  })
+})
+
+describe('what stands for an organization on the map', () => {
+  const labels = (id: string, change: Partial<OfficeGroup>) => {
+    const groups = packet.groups.map((g) => (g.id === id ? { ...g, ...change } : g))
+    return officeDirectory({ ...packet, groups }, campus).mapLabels()
+  }
+  const marks = (id: string, change: Partial<OfficeGroup>) =>
+    [...labels(id, change)].flatMap(([room, { mark }]) => (mark ? [[room, mark]] : []))
+
+  it('changes nothing until someone chooses', () => {
+    expect([...offices.mapLabels().values()].some(({ mark }) => mark)).toBe(false)
+  })
+
+  it('has its logo or its icon at its main room', () => {
+    expect(marks('nugss', { show: 'logo' })).toEqual([['06-370', 'logo/nugss']])
+    expect(marks('degrees', { icon: 'coffee', show: 'icon' })).toHaveLength(1)
+    // An icon stands in for a logo that is missing, and not for one that is there.
+    expect(marks('gis-lab', { logo: undefined, icon: 'computer' })).toEqual([['08-125', 'icon/computer']])
+    expect(marks('nugss', { icon: 'people' })).toEqual([])
+  })
+
+  it('has its name alone when that is chosen', () => {
+    expect(marks('nugss', { icon: 'people', show: 'name' })).toEqual([])
+    expect(labels('nugss', { show: 'name' }).has('06-370')).toBe(true)
+  })
+
+  it('finds all its rooms, floor by floor', () => {
+    const [entry] = offices.search('Northern Analytical Laboratory Services')
+    expect(offices.floorsOf(entry).map((places) => places.map(placeNumber))).toEqual([
+      expect.arrayContaining(['04-234', '04-212', '04-229', '04-246']),
+      expect.arrayContaining(['04-333', '04-311']),
+      ['04-414'],
+    ])
+  })
+
+  it('tells what an entry is without', () => {
+    const [one, two] = [
+      { id: 'a', name: 'A', kind: 'service', url: 'https://a.ca/' },
+      {
+        id: 'b',
+        name: 'B',
+        kind: 'service',
+        url: 'https://a.ca/',
+        logo: 'b',
+        rooms: [{ room: '07-150', source: 'x' }],
+      },
+    ] as OfficeGroup[]
+    expect(lacks(one, 'room', [one])).toBe(true)
+    expect(lacks(two, 'room', [two])).toBe(false)
+    expect(lacks(two, 'logo', [two])).toBe(false)
+    expect(lacks(one, 'hours', [one])).toBe(true)
+    expect(lacks(one, 'website', [one])).toBe(false)
+    // A page they share is neither's own.
+    expect(lacks(one, 'website', [one, two])).toBe(true)
+  })
+})
+
+describe('the link to a place', () => {
+  const opened = (search: string) => readPlace(campus as Parameters<typeof readPlace>[0], search)
+
+  it('opens the same room, or starts there', () => {
+    const room = offices.placeOf('07-150')!
+    expect(placeParams(room).toString()).toBe('room=07-150&floor=1')
+    expect(opened('?' + placeParams(room))).toEqual({ room })
+    expect(placeParams(room, true).toString()).toBe('from=07-150&floor=1')
+    expect(opened('?' + placeParams(room, true))).toEqual({ from: room })
+    const walks = packet.groups
+      .flatMap((g) => g.rooms ?? [])
+      .flatMap((r) => offices.placeOf(r.room) ?? [])
+      .filter((place): place is WalkPlace => !('number' in place))
+    expect(walks.length).toBeGreaterThan(50)
+    for (const place of walks) expect(opened('?' + placeParams(place, true))).toEqual({ from: place })
+  })
+
+  it('opens a room the map only shows, and one on two floors', () => {
+    const shown = packet.groups.flatMap((g) => g.rooms ?? []).map((r) => offices.placeOf(r.room)!)
+    expect(shown.some((place) => 'number' in place)).toBe(true)
+    for (const place of shown) expect(opened('?' + placeParams(place))).toEqual({ room: place })
+  })
+
+  it('opens nothing for a room there is not, and leaves whole routes to the route link', () => {
+    for (const bad of ['', '?room=', '?room=99-999', '?room=' + 'x'.repeat(100), '?from=nowhere'])
+      expect(opened(bad), bad).toBeUndefined()
+    expect(opened('?from=07-150&to=05-123')).toBeUndefined()
+  })
+
+  it('leaves the address once something else is opened, and keeps a floor of its own', () => {
+    expect(routeParams('?room=07-150&floor=1&view=trails').toString()).toBe('view=trails')
+    expect(routeParams('?from=07-150&floor=1').toString()).toBe('')
+    expect(routeParams('?floor=1').toString()).toBe('floor=1')
   })
 })

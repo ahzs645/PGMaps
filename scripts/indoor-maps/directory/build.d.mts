@@ -1,5 +1,40 @@
+import type { Hours } from '../../../src/pages/dev-indoor-maps/openHours'
+
 export type DirectoryKind = 'student' | 'service' | 'food' | 'library' | 'research' | 'administration' | 'academic'
 export type DirectoryRoom = { room: string; what?: string; source: string; enter?: string }
+export type DirectoryLink = { title: string; url: string }
+export type DirectoryIcon =
+  | 'food'
+  | 'coffee'
+  | 'shop'
+  | 'book'
+  | 'study'
+  | 'computer'
+  | 'printing'
+  | 'lab'
+  | 'science'
+  | 'art'
+  | 'music'
+  | 'radio'
+  | 'news'
+  | 'sport'
+  | 'health'
+  | 'care'
+  | 'child'
+  | 'access'
+  | 'people'
+  | 'talk'
+  | 'nature'
+  | 'world'
+  | 'money'
+  | 'records'
+  | 'mail'
+  | 'security'
+  | 'repairs'
+  | 'office'
+  | 'building'
+  | 'help'
+export type DirectoryShow = 'logo' | 'icon' | 'name'
 export type DirectoryGroup = {
   id: string
   name: string
@@ -9,6 +44,14 @@ export type DirectoryGroup = {
   aka?: string[]
   parent?: string
   logo?: string
+  /** Stands for it on the map where it has no logo. */
+  icon?: DirectoryIcon
+  /** What stands for it on the map. Left out, its icon if it has one and no logo, or nothing more. */
+  show?: DirectoryShow
+  /** Pages besides `url`, such as a booking form or a menu. */
+  links?: DirectoryLink[]
+  /** Opening hours. `source` and `checked` are always given. */
+  hours?: Hours
   note?: string
   place?: string
   /** The floor it is on, where no room is published. */
@@ -67,6 +110,8 @@ export type ReadPerson = {
 }
 
 export const kinds: readonly DirectoryKind[]
+export const icons: readonly DirectoryIcon[]
+export const shows: readonly DirectoryShow[]
 export function contactPage(id: string): string
 export function spokenName(name: string): string
 export function buildDirectory(input: {

@@ -821,6 +821,16 @@ export function campusStats(data: StatsPacket): CampusStats & { findFurthest(): 
           }),
         )
     },
+    closest(point, profile) {
+      const reached = originOf(point, profile)
+      let best: { target: Place; arrival: Arrival } | undefined
+      for (const target of reached ? [...roomList, ...targetLists.washroom] : []) {
+        if (storeys[target.row[4]] !== point.storey) continue
+        const arrival = arrive(reached!.sure, target, profile)
+        if (arrival && arrival.length < (best?.arrival.length ?? Infinity)) best = { target, arrival }
+      }
+      return best && { ...walked(reached!, best.arrival), place: best.target.place }
+    },
     field,
     group(kind, profile, by) {
       const groups = new Map<string, RoomStat[]>()

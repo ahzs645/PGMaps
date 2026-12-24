@@ -9,6 +9,8 @@ type Transfer = {
   foot: string
   stairs?: string
   via: string
+  /** The lift's name in the drawings, where there are no stairs. */
+  lift?: string
   // From the upper landing to the visitor worker's actual route endpoint.
   upper: XY[]
 }
@@ -41,6 +43,7 @@ export const lowerHalls: Hall[] = [
     transfers: [
       {
         foot: 'lift',
+        lift: 'Lift 05 Library East',
         via: '05-143',
         upper: [
           [7.52, 7.9],
@@ -76,6 +79,7 @@ export const lowerHalls: Hall[] = [
     transfers: [
       {
         foot: 'lift',
+        lift: 'Lift Library',
         via: '05-130',
         upper: [
           [56.694, 21.356],
@@ -163,6 +167,7 @@ export const lowerHalls: Hall[] = [
     transfers: [
       {
         foot: 'lift',
+        lift: 'Lift 09',
         via: '09-218-1',
         upper: [
           [29.36, 13.85],

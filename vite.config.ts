@@ -12,7 +12,10 @@ import { sourceRevisions } from './scripts/source-revisions-plugin'
 import { offlinePrecache } from './scripts/offline-precache-plugin'
 import { appSiteAssociation } from './scripts/app-site-association-plugin'
 import { indoorDirectoryPlugin } from './scripts/indoor-directory-plugin'
+import { indoorMarksPlugin } from './scripts/indoor-marks-plugin'
 import { indoorPathsPlugin } from './scripts/indoor-paths-plugin'
+import { libraryPlugin } from './scripts/library-plugin'
+import { indoorAccessPlugin } from './scripts/indoor-access-plugin'
 import { localReview } from './scripts/local-review'
 
 // The sibling visitor build owns its workers and their same-origin, checksum-verified drawings.
@@ -225,6 +228,9 @@ export default defineConfig({
     indoorVisitorPlugin(),
     indoorDirectoryPlugin(),
     indoorPathsPlugin(),
+    libraryPlugin(),
+    indoorMarksPlugin(),
+    indoorAccessPlugin(),
     remediationDevDataPlugin(),
     waterTempDevDataPlugin(),
     // iOS universal links for share links, from src/config/site.json (docs/library-and-sharing.md).

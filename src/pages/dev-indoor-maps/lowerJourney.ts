@@ -73,7 +73,10 @@ function transfer(hall: Hall, connection: Landing, number: string, up: boolean):
 function approach(req: Request, place: Destination, other: Destination, up: boolean) {
   const hall = lowerHall(place)
   if (!hall) return { anchor: place, steps: [], usesLift: false }
-  const choices = hall.transfers.filter((t) => !t.stairs || req.profile === 'walk')
+  const usable = hall.transfers.filter((t) => !t.stairs || req.profile === 'walk')
+  const out = ({ stairs, lift }: Landing) => !!req.limits?.out?.(stairs ? { stairs } : { lift: lift ?? '' })
+  const choices = usable.filter((t) => !out(t))
+  if (!choices.length) throw Error('The lift or stairs to ' + place.name + ' are out of service.')
   const byDistance = (t: Landing) => metres(passage(hall, place.name, t.foot)) + metres(t.upper)
   // Honour an explicitly selected stair or upper landing. Otherwise use
   // the closest connection, with lifts only for the avoid-stairs profile.

@@ -187,9 +187,11 @@
       ],
       "short": "PGPIRG",
       "aka": [
+        "good store",
         "good food box",
         "campus farm"
-      ]
+      ],
+      "logo": "pgpirg"
     },
     {
       "id": "moose",
@@ -404,8 +406,8 @@
           "says": "7-702"
         }
       ],
+      "short": "Enrolment Services",
       "aka": [
-        "enrolment services",
         "transcripts",
         "registration"
       ]
@@ -703,6 +705,12 @@
       "name": "Sustainability Office",
       "kind": "service",
       "url": "https://www.unbc.ca/sustainability",
+      "rooms": [
+        {
+          "room": "07-232",
+          "source": "reported"
+        }
+      ],
       "aka": [
         "green"
       ]

@@ -1,0 +1,58 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useMap } from '@/components/ui/map'
+import { MapLineLayer } from '@/components/ui/map-layers'
+import { useRead } from '@/lib/state/web/hooks'
+import { siteToMap, type CampusSite } from './campusSite'
+import { campusSiteAtom } from './state/web'
+
+/** Nearer than this a stall is a few pixels wide. */
+const STALL_ZOOM = 16.5
+
+/** Every lot's stall lines and kerbs, once the map is close enough to tell them apart. */
+export function ParkingStalls({ colour }: { colour: string }) {
+  const { map, isLoaded } = useMap()
+  // Once near, the drawing stays: the layer has its own smallest zoom.
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    if (!map || !isLoaded || near) return
+    const read = () => setNear(map.getZoom() >= STALL_ZOOM - 0.5)
+    read()
+    map.on('zoom', read)
+    return () => {
+      map.off('zoom', read)
+    }
+  }, [map, isLoaded, near])
+  return near && <Stalls colour={colour} />
+}
+
+export const stallLines = (site: CampusSite): GeoJSON.FeatureCollection<GeoJSON.MultiLineString, { lot: string }> => ({
+  type: 'FeatureCollection',
+  features: site.lots.map(({ id, name, lines, kerbs }) => ({
+    type: 'Feature',
+    id,
+    properties: { lot: name },
+    geometry: {
+      type: 'MultiLineString',
+      coordinates: [...lines, ...kerbs].map((line) => line.map((point) => siteToMap(site, point))),
+    },
+  })),
+})
+
+function Stalls({ colour }: { colour: string }) {
+  const { data: site } = useRead(campusSiteAtom)
+  const data = useMemo(() => site && stallLines(site), [site])
+  return (
+    data && (
+      <MapLineLayer
+        data={data}
+        layerOrder={9}
+        color={colour}
+        width={1}
+        opacity={0.9}
+        minZoom={STALL_ZOOM}
+        interactive={false}
+        sourceTolerance={0}
+      />
+    )
+  )
+}

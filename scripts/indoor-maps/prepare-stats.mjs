@@ -74,6 +74,7 @@ try {
   const { roomLabel } = await load('roomLabels.ts')
   const { isStairNumber } = await load('modelNumbers.ts')
   const { drawingColours } = await load('presentation.ts')
+  const { checkLinks } = await load('campusRules.ts')
   const ground = local('campus-ground.json')
 
   const kind = Object.fromEntries(statKinds.map((name, i) => [name, i]))
@@ -132,6 +133,19 @@ try {
         const confirmed = !change.uncertain || checked.has(change.name) || lifts.get(vertex)?.confirmed === true
         lifts.set(vertex, { id: change.id, name: change.name, confirmed })
       }
+  }
+
+  // Our own links (link-edits.json), which the page's directions join to the same points.
+  const added = checkLinks(local('link-edits.json'))
+  if (added.problems.length) throw Error('Check link-edits.json: ' + added.problems[0].message)
+  for (const { id, floor, from, to } of added.items) {
+    const index = storeys.indexOf(floor)
+    const [a, b] = [from, to].map(([x, z]) =>
+      nodes.findIndex(([storey, u, v]) => storey === index && Math.hypot(u - mm(x), v - mm(z)) <= 50),
+    )
+    if (a < 0 || b < 0) throw Error('No network points for the added link ' + id)
+    const [[, ax, az], [, bx, bz]] = [nodes[a], nodes[b]]
+    addEdge(a, b, Math.hypot(ax - bx, az - bz) / 1000, 'level')
   }
 
   // The visitor's directory. The solver refuses the area over the theatre seats, 06-213.

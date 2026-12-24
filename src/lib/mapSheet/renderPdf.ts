@@ -3,8 +3,9 @@
  * halos. Rasters (imagery, classed slope or canopy height, hillshade) are the only images. Takes the
  * jsPDF module as an argument so callers import it lazily and tests run it in Node. No DOM access.
  */
-import type { GState as GStateClass, jsPDF as JsPdf } from 'jspdf'
+import type { GState as GStateClass, jsPDF as JsPdf, TextOptionsLight } from 'jspdf'
 import { glyphsAlongPath, type CurvePart, type DrawOp, type Point, type StrokeStyle } from './drawOps'
+import { SVG_MIDDLE_BASELINE_EM } from './renderSvg'
 import type { SheetFontFamily } from './textMetrics'
 
 /** The parts of the jsPDF module the renderer uses; callers import it lazily and pass it in. */
@@ -194,13 +195,23 @@ export function drawSheetPdf(pdf: JsPdf, module: JsPdfModule, ops: readonly Draw
             embedded ? 'normal' : (op.style ?? 'normal'),
           )
           pdf.setFontSize(op.size)
-          const options = {
-            align: op.align ?? 'left',
-            baseline: op.baseline === 'middle' ? ('middle' as const) : ('alphabetic' as const),
-            ...(op.angle ? { angle: op.angle } : {}),
-          }
           // A brand font is embedded with its own Unicode map, so every letter it has prints as written.
           const value = pdfText(op.text, { unicodeLetters: embedded })
+          let [x, y] = [op.x, op.y]
+          let options: TextOptionsLight = {
+            align: op.align ?? 'left',
+            baseline: op.baseline === 'middle' ? 'middle' : 'alphabetic',
+          }
+          if (op.angle) {
+            // jsPDF aligns turned text as if it were level, so its start is worked out here, along its own line.
+            const a = (op.angle * Math.PI) / 180
+            const back = op.align === 'center' ? 0.5 : op.align === 'right' ? 1 : 0
+            const along = back && back * pdf.getTextWidth(value)
+            const down = op.baseline === 'middle' ? op.size * SVG_MIDDLE_BASELINE_EM : 0
+            x += down * Math.sin(a) - along * Math.cos(a)
+            y += down * Math.cos(a) + along * Math.sin(a)
+            options = { angle: op.angle }
+          }
           if (op.halo) {
             pdf.saveGraphicsState()
             pdf.setDrawColor(op.halo.color)
@@ -208,11 +219,11 @@ export function drawSheetPdf(pdf: JsPdf, module: JsPdfModule, ops: readonly Draw
             pdf.setLineDashPattern([], 0)
             pdf.setLineJoin('round')
             pdf.setTextColor(op.halo.color)
-            pdf.text(value, op.x, op.y, { ...options, renderingMode: 'fillThenStroke' })
+            pdf.text(value, x, y, { ...options, renderingMode: 'fillThenStroke' })
             pdf.restoreGraphicsState()
           }
           pdf.setTextColor(op.color)
-          pdf.text(value, op.x, op.y, options)
+          pdf.text(value, x, y, options)
           break
         }
         case 'image':

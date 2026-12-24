@@ -9,6 +9,9 @@ export type EditorFile = {
   count: number
   canUndo: boolean
   canRedo: boolean
+  /** What the next one would take back or do again, such as "change hours". */
+  undoes?: string
+  redoes?: string
   undo: () => void
   redo: () => void
   discard: () => void
@@ -21,10 +24,12 @@ export type EditorFile = {
   saved?: 'saved' | 'stale'
   failure?: string
   download: () => void
+  /** The same as a spreadsheet, where it can be one. */
+  downloadTable?: () => void
   /** The kinds of file it takes. */
   accept: string
-  /** Takes a file as one change and says what it did. A file it cannot take throws. */
-  take: (file: File) => Promise<string>
+  /** Takes a file as one change and says what it did, or shows what it would do. A file it cannot take throws. */
+  take: (file: File) => Promise<string | undefined>
   /** Whether this browser can keep the changes. */
   kept: boolean
 }

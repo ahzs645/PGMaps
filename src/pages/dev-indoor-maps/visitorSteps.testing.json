@@ -1,0 +1,258 @@
+[
+  {
+    "from": "04-204",
+    "to": "09-S301",
+    "mode": "nosteps",
+    "steps": [
+      "Start on the hallway pathway near 04-204 | 2 | 18.1 m",
+      "Take the lift down 3.4 m to Floor 1. | 2 | 0.0 m",
+      "Head straight | 1 | 0.9 m",
+      "Bear right | 1 | 5.5 m",
+      "Take the straight ramp down 1 m on Floor 1. | 1 | 9.8 m",
+      "Head straight | 1 | 10.8 m",
+      "Bear left | 1 | 6.5 m",
+      "Turn left | 1 | 41.8 m",
+      "Turn right | 1 | 24.1 m",
+      "Continue into building 09 | 1 | 6.6 m",
+      "Continue into building 07 | 1 | 0.6 m",
+      "Take the west ramp down 1 m on Floor 1. | 1 | 11.9 m",
+      "Head straight | 1 | 8.3 m",
+      "Turn left | 1 | 15.2 m",
+      "Turn right | 1 | 26.1 m",
+      "Take the lift up 5.4 m to Floor 2. | 1 | 0.0 m",
+      "Head straight | 2 | 0.7 m",
+      "Turn left | 2 | 11.8 m",
+      "Turn left | 2 | 7.7 m",
+      "Turn right | 2 | 9.5 m",
+      "Arrive on the hallway pathway near 09-S301 | 2 | 0.0 m"
+    ]
+  },
+  {
+    "from": "08-106",
+    "to": "04-S202",
+    "mode": "walk",
+    "steps": [
+      "Start on the hallway pathway near 08-106 | 1 | 0.9 m",
+      "Turn right | 1 | 4.4 m",
+      "Turn right | 1 | 9.2 m",
+      "Take 6 steps down 1 m on Floor 1. | 1 | 2.3 m",
+      "Head straight | 1 | 15.6 m",
+      "Turn left | 1 | 41.8 m",
+      "Turn right | 1 | 5.6 m",
+      "Bear right | 1 | 7.2 m",
+      "Continue into building 04 | 1 | 4.5 m",
+      "Take the ramp up 1 m on Floor 1. | 1 | 9.8 m",
+      "Head straight | 1 | 1.6 m",
+      "Turn left | 1 | 4.7 m",
+      "Take 32 steps up 3.4 m to Floor 2. | 1 | 10.5 m",
+      "Head straight | 2 | 2.1 m",
+      "Turn right | 2 | 40.0 m",
+      "Arrive on the hallway pathway near 04-S202 | 2 | 0.0 m"
+    ]
+  },
+  {
+    "from": "04-160",
+    "to": "09-364",
+    "mode": "walk",
+    "steps": [
+      "Start on the hallway pathway near 04-160 | 1 | 0.7 m",
+      "Turn right | 1 | 4.4 m",
+      "Turn right | 1 | 3.5 m",
+      "Turn left | 1 | 8.1 m",
+      "Continue into building 07 | 1 | 1.9 m",
+      "Continue into building 04 | 1 | 1.5 m",
+      "Take 5 rotunda steps up 1 m on Floor 1. | 1 | 1.9 m",
+      "Head straight | 1 | 12.8 m",
+      "Take the ramp down 1 m on Floor 1. | 1 | 9.8 m",
+      "Head straight | 1 | 10.8 m",
+      "Bear left | 1 | 6.5 m",
+      "Turn left | 1 | 41.8 m",
+      "Turn right | 1 | 24.1 m",
+      "Continue into building 09 | 1 | 5.6 m",
+      "Take 6 west steps down 1 m on Floor 1. | 1 | 1.5 m",
+      "Head straight | 1 | 16.7 m",
+      "Turn left | 1 | 15.2 m",
+      "Turn right | 1 | 26.1 m",
+      "Take the lift up 5.4 m to Floor 2. | 1 | 0.0 m",
+      "Head straight | 2 | 0.7 m",
+      "Turn right | 2 | 15.2 m",
+      "Turn left | 2 | 11.5 m",
+      "Turn right | 2 | 8.7 m",
+      "Arrive on the hallway pathway near 09-364 | 2 | 0.0 m"
+    ]
+  },
+  {
+    "from": "09-201",
+    "to": "08-156",
+    "mode": "walk",
+    "steps": [
+      "Start on the hallway pathway near 09-201 | 1 | 7.9 m",
+      "Take 6 west steps up 1 m on Floor 1. | 1 | 1.5 m",
+      "Head straight | 1 | 5.6 m",
+      "Turn right | 1 | 1.0 m",
+      "Continue into building 07 | 1 | 5.7 m",
+      "Take 6 side steps up 1 m on Floor 1. | 1 | 2.3 m",
+      "Head straight | 1 | 1.4 m",
+      "Turn left | 1 | 3.1 m",
+      "Turn right | 1 | 77.7 m",
+      "Turn right | 1 | 2.8 m",
+      "Arrive on the hallway pathway near 08-156 | 1 | 0.0 m"
+    ]
+  },
+  {
+    "from": "09-201",
+    "to": "08-156",
+    "mode": "nosteps",
+    "steps": [
+      "Start on the hallway pathway near 09-201 | 1 | 5.4 m",
+      "Take the west ramp up 1 m on Floor 1. | 1 | 11.9 m",
+      "Head straight | 1 | 2.4 m",
+      "Continue into building 09 | 1 | 5.8 m",
+      "Continue into building 07 | 1 | 11.6 m",
+      "Turn right | 1 | 3.7 m",
+      "Take the switchback ramp up 1 m on Floor 1. | 1 | 14.2 m",
+      "Head straight | 1 | 2.1 m",
+      "Turn left | 1 | 81.6 m",
+      "Turn right | 1 | 2.8 m",
+      "Arrive on the hallway pathway near 08-156 | 1 | 0.0 m"
+    ]
+  },
+  {
+    "from": "07-223",
+    "to": "10-1030",
+    "mode": "walk",
+    "steps": [
+      "Start on the hallway pathway near 07-223 | 1 | 1.3 m",
+      "Turn around | 1 | 15.8 m",
+      "Turn left | 1 | 37.4 m",
+      "Turn right | 1 | 16.9 m",
+      "Turn left | 1 | 86.4 m",
+      "Turn right | 1 | 15.6 m",
+      "Take 6 steps up 1 m on Floor 1. | 1 | 2.3 m",
+      "Head straight | 1 | 93.5 m",
+      "Continue into building 10 | 1 | 5.2 m",
+      "Bear right | 1 | 8.2 m",
+      "Turn left | 1 | 4.6 m",
+      "Turn right | 1 | 16.6 m",
+      "Arrive on the hallway pathway near 10-1030 | 1 | 0.0 m"
+    ]
+  },
+  {
+    "from": "03-3060",
+    "to": "03-2096",
+    "mode": "walk",
+    "steps": [
+      "Start on the hallway pathway near 03-3060 | 4 | 0.6 m",
+      "Turn left | 4 | 33.4 m",
+      "Take 24 steps down 3 m to Floor 3. | 4 | 11.1 m",
+      "Head straight | 3 | 2.9 m",
+      "Turn right | 3 | 14.1 m",
+      "Arrive on the hallway pathway near 03-2096 | 3 | 0.0 m"
+    ]
+  },
+  {
+    "from": "08-148",
+    "to": "04-213,214",
+    "mode": "walk",
+    "steps": [
+      "Start on the hallway pathway near 08-148 | 1 | 12.3 m",
+      "Turn right | 1 | 10.0 m",
+      "Turn left | 1 | 2.0 m",
+      "Take the lift up 3.4 m to Floor 2. | 1 | 0.0 m",
+      "Head straight | 2 | 2.1 m",
+      "Turn left | 2 | 2.4 m",
+      "Turn left | 2 | 34.8 m",
+      "Turn left | 2 | 8.6 m",
+      "Turn right | 2 | 3.1 m",
+      "Arrive on the hallway pathway near 04-213,214 | 2 | 0.0 m"
+    ]
+  },
+  {
+    "from": "08-107",
+    "to": "09-S201",
+    "mode": "walk",
+    "steps": [
+      "Start on the hallway pathway near 08-107 | 1 | 1.0 m",
+      "Turn right | 1 | 5.9 m",
+      "Turn right | 1 | 4.4 m",
+      "Turn left | 1 | 4.5 m",
+      "Take 6 side steps down 1 m on Floor 1. | 1 | 2.3 m",
+      "Head straight | 1 | 5.7 m",
+      "Turn left | 1 | 1.0 m",
+      "Continue into building 09 | 1 | 5.6 m",
+      "Take 6 west steps down 1 m on Floor 1. | 1 | 1.5 m",
+      "Head straight | 1 | 21.0 m",
+      "Arrive on the hallway pathway near 09-S201 | 1 | 0.0 m"
+    ]
+  },
+  {
+    "from": "08-107",
+    "to": "09-S201",
+    "mode": "nosteps",
+    "steps": [
+      "Start on the hallway pathway near 08-107 | 1 | 1.0 m",
+      "Turn right | 1 | 5.9 m",
+      "Turn right | 1 | 4.4 m",
+      "Turn right | 1 | 5.9 m",
+      "Take the switchback ramp down 1 m on Floor 1. | 1 | 14.2 m",
+      "Head straight | 1 | 0.5 m",
+      "Turn right | 1 | 3.2 m",
+      "Turn left | 1 | 12.6 m",
+      "Continue into building 09 | 1 | 6.6 m",
+      "Continue into building 07 | 1 | 0.6 m",
+      "Take the west ramp down 1 m on Floor 1. | 1 | 11.9 m",
+      "Head straight | 1 | 12.5 m",
+      "Arrive on the hallway pathway near 09-S201 | 1 | 0.0 m"
+    ]
+  },
+  {
+    "from": "09-201",
+    "to": "04-318",
+    "mode": "nosteps",
+    "steps": [
+      "Start on the hallway pathway near 09-201 | 1 | 5.4 m",
+      "Take the west ramp up 1 m on Floor 1. | 1 | 11.9 m",
+      "Head straight | 1 | 2.4 m",
+      "Continue into building 09 | 1 | 5.8 m",
+      "Continue into building 07 | 1 | 23.1 m",
+      "Turn left | 1 | 41.8 m",
+      "Turn right | 1 | 5.6 m",
+      "Bear right | 1 | 7.2 m",
+      "Continue into building 04 | 1 | 4.5 m",
+      "Take the straight ramp up 1 m on Floor 1. | 1 | 9.8 m",
+      "Head straight | 1 | 6.3 m",
+      "Take the lift up 6.4 m to Floor 3. | 1 | 0.0 m",
+      "Head straight | 3 | 1.7 m",
+      "Turn left | 3 | 29.2 m",
+      "Turn left | 3 | 4.9 m",
+      "Arrive on the hallway pathway near 04-318 | 3 | 0.0 m"
+    ]
+  },
+  {
+    "from": "04-128",
+    "to": "05-218",
+    "mode": "nosteps",
+    "steps": [
+      "Start on the hallway pathway near 04-128 | 1 | 4.0 m",
+      "Take the curved ramp up 1 m on Floor 1. | 1 | 13.3 m",
+      "Head straight | 1 | 3.6 m",
+      "Turn right | 1 | 6.0 m",
+      "Take the straight ramp down 1 m on Floor 1. | 1 | 9.8 m",
+      "Head straight | 1 | 10.8 m",
+      "Bear left | 1 | 6.5 m",
+      "Turn right | 1 | 3.7 m",
+      "Turn left | 1 | 28.2 m",
+      "Bear left | 1 | 6.1 m",
+      "Turn right | 1 | 4.9 m",
+      "Continue into building 05 | 1 | 18.9 m",
+      "Turn left | 1 | 8.5 m",
+      "Bear left | 1 | 8.0 m",
+      "Bear left | 1 | 5.0 m",
+      "Turn right | 1 | 5.6 m",
+      "Take the lift up 4.4 m to Floor 2. | 1 | 0.0 m",
+      "Head straight | 2 | 27.8 m",
+      "Turn right | 2 | 3.2 m",
+      "Arrive on the hallway pathway near 05-218 | 2 | 0.0 m"
+    ]
+  }
+]

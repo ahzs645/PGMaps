@@ -9,12 +9,22 @@ import { MapCircleLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { cn } from '@/lib/utils'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
 import { textColumn, numberColumn } from '@/components/map/tableColumns'
 import { extent } from './alignment'
 import { FitButton } from './FitButton'
 import type { FittedTransformation } from '../dev-georeference/transforms'
-import { labelSpot, labelSpots, spreadNumbers, type LabelSpot } from './campusLabels'
+import {
+  buildingNames,
+  labelSpot,
+  labelSpots,
+  nameSides,
+  spreadNumbers,
+  type LabelSpot,
+  type NameSide,
+} from './campusLabels'
+import { OUTDOOR_ZOOM, type CampusMark } from './campusMarks'
 import type { Walking, Decision, XY, Stop } from './walking'
 import type { Entrance } from './entrances'
 import type { Overview, OutdoorLine } from './campusJourney'
@@ -340,46 +350,99 @@ export interface BuildingNumber {
   at: XY
   label: string
 }
-/** The building numbers, which are also the way into each building. */
+type Placed = { x: number; y: number; side?: NameSide } | null
+const samePlace = (a: Placed | undefined, b: Placed | undefined) =>
+  a?.x === b?.x && a?.y === b?.y && a?.side === b?.side && (a === null) === (b === null)
+const noStops: readonly XY[] = []
+const noLandmarks: readonly CampusMark[] = []
+/**
+ * The building numbers, which are also the way into each building. A name stands beside a number where
+ * there is room, so more of them show as the map comes closer.
+ */
 export function BuildingNumbers({
   numbers,
+  notes,
+  stops = noStops,
+  landmarks = noLandmarks,
   onEnter,
 }: {
   numbers: readonly BuildingNumber[]
+  /** What to say of some buildings, in place of every name. The other numbers step back. */
+  notes?: ReadonlyMap<string, string>
+  /** Other labels that names keep clear of. */
+  stops?: readonly XY[]
+  /** The marks outdoors with a name under them, which show from `OUTDOOR_ZOOM`. */
+  landmarks?: readonly CampusMark[]
   onEnter: (id: string) => void
 }) {
   const { building, text } = useLook().palette.badge
   const { map, isLoaded } = useMap()
-  /** How far each stands from its building, in pixels; null where it has no room. */
-  const [moves, setMoves] = useState<readonly (readonly [number, number] | null)[]>([])
+  /** How far each stands from its building, in pixels, and where its name goes; null where it has no room. */
+  const [places, setPlaces] = useState<readonly Placed[]>([])
   useEffect(() => {
     if (!map || !isLoaded) return
     return onEveryMove(map, () => {
       const homes = numbers.map((n) => map.project(n.at))
-      const next = spreadNumbers(homes).map(
-        (spot, i) => spot && ([Math.round(spot.x - homes[i].x), Math.round(spot.y - homes[i].y)] as const),
-      )
-      setMoves((last) =>
-        last.length === next.length && next.every((m, i) => m?.[0] === last[i]?.[0] && m?.[1] === last[i]?.[1])
-          ? last
-          : next.map((m) => m ?? null),
-      )
+      const spots = spreadNumbers(homes)
+      setPlaces((last) => {
+        const sides = nameSides(
+          numbers.map(({ id }, i) =>
+            notes?.has(id)
+              ? { at: spots[i] ?? homes[i], name: notes.get(id), always: true }
+              : { at: spots[i], name: notes ? undefined : buildingNames[id] },
+          ),
+          {
+            stops: [
+              ...stops.map((at) => map.project(at)),
+              ...(map.getZoom() < OUTDOOR_ZOOM ? noLandmarks : landmarks).map(({ at, name }) => {
+                const { x, y } = map.project(at)
+                return { x, y, under: name }
+              }),
+            ],
+            // The map's buttons stand along its right edge.
+            width: map.getContainer().clientWidth - 52,
+            shown: last.map((p) => p?.side),
+          },
+        )
+        const next = numbers.map(({ id }, i): Placed => {
+          const spot = spots[i] ?? (notes?.has(id) ? homes[i] : undefined)
+          return spot
+            ? { x: Math.round(spot.x - homes[i].x), y: Math.round(spot.y - homes[i].y), side: sides[i] }
+            : null
+        })
+        return last.length === next.length && next.every((p, i) => samePlace(p, last[i])) ? last : next
+      })
     })
-  }, [map, isLoaded, numbers])
+  }, [map, isLoaded, numbers, notes, stops, landmarks])
   return numbers.map(({ id, at, label }, i) => {
-    const move = moves[i]
-    if (move === null) return null
+    const place = places[i]
+    if (place === null) return null
+    const note = notes?.get(id)
+    const name = note ?? buildingNames[id]
     return (
       <MapMarker longitude={at[0]} latitude={at[1]} key={id}>
         <MarkerContent>
           <button
             type="button"
-            aria-label={label}
-            className="relative block rounded-md border border-white px-1.5 py-0.5 text-xs font-bold shadow transition-[filter] hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            style={{ backgroundColor: building, color: text, left: move?.[0], top: move?.[1] }}
+            aria-label={name ? label + ', ' + name : label}
+            className={cn(
+              'relative block rounded-md border border-white px-1.5 py-0.5 text-xs font-bold shadow transition-[filter,opacity] hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              notes && !note && 'opacity-60',
+            )}
+            style={{ backgroundColor: building, color: text, left: place?.x, top: place?.y }}
             onClick={() => onEnter(id)}
           >
             {id}
+            {name && place?.side && (
+              <span
+                className={cn(
+                  'absolute top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border bg-background/90 px-1.5 py-0.5 font-semibold text-foreground shadow-sm',
+                  place.side === 'right' ? 'left-full ml-0.5' : 'right-full mr-0.5',
+                )}
+              >
+                {name}
+              </span>
+            )}
           </button>
         </MarkerContent>
       </MapMarker>

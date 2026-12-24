@@ -63,6 +63,13 @@ function tidy<T extends object>(value: T, required: readonly string[]): T {
 const tidyGroup = (group: ReviewedGroup): ReviewedGroup => ({
   ...tidy(group, ['name', 'url']),
   ...(group.rooms && { rooms: group.rooms.map((room) => tidy(room, ['room', 'source'])) }),
+  ...(group.links && { links: group.links.map((link) => tidy(link, ['title', 'url'])) }),
+  ...(group.hours && {
+    hours: {
+      ...tidy(group.hours, []),
+      ...(group.hours.dates && { dates: group.hours.dates.map((entry) => tidy(entry, ['from'])) }),
+    },
+  }),
 })
 
 /** The file with the changes in it. What was not changed keeps its place. */
@@ -217,7 +224,7 @@ export function changeGroup(desk: Desk, id: string, patch: Partial<ReviewedGroup
 }
 
 /** Sets a group's rooms, and drops what only made sense with the ones that went. */
-function changeRooms(desk: Desk, id: string, rooms: ReviewedRoom[]): Draft {
+export function changeRooms(desk: Desk, id: string, rooms: ReviewedRoom[]): Draft {
   const gone = (groupNow(desk, id)?.rooms ?? [])
     .map(({ room }) => room)
     .filter((room) => !rooms.some((other) => other.room === room))
@@ -347,6 +354,56 @@ export function possibleParents(groups: readonly OfficeGroup[], id: string) {
     for (const group of groups) if (group.parent && parts.has(group.parent)) parts.add(group.id)
   }
   return groups.filter((group) => !parts.has(group.id))
+}
+
+const steps: Partial<Record<keyof ReviewedGroup, string>> = {
+  name: 'change name',
+  short: 'change second name',
+  kind: 'change type',
+  url: 'change website',
+  links: 'change links',
+  hours: 'change hours',
+  icon: 'change map icon',
+  show: 'change map marker',
+  aka: 'change search words',
+  parent: 'change what it is part of',
+  logo: 'change logo',
+  note: 'change note',
+  place: 'change where it is',
+  together: 'change rooms shown as one',
+  front: 'change front room',
+}
+/** What changed in a group, in a few words: "hours, website". */
+export const changedParts = (was: ReviewedGroup, now: ReviewedGroup): string =>
+  (Object.keys({ ...was, ...now }) as (keyof ReviewedGroup)[])
+    .filter((key) => !same(was[key], now[key]))
+    .map((key) => steps[key]?.replace('change ', '') ?? key)
+    .join(', ')
+
+/** What a step did, in words that follow "Undo:". */
+export function stepName(desk: Desk, before: Draft, after: Draft): string {
+  const [was, now] = [before, after].map((draft) => (id: string) => groupNow({ ...desk, draft }, id))
+  const removed = (id: string) =>
+    !now(id) ||
+    (!!inFile(desk, id) && !!reviewedNow({ ...desk, draft: before }, id) && !reviewedNow({ ...desk, draft: after }, id))
+  const ids = [...new Set([...changedGroups(before), ...changedGroups(after)])].filter((id) => !same(was(id), now(id)))
+  const [id] = ids
+  if (!id) return same(before.order, after.order) ? 'change' : 'change order'
+  // Its parts lose what they were part of in the same step.
+  const gone = ids.filter(removed)
+  if (gone.length === 1 && ids.every((id) => gone.includes(id) || was(id)?.parent === gone[0]))
+    return 'remove organization'
+  if (ids.length > 1) return 'change ' + ids.length + ' organizations'
+  const [old, next] = [was(id), now(id)]
+  if (!old || !next) return 'add organization'
+  const keys = (Object.keys({ ...old, ...next }) as (keyof ReviewedGroup)[]).filter((key) => !same(old[key], next[key]))
+  if (keys.includes('rooms')) {
+    const by = (next.rooms?.length ?? 0) - (old.rooms?.length ?? 0)
+    return by > 0 ? 'add room' : by < 0 ? 'remove room' : 'change rooms'
+  }
+  // A logo or an icon taken away takes its marker with it.
+  const main = keys.find((key) => key === 'logo' || key === 'icon') ?? (keys.length === 1 ? keys[0] : undefined)
+  return (main && steps[main]) ?? 'change organization'
 }
 
 export type History = {

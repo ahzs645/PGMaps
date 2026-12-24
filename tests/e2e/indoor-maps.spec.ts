@@ -660,7 +660,7 @@ test('entrance review maps all estimated approaches and honours exclusions witho
   await showsInside(page, '2')
 })
 
-test('the upper Agora entrance descends to Multi Purpose Hall on Floor 1', async ({ page }) => {
+test('the upper Agora entrance descends to the Canfor Winter Garden on Floor 1', async ({ page }) => {
   test.setTimeout(150000)
   await page.goto('/dev/indoor-maps?from=n0319&to=rm-311-9b71eb0f9afd&profile=walk')
   const stairs = page.getByText(/Take the stairs down to the upper lounge, then follow 07-S201/)
@@ -688,7 +688,7 @@ test('the upper Agora entrance descends to Multi Purpose Hall on Floor 1', async
   await showsInside(page, '1')
   await expect(approach).toHaveCount(0)
   await expect(start).toHaveCount(0)
-  await page.getByText(/Continue into Multi Purpose Hall 07-216/).click()
+  await page.getByText(/Continue into Canfor Winter Garden 07-216/).click()
   await showsInside(page, '1')
 })
 
