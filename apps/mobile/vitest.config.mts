@@ -21,6 +21,9 @@ export default defineConfig({
         .map((m) => ({ find: exact(m.id), replacement: fromRepo(m.file) })),
       // `@/x` is `../../src/x`.
       ...shared.prefixes.map((p) => ({ find: p.id.replace(/\/$/, ''), replacement: fromRepo(p.dir) })),
+      // Some tests load the website's own readers to check a round trip, and those use toolkit modules the app does
+      // not. One the app loads and the list lacks is found by `unlistedImports` (test/sharedPaths.test.ts).
+      { find: '@pgmaps/geo-toolkit', replacement: fromRepo('packages/geo-toolkit/src') },
     ],
   },
   test: {

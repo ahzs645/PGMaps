@@ -26,9 +26,8 @@ const packagesFromApp = shared.packagesFromApp.map(fromRepo)
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(projectRoot)
 
-// The visitor shares Vite's ?raw imports. Keep the public drawings as text,
-// outside the native JS bundle, and never resolve arbitrary paths from the viewer.
-const indoor = fromRepo('src/pages/dev-indoor-maps')
+// The visitor and Ski Hills share Vite's ?raw imports. Keep those files as text, outside the native JS bundle
+// (`plugins/rawFiles.js`), and never resolve arbitrary paths from the viewer.
 const directory = path.join(projectRoot, '.expo/indoor')
 fs.mkdirSync(directory, { recursive: true })
 const skiAssets = require('./plugins/skiAssets')(directory)
@@ -36,37 +35,10 @@ config.resolver.assetExts.push('ski', 'pmtiles', 'pbf')
 if (!config.resolver.assetExts.includes('gz')) config.resolver.assetExts.push('gz')
 if (!config.resolver.assetExts.includes('bin')) config.resolver.assetExts.push('bin')
 const raw = new Map()
-for (const name of ['prince-george-bia-9507.geojson', 'prince-george-schedule-j.geojson'])
-  addRaw(fromRepo('packages/legal-rules/spatial/' + name), name)
-
-for (const name of [
-  'unbc-187676.geojson',
-  'unbc-187677.geojson',
-  'unbc-187629.geojson',
-  'unbc-roads.geojson',
-  'trails.json',
-  'campus-paths.json',
-  'approaches.json',
-  'facility-floors.json',
-  'facility-cells.json',
-  'locker-banks.json',
-  'model-numbers.json',
-]) {
-  addRaw(path.join(indoor, name), name)
-}
-// Keep trail files as text until Ski Hills opens. The DOM ride uses the game's own scoped stylesheet.
-for (const name of ['hart.json', 'revelstoke.json', 'revelstoke-report.json'])
-  addRaw(fromRepo('src/pages/dev-ski-hills/data/' + name), 'ski-' + name)
-addRaw(fromRepo('vendor/hart-ski-hill/src/ride.css'), 'ski-ride.css')
+for (const { file, name } of require('./plugins/rawFiles')) addRaw(fromRepo(file), name)
 // Match Vite's inline asset in the offline DOM ride, with no requests to the hill server.
 const powder = fromRepo('vendor/hart-ski-hill/src/game/powder.mp3')
 addModule(powder + '?inline', 'ski-powder', 'data:audio/mpeg;base64,' + fs.readFileSync(powder, 'base64'))
-for (const folder of Object.keys(require('./src/ski/packages.json').packages))
-  for (const name of ['forest', 'roads', 'buildings'])
-    addRaw(
-      fromRepo('vendor/hart-ski-hill/public/hills/' + folder + '/' + name + '.geojson'),
-      'ski-' + folder + '-' + name,
-    )
 
 function addRaw(input, name) {
   addModule(input + '?raw', name, fs.readFileSync(input, 'utf8'))

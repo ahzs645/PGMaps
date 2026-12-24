@@ -415,7 +415,8 @@ imports resolve from this app. `metro.config.js` and `vitest.config.mts` read th
 `tsconfig.json`'s `paths` and the repository's `.easignore` cannot, so `npm run paths:check`
 (`scripts/check-shared-paths.mjs`, also `test/sharedPaths.test.ts`) fails naming the entry one of them
 lacks or still holds. To share another module, add it to the list, then to the two files the check
-names.
+names. The check also follows the app's imports from `index.ts` and names a toolkit module missing from
+the list, or a Vite `?raw` file missing from `plugins/rawFiles.js`.
 
 Three large modules are loaded where they are used, not as the app starts (`expo export
 --no-bytecode` shows each behind an `import()` or an inline `require`): the PDF reader and `pdf-lib`

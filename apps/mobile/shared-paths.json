@@ -63,6 +63,17 @@
       "file": "packages/geo-toolkit/src/calculations/route-camera.ts"
     },
     { "id": "@pgmaps/geo-toolkit/terrain/terrain", "file": "packages/geo-toolkit/src/terrain/terrain.ts" },
+    { "id": "@pgmaps/geo-toolkit/analysis/contiguity", "file": "packages/geo-toolkit/src/analysis/contiguity.ts" },
+    { "id": "@pgmaps/geo-toolkit/analysis/contours", "file": "packages/geo-toolkit/src/analysis/contours.ts" },
+    {
+      "id": "@pgmaps/geo-toolkit/analysis/drainage-policies",
+      "file": "packages/geo-toolkit/src/analysis/drainage-policies.ts"
+    },
+    { "id": "@pgmaps/geo-toolkit/analysis/flow", "file": "packages/geo-toolkit/src/analysis/flow.ts" },
+    { "id": "@pgmaps/geo-toolkit/analysis/planar", "file": "packages/geo-toolkit/src/analysis/planar.ts" },
+    { "id": "@pgmaps/geo-toolkit/analysis/surface-grid", "file": "packages/geo-toolkit/src/analysis/surface-grid.ts" },
+    { "id": "@pgmaps/geo-toolkit/bc-albers", "file": "packages/geo-toolkit/src/bc-albers.ts" },
+    { "id": "@pgmaps/geo-toolkit/terrain/sightline", "file": "packages/geo-toolkit/src/terrain/sightline.ts" },
     { "id": "@pgmaps/geo-toolkit/terrain/analysis", "file": "packages/geo-toolkit/src/terrain/analysis.ts" },
     { "id": "@pgmaps/geo-toolkit/terrain/relief", "file": "packages/geo-toolkit/src/terrain/relief.ts" },
     { "id": "@pgmaps/geo-toolkit/terrain/relief-params", "file": "packages/geo-toolkit/src/terrain/relief-params.ts" },

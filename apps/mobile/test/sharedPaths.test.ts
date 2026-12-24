@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-// @ts-expect-error A Node script without types; its one export is used as `(inputs?) => string[]`.
-import { sharedPathProblems } from '../scripts/check-shared-paths.mjs'
+// @ts-expect-error A Node script without types; its exports are used as `(inputs?) => string[]`.
+import { sharedPathProblems, unlistedImports } from '../scripts/check-shared-paths.mjs'
 
 const problems = sharedPathProblems as (inputs?: Record<string, unknown>) => string[]
+const unlisted = unlistedImports as (inputs?: Record<string, unknown>) => string[]
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8')
 
 it('holds tsconfig.json and .easignore to shared-paths.json', () => {
@@ -29,3 +30,14 @@ it('names a path one file has and another lacks', () => {
     '.easignore leaves out apps/mobile/shared-paths.json (metro.config.js reads it): the mini would lack this input.',
   )
 })
+
+it('names a package module the app imports that no list resolves', () => {
+  expect(unlisted()).toEqual([])
+  const shared = JSON.parse(read('../shared-paths.json'))
+  const id = '@pgmaps/geo-toolkit/analysis/contours'
+  const without = { ...shared, modules: shared.modules.filter((m: { id: string }) => m.id !== id) }
+  expect(unlisted({ shared: without })).toEqual([expect.stringContaining(`has no "${id}"`)])
+  const texts = unlisted({ raw: [] })
+  expect(texts).toContainEqual(expect.stringMatching(/rawFiles\.js has no ".*path-edits\.json", which .*campus\.ts/))
+  expect(texts.every((text) => text.startsWith('plugins/rawFiles.js'))).toBe(true)
+}, 30_000)
