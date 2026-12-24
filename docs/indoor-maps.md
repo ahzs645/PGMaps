@@ -970,8 +970,11 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
 - The steps south of Building 03 have a `landing` between two flights. Their place, their 2.9 m climb and the landing
   were read off the survey's points: 1.55 m up over 2.7 m, 1.7 m level, then 1.35 m up. The 19 steps are that climb at
   0.15 m each and were not counted.
-- The bus shelter and the bike shelter beside it stand where the aerial photo has them, with roof heights from the
-  survey. The bus shelter's roof is twisted, so opposite corners are the high ones. Its posts and glass are spaced by eye.
+- The bus shelter stands where the aerial photo has it, with roof heights from the survey. Its roof is twisted, so
+  opposite corners are the high ones. The walls follow photos and street views: clear panes in timber frames on the
+  front (west) and both ends, boards with gaps above them, and a solid back with light panels and a bench inside. The
+  doorways are in the south end beside the front, and at the north end of the front. Each has a glazed screen 1.4 m
+  inside. Clear panes are drawn as their frames only. The outside of the back was not seen in any photo.
 - Both bike shelters are the same model: two bays of 2.8 m, each a smoked curved roof on green steel, 1.2 m apart and
   open on one side. The one by Building 08 was placed from the front posts in three street photos, the one south of
   McCaffray Hall from the aerial photo. That one also has green lockers between its bays (1.25 m high, by eye).
@@ -2599,6 +2602,9 @@ figure each stands for, its layers and their colours; `planPage.ts` draws a page
 - **Unsure:** the report draws old and new walking paths alike, so which are proposed is worked out from its map of
   today's paths. Heating loops are sketched, not surveyed. Three numbered landscape areas have no name in the report.
   Facilities Management (building 20) was built after the plan, on two of its sites.
+- **In other documents:** every page is cut at its map's frame before it is saved (`cropOps.ts`), rather than clipped,
+  as `document-kit` and some drawing programs leave an SVG's clip paths out. A name that crosses the frame is left out.
+  An SVG of a page can go in a `document-kit` figure (`image(png, { svg, width, height })`) or a slide (`writePptx`).
 - Maps of what is proposed say so under the map and are drawn with proposed buildings dashed. They are never part of
   the live map.
 - Not made again, because they are not maps: climate charts, the parking table, photos, sign drawings, road sections

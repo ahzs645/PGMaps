@@ -1,4 +1,5 @@
 /** Writes floor plan pages as files. The drawing is `floorPlan.ts`; the PDF library is passed in. No DOM. */
+import { cropOps } from '@/lib/mapSheet/cropOps'
 import { addSheetPage, createSheetPdf, drawSheetPdf, type JsPdfModule } from '@/lib/mapSheet/renderPdf'
 import { standaloneSheetSvg, type SheetFaceSource } from '@/lib/mapSheet/renderSvg'
 import { woffDataUrl } from '@/lib/mapSheet/greatForest'
@@ -28,8 +29,10 @@ export const planFonts = (files: Readonly<Record<FaceId, Uint8Array>>, chosen: C
 })
 
 export function planPdf(module: JsPdfModule, pages: readonly PlanPage[], fonts?: PlanFonts): Uint8Array {
-  const drawn = (page: PlanPage) =>
-    fonts ? outlineText(page.ops, [fonts.chosen, fonts.open], { searchable: true }) : page.ops
+  const drawn = ({ ops }: PlanPage) => {
+    const cropped = cropOps(ops)
+    return fonts ? outlineText(cropped, [fonts.chosen, fonts.open], { searchable: true }) : cropped
+  }
   const [first, ...others] = pages
   const pdf = createSheetPdf(module, first.width, first.height)
   pdf.setProperties({ title: 'UNBC Prince George floor plans', subject: 'A map from PGMaps', creator: 'PGMaps' })
@@ -57,7 +60,9 @@ export function planSvgs(pages: readonly PlanPage[], fonts?: PlanFonts): { name:
 }
 
 export function planSvg(page: PlanPage, fonts?: PlanFonts): string {
-  const ops = fonts ? outlineText(page.ops, [fonts.chosen]) : page.ops
+  // Cut, not clipped, so that it is right in a document or a program that knows no clip paths.
+  const cropped = cropOps(page.ops)
+  const ops = fonts ? outlineText(cropped, [fonts.chosen]) : cropped
   const used = new Set(ops.flatMap((op) => (op.op === 'text' && op.face ? [op.face.id] : [])))
   return standaloneSheetSvg(ops, page.width, page.height, {
     title: 'UNBC Prince George, ' + page.title,
