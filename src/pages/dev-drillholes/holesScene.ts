@@ -1,6 +1,15 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { across, neighbours, pickHole, pointAt, type PlacedHole, type Slice } from '@/lib/drillholes/geometry'
+import type { GradeModel } from '@/lib/drillholes/estimate'
+import {
+  across,
+  fromMiddle,
+  neighbours,
+  pickHole,
+  pointAt,
+  type PlacedHole,
+  type Slice,
+} from '@/lib/drillholes/geometry'
 import { uncovered, type Span } from '@/lib/drillholes/intervals'
 
 /** A coloured stretch of a hole. */
@@ -11,6 +20,8 @@ export interface Bar extends Span {
 export interface HolesScene {
   /** Colours every hole; what has no bar is drawn as a thin grey path. */
   paint: (selected: string, barsOf: (hole: PlacedHole) => readonly Bar[]) => void
+  /** Draws an estimate's cells; those `colorOf` gives no colour stay out. */
+  estimate: (model: GradeModel | null, colorOf: (grade: number) => string | null) => void
   slice: (slice: Slice | null) => void
   mark: (at: { id: string; depth: number } | null) => void
   /** Points the camera at a hole and its neighbours, square to the slice if there is one. */
@@ -28,6 +39,8 @@ const CLICK_PX = 4
 const PICK_PX = 10
 /** Bar radii, in units of the view's own: the chosen hole is thicker. */
 const RADIUS = { path: 0.4, bar: 1, chosenPath: 0.9, chosenBar: 2.1 }
+const ESTIMATE_OPACITY = 0.16
+const SLICED_OPACITY = 0.55
 const OPENING_VIEW = new THREE.Vector3(0.75, 0.42, 1).normalize()
 const UP = new THREE.Vector3(0, 1, 0)
 
@@ -61,6 +74,12 @@ export function mountHolesScene(
   // A bar thinner than a pixel breaks into dots: a line down its middle keeps a distant hole whole.
   const line = new THREE.LineBasicMaterial({ vertexColors: true })
   const outside = new THREE.LineBasicMaterial({ color: PATH_COLOR, transparent: true, opacity: 0.3 })
+  const block = new THREE.BoxGeometry(1, 1, 1)
+  // Clear enough to see the holes that the estimate came from; a slice shows its cut face solid.
+  const haze = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false })
+  let model: GradeModel | null = null
+  let tintOf: Parameters<HolesScene['estimate']>[1] = () => null
+  let blocks: THREE.InstancedMesh | null = null
   let bars: THREE.InstancedMesh | null = null
   let cores: THREE.LineSegments | null = null
 
@@ -182,8 +201,42 @@ export function mountHolesScene(
     marker.scale.setScalar(radius * 2.9)
   }
 
+  const dropBlocks = () => {
+    if (!blocks) return
+    scene.remove(blocks)
+    blocks.dispose()
+    blocks = null
+  }
+  /** Whole cells in or out of the slice: cut ones would show their empty insides. */
+  const placeBlocks = () => {
+    dropBlocks()
+    if (!model) return
+    const { cell, cells } = model
+    const kept: { at: THREE.Vector3; tint: THREE.Color }[] = []
+    const colors = new Map<string, THREE.Color>()
+    for (let index = 0; index < cells.length; index += 4) {
+      const color = tintOf(cells[index + 3])
+      if (!color) continue
+      const point = [cells[index], cells[index + 1], cells[index + 2]] as const
+      if (shown && Math.abs(fromMiddle(shown, point)) > Math.max(shown.width, cell) / 2) continue
+      let tint = colors.get(color)
+      if (!tint) colors.set(color, (tint = new THREE.Color(color)))
+      kept.push({ at: new THREE.Vector3(...point), tint })
+    }
+    haze.opacity = shown ? SLICED_OPACITY : ESTIMATE_OPACITY
+    blocks = new THREE.InstancedMesh(block, haze, kept.length)
+    blocks.frustumCulled = false
+    const matrix = new THREE.Matrix4().makeScale(cell, cell, cell)
+    kept.forEach(({ at, tint }, index) => {
+      blocks!.setMatrixAt(index, matrix.setPosition(at))
+      blocks!.setColorAt(index, tint)
+    })
+    scene.add(blocks)
+  }
+
   const slice: HolesScene['slice'] = (next) => {
     shown = next
+    placeBlocks()
     ghosts.visible = !!next
     const planes = next
       ? [1, -1].map((side) => {
@@ -212,8 +265,7 @@ export function mountHolesScene(
   const press = (event: PointerEvent) => {
     pressed = { x: event.clientX, y: event.clientY }
   }
-  const release = (event: PointerEvent) => {
-    if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > CLICK_PX) return
+  const holeUnder = (event: PointerEvent) => {
     const box = element.getBoundingClientRect()
     const ray = new THREE.Vector3(
       ((event.clientX - box.left) / box.width) * 2 - 1,
@@ -224,7 +276,7 @@ export function mountHolesScene(
       .sub(camera.position)
       .normalize()
     const slack = ((PICK_PX / box.height) * camera.fov * Math.PI) / 180
-    const hit = pickHole(
+    return pickHole(
       camera.position.toArray(),
       ray.toArray(),
       holes,
@@ -232,13 +284,28 @@ export function mountHolesScene(
       slack,
       ({ site }) => radius * (site.id === chosen ? RADIUS.chosenBar : RADIUS.bar),
     )
+  }
+  const release = (event: PointerEvent) => {
+    if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > CLICK_PX) return
+    const hit = holeUnder(event)
     if (hit) onPick(hit.hole.site.id, hit.depth)
   }
+  // The cursor says what can be pressed, so the page need not.
+  const hover = (event: PointerEvent) => {
+    if (!event.buttons) renderer.domElement.style.cursor = holeUnder(event) ? 'pointer' : ''
+  }
+  renderer.domElement.addEventListener('pointermove', hover)
   renderer.domElement.addEventListener('pointerdown', press)
   renderer.domElement.addEventListener('pointerup', release)
 
   return {
     paint,
+    estimate: (next, colorOf) => {
+      model = next
+      tintOf = colorOf
+      placeBlocks()
+      draw()
+    },
     slice,
     mark: (at) => {
       marked = at
@@ -256,7 +323,13 @@ export function mountHolesScene(
       grid.material.transparent = true
       grid.material.opacity = 0.55
       scene.add(grid)
-      look(centre, slice ? new THREE.Vector3(...across(slice)) : OPENING_VIEW, size * 1.2)
+      const height = box.max.y - box.min.y
+      const distance = Math.max(size * 1.2, height * 1.6)
+      // Holes deeper than their group is wide would put the camera below the ground.
+      const above = OPENING_VIEW.clone()
+        .setY(Math.max(OPENING_VIEW.y, height / 2 / distance + 0.15))
+        .normalize()
+      look(centre, slice ? new THREE.Vector3(...across(slice)) : above, distance)
     },
     face: (slice) =>
       look(orbit.target.clone(), new THREE.Vector3(...across(slice)), camera.position.distanceTo(orbit.target)),
@@ -265,12 +338,14 @@ export function mountHolesScene(
       watch.disconnect()
       orbit.dispose()
       dropBars()
+      dropBlocks()
       dropGrid()
       ghosts.geometry.dispose()
       marker.geometry.dispose()
       marker.material.dispose()
       cylinder.dispose()
-      for (const material of [solid, line, outside]) material.dispose()
+      block.dispose()
+      for (const material of [solid, line, outside, haze]) material.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
       renderer.domElement.remove()

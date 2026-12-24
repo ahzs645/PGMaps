@@ -59,7 +59,7 @@ export function placeHoles(holes: readonly (HoleData & { site: Site })[]): Place
   })
 }
 
-export const pointAt = ({ top, direction }: PlacedHole, depth: number): Point => [
+export const pointAt = ({ top, direction }: Pick<PlacedHole, 'top' | 'direction'>, depth: number): Point => [
   top[0] + direction[0] * depth,
   top[1] + direction[1] * depth,
   top[2] + direction[2] * depth,
@@ -82,7 +82,7 @@ export const across = ({ bearing }: Pick<Slice, 'bearing'>): Point => [
 ]
 
 /** Metres from the middle of the slab, positive to the right of its bearing. */
-const fromMiddle = (slice: Slice, point: Point) => dot(minus(point, slice.through), across(slice)) - slice.offset
+export const fromMiddle = (slice: Slice, point: Point) => dot(minus(point, slice.through), across(slice)) - slice.offset
 
 /** The depths of a hole that lie in a slice, or null when it misses. */
 export function depthsInSlice(slice: Slice, hole: PlacedHole): readonly [number, number] | null {

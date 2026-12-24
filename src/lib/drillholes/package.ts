@@ -34,7 +34,8 @@ export interface Table {
 export interface DrillholePackage {
   /** ISO date the package was made, or null. */
   made: string | null
-  table: (name: string) => Table
+  /** A table is kept once read, unless it is only being passed through. */
+  table: (name: string, keep?: boolean) => Table
 }
 
 const part = (index: number) => String(index).padStart(2, '0')
@@ -98,12 +99,12 @@ export function readPackage(bytes: Uint8Array): DrillholePackage {
   const parsed = new Map<string, Table>()
   return {
     made: typeof manifest.made === 'string' ? manifest.made : null,
-    table: (name) => {
+    table: (name, keep = true) => {
       let table = parsed.get(name)
       if (!table) {
         const [heading = [], ...rows] = parseCsvRows(strFromU8(files[`${folder}${name}.csv`]))
         table = { rows, at: Object.fromEntries(heading.map((column, index) => [column, index])) }
-        parsed.set(name, table)
+        if (keep) parsed.set(name, table)
       }
       return table
     },

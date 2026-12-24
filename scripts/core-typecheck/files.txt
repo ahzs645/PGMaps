@@ -851,11 +851,13 @@ src/lib/askMap/*.ts
 
 # BC drillhole explorer: the data package reader and its map records
 src/lib/drillholes/checks.ts
+src/lib/drillholes/estimate.ts
 src/lib/drillholes/geometry.ts
 src/lib/drillholes/grades.ts
 src/lib/drillholes/intervals.ts
 src/lib/drillholes/package.ts
 src/lib/drillholes/sites.ts
+src/lib/drillholes/summary.ts
 
 # Relief views: the state the web page shares with Field, and Field's grid-to-picture and file readers
 src/components/map/sheetPadding.ts

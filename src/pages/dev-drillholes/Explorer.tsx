@@ -3,7 +3,9 @@ import { useSearchParams } from 'react-router-dom'
 import { Drill, FileText, Mountain } from 'lucide-react'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import {
+  DASHBOARD_QUERY,
   DashboardActions,
+  DashboardLayoutPicker,
   DashboardPanel,
   DashboardWorkspace,
   TabbedDashboard,
@@ -17,12 +19,23 @@ import { SearchInput, ToggleChip } from '@/components/ui/map-panels'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { TabBar } from '@/components/ui/tab-bar'
-import { TilePane, type TileColumnSpec, type TiledWorkspaceConfig } from '@/components/ui/tiled-workspace'
+import { TilePane } from '@/components/ui/tiled-workspace'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useSetUrlParams } from '@/hooks/useUrlState'
+import { formatGrade, NOT_ASSAYED, NOT_DETECTED } from '@/lib/drillholes/grades'
 import type { DrillholePackage } from '@/lib/drillholes/package'
-import type { Site, View } from '@/lib/drillholes/sites'
+import { METALS, type Site, type View } from '@/lib/drillholes/sites'
+import { highestByHole } from '@/lib/drillholes/summary'
+import { useTheme } from '@/lib/theme/ThemeProvider'
+import { cn } from '@/lib/utils'
 import { BcerTable } from '../dev-bcer/WellTable'
-import { HoleRecord } from './HoleRecord'
+import { DepthLog } from './DepthLog'
+import { HoleBar } from './HoleBar'
+import { gradeColor, legendOf, NO_RESULT, type Theme } from './paints'
+import { ReportCharts } from './ReportCharts'
+import { Underground } from './Underground'
+import { useHoles } from './useHoles'
+import { arrange, WORKSPACE } from './workspace'
 
 const TITLE = 'BC drillhole explorer'
 const VIEWS = [
@@ -52,6 +65,9 @@ const periodOf = ({ year }: Site) => (year === null ? NO_YEAR : PERIODS.find(({ 
 const contentsOf = ({ hasLog, hasAssay }: Site) =>
   CONTENTS[hasLog && hasAssay ? 'both' : hasLog ? 'log' : hasAssay ? 'assays' : 'none']
 
+/** What colours the holes on the map: what the database has, or the highest sample of a metal. */
+type Shade = 'contents' | number
+
 const nameColumn = (label: string) => textColumn<Site>('name', label, (site) => site.name, { width: 140 })
 const propertyColumn = (label: string) => textColumn<Site>('property', label, (site) => site.property, { width: 220 })
 const reportColumn = textColumn<Site>('report', 'Report', (site) => site.report, { width: 110 })
@@ -79,34 +95,24 @@ const COLUMNS = {
 /** Dots grow as the map zooms in, so 14,000 of them stay apart from across the province. */
 const DOT_RADIUS = ['interpolate', ['linear'], ['zoom'], 4, 2.6, 8, 4, 13, 7] as unknown as number
 
-type Pane = 'map' | 'table' | 'record'
-const WORKSPACE: TiledWorkspaceConfig<Pane, 'both'> = {
-  namespace: 'drillholes',
-  defaultPreset: 'both',
-  panes: [
-    { id: 'map', label: 'Map' },
-    { id: 'table', label: 'Table' },
-  ],
-  presets: [{ id: 'both', label: 'Map and table', hidden: [], thumbnail: ['row-span-2', 'row-span-2'] }],
-}
-const BROWSE = {
-  id: 'browse',
-  label: 'map and table',
-  min: 320,
-  panes: [
-    { id: 'map', label: 'map', min: 180, size: 1.3, stackedHeight: 340 },
-    { id: 'table', label: 'table', min: 160, stackedHeight: 440 },
-  ],
-} satisfies TileColumnSpec<Pane>
-const RECORD = {
-  id: 'record',
-  label: 'record',
-  min: 480,
-  size: 1.7,
-  panes: [{ id: 'record', label: 'record', stackedHeight: 'auto' }],
-} satisfies TileColumnSpec<Pane>
-
 const whole = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 0 })
+
+type Highest = ReturnType<typeof highestByHole> | null
+
+function richestLast(rows: readonly Site[], highest: Highest, metal: number) {
+  const grade = ({ id }: Site) => highest?.get(id)?.[metal] ?? -1
+  return [...rows].sort((a, b) => grade(a) - grade(b))
+}
+
+function shadeOf(highest: Highest, metal: number, theme: Theme, { id }: Site) {
+  const grade = highest?.get(id)?.[metal] ?? null
+  return grade === null ? NO_RESULT : gradeColor(metal, theme, grade)
+}
+
+function gradeName(highest: Highest, metal: number, { id }: Site) {
+  const grade = highest?.get(id)?.[metal] ?? null
+  return grade === null ? NOT_ASSAYED : formatGrade(metal, grade)
+}
 
 function SelectedMarker({ site }: { site: Site }) {
   useFlyToSelection({ longitude: site.lon, latitude: site.lat }, { mode: 'ease', zoom: 13, focusKey: site.id })
@@ -127,6 +133,12 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
   const [period, setPeriod] = useState<string>(ALL_YEARS)
   const [withData, setWithData] = useState(false)
   const layout = useDashboardLayout(WORKSPACE)
+  const theme = useTheme().resolvedTheme === 'dark' ? 'dark' : 'light'
+  const [shade, setShade] = useState<Shade>('contents')
+  const metal = view === 'holes' && shade !== 'contents' ? shade : null
+  // Reads every assay in the package, so only once a metal is asked for.
+  const shading = shade !== 'contents'
+  const highest = useMemo(() => (shading ? highestByHole(data) : null), [data, shading])
 
   const rows = useMemo(() => {
     const query = text.trim().toLowerCase()
@@ -141,19 +153,24 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
   const points = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
     () => ({
       type: 'FeatureCollection',
-      features: rows.map((site) => ({
+      // The richest last, on top of the holes round it.
+      features: (metal === null ? rows : richestLast(rows, highest, metal)).map((site) => ({
         type: 'Feature',
         geometry: { type: 'Point', coordinates: [site.lon, site.lat] },
         properties: {
           id: site.id,
-          color: (view === 'holes' ? contentsOf(site) : periodOf(site)).color,
+          color:
+            metal === null
+              ? (view === 'holes' ? contentsOf(site) : periodOf(site)).color
+              : shadeOf(highest, metal, theme, site),
+          grade: metal === null ? null : gradeName(highest, metal, site),
           name: site.name,
           property: site.property,
           year: site.year,
         },
       })),
     }),
-    [rows, view],
+    [rows, view, metal, highest, theme],
   )
   const source = useMemo(
     () => ({
@@ -162,16 +179,40 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
       color: '#db2777',
       shape: 'point' as const,
       rows,
-      columns: COLUMNS[view],
+      columns:
+        metal === null
+          ? COLUMNS[view]
+          : [
+              COLUMNS[view][0],
+              numberColumn<Site>(
+                'highest',
+                `Highest ${METALS[metal].label.toLowerCase()} (ppm)`,
+                (site) => highest?.get(site.id)?.[metal] ?? null,
+                { width: 190, format: (ppm) => (ppm === 0 ? NOT_DETECTED : String(ppm)) },
+              ),
+              ...COLUMNS[view].slice(1),
+            ],
       getRowId: (site: Site) => site.id,
       status: 'ready' as const,
       emptyMessage: 'Nothing matches these filters.',
       exportFileName: `drillholes-${view}`,
     }),
-    [view, rows],
+    [view, rows, metal, highest],
   )
   const selected = sites.find((site) => site.id === params.get('hole') && site.view === view) ?? null
   const select = (id: string | null) => setParams({ hole: id })
+  const {
+    holes,
+    hole,
+    findings,
+    metal: read,
+    paint,
+    mark,
+    chooseMetal,
+    choosePaint,
+    pick,
+  } = useHoles(data, sites, selected, select)
+  const { columns, hidden, suffix } = arrange(layout.hidden, hole !== null, useMediaQuery(DASHBOARD_QUERY))
   const kilometres = rows.reduce((sum, site) => sum + (site.length ?? 0), 0) / 1000
 
   return (
@@ -195,7 +236,7 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
     >
       <DashboardPanel id={`drill-panel-${view}`} aria-labelledby={`drill-tab-${view}`}>
         <section aria-label="Browser" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-          <DashboardActions width={520}>
+          <DashboardActions width={760}>
             <p className="text-sm font-semibold tabular-nums">
               {whole.format(rows.length)} {view === 'reports' ? 'reports' : 'holes'}
               {view !== 'reports' && (
@@ -204,42 +245,78 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
                 </span>
               )}
             </p>
+            <DashboardLayoutPicker config={WORKSPACE} layout={layout} label="Explorer layout" />
           </DashboardActions>
-          <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-xl border bg-card p-2">
-            <SearchInput
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder="Hole, property or report number"
-              aria-label="Search"
-              className="h-8 w-80 max-w-full rounded-md py-1 md:text-xs"
-            />
-            <StyledSelect
-              aria-label="Years"
-              value={period}
-              onChange={(event) => setPeriod(event.target.value)}
-              className="h-8 w-40 rounded-md border bg-background px-2 text-xs"
-            >
-              <option value={ALL_YEARS}>All years</option>
-              {[...PERIODS, NO_YEAR].map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </StyledSelect>
-            {view !== 'coal' && (
-              <ToggleChip active={withData} onClick={() => setWithData(!withData)}>
-                {view === 'holes' ? 'With assays' : 'With data files attached'}
-              </ToggleChip>
+          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card p-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <SearchInput
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                placeholder="Hole, property or report number"
+                aria-label="Search"
+                className="h-8 w-64 max-w-full rounded-md py-1 md:text-xs"
+              />
+              <StyledSelect
+                aria-label="Years"
+                value={period}
+                onChange={(event) => setPeriod(event.target.value)}
+                className="h-8 w-32 rounded-md border bg-background px-2 text-xs"
+              >
+                <option value={ALL_YEARS}>All years</option>
+                {[...PERIODS, NO_YEAR].map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </StyledSelect>
+              {view !== 'coal' && (
+                <ToggleChip active={withData} onClick={() => setWithData(!withData)}>
+                  {view === 'holes' ? 'With assays' : 'With data files attached'}
+                </ToggleChip>
+              )}
+            </div>
+            {selected && (
+              <HoleBar
+                site={selected}
+                holes={holes.length}
+                findings={findings}
+                onMark={(depth) => pick(selected.id, depth)}
+                onClose={() => select(null)}
+              />
             )}
           </div>
           <DashboardWorkspace
-            columns={selected ? [BROWSE, RECORD] : [{ ...BROWSE, direction: 'row' }, RECORD]}
-            layout={layout}
-            alsoHidden={selected ? [] : ['record']}
-            storageSuffix={selected ? ':record' : ''}
+            columns={columns}
+            layout={{ ...layout, hidden }}
+            storageSuffix={suffix}
             contents={{
               map: (
-                <TilePane title="Map" className="p-2">
+                <TilePane
+                  title="Map"
+                  className="p-2"
+                  heading={
+                    view === 'holes' && (
+                      <label className="flex min-w-0 items-center gap-2 pl-1 text-xs font-medium">
+                        <span className={cn('shrink-0', selected && 'max-2xl:sr-only')}>Colour by</span>
+                        <StyledSelect
+                          aria-label="Colour the map by"
+                          value={String(shade)}
+                          onChange={(event) =>
+                            setShade(event.target.value === 'contents' ? 'contents' : Number(event.target.value))
+                          }
+                          className="h-8 w-44 min-w-0 rounded-md border bg-background px-2 text-xs"
+                        >
+                          <option value="contents">Data recorded</option>
+                          {METALS.map(({ label }, index) => (
+                            <option key={label} value={String(index)}>
+                              Highest {label.toLowerCase()}
+                            </option>
+                          ))}
+                        </StyledSelect>
+                      </label>
+                    )
+                  }
+                >
                   {() => (
                     <div className="relative min-h-0 flex-1 overflow-hidden rounded-lg border">
                       <Map
@@ -262,6 +339,14 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
                               rows: [
                                 ['Property', String(properties.property)],
                                 ['Year', properties.year ? String(properties.year) : 'Not given'],
+                                ...(properties.grade && metal !== null
+                                  ? [
+                                      [`Highest ${METALS[metal].label.toLowerCase()}`, String(properties.grade)] as [
+                                        string,
+                                        string,
+                                      ],
+                                    ]
+                                  : []),
                               ],
                             })
                           }
@@ -269,9 +354,14 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
                         {selected && <SelectedMarker site={selected} />}
                         <MapPaneLegend
                           legend={
-                            view === 'holes'
-                              ? { title: 'Data in the database', items: Object.values(CONTENTS) }
-                              : { title: 'Year', items: [...PERIODS, NO_YEAR] }
+                            metal !== null
+                              ? {
+                                  title: `Highest ${METALS[metal].label.toLowerCase()} sample`,
+                                  items: [...legendOf(metal, theme)],
+                                }
+                              : view === 'holes'
+                                ? { title: 'Data in the database', items: Object.values(CONTENTS) }
+                                : { title: 'Year', items: [...PERIODS, NO_YEAR] }
                           }
                         />
                       </Map>
@@ -287,8 +377,28 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
                   className="min-h-0 flex-1 basis-0 rounded-xl bg-card"
                 />
               ),
-              record: selected && (
-                <HoleRecord data={data} site={selected} sites={sites} onSelect={select} onClose={() => select(null)} />
+              underground: hole && (
+                <Underground
+                  key={hole.site.report}
+                  holes={holes}
+                  selected={hole.site.id}
+                  paint={paint}
+                  onPaint={choosePaint}
+                  mark={mark}
+                  onPick={pick}
+                />
+              ),
+              log: hole && (
+                <DepthLog
+                  hole={hole}
+                  chosen={read}
+                  onMetal={chooseMetal}
+                  mark={mark?.depth ?? null}
+                  onMark={(depth) => pick(hole.site.id, depth)}
+                />
+              ),
+              charts: hole && (
+                <ReportCharts holes={holes} metal={read} onMetal={chooseMetal} selected={hole.site.id} onPick={pick} />
               ),
             }}
           />

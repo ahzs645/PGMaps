@@ -55,3 +55,8 @@ export const samplesOf = (assays: readonly Assay[], metal: number): Sample[] =>
     const value = values[metal]
     return value === null || to <= from ? [] : [{ from, to, value }]
   })
+
+const COPPER = METALS.findIndex(({ column }) => column === 'Cu')
+/** The metal last chosen where there are assays for it, else copper, else whichever there is. */
+export const metalToShow = (chosen: number | null, available: readonly number[]): number | null =>
+  [chosen, COPPER].find((metal) => metal !== null && available.includes(metal)) ?? available[0] ?? null

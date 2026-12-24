@@ -71,15 +71,40 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
 - **Slice** (`geometry.ts`): a vertical slab through a point, by bearing, offset
   and width. Holes outside it stay as faint lines and cannot be chosen.
 
+- **Estimate between holes** (`estimate.ts`): one metal, worked out from distance
+  alone. Samples are averaged into 2 m lengths, used where at least half the
+  length was assayed; not detected counts as 0. The richest 2% are capped, so one
+  sample cannot colour the ground round it. A cell averages the 12 nearest lengths
+  by distance squared, at most 3 from one hole, and is empty unless two holes are
+  in reach. **It must keep its check beside it**: each hole is hidden in turn and
+  estimated from the others, and the page says how often the estimate was right.
+  That is often poor. Call it an estimate between holes; never use the words
+  resource, reserve, tonnage or value for it.
+- **Charts** (`summary.ts`): grade by rock counts metres that are both assayed and
+  logged, split evenly where rows overlap. Two metals are compared by rank, so one
+  very rich sample does not decide it, and only where both were assayed.
+- **Highest sample** colours the map from every assay in the package. It reads
+  them all once, the first time a metal is chosen.
+
+## Layouts
+
+The page is a `DashboardWorkspace` (`docs/shared-ui.md`, _Chart dashboards_). Its
+panes and presets are in `workspace.ts`. The 3D view, log and charts wait until a
+hole is chosen; a layout that hides both the map and the table shows them until
+then. On a phone the hole's panes come before the map and table. The filters and
+the open hole share one bar; what colours the map is in the map's own title bar.
+
 ## Code
 
 - `src/lib/drillholes/package.ts` reads and checks a package, `sites.ts` turns it
   into map records and logs (both free of DOM access), `packageStore.ts` keeps it.
-- `src/lib/drillholes/intervals.ts`, `grades.ts`, `checks.ts` and `geometry.ts`
-  hold the rules above, tested in `analysis.test.ts`.
-- `src/pages/dev-drillholes/` holds the opening screen, the explorer and the
-  record: `Findings.tsx` (warnings), `DepthLog.tsx` and `LogStrip.tsx` (best
-  intervals and the log), `Underground.tsx` and `holesScene.ts` (3D). The marked
-  depth and the metal live in `HoleRecord.tsx`, which links the log and 3D views.
-  The table is `BcerTable`.
+- `src/lib/drillholes/intervals.ts`, `grades.ts`, `checks.ts`, `geometry.ts`,
+  `estimate.ts` (run in `estimate.worker.ts`) and `summary.ts` hold the rules
+  above, tested in `analysis.test.ts` and `summary.test.ts`.
+- `src/pages/dev-drillholes/` holds the opening screen and the explorer:
+  `HoleBar.tsx` and `Findings.tsx` (the open record and its warnings),
+  `Underground.tsx`, `EstimateBar.tsx` and `holesScene.ts` (3D), `DepthLog.tsx` and
+  `LogStrip.tsx` (best intervals and the log), and `ReportCharts.tsx`. The metal,
+  colours and marked depth the panes share live in `useHoles.ts`. The table is
+  `BcerTable`.
 - URL: `view` (`reports` or `coal`; holes otherwise) and `hole`, the record's id.

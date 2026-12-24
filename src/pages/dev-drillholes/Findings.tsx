@@ -14,7 +14,7 @@ export function Findings({ findings, onMark }: { findings: readonly Finding[]; o
   const notes = findings.length - warnings
   const Icon = warnings ? TriangleAlert : Info
   return (
-    <div className="mt-2 text-xs">
+    <div className={cn('min-w-0 text-xs', open ? 'basis-full' : 'flex-1 basis-40')}>
       <button
         type="button"
         aria-expanded={open}

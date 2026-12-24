@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkHole } from './checks'
+import { compositeHoles, estimateAt, gradeModel, holdOut } from './estimate'
 import {
   depthsInSlice,
   neighbours,
@@ -46,6 +47,9 @@ const site = (change: Partial<Site> = {}): Site => ({
 })
 const rock = (from: number, to: number) => ({ from, to, group: 3, unit: 'Tuff' })
 const empty: HoleData = { log: [], assays: [] }
+
+const place = (...changes: Partial<Site>[]) =>
+  placeHoles(changes.map((change, index) => ({ ...empty, site: site({ id: `h${index}`, ...change }) })))
 
 describe('depth intervals', () => {
   it('finds what is covered twice and what is not covered', () => {
@@ -196,8 +200,6 @@ describe('checks on a hole', () => {
 })
 
 describe('holes underground', () => {
-  const place = (...changes: Partial<Site>[]) =>
-    placeHoles(changes.map((change, index) => ({ ...empty, site: site({ id: `h${index}`, ...change }) })))
   const close = (point: Point, to: Point) => point.forEach((value, axis) => expect(value).toBeCloseTo(to[axis], 6))
   const eastWest: Slice = { bearing: 90, offset: 0, width: 20, through: [0, 0, 0] }
 
@@ -267,5 +269,83 @@ describe('holes underground', () => {
       expect(press(null, aim(0.1))).toBeNull()
       expect(press(null, [0, 0, 1])).toBeNull()
     })
+  })
+})
+
+describe('the estimate between holes', () => {
+  const assays = (...grades: number[]) =>
+    grades.map((grade, index) => ({
+      from: index * 2,
+      to: index * 2 + 2,
+      values: [grade, null, null, null, null, null],
+    }))
+  // Two vertical holes 20 m apart, and one kilometres away.
+  const far = 20 / 111_320
+  const pair = (left: number[], right: number[]) => {
+    const [a, b] = place({ dip: -90, lat: 54, length: 10 }, { dip: -90, lat: 54 + far, length: 10 })
+    return [
+      { ...a, assays: assays(...left), length: 10 },
+      { ...b, assays: assays(...right), length: 10 },
+    ]
+  }
+  const steady = [1, 1, 1, 1, 1]
+
+  it('averages to equal lengths, leaving gaps empty and counting not detected as 0', () => {
+    const [hole] = pair([1, 0, 1, 1, 1], steady)
+    hole.assays = [
+      { from: 0, to: 1, values: [4, null, null, null, null, null] },
+      { from: 1, to: 2, values: [0, null, null, null, null, null] },
+      { from: 6, to: 6.5, values: [9, null, null, null, null, null] },
+    ]
+    expect([...compositeHoles([hole], 0)[0].values]).toEqual([2, NaN, NaN, NaN, NaN])
+  })
+
+  it('uses a repeated hole once', () => {
+    const [a, b] = pair(steady, steady)
+    expect(compositeHoles([a, a, b], 0)).toHaveLength(2)
+  })
+
+  it('gives the common grade between two holes, half of it when one has none, and nothing out of reach', () => {
+    const even = compositeHoles(pair(steady, steady), 0)
+    const middle = [0, -5, (even[0].top[2] + even[1].top[2]) / 2] as const
+    expect(estimateAt(even, ...middle, 15)).toBeCloseTo(1)
+    expect(estimateAt(even, ...middle, 9)).toBeNaN()
+    expect(estimateAt(even, ...middle, 15, 0)).toBeNaN()
+    expect(estimateAt(compositeHoles(pair(steady, [0, 0, 0, 0, 0]), 0), ...middle, 15)).toBeCloseTo(0.5)
+  })
+
+  it('fills every cell in reach of both holes, and none above the ground', () => {
+    const holes = compositeHoles(pair(steady, steady), 0)
+    const { cell, cells } = gradeModel(holes, 25)
+    const points = Array.from({ length: cells.length / 4 }, (_, index) => cells.slice(index * 4, index * 4 + 3))
+    expect(Math.max(...points.map(([, up]) => up))).toBeLessThan(0)
+    let missed = 0
+    let all = 0
+    for (let east = -30; east < 30; east++)
+      for (let up = -40; up < 0; up++)
+        for (let south = -40; south < 40; south++) {
+          const at = [(east + 0.5) * cell, (up + 0.5) * cell, (south + 0.5) * cell] as const
+          if (Number.isNaN(estimateAt(holes, ...at, 25))) continue
+          all++
+          if (
+            at[0] === (0 + 0.5) * cell &&
+            !points.some((p) => p.every((part, axis) => Math.abs(part - at[axis]) < 0.01))
+          )
+            missed++
+        }
+    expect(missed).toBe(0)
+    expect(points).toHaveLength(all)
+  })
+
+  it('checks itself on holes it was not told about', () => {
+    const three = place({ dip: -90, lat: 54 }, { dip: -90, lat: 54 + far / 2 }, { dip: -90, lat: 54 + far })
+    const grades = [steady, [1, 1, 1, 1, 0], steady]
+    const holes = compositeHoles(
+      three.map((hole, index) => ({ ...hole, assays: assays(...grades[index]), length: 10 })),
+      0,
+    )
+    // The middle hole's last length is empty, and the two rich holes beside it say otherwise.
+    expect(holdOut(holes, 25, [0.6])).toEqual([{ compared: 15, measured: 14, estimated: 15, both: 14 }])
+    expect(holdOut(holes.slice(0, 2), 25, [0.6])[0].compared).toBe(0)
   })
 })
