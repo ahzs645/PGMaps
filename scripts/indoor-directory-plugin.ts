@@ -74,8 +74,8 @@ export function indoorDirectoryPlugin(options: Options = {}): Plugin {
     const current = readFileSync(reviewedFile)
     if (body?.hash !== sha256(current))
       return answer(res, 409, { error: 'organizations.json has changed since it was opened. Load it again.' })
-    // A "-mark" is the small form of the logo beside it.
-    const named = readdirSync(logos).flatMap((file) => /^(.+)(?<!-mark)\.(?:svg|webp)$/.exec(file)?.[1] ?? [])
+    // A "-mark" or a "-map" is a small form of the logo beside it.
+    const named = readdirSync(logos).flatMap((file) => /^(.+)(?<!-mark|-map)\.(?:svg|webp|png)$/.exec(file)?.[1] ?? [])
     const refuse = (found: Problem[]) => answer(res, 422, { problems: found })
     const wrong = problems(body.reviewed, { logos: named })
     if (wrong.length) return refuse(wrong)

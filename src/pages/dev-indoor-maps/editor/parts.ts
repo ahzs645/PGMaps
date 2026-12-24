@@ -2,9 +2,12 @@ import { useMemo } from 'react'
 import { useAtom, useAtomSet, useAtomValue } from '@effect/atom-react'
 import { useRead } from '@/lib/state/web/hooks'
 import type { OfficePlace } from '../offices'
+import { logoProblems } from '../logoDraft'
 import { useChoosePath } from '../PathEditor'
 import { editorMapAtom } from '../state/editorView'
 import { accessAtom, accessPlacesAtom, accessPlacesIdle, accessPreviewAtom, accessToolAtom } from '../state/access'
+import { logoNamesAtom } from '../state/logoPictures'
+import { logoOpenAtom, logosAtom } from '../state/logos'
 import { pathPreviewAtom, pathsAtom, pathToolAtom } from '../state/paths'
 import { organizationPreviewAtom } from '../state/review'
 import { placePreviewAtom, placesAtom } from '../state/places'
@@ -21,6 +24,7 @@ import { campusChecks, searchCampusParts, type CampusContext } from './campusPar
 import { officeChecks, searchOffices } from './officePart'
 import { pathChecks, pathSelection, searchPaths } from './pathPart'
 import { placeChecks, placeSelection, searchPlaces } from './placePart'
+import { logoChecks, searchLogos } from './logoPart'
 import { planChecks, planSelection, searchPlan } from './planPart'
 import type { Selection, StepPart } from './registry'
 import type { EditorStep } from './steps'
@@ -51,8 +55,9 @@ export function useEditorParts(context: PartContext): StepPart[] {
   const places = usePlacePart(context)
   const access = useAccessPart(context)
   const plan = usePlanPart(context)
+  const logos = useLogoPart(context)
   const campus = campusPart(context)
-  return [...paths, ...offices, ...places, ...access, ...plan, campus]
+  return [...paths, ...offices, ...places, ...access, ...plan, ...logos, campus]
 }
 
 function usePathPart({ goTo }: PartContext): StepPart[] {
@@ -178,6 +183,18 @@ function usePlanPart({ goTo }: PartContext): StepPart[] {
       selection: planSelection(context),
     },
   ]
+}
+
+function useLogoPart({ goTo }: PartContext): StepPart[] {
+  const { data: desk } = useRead(logosAtom)
+  const { data: offices } = useRead(organizationPreviewAtom)
+  const { data: places } = useRead(placesAtom)
+  const names = useAtomValue(logoNamesAtom)
+  const open = useAtomSet(logoOpenAtom)
+  if (!desk || !offices || !places) return []
+  const used = new Set([...offices.offices.groups, ...places.marks].flatMap(({ logo }) => logo ?? []))
+  const context = { names, problems: logoProblems(desk.draft), used, open, goTo }
+  return [{ steps: ['logos'], search: (query) => searchLogos(context, query), checks: logoChecks(context) }]
 }
 
 function campusPart(context: CampusContext): StepPart {

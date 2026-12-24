@@ -21,6 +21,7 @@ import { organizationPreviewAtom, organizationsAtom } from '../state/review'
 import { useOpenAccess } from '../useTapAccess'
 import { snowPriorities } from '../snow'
 import { revertSnow, snowName, snowOf, snowRoute } from '../snowDraft'
+import { useLogoChangeRows } from '../useLogoChangeRows'
 import { usePlanChangeRows } from '../usePlanChangeRows'
 import type { EditorStep } from './steps'
 
@@ -50,6 +51,8 @@ export function ChangesView({
   const actAccess = useAtomSet(accessAtom)
   const openAccess = useOpenAccess()
   const plan = usePlanChangeRows(() => onStep('plan')).map(({ key, ...row }) => <Row key={key} {...row} />)
+  const { rows: logoRows, wrong: wrongLogos } = useLogoChangeRows(() => onStep('logos'))
+  const logos = logoRows.map(({ key, ...row }) => <Row key={key} {...row} />)
   if (!desk || !preview || !groups || !offices || !places || !placePreview || !access || !wasAccess) return null
   const nameOf = (id: string) => desk.edits.paths[id]?.name ?? preview.network.nameOf(id)
   const doors = doorRows(desk)
@@ -175,6 +178,7 @@ export function ChangesView({
       const items: readonly { id: string; name: string }[] = wasAccess.rules[list]
       return [items.find((item) => item.id === id)?.name, message]
     }),
+    ...wrongLogos,
   ]
   return (
     <div className="min-h-0 flex-1 overflow-auto">
@@ -196,13 +200,15 @@ export function ChangesView({
       <Part title="Places" rows={marks} />
       <Part title="Access" rows={rules} />
       <Part title="Campus plan" rows={plan} />
+      <Part title="Logos" rows={logos} />
       {!paths.length &&
         !entrances.length &&
         !snow.length &&
         !organizations.length &&
         !marks.length &&
         !rules.length &&
-        !plan.length && (
+        !plan.length &&
+        !logos.length && (
           <p role="status" className="p-3 text-sm text-muted-foreground">
             Nothing has changed yet.
           </p>

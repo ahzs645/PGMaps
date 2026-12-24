@@ -15,7 +15,7 @@ import directoryUrl from '../campus-directory.json?url'
 import { readDecisions, readReview, type Decisions } from '../floorReview'
 import { officeDirectory, type OfficePacket } from '../offices'
 import type { TablePlan } from '../officeTable'
-import { logoNames } from '../placeLogos'
+import { logoNamesAtom } from './logoPictures'
 import {
   change,
   changeCount,
@@ -236,7 +236,7 @@ export const organizationPreviewAtom = Atom.make((get) =>
       const offices = officeDirectory(built, campus)
       const wrong: Problem[] = problems(reviewed, {
         rooms: (room) => !!offices.placeOf(room),
-        logos: logoNames,
+        logos: get(logoNamesAtom),
         packet: built,
       })
       return { hash, reviewed, packet: built, offices, wrong }

@@ -22,6 +22,7 @@ import { OfficeTableImport } from '../OfficeTableImport'
 import OrganizationEditor, { useOfficeFile } from '../OrganizationEditor'
 import PathEditor, { useChoosePath, usePathFile } from '../PathEditor'
 import type { PlacesPage } from '../PlaceParts'
+import LogosEditor from '../LogosEditor'
 import PlacesEditor, { usePlacesFile } from '../PlacesEditor'
 import PlanEditor from '../PlanEditor'
 import type { DisplayStorey } from '../mapFloors'
@@ -30,10 +31,12 @@ import { editorMapAtom, editorRunAtom, layersOpenAtom, pickListAtom } from '../s
 import { pathsAtom, pathToolAtom } from '../state/paths'
 import { placePreviewAtom } from '../state/places'
 import { placeToolAtom } from '../state/placeTool'
+import { logosAtom } from '../state/logos'
 import { letGo } from '../state/planTool'
 import { planOpenAtom, planPreviewAtom, planPreviewIdle } from '../state/plan'
 import { organizationsAtom } from '../state/review'
 import { canFinish, usePlanActions } from '../usePlanActions'
+import { useLogoFile } from '../useLogoFile'
 import { usePlanFile } from '../usePlanFile'
 import type { XY } from '../walking'
 import { ChangesView } from './ChangesView'
@@ -107,7 +110,8 @@ function Editor({
   const setAccessTool = useAtomSet(accessToolAtom)
   const plan = usePlanFile()
   const planning = usePlanActions()
-  const file = { paths, doors: paths, offices: groups, places: marks, access, plan, walk: undefined }[step]
+  const logos = useLogoFile()
+  const file = { paths, doors: paths, offices: groups, places: marks, access, plan, logos, walk: undefined }[step]
   const input = useRef<HTMLInputElement>(null)
   const [printing, setPrinting] = useState(false)
   const [read, setRead] = useState<{ text: string; error?: boolean }>()
@@ -329,17 +333,18 @@ function Editor({
   const placeDesk = useAtomValue(placePreviewAtom)
   const accessDesk = useAtomValue(accessPreviewAtom)
   const planDesk = useAtomValue(useAtomValue(planOpenAtom) ? planPreviewAtom : planPreviewIdle)
+  const logoDesk = useAtomValue(logosAtom)
   const revision = useMemo(
-    () => [pathDesk, officeDesk, placeDesk, accessDesk, planDesk],
-    [pathDesk, officeDesk, placeDesk, accessDesk, planDesk],
+    () => [pathDesk, officeDesk, placeDesk, accessDesk, planDesk, logoDesk],
+    [pathDesk, officeDesk, placeDesk, accessDesk, planDesk, logoDesk],
   )
   const elsewhere = {
     disabled: !file,
-    reason: file ? undefined : 'Open Paths, Doors, Offices, Places, Access or Campus plan first.',
+    reason: file ? undefined : 'Open Paths, Doors, Offices, Places, Access, Campus plan or Logos first.',
   }
   const mod = isApplePlatform() ? '⌘' : 'Ctrl+'
   const fix = file?.blocked ? { disabled: true, reason: 'Fix what the panel lists first.' } : elsewhere
-  const total = [paths, groups, marks, access, plan].reduce((sum, own) => sum + (own?.count ?? 0), 0)
+  const total = [paths, groups, marks, access, plan, logos].reduce((sum, own) => sum + (own?.count ?? 0), 0)
   const editor = (list: 'paths' | 'doors') =>
     step === list && <PathEditor key={list} list={list} file={paths} onMap={workspace.clearView} />
   return (
@@ -392,6 +397,7 @@ function Editor({
         places: step === 'places' && <PlacesEditor {...places} file={marks} onMap={workspace.clearView} />,
         access: step === 'access' && <AccessEditor file={access} onMap={workspace.clearView} />,
         plan: step === 'plan' && <PlanEditor file={plan} onMap={workspace.clearView} />,
+        logos: step === 'logos' && <LogosEditor file={logos} />,
         walk: step === 'walk' && walk,
       }}
       sheet={{ snapTo: sheet.state === 'half' ? 'full' : 'collapsed', snapKey: String(sheet.id) }}

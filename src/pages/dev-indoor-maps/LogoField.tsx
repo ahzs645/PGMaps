@@ -1,10 +1,14 @@
 import { useState } from 'react'
+import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/form-field'
 import { cn } from '@/lib/utils'
 import { Logo } from './OfficeDirectory'
-import { logoNames } from './placeLogos'
+import { editorSteps } from './editor/steps'
+import { editorRunAtom } from './state/editorView'
+import { logoNamesAtom } from './state/logoPictures'
+import { logoOpenAtom } from './state/logos'
 
 /** The logo of an office or a place, chosen from the pictures in `logos/`. */
 export function LogoField({
@@ -17,6 +21,9 @@ export function LogoField({
   onChange: (logo?: string) => void
 }) {
   const [open, setOpen] = useState(false)
+  const logoNames = useAtomValue(logoNamesAtom)
+  const runner = useAtomValue(editorRunAtom)
+  const openLogo = useAtomSet(logoOpenAtom)
   const choice = 'relative grid h-14 place-items-center rounded-md border bg-white p-1 hover:border-primary'
   const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
   return (
@@ -32,7 +39,26 @@ export function LogoField({
         ) : (
           <span className="text-sm">None</span>
         )}
-        <Button size="xs" variant="outline" className="ml-auto" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {logo && runner && (
+          <Button
+            size="xs"
+            variant="outline"
+            className="ml-auto"
+            onClick={() => {
+              openLogo(logo)
+              runner.run({ action: 'step', step: editorSteps.indexOf('logos') + 1 })
+            }}
+          >
+            Sizes
+          </Button>
+        )}
+        <Button
+          size="xs"
+          variant="outline"
+          className={logo && runner ? undefined : 'ml-auto'}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
           {open ? 'Close' : logo ? 'Change' : 'Choose'}
         </Button>
       </div>

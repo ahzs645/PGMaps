@@ -5,6 +5,7 @@ import {
   FileJson,
   FileSpreadsheet,
   Footprints,
+  Image,
   Keyboard,
   Layers,
   ListChecks,
@@ -53,6 +54,7 @@ export const editorCommands = {
     MapIcon,
     'What the maps of the campus plan show, and what each building is for.',
   ),
+  logos: stepCommand('logos', 'Logos', Image, 'Each logo’s picture, and how it looks in lists and on the map.'),
   walk: stepCommand('walk', 'Try a walk', Footprints, 'Directions with your changes, outdoors and in.'),
   drawPath: { label: 'Draw a path', icon: PenLine, description: 'Tap each point on the map, then Finish.' },
   snap: {
@@ -69,7 +71,7 @@ export const editorCommands = {
     label: 'Import',
     icon: Upload,
     description:
-      'A file downloaded here. For offices, also a spreadsheet. For paths, also lines from GeoJSON, KML, KMZ or a zipped shapefile.',
+      'A file downloaded here. For offices, also a spreadsheet. For logos, also a picture. For paths, also lines from GeoJSON, KML, KMZ or a zipped shapefile.',
   },
   export: { label: 'Download', icon: Download, description: 'The file to add to the map for everyone.' },
   exportShapes: { label: 'Export GeoJSON', icon: FileJson, description: 'The paths, for other map programs.' },
@@ -136,12 +138,13 @@ export const EDITOR_TOOL = defineStepTool({
     { id: 'places', number: 4, label: 'Places', title: 'Things to find on a floor or outdoors' },
     { id: 'access', number: 5, label: 'Access', title: 'Doors, blocked areas and lifts' },
     { id: 'plan', number: 6, label: 'Campus plan', title: 'What the maps of the plan show' },
-    { id: 'walk', number: 7, label: 'Try a walk', title: 'Directions with your changes' },
+    { id: 'logos', number: 7, label: 'Logos', title: 'Pictures at each size' },
+    { id: 'walk', number: 8, label: 'Try a walk', title: 'Directions with your changes' },
   ],
   workspace: WORKSPACE,
   columns: COLUMNS,
   guided:
-    'Edit the paths, doors, offices, places, access and campus plan in the sidebar beside the map, then try a walk.',
+    'Edit the paths, doors, offices, places, access, campus plan and logos in the sidebar beside the map, then try a walk.',
   headerTools: [
     'controls',
     'undo',

@@ -10,6 +10,7 @@ import {
   type Ref,
   type RefObject,
 } from 'react'
+import { useAtomValue } from '@effect/atom-react'
 import { Button } from '@/components/ui/button'
 import { useMap } from '@/components/ui/map'
 import { HANDOFF_NOTE_DELAY_MS } from '@/components/ui/map-raster-handoff'
@@ -57,6 +58,7 @@ import { mapScale } from './roomLabels'
 import { belowToolbar } from './mobileToolbar'
 import type { ShutPlace } from './shutPlaces'
 import { fifthFloorScene } from './fifthFloor'
+import { logoOverlayAtom } from './state/logoPictures'
 import { fifthCampusAtom, fifthCampusIdle, floorAtom, interiorAtom } from './state/web'
 
 export type Storeys = Record<Venue, DisplayStorey>
@@ -207,6 +209,7 @@ export function FloorLayers({
       return { place, opening: kind && floor === level ? openingOf(openings, { kind, at }) : undefined }
     })
   }, [shut, level, main.data])
+  const logos = useAtomValue(logoOverlayAtom)
   const drawn = useRef(new Map<Venue, DrawnFloor>())
   const hits = useRef<Hits>([])
   const hovered = useRef<FloorHit | undefined>(undefined)
@@ -270,7 +273,7 @@ export function FloorLayers({
         all: held.current ? marks.map((mark) => (mark.id === held.current!.id ? held.current! : mark)) : marks,
         icon: markPath,
       },
-      picture: (mark: string) => markPicture(mark, () => map!.triggerRepaint()),
+      picture: (mark: string) => markPicture(mark, () => map!.triggerRepaint(), logos),
       areas: shown ? areas : undefined,
       shut: shown ? shutHere : undefined,
       selected,

@@ -215,6 +215,31 @@
           ]
         },
         {
+          "label": "Logos",
+          "editor": "logos",
+          "editorTitle": "Logos",
+          "sections": [
+            {
+              "label": "Edit",
+              "rows": 2,
+              "items": [
+                "undo",
+                "redo"
+              ]
+            },
+            {
+              "label": "File",
+              "primary": "export",
+              "rows": 2,
+              "items": [
+                "save",
+                "export",
+                "open"
+              ]
+            }
+          ]
+        },
+        {
           "label": "Try a walk",
           "editor": "walk",
           "editorTitle": "Try a walk"
@@ -352,6 +377,14 @@
           "commands": [
             "addToPlan",
             "plan"
+          ]
+        },
+        {
+          "label": "Logos",
+          "icon": "map",
+          "hint": "Give a logo its picture, and choose what shows of it where it is small.",
+          "commands": [
+            "logos"
           ]
         },
         {

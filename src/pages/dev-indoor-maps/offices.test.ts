@@ -58,7 +58,7 @@ describe('the campus directory', () => {
       if (g.parent) expect(ids, g.id).toContain(g.parent)
       for (const { enter } of g.rooms ?? []) if (enter) expect(offices.placeOf(enter), g.id).toHaveProperty('key')
       if (g.logo) {
-        const files = ['.svg', '.webp'].filter((type) => existsSync(file('./logos/' + g.logo + type)))
+        const files = ['.svg', '.webp', '.png'].filter((type) => existsSync(file('./logos/' + g.logo + type)))
         expect(files, g.logo).toHaveLength(1)
         expect(sources, g.logo).toHaveProperty([g.logo])
       }

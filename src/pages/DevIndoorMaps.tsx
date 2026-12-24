@@ -594,6 +594,7 @@ const editorViews: Record<EditorStep, Mode> = {
   places: 'map',
   access: 'map',
   plan: 'map',
+  logos: 'map',
   walk: 'map',
 }
 const markFloor = (mark: CampusMark) => (onFloor(mark) ? storeyName(mark.floor) : 'Outdoors')

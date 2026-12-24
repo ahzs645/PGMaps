@@ -1909,13 +1909,13 @@ Open **Paths and slopes** under **Explore**, or `/dev/indoor-maps?view=trails`.
 
 ### The campus editor
 
-Paths, doors, offices, places, access, the campus plan and a trial walk are seven steps of one workspace
+Paths, doors, offices, places, access, the campus plan, logos and a trial walk are eight steps of one workspace
 (`editor/`), on the interfaces that road design uses
 ([workspace-interfaces.md](workspace-interfaces.md)): Ribbon, Guided map, Guided
 mode and Dashboard, which adds a list of everything changed. The layouts are in
 `public/campus-editor-layouts.json`. Undo, Save, Import and Download act on the
 file of the open step: one for paths and doors, one for offices, one for places,
-one for the campus plan, and the four of access together.
+one for the campus plan, the logos together, and the four of access together.
 
 The page keeps one map. It is drawn into its own element (`stage` in
 `DevIndoorMaps.tsx`), which moves between the page and the workspace, so the
@@ -2084,6 +2084,37 @@ Changes stay in that browser (`pgmaps-indoor-plan`, only what differs from the f
 they are saved. **Save to project** writes the file through `scripts/indoor-plan-plugin.ts`. `planDraft.ts` has the
 edits, `planOutline.ts` the corners, `planFile.ts` the files, `planOnMap.ts` what the map draws and `state/plan.ts` the
 draft.
+
+### Edit the logos
+
+**Logos** lists every logo with the two small sizes it is shown at, and how each is made. A logo opens to its picture,
+where it comes from (which has to be filled in), and:
+
+| Size | Where | File |
+| --- | --- | --- |
+| Whole logo | An office's own page | `logos/<name>` |
+| Lists, 32 px | Search, room cards and the directory | `<name>-mark`, or else the whole |
+| Map, 36 px and round outdoors | The badge outdoors, and the picture above a room | `<name>-map`, or else the one for lists |
+
+- **Automatic** (lists) finds the symbol beside or above a logo's words and shows only that. A logo without one is shown
+  whole. It is where a new logo starts, so nobody has to choose.
+- **As in lists** (map) is the other start.
+- **Part of it** shows an area of the whole logo. Drag the box or its corners, or use the arrow keys, plus and minus.
+- **Own picture** takes another file for that size.
+- **Beside the others** shows every logo at that size, to see that they go together. A tap opens one.
+
+**Add a logo** and **Import** take an SVG, PNG, JPEG or WebP. A photo is made smaller and becomes WebP. An SVG loses
+programs, links to other files and a drawing program's notes; `svgProblem` in `logoSizes.ts` refuses one that still has
+any, in the page and again when it is saved. **Sizes** beside a logo in Offices and Places comes here.
+
+Changes show on the map at once and stay in that browser (`pgmaps-indoor-logos`). **Save to project** writes the files
+through `scripts/indoor-logos-plugin.ts`. **Download** gives a zip of the same files and of the changes, which Import
+reads. A crop is saved as a picture of its own, so the map only ever loads files; `logos/sizes.json` keeps the box, to go
+on from. A logo that is not in that file has a picture of its own where there is a file for it, and is automatic where
+there is none. Save a new logo before the office that uses it.
+
+`logoSizes.ts` has the sizes, the checks and the search for a symbol, `logoDraft.ts` the changes, `logoPictures.ts` what
+needs a browser, and `state/logos.ts` the draft.
 
 ### Drawing decisions
 
@@ -2493,7 +2524,7 @@ Over the Edge: the map says its name once, with every number. This is on the web
 | `campus-directory.json` | What the page reads. Written by the refresh, never by hand |
 | `offices.ts` | Search, who is at a room, and which place on the map a room number is |
 | `OfficeDirectory.tsx` | The panel and its rows |
-| `logos/` | One SVG or small WebP per logo, with the address each came from in `sources.json`. A `-mark.svg` beside it is the logo's own symbol, for the 32 px list |
+| `logos/` | One SVG, WebP or PNG per logo, with the address each came from in `sources.json`. A `-mark` beside it is for the 32 px lists and a `-map` for the map ([Edit the logos](#edit-the-logos)) |
 | `scripts/indoor-maps/directory/organizations.json` | Reviewed groups: their rooms, the page that gives each room, and how UNBC's sections are sorted |
 | `OrganizationEditor.tsx`, `organizationDraft.ts` | The editor below, and the changes it keeps |
 
@@ -2637,7 +2668,7 @@ Where the vectors came from. Replace any of them with the owner's file if one tu
 
 Logos belong to their organizations and are outside this repository's licence. They
 only identify the group beside them. Remove one if its owner asks: delete its files,
-its line in `sources.json` and its `logo` in `organizations.json`.
+its lines in `sources.json` and `sizes.json`, and its `logo` in `organizations.json`.
 
 ## Library study rooms
 

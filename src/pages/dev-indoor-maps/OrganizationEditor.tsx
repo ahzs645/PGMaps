@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { useAtomSet } from '@effect/atom-react'
+import { useAtomSet, useAtomValue } from '@effect/atom-react'
 import { ArrowDown, ArrowLeft, ArrowUp, Eye, MapPin, MousePointerClick, Undo2, Plus, X } from 'lucide-react'
 import {
   formatReviewed,
@@ -67,8 +67,8 @@ import {
   type Draft,
 } from './organizationDraft'
 import { placeIcons } from './placeIcons'
-import { logoNames } from './placeLogos'
 import { searchMapPlaces } from './placeSearch'
+import { logoNamesAtom } from './state/logoPictures'
 import { officeTableAtom, organizationPreviewAtom, organizationsAtom, saveOrganizationsAtom } from './state/review'
 
 type EditorCampus = CampusMapData & { modelRooms: ModelRoom[] }
@@ -158,6 +158,7 @@ export function useOfficeFile(onOpen: (id?: string) => void): EditorFile | undef
   const act = useAtomSet(organizationsAtom)
   const [result, save] = useOwnedRun(saveOrganizationsAtom)
   const showTable = useAtomSet(officeTableAtom)
+  const logos = useAtomValue(logoNamesAtom)
   if (!desk || !preview) return undefined
   const { hash, reviewed, wrong, offices } = preview
   const { past, future } = desk.history
@@ -184,7 +185,7 @@ export function useOfficeFile(onOpen: (id?: string) => void): EditorFile | undef
       if (/\.csv$/i.test(file.name) || file.type === 'text/csv') {
         const plan = readOfficeTable(desk, ids, await file.text(), file.name, {
           rooms: (room) => !!offices.placeOf(room),
-          logos: logoNames,
+          logos,
         })
         if (!plan.changes.length && !plan.errors.length)
           return file.name + ' has nothing that differs from the offices here.'

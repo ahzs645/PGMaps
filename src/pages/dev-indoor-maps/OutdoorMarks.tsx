@@ -4,7 +4,7 @@ import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
 import { cn } from '@/lib/utils'
 import { markColour, markKinds, markNumber, onFloor, OUTDOOR_ZOOM, type CampusMark } from './campusMarks'
 import { MarkPicture } from './MarkPicture'
-import { logoUrl } from './placeLogos'
+import { useLogoUrl } from './state/logoPictures'
 import { drawingColours } from './presentation'
 import type { XY } from './walking'
 
@@ -28,6 +28,7 @@ export function OutdoorMarks({
   always?: boolean
 }) {
   const { map, isLoaded } = useMap()
+  const logoUrl = useLogoUrl()
   const [close, setClose] = useState(false)
   useEffect(() => {
     if (!map || !isLoaded) return
@@ -88,7 +89,7 @@ export function OutdoorMarks({
               {markNumber(mark) ? (
                 <span className="text-xs font-bold">{markNumber(mark)}</span>
               ) : (
-                <MarkPicture mark={mark} className="size-full rounded-full p-0.5" />
+                <MarkPicture mark={mark} size="map" className="size-full rounded-full p-0.5" />
               )}
               {own && (
                 <span
