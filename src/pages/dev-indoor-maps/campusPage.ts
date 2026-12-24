@@ -112,6 +112,8 @@ export function campusPage(
     const [x, y] = turn([east, north])
     return x > FRAME.x && x < FRAME.x + FRAME.w && y > FRAME.y && y < FRAME.y + FRAME.h
   })
+  // Muster points last, so that no other symbol covers a number.
+  placed.sort((a, b) => Number(!!a.number) - Number(!!b.number))
   const keys = symbolKeys(placed)
   const view = fitWith(keys, FRAME, options.paper)
   const { box } = view
