@@ -10,7 +10,7 @@ import { notStanding } from './campusHistoryGround'
 import { readCampusSite } from './campusSite'
 import { BURIED } from './courtyard'
 import { venueFrame } from './mapFloors'
-import { standingPlaces, standingVertices } from './outdoorPieces'
+import { standingPieces, standingPlaces, standingVertices } from './outdoorPieces'
 import { createWalking, type XY } from './walking'
 
 const json = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'))
@@ -83,13 +83,16 @@ describe('Benches and picnic tables', () => {
   })
 
   it('draws each at its own size, and none on a deck over a floor', () => {
-    const all = new Set(seats.map(({ id }) => id))
+    // The lights, stairs and ramps are left out too, as drawing them all for each piece is slow.
+    const all = new Set(standingPieces.map(({ id }) => id))
+    const bare = new Map(
+      [0, BURIED].map((buried) => [buried, standingVertices(frame, false, flat, buried, all).length]),
+    )
     /** Metres above 760 of what one piece adds. */
     const heights = (seat: Seat, buried: number) => {
       const others = new Set([...all].filter((id) => id !== seat.id))
-      const without = standingVertices(frame, false, flat, buried, all).length
       const zero = frame.locate(seat.at, 760)[2]
-      return Array.from(standingVertices(frame, false, flat, buried, others).slice(without))
+      return Array.from(standingVertices(frame, false, flat, buried, others).slice(bare.get(buried)))
         .filter((_, i) => i % 6 === 2)
         .map((z) => (z - zero) / frame.metre)
     }
