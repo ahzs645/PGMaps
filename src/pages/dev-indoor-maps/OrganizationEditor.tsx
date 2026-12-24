@@ -25,6 +25,7 @@ import { indoors, type CampusMapData } from './campusJourney'
 import { EditorChanges, plural, type EditorFile } from './EditorChanges'
 import { isFacility } from './facilityRoutes'
 import { HoursFields } from './HoursFields'
+import { hallPlace } from './hallSpots'
 import { findModelRooms, placeDescription, type ModelRoom } from './modelNumbers'
 import { Logo, OfficeRow, where } from './OfficeDirectory'
 import {
@@ -81,7 +82,7 @@ const isRoomNumber = (number: string) => /^\d{2}-[A-Z]?\d+(-?[A-Z]+)?$/.test(num
 
 function describe(place: OfficePlace) {
   if (isFacility(place)) return place.name
-  return 'number' in place || indoors(place) ? placeDescription(place) : place.name
+  return 'number' in place || indoors(place) ? placeDescription(place, !!hallPlace(placeNumber(place))) : place.name
 }
 
 const samePlace = (a?: OfficePlace, b?: OfficePlace) =>

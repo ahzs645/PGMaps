@@ -107,12 +107,13 @@ export function findModelRooms(rooms: ModelRoom[], query: string) {
   return rooms.filter((r) => !r.listed && (matches(r.number) || (r.alias && matches(r.alias)))).slice(0, 8)
 }
 
-export function placeDescription(place: ModelRoom | Place) {
+/** `walkable` is for a place the map has only a location for, when directions lead to it all the same. */
+export function placeDescription(place: ModelRoom | Place, walkable = false) {
   const location = 'number' in place
-  if (location && place.locker)
-    return 'Building ' + place.locker.building + ' · NUGSS 2020 map. Approximate location. Directions unavailable.'
+  const unreached = walkable ? '' : 'Directions unavailable.'
+  if (location && place.locker) return ['Building ' + place.locker.building, unreached].filter(Boolean).join(' · ')
   if (!location && place.floor === '1' && exteriorVestibules.includes(place.name)) return vestibuleDescription
-  const description = location ? 'Map location only. Directions unavailable.' : place.description
+  const description = location ? unreached && 'Map location only. ' + unreached : place.description
   return place.floor === '1' && printingOffice.numbers.includes(location ? place.number : place.name)
     ? printingOffice.name + ' · ' + description
     : description

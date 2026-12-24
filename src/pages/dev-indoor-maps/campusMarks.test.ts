@@ -9,6 +9,7 @@ import {
   markProblems,
   noDirections,
   onFloor,
+  plainMarks,
   readMarks,
   searchMarks,
 } from './campusMarks'
@@ -97,12 +98,23 @@ describe('finding a mark', () => {
     expect(found('a')).toEqual([])
   })
 
+  it('keeps safety points and reserved parking off the map until they are asked for', () => {
+    const shown = plainMarks(marks)
+    for (const kind of ['assembly-point', 'naloxone', 'accessible-parking', 'pregnancy-parking'] as const) {
+      const [first] = marks.filter((mark) => mark.kind === kind)
+      expect(first, kind).toBeDefined()
+      expect(shown.some((mark) => mark.kind === kind)).toBe(false)
+      expect(plainMarks(marks, first.id)).toHaveLength(shown.length + 1)
+      expect(found(first.name)).toContain(first.id)
+    }
+    expect(shown.some((mark) => mark.kind === 'aed')).toBe(true)
+  })
+
   it('lists everything for cyclists, and the parking lots', () => {
     expect(found('bike').sort()).toEqual([
       'bike-repair-09',
       'bike-shelter-08',
       'bike-shelter-bus-loop',
-      'path-university-way',
       'shower-07',
       'shower-08',
     ])

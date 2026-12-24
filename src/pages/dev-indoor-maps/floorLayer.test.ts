@@ -1,6 +1,6 @@
 import type { Map as MapGL } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
-import { floorFade, floorReplaced, keepPathsOnDeck } from './floorLayer'
+import { floorFade, floorReplaced, keepOnGround, keepPathsOnDeck } from './floorLayer'
 
 describe('campus and room transitions', () => {
   it('keeps a prepared floor invisible and reverses mid-zoom without a jump', () => {
@@ -67,6 +67,31 @@ describe('outdoor paths and the raised deck', () => {
     order = [...order, 'line-layer-b']
     for (const hear of heard) hear()
     expect(order.slice(-2)).toEqual(['line-layer-b', 'unbc-floor-main-0'])
+    stop()
+    expect(heard.size).toBe(0)
+  })
+})
+
+describe('the parking stalls', () => {
+  it('stay under everything in 3D, whenever a line is added', () => {
+    let order = ['roads', 'model', 'unbc-floor-main-0', 'stalls', 'path']
+    const heard = new Set<() => void>()
+    const map = {
+      getLayersOrder: () => order,
+      getLayer: (id: string) =>
+        id === 'model' || id.startsWith('unbc') ? { type: 'custom' } : { type: 'line', source: 'src-' + id },
+      moveLayer: (id: string, before: string) => {
+        const rest = order.filter((other) => other !== id)
+        order = [...rest.slice(0, rest.indexOf(before)), id, ...rest.slice(rest.indexOf(before))]
+      },
+      on: (_: string, hear: () => void) => heard.add(hear),
+      off: (_: string, hear: () => void) => heard.delete(hear),
+    } as unknown as MapGL
+    const stop = keepOnGround(map, 'src-stalls')
+    expect(order).toEqual(['roads', 'stalls', 'model', 'unbc-floor-main-0', 'path'])
+    order = ['roads', 'model', 'unbc-floor-main-0', 'path', 'stalls']
+    for (const hear of heard) hear()
+    expect(order).toEqual(['roads', 'stalls', 'model', 'unbc-floor-main-0', 'path'])
     stop()
     expect(heard.size).toBe(0)
   })

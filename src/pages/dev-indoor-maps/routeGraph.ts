@@ -26,13 +26,25 @@ export interface RouteGraph {
   e: GraphEdge[]
   t: { k: string; id: string; nativeId?: string; name: string }[]
   levels: Record<string, [id: number, height: number]>
-  places: { key: string; n: string; d: number[]; doors?: [vertex: number, door: number | null][] }[]
+  /** The building of each point. */
+  buildings: string[]
+  places: {
+    key: string
+    n: string
+    d: number[]
+    doors?: [vertex: number, door: number | null][]
+    b?: string
+    role?: string
+    status?: string
+  }[]
 }
 /** What is different in a copy. Positions are those of `e` with the added edges at its end. */
 export interface GraphPatch {
   add: GraphEdge[]
   metres: [edge: number, metres: number][]
   flags: [edge: number, flag: string][]
+  /** Points after its own, with their buildings, and the places that are at them. */
+  spots?: { vertices: RouteGraph['v']; buildings: string[]; stops: RouteGraph['places'] }
 }
 
 const opening = 'var e=`'
@@ -47,14 +59,17 @@ export function readGraph(text: string): RouteGraph {
   return graph
 }
 
-export function patchWorker(text: string, graph: RouteGraph, { add, metres, flags }: GraphPatch): string {
+export function patchWorker(text: string, graph: RouteGraph, { add, metres, flags, spots }: GraphPatch): string {
   const count = `centralEdges:${graph.e.length}`
-  if ([load, count].some((part) => text.split(part).length !== 2)) throw Error('The route worker has changed.')
+  const points = `vertices:${graph.v.length}`
+  if ([load, count, points].some((part) => text.split(part).length !== 2)) throw Error('The route worker has changed.')
   const change =
-    `(g=>{let p=${JSON.stringify({ add, metres, flags })};g.e.push(...p.add);` +
-    `for(let[i,m]of p.metres)g.e[i].m=m;for(let[i,f]of p.flags)g.e[i].flags=[...g.e[i].flags??[],f];return g})`
+    `(g=>{let p=${JSON.stringify({ add, metres, flags, spots })};g.e.push(...p.add);` +
+    `for(let[i,m]of p.metres)g.e[i].m=m;for(let[i,f]of p.flags)g.e[i].flags=[...g.e[i].flags??[],f];` +
+    `if(p.spots){g.v.push(...p.spots.vertices);g.buildings.push(...p.spots.buildings);g.places.push(...p.spots.stops)}return g})`
   return text
     .replace(count, () => `centralEdges:${graph.e.length + add.length}`)
+    .replace(points, () => `vertices:${graph.v.length + (spots?.vertices.length ?? 0)}`)
     .replace(load, () => `O(${change}(JSON.parse(e)))`)
 }
 
@@ -63,6 +78,15 @@ export const planOf = ([x, y]: readonly number[]): XZ => [
   24.889167768316952 + 0.2923394515356641 * x - 0.0850931306227558 * y,
   83.85461515058753 - 0.0850880615901133 * x - 0.2923220490791323 * y,
 ]
+/** The other way round: feet, y up the plan as in a path. */
+export function feetOf([x, z]: XZ): XZ {
+  const [ox, oz] = planOf([0, 0])
+  const [ax, az] = planOf([1, 0])
+  const [bx, bz] = planOf([0, 1])
+  const [a, b, c, d] = [ax - ox, bx - ox, az - oz, bz - oz]
+  const size = a * d - b * c
+  return [((x - ox) * d - (z - oz) * b) / size, ((z - oz) * a - (x - ox) * c) / size]
+}
 export const floorOf = (graph: RouteGraph, vertex: number) =>
   levelFloors[graph.levels[graph.v[vertex][2]][0]] as CampusFloor
 /** An edge's corners on the plan. */

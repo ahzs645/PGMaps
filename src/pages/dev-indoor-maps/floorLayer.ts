@@ -6,6 +6,24 @@ import { floorMesh, type FloorProjection } from './floorMesh'
 const FADE = 220
 
 /**
+ * Keeps a source's lines before everything drawn in 3D. The floors clear the depth of what is under them, so a line
+ * drawn after one shows the sides of the terrain's tiles too, as long streaks down the screen.
+ */
+export function keepOnGround(map: MapGL, source: string) {
+  const lower = () => {
+    const order = map.getLayersOrder()
+    const first = order.findIndex((id) => map.getLayer(id)?.type === 'custom')
+    if (first < 0) return
+    for (const id of order.slice(first)) if (map.getLayer(id)?.source === source) map.moveLayer(id, order[first])
+  }
+  lower()
+  map.on('styledata', lower)
+  return () => {
+    map.off('styledata', lower)
+  }
+}
+
+/**
  * Keeps the main building's floor drawn after the outdoor paths. Floor 2 holds the depth of the raised deck round
  * it, so a path drawn later disappears there, and adding any line moves all of them to the top. The other venues'
  * floors have no deck.

@@ -6,6 +6,7 @@
 import type { DirectoryIcon, DirectoryLink, DirectoryShow } from '../../../scripts/indoor-maps/directory/build.mjs'
 import type { CampusMapData, Destination } from './campusJourney'
 import { facilityPlace, isFacility } from './facilityRoutes'
+import { hallPlace } from './hallSpots'
 import type { ModelRoom } from './modelNumbers'
 import type { Hours } from './openHours'
 import type { RoomLabel } from './roomLabels'
@@ -185,6 +186,7 @@ export function officeDirectory(packet: OfficePacket, campus: OfficeCampus) {
           ? [
               groupKinds[group.kind],
               groups.get(group.parent ?? '')?.short,
+              ...(groups.get(group.parent ?? '')?.aka ?? []),
               ...(group.rooms ?? []).map((r) => r.what),
             ].join(' ')
           : [...person.titles, ...person.groups.map((id) => groups.get(id)?.name)].join(' '),
@@ -237,13 +239,16 @@ export function officeDirectory(packet: OfficePacket, campus: OfficeCampus) {
   }
   for (const [enter, rooms] of Object.entries(packet.entrances ?? {})) for (const room of rooms) lead(room, enter)
   for (const { rooms } of packet.groups) for (const { room, enter } of rooms ?? []) if (enter) lead(room, enter)
-  /** Where directions go for a room the map has only a location for: the room it is entered through, if known. */
+  /**
+   * Where directions go for a room the map has only a location for: the room it is entered through, or the hallway
+   * in front of it, if known.
+   */
   function wayIn(place: OfficePlace): WalkPlace | undefined {
     if (!('number' in place)) return undefined
     const front = frontOf(place)
     const enter = inward.get(placeKey(place))
     const way = 'number' in front ? enter && placeOf(enter) : front
-    return way && !('number' in way) ? way : undefined
+    return way && !('number' in way) ? way : hallPlace(place.number)
   }
 
   /** An entry's rooms by floor, its main room's floor first. The map shows one floor at a time. */

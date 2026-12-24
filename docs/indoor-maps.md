@@ -1531,8 +1531,8 @@ place** or Field. Try `locker 270` for the angled bank beside 05-177,
 or `697-754` for the bank along 07-152. A number without the locker
 prefix still searches rooms. The map label and selected marker both
 say **Lockers**. Search results and the details for a tapped row show
-the full range. Locations are approximate. The plans provide no
-routing keys or availability data.
+the full range. Locations are approximate. On the web, directions end in the
+hallway in front of the bank (`hall-spots.json`). Field cannot lead to one yet.
 
 `locker-banks.json` records the 27 orange rows in the 2020 NUGSS Locker
 Map. Page 1 covers 1–696 in the Library (05), page 2 covers 697–848
@@ -2206,6 +2206,11 @@ What a group can have besides a name, a kind and a page:
 
 `order` beside `groups` says who is listed first at a room that several share.
 
+`hall-spots.json` is for a place with no stop on the packaged walking network and no room to go through: the Good
+Earth Coffeehouse at 07-228 and the 27 banks of lockers. Each entry is a spot on open floor in front of it and
+the points of the network it is joined to, all in plain sight with no door between. `hallSpots.ts` puts a spot on
+the network only for a trip that starts or ends there, so no other trip changes. `wayIn` gives it to the page.
+
 `entrances` beside `groups` lists rooms that are entered through another, such as the offices round
 a reception: `"07-148": ["07-142", ...]`. It is for rooms with a map location only. Their card says
 "Entered through 07-148", and directions go there and say so. A group room's own `enter`, or its
@@ -2399,6 +2404,9 @@ says what kinds there are and checks the file.
   extinguisher, a fire alarm, an assembly point or a refuge area
   (`noDirections`), and an emergency exit is not in `entrances.json`.
 
+- **Left off the map** until they are searched for: the `quiet` kinds, which are muster points, naloxone kits,
+  and accessible and pregnancy parking. **Show safety points and reserved parking** in the page's panel shows
+  them all, and one that is chosen always shows. Defibrillators stay.
 - **Outdoors on the map** they show from zoom 16, so the whole campus stays clear.
   A `landmark` kind (a parking lot, a building without a floor plan) has its name
   under it. The editor always shows them all.
@@ -2438,8 +2446,12 @@ in tenths of a metre east and north of a point on campus. `campusSite.ts` reads 
 UNBC's overhead map of March 2026 and its parking maps, and set on the ground by the
 corners of the buildings and by aerial photos. No imagery is in the repo. The Maintenance Building was moved to where the
 photos show it. The stalls by the residences and the laboratories are not drawn.
+In December 2026 every row of stalls was set on the painted lines of the aerial photos again. UNBC's overhead map
+draws a row of stalls as a box, and those boxes had been taken for kerbs, which doubled many rows.
 
 - **On the map** `ParkingStalls.tsx` draws the stalls and the kerbs round them from zoom 16.5.
+  `keepOnGround` keeps them before the floors and buildings. A line drawn after a floor shows the sides of the
+  terrain's tiles too, as long streaks.
 - **To print**, **Floor plans** in the campus editor has **Campus map, in colour** (`campusPage.ts`): north to
   the right and each building in UNBC's colour for it, as on UNBC's own map. **Point out a place**
   puts a box and an arrow at a lot or a building. **Places outdoors** adds the muster points, parking and
