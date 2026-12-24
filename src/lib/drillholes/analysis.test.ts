@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { checkHole } from './checks'
+import { checkHole, directionOf } from './checks'
+import { fitView, panView, showDepth, zoomView } from './depthView'
 import { compositeHoles, estimateAt, gradeModel, holdOut } from './estimate'
 import {
   depthsInSlice,
+  frameOf,
   neighbours,
   offsetRange,
   pickHole,
@@ -13,7 +15,8 @@ import {
   type Slice,
 } from './geometry'
 import { classLabels, formatGrade, gradeClass, samplesOf, scaleOf } from './grades'
-import { bestIntervals, overlaps, uncovered, withoutOverlaps } from './intervals'
+import { groundToRead, heightReader, surfaceOf } from './ground'
+import { bestIntervals, overlaps, uncovered, usefulCutoffs, withGrades, withoutOverlaps } from './intervals'
 import { METALS, type HoleData, type Site } from './sites'
 
 const GOLD = METALS.findIndex(({ column }) => column === 'Au')
@@ -347,5 +350,111 @@ describe('the estimate between holes', () => {
     // The middle hole's last length is empty, and the two rich holes beside it say otherwise.
     expect(holdOut(holes, 25, [0.6])).toEqual([{ compared: 15, measured: 14, estimated: 15, both: 14 }])
     expect(holdOut(holes.slice(0, 2), 25, [0.6])[0].compared).toBe(0)
+  })
+})
+
+describe('cut-offs for one hole', () => {
+  it('offers only those a sample reaches and that change the answer', () => {
+    const samples = run([5, 600], [5, 100], [5, 2500])
+    // 1,000 and 2,000 both leave the last sample alone, and none reaches 5,000.
+    expect(usefulCutoffs(samples, [500, 1000, 2000, 5000])).toEqual([500, 1000])
+    expect(usefulCutoffs(run([5, 68]), [500, 1000])).toEqual([])
+  })
+})
+
+describe('rock and grade together', () => {
+  it('cuts the rock where the samples change and keeps assays with no rock', () => {
+    const log = [rock(0, 10)]
+    const samples = [
+      { from: 4, to: 6, value: 1 },
+      { from: 9, to: 12, value: 2 },
+    ]
+    expect(withGrades(log, samples).map(({ from, to, span, value }) => [from, to, !!span, value])).toEqual([
+      [0, 4, true, null],
+      [4, 6, true, 1],
+      [6, 9, true, null],
+      [9, 10, true, 2],
+      [10, 12, false, 2],
+    ])
+  })
+})
+
+describe('what is known of a direction', () => {
+  it('calls it recorded only when nothing was assumed or left out', () => {
+    expect(directionOf(site()).sure).toBe(true)
+    expect(directionOf(site({ azimuth: null, dip: -90 })).sure).toBe(true)
+    for (const change of [{ dip: null }, { azimuth: null }, { localAzimuth: true }, { bends: true }])
+      expect(directionOf(site(change)).sure).toBe(false)
+  })
+})
+
+describe('the depth a log shows', () => {
+  it('opens on the readings when the rest of the hole is empty', () => {
+    expect(fitView(189, 15).span).toBeCloseTo(15.6, 6)
+    expect(fitView(100, 95)).toEqual({ top: 0, span: 100 })
+    expect(fitView(3, 1).span).toBe(3)
+  })
+
+  it('zooms about a depth, never past the hole or closer than 5 m', () => {
+    const near = zoomView({ top: 0, span: 100 }, 0.5, 40, 100)
+    expect(near).toEqual({ top: 20, span: 50 })
+    expect(zoomView(near, 0.001, 40, 100).span).toBe(5)
+    expect(zoomView(near, 100, 40, 100)).toEqual({ top: 0, span: 100 })
+  })
+
+  it('stops at both ends and moves to a depth out of view', () => {
+    const view = { top: 20, span: 50 }
+    expect(panView(view, -99, 100).top).toBe(0)
+    expect(panView(view, 99, 100).top).toBe(50)
+    expect(showDepth(view, 30, 100)).toBe(view)
+    expect(showDepth(view, 80, 100)).toEqual({ top: 35, span: 50 })
+    expect(showDepth(view, 10, 100)).toEqual({ top: 5, span: 50 })
+  })
+})
+
+describe('the ground', () => {
+  const sites = [site({ elevation: 710 }), site({ id: 'h2', elevation: 712 }), site({ id: 'h3', elevation: null })]
+  const flat = () => 700
+
+  it('is moved to meet the recorded elevations, and holds up a hole with none', () => {
+    expect(frameOf(sites, flat)).toMatchObject({ level: 712, shift: 12 })
+    const placed = placeHoles(
+      sites.map((each) => ({ ...empty, site: each })),
+      flat,
+    )
+    expect(placed.map(({ top }) => top[1])).toEqual([-2, 0, 0])
+  })
+
+  it('warns of a recorded elevation far from it, but not for a hole that starts underground', () => {
+    const titles = (change: Partial<Site>, above: number) =>
+      checkHole(site(change), empty, [], above).map(({ title }) => title)
+    expect(titles({}, 45)).toContain('off the ground')
+    expect(titles({}, 12)).not.toContain('off the ground')
+    expect(titles({ underground: true }, -200)).not.toContain('off the ground')
+  })
+
+  it('is read between its cells, and is unknown past its edge or beside a hole in the map', () => {
+    const window = {
+      width: 3,
+      height: 3,
+      bounds: [-123.03, 53.97, -122.97, 54.03] as const,
+      elevations: Float32Array.from([0, 10, 20, 0, 10, 20, 0, 10, NaN]),
+    }
+    const heightAt = heightReader(window)
+    expect(heightAt(-123, 54.005)).toBeCloseTo(10, 4)
+    expect(heightAt(-122.99, 54.005)).toBeCloseTo(15, 4)
+    expect(heightAt(-122.99, 53.99)).toBeNull()
+    expect(heightAt(-121, 54)).toBeNull()
+    const surface = surfaceOf(window, { longitude: -123, latitude: 54, level: 5, shift: 2 })
+    expect(surface.up[1]).toBe(7)
+    expect(surface.east[1]).toBeCloseTo(0, 3)
+    expect(surface.south[0]).toBeLessThan(0)
+  })
+
+  it('is read round the middle of the holes, no wider than a few kilometres', () => {
+    const wanted = groundToRead([site(), site(), site({ lat: 56 })])!
+    expect(wanted.center).toEqual([-123, 54])
+    expect(wanted.radius).toBe(4000)
+    expect(groundToRead([])).toBeNull()
   })
 })

@@ -2,13 +2,15 @@ import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DASHBOARD_QUERY } from '@/components/ui/dashboard-workspace'
-import type { Finding } from '@/lib/drillholes/checks'
+import { directionOf, type Finding } from '@/lib/drillholes/checks'
 import type { Site } from '@/lib/drillholes/sites'
+import { cn } from '@/lib/utils'
 import { Findings } from './Findings'
 
 const whole = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 0 })
 const tenth = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 1 })
 const REPORT = 'Report'
+const DIRECTION = 'Direction'
 /** The Province's page for an assessment report, with its scans. Coal reports are numbered apart from these. */
 const ARIS_REPORT = 'https://apps.nrs.gov.bc.ca/pub/aris/Detail/'
 const NOT_GIVEN = 'Not given'
@@ -35,7 +37,7 @@ function factsOf(site: Site): [string, string][] {
       : `${site.azimuth === null ? '' : `${whole.format(site.azimuth)}°, `}dip ${whole.format(site.dip)}°`
   return [
     ['Length', metres(site.length)],
-    ['Direction', direction],
+    [DIRECTION, direction],
     ['Drilled', year],
     [REPORT, `AR ${report}`],
   ]
@@ -57,6 +59,7 @@ export function HoleBar({
   onClose: () => void
 }) {
   const bar = useRef<HTMLElement>(null)
+  const known = directionOf(site)
   // Below 1024 px the page scrolls: bring the record to someone who chose it further down.
   useEffect(() => {
     if (!window.matchMedia(DASHBOARD_QUERY).matches) bar.current?.scrollIntoView({ block: 'start' })
@@ -86,6 +89,15 @@ export function HoleBar({
                   </a>
                 ) : (
                   value
+                )}
+                {label === DIRECTION && (
+                  <span
+                    title={known.text}
+                    className={cn('ml-1.5 text-xs font-normal', known.sure ? 'text-muted-foreground' : 'text-warning')}
+                  >
+                    {known.sure ? 'recorded' : 'partly an estimate'}
+                    <span className="sr-only">. {known.text}</span>
+                  </span>
                 )}
               </dd>
             </div>

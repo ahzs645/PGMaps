@@ -34,13 +34,60 @@ const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const middleOf = (sorted: readonly number[]) => sorted[sorted.length >> 1] ?? 0
 
-/** Holes as straight lines from their start direction: the database has no downhole surveys. */
-export function placeHoles(holes: readonly (HoleData & { site: Site })[]): PlacedHole[] {
-  const mean = (of: (site: Site) => number) => holes.reduce((sum, { site }) => sum + of(site), 0) / holes.length
-  const latitude = mean((site) => site.lat)
-  const longitude = mean((site) => site.lon)
-  const elevations = holes.flatMap(({ site }) => (site.elevation === null ? [] : [site.elevation]))
-  const level = middleOf(elevations.sort((a, b) => a - b))
+/** The ground's height in metres from an elevation map, or null where it has none. */
+export type HeightAt = (longitude: number, latitude: number) => number | null
+
+/** Where a report's own metres are measured from. */
+export interface Frame {
+  longitude: number
+  latitude: number
+  /** The recorded elevation drawn at height 0. */
+  level: number
+  /** Metres to add to the elevation map: what its ground is out from the recorded elevations. */
+  shift: number
+}
+
+/**
+ * The middle of a report's holes. Two sources never agree on a height, so the elevation map is moved to
+ * meet the holes in the middle; the recorded elevations are kept as they are.
+ */
+export function frameOf(sites: readonly Site[], groundAt: HeightAt | null): Frame {
+  const mean = (of: (site: Site) => number) => sites.reduce((sum, site) => sum + of(site), 0) / sites.length
+  const middle = (numbers: number[]) => middleOf(numbers.sort((a, b) => a - b))
+  const recorded = sites.flatMap(({ elevation }) => elevation ?? [])
+  const ground = sites.map(({ lon, lat }) => groundAt?.(lon, lat) ?? null)
+  const apart = sites.flatMap(({ elevation, underground }, index) =>
+    elevation === null || underground || ground[index] === null ? [] : [elevation - ground[index]],
+  )
+  return {
+    latitude: mean((site) => site.lat),
+    longitude: mean((site) => site.lon),
+    level: middle(recorded.length ? recorded : ground.flatMap((height) => height ?? [])),
+    shift: middle(apart),
+  }
+}
+
+export const eastOf = ({ longitude, latitude }: Frame, lon: number) =>
+  (lon - longitude) * METRES_PER_DEGREE * Math.cos(latitude * RADIANS)
+export const southOf = ({ latitude }: Frame, lat: number) => -(lat - latitude) * METRES_PER_DEGREE
+
+/**
+ * Holes as straight lines from their start direction: the database has no downhole surveys. One with no
+ * elevation starts on the ground where `groundAt` knows it, else level with the others.
+ */
+export function placeHoles(
+  holes: readonly (HoleData & { site: Site })[],
+  groundAt: HeightAt | null = null,
+): PlacedHole[] {
+  const frame = frameOf(
+    holes.map(({ site }) => site),
+    groundAt,
+  )
+  const { level, shift } = frame
+  const onGround = ({ lon, lat, underground }: Site) => {
+    const height = underground ? null : (groundAt?.(lon, lat) ?? null)
+    return height === null ? level : height + shift
+  }
   return holes.map(({ site, log, assays }) => {
     const azimuth = (site.azimuth ?? 0) * RADIANS
     const dip = (site.dip ?? STRAIGHT_DOWN) * RADIANS
@@ -48,11 +95,7 @@ export function placeHoles(holes: readonly (HoleData & { site: Site })[]): Place
       site,
       log,
       assays,
-      top: [
-        (site.lon - longitude) * METRES_PER_DEGREE * Math.cos(latitude * RADIANS),
-        (site.elevation ?? level) - level,
-        -(site.lat - latitude) * METRES_PER_DEGREE,
-      ],
+      top: [eastOf(frame, site.lon), (site.elevation ?? onGround(site)) - level, southOf(frame, site.lat)],
       direction: [Math.sin(azimuth) * Math.cos(dip), Math.sin(dip), -Math.cos(azimuth) * Math.cos(dip)],
       length: [...log, ...assays].reduce((deepest, { to }) => Math.max(deepest, to), Math.max(1, site.length ?? 0)),
     }
@@ -65,12 +108,16 @@ export const pointAt = ({ top, direction }: Pick<PlacedHole, 'top' | 'direction'
   top[2] + direction[2] * depth,
 ]
 
+/** Further than this many of its own lengths, and a hole is too short to see beside its neighbours. */
+const FAR_LENGTHS = 6
+
 /** The chosen hole and its neighbours: a report can hold a hole kilometres from the rest. */
 export function neighbours(holes: readonly PlacedHole[], id: string): PlacedHole[] {
   const home = holes.find(({ site }) => site.id === id) ?? holes[0]
   const away = ({ top }: PlacedHole) => Math.hypot(...minus(top, home.top))
   const distances = holes.map(away).sort((a, b) => a - b)
-  const reach = Math.max(home.length * 1.1, distances[Math.floor(distances.length * 0.6)])
+  const most = distances[Math.floor(distances.length * 0.6)]
+  const reach = Math.max(home.length * 1.1, Math.min(most, home.length * FAR_LENGTHS))
   return holes.filter((hole) => away(hole) <= reach)
 }
 

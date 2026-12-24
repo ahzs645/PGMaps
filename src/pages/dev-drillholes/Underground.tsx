@@ -1,16 +1,30 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Focus, Maximize, Minus, Mountain, Plus } from 'lucide-react'
+import { ColorField } from '@/components/ui/color-field'
+import { Button } from '@/components/ui/button'
 import { ToggleChip } from '@/components/ui/map-panels'
 import { Slider } from '@/components/ui/slider'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { TilePane } from '@/components/ui/tiled-workspace'
-import { depthsInSlice, neighbours, offsetRange, placeHoles, sliceThrough, type Slice } from '@/lib/drillholes/geometry'
+import {
+  depthsInSlice,
+  frameOf,
+  neighbours,
+  offsetRange,
+  placeHoles,
+  sliceThrough,
+  type Slice,
+} from '@/lib/drillholes/geometry'
+import { surfaceOf } from '@/lib/drillholes/ground'
 import { scaleOf } from '@/lib/drillholes/grades'
 import { METALS, type HoleData, type Site } from '@/lib/drillholes/sites'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { EstimateBar } from './EstimateBar'
 import { mountHolesScene, type HolesScene } from './holesScene'
-import { barsOf, estimateColor, legendOf, type Paint } from './paints'
+import { barsOf, estimateColor, keysOf, type Key, type Paint } from './paints'
 import { useEstimate } from './useEstimate'
+import type { Ground } from './useGround'
+import type { RockColors } from './useRockColors'
 
 export interface Mark {
   id: string
@@ -27,12 +41,22 @@ const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-we
 const compass = (bearing: number) => COMPASS[Math.round((((bearing % 360) + 360) % 360) / 45) % COMPASS.length]
 const SELECT = 'h-8 rounded-md border bg-background px-2 text-xs'
 
-/** Every hole of a report in 3D: coloured by rock or by a metal, whole or as a slice. */
+const ZOOM_STEP = 1.4
+/** A paint as the dropdown's value, and back. */
+const nameOf = ({ rock, metal }: Paint) => (metal === null ? 'rock' : `${rock ? 'both' : 'grade'}-${metal}`)
+const paintOf = (name: string): Paint => {
+  const [kind, metal] = name.split('-')
+  return { rock: kind !== 'grade', metal: metal === undefined ? null : Number(metal) }
+}
+
+/** Every hole of a report in 3D, in the ground: coloured by rock or by a metal, whole or as a slice. */
 export function Underground({
   holes,
   selected,
   paint,
   onPaint,
+  rocks,
+  ground,
   mark,
   onPick,
 }: {
@@ -40,13 +64,31 @@ export function Underground({
   selected: string
   paint: Paint
   onPaint: (paint: Paint) => void
+  rocks: RockColors
+  ground: Ground | null
   mark: Mark | null
   onPick: (id: string, depth: number) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [scene, setScene] = useState<HolesScene | null>(null)
   const theme = useTheme().resolvedTheme === 'dark' ? 'dark' : 'light'
-  const placed = useMemo(() => placeHoles(holes), [holes])
+  // The ground moves only holes with no elevation of their own: the rest need not be placed again for it.
+  const needed = holes.some(({ site }) => site.elevation === null) ? ground : null
+  const placed = useMemo(() => placeHoles(holes, needed?.heightAt), [holes, needed])
+  const [groundOn, setGroundOn] = useState(true)
+  const surface = useMemo(
+    () =>
+      ground && groundOn
+        ? surfaceOf(
+            ground.window,
+            frameOf(
+              holes.map(({ site }) => site),
+              ground.heightAt,
+            ),
+          )
+        : null,
+    [holes, ground, groundOn],
+  )
   const home = placed.find(({ site }) => site.id === selected) ?? placed[0]
   const [slice, setSlice] = useState<Slice | null>(null)
 
@@ -60,12 +102,14 @@ export function Underground({
   const metals = METALS.map((_, metal) => metal).filter((metal) =>
     holes.some(({ assays }) => assays.some(({ values }) => values[metal] !== null)),
   )
-  const colored = paint === 'rock' || metals.includes(paint) ? paint : 'rock'
+  const metal = paint.metal !== null && metals.includes(paint.metal) ? paint.metal : null
+  const rock = paint.rock || metal === null
+  const colored = useMemo<Paint>(() => ({ rock, metal }), [rock, metal])
 
   const [estimating, setEstimating] = useState(false)
   const [reach, setReach] = useState(USUAL_REACH)
   const [least, setLeast] = useState<{ metal: number; from: number } | null>(null)
-  const wanted = estimating && colored !== 'rock' ? colored : null
+  const wanted = estimating && !rock ? metal : null
   const estimate = useEstimate(placed, wanted, reach)
   const model = estimate !== null && typeof estimate === 'object' ? estimate.model : null
   const opening = useMemo(() => (model && wanted !== null ? openingClass(model.cells, wanted) : 2), [model, wanted])
@@ -111,16 +155,28 @@ export function Underground({
       scene.frame(selected, slice)
     else if (slice && last.bearing !== bearing) scene.face(slice)
   }, [scene, selected, slice])
+  useEffect(() => scene?.ground(surface), [scene, surface])
   useEffect(() => scene?.slice(slice), [scene, slice])
-  useEffect(() => scene?.paint(selected, (hole) => barsOf(hole, colored, theme)), [scene, selected, colored, theme])
+  const { colors } = rocks
+  const palette = colors.join()
+  useEffect(
+    () => scene?.paint(selected, (hole) => barsOf(hole, colored, theme, palette.split(','))),
+    [scene, selected, colored, theme, palette],
+  )
   useEffect(() => scene?.mark(mark), [scene, mark])
   useEffect(
     () => scene?.estimate(model, wanted === null ? () => null : estimateColor(wanted, theme, from)),
     [scene, model, wanted, theme, from],
   )
 
+  // Asked for in one view: choosing a hole or a slice points the camera at that instead.
+  const framed = `${selected} ${slice !== null}`
+  const [wholeIn, setWholeIn] = useState<string | null>(null)
+  const whole = wholeIn === framed
   const range = slice ? offsetRange(slice, neighbours(placed, selected)) : null
-  const crossing = slice ? placed.filter((hole) => depthsInSlice(slice, hole)).length : 0
+  const inView = useMemo(() => (slice ? placed.filter((hole) => depthsInSlice(slice, hole)) : placed), [placed, slice])
+  const crossing = inView.length
+  const keys = useMemo(() => keysOf(inView, colored, theme, palette.split(',')), [inView, colored, theme, palette])
   return (
     <TilePane
       title="3D view"
@@ -132,10 +188,10 @@ export function Underground({
             <ToggleChip
               active={wanted !== null}
               onClick={() => {
-                if (wanted === null && colored === 'rock') onPaint(metals[0])
+                if (wanted === null) onPaint({ rock: false, metal: metal ?? metals[0] })
                 setEstimating(wanted === null)
               }}
-              className="h-8"
+              className="h-8 rounded-md"
             >
               Estimate
             </ToggleChip>
@@ -143,22 +199,31 @@ export function Underground({
           <ToggleChip
             active={!!slice}
             onClick={() => setSlice(slice ? null : sliceThrough(home, USUAL_WIDTH))}
-            className="h-8"
+            className="h-8 rounded-md"
           >
             Slice
           </ToggleChip>
           <StyledSelect
             aria-label="Colour holes by"
-            value={String(colored)}
-            onChange={(event) => onPaint(event.target.value === 'rock' ? 'rock' : Number(event.target.value))}
+            value={nameOf(colored)}
+            onChange={(event) => onPaint(paintOf(event.target.value))}
             className={`${SELECT} w-22 sm:w-36`}
           >
             <option value="rock">Rock type</option>
             {metals.map((metal) => (
-              <option key={metal} value={String(metal)}>
+              <option key={metal} value={nameOf({ rock: false, metal })}>
                 {METALS[metal].label}
               </option>
             ))}
+            {metals.length > 0 && (
+              <optgroup label="Rock as colour, grade as width">
+                {metals.map((metal) => (
+                  <option key={metal} value={nameOf({ rock: true, metal })}>
+                    Rock and {METALS[metal].label.toLowerCase()}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </StyledSelect>
         </>
       }
@@ -221,23 +286,116 @@ export function Underground({
               onReach={setReach}
             />
           )}
-          <div
-            ref={box}
-            role="img"
-            aria-label={`${placed.length} drillholes in 3D`}
-            className="min-h-40 flex-1 cursor-grab overflow-hidden text-sm text-muted-foreground [&_canvas]:block"
-          />
-          <ul aria-label="Colours" className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-            {legendOf(colored, theme).map(({ label, color }) => (
-              <li key={label} className="flex items-center gap-1.5">
-                <span className="size-2.5 rounded-sm" style={{ background: color }} aria-hidden />
-                {label}
+          <div className="relative flex min-h-40 flex-1 flex-col">
+            <div
+              ref={box}
+              role="img"
+              aria-label={`${placed.length} drillholes in 3D`}
+              className="relative min-h-0 flex-1 cursor-grab overflow-hidden text-sm text-muted-foreground [&_canvas]:absolute [&_canvas]:block"
+            />
+            <div className="absolute right-1 top-1 flex gap-1 sm:flex-col">
+              <ViewButton label="Zoom in" onClick={() => scene?.zoom(1 / ZOOM_STEP)}>
+                <Plus className="size-4" aria-hidden />
+              </ViewButton>
+              <ViewButton label="Zoom out" onClick={() => scene?.zoom(ZOOM_STEP)}>
+                <Minus className="size-4" aria-hidden />
+              </ViewButton>
+              <ViewButton
+                label={whole || placed.length === 1 ? 'Back to the chosen hole' : 'Show every hole'}
+                onClick={() => {
+                  scene?.frame(selected, slice, !whole)
+                  setWholeIn(whole ? null : framed)
+                }}
+              >
+                {whole ? <Focus className="size-4" aria-hidden /> : <Maximize className="size-4" aria-hidden />}
+              </ViewButton>
+              {ground && (
+                <ViewButton
+                  label={groundOn ? 'Hide the ground' : 'Show the ground'}
+                  pressed={groundOn}
+                  onClick={() => setGroundOn(!groundOn)}
+                >
+                  <Mountain className="size-4" aria-hidden />
+                </ViewButton>
+              )}
+            </div>
+            {surface && (
+              <a
+                href="https://mapterhorn.com/attribution"
+                target="_blank"
+                rel="noreferrer"
+                className="absolute bottom-0 right-0 rounded-sm bg-card/80 px-1 text-2xs text-muted-foreground hover:underline"
+              >
+                Ground © Mapterhorn
+              </a>
+            )}
+          </div>
+          <ul aria-label="Key" className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+            {keys.map((key) => (
+              <li key={key.label} className="flex items-center gap-1.5">
+                <Swatch {...key} rocks={rocks} />
+                {key.label}
               </li>
             ))}
           </ul>
         </>
       )}
     </TilePane>
+  )
+}
+
+/** One of the buttons over the 3D view, under a finger the size of the map's. */
+function ViewButton({
+  label,
+  pressed,
+  onClick,
+  children,
+}: {
+  label: string
+  pressed?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <Button
+      variant="outline"
+      size="icon-field"
+      touchSize="lg"
+      className="bg-background shadow-sm aria-pressed:bg-accent"
+      aria-label={label}
+      aria-pressed={pressed}
+      title={label}
+      onClick={onClick}
+    >
+      {children}
+    </Button>
+  )
+}
+
+/** A key's sample. A rock's is a button that changes its colour everywhere on the page. */
+function Swatch({ label, color, group, thick, dashed, rocks }: Key & { rocks: RockColors }) {
+  if (group !== undefined)
+    return (
+      <ColorField
+        size="sm"
+        value={color ?? null}
+        onChange={(next) => rocks.choose(group, next)}
+        label={`Colour for ${label}`}
+        resettable={rocks.isChosen(group)}
+        side="top"
+      />
+    )
+  if (thick === undefined) return <span className="size-2.5 rounded-sm" style={{ background: color }} aria-hidden />
+  const ink = color ?? 'currentColor'
+  return (
+    <span
+      className="w-5 rounded-[1px]"
+      style={{
+        height: thick,
+        background: dashed ? `repeating-linear-gradient(90deg, ${ink} 0 5px, transparent 5px 7.5px)` : ink,
+      }}
+      aria-hidden
+    />
   )
 }
 

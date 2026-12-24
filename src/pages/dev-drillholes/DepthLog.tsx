@@ -3,7 +3,7 @@ import { ToggleChip } from '@/components/ui/map-panels'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { TilePane } from '@/components/ui/tiled-workspace'
 import { formatGrade, metalToShow, samplesOf, scaleOf } from '@/lib/drillholes/grades'
-import { bestIntervals, BRIDGE_M } from '@/lib/drillholes/intervals'
+import { bestIntervals, BRIDGE_M, usefulCutoffs } from '@/lib/drillholes/intervals'
 import { METALS, type HoleData, type Site } from '@/lib/drillholes/sites'
 import { LogStrip } from './LogStrip'
 
@@ -14,12 +14,15 @@ const metres = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 1 })
 /** One hole's geology and assays by depth, with its best intervals for one metal. */
 export function DepthLog({
   hole,
+  colors,
   chosen,
   onMetal,
   mark,
   onMark,
 }: {
   hole: HoleData & { site: Site }
+  /** Each rock group's colour. */
+  colors: readonly string[]
   /** The metal last chosen for any hole; this one may not have it. */
   chosen: number | null
   onMetal: (metal: number) => void
@@ -34,22 +37,39 @@ export function DepthLog({
   const [together, setTogether] = useState(false)
   const all = together && available.length > 1
   const [cutoffs, setCutoffs] = useState<Record<number, number>>({})
-  const cutoff = metal === null ? 0 : (cutoffs[metal] ?? scaleOf(metal).usual)
-  const samples = metal === null ? [] : samplesOf(assays, metal)
-  const highest = samples.reduce((most, { value }) => Math.max(most, value), 0)
-  const best = bestIntervals(samples, cutoff)
+  const samples = metal === null || all ? [] : samplesOf(assays, metal)
+  const offered = metal === null ? [] : usefulCutoffs(samples, scaleOf(metal).cutoffs)
+  const wanted = metal === null ? 0 : (cutoffs[metal] ?? scaleOf(metal).usual)
+  // The nearest this hole reaches: its own choice of cut-offs is shorter than the metal's.
+  const cutoff = offered.filter((each) => each <= wanted).at(-1) ?? offered[0]
+  const best = cutoff === undefined ? [] : bestIntervals(samples, cutoff)
   const top = best.slice(0, SHOWN)
   const shown = all ? available : metal === null ? [] : [metal]
-  const depth = [...log, ...assays].reduce((deepest, { to }) => Math.max(deepest, to), Math.max(1, site.length ?? 0))
+  const deepest = [...log, ...assays].reduce((most, { to }) => Math.max(most, to), 0)
   return (
     <TilePane
       title="Log by depth"
       className="p-2"
-      help="Press the log, or use the arrow keys on it, to mark a depth here and in the 3D view."
+      help={
+        <>
+          <p>
+            Press the log, or use the arrow keys on it, to mark a depth here and in the 3D view. Scroll or pinch to zoom
+            and drag to move.
+          </p>
+          <p className="mt-2">
+            With all metals, each is drawn to its own highest sample, to show which rise together. Press a metal’s name
+            to see it alone.
+          </p>
+          <p className="mt-2">
+            Best intervals are lengths along the hole, not true thickness. Up to {BRIDGE_M} m of lower rock can be
+            included.
+          </p>
+        </>
+      }
       actions={
         <>
           {available.length > 1 && (
-            <ToggleChip active={all} onClick={() => setTogether(!all)} className="h-8">
+            <ToggleChip active={all} onClick={() => setTogether(!all)} className="h-8 rounded-md">
               All metals
             </ToggleChip>
           )}
@@ -72,70 +92,74 @@ export function DepthLog({
     >
       {() => (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          {metal !== null && !all && (
-            <section aria-label="Best intervals" className="rounded-md border p-2 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="font-medium">Best intervals</h4>
-                <StyledSelect
-                  aria-label="Lowest average grade"
-                  value={String(cutoff)}
-                  onChange={(event) => setCutoffs({ ...cutoffs, [metal]: Number(event.target.value) })}
-                  className={`${SELECT} w-40`}
-                >
-                  {scaleOf(metal).cutoffs.map((ppm) => (
-                    <option key={ppm} value={String(ppm)}>
-                      {formatGrade(metal, ppm)} or more
-                    </option>
-                  ))}
-                </StyledSelect>
-              </div>
-              {top.length ? (
-                <>
-                  <ul className="mt-1">
-                    {top.map(({ from, to, grade, highest, peak }) => (
-                      <li key={from}>
-                        <button
-                          type="button"
-                          onClick={() => onMark(peak)}
-                          className="flex w-full flex-wrap justify-between gap-x-3 rounded-sm px-1 py-1 text-left tabular-nums hover:bg-muted"
-                        >
-                          <span className="font-medium">
-                            {metres.format(to - from)} m at {formatGrade(metal, grade)}
-                          </span>
-                          <span className="text-muted-foreground">
-                            {metres.format(from)} to {metres.format(to)} m, highest {formatGrade(metal, highest)}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-1 text-muted-foreground">
-                    {best.length > SHOWN && `Top ${SHOWN} of ${best.length}. `}
-                    Length is along the hole, not true thickness. Up to {BRIDGE_M} m of lower rock can be included.
-                  </p>
-                </>
-              ) : (
-                <p className="mt-1 text-muted-foreground">
-                  {highest > 0
-                    ? `No sample reaches this grade. The highest is ${formatGrade(metal, highest)}.`
-                    : 'Not detected in any sample.'}
-                </p>
-              )}
-            </section>
-          )}
           {log.length || assays.length ? (
             <LogStrip
-              depth={depth}
+              key={site.id}
+              length={Math.max(1, site.length ?? 0, deepest)}
+              deepest={deepest}
               log={log}
+              colors={colors}
               tracks={shown.map((each) => ({ metal: each, samples: samplesOf(assays, each) }))}
               best={top}
               mark={mark}
               onMark={onMark}
+              onMetal={(next) => {
+                onMetal(next)
+                setTogether(false)
+              }}
             />
           ) : (
             <p className="mt-2 text-sm text-muted-foreground">
               The database has this hole’s location and direction, with no log or assays.
             </p>
+          )}
+          {metal !== null && top.length > 0 && (
+            <section aria-label="Best intervals" className="mt-2 border-t pt-2 text-xs">
+              <div className="flex min-h-8 items-center justify-between gap-2">
+                <h4 className="font-medium">
+                  Best intervals
+                  {best.length > SHOWN && (
+                    <span className="ml-1 font-normal text-muted-foreground">
+                      {SHOWN} of {best.length}
+                    </span>
+                  )}
+                </h4>
+                {offered.length > 1 ? (
+                  <StyledSelect
+                    aria-label="Lowest average grade"
+                    value={String(cutoff)}
+                    onChange={(event) => setCutoffs({ ...cutoffs, [metal]: Number(event.target.value) })}
+                    className={`${SELECT} w-36`}
+                  >
+                    {offered.map((ppm) => (
+                      <option key={ppm} value={String(ppm)}>
+                        {formatGrade(metal, ppm)} or more
+                      </option>
+                    ))}
+                  </StyledSelect>
+                ) : (
+                  <span className="text-muted-foreground">{formatGrade(metal, cutoff!)} or more</span>
+                )}
+              </div>
+              <ul>
+                {top.map(({ from, to, grade, highest, peak }) => (
+                  <li key={from}>
+                    <button
+                      type="button"
+                      onClick={() => onMark(peak)}
+                      className="flex w-full flex-wrap justify-between gap-x-3 rounded-sm px-1 py-1 text-left tabular-nums hover:bg-muted"
+                    >
+                      <span className="font-medium">
+                        {metres.format(to - from)} m at {formatGrade(metal, grade)}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {metres.format(from)} to {metres.format(to)} m, highest {formatGrade(metal, highest)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
           {log.length > 0 && metal === null && (
             <p className="mt-2 text-xs text-muted-foreground">No assays for these metals in the database.</p>

@@ -56,6 +56,20 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
 
 - **Straight holes.** A hole is a straight line from its start direction, since
   the database has no downhole surveys.
+- **What is known of a direction** (`directionOf` in `checks.ts`): _recorded_ when
+  the start direction is there and nothing says more was left out; _partly an
+  estimate_ with no direction, no compass direction, one from a local grid, or
+  readings at depth that the database leaves out (about half the holes). The bar
+  says which beside the direction, and 3D draws the estimates broken. No other
+  viewer looked at draws this; they warn in a table.
+- **The ground** (`ground.ts`, `useGround.ts`): Mapterhorn's elevation tiles, which
+  the app's other 3D maps use, over at most 4 km either side of the holes' middle.
+  Only tile squares are asked for, never a hole's position. The elevation map is
+  moved up or down by the middle difference to meet the recorded elevations, and
+  **the recorded elevations are never changed**: across 45 reports half the holes
+  were then within 2 m of it, and 3% more than 40 m off. A hole with no elevation
+  starts on the ground, and one over 30 m from it gets a warning. With no tiles the
+  holes hang from a flat grid.
 - **Overlapping samples** (`withoutOverlaps`): the shortest sample speaks for its
   depth, and samples of the same length are averaged, so no metre counts twice.
 - **Best intervals** (`bestIntervals`): samples at or above the cut-off, joined
@@ -63,6 +77,8 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
   and never across depth that was not assayed. They are listed by grade times
   length. Length is along the hole. True thickness needs the direction of the
   mineralized body, which the data does not have, so the page never states it.
+  `usefulCutoffs` offers only the cut-offs a sample in this hole reaches and that
+  give a different answer; with none, there is no box.
 - **Grade classes and cut-offs** (`grades.ts`) are for reading a picture. They
   are not economic cut-offs.
 - **Warnings** (`checks.ts`): a warning is a fault in the record that can change
@@ -90,6 +106,26 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
 - **Highest sample** colours the map from every assay in the package. It reads
   them all once, the first time a metal is chosen.
 
+## Reading the 3D view and the log
+
+- **The key lists only what the holes shown have.** Pressing a rock's colour changes
+  it on the whole page (`useRockColors.ts`, kept in this browser). Grade colours are
+  a scale and are not changed.
+- **Rock and a metal together**: rock is the colour, grade the thickness
+  (`withGrades`). In the log they are always side by side.
+- Bars keep about the same width on screen as the camera moves, no thicker than 8% of
+  their hole, and each hole's start is a dot of fixed size: holes of 30 m spread over
+  kilometres were discs nobody could read. The camera opens on the chosen hole and
+  what lies within six of its lengths; the corner button shows every hole.
+- **The log opens on what was read** (`depthView.ts`): the whole hole, or down to the
+  last reading where that is under 85% of it. It zooms from 5 m to the whole hole by
+  wheel, pinch, buttons or `+`, `-` and `0`, and is drawn at most 16 pixels a metre,
+  so a short hole is a short log.
+- **Pointing at or marking a depth must never move the log.** What is there is said in
+  the head, which keeps its height; nothing is added under the log.
+- _All metals_ is for seeing which metals rise together; a metal's name opens it alone.
+- Explanations go behind a pane's options button, not on the page.
+
 ## Geophysics
 
 The magnet button in the map's title bar draws a magnetic or gravity map under the
@@ -109,12 +145,12 @@ the open hole share one bar; what colours the map is in the map's own title bar.
 
 - `src/lib/drillholes/package.ts` reads and checks a package, `sites.ts` turns it
   into map records and logs (both free of DOM access), `packageStore.ts` keeps it.
-- `src/lib/drillholes/intervals.ts`, `grades.ts`, `checks.ts`, `geometry.ts`,
+- `src/lib/drillholes/intervals.ts`, `grades.ts`, `checks.ts`, `geometry.ts`, `ground.ts`, `depthView.ts`,
   `estimate.ts` (run in `estimate.worker.ts`) and `summary.ts` hold the rules
   above, tested in `analysis.test.ts` and `summary.test.ts`.
 - `src/pages/dev-drillholes/` holds the opening screen and the explorer:
   `HoleBar.tsx` and `Findings.tsx` (the open record and its warnings),
-  `Underground.tsx`, `EstimateBar.tsx` and `holesScene.ts` (3D), `Geophysics.tsx`, `DepthLog.tsx` and
+  `Underground.tsx`, `EstimateBar.tsx`, `paints.ts` (colours and the key) and `holesScene.ts` (3D), `Geophysics.tsx`, `DepthLog.tsx` and
   `LogStrip.tsx` (best intervals and the log), and `ReportCharts.tsx`. The metal,
   colours and marked depth the panes share live in `useHoles.ts`. The table is
   `BcerTable`.

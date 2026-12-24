@@ -35,7 +35,7 @@ import { BcerTable } from '../dev-bcer/WellTable'
 import { DepthLog } from './DepthLog'
 import { GeophysicsButton, useGeophysics } from './Geophysics'
 import { HoleBar } from './HoleBar'
-import { gradeColor, legendOf, NO_RESULT, type Theme } from './paints'
+import { gradeColor, gradeLegend, NO_RESULT, type Theme } from './paints'
 import { ReportCharts } from './ReportCharts'
 import { Underground } from './Underground'
 import { useHoles } from './useHoles'
@@ -219,6 +219,8 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
     findings,
     metal: read,
     paint,
+    rocks,
+    ground,
     mark,
     chooseMetal,
     choosePaint,
@@ -291,7 +293,7 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
                 ))}
               </StyledSelect>
               {view !== 'coal' && (
-                <ToggleChip active={withData} onClick={() => setWithData(!withData)}>
+                <ToggleChip active={withData} onClick={() => setWithData(!withData)} className="h-8 rounded-md">
                   {view === 'holes' ? 'With assays' : 'With data files attached'}
                 </ToggleChip>
               )}
@@ -384,7 +386,7 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
                                 ...(metal !== null
                                   ? {
                                       title: `Highest ${METALS[metal].label.toLowerCase()} sample`,
-                                      items: [...legendOf(metal, theme)],
+                                      items: gradeLegend(metal, theme),
                                     }
                                   : view === 'holes'
                                     ? { title: 'Data in the database', items: Object.values(CONTENTS) }
@@ -414,6 +416,8 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
                   selected={hole.site.id}
                   paint={paint}
                   onPaint={choosePaint}
+                  rocks={rocks}
+                  ground={ground}
                   mark={mark}
                   onPick={pick}
                 />
@@ -421,6 +425,7 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
               log: hole && (
                 <DepthLog
                   hole={hole}
+                  colors={rocks.colors}
                   chosen={read}
                   onMetal={chooseMetal}
                   mark={mark?.depth ?? null}
