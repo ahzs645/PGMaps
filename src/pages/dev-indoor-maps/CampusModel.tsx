@@ -14,6 +14,9 @@ import exteriorUrl from './campus-exterior.bin?url&inline'
 import labUrl from './lab-exterior.bin?url&inline'
 import { BURIED } from './courtyard'
 import { standingPlaces, standingVertices } from './outdoorPieces'
+import type { CampusHistory, CampusThen } from './campusHistory'
+import type { CampusSite } from './campusSite'
+import { shellOwners, withoutBuildings } from './shellOwners'
 import type { FloorPicker } from './FloorLayers'
 import {
   deckElevation,
@@ -76,8 +79,27 @@ const modelFootprints = [
   35184413387655, 35184413387654, 35184413387659, 35184413387660, 35184413387661, 35184413387662, 35184413387664,
   35184413387652, 35184413387643,
 ]
-function useModelFootprints() {
+const none: ReadonlySet<string> = new Set()
+/** The same set for as long as it holds the same. */
+function useSame(set?: ReadonlySet<string>) {
+  const key = set && JSON.stringify([...set])
+  return useMemo(() => (key === undefined ? undefined : new Set<string>(JSON.parse(key))), [key])
+}
+/** The basemap's own shapes of the other buildings, by number. */
+const cityFootprints: Record<string, number[]> = {
+  // With the shed and the container behind it.
+  '11': [35185043059583, 35185043059584],
+  '16': [35184413387651],
+  '17': [35184413387650],
+  '18': [35184458183219],
+  '19': [35185435449315],
+}
+function useModelFootprints(left: ReadonlySet<string> = none) {
   const { map, isLoaded } = useMap()
+  const hidden = JSON.stringify([
+    ...modelFootprints,
+    ...Object.entries(cityFootprints).flatMap(([id, shapes]) => (left.has(id) ? shapes : [])),
+  ])
   useEffect(() => {
     if (!map || !isLoaded) return
     const restore: (() => void)[] = []
@@ -86,13 +108,13 @@ function useModelFootprints() {
       if (!layer || layer.source !== 'protomaps') continue
       const filter = map.getFilter(id)
       const original = (filter ?? true) as ExpressionSpecification | boolean
-      map.setFilter(id, ['all', original, ['!', ['in', ['id'], ['literal', modelFootprints]]]])
+      map.setFilter(id, ['all', original, ['!', ['in', ['id'], ['literal', JSON.parse(hidden)]]]])
       restore.push(() => {
         if (map.getLayer(id)?.source === 'protomaps') map.setFilter(id, filter ?? null)
       })
     }
     return () => restore.forEach((reset) => reset())
-  }, [map, isLoaded])
+  }, [map, isLoaded, hidden])
 }
 
 /** Draw immediately with the local estimate. Take one complete reading per alignment,
@@ -120,6 +142,8 @@ function useShellGround(frame: Frame) {
 }
 
 const COURTYARD = 'unbc-courtyard'
+/** The buildings joined in the main drawing, from the first to open. */
+const joined = ['03', '04', '05', '06', '07', '08', '09', '10']
 
 /** The first layer an exterior has to stay under: the lights in front of it, or a floor. */
 const aboveExterior = (map: MapGL) =>
@@ -127,7 +151,12 @@ const aboveExterior = (map: MapGL) =>
 
 /** The lights, stairs, ramps and the fire circle, each standing on the ground the map draws there. A floor
  * paints over this layer, so `onStanding` lets it draw the ones in front of its rooms again. */
-function useCourtyard(frame: Frame, dark: boolean, onStanding: (vertices?: Float32Array) => void) {
+function useCourtyard(
+  frame: Frame,
+  dark: boolean,
+  onStanding: (vertices?: Float32Array) => void,
+  left?: ReadonlySet<string>,
+) {
   const { map, isLoaded } = useMap()
   useEffect(() => {
     if (!map || !isLoaded) return
@@ -137,14 +166,20 @@ function useCourtyard(frame: Frame, dark: boolean, onStanding: (vertices?: Float
       const next = standingPlaces.map((at, i) => map.queryTerrainElevation(at) || heights[i] || standingGrounds[i])
       if (next.every((h, i) => Math.abs(h - heights[i]) < 0.02)) return
       heights = next
-      onStanding(standingVertices(frame, dark, heights, 0))
+      onStanding(standingVertices(frame, dark, heights, 0, left))
       if (map.getLayer(COURTYARD)) map.removeLayer(COURTYARD)
-      const layer = sceneLayer(COURTYARD, lngLat(frame.origin), standingVertices(frame, dark, heights, BURIED), 0, {
-        // Posts thinner than a pixel only shimmer.
-        opacity: () => Math.max(0, Math.min(1, (map.getZoom() - 15.7) / 0.5)),
-        offsetMetres: () => terrainOffset('main', map.getCenterElevation()),
-        verticalUnit: frame.metre,
-      })
+      const layer = sceneLayer(
+        COURTYARD,
+        lngLat(frame.origin),
+        standingVertices(frame, dark, heights, BURIED, left),
+        0,
+        {
+          // Posts thinner than a pixel only shimmer.
+          opacity: () => Math.max(0, Math.min(1, (map.getZoom() - 15.7) / 0.5)),
+          offsetMetres: () => terrainOffset('main', map.getCenterElevation()),
+          verticalUnit: frame.metre,
+        },
+      )
       // After the shell. That replaces the terrain's depth, and would draw over a lamp in front.
       const floor = map.getLayersOrder().find((key) => key.startsWith('unbc-floor-'))
       map.addLayer(layer, floor)
@@ -156,7 +191,7 @@ function useCourtyard(frame: Frame, dark: boolean, onStanding: (vertices?: Float
       onStanding(undefined)
       if (map.getLayer(COURTYARD)) map.removeLayer(COURTYARD)
     }
-  }, [map, isLoaded, frame, dark, onStanding])
+  }, [map, isLoaded, frame, dark, onStanding, left])
 }
 
 /** Keep each exterior underneath its floor, even if the exterior finishes loading last. */
@@ -270,6 +305,9 @@ export function CampusModel({
   entrances,
   onStanding,
   strength = 1,
+  then,
+  site,
+  areas,
 }: {
   fit: FittedTransformation
   dark: boolean
@@ -284,15 +322,22 @@ export function CampusModel({
   entrances: Walking
   /** How solid the walls and roofs are, from 0 to 1. */
   strength?: number
+  /** The campus of another year, without what was not there. It needs `site` to tell the buildings apart. */
+  then?: CampusThen
+  site?: CampusSite
+  areas?: CampusHistory['areas']
 }) {
-  useModelFootprints()
+  // Nothing new was built in most years. The model stays as it is over those.
+  const left = useSame(then?.buildings)
+  const pieces = useSame(then?.pieces)
+  useModelFootprints(left)
   const frame = useMemo(() => venueFrame('main', fit), [fit])
   const ground = useShellGround(frame)
   const { map, isLoaded } = useMap()
   // Every edit of a path makes a new network. Keep the buildings as they are while the doors stay the same.
   const doorsNow = useMemo(() => JSON.stringify(wallDoors(entrances, campusShells).doors), [entrances])
   const doors = useMemo(() => JSON.parse(doorsNow) as WallDoor[], [doorsNow])
-  const main = useMemo(
+  const today = useMemo(
     () => ({
       center: frame.at(0, 0),
       shell: coloured,
@@ -309,12 +354,35 @@ export function CampusModel({
   )
   const lab = useMemo(() => facilityShell('11', fit, dark, doors), [fit, dark, doors])
   const centre = useMemo(() => facilityShell('14', fit, dark, doors), [fit, dark, doors])
+  const asked = !!then && !!site
+  const owners = useMemo(
+    () =>
+      asked && site
+        ? {
+            vertices: shellOwners(today.vertices, frame, site, joined, areas),
+            raised: shellOwners(today.raised, frame, site, joined, areas),
+          }
+        : undefined,
+    [asked, site, areas, today, frame],
+  )
+  const main = useMemo(
+    () =>
+      left && owners
+        ? {
+            ...today,
+            vertices: withoutBuildings(today.vertices, owners.vertices, left),
+            raised: withoutBuildings(today.raised, owners.raised, left),
+          }
+        : today,
+    [today, owners, left],
+  )
   const walkShown = useRef(outdoorPaths)
   const solid = useRef(strength)
+  const unseen = useRef(0)
   useExterior('unbc-building-187676', 'main', main, floors, walkShown, solid)
-  useExterior('unbc-building-187629', '11', lab, floors, undefined, solid)
-  useExterior('unbc-sport-roof', '14', centre, floors, undefined, solid)
-  useCourtyard(frame, dark, onStanding)
+  useExterior('unbc-building-187629', '11', lab, floors, undefined, left?.has('11') ? unseen : solid)
+  useExterior('unbc-sport-roof', '14', centre, floors, undefined, left?.has('14') ? unseen : solid)
+  useCourtyard(frame, dark, onStanding, pieces)
   useEffect(() => {
     walkShown.current = outdoorPaths
     map?.triggerRepaint()

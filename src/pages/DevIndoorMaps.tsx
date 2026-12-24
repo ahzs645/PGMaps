@@ -112,6 +112,8 @@ import {
   routeAtom,
   type RouteAsk,
 } from './dev-indoor-maps/state/web'
+import { campusHistoryAtom, campusHistoryIdle } from './dev-indoor-maps/state/history'
+import { FIRST_YEAR } from './dev-indoor-maps/campusHistory'
 import { useAtomValue } from '@effect/atom-react'
 import { placeToolAtom } from './dev-indoor-maps/state/placeTool'
 import { SharePlace } from './dev-indoor-maps/SharePlace'
@@ -191,6 +193,7 @@ const CityMap = lazy(loadCityMap)
 const CampusStatsPanel = lazy(() => import('./dev-indoor-maps/CampusStatsPanel'))
 const EditorLayersMenu = lazy(() => import('./dev-indoor-maps/editor/EditorLayersMenu'))
 const CampusEditor = lazy(() => import('./dev-indoor-maps/editor/CampusEditor'))
+const HistoryPanel = lazy(() => import('./dev-indoor-maps/CampusHistory').then((m) => ({ default: m.HistoryPanel })))
 const AccessEditLayers = lazy(() => import('./dev-indoor-maps/AccessEditLayers'))
 const PathEditLayers = lazy(() => import('./dev-indoor-maps/PathEditLayers'))
 const CampusPhoto = lazy(() => import('./dev-indoor-maps/CampusPhotoWorkspace'))
@@ -762,6 +765,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const inside = asked && !isMark(asked) && to && offices.data?.wayIn(asked) === to ? asked : undefined
   const marks = useRead(editor ? editedMarksAtom : marksAtom).data
   const [safety, setSafety] = useState(false)
+  // The campus of another year, from the outside. Off until someone asks, and over once they go on to something else.
+  const [pastYear, setPastYear] = useState<number>()
   const mark = placing
     ? marks?.find((item) => item.id === editedPlace)
     : selection && isMark(selection)
@@ -1323,6 +1328,23 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const tripFloors = visited(trip?.floors)
   const storey = storeys[seen.venue]
   const here = seen.inside ? storey : undefined
+  const plainCampus =
+    mode === 'map' && aim.at === 'campus' && !routing && !editor && !review && !sport && !interior && !selection
+  if (pastYear !== undefined && !plainCampus) setPastYear(undefined)
+  const historyRead = useRead(pastYear === undefined ? campusHistoryIdle : campusHistoryAtom)
+  const past = useMemo(
+    () =>
+      pastYear !== undefined && historyRead.data
+        ? { read: historyRead.data, year: pastYear, onYear: setPastYear, onClose: () => setPastYear(undefined) }
+        : undefined,
+    [pastYear, historyRead.data],
+  )
+  function openYears() {
+    clearTrip()
+    setSelection(undefined)
+    goOutside()
+    setPastYear(FIRST_YEAR)
+  }
   const outsideLabel = seen.agora ? 'Agora steps' : 'Campus outdoors'
   function goOutside() {
     if (pathFloors) setPathFloors('outdoors')
@@ -2102,6 +2124,31 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               onClick={() => setSafety(!safety)}
             />
           )}
+          {!routing && (
+            <ToggleRow
+              label="Show the campus through the years"
+              description={pastYear === undefined ? 'What opened when, from 1994 to the 2040 plan' : undefined}
+              active={pastYear !== undefined}
+              onClick={() => (pastYear === undefined ? openYears() : setPastYear(undefined))}
+            />
+          )}
+        </SidebarSection>
+      )}
+      {pastYear !== undefined && (
+        <SidebarSection>
+          {past ? (
+            <Suspense fallback={null}>
+              <HistoryPanel history={past.read.history} year={past.year} />
+            </Suspense>
+          ) : historyRead.error ? (
+            <InlineAlert tone="error" title="The years could not be opened">
+              {historyRead.error}
+            </InlineAlert>
+          ) : (
+            <InlineAlert tone="info" loading>
+              Opening the years…
+            </InlineAlert>
+          )}
         </SidebarSection>
       )}
       <SidebarSection title="Explore" icon={MapIcon} className="flex flex-col items-start gap-2">
@@ -2463,6 +2510,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 }
               }
               review={review?.selected}
+              past={past}
               outline={outline}
               editing={editing}
               indoorPaths={displayedPaths}

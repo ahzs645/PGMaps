@@ -88,6 +88,12 @@ const along = ({ foot, head }: Flight): XY[] =>
   })
 const flights = [...stairs, ...ramps]
 
+/** Each light, flight of stairs and ramp by its id, with where it stands. */
+export const standingPieces: readonly { id: string; at: XY }[] = [
+  ...lights.map(({ at }, i) => ({ id: 'light-' + i, at })),
+  ...flights.map(({ id, foot }) => ({ id, at: foot })),
+]
+
 /** The places whose ground these stand on: one for each light, five for each flight, then one for each shelter. */
 const outdoorPlaces: readonly XY[] = [
   ...lights.map(({ at }) => at),
@@ -440,17 +446,23 @@ export function standingVertices(
   dark: boolean,
   grounds: readonly number[],
   buried: number,
+  /** Pieces to leave out, by id. */
+  without?: ReadonlySet<string>,
 ) {
   return pieceVertices(frame, dark, (start) => {
     courtyardPieces(start, grounds, buried)
     let next = courtyardPlaces.length
-    for (const { kind, at, toward = 0 } of lights) light(start(at, grounds[next++]), kind, toward, buried)
+    for (const [i, { kind, at, toward = 0 }] of lights.entries()) {
+      const ground = grounds[next++]
+      if (!without?.has('light-' + i)) light(start(at, ground), kind, toward, buried)
+    }
     for (const piece of flights) {
       const own = grounds.slice(next, (next += SAMPLES))
-      flight(start(piece.foot, own[0]), piece, own, buried)
+      if (!without?.has(piece.id)) flight(start(piece.foot, own[0]), piece, own, buried)
     }
     for (const shelter of shelters) {
       const add = start(shelter.at, grounds[next++])
+      if (without?.has(shelter.id)) continue
       if (shelter.kind === 'bus') busShelter(add, shelter, buried)
       else bikeShelter(add, shelter)
     }

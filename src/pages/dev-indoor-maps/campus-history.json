@@ -1,0 +1,608 @@
+{
+  "format": "campus-history",
+  "version": 1,
+  "opened": [
+    {
+      "id": "campus",
+      "name": "UNBC’s Prince George campus",
+      "year": 1994,
+      "note": "Opened by the Queen on August 17. Classes began in September.",
+      "source": {
+        "title": "UNBC: History",
+        "url": "https://www.unbc.ca/about-unbc/history"
+      }
+    },
+    {
+      "id": "02",
+      "name": "Power Plant",
+      "year": 1994,
+      "building": "02",
+      "marks": [
+        "power-plant"
+      ],
+      "source": {
+        "title": "UNBC: History",
+        "url": "https://www.unbc.ca/about-unbc/history"
+      }
+    },
+    {
+      "id": "03",
+      "name": "Charles J. McCaffray Hall",
+      "year": 1994,
+      "building": "03",
+      "source": {
+        "title": "UNBC: History",
+        "url": "https://www.unbc.ca/about-unbc/history"
+      }
+    },
+    {
+      "id": "04",
+      "name": "Research Laboratory",
+      "year": 1994,
+      "building": "04",
+      "source": {
+        "title": "UNBC: History",
+        "url": "https://www.unbc.ca/about-unbc/history"
+      }
+    },
+    {
+      "id": "05",
+      "name": "Library",
+      "year": 1994,
+      "building": "05",
+      "source": {
+        "title": "UNBC: History",
+        "url": "https://www.unbc.ca/about-unbc/history"
+      }
+    },
+    {
+      "id": "06",
+      "name": "Conference Centre",
+      "year": 1994,
+      "note": "The Student Centre part opened in 2008.",
+      "building": "06",
+      "source": {
+        "title": "UNBC: History",
+        "url": "https://www.unbc.ca/about-unbc/history"
+      }
+    },
+    {
+      "id": "07",
+      "name": "Agora and Winter Garden",
+      "year": 1994,
+      "building": "07",
+      "source": {
+        "title": "UNBC: History",
+        "url": "https://www.unbc.ca/about-unbc/history"
+      }
+    },
+    {
+      "id": "17",
+      "name": "Neyoh Residence",
+      "year": 1995,
+      "from": 1993,
+      "building": "17",
+      "marks": [
+        "residence-1"
+      ],
+      "source": {
+        "title": "UNBC Housing: residence renovations",
+        "url": "https://unbc.ca/housing/residence-renovations-0"
+      }
+    },
+    {
+      "id": "16",
+      "name": "Childcare Centre",
+      "year": 1996,
+      "note": "Opened in January.",
+      "from": 1995,
+      "building": "16",
+      "marks": [
+        "childcare-centre"
+      ],
+      "source": {
+        "title": "UNBC Childcare Society",
+        "url": "https://www.unbc.ca/child-care-centre/about-unbc-childcare-society"
+      }
+    },
+    {
+      "id": "18",
+      "name": "Keyoh Residence",
+      "year": 1996,
+      "from": 1995,
+      "building": "18",
+      "marks": [
+        "residence-2"
+      ],
+      "source": {
+        "title": "UNBC Housing: residence renovations",
+        "url": "https://unbc.ca/housing/residence-renovations-0"
+      }
+    },
+    {
+      "id": "lot-a",
+      "name": "Parking Lot A",
+      "year": 1997,
+      "note": "By 1997.",
+      "lots": [
+        "A"
+      ],
+      "marks": [
+        "parking-lot-a"
+      ]
+    },
+    {
+      "id": "lot-b",
+      "name": "Parking Lot B",
+      "year": 1997,
+      "note": "By 1997.",
+      "lots": [
+        "B"
+      ],
+      "marks": [
+        "parking-lot-b"
+      ]
+    },
+    {
+      "id": "lot-residence",
+      "name": "Residence Parking Lot",
+      "year": 1997,
+      "note": "By 1997.",
+      "lots": [
+        "Residence"
+      ],
+      "marks": [
+        "parking-lot-residence"
+      ]
+    },
+    {
+      "id": "cranbrook-hill-greenway",
+      "name": "Cranbrook Hill Greenway",
+      "year": 1998,
+      "source": {
+        "title": "Cranbrook Hill Greenway: history",
+        "url": "https://cranbrookhillgreenway.bc.ca/history/"
+      }
+    },
+    {
+      "id": "11",
+      "name": "Enhanced Forestry Laboratory",
+      "year": 2000,
+      "note": "Opened on March 2.",
+      "from": 1999,
+      "building": "11",
+      "source": {
+        "title": "UNBC release, 2 Mar 2000: official opening of the Enhanced Forestry Laboratory",
+        "url": "https://www.unbc.ca/releases/2000/03-02efl"
+      }
+    },
+    {
+      "id": "08",
+      "name": "Teaching Laboratory",
+      "year": 2002,
+      "note": "Opened on September 28. An extension was finished by 2005.",
+      "from": 2001,
+      "building": "08",
+      "source": {
+        "title": "UNBC release, 23 Sept 2002: official opening this weekend",
+        "url": "https://www.unbc.ca/releases/2002/09-23-02donor"
+      }
+    },
+    {
+      "id": "12",
+      "name": "Maintenance Building",
+      "year": 2003,
+      "building": "12",
+      "marks": [
+        "maintenance-building"
+      ],
+      "source": {
+        "title": "UNBC Board package, 14 Sept 2018",
+        "url": "https://www.unbc.ca/sites/default/files/sections/governance/20180914boardpublicsessionmeetingpackagenominutes.pdf"
+      }
+    },
+    {
+      "id": "lot-lab",
+      "name": "Lab Parking",
+      "year": 2003,
+      "note": "By 2003.",
+      "lots": [
+        "Lab"
+      ],
+      "marks": [
+        "parking-lot-lab"
+      ]
+    },
+    {
+      "id": "lot-admin",
+      "name": "Parking by McCaffray Hall",
+      "year": 2003,
+      "note": "By 2003.",
+      "lots": [
+        "03"
+      ],
+      "marks": [
+        "parking-lot-03"
+      ]
+    },
+    {
+      "id": "community-garden-residence",
+      "name": "Garden beds north of Residence 2",
+      "year": 2003,
+      "note": "By 2003."
+    },
+    {
+      "id": "09",
+      "name": "Dr. Donald Rix Northern Health Sciences Centre",
+      "year": 2004,
+      "note": "Opened on August 17. Named for Dr. Donald Rix in January 2005.",
+      "from": 2003,
+      "building": "09",
+      "source": {
+        "title": "UNBC release, 17 Aug 2004: health sciences centre opening",
+        "url": "https://www.unbc.ca/releases/2004/08-17-august-17"
+      }
+    },
+    {
+      "id": "wabooz-garden",
+      "name": "Wabooz Garden",
+      "year": 2005,
+      "source": {
+        "title": "UNBC, 24 Aug 2022: Space to connect and grow",
+        "url": "https://www.unbc.ca/newsroom/unbc-stories/space-connect-and-grow"
+      }
+    },
+    {
+      "id": "lot-c",
+      "name": "Parking Lot C",
+      "year": 2006,
+      "note": "By 2006.",
+      "lots": [
+        "C"
+      ],
+      "marks": [
+        "parking-lot-c"
+      ],
+      "source": {
+        "title": "UNBC release, 21 Mar 2003: site clearing",
+        "url": "https://www.unbc.ca/releases/2003/03-21-03clearing"
+      }
+    },
+    {
+      "id": "lot-library",
+      "name": "Parking by the library",
+      "year": 2006,
+      "note": "By 2006.",
+      "lots": [
+        "Library"
+      ]
+    },
+    {
+      "id": "10",
+      "name": "Teaching and Learning Centre",
+      "year": 2007,
+      "note": "Opened on May 11.",
+      "from": 2005,
+      "building": "10",
+      "source": {
+        "title": "UNBC release, 11 May 2007: Teaching and Learning Centre officially open",
+        "url": "https://www2.unbc.ca/node/6801"
+      }
+    },
+    {
+      "id": "14",
+      "name": "Charles Jago Northern Sport Centre",
+      "year": 2007,
+      "note": "Opened on September 21.",
+      "from": 2006,
+      "building": "14",
+      "source": {
+        "title": "BC Government release, 21 Sept 2007: sport centre opens",
+        "url": "https://archive.news.gov.bc.ca/releases/news_releases_2005-2009/2007otp0134-001168.htm"
+      }
+    },
+    {
+      "id": "student-centre",
+      "name": "Northern University Student Centre",
+      "year": 2008,
+      "note": "The fitness centre in Building 06 was rebuilt. It opened in November.",
+      "source": {
+        "title": "UNBC: Prince George campus location details",
+        "url": "https://www.unbc.ca/about-unbc/campus-location-details"
+      }
+    },
+    {
+      "id": "gazebo",
+      "name": "Rotary Centennial Gazebo",
+      "year": 2009,
+      "note": "Opened on June 5.",
+      "source": {
+        "title": "Rotary: Centennial Gazebo grand opening",
+        "url": "https://portal.clubrunner.ca/758/stories/b-centennial-gazebo-grand-opening"
+      }
+    },
+    {
+      "id": "lot-sport-centre",
+      "name": "Sport Centre parking",
+      "year": 2010,
+      "note": "By 2010.",
+      "lots": [
+        "West",
+        "South"
+      ],
+      "marks": [
+        "parking-lot-sport-west",
+        "parking-lot-sport-south"
+      ]
+    },
+    {
+      "id": "garden-david-douglas",
+      "name": "David Douglas Botanical Garden",
+      "year": 2010,
+      "note": "Started in 2002.",
+      "source": {
+        "title": "Prince George Citizen: garden society 30 years",
+        "url": "https://www.princegeorgecitizen.com/local-news/garden-society-celebrating-30-years-of-growth-3790794"
+      }
+    },
+    {
+      "id": "19",
+      "name": "Bioenergy Plant",
+      "year": 2011,
+      "note": "Opened on March 18.",
+      "from": 2009,
+      "building": "19",
+      "marks": [
+        "bioenergy-plant"
+      ],
+      "source": {
+        "title": "BC Government release, 18 Mar 2011: Premier opens Bioenergy Plant",
+        "url": "https://news.gov.bc.ca/releases/2011PREM0020-000274"
+      }
+    },
+    {
+      "id": "connector-trail",
+      "name": "UNBC Connector Trail",
+      "year": 2011,
+      "note": "Opened in September.",
+      "source": {
+        "title": "Prince George Citizen, Sept 2011: Happy trails",
+        "url": "https://www.princegeorgecitizen.com/local-news/happy-trails-to-pedestrians-cyclists-and-horseback-riders-3709169"
+      }
+    },
+    {
+      "id": "bike-shelter-bus-loop",
+      "name": "Bike shelters by Building 03",
+      "year": 2013,
+      "note": "By 2013.",
+      "shelter": "bike-bus-loop",
+      "marks": [
+        "bike-shelter-bus-loop"
+      ],
+      "source": {
+        "title": "UNBC: Cycling",
+        "url": "https://www.unbc.ca/green/cycling"
+      }
+    },
+    {
+      "id": "bike-shelter-08",
+      "name": "Bike shelters by Building 08",
+      "year": 2013,
+      "note": "By 2013.",
+      "shelter": "bike-08",
+      "marks": [
+        "bike-shelter-08"
+      ]
+    },
+    {
+      "id": "solar-roof",
+      "name": "Solar panels on Building 06",
+      "year": 2015,
+      "note": "Put up in August.",
+      "source": {
+        "title": "Prince George Citizen, 18 Aug 2015: UNBC to shed light on solar power",
+        "url": "https://www.princegeorgecitizen.com/local-news/unbc-to-shed-light-on-solar-power-3719329"
+      }
+    },
+    {
+      "id": "bus-shelter",
+      "name": "Bus shelter",
+      "year": 2018,
+      "shelter": "bus-loop",
+      "source": {
+        "title": "CKPG, 16 Aug 2018: new addition to UNBC campus",
+        "url": "https://ckpgtoday.ca/article/536798/new-addition-unbc-campus"
+      }
+    },
+    {
+      "id": "gravel-lot-north",
+      "name": "Gravel parking north of Lot C",
+      "year": 2018,
+      "note": "By 2018."
+    },
+    {
+      "id": "20",
+      "name": "Facilities Management Building",
+      "year": 2021,
+      "from": 2020,
+      "building": "20",
+      "source": {
+        "title": "BC Hydro, 2025: UNBC clean energy champ",
+        "url": "https://www.bchydro.com/news/conservation/2025/unbc-clean-energy-champ.html"
+      }
+    },
+    {
+      "id": "fire-circle",
+      "name": "Tseba ceremonial fire circle",
+      "year": 2022,
+      "note": "About 2022.",
+      "source": {
+        "title": "UNBC: Ceremonial fire circle",
+        "url": "https://www.unbc.ca/indigenous-connections/ceremonial-fire-circle"
+      }
+    },
+    {
+      "id": "garden-khasdzoon-yuskut",
+      "name": "Khasdzoon Yusk’ut Botanical Garden",
+      "year": 2024,
+      "note": "The first part. It took this name in June 2025.",
+      "from": 2022,
+      "source": {
+        "title": "Prince George Citizen, June 2025: Khasdzoon Yusk'ut Botanical Garden",
+        "url": "https://www.princegeorgecitizen.com/latest/unbc-unveils-the-newly-renamed-khasdzoon-yuskut-botanical-garden-10874566"
+      }
+    }
+  ],
+  "areas": {
+    "08": [
+      [
+        -122.8146232,
+        53.893627
+      ],
+      [
+        -122.8141582,
+        53.8936989
+      ],
+      [
+        -122.8136628,
+        53.8935708
+      ],
+      [
+        -122.8136933,
+        53.8934247
+      ],
+      [
+        -122.8141011,
+        53.8933573
+      ],
+      [
+        -122.8143488,
+        53.8933685
+      ],
+      [
+        -122.814566,
+        53.8935213
+      ]
+    ],
+    "09": [
+      [
+        -122.81372,
+        53.893436
+      ],
+      [
+        -122.8137581,
+        53.8935483
+      ],
+      [
+        -122.8136018,
+        53.8935753
+      ],
+      [
+        -122.8136018,
+        53.8937146
+      ],
+      [
+        -122.8134646,
+        53.8937146
+      ],
+      [
+        -122.8132817,
+        53.8935933
+      ],
+      [
+        -122.8132512,
+        53.8935034
+      ],
+      [
+        -122.813396,
+        53.8933685
+      ],
+      [
+        -122.8136476,
+        53.8933146
+      ]
+    ],
+    "10": [
+      [
+        -122.8142619,
+        53.8943258
+      ],
+      [
+        -122.814204,
+        53.8942108
+      ],
+      [
+        -122.8143015,
+        53.8941937
+      ],
+      [
+        -122.8143762,
+        53.8943384
+      ],
+      [
+        -122.8143488,
+        53.8943393
+      ],
+      [
+        -122.8142619,
+        53.8943258
+      ]
+    ]
+  },
+  "planned": [
+    {
+      "id": "campus-energy-upgrades",
+      "name": "Campus energy upgrades",
+      "note": "Approved. Starts in 2026.",
+      "source": {
+        "title": "UNBC Board package, 25 June 2026 (capital plan)",
+        "url": "https://www.unbc.ca/sites/default/files/sections/university-secretary/board-governors/2026-06-25-board-public-session-meeting-package-minus-minutes.pdf"
+      }
+    },
+    {
+      "id": "childcare-new",
+      "name": "New childcare centre by the Sport Centre",
+      "note": "Proposed for 2026 to 2029.",
+      "source": {
+        "title": "UNBC Board package, 15 Sept 2023",
+        "url": "https://www.unbc.ca/sites/default/files/sections/governance/20230915bogpublicsessionmeetingpackageminusminutes.pdf"
+      }
+    },
+    {
+      "id": "student-housing-mixed-use",
+      "name": "Student housing with a dining hall and First Nations Centre",
+      "note": "Proposed for 2030 to 2032.",
+      "source": {
+        "title": "UNBC Five-Year Capital Plan 2025/26-2029/30",
+        "url": "https://www.unbc.ca/sites/default/files/sections/about-unbc/unbc-five-year-capital-plan-2025-2030.pdf"
+      }
+    },
+    {
+      "id": "northern-hub-health-research",
+      "name": "Northern Hub for Health Research",
+      "note": "Proposed for 2031 to 2033.",
+      "source": {
+        "title": "UNBC Board package, 25 June 2026 (capital plan)",
+        "url": "https://www.unbc.ca/sites/default/files/sections/university-secretary/board-governors/2026-06-25-board-public-session-meeting-package-minus-minutes.pdf"
+      }
+    },
+    {
+      "id": "garden-later-phases",
+      "name": "Later parts of the Khasdzoon Yusk’ut garden",
+      "note": "Proposed, with no date.",
+      "source": {
+        "title": "Prince George Citizen: botanical garden plan unveiled",
+        "url": "https://www.princegeorgecitizen.com/news/david-douglas-botanical-garden-plan-unveiled-1.24067954"
+      }
+    },
+    {
+      "id": "land-trust",
+      "name": "UNBC Land Trust neighbourhood",
+      "note": "Proposed, with no date.",
+      "source": {
+        "title": "CBC, 2026: UNBC land trust housing",
+        "url": "https://www.cbc.ca/news/canada/british-columbia/unbc-university-land-trust-housing-development-prince-george-9.7137100"
+      }
+    }
+  ]
+}

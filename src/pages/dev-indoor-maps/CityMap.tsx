@@ -9,6 +9,9 @@ import type { EditorMapView } from './editorMapView'
 import { campusFlight, type CampusFlight } from './campusFlight'
 import { outdoorRoute, pathCeiling } from './outdoorVisibility'
 import { CampusGround, CampusModel } from './CampusModel'
+import { campusThen, PLANNED } from './campusHistory'
+import { historyColours } from './historyColours'
+import type { HistoryRead } from './state/history'
 import { approach, sportStop } from './sportCentre'
 import rawForestry from './unbc-187629.geojson?raw'
 import rawSport from './unbc-187677.geojson?raw'
@@ -42,6 +45,7 @@ import type { ClosedArea } from './campusRules'
 import { AreaCard, OutdoorAreas, PlaceCard } from './ClosedAreaLayers'
 import { areaColour, areaWords } from './closedAreaView'
 import { OutdoorMarks } from './OutdoorMarks'
+import { CampusBuildings } from './CampusBuildings'
 import { CampusRoads } from './CampusRoads'
 import { ParkingStalls } from './ParkingStalls'
 import { city, cityLines, extent, fitCampus, original, pixel, shellHash } from './alignment'
@@ -90,6 +94,8 @@ import { headingOf, stepCamera } from './stepCamera'
 import { useDark } from './useDark'
 
 const PlaceEditLayers = lazy(() => import('./PlaceEditLayers'))
+const HistoryLayers = lazy(() => import('./CampusHistory').then((m) => ({ default: m.HistoryLayers })))
+const HistoryTimeline = lazy(() => import('./CampusHistory').then((m) => ({ default: m.HistoryTimeline })))
 const EditorMapTools = lazy(() => import('./editor/EditorMapTools'))
 
 const forestry = JSON.parse(rawForestry) as GeoJSON.Feature<GeoJSON.Polygon>
@@ -488,6 +494,7 @@ export default function CityMap({
   pathEditor,
   pathView,
   editorView,
+  past,
   trip,
   stats,
   review,
@@ -506,7 +513,7 @@ export default function CityMap({
   tint = stats?.tint,
   tintKey,
   buildingNotes,
-  marks,
+  marks: allMarks,
   chosenMark,
   onMark,
   placeEditor,
@@ -540,6 +547,8 @@ export default function CityMap({
   pathView?: 'floor' | 'outdoors'
   /** What the campus editor's Layers menu and lists ask of the map. */
   editorView?: EditorMapView
+  /** The campus of another year, from the outside. */
+  past?: { read: HistoryRead; year: number; onYear: (year: number) => void; onClose: () => void }
   trip?: ShownTrip
   stats?: ShownStats
   review?: Entrance
@@ -584,7 +593,10 @@ export default function CityMap({
 }) {
   const [saved, setSaved] = useState(initialDraft)
   const [ownBase, setBase] = useState<ImageryBasemap>('map')
-  const base = editorView?.base ?? ownBase
+  // An aerial photo has the campus of today.
+  const base = past ? 'map' : (editorView?.base ?? ownBase)
+  const then = useMemo(() => past && campusThen(past.read.history, past.year, past.read.notStanding(past.year)), [past])
+  const marks = useMemo(() => (then ? allMarks?.filter(({ id }) => then.marks.has(id)) : allMarks), [allMarks, then])
   const [seen, setSeen] = useState<{ near: boolean; inside: boolean; venue: Venue }>({
     near: false,
     inside: false,
@@ -646,6 +658,7 @@ export default function CityMap({
     !sportFocus &&
     !agora &&
     !outline &&
+    !past &&
     (seen.inside || (!!trip && !overview) || !!step || !!stats?.tint)
   const outside = useMemo(
     () =>
@@ -669,8 +682,8 @@ export default function CityMap({
   const traces = { ...data, working, filter }
   // The numbers stay until the floor under them is drawn, and wait for the campus to be framed.
   const numbered = framed && campus && !trip && !chosen && !(inside && opened) && !sportFocus && !outline
-  const numbers = useMemo<BuildingNumber[]>(
-    () => [
+  const numbers = useMemo<BuildingNumber[]>(() => {
+    const all = [
       ...drawing.labels.map(([id, x, , z]) => ({
         id,
         // The original 07 point sits on the outside steps. Label the Agora
@@ -679,9 +692,9 @@ export default function CityMap({
         label: 'Enter building ' + id,
       })),
       ...others,
-    ],
-    [drawing, fit],
-  )
+    ]
+    return then ? all.filter(({ id }) => !then.buildings.has(id)) : all
+  }, [drawing, fit, then])
   const landmarks = useMemo(
     () => (trip ? [] : marks?.filter((mark) => !onFloor(mark) && markKinds[mark.kind].landmark)),
     [trip, marks],
@@ -787,6 +800,13 @@ export default function CityMap({
     legend.push({ id: 'shut', label: 'Locked or closed now', colour: shutColour('shut'), symbol: 'line' })
   if (shutHere.some(({ look }) => look === 'fob' || look === 'emergency'))
     legend.push({ id: 'shut-some', label: 'Fob or emergency only', colour: shutColour('fob'), symbol: 'line' })
+  if (past) {
+    const { rising, planned } = historyColours(dark)
+    const { opened } = past.read.history
+    if (opened.some(({ building, from, year }) => building && from && from <= past.year && past.year < year))
+      legend.push({ id: 'rising', label: 'Being built', colour: rising, symbol: 'line' })
+    if (past.year === PLANNED) legend.push({ id: 'planned', label: 'Proposed', colour: planned, symbol: 'area' })
+  }
   function apply(draft: LocalDraft) {
     setSaved({ draft, warning: '' })
     onFinishMatching(true)
@@ -871,6 +891,9 @@ export default function CityMap({
               walks={outdoorPaths ? walks : undefined}
               entrances={network}
               strength={editorView?.outside}
+              then={then}
+              site={past?.read.site}
+              areas={past?.read.history.areas}
             />
           )}
           {(seen.near || inside) && (
@@ -958,8 +981,19 @@ export default function CityMap({
             />
           )}
           {campus && outline && <MapLineLayer data={outlines} color="#ffbf36" width={3} interactive={false} />}
-          {!outline && base === 'map' && <CampusRoads dark={dark} />}
-          {!outline && <ParkingStalls colour={base === 'satellite' ? '#ffffff' : dark ? '#7d8f95' : '#98a19d'} />}
+          {!outline && base === 'map' && !past && <CampusRoads dark={dark} />}
+          {!outline && base === 'map' && <CampusBuildings dark={dark} without={then?.buildings} />}
+          {past && (
+            <Suspense fallback={null}>
+              <HistoryLayers read={past.read} year={past.year} dark={dark} />
+            </Suspense>
+          )}
+          {!outline && (
+            <ParkingStalls
+              colour={base === 'satellite' ? '#ffffff' : dark ? '#7d8f95' : '#98a19d'}
+              without={then?.lots}
+            />
+          )}
           <OutdoorAreas areas={areas} onArea={setTapped} />
           {placeEditor ? (
             <Suspense fallback={null}>
@@ -1002,7 +1036,7 @@ export default function CityMap({
               {outdoorPaths && !stats && !editorView?.quietPaths && (
                 <PathPicker data={traces} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />
               )}
-              {!stats && !accessEditor && outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
+              {!stats && !accessEditor && !past && outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
                 <Shelter data={data} pick={() => onOutdoor(data.shelter)} avoid={numbered ? numbersAt : undefined} />
               )}
               {/* A trip within a facility has no outdoor overview. Both stops
@@ -1033,6 +1067,11 @@ export default function CityMap({
           {/* A followed step's cards take its place. */}
           {activeStep === undefined && <IndoorLegend entries={legend} title={classes && stats?.title} steady />}
         </Map>
+        {past && (
+          <Suspense fallback={null}>
+            <HistoryTimeline history={past.read.history} year={past.year} onYear={past.onYear} onClose={past.onClose} />
+          </Suspense>
+        )}
         {tappedArea && <AreaCard area={tappedArea} onClose={() => setTapped(undefined)} />}
         {tappedShut && <PlaceCard {...tappedShut} onClose={() => setTapped(undefined)} />}
         {campus && !trip && (

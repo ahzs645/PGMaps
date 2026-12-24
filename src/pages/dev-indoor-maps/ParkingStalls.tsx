@@ -11,7 +11,7 @@ const STALL_ZOOM = 16.5
 const SOURCE = 'parking-stalls'
 
 /** Every lot's painted lines and planted islands, once the map is close enough to tell them apart. */
-export function ParkingStalls({ colour }: { colour: string }) {
+export function ParkingStalls({ colour, without }: { colour: string; without?: ReadonlySet<string> }) {
   const { map, isLoaded } = useMap()
   // Once near, the drawing stays: the layer has its own smallest zoom.
   const [near, setNear] = useState(false)
@@ -28,25 +28,31 @@ export function ParkingStalls({ colour }: { colour: string }) {
     () => (map && isLoaded && near ? keepOnGround(map, 'line-shared-' + SOURCE) : undefined),
     [map, isLoaded, near],
   )
-  return near && <Stalls colour={colour} />
+  return near && <Stalls colour={colour} without={without} />
 }
 
-export const stallLines = (site: CampusSite): GeoJSON.FeatureCollection<GeoJSON.MultiLineString, { lot: string }> => ({
+export const stallLines = (
+  site: CampusSite,
+  /** Lots to leave out, by id. */
+  without?: ReadonlySet<string>,
+): GeoJSON.FeatureCollection<GeoJSON.MultiLineString, { lot: string }> => ({
   type: 'FeatureCollection',
-  features: site.lots.map(({ id, name, lines, kerbs }) => ({
-    type: 'Feature',
-    id,
-    properties: { lot: name },
-    geometry: {
-      type: 'MultiLineString',
-      coordinates: [...lines, ...kerbs].map((line) => line.map((point) => siteToMap(site, point))),
-    },
-  })),
+  features: site.lots
+    .filter(({ id }) => !without?.has(id))
+    .map(({ id, name, lines, kerbs }) => ({
+      type: 'Feature',
+      id,
+      properties: { lot: name },
+      geometry: {
+        type: 'MultiLineString',
+        coordinates: [...lines, ...kerbs].map((line) => line.map((point) => siteToMap(site, point))),
+      },
+    })),
 })
 
-function Stalls({ colour }: { colour: string }) {
+function Stalls({ colour, without }: { colour: string; without?: ReadonlySet<string> }) {
   const { data: site } = useRead(campusSiteAtom)
-  const data = useMemo(() => site && stallLines(site), [site])
+  const data = useMemo(() => site && stallLines(site, without), [site, without])
   return (
     data && (
       <MapLineLayer

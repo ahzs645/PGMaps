@@ -2584,6 +2584,25 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   closes and never sent anywhere. `sheetFont.ts` measures each line with the font it is drawn in. The PDF draws letters
   as shapes with searchable text under them; the SVG keeps real text, except in a person's own font.
 
+### Campus through the years
+
+**Show the campus through the years** in the visitor panel puts a year slider along the bottom of the map, from 1994
+to 2026 and then the plan to 2040. It is off until someone turns it on. The switch, or the slider's close button, goes
+back to the campus of today, and so does opening a building, a place or directions.
+
+- **`campus-history.json`** has what opened when: a `year`, what it is on the map (`building`, `lots`, `shelter`), a
+  short `note` and a `source`. `from` is when work on a building began, and its outline is dashed until it opens. A
+  date known only from air photos is the first photo that shows it, and its note says "By 2003". To add something,
+  add an entry: `campusHistory.test.ts` fails when a building, lot or shelter on the map has no date.
+- **`campus-history-ground.json`** has the roads, lots, paths and trails, each with the years it was there: `from`, and
+  `until` for the first year it was gone. In this view they replace the basemap's roads inside the `area` polygon, as
+  the basemap only has those of today. They were traced from the City's air photos of 1993 to 2026, to about a metre.
+  A trail under trees has the line of today from the year it is recorded.
+- The buildings from 03 to 10 are one drawing. `shellOwners.ts` gives each of its triangles to the building it stands
+  in, and folds up those of buildings that were not there yet. A shared wall stays with the older one. The links that
+  the drawing has as part of Building 07 but came with 08, 09 and 10 are outlined in `areas`.
+- The last step adds the proposed sites of `campus-plan.json` as flat areas. They have no height, as no design exists.
+
 ### Maps of the campus plan
 
 **Floor plans** can also save the maps of UNBC's *Campus Master Plan 2040* (2019), drawn again from our own campus
