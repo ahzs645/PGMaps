@@ -65,7 +65,7 @@ import type { DistanceClasses, RoomTint } from './campusStatsView'
 import { facilityLegend } from './facilityPalette'
 import { IndoorLegend } from './IndoorLegend'
 import { slopeLegend } from './campusGround'
-import { campusPalette, drawingColours, indoorLegend } from './presentation'
+import { campusPalette, drawingColours, indoorLegend, type IndoorLegendEntry } from './presentation'
 import type { RoomLabel } from './roomLabels'
 import { headingOf, stepCamera } from './stepCamera'
 import { useDark } from './useDark'
@@ -418,6 +418,9 @@ export default function CityMap({
   hash,
   chosen,
   named,
+  tint = stats?.tint,
+  tintKey,
+  buildingNotes,
   marks,
   areas = noAreas,
   onSeen,
@@ -462,6 +465,12 @@ export default function CityMap({
   chosen?: { storey: Storey; id: string; name: string; at: XY; also?: readonly string[]; label?: string }
   /** What some rooms are called in place of their own labels. */
   named?: ReadonlyMap<string, RoomLabel>
+  /** Colours for some rooms, in place of what the rooms are for. */
+  tint?: RoomTint
+  /** What those colours mean. */
+  tintKey?: readonly IndoorLegendEntry[]
+  /** A few words beside a building's number, for a view of the whole campus. */
+  buildingNotes?: ReadonlyMap<string, string>
   marks?: readonly CampusMark[]
   /** What is blocked off at the time of the trip, or now. */
   areas?: readonly ClosedArea[]
@@ -567,6 +576,7 @@ export default function CityMap({
     ],
     [drawing, fit],
   )
+  const shelterAt = useMemo(() => [data.shelter.coordinate], [data.shelter])
   const numbersAt = useMemo(() => numbers.map((n) => n.at), [numbers])
   const venue = step ? venueOf(step.storey) : seen.venue
   useEffect(() => {
@@ -644,12 +654,14 @@ export default function CityMap({
           : []),
         ...roomLegend.filter((e) => e.id === 'route').map((e) => ({ ...e, label: 'Walk', colour: route!.colour })),
       ]
-    : inside
-      ? [
-          ...roomLegend.map((e) => (floorSwatch[e.id] ? { ...e, colour: floorSwatch[e.id]! } : e)),
-          ...campusLegend.filter((e) => onFloors.includes(e.id)),
-        ]
-      : campusLegend
+    : inside && tintKey
+      ? [...tintKey]
+      : inside
+        ? [
+            ...roomLegend.map((e) => (floorSwatch[e.id] ? { ...e, colour: floorSwatch[e.id]! } : e)),
+            ...campusLegend.filter((e) => onFloors.includes(e.id)),
+          ]
+        : campusLegend
   for (const mode of ['closed', 'avoid'] as const)
     if (areas.some((a) => a.mode === mode && (a.floor === 'outdoors' || (inside && a.floor === storeys[venue]))))
       legend.push({ id: 'area-' + mode, label: areaWords({ mode }), colour: areaColour({ mode }), symbol: 'area' })
@@ -762,7 +774,7 @@ export default function CityMap({
                   name: chosen.label,
                 }
               }
-              tint={stats?.tint}
+              tint={tint}
               named={named}
               marks={marks}
               areas={areas}
@@ -817,7 +829,7 @@ export default function CityMap({
           )}
           {campus && outline && <MapLineLayer data={outlines} color="#ffbf36" width={3} interactive={false} />}
           <OutdoorAreas areas={areas} onArea={setTapped} />
-          {numbered && <BuildingNumbers numbers={numbers} onEnter={onEnter} />}
+          {numbered && <BuildingNumbers numbers={numbers} notes={buildingNotes} stops={shelterAt} onEnter={onEnter} />}
           {campus && sportFocus && (
             <>
               <MapLineLayer data={entry} layerOrder={35} color={palette.route.outdoors} width={5} interactive={false} />

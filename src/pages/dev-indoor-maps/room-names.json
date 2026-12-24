@@ -5,6 +5,8 @@
   "06-307": { "name": "Thunderbird", "rank": "room", "number": true },
   "06-346": { "name": "Medium Meeting Room", "rank": "room", "number": true },
   "06-348": { "name": "Free Store", "rank": "landmark" },
+  "06-390": { "name": "April Price Boardroom", "rank": "room", "label": "April Price\nBoardroom" },
+  "06-397": { "name": "Small Meeting Room", "rank": "room", "number": true },
   "07-204": { "name": "Cashier / Student Finance", "rank": "landmark", "label": "Cashier /\nStudent Finance" },
   "07-210": {
     "name": "Interfaith Spiritual Care Centre",

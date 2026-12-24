@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { labelSpot, labelSpots, onScreen, spreadNumbers, type Point } from './campusLabels'
+import { labelSpot, labelSpots, nameSides, onScreen, spreadNumbers, type Point } from './campusLabels'
 
 const stop = { x: 200, y: 200 }
 const touching = (a: Point, b: Point) => Math.abs(a.x - b.x) < 27 && Math.abs(a.y - b.y) < 22
@@ -73,4 +73,26 @@ it('places the campus from the camera alone, as PGMaps Field needs', () => {
   expect(y).toBeCloseTo(-316, -1)
   expect(from({ zoom: 17, bearing: -90, pitch: 0 })[0]).toBeCloseTo(-y)
   expect(from({ zoom: 17, bearing: 0, pitch: 60 })[1]).toBeCloseTo(y / 2)
+})
+
+it('puts building names where they cover nothing', () => {
+  const at = (x: number, y: number, name = 'Weller Library') => ({ at: { x, y }, name })
+  expect(nameSides([at(200, 100)], { width: 800 })).toEqual(['right'])
+  // Another number stands on the right, and the edge of the map on the left.
+  expect(nameSides([at(200, 100), at(260, 100, '')], { width: 800 })).toEqual(['left', undefined])
+  expect(nameSides([at(20, 100), at(80, 100, '')], { width: 800 })).toEqual([undefined, undefined])
+  expect(nameSides([{ ...at(20, 100), always: true }, at(80, 100, '')], { width: 800 })).toEqual(['right', undefined])
+  // Two names do not cover each other, and one wanted goes first.
+  expect(nameSides([at(200, 100), at(230, 118)], { width: 800 })).toEqual(['left', 'right'])
+  expect(nameSides([at(700, 100)], { width: 800 })).toEqual(['left'])
+  expect(nameSides([at(200, 100)], { width: 800, stops: [{ x: 250, y: 105 }] })).toEqual(['left'])
+})
+
+it('keeps a name on its side until it no longer fits', () => {
+  const pair = (gap: number) => [{ at: { x: 200, y: 100 }, name: 'Agora' }, { at: { x: 200 + gap, y: 100 } }]
+  // 80 px leaves the name just its own room: enough to stay on the right, not to move there.
+  const fits = 80.5
+  expect(nameSides(pair(fits), { width: 800, shown: ['right'] })[0]).toBe('right')
+  expect(nameSides(pair(fits), { width: 800 })[0]).toBe('left')
+  expect(nameSides(pair(60), { width: 800, shown: ['right'] })[0]).toBe('left')
 })

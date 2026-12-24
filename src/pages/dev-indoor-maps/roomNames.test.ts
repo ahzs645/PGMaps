@@ -44,7 +44,7 @@ describe('the names on the signs', () => {
     expect(roomLabel('07-216', 'Multi Purpose Hall')).toEqual({ rank: 'landmark', text: 'Canfor\nWinter Garden' })
     expect(roomLabel('06-305', 'Meeting')).toEqual({ rank: 'room', text: 'Mountain Goat\n06-305' })
     for (const [number, sign] of roomSigns) {
-      expect(number).toMatch(/^\d{2}-\d{3}$/)
+      expect(number).toMatch(/^\d{2}-\d{3}[A-Z]?$/)
       expect(sign.label?.replace('\n', ' ') ?? sign.name).toBe(sign.name)
       expect(roomLabel(number, '').text.split('\n').length).toBeLessThan(3)
     }

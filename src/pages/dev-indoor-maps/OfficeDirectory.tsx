@@ -9,8 +9,10 @@ import { ListState, ResultRow } from '@/components/ui/result-list'
 import { ExternalLink, TextButton } from '@/components/ui/text-button'
 import { floorName } from './campus'
 import { indoors } from './campusJourney'
+import { libraryPlaces } from './studyRooms'
 import { isFacility, levels } from './facilityRoutes'
 import { HoursCard, OpenNow } from './HoursLine'
+import { LibraryHours } from './LibraryHours'
 import { readableHours } from './hoursText'
 import {
   groupKinds,
@@ -353,6 +355,7 @@ function Detail({
           )}
         </div>
         {hours && <HoursCard hours={hours} />}
+        {!hours && group && libraryPlaces[group.id] && <LibraryHours only={libraryPlaces[group.id]} />}
         {roomCards(offices, entry).map((rooms) => (
           <Room key={rooms[0].room} {...{ offices, rooms, onShow, onDirections }} />
         ))}

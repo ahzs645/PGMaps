@@ -2141,6 +2141,36 @@ Logos belong to their organizations and are outside this repository's licence. T
 only identify the group beside them. Remove one if its owner asks: delete its files,
 its line in `sources.json` and its `logo` in `organizations.json`.
 
+## Library study rooms
+
+**Library study rooms** under Explore (`?view=study`) lists the UNBC Library's bookable rooms by when they
+are free, colours them on the floors and opens each one's details. Zoomed out, Building 05 says how many are
+free. A room's card in the search shows the same. Bookings are made on the library's own site.
+
+`study-rooms.json` keeps what changes rarely: names, room numbers, seats, equipment, access and
+directions. It comes from the library's public LibCal pages. The photos stay on the library's site.
+
+```sh
+node scripts/indoor-maps/study-rooms.mjs           # what has changed
+node scripts/indoor-maps/study-rooms.mjs --write   # update the file
+```
+
+LibCal's `robots.txt` asks for ten seconds between requests, so a run takes about three minutes. The Research Data
+Centre's workstations are left out: only approved researchers may book them.
+
+Two things are live, and `libraryFeed.ts` reads both:
+
+- **Opening hours** come straight from LibCal's hours feed, which other websites may read. The Library's and the
+  Archives' office pages show them too.
+- **Free times** come through `scripts/library-worker`, because LibCal does not let another site's page read them.
+  `VITE_LIBRARY_URL` is its address. Without one the page links to the library instead. `npm run dev` answers
+  in its place.
+
+The page asks again every five minutes. LibCal lists half hours, and may leave out the one now running, so a room
+free from the next half hour is shown as "Free within 30 minutes" and no room is called taken.
+
+`room-seats.json` has the seats of the student centre's rooms, from the NUSC booking form (May 2025).
+
 ## Campus marks
 
 Small things worth finding that the drawing has no room for: emergency exits,

@@ -94,3 +94,75 @@ export function labelSpot(stop: Point, numbers: readonly Point[], shown?: LabelS
     )
   })
 }
+
+/** What the campus signs call each building, short enough to stand on the map. */
+export const buildingNames: Readonly<Record<string, string>> = {
+  '03': 'McCaffray Hall',
+  '04': 'Research Laboratory',
+  '05': 'Weller Library',
+  '06': 'Conference and Student Centre',
+  '07': 'Agora',
+  '08': 'Teaching Laboratory',
+  '09': 'Health Sciences Centre',
+  '10': 'Teaching and Learning Centre',
+  '11': 'Forestry Laboratory',
+  '14': 'Northern Sport Centre',
+}
+
+export type NameSide = 'right' | 'left'
+export interface NamedNumber {
+  /** The number's middle. Left out where the number itself is not shown. */
+  at?: Point
+  name?: string
+  /** Shown whatever it covers. */
+  always?: boolean
+}
+const NAME_HEIGHT = 26
+/** Bold text at the map's label size, with its edges. */
+const nameWidth = (name: string) => name.length * 6.6 + 18
+
+/**
+ * Which side of its number each building's name stands on, or none where it would cover a number, a
+ * stop, another name or the map's edge. The side already shown needs less room, so names do not blink
+ * while the map moves.
+ */
+export function nameSides(
+  numbers: readonly NamedNumber[],
+  {
+    stops = [],
+    width,
+    shown = [],
+  }: { stops?: readonly Point[]; width: number; shown?: readonly (NameSide | undefined)[] },
+): (NameSide | undefined)[] {
+  type Box = { x0: number; x1: number; y: number; of?: number }
+  const block = ({ x, y }: Point, of?: number): Box => ({ x0: x - NUMBER.x / 2, x1: x + NUMBER.x / 2, y, of })
+  const taken = [...numbers.flatMap(({ at }, i) => (at ? [block(at, i)] : [])), ...stops.map((at) => block(at))]
+  const sides: (NameSide | undefined)[] = numbers.map(() => undefined)
+  const order = numbers.map((_, i) => i).sort((a, b) => Number(!!numbers[b].always) - Number(!!numbers[a].always))
+  for (const i of order) {
+    const { at, name, always } = numbers[i]
+    if (!at || !name) continue
+    const boxes = (['right', 'left'] as const).map((side) => {
+      const near = at.x + (side === 'right' ? NUMBER.x / 2 : -NUMBER.x / 2)
+      const far = near + (side === 'right' ? 1 : -1) * nameWidth(name)
+      return { side, x0: Math.min(near, far), x1: Math.max(near, far), y: at.y }
+    })
+    if (shown[i] === 'left') boxes.reverse()
+    const fits = ({ side, x0, x1, y }: Box & { side: NameSide }) => {
+      const room = shown[i] === side ? 0 : 6
+      return (
+        x0 >= 0 &&
+        x1 <= width &&
+        taken.every(
+          (t) => t.of === i || t.x1 <= x0 - room || t.x0 >= x1 + room || Math.abs(t.y - y) >= NAME_HEIGHT + room / 2,
+        )
+      )
+    }
+    const box =
+      boxes.find(fits) ?? (always ? (boxes.find(({ x0, x1 }) => x0 >= 0 && x1 <= width) ?? boxes[0]) : undefined)
+    if (!box) continue
+    sides[i] = box.side
+    taken.push(box)
+  }
+  return sides
+}

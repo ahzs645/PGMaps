@@ -21,8 +21,10 @@ import { LeavingField, TripNotices } from './dev-indoor-maps/LeavingField'
 import { readCampusTime } from './dev-indoor-maps/openHours'
 import { shippedRules } from './dev-indoor-maps/shippedRules'
 import { useMinute } from './dev-indoor-maps/useMinute'
+import { useStudyMap } from './dev-indoor-maps/useLibrary'
 import { SportPlans, SportPanel } from './dev-indoor-maps/SportReview'
 import { sportRoom, sportStop } from './dev-indoor-maps/sportCentre'
+import { studyRooms } from './dev-indoor-maps/studyRooms'
 import { MarkIcon } from './dev-indoor-maps/campusMarkIcons'
 import { isMark, markKinds, searchMarks, type CampusMark } from './dev-indoor-maps/campusMarks'
 import { useMarkEnds, type MarkEnd } from './dev-indoor-maps/useMarkEnds'
@@ -36,6 +38,7 @@ import {
   BookOpen,
   Building2,
   Bus,
+  CalendarCheck,
   Camera,
   Car,
   ChartColumn,
@@ -90,6 +93,7 @@ import {
   routeAtom,
 } from './dev-indoor-maps/state/web'
 import { SharePlace } from './dev-indoor-maps/SharePlace'
+import { RoomExtras, StudyRoomsPanel } from './dev-indoor-maps/StudyRooms'
 import { OfficeDirectory, OfficeRow, OfficesHere, PlaceCard } from './dev-indoor-maps/OfficeDirectory'
 import {
   officeKey,
@@ -319,6 +323,13 @@ function PlaceInput({
     return one ? [{ item, group: one.group }] : []
   })
   const plain = results.filter((item) => !standsFor(item))
+  // A room typed by its whole name comes before offices that only share its words.
+  const typed = query.trim().toLowerCase()
+  const called = results.filter((item) => indoors(item) && item.description.toLowerCase() === typed)
+  const roomFirst = called.length === 1 && !people.some((entry) => officeName(entry).toLowerCase() === typed)
+  const peopleRows = people.map((entry) => (
+    <OfficeRow key={officeKey(entry)} entry={entry} onOpen={(e) => onOffice?.(e)} />
+  ))
   const small = onMark && !place ? searchMarks(marks, query) : []
   function locate(item: ModelRoom) {
     setQuery('')
@@ -370,7 +381,12 @@ function PlaceInput({
         clearLabel={'Clear ' + label}
         onOpen={onOffice}
         // While a route is chosen its own address is the one to share.
-        share={onLocate && <SharePlace place={place} start={location ? wayIn(place) : place} />}
+        share={
+          <>
+            {(location || indoors(place)) && <RoomExtras number={location ? place.number : place.name} />}
+            {onLocate && <SharePlace place={place} start={location ? wayIn(place) : place} />}
+          </>
+        }
         onClear={() => choose()}
       />
     )
@@ -387,6 +403,7 @@ function PlaceInput({
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             const others = people.length + found.length
+            if (roomFirst) return choose(called[0])
             if (small.length === 1 && !others) return show(small[0])
             if (people.length === 1 && !locations.length && !results.length) return onOffice?.(people[0])
             const front = exact.length === 1 && frontOf(exact[0])
@@ -410,9 +427,7 @@ function PlaceInput({
           ))}
         </div>
       )}
-      {people.map((entry) => (
-        <OfficeRow key={officeKey(entry)} entry={entry} onOpen={(e) => onOffice?.(e)} />
-      ))}
+      {!roomFirst && peopleRows}
       {small.map((mark) => (
         <ResultRow
           key={mark.id}
@@ -459,6 +474,7 @@ function PlaceInput({
           onClick={() => choose(item)}
         />
       ))}
+      {roomFirst && peopleRows}
       {query.trim() && !people.length && !locations.length && !inner.length && !results.length && !small.length && (
         <p role="status" className="py-2 text-xs text-muted-foreground">
           No matches. Try a room number, building, office or person.
@@ -468,7 +484,7 @@ function PlaceInput({
   )
 }
 
-type Mode = 'map' | 'trails' | 'guide' | 'stats' | 'offices'
+type Mode = 'map' | 'trails' | 'guide' | 'stats' | 'offices' | 'study'
 /** Where a destination is on its floor, for those that are on one. */
 function spotOf(place?: Destination): { storey: Storey; at: XY } | undefined {
   if (indoors(place)) return { storey: place.floor, at: place.local }
@@ -538,6 +554,15 @@ function MapSlot({ stage }: { stage: HTMLElement }) {
   return <div className="absolute inset-0" ref={(node) => void node?.appendChild(stage)} />
 }
 
+/** The Library's floor with most of its study rooms, close enough to read them. */
+function studyAim({ directory }: WebCampus): Extract<Aim, { at: 'inside' }> {
+  const points = studyRooms.flatMap(({ room }) => {
+    const spot = spotOf(directory.pick(room, '2'))
+    return spot ? [spot.at] : []
+  })
+  return { at: 'inside', storey: '2', points, zoom: 19.6 }
+}
+
 function CampusMap({ campus }: { campus: WebCampus }) {
   const view = useRef<Visitor | null>(null)
   const [seen, setSeen] = useState<Seen>({ inside: false, venue: 'main' })
@@ -561,6 +586,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     '14': '14-2',
     '11': '11-1',
     ...(openStats && { [venueOf(statsFloor)]: statsFloor }),
+    ...(!saved && requestedView === 'study' && { main: '2' as const }),
   })
   const openDirections = !saved && requestedView === 'directions'
   // Editing opens its own workspace round the same map. Each step has the view it works in.
@@ -575,7 +601,9 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     if (import.meta.env.DEV && (requested === 'directory' || requested === 'site' || requested === 'guide'))
       return 'guide'
     if (requested === 'sport' || requested === 'nsc' || requested === 'efl') return 'map'
-    return requested === 'trails' || requested === 'stats' || requested === 'offices' ? requested : 'map'
+    return requested === 'trails' || requested === 'stats' || requested === 'offices' || requested === 'study'
+      ? requested
+      : 'map'
   })
   const mode = editor ? editorViews[editor] : chosenMode
   const [sport, setSport] = useState<false | 'exterior' | 'plans'>(() =>
@@ -608,6 +636,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         return { at: 'floor', storey: '1' }
       case 'stats':
         return { at: 'floor', storey: statsFloor }
+      case 'study':
+        return studyAim(campus)
       default:
         return { at: 'campus' }
     }
@@ -636,9 +666,15 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const guiding = mode === 'guide'
   const measuring = mode === 'stats'
   const browsing = mode === 'offices'
+  const studying = mode === 'study'
+  const studyMap = useStudyMap(studying, dark)
   // Changes to the offices and the paths show everywhere on the page while they are being edited.
   const offices = useRead(editor ? editedOfficesAtom : officesAtom)
-  const named = useMemo(() => offices.data?.mapLabels(), [offices.data])
+  const officeLabels = useMemo(() => offices.data?.mapLabels(), [offices.data])
+  const named = useMemo(
+    () => (studyMap ? new Map([...(officeLabels ?? []), ...studyMap.named]) : officeLabels),
+    [officeLabels, studyMap],
+  )
   const editedNetwork = useRead(editor ? editedNetworkAtom : editedNetworkIdle).data
   const walkingCampus = useMemo(
     () => (editedNetwork ? { ...campus, network: editedNetwork } : campus),
@@ -677,7 +713,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const shownEnd = entered ?? (markStop && indoors(markStop.place) ? markStop.place : undefined)
   const [index, setIndex] = useState<number>()
   const [sheet, setSheet] = useState<{ state: 'collapsed' | 'half'; id: number }>({
-    state: openDirections || openStats || browsing || editor ? 'half' : 'collapsed',
+    state: openDirections || openStats || browsing || studying || editor ? 'half' : 'collapsed',
     id: 0,
   })
   const [viaOutside, setViaOutside] = useState(saved?.via ?? false)
@@ -806,6 +842,24 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     setFoundRooms(undefined)
     if ('number' in place) look({ at: 'inside', storey: place.floor, points: [place.at], zoom: 20.6 })
     else goTo(place)
+  }
+  /** The library's study rooms, on the floor that has most of them. */
+  function openStudyRooms() {
+    clearTrip()
+    setRouting(false)
+    setFrom(undefined)
+    setSelection(undefined)
+    switchView('study')
+    look(studyAim(campus))
+    snap('half')
+  }
+  function showStudyRoom(number: string) {
+    const place = (['2', '3'] as const).flatMap((floor) => campus.directory.pick(number, floor) ?? [])[0]
+    if (!place) return
+    setSelection(place)
+    const spot = spotOf(place)
+    if (spot) look({ at: 'inside', storey: spot.storey, points: [spot.at], zoom: 20.6 })
+    snap('half')
   }
   const ends = useMemo(() => walkEnds(campus, distances.walk), [campus, distances.walk])
   function walkDirections() {
@@ -983,6 +1037,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     goOutside()
   }
   function openBuilding(id: string) {
+    if (studying && id === '05') return look(studyAim(campus))
     if ((id === '14' || id === '11') && !measuring && !editor) return openFacility(id)
     if (id === '14' || id === '11') return look({ at: 'floor', storey: storeys[id] })
     const label = drawing?.labels.find((l) => l[0] === id)
@@ -1130,6 +1185,17 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   useEffect(() => {
     syncStats()
   }, [measuring, distances.link])
+  // A link or a reload comes back to the study rooms.
+  const syncStudy = useEffectEvent(() => {
+    const query = new URLSearchParams(window.location.search)
+    if (studying === (query.get('view') === 'study')) return
+    if (studying) query.set('view', 'study')
+    else query.delete('view')
+    writeParams(query, { replace: true, preventScrollReset: true })
+  })
+  useEffect(() => {
+    syncStudy()
+  }, [studying])
   // A reload comes back to the step, and to the office being edited.
   const syncEditor = useEffectEvent(() => {
     const query = new URLSearchParams(window.location.search)
@@ -1159,14 +1225,14 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const here = seen.inside ? storey : undefined
   const outsideLabel = seen.agora ? 'Agora steps' : 'Campus outdoors'
   function goOutside() {
-    if (!measuring && !browsing) switchView('map')
+    if (!measuring && !browsing && !studying) switchView('map')
     setIndex(undefined)
     setFlatStep(undefined)
     setAim({ at: 'campus' })
     snap('collapsed')
   }
   function showFloor(value: DisplayStorey, building?: FifthBuilding) {
-    if ((mode !== 'map' && !measuring && !browsing) || review || sport) switchView('map')
+    if ((mode !== 'map' && !measuring && !browsing && !studying) || review || sport) switchView('map')
     const spot = located ?? mark
     if (spot && spot.floor !== value) setSelection(undefined)
     if (room && destinations.find((d) => d.id === room)?.level !== value) setRoom(undefined)
@@ -1847,6 +1913,9 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         <Button size="sm" variant="outline" onClick={() => measure()}>
           <ChartColumn /> Walking distances
         </Button>
+        <Button size="sm" variant="outline" onClick={openStudyRooms}>
+          <CalendarCheck /> Library study rooms
+        </Button>
         <Button size="sm" variant="outline" onClick={() => switchView('trails')}>
           <Footprints /> Paths and slopes
         </Button>
@@ -1943,20 +2012,19 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       }}
     />
   )
-  const backToCampus = (
-    <SidebarSection>
-      <Button
-        size="xs"
-        variant="outline"
-        onClick={() => {
-          switchView('map')
-          goOutside()
-        }}
-      >
-        <ArrowLeft /> Back to campus
-      </Button>
-    </SidebarSection>
+  const campusButton = (
+    <Button
+      size="xs"
+      variant="outline"
+      onClick={() => {
+        switchView('map')
+        goOutside()
+      }}
+    >
+      <ArrowLeft /> Back to campus
+    </Button>
   )
+  const backToCampus = <SidebarSection>{campusButton}</SidebarSection>
   const sidebar = (
     <MapSidebarShell
       className={MAP_SIDEBAR_CLASS}
@@ -2088,6 +2156,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           {!openedEntry && backToCampus}
           {officeDirectory}
         </>
+      ) : studying ? (
+        <StudyRoomsPanel back={campusButton} onShow={showStudyRoom} />
       ) : trails ? (
         <>
           {backToCampus}
@@ -2225,6 +2295,9 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               }}
               hash={campus.outlineHash}
               named={named}
+              tint={studyMap?.tint}
+              tintKey={studyMap?.legend}
+              buildingNotes={studyMap?.notes}
               marks={measuring || inEditor || pathEditor ? undefined : marks}
               chosen={
                 mark
@@ -2433,11 +2506,13 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                       ? (distances.summary ?? 'Walking distances')
                       : browsing
                         ? openedName
-                        : trails
-                          ? outdoor.title
-                          : trip
-                            ? from?.name + ' → ' + to?.name + ' · ' + trip.metres.toFixed(1) + ' m'
-                            : (to?.name ?? mark?.name ?? located?.number ?? 'Find a place')
+                        : studying
+                          ? 'Library study rooms'
+                          : trails
+                            ? outdoor.title
+                            : trip
+                              ? from?.name + ' → ' + to?.name + ' · ' + trip.metres.toFixed(1) + ' m'
+                              : (to?.name ?? mark?.name ?? located?.number ?? 'Find a place')
           }
           mobilePeekSubtitle={
             interior
