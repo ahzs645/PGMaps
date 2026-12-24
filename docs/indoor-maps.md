@@ -1588,6 +1588,29 @@ Each has six steps of 167 mm for a rise of 1 m and joins a hallway at its top an
   the entrances listed under Developer, Review entrances.
 - **Lifts.** Whether the lift serves the lower floors, and whether Building 11 has one. No drawing settles either.
 
+**How a trip's line is drawn.** The network runs along the middle of each hallway, so its line jogs to the side and
+back wherever halls meet, narrow or widen. `tautLine.ts` pulls each floor's stretch straight for drawing only:
+
+- It stays on the same side of every wall and thing on the floor, so it takes the same doorways. It keeps 0.6 m from
+  walls, or four fifths of what the network's own line keeps there.
+- Steps, ramps, lifts, both ends, and any part where no open floor is drawn keep the network's line.
+- A new piece never enters a closed area or one to avoid.
+- The metres, the rules and the reasons for a longer trip still go by the network's line (`walked` on a planned trip).
+- A plain "Bear left" or "Bear right" is left out where the drawn line turns less than 20 degrees there.
+
+It needs `campus-stats.bin` and `route-obstacles.json`, which load with the first directions. Without them, and in the
+phone app, the line is the network's own.
+
+**What stands on the open floor.** The open floor in `campus-stats.bin` is read from the drawing's paint, which runs on
+under stairs, rails, thin columns, lockers and walls that stand free. `route-obstacles.json` lists those by storey, for
+lines drawn straight across a hall. A flight with 2.2 m of headroom is left out from there on. Furniture is not in any
+drawing. Run this after the floor details, the lockers or `campus-stats.bin` change (under a minute, no model needed):
+
+```bash
+python3 scripts/indoor-maps/route_obstacles.py
+npx vitest run src/pages/dev-indoor-maps/routeObstacles.test.ts
+```
+
 Check a lift with `?from=05-003&to=07-240&profile=nosteps` and a stair
 with `?from=09-S202&to=09-S102`. The room-area tests sample both
 corridors and passage sills every 5 cm. Field tests check the seven

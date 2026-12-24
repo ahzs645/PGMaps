@@ -9,6 +9,8 @@ import { storeyName, venueOf, type Frame, type Storey } from './mapFloors'
 import type { IndoorLegendEntry } from './presentation'
 import { isSportArea, roomLabel } from './roomLabels'
 import { intoCars } from './liftCars'
+import type { StepMap } from './stepMap'
+import { tautFloors } from './tautLine'
 import type { JourneyFloors } from './tripShape'
 import type { XY } from './walking'
 
@@ -141,8 +143,9 @@ export function roomTint(rows: readonly RoomStat[], classes: DistanceClasses): R
 }
 
 /** The walk as the map already draws an indoor trip, with no steps to follow. */
-export function walkFloors({ line }: Pick<StatWalk, 'line'>): JourneyFloors {
-  return intoCars({ stretches: line, thresholds: [], steps: [], start: line[0], end: line.at(-1) })
+export function walkFloors({ line }: Pick<StatWalk, 'line'>, map?: StepMap): JourneyFloors {
+  const floors: JourneyFloors = { stretches: line, thresholds: [], steps: [], start: line[0], end: line.at(-1) }
+  return intoCars(map ? tautFloors(floors, map).draw(floors) : floors)
 }
 
 /** The room closest in a straight line on the same floor. It names a point in a corridor. */

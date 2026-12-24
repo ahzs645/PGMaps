@@ -4,10 +4,11 @@
  * visitor's own words, so nothing is said of a place that cannot be told. No DOM.
  */
 import type { Journey, OutdoorLine } from './campusJourney'
-import type { FloorLine } from './mapFloors'
-import { plainSteps, type Around, type Beside, type Said } from './plainSteps'
+import type { FloorLine, Storey } from './mapFloors'
+import { plainSteps, type Around, type Beside, type PlainStep, type Said } from './plainSteps'
 import { plainWalk } from './plainWalk'
 import { apart, headingOf, type Spot, type StepMap } from './stepMap'
+import type { TautFloors } from './tautLine'
 import type { JourneyFloors } from './tripShape'
 import type { XY } from './walking'
 
@@ -50,6 +51,10 @@ function joinTo(step: Step | undefined): Beside | undefined {
   return undefined
 }
 
+/** Whether a line runs from the first to the last of these points. */
+const covers = (line: FloorLine | undefined, points: readonly Spot[]) =>
+  !!line && apart(line.points[0], points[0]) < 0.01 && apart(line.points.at(-1)!, points.at(-1)!) < 0.01
+
 /** What an outdoor walk leads to. */
 function goalOf(step: Step | undefined, to: string | undefined) {
   if (!step) return to
@@ -58,11 +63,37 @@ function goalOf(step: Step | undefined, to: string | undefined) {
   return /lab lobby/.test(step.message) ? 'the Forestry Laboratory' : undefined
 }
 
-/** `forks` are the places where outdoor paths meet, and `to` the name of the place a trip ends at. */
+/** In metres either side of a bend, and degrees. A bend that the drawn line hardly makes is straight ahead. */
+const BESIDE = 5
+const SLIGHT = 20
+/** Leaves out a "Bear left" where the drawn line goes straight on. The step before goes on through it. */
+function withoutSlight(steps: readonly PlainStep[], floors: readonly (Storey | undefined)[], taut: TautFloors) {
+  const kept: PlainStep[] = []
+  for (const step of steps) {
+    const last = kept.at(-1)
+    const storey = floors[step.from[0]]
+    if (last && storey && storey === floors[last.from[0]] && /^Bear (left|right)( by the \w+)?$/.test(step.message)) {
+      const turn = taut.turn({ storey, points: step.points as FloorLine['points'] }, BESIDE, BESIDE)
+      if (turn !== undefined && turn < SLIGHT) {
+        kept[kept.length - 1] = {
+          ...last,
+          metres: last.metres + step.metres,
+          from: [...new Set([...last.from, ...step.from])],
+          points: [...last.points, ...step.points.slice(1)],
+        }
+        continue
+      }
+    }
+    kept.push(step)
+  }
+  return kept
+}
+
+/** `forks` are the places where outdoor paths meet, and `to` the name of the place a trip ends at. `taut` is how it is drawn. */
 export function plainJourney<T extends Drawn>(
   journey: T,
   map: StepMap,
-  { forks = [], to: place }: { forks?: readonly XY[]; to?: string } = {},
+  { forks = [], to: place, taut }: { forks?: readonly XY[]; to?: string; taut?: TautFloors } = {},
 ): T {
   const given = journey.overview?.sections ?? {}
   const sections: Record<number, OutdoorLine> = {}
@@ -98,16 +129,21 @@ export function plainJourney<T extends Drawn>(
     const said = leg && partsOf(own, drawn)
     const around: Around = { before: joinTo(journey.steps[i - 1]), after: joinTo(journey.steps[to]) }
     // Between two things that say nothing of themselves, the ends of a leg are places passed.
-    if (said && (i === 0 || around.before) && (to === journey.steps.length || around.after))
-      for (const { message, metres, from, points } of plainSteps(said, map, undefined, around)) {
+    if (said && (i === 0 || around.before) && (to === journey.steps.length || around.after)) {
+      const plain = plainSteps(said, map, undefined, around)
+      const floors = own.map((step) => step.floor)
+      for (const { message, metres, from, points } of taut ? withoutSlight(plain, floors, taut) : plain) {
         for (const n of from) moved[i + n] ??= steps.length
         const first = own[from[0]]
         lines.push(
-          first.message === message ? drawn[from[0]] : { storey: first.floor!, points: points as FloorLine['points'] },
+          // One with nothing to walk is drawn with the last of the line that leads to it.
+          first.message === message && (points.length === 1 || covers(drawn[from[0]], points))
+            ? drawn[from[0]]
+            : { storey: first.floor!, points: points as FloorLine['points'] },
         )
         steps.push({ ...first, message, metres })
       }
-    else
+    } else
       own.forEach((step, n) => {
         moved[i + n] = steps.length
         if (given[i + n]) sections[steps.length] = given[i + n]

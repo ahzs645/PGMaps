@@ -34,6 +34,11 @@ import type { Campus, Floor, Place, Profile, StepGuide, Trip, Visitor } from './
 
 export type CampusMapData = Campus & { network: Walking }
 export type Destination = Place | Stop
+/** Where a point of the floor plans is on the outdoor map. */
+export function outdoorPoint() {
+  const { forward } = fitCampus(initialDraft().draft?.project ?? original)
+  return ([x, z]: XY): XY => forward(pixel(x, z))
+}
 export const indoors = (item?: Destination): item is Place => !!item && 'key' in item
 export function searchCampus(campus: CampusMapData, query: string): Destination[] {
   const { choices, anchor, nameOf } = campus.network

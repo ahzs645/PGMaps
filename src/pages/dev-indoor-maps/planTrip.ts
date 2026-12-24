@@ -3,7 +3,7 @@
  * calls it with the rules it ships with, and an editor can call it with a draft of them to try a walk. No DOM.
  */
 import { insideMetres, isInside } from './areaShape'
-import { campusJourney, indoors, OUTDOORS_OPEN, type Journey, type Request } from './campusJourney'
+import { campusJourney, indoors, outdoorPoint, OUTDOORS_OPEN, type Journey, type Request } from './campusJourney'
 import {
   areasAt,
   areaState,
@@ -31,6 +31,7 @@ import {
   type ShutDoors,
 } from './ruledRoute'
 import type { StepMap } from './stepMap'
+import { tautFloors } from './tautLine'
 import { journeyFloors, type JourneyFloors } from './tripShape'
 import type { XY } from './walking'
 
@@ -47,7 +48,13 @@ export interface TripRequest extends Request {
 }
 /** Something to know about doors and areas before setting out. A warning is about the way as it is now. */
 export type TripNotice = { tone: 'warning' | 'info'; text: string }
-export type PlannedTrip = Journey & { floors: JourneyFloors; notices: TripNotice[] }
+export type PlannedTrip = Journey & {
+  /** As drawn: pulled straight over open floor and carried on into the lifts. */
+  floors: JourneyFloors
+  /** The floors' lines as the network has them, which is what rules and other trips are held against. */
+  walked: JourneyFloors['stretches']
+  notices: TripNotice[]
+}
 
 /** A door that shuts within this long is said to. */
 const SOON = 30 * 60_000
@@ -166,7 +173,7 @@ const pathsOf = (journey: Journey) =>
     ({ walked }) => walked ?? [],
   )
 /** Whether a trip rides a lift, or takes stairs, that the packaged network does not have: the basements' and labs'. */
-function climbsBy({ steps, floors }: PlannedTrip | (Journey & { floors: JourneyFloors }), { at }: OutOfService) {
+function climbsBy({ steps, floors }: Journey & { floors: JourneyFloors }, { at }: OutOfService) {
   const own = steps.filter((step) => !step.indoor).map((step) => step.message.toLowerCase())
   if ('stairs' in at) {
     const [, building, title] = /^(11|14) (.+)$/.exec(at.stairs) ?? []
@@ -321,9 +328,21 @@ export async function planTrip(request: TripRequest, signal: AbortSignal): Promi
   )
     notices.push({ tone: 'info', text: 'Door hours and closed areas could not be checked for this trip.' })
 
-  const planned = { ...trip, notices }
-  const plain = stepMap ? plainJourney(planned, stepMap, { forks: campus.network.forks, to: to.name }) : planned
-  return { ...plain, floors: intoCars(plain.floors) }
+  const planned = { ...trip, walked: trip.floors.stretches, notices }
+  if (!stepMap) return { ...planned, floors: intoCars(planned.floors) }
+  const areas = areasAt(rules, at)
+  const taut = tautFloors(
+    planned.floors,
+    stepMap,
+    (storey, ...piece) => !areas.some((area) => area.floor === storey && insideMetres(piece, area.ring) > 0),
+  )
+  const plain = plainJourney(planned, stepMap, { forks: campus.network.forks, to: to.name, taut })
+  const { overview } = plain
+  return {
+    ...plain,
+    overview: overview && { ...overview, indoor: overview.indoor.map((line) => taut.outdoors(line, outdoorPoint())) },
+    floors: intoCars(taut.draw(plain.floors)),
+  }
 }
 
 /** The doors with a rule and the lifts out of service that a trip, asked for with `trace`, goes by. */
@@ -351,7 +370,7 @@ export interface OtherWay {
 /** The same trip as if no door were shut, no area blocked and no lift out of service, and what of these it meets. */
 export async function otherWay(
   request: TripRequest,
-  trip: Pick<PlannedTrip, 'metres' | 'floors' | 'overview'> | undefined,
+  trip: Pick<PlannedTrip, 'metres' | 'walked' | 'overview'> | undefined,
   signal: AbortSignal,
 ): Promise<OtherWay> {
   const { rules = { links: [], doors: [], areas: [] }, at = new Date(), worker, campus } = request
@@ -359,11 +378,16 @@ export async function otherWay(
     { ...request, rules: { links: rules.links, doors: [], areas: [] }, at, trace: true, stepMap: undefined },
     signal,
   )
-  const line = ({ floors, overview }: Pick<PlannedTrip, 'floors' | 'overview'>) =>
-    JSON.stringify([floors.stretches.map((s) => [s.storey, s.points]), overview?.drawnWalks.map((w) => w.points)])
+  const line = ({ walked, overview }: Pick<PlannedTrip, 'walked' | 'overview'>) =>
+    JSON.stringify([walked.map((s) => [s.storey, s.points]), overview?.drawnWalks.map((w) => w.points)])
   if (trip && line(trip) === line(usual)) return { because: [] }
   const limits = outdoorLimits(campus, rules, at)
-  const met = closedOn(usual, limits, worker && ruledGraph(worker.graph, rules, at), outagesAt(rules, at))
+  const met = closedOn(
+    { ...usual, floors: { ...usual.floors, stretches: usual.walked } },
+    limits,
+    worker && ruledGraph(worker.graph, rules, at),
+    outagesAt(rules, at),
+  )
   return {
     longer: trip && trip.metres - usual.metres,
     because: [

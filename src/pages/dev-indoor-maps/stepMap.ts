@@ -18,6 +18,12 @@ export interface StepMap {
   /** Metres of open floor from here along a unit direction, up to `max`. */
   clear: (storey: number, at: Spot, way: Spot, max: number) => number
   sees: (storey: number, from: Spot, to: Spot) => boolean
+  /** Whether open floor is drawn here. */
+  inside: (storey: number, at: Spot) => boolean
+  /** Metres to the nearest wall or thing that stands on the floor, up to `max`, which is 1 at most. */
+  room: (storey: number, at: Spot, max: number) => number
+  /** The corners of walls, and of what stands on the floor, in the box round these places. */
+  corners: (storey: number, round: readonly Spot[]) => Spot[]
   /** Headings of the ways on from a point, leaving out those `walked` and any shorter than `min` over open floor. */
   branches: (node: number, walked: ReadonlySet<number>, min: number) => { heading: number; to: number }[]
   leads: (from: number, to: number, min: number) => boolean
@@ -41,6 +47,8 @@ function sums(values: readonly number[], scale: number) {
 function wallsOf(rings: readonly number[][]) {
   const walls: Wall[] = []
   const cells = new Map<string, Wall[]>()
+  /** By whole metre down the plan, for whether a point is on the floor. */
+  const rows = new Map<number, Wall[]>()
   for (const ring of rings) {
     const xs = sums(
       ring.filter((_, i) => i % 2 === 0),
@@ -54,6 +62,11 @@ function wallsOf(rings: readonly number[][]) {
       const [az, bx, bz] = [zs[i], xs[(i + 1) % xs.length], zs[(i + 1) % xs.length]]
       const wall: Wall = [ax, az, bx, bz]
       walls.push(wall)
+      for (let r = Math.floor(Math.min(az, bz)); r <= Math.floor(Math.max(az, bz)); r++) {
+        const row = rows.get(r)
+        if (row) row.push(wall)
+        else rows.set(r, [wall])
+      }
       for (let c = Math.floor(Math.min(ax, bx) / CELL); c <= Math.floor(Math.max(ax, bx) / CELL); c++)
         for (let r = Math.floor(Math.min(az, bz) / CELL); r <= Math.floor(Math.max(az, bz) / CELL); r++) {
           const key = c + ',' + r
@@ -63,10 +76,13 @@ function wallsOf(rings: readonly number[][]) {
         }
     })
   }
-  return { walls, cells }
+  return { walls, cells, rows }
 }
 
-export function stepMap(data: StatsPacket): StepMap {
+/** What stands on the floor by storey, as closed rings in whole centimetres (`route-obstacles.json`). */
+export type Obstacles = Partial<Record<Storey, readonly number[][]>>
+
+export function stepMap(data: StatsPacket, obstacles: Obstacles = {}): StepMap {
   const { storey: storeyOf } = data.nodes
   const xs = sums(data.nodes.x, 1000)
   const zs = sums(data.nodes.z, 1000)
@@ -95,7 +111,7 @@ export function stepMap(data: StatsPacket): StepMap {
 
   function inside(storey: number, [x, z]: Spot) {
     let within = false
-    for (const [ax, az, bx, bz] of floors[storey].walls)
+    for (const [ax, az, bx, bz] of floors[storey].rows.get(Math.floor(z)) ?? [])
       if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) within = !within
     return within
   }
@@ -121,6 +137,53 @@ export function stepMap(data: StatsPacket): StepMap {
         }
     }
     return best
+  }
+  /** What stands on the floor, and with it the floor's own walls, in 1 m squares. Made for the storeys asked for. */
+  const stands: (Map<number, Wall[]> | undefined)[] = []
+  const square = (x: number, z: number) => Math.floor(x) * 65536 + Math.floor(z)
+  const metre = (storey: number) => {
+    const made = stands[storey]
+    if (made) return made
+    const squares = new Map<number, Wall[]>()
+    const things = (obstacles[data.storeys[storey]] ?? []).flatMap((ring) => {
+      const corners = ring.flatMap((x, i): Spot[] => (i % 2 ? [] : [[x / 100, ring[i + 1] / 100]]))
+      return corners.map(([ax, az], i): Wall => [ax, az, ...(corners[(i + 1) % corners.length] as [number, number])])
+    })
+    for (const wall of [...floors[storey].walls, ...things]) {
+      const [ax, az, bx, bz] = wall
+      const parts = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)))
+      const own = new Set<number>()
+      for (let n = 0; n <= parts; n++) {
+        const [x, z] = [ax + ((bx - ax) * n) / parts, az + ((bz - az) * n) / parts]
+        for (const c of [x - 1, x, x + 1]) for (const r of [z - 1, z, z + 1]) own.add(square(c, r))
+      }
+      for (const key of own) {
+        const known = squares.get(key)
+        if (known) known.push(wall)
+        else squares.set(key, [wall])
+      }
+    }
+    return (stands[storey] = squares)
+  }
+  function room(storey: number, [x, z]: Spot, max: number) {
+    let least = max
+    for (const [ax, az, bx, bz] of metre(storey).get(square(x, z)) ?? []) {
+      const [dx, dz] = [bx - ax, bz - az]
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)))
+      least = Math.min(least, Math.hypot(ax + t * dx - x, az + t * dz - z))
+    }
+    return least
+  }
+  function corners(storey: number, round: readonly Spot[]) {
+    const [xs, zs] = [round.map(([x]) => x), round.map(([, z]) => z)]
+    const [west, east] = [Math.min(...xs), Math.max(...xs)]
+    const [north, south] = [Math.min(...zs), Math.max(...zs)]
+    const found = new Set<Wall>()
+    for (let c = Math.floor(west); c <= Math.floor(east); c++)
+      for (let r = Math.floor(north); r <= Math.floor(south); r++)
+        for (const wall of metre(storey).get(square(c, r)) ?? [])
+          if (wall[0] >= west && wall[0] <= east && wall[1] >= north && wall[1] <= south) found.add(wall)
+    return [...found].map(([x, z]): Spot => [x, z])
   }
   function sees(storey: number, from: Spot, to: Spot) {
     const far = apart(from, to)
@@ -162,6 +225,9 @@ export function stepMap(data: StatsPacket): StepMap {
     },
     clear,
     sees,
+    inside,
+    room,
+    corners,
     leads,
     branches(node, walked, min) {
       return links[node].flatMap(({ to, length }) => {

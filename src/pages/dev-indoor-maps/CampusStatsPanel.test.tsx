@@ -50,8 +50,12 @@ const stats: CampusStats = {
   furthest: () => ({ ...near('08-250', 'Office', 200), from: office, to: far, floors: 5, lifts: 2 }),
 }
 let data: CampusStats | undefined = stats
-vi.mock('@/lib/state/web/hooks', () => ({ useRead: () => ({ data, retry: () => {} }) }))
+vi.mock('@/lib/state/web/hooks', () => ({
+  // The line is drawn as the network has it while the open floor is not there.
+  useRead: (atom: unknown) => ({ data: atom === 'step-map' ? undefined : data, retry: () => {} }),
+}))
 vi.mock('./state/stats', () => ({ campusStatsAtom: {} }))
+vi.mock('./state/web', () => ({ stepMapAtom: 'step-map' }))
 vi.mock('./useDark', () => ({ useDark: () => false }))
 
 let view: ReactTestRenderer | undefined
