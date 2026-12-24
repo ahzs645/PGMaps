@@ -8,6 +8,7 @@ import { doorWalks } from './deckWalk'
 import type { EditorMapView } from './editorMapView'
 import { campusFlight, type CampusFlight } from './campusFlight'
 import { outdoorRoute, pathCeiling } from './outdoorVisibility'
+import { BuildingLookChoice } from './BuildingLookChoice'
 import { CampusGround, CampusModel } from './CampusModel'
 import { campusThen, PLANNED } from './campusHistory'
 import { historyColours } from './historyColours'
@@ -850,9 +851,12 @@ export default function CityMap({
               // On a phone a followed step's card stands here.
               className={activeStep === undefined ? undefined : 'max-sm:hidden'}
             >
-              {/* The picker opens downwards. Keep its choices above the legend and phone sheet. */}
-              <div className="order-first">
-                <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={editorView?.onBase ?? setBase} />
+              {/* The picker opens downwards. Keep its choices above the legend and phone sheet,
+                  and over the fit button that comes after it. */}
+              <div className="relative z-10 order-first">
+                <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={editorView?.onBase ?? setBase}>
+                  <BuildingLookChoice />
+                </MapBasemapControl>
               </div>
               <div ref={setFitSlot} className="contents" />
             </MapControls>

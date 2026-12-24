@@ -214,7 +214,7 @@ export function floorPaint(colours: Uint8Array, dark: boolean) {
 // Local ground samples at the proposed doors estimate the drawing's zero. Leave a skirt below the
 // basement until the map's terrain is available, including on the low side of Building 10.
 const SKIRT = 2
-const fallbackGround = { base: ground.floor1, foot: storeyElevation('B') - SKIRT }
+export const fallbackGround = { base: ground.floor1, foot: storeyElevation('B') - SKIRT }
 
 export const deckElevation = (base = ground.floor1) => base + (storeyElevation('2') - ground.floor1)
 

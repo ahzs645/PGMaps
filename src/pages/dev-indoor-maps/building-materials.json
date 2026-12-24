@@ -1,0 +1,975 @@
+{
+  "materials": {
+    "buff-block": { "name": "Buff split-face block", "light": "#bfae97", "dark": "#6d6355", "pattern": "block" },
+    "grey-block": { "name": "Grey-buff split-face block", "light": "#b4ada1", "dark": "#66625c", "pattern": "block" },
+    "ribbed-concrete": {
+      "name": "Ribbed concrete",
+      "light": "#b3aea5",
+      "dark": "#625f5a",
+      "pattern": "ribs",
+      "size": [0.16, 1],
+      "strength": 1.1
+    },
+    "concrete": { "name": "Plain concrete", "light": "#b9b5ac", "dark": "#66635e", "pattern": "concrete" },
+    "precast-band": {
+      "name": "Brown-pink precast band",
+      "light": "#a98d7d",
+      "dark": "#5f5048",
+      "pattern": "concrete",
+      "size": [3.0, 2]
+    },
+    "pink-panel": {
+      "name": "Pinkish-beige metal panel",
+      "light": "#cfc1b8",
+      "dark": "#776c67",
+      "pattern": "panels",
+      "size": [1.5, 1.4]
+    },
+    "peach-panel": {
+      "name": "Peach panel",
+      "light": "#d2ab91",
+      "dark": "#7a6253",
+      "pattern": "panels",
+      "size": [2.4, 1.2]
+    },
+    "grey-tile": {
+      "name": "Pale grey stone tile",
+      "light": "#bdb9b0",
+      "dark": "#6a6863",
+      "pattern": "panels",
+      "size": [0.9, 0.6]
+    },
+    "pale-panel": {
+      "name": "Pale metal panel",
+      "light": "#d0ccc2",
+      "dark": "#77746e",
+      "pattern": "panels",
+      "size": [1.8, 1.0]
+    },
+    "silver-corrugated": {
+      "name": "Silver corrugated metal",
+      "light": "#c0c6c9",
+      "dark": "#6d757a",
+      "pattern": "corrugated",
+      "size": [1, 0.18],
+      "strength": 1.1
+    },
+    "rust-boards": {
+      "name": "Red-brown boards",
+      "light": "#9a6046",
+      "dark": "#654132",
+      "pattern": "boards",
+      "size": [3.6, 0.24]
+    },
+    "white-panel": {
+      "name": "White glass panel",
+      "light": "#dbe6e1",
+      "dark": "#7f8f8b",
+      "pattern": "glazing",
+      "size": [1.5, 1.2],
+      "strength": 0.7
+    },
+    "fieldstone": {
+      "name": "Fieldstone",
+      "light": "#a19a90",
+      "dark": "#5d5954",
+      "pattern": "stone",
+      "size": [0.5, 0.38]
+    },
+    "stucco": { "name": "Tan stucco", "light": "#c9b299", "dark": "#73675a", "pattern": "stucco" },
+    "wood": {
+      "name": "Stained timber",
+      "light": "#96613d",
+      "dark": "#6b4630",
+      "pattern": "boards",
+      "size": [4.0, 0.18]
+    },
+    "wood-dark": {
+      "name": "Dark stained timber",
+      "light": "#77503a",
+      "dark": "#573c2d",
+      "pattern": "boards",
+      "size": [4.0, 0.18]
+    },
+    "charcoal-metal": { "name": "Charcoal metal", "light": "#565b5f", "dark": "#3a3f43", "pattern": "ribs" },
+    "green-metal": { "name": "Dark green metal", "light": "#36604f", "dark": "#2b4a40", "pattern": "ribs" },
+    "teal-metal": { "name": "Teal metal", "light": "#4a8791", "dark": "#36626b", "pattern": "ribs" },
+    "pale-ribbed": {
+      "name": "Off-white ribbed metal",
+      "light": "#d5d6d0",
+      "dark": "#7a7c78",
+      "pattern": "ribs",
+      "size": [0.25, 1]
+    },
+    "blue-ribbed": {
+      "name": "Blue-grey ribbed metal",
+      "light": "#8ea2ae",
+      "dark": "#536570",
+      "pattern": "ribs",
+      "size": [0.25, 1]
+    },
+    "grey-seams": { "name": "Grey standing-seam metal", "light": "#8f9696", "dark": "#50575a", "pattern": "seams" },
+    "pale-seams": {
+      "name": "Pale standing-seam metal",
+      "light": "#c9cdcb",
+      "dark": "#737a7c",
+      "pattern": "seams",
+      "size": [0.6, 1]
+    },
+    "dark-seams": { "name": "Dark standing-seam metal", "light": "#646b6f", "dark": "#3e454a", "pattern": "seams" },
+    "dark-metal": { "name": "Dark roof metal", "light": "#646b6f", "dark": "#3e454a", "pattern": "plain" },
+    "membrane": {
+      "name": "Pale roof membrane",
+      "light": "#cfcfc9",
+      "dark": "#6b6f70",
+      "pattern": "panels",
+      "size": [2.0, 12.0],
+      "strength": 0.7
+    },
+    "smooth-membrane": {
+      "name": "Pale membrane on a curved roof",
+      "light": "#cfcfc9",
+      "dark": "#6b6f70",
+      "pattern": "plain"
+    },
+    "white-membrane": {
+      "name": "White roof membrane",
+      "light": "#e4e6e3",
+      "dark": "#82888a",
+      "pattern": "panels",
+      "size": [2.0, 12.0],
+      "strength": 0.6
+    },
+    "gravel": { "name": "Roof gravel", "light": "#bdb8ae", "dark": "#605e5a", "pattern": "gravel" },
+    "pavers": {
+      "name": "Concrete pavers",
+      "light": "#beb7ab",
+      "dark": "#5f5c57",
+      "pattern": "panels",
+      "size": [0.6, 0.6],
+      "strength": 0.8
+    },
+    "steps": { "name": "Concrete steps", "light": "#c4bfb5", "dark": "#6d6a65", "pattern": "plain" },
+    "green-glass": { "name": "Green-tinted glass", "light": "#86b3a9", "dark": "#5d8a86", "pattern": "plain" },
+    "blue-glass": { "name": "Blue-green glass", "light": "#86aab2", "dark": "#58808c", "pattern": "plain" },
+    "curtain-wall": {
+      "name": "Curtain-wall glass",
+      "light": "#7fa3a8",
+      "dark": "#527982",
+      "pattern": "glazing",
+      "size": [1.5, 1.2]
+    },
+    "skylight-glass": {
+      "name": "Skylight glass",
+      "light": "#6d9f95",
+      "dark": "#4b7a75",
+      "pattern": "glazing",
+      "size": [1.2, 1.8]
+    },
+    "greenhouse-glass": {
+      "name": "Greenhouse glass",
+      "light": "#b9d2cf",
+      "dark": "#76928f",
+      "pattern": "glazing",
+      "size": [0.9, 2.4]
+    },
+    "green-frame": { "name": "Dark green frame", "light": "#47705f", "dark": "#38584d", "pattern": "plain" },
+    "red-frame": { "name": "Dark red frame", "light": "#86382f", "dark": "#6d3530", "pattern": "plain" },
+    "pale-frame": { "name": "Pale metal frame", "light": "#d3d6d3", "dark": "#8b9294", "pattern": "plain" },
+    "bronze-rail": { "name": "Brown steel railing", "light": "#5e483b", "dark": "#7d6656", "pattern": "plain" },
+    "roller-door": {
+      "name": "Roll-up door",
+      "light": "#b9bdba",
+      "dark": "#6b7072",
+      "pattern": "corrugated",
+      "size": [1, 0.5]
+    },
+    "safety-yellow": { "name": "Yellow paint", "light": "#dfb336", "dark": "#a5832b", "pattern": "plain" },
+    "plaster": { "name": "Inside wall", "light": "#cfcbc3", "dark": "#6c6b69", "pattern": "plain" }
+  },
+  "buildings": [
+    {
+      "id": "10",
+      "name": "Teaching and Learning Centre",
+      "model": "main",
+      "outline": [
+        [-19.4, -196],
+        [-3.6, -191.4],
+        [5, -200],
+        [55, -200],
+        [57, -157],
+        [46, -146],
+        [-4, -143.6],
+        [-14, -146.5],
+        [-21, -146.5],
+        [-27, -142],
+        [-36, -150]
+      ],
+      "faces": {
+        "wall": "silver-corrugated",
+        "edge": "concrete",
+        "roof": "white-membrane",
+        "slope": "grey-seams",
+        "deck": "pavers",
+        "glass": "blue-glass",
+        "skylight": "skylight-glass",
+        "frame": "pale-frame",
+        "rail": "red-frame",
+        "stair": "steps",
+        "inside": "plaster"
+      },
+      "parts": [
+        {
+          "on": ["wall"],
+          "material": "curtain-wall",
+          "area": [
+            [-2.8, -158],
+            [23.4, -158],
+            [23.4, -146],
+            [-2.8, -146]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "curtain-wall",
+          "area": [
+            [4.2, -179],
+            [17.8, -179],
+            [17.8, -174],
+            [4.2, -174]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "buff-block",
+          "area": [
+            [-1.8, -176.0],
+            [-6.3, -177.3],
+            [-1.8, -192.7],
+            [2.7, -191.4]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "buff-block",
+          "area": [
+            [17.1, -196.7],
+            [22.7, -198.3],
+            [27.1, -183.0],
+            [21.5, -181.4]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "buff-block",
+          "area": [
+            [38.5, -162.2],
+            [44.4, -163.9],
+            [48.8, -148.5],
+            [42.9, -146.8]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "buff-block",
+          "area": [
+            [-24.3, -141.8],
+            [-29.5, -143.3],
+            [-25.2, -158.7],
+            [-20.0, -157.2]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "white-panel",
+          "to": 17.0,
+          "area": [
+            [5.6, -179.4],
+            [2.6, -180.3],
+            [4.0, -185.3],
+            [7.1, -184.4]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "white-panel",
+          "to": 17.0,
+          "area": [
+            [-17.6, -186.3],
+            [-20.7, -187.2],
+            [-19.2, -192.2],
+            [-16.2, -191.3]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "white-panel",
+          "to": 17.0,
+          "area": [
+            [13.7, -190.1],
+            [16.8, -191.0],
+            [18.2, -186.0],
+            [15.1, -185.1]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "white-panel",
+          "to": 17.0,
+          "area": [
+            [36.8, -196.8],
+            [39.9, -197.7],
+            [41.3, -192.7],
+            [38.2, -191.8]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "white-panel",
+          "to": 17.0,
+          "area": [
+            [24.3, -152.5],
+            [27.4, -153.4],
+            [28.8, -148.4],
+            [25.7, -147.5]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "white-panel",
+          "to": 17.0,
+          "area": [
+            [47.6, -159.2],
+            [50.7, -160.1],
+            [52.1, -155.1],
+            [49.0, -154.2]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "white-panel",
+          "to": 17.0,
+          "area": [
+            [-5.2, -142.0],
+            [-8.3, -142.9],
+            [-6.9, -147.9],
+            [-3.8, -147.0]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "white-panel",
+          "to": 17.0,
+          "area": [
+            [-28.5, -148.6],
+            [-31.6, -149.5],
+            [-30.2, -154.5],
+            [-27.1, -153.6]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "rust-boards",
+          "from": 4.4,
+          "area": [
+            [2.6, -180.3],
+            [-0.3, -181.2],
+            [1.2, -186.2],
+            [4.0, -185.3]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "rust-boards",
+          "from": 4.4,
+          "area": [
+            [-14.2, -185.3],
+            [-17.6, -186.3],
+            [-16.2, -191.3],
+            [-12.7, -190.2]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "rust-boards",
+          "from": 4.4,
+          "area": [
+            [16.8, -191.0],
+            [18.6, -191.5],
+            [20.0, -186.5],
+            [18.2, -186.0]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "rust-boards",
+          "from": 4.4,
+          "area": [
+            [33.3, -195.8],
+            [36.8, -196.8],
+            [38.2, -191.8],
+            [34.8, -190.8]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "rust-boards",
+          "from": 4.4,
+          "area": [
+            [27.4, -153.4],
+            [30.8, -154.4],
+            [32.3, -149.4],
+            [28.8, -148.4]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "rust-boards",
+          "from": 4.4,
+          "area": [
+            [45.8, -158.7],
+            [47.6, -159.2],
+            [49.0, -154.2],
+            [47.3, -153.7]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "rust-boards",
+          "from": 4.4,
+          "area": [
+            [-8.3, -142.9],
+            [-11.8, -143.9],
+            [-10.4, -148.9],
+            [-6.9, -147.9]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "rust-boards",
+          "from": 4.4,
+          "area": [
+            [-28.0, -148.5],
+            [-28.5, -148.6],
+            [-27.1, -153.6],
+            [-26.6, -153.5]
+          ]
+        },
+        { "on": ["wall"], "material": "buff-block", "to": 4.4 },
+        {
+          "on": ["wall"],
+          "material": "buff-block",
+          "from": 4.4,
+          "to": 13.4,
+          "area": [
+            [-9, -178],
+            [4.2, -181.5],
+            [-3, -150.5],
+            [-9, -146.5]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "buff-block",
+          "from": 4.4,
+          "to": 13.4,
+          "area": [
+            [17.5, -185],
+            [23, -184],
+            [29, -152],
+            [23.6, -152]
+          ]
+        },
+        { "on": ["deck"], "material": "gravel" }
+      ]
+    },
+    {
+      "id": "08",
+      "name": "Teaching Laboratory",
+      "model": "main",
+      "outline": [
+        [-5, -140],
+        [22, -60],
+        [24, -55],
+        [-10, -52],
+        [-14.5, -69.5],
+        [-36, -112],
+        [-37, -146],
+        [-12, -146]
+      ],
+      "faces": {
+        "wall": "pink-panel",
+        "edge": "concrete",
+        "roof": "gravel",
+        "slope": "grey-seams",
+        "deck": "pavers",
+        "glass": "green-glass",
+        "skylight": "skylight-glass",
+        "frame": "pale-frame",
+        "rail": "bronze-rail",
+        "stair": "steps",
+        "inside": "plaster"
+      },
+      "parts": [
+        { "on": ["wall"], "material": "buff-block", "to": 4.0 },
+        { "on": ["wall"], "material": "precast-band", "from": 4.0, "to": 4.4 },
+        {
+          "on": ["wall"],
+          "material": "buff-block",
+          "from": 4.4,
+          "to": 9.1,
+          "area": [
+            [-40, -150],
+            [10, -150],
+            [10, -111],
+            [-40, -104]
+          ]
+        },
+        { "on": ["deck"], "material": "gravel" }
+      ]
+    },
+    {
+      "id": "08-bridge",
+      "name": "Bridge between 04 and 08",
+      "model": "main",
+      "outline": [
+        [-36, -70],
+        [-12, -77],
+        [-10, -71],
+        [-34, -63]
+      ],
+      "faces": {
+        "wall": "green-metal",
+        "edge": "concrete",
+        "roof": "membrane",
+        "slope": "grey-seams",
+        "deck": "pavers",
+        "glass": "green-glass",
+        "skylight": "skylight-glass",
+        "frame": "green-frame",
+        "rail": "bronze-rail",
+        "stair": "steps",
+        "inside": "plaster"
+      }
+    },
+    {
+      "id": "09",
+      "name": "Health Sciences Centre",
+      "model": "main",
+      "outline": [
+        [24, -92],
+        [78, -112],
+        [94, -94],
+        [94, -76],
+        [36, -62],
+        [24, -68]
+      ],
+      "faces": {
+        "wall": "peach-panel",
+        "edge": "concrete",
+        "roof": "white-membrane",
+        "slope": "white-membrane",
+        "deck": "pavers",
+        "glass": "green-glass",
+        "skylight": "skylight-glass",
+        "frame": "pale-frame",
+        "rail": "bronze-rail",
+        "stair": "steps",
+        "inside": "plaster"
+      },
+      "parts": [
+        {
+          "on": ["wall"],
+          "material": "grey-tile",
+          "area": [
+            [79, -98],
+            [96, -98],
+            [96, -73],
+            [82, -73]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "pale-panel",
+          "area": [
+            [26, -83],
+            [33, -83],
+            [33, -73],
+            [26, -73]
+          ]
+        },
+        { "on": ["wall"], "material": "ribbed-concrete", "to": 1.3 },
+        { "on": ["wall"], "material": "wood", "from": 3.7, "to": 4.0 },
+        { "on": ["wall"], "material": "concrete", "from": 6.9 }
+      ]
+    },
+    {
+      "id": "04",
+      "name": "Research Laboratory",
+      "model": "main",
+      "outline": [
+        [-50.5, -58],
+        [-46, -70],
+        [-24, -68],
+        [-6, -5],
+        [-4, 42],
+        [-22, 43],
+        [-32, 6],
+        [-50, -8]
+      ],
+      "faces": {
+        "wall": "pink-panel",
+        "edge": "concrete",
+        "roof": "membrane",
+        "slope": "grey-seams",
+        "deck": "pavers",
+        "glass": "green-glass",
+        "skylight": "skylight-glass",
+        "frame": "green-frame",
+        "rail": "bronze-rail",
+        "stair": "steps",
+        "inside": "plaster"
+      },
+      "parts": [
+        { "on": ["wall"], "material": "pale-panel", "from": 19.3 },
+        { "on": ["wall"], "material": "grey-block", "to": 4.4 }
+      ]
+    },
+    {
+      "id": "glazed-walk",
+      "name": "Glazed walk beside 04",
+      "model": "main",
+      "outline": [
+        [-2, -8],
+        [9, -10],
+        [20, 33],
+        [8, 36]
+      ],
+      "faces": {
+        "wall": "grey-block",
+        "edge": "concrete",
+        "roof": "membrane",
+        "slope": "pale-seams",
+        "deck": "pavers",
+        "glass": "curtain-wall",
+        "skylight": "skylight-glass",
+        "frame": "green-frame",
+        "rail": "bronze-rail",
+        "stair": "steps",
+        "inside": "plaster"
+      }
+    },
+    {
+      "id": "05",
+      "name": "Weller Library",
+      "model": "main",
+      "outline": [
+        [38, -50],
+        [104, -50],
+        [104, 30],
+        [62, 28],
+        [24, 22]
+      ],
+      "faces": {
+        "wall": "grey-block",
+        "edge": "concrete",
+        "roof": "pale-seams",
+        "slope": "grey-seams",
+        "deck": "pavers",
+        "glass": "green-glass",
+        "skylight": "skylight-glass",
+        "frame": "pale-frame",
+        "rail": "bronze-rail",
+        "stair": "steps",
+        "inside": "plaster"
+      },
+      "parts": [
+        { "on": ["wall"], "material": "pink-panel", "from": 12.8 },
+        {
+          "on": ["wall"],
+          "material": "stucco",
+          "to": 4.4,
+          "area": [
+            [63, -40],
+            [104, -40],
+            [104, 30],
+            [63, 30]
+          ]
+        },
+        {
+          "on": ["deck"],
+          "material": "grey-seams",
+          "area": [
+            [63, -41],
+            [104, -41],
+            [104, 30],
+            [63, 30]
+          ]
+        },
+        {
+          "on": ["edge"],
+          "material": "wood-dark",
+          "to": 4.6,
+          "area": [
+            [63, -41],
+            [104, -41],
+            [104, 30],
+            [63, 30]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "name": "Conference and Student Centre",
+      "model": "main",
+      "outline": [
+        [-79, 128],
+        [-75, 112],
+        [-62, 108],
+        [6, 93],
+        [15, 98],
+        [10, 116],
+        [-2, 142],
+        [-82, 142]
+      ],
+      "faces": {
+        "wall": "grey-block",
+        "edge": "concrete",
+        "roof": "membrane",
+        "slope": "smooth-membrane",
+        "deck": "pavers",
+        "glass": "green-glass",
+        "skylight": "skylight-glass",
+        "frame": "red-frame",
+        "rail": "bronze-rail",
+        "stair": "steps",
+        "inside": "plaster"
+      },
+      "parts": [
+        {
+          "on": ["wall"],
+          "material": "pale-panel",
+          "from": 4.4,
+          "area": [
+            [-37, 102],
+            [-4, 104],
+            [-4, 142],
+            [-37, 142]
+          ]
+        },
+        { "on": ["wall"], "material": "pale-panel", "from": 9.1 }
+      ]
+    },
+    {
+      "id": "07",
+      "name": "Agora",
+      "model": "main",
+      "outline": [
+        [-24, 62],
+        [-24, 42],
+        [4, 42],
+        [9, 60],
+        [12, 92],
+        [0, 95],
+        [-14, 98],
+        [-30, 80]
+      ],
+      "faces": {
+        "wall": "stucco",
+        "edge": "wood",
+        "roof": "grey-seams",
+        "slope": "grey-seams",
+        "deck": "pavers",
+        "glass": "green-glass",
+        "skylight": "skylight-glass",
+        "frame": "pale-frame",
+        "rail": "bronze-rail",
+        "stair": "steps",
+        "inside": "plaster"
+      },
+      "parts": [
+        {
+          "on": ["wall"],
+          "material": "charcoal-metal",
+          "from": 4.4,
+          "area": [
+            [-14, 80],
+            [6, 78],
+            [8, 96],
+            [-12, 98]
+          ]
+        },
+        { "on": ["wall"], "material": "wood", "from": 6.7 },
+        { "on": ["wall"], "material": "fieldstone", "to": 4.4 }
+      ]
+    },
+    {
+      "id": "dining",
+      "name": "Dining Hall",
+      "model": "main",
+      "outline": [
+        [46, 81],
+        [44, 64],
+        [76, 64],
+        [84, 98],
+        [48, 98]
+      ],
+      "faces": {
+        "wall": "fieldstone",
+        "edge": "wood-dark",
+        "roof": "gravel",
+        "slope": "dark-seams",
+        "deck": "pavers",
+        "glass": "green-glass",
+        "skylight": "skylight-glass",
+        "frame": "pale-frame",
+        "rail": "bronze-rail",
+        "stair": "steps",
+        "inside": "plaster"
+      },
+      "parts": [
+        {
+          "on": ["wall"],
+          "material": "stucco",
+          "from": 4.4,
+          "area": [
+            [46, 86],
+            [80, 78],
+            [84, 98],
+            [48, 98]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "pale-panel",
+          "from": 5.5,
+          "area": [
+            [55, 62],
+            [80, 62],
+            [80, 84],
+            [55, 84]
+          ]
+        },
+        {
+          "on": ["roof", "slope"],
+          "material": "dark-metal",
+          "from": 14.1,
+          "area": [
+            [48, 78],
+            [56, 78],
+            [56, 86],
+            [48, 86]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "name": "McCaffray Hall",
+      "model": "main",
+      "outline": [
+        [38, 184],
+        [28, 130],
+        [28, 98],
+        [72, 98],
+        [84, 176],
+        [82, 184]
+      ],
+      "faces": {
+        "wall": "buff-block",
+        "edge": "teal-metal",
+        "roof": "pale-seams",
+        "slope": "grey-seams",
+        "deck": "pavers",
+        "glass": "green-glass",
+        "skylight": "skylight-glass",
+        "frame": "green-frame",
+        "rail": "bronze-rail",
+        "stair": "steps",
+        "inside": "plaster",
+        "gate": "roller-door",
+        "cladding": "teal-metal",
+        "guard": "safety-yellow"
+      },
+      "parts": [
+        { "on": ["wall"], "material": "teal-metal", "from": 16.3 },
+        { "on": ["wall"], "material": "wood-dark", "from": 15.7, "to": 16.3 },
+        { "on": ["wall"], "material": "ribbed-concrete", "to": 4.1 },
+        { "on": ["wall"], "material": "concrete", "from": 4.1, "to": 4.6 },
+        {
+          "on": ["deck"],
+          "material": "teal-metal",
+          "area": [
+            [64, 115],
+            [79, 115],
+            [79, 133],
+            [64, 133]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "court",
+      "name": "Courtyard arcade and decks",
+      "model": "main",
+      "faces": {
+        "wall": "fieldstone",
+        "edge": "concrete",
+        "roof": "membrane",
+        "slope": "grey-seams",
+        "deck": "pavers",
+        "glass": "green-glass",
+        "skylight": "skylight-glass",
+        "frame": "pale-frame",
+        "rail": "bronze-rail",
+        "stair": "steps",
+        "inside": "plaster"
+      },
+      "parts": [
+        { "on": ["wall"], "material": "concrete", "from": 3.5, "to": 4.6 },
+        { "on": ["wall"], "material": "grey-block", "from": 4.6 }
+      ]
+    },
+    {
+      "id": "11",
+      "name": "Enhanced Forestry Laboratory",
+      "model": "11",
+      "faces": {
+        "wall": "blue-ribbed",
+        "edge": "pale-ribbed",
+        "roof": "pale-seams",
+        "slope": "pale-seams",
+        "deck": "pavers",
+        "glass": "greenhouse-glass",
+        "skylight": "greenhouse-glass",
+        "frame": "pale-frame",
+        "rail": "bronze-rail",
+        "stair": "steps",
+        "inside": "plaster"
+      },
+      "parts": [{ "on": ["wall"], "material": "pale-ribbed", "to": 3.3 }]
+    },
+    {
+      "id": "14",
+      "name": "Northern Sport Centre",
+      "model": "14",
+      "faces": {
+        "wall": "pale-panel",
+        "edge": "green-metal",
+        "roof": "pale-seams",
+        "slope": "pale-seams",
+        "deck": "pavers",
+        "glass": "blue-glass",
+        "skylight": "skylight-glass",
+        "frame": "pale-frame",
+        "rail": "bronze-rail",
+        "stair": "steps"
+      },
+      "parts": [
+        { "on": ["wall"], "material": "grey-block", "to": 4.0 },
+        { "on": ["inside"], "material": "pale-seams", "from": 3.9 }
+      ]
+    }
+  ]
+}

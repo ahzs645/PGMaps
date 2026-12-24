@@ -9,6 +9,7 @@ import { doorSill, wallDoors, type WallDoor } from './exteriorDoors'
 import { hideWalls, plainShell } from './exteriorShell'
 import { enlarged, gradedHeight, gradeGrid, gradeTile, nearCampus, readGrade, type Grade } from './groundGrade'
 import { buildGrade, surveyed } from './groundGradeBuild'
+import { bayPlace } from './loadingBay'
 import { storeyElevation, venueFrame } from './mapFloors'
 import { standingPlaces } from './outdoorPieces'
 import { createWalking } from './walking'
@@ -106,6 +107,22 @@ describe('the ground round the buildings', () => {
       if (gap > 0.6) hanging.add(`${Math.round(x)}, ${Math.round(z)}: ${gap.toFixed(1)}`)
     }
     expect([...hanging]).toEqual([])
+  })
+
+  it('leaves the docks of the loading bay over a level yard', () => {
+    const at = (along: number, out: number) => drawn(frames.main.at(...bayPlace(along, out)))
+    const yard = at(6.8, -0.5)
+    expect(grid.floor1 - yard).toBeGreaterThan(1.3)
+    for (const [along, out] of [
+      [3.5, -3],
+      [3.5, -8.5],
+      [6.2, -6],
+      [9, -5],
+      [9, -8.5],
+    ])
+      expect(Math.abs(at(along, out) - yard)).toBeLessThan(0.1)
+    // At the foot of the ramp's door.
+    expect(at(1.1, -9)).toBeLessThan(grid.floor1 + 0.1)
   })
 
   it('is level in the court between the buildings, up to its walls', () => {

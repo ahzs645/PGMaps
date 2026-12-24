@@ -1028,7 +1028,7 @@ not have these pieces.
 
 #### Street lights, stairs, ramps and shelters
 
-`outdoor-pieces.json` has 159 lights, eleven flights of outdoor steps, one ramp, three shelters and four buildings of the
+`outdoor-pieces.json` has 159 lights, eleven flights of outdoor steps, two ramps, three shelters and four buildings of the
 botanical garden, and `outdoorPieces.ts` builds them. They were found and placed by eye from street-level and campus photographs taken from several spots, then
 moved 0.6 m east and 0.8 m north, which is how far those photographs sit from this map. No photograph is kept.
 
@@ -1057,6 +1057,27 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
 
 None of this enters directions. A ramp here does not show that a way in is step-free.
 
+#### The loading bay of Distribution Services
+
+The bay is outside, on the parking side of Building 03. `loading-bay.json` lists its parts as boxes along the
+building's wall (metres to the south of the corner at x 74.25, z 116.98, metres out of the wall and metres over Floor
+1), and `loadingBay.ts` adds them to the closed building, so they fade and are cut with it. The building's model has
+only the canopy's slab and two doors behind it; the rest was missing.
+
+- Two dock doors, the door between them, the ramp's door, the door round the corner and the canopy's south post were
+  sighted from three to five street-level places. The sight lines meet within about 0.3 m. The door between the docks
+  comes out 0.6 m north of where an old floor plan has it. That plan also has the steps and the south wall.
+- The canopy's front edge is not parallel to the building: 2.6 m from the corner's line at the south end and about
+  0.5 m at the north. The City's outline has the south end, and a step where the edge really slants.
+- Heights were read from the same photographs, to about 0.3 m. The yard is about 1.1 m under the dock's floor there.
+  Floor 1 of this map stands higher over the ground, so the steps and the ramp climb 1.6 m here, and the flight has
+  eight steps rather than the six or so of the real one.
+- Not drawn: the fence and the louvres south of the canopy, the sign, the lamps and the yellow lines on the ground.
+- The floor plan of Floor 1 shows the rooms behind the bay without a dock, and no room there carries the name
+  Distribution Services. Nothing indoors was changed, and no directions use the bay.
+
+The steps (`building-03-dock`) and the ramp (`building-03-dock-ramp`) are in `outdoor-pieces.json`.
+
 #### Ground shaped to the buildings
 
 The map's 3D ground is a smooth surface that knows nothing of the buildings. It ran up to 0.8 m over or under the
@@ -1072,7 +1093,8 @@ the map's ground follow it. If the file does not load, the plain ground is drawn
 - level with each door's sill for 1.5 m, and with the foot and head of each outdoor flight;
 - 5 cm under the terraces, the steps and the windows;
 - flush with Floor 1 along the outside walls, where the ground is at most 0.8 m under it;
-- under a walk or a roof, the height of the open ground in front;
+- under a walk or a roof, the height of the open ground in front, and the same in the loading bay (`yard` in
+  `loading-bay.json`);
 - from there a slope of 1:4 up or 1:2.5 down until it meets the survey.
 
 The model's other ground-floor doors (the dark green ones) get the same level pad, but not those that open on a
@@ -1081,7 +1103,8 @@ of 10 by the terrace is left as surveyed, because the ground really climbs there
 
 A drop of more than 1.7 m is taken for a retaining wall or another storey and left alone, but the ground is raised up
 to 3 m to a door. That is most at 09-260, where the survey is about 2.5 m under the sill: the plan has steps behind
-those doors, so the sill is probably drawn too high. Building 03's loading dock keeps its height and its steps. Floor 1
+those doors, so the sill is probably drawn too high. The yard of Building
+03's loading bay is level from the car park to its docks, which stay over it with their steps and ramp. Floor 1
 of the main model stands about 0.55 m over the surveyed ground at nine doors, and the ground is raised to it there.
 This is for looks only: slopes, climbs and step-free answers still come from
 `campus-ground.bin`. Write the files again after changing the exterior, an entrance or an outdoor flight:
@@ -1099,6 +1122,63 @@ the exterior, so it fades and is cut with it. An entrance added to the network g
 arrows, and "Campus, with its entrances" names them, the Sport Centre's and the Forestry Laboratory's too. The
 Forestry Laboratory's door follows its floor plan, on the west side. Directions end on the east side, so check which
 is right on site.
+
+#### Real materials
+
+**Building colours** in the Basemap menu has two choices. **Simple** is the drawing's own blue-grey and the one that
+the map starts with. **Real materials** gives each closed building what it is built of. The browser remembers the
+choice (`state/buildingLook.ts`). The rest of this section's code and data load with the second choice only.
+
+`building-materials.json` is the one file to edit:
+
+- `materials` is the palette. Each has a `name`, a `light` and a `dark` colour, and a `pattern`: `plain`, `block`,
+  `ribs`, `corrugated`, `panels`, `boards`, `boards-up`, `seams`, `stone`, `gravel`, `concrete`, `stucco` or `glazing`.
+  `size` is one block, board or sheet in metres, across and up. `strength` is 1 unless it says otherwise.
+- `buildings` says what goes where. `outline` is a rough shape round the building in the drawing's metres; the first
+  building that holds a face takes it, and the last one, without an outline, takes the rest. The outline's first side
+  is the way the sheets of a flat roof run. `faces` gives a material to each kind of face: `wall`, `edge` (the rim of a
+  roof or a slab), `roof`, `slope`, `deck`, `glass`, `skylight`, `frame`, `rail`, `stair` and `inside`.
+- `parts` are the exceptions, and the first that fits wins. `on` lists the kinds of face, `from` and `to` are metres
+  above Floor 1, `sides` are the ways a wall may look by the plan's north, and `area` is a shape without a hollow. A
+  face that crosses the edge of a part is cut there.
+
+```json
+{ "on": ["wall"], "material": "ribbed-concrete", "to": 4.1 }
+```
+
+`buildingMaterials.ts` tells the kinds apart by the drawing's own colours and by how a face lies, never by its number,
+so the exterior can be prepared again without touching the materials. A new colour in `prepare-exterior.py` counts as
+a wall or a roof until it is listed there. `materialPatterns.ts` draws the patterns on the graphics card from each
+face's metres. No photograph or picture is used, and each pattern fades out before it is as fine as the screen's
+pixels, so nothing shimmers from far away. The doors of the closed buildings, the floors and PGMaps Field stay as they
+are.
+
+An indoor surface can use the same palette. Nothing in the patterns assumes daylight or the ground: `pattern(tint,
+place, look)` takes a colour, a place on the face in metres and a row of the table. Add the material to `materials`
+(it may be one that no building names). For the exterior's own indoor walls, name it under a building's `inside`. For
+new shapes, give each vertex `materialColour(name, dark)` times whatever light it should have, and three numbers in
+`SurfacePattern.values`: metres across, metres up and `materialRow(name)`. Pass them to `sceneLayer` as `surface`
+with `materialTable` and `patternShader`. A new kind of pattern needs a code in `materialPatterns` and a branch in
+the shader. The floors' own layer does not take `surface` yet.
+
+Where the materials come from. Colours were judged by eye from hazy street-level pictures, so all of them are
+approximate. The web had few facts about materials: open photographs of 04 and the Agora, and articles about wood in
+09 and 10.
+
+| Building | Materials | From | Guesses |
+| --- | --- | --- | --- |
+| 03 McCaffray Hall | Ribbed concrete foot, buff block, dark timber under a teal metal eave, green skylight, teal loading canopy | Street-level pictures from all sides, aerial | Height of the timber band. The green panels between the windows are left out |
+| 04 Research Laboratory | Grey-buff block foot, pinkish-beige metal panels, green frames | Street-level pictures, an open photograph | The block piers between the panels are left out; the round top's pale metal |
+| 05 Weller Library | Grey-buff block, pale pinkish panels at the top, standing-seam roofs, stucco and dark timber round the low wing | Street-level and courtyard photographs, aerial | Height where the panels start. On the court side they also run down between the block piers, which is not drawn |
+| 06 Conference and Student Centre | Grey-buff block, pale metal panels on the round part, red frames | Street-level pictures | Where the panels start and end |
+| 07 Agora | Stone foot, stucco, timber edges, grey standing-seam roofs, one charcoal metal block | Courtyard photographs, an open photograph, aerial | Stucco on the upper walls |
+| Dining Hall | Fieldstone piers and tower, dark seamed roof, timber edges | Courtyard photographs, aerial | Pale panels above the windows |
+| 08 Teaching Laboratory | Buff block foot with a brown-pink band, pinkish-beige panels, block at the north end | Street-level pictures | Roof gravel |
+| 09 Health Sciences Centre | Peach panels, ribbed concrete foot, grey stone tile at the east end, white roof | Street-level pictures, aerial | Heights of the bands; the drum's pale panels |
+| 10 Teaching and Learning Centre | Buff block foot and stair towers, silver corrugated metal, red-brown boards, white corners, glass atrium, white roof | Street-level pictures of both ends, a photograph from the south, aerial | The boards look rust-red in sunlit pictures and brown at dusk, so their colour is between. The outer corners' widths |
+| 11 Forestry Laboratory | Off-white ribbed metal with blue-grey over it, glass on the greenhouse | Street-level pictures | |
+| 14 Northern Sport Centre | Grey-buff block foot, pale metal panels, dark green edges, silver metal roof | Street-level pictures; the roof's maker on the web | Height where the block ends |
+| Courtyard and decks | Stone piers under a concrete edge, pavers, brown railings | Courtyard photographs | Pavers on every deck |
 
 #### Exterior and cutaway geometry
 

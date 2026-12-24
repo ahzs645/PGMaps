@@ -10,6 +10,7 @@ import type { GroundHeight } from './campusGround'
 import { doorSill, type WallDoor } from './exteriorDoors'
 import { gradeGrid, type Grade } from './groundGrade'
 import { RAISED_FLOOR, type Frame, type Venue } from './mapFloors'
+import { bayYard } from './loadingBay'
 import { ramps, stairs } from './outdoorPieces'
 import type { XY } from './walking'
 import storeys from './wall-storeys.json'
@@ -262,6 +263,17 @@ export function buildGrade(shells: readonly Shell[], doors: readonly WallDoor[],
     high[cell] = height
   }
 
+  // So is the ground in front of the loading docks, where the survey climbs to the canopy over it.
+  const { frame: main } = shells.find(({ venue }) => venue === 'main')!
+  const yard = bayYard()
+  const [front, dock] = [yard.from, yard.to].map(([x, z]) => cellAt(main.at(x, z)))
+  const apron = heights[cellOf(front)]
+  strip(front, dock, yard.half, apron, apron, (cell, height) => {
+    if (heights[cell] > height) heights[cell] = height
+    // Behind the wall too, where the survey has nothing and the map's own ground is higher.
+    high[cell] = height
+  })
+
   // The court between the buildings is level up to its walls. The survey has a bank along them.
   const built = new Uint8Array(CELLS)
   for (const { cell } of flat) built[cell] = 1
@@ -322,6 +334,18 @@ export function buildGrade(shells: readonly Shell[], doors: readonly WallDoor[],
     // Steps up to a porch have no ground to meet at their head.
     if (door || Math.abs(heights[cellOf(on(head, 1.5))] - end) < EDGE)
       strip(head, on(head, door ? 0.6 : 1.5), half, end, end, meet)
+    else {
+      // Nor may the ground come up behind it or indoors beside it. The drawn ground is over a metre a cell.
+      const under = (cell: number, height: number) => {
+        if (!(heights[cell] - height >= WALL)) high[cell] = Math.min(high[cell], height)
+      }
+      strip(head, on(head, 2.5), half, end - UNDER, end - UNDER, under)
+      const indoors = (cell: number, height: number) => {
+        if (Number.isNaN(heights[cell])) under(cell, height)
+      }
+      strip(foot, head, half + 2.5, start - UNDER, end - UNDER, indoors)
+      strip(head, on(head, 2.5), half + 2.5, end - UNDER, end - UNDER, indoors)
+    }
     landings.push(head)
   }
 
