@@ -81,7 +81,7 @@ export function HoleBar({
         <dl className="flex flex-wrap gap-x-5 gap-y-1 max-sm:contents">
           {factsOf(site).map(([label, value]) => (
             <div key={label}>
-              {/* On a phone a hole's facts stand without their names: 315 m, 180°, 2017, AR 37059. */}
+              {/* On a phone a hole's facts stand without their names: 100 m, 90°, 2000. */}
               <dt className={cn('text-xs text-muted-foreground', site.view === 'holes' && 'max-sm:sr-only')}>
                 {label}
               </dt>
