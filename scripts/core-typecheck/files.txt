@@ -849,6 +849,10 @@ src/lib/cloudburst/runoff.ts
 # Ask the map: the question rules, the tools and the drawing arithmetic
 src/lib/askMap/*.ts
 
+# BC drillhole explorer: the data package reader and its map records
+src/lib/drillholes/package.ts
+src/lib/drillholes/sites.ts
+
 # Relief views: the state the web page shares with Field, and Field's grid-to-picture and file readers
 src/components/map/sheetPadding.ts
 src/features/relief-lens/reliefLensState.ts

@@ -1,0 +1,180 @@
+import { partOf, type DrillholePackage, type Table } from './package'
+
+export type View = 'holes' | 'reports' | 'coal'
+
+/** One dot on the map: a digitized hole, a report whose holes are not digitized, or a coal borehole. */
+export interface Site {
+  id: string
+  view: View
+  name: string
+  property: string
+  lon: number
+  lat: number
+  year: number | null
+  /** Metres. */
+  length: number | null
+  report: string
+  hasLog: boolean
+  hasAssay: boolean
+  azimuth: number | null
+  /** Degrees from horizontal, negative down. */
+  dip: number | null
+  elevation: number | null
+  /** Data files attached to a report. */
+  files: number
+}
+
+export interface Interval {
+  from: number
+  to: number
+  group: number
+  unit: string
+}
+
+export interface Assay {
+  from: number
+  to: number
+  /** Parts per million, in the order of `METALS`. */
+  values: (number | null)[]
+}
+
+export interface HoleData {
+  log: Interval[]
+  assays: Assay[]
+}
+
+export const METALS = [
+  { column: 'Au', label: 'Gold' },
+  { column: 'Ag', label: 'Silver' },
+  { column: 'Cu', label: 'Copper' },
+  { column: 'Mo', label: 'Molybdenum' },
+  { column: 'Zn', label: 'Zinc' },
+  { column: 'Pb', label: 'Lead' },
+] as const
+
+/** Rock groups by the package's `group` code. */
+export const GROUPS = [
+  { label: 'Overburden or casing', color: '#94a3b8' },
+  { label: 'Not grouped', color: '#64748b' },
+  { label: 'Sedimentary', color: '#d28e05' },
+  { label: 'Volcanic', color: '#16a34a' },
+  { label: 'Intrusive', color: '#db2777' },
+  { label: 'Metamorphic', color: '#8b7be0' },
+  { label: 'Fault or breccia', color: '#2f80e0' },
+  { label: 'Vein or mineralized', color: '#dc2626' },
+] as const
+const NOT_GROUPED = 1
+
+/** The bit of a report's `work` that says it describes drilling. */
+const DRILLING = 1
+
+const numberOf = (value: string | undefined) => {
+  if (value === undefined || value.trim() === '') return null
+  const number = Number(value)
+  return Number.isFinite(number) ? number : null
+}
+
+const reader = ({ at }: Table) => {
+  const text = (row: string[], column: string) => row[at[column]] ?? ''
+  return { text, number: (row: string[], column: string) => numberOf(text(row, column)) }
+}
+
+const NO_HOLE = { hasLog: false, hasAssay: false, azimuth: null, dip: null, elevation: null, files: 0 }
+
+export function readSites(data: DrillholePackage): Site[] {
+  const reports = data.table('reports')
+  const collars = data.table('collars')
+  const coal = data.table('coal')
+  const report = reader(reports)
+  const collar = reader(collars)
+  const bore = reader(coal)
+  const properties = new Map(reports.rows.map((row) => [report.text(row, 'ar'), report.text(row, 'name')]))
+  const sites: Site[] = []
+  const add = (site: Omit<Site, 'lon' | 'lat'>, lon: number | null, lat: number | null) => {
+    if (lon !== null && lat !== null) sites.push({ ...site, lon, lat })
+  }
+  for (const row of collars.rows) {
+    const number = collar.text(row, 'ar')
+    add(
+      {
+        id: `h${collar.text(row, 'id')}`,
+        view: 'holes',
+        name: collar.text(row, 'name'),
+        property: properties.get(number) || `Report ${number}`,
+        year: numberOf(collar.text(row, 'date').slice(0, 4)),
+        length: collar.number(row, 'len'),
+        report: number,
+        hasLog: (collar.number(row, 'nl') ?? 0) > 0,
+        hasAssay: (collar.number(row, 'na') ?? 0) > 0,
+        azimuth: collar.number(row, 'az'),
+        dip: collar.number(row, 'dip'),
+        elevation: collar.number(row, 'elev'),
+        files: 0,
+      },
+      collar.number(row, 'lon'),
+      collar.number(row, 'lat'),
+    )
+  }
+  for (const row of reports.rows) {
+    if (!((report.number(row, 'work') ?? 0) & DRILLING) || report.number(row, 'holes')) continue
+    const number = report.text(row, 'ar')
+    add(
+      {
+        ...NO_HOLE,
+        id: `r${number}`,
+        view: 'reports',
+        name: `Report ${number}`,
+        property: report.text(row, 'name'),
+        year: report.number(row, 'year'),
+        length: null,
+        report: number,
+        files: report.number(row, 'files') ?? 0,
+      },
+      report.number(row, 'lon'),
+      report.number(row, 'lat'),
+    )
+  }
+  coal.rows.forEach((row, index) =>
+    add(
+      {
+        ...NO_HOLE,
+        id: `c${index}`,
+        view: 'coal',
+        name: bore.text(row, 'name'),
+        property: bore.text(row, 'prop'),
+        year: bore.number(row, 'year'),
+        length: bore.number(row, 'depth'),
+        report: bore.text(row, 'rpt'),
+      },
+      bore.number(row, 'lon'),
+      bore.number(row, 'lat'),
+    ),
+  )
+  return sites
+}
+
+/** The geology log and assays of one digitized hole. */
+export function readHole(data: DrillholePackage, site: Site): HoleData {
+  if (site.view !== 'holes') return { log: [], assays: [] }
+  const id = site.id.slice(1)
+  const part = partOf(site.report)
+  const logs = data.table(`logs-${part}`)
+  const assays = data.table(`assays-${part}`)
+  const log = reader(logs)
+  const assay = reader(assays)
+  const span = (read: typeof log, row: string[]) => ({
+    from: read.number(row, 'from') ?? 0,
+    to: read.number(row, 'to') ?? 0,
+  })
+  return {
+    log: logs.rows
+      .filter((row) => log.text(row, 'id') === id)
+      .map((row) => {
+        const group = log.number(row, 'group') ?? NOT_GROUPED
+        return { ...span(log, row), group: group in GROUPS ? group : NOT_GROUPED, unit: log.text(row, 'unit') }
+      }),
+    assays: assays.rows
+      .filter((row) => assay.text(row, 'id') === id)
+      .map((row) => ({ ...span(assay, row), values: METALS.map(({ column }) => assay.number(row, column)) })),
+  }
+}

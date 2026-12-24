@@ -104,6 +104,7 @@ const DevCambio = lazy(() => import('@/pages/DevCambio'))
 const DevWaterTemperature = lazy(() => import('@/pages/DevWaterTemperature'))
 const DevWeather = lazy(() => import('@/pages/DevWeather'))
 const DevBcer = lazy(() => import('@/pages/DevBcer'))
+const DevDrillholes = lazy(() => import('@/pages/DevDrillholes'))
 const AqMapSection = lazy(() => import('@/maps/aqmap').then((m) => ({ default: m.AqMapSection })))
 
 function RouteLoadingFallback() {
@@ -318,6 +319,7 @@ function Application() {
             <Route path="/dev/water-temperature" element={<DevWaterTemperature />} />
             <Route path="/dev/weather" element={<DevWeather />} />
             <Route path="/dev/bcer" element={<DevBcer />} />
+            <Route path="/dev/drillholes" element={<DevDrillholes />} />
             <Route path="/dev/aqmap" element={<AqMapSection />} />
             <Route path="/dev/aqmap/main" element={<AqMapSection variant="main" />} />
             <Route path="/dev/aqmap/ring" element={<AqMapSection variant="ring" />} />
