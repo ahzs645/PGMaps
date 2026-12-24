@@ -178,7 +178,7 @@
   ],
   "shelters": [
     {"id": "bus-loop", "kind": "bus", "at": [-122.813547, 53.8913479], "toward": 356, "length": 11.6, "width": 7.2, "corners": [4.7, 3.4, 4.8, 3.2]},
-    {"id": "bike-bus-loop", "kind": "bike", "at": [-122.8133473, 53.8912957], "toward": 76, "length": 8, "width": 2.6},
-    {"id": "bike-08", "kind": "bike", "at": [-122.8138633, 53.8939996], "toward": 301, "length": 6.8, "width": 2.2}
+    {"id": "bike-bus-loop", "kind": "bike", "at": [-122.8133524, 53.8912912], "toward": 76, "length": 6.8, "width": 2.4, "lockers": true},
+    {"id": "bike-08", "kind": "bike", "at": [-122.8138774, 53.8939893], "toward": 301, "length": 6.8, "width": 2.4}
   ]
 }

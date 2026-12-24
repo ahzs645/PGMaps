@@ -67,7 +67,7 @@ type Shelter = {
   length: number
   width: number
 } & (
-  | { kind: 'bike' }
+  | { kind: 'bike'; lockers?: true }
   /** Metres to the top of the roof: behind left, behind right, ahead right and ahead left. */
   | { kind: 'bus'; corners: [number, number, number, number] }
 )
@@ -226,7 +226,10 @@ function flight(
 const TIMBER: RGB = [166, 92, 52]
 const ROOF: RGB = [222, 224, 222]
 const GLASS: RGB = [150, 186, 188]
-const SHELL: RGB = [44, 112, 84]
+const GREEN: RGB = [38, 118, 84]
+const SHELL: RGB = [30, 98, 70]
+const WHITE: RGB = [232, 240, 235]
+const SMOKED: RGB = [118, 112, 106]
 
 /** A shelter's own axes: metres along its long side, across it to the right, and up. */
 const placed = (toward: number) => {
@@ -279,33 +282,67 @@ function upright(add: Piece, [x, y]: Vector, top: number, wide: number, colour: 
   bar(add, [x - wide / 2, y, top], [x + wide / 2, y, top], wide, top, colour)
 }
 
-/** A curved roof, high over the side on the right and low at the back, open in front. */
-function bikeShelter(add: Piece, { toward, length, width }: Shelter) {
+/** From the open side to the back, as shares of the width, and metres up. */
+const hood = [
+  [0.5, 2.2],
+  [0.34, 2.22],
+  [0.14, 2.12],
+  [-0.1, 1.88],
+  [-0.3, 1.52],
+  [-0.43, 1.1],
+  [-0.49, 0.7],
+] as const
+/** Metres along one bay of a bike shelter. */
+const BAY = 2.8
+/** Two bays of smoked panels on green ribs, high and open on the right, with lockers between them at some. */
+function bikeShelter(add: Piece, { toward, length, width, lockers }: Extract<Shelter, { kind: 'bike' }>) {
   const at = placed(toward)
-  const curve = [
-    [0.5, 2.4],
-    [0.2, 2.45],
-    [-0.1, 2.2],
-    [-0.35, 1.7],
-    [-0.5, 1],
-    [-0.5, 0.3],
-  ]
   for (const side of [-1, 1]) {
-    const middle = (side * length) / 4
-    for (let i = 1; i < curve.length; i++) {
-      const [[r, h], [s, j]] = [curve[i - 1], curve[i]]
-      slab(
-        add,
-        [
-          at(middle - length / 4 + 0.15, r * width, h),
-          at(middle + length / 4 - 0.15, r * width, h),
-          at(middle + length / 4 - 0.15, s * width, j),
-          at(middle - length / 4 + 0.15, s * width, j),
-        ],
-        SHELL,
-      )
+    const middle = (side * (length - BAY)) / 2
+    const spot = (along: number, [r, h]: readonly [number, number]) => at(middle + along * BAY, r * width, h)
+    for (let i = 1; i < hood.length; i++) {
+      const [from, to] = [hood[i - 1], hood[i]]
+      slab(add, [spot(-0.5, from), spot(0.5, from), spot(0.5, to), spot(-0.5, to)], SMOKED)
+      for (const rib of [-0.5, -0.17, 0.17, 0.5]) bar(add, spot(rib, from), spot(rib, to), 0.07, 0.07, GREEN)
     }
-    for (const end of [-1, 1]) upright(add, at(middle + end * (length / 4 - 0.2), width / 2 - 0.1, 0), 2.4, 0.08, STEEL)
+    for (const edge of [hood[0], hood.at(-1)!]) bar(add, spot(-0.5, edge), spot(0.5, edge), 0.08, 0.1, GREEN)
+    for (const end of [-0.5, 0.5]) {
+      upright(add, spot(end, [0.48, 0]), 2.2, 0.08, GREEN)
+      upright(add, spot(end, [-0.49, 0]), 0.75, 0.08, GREEN)
+      for (const [back, up] of [
+        [-0.44, 1.05],
+        [-0.49, 0.2],
+      ])
+        bar(add, spot(end, [0.48, up]), spot(end, [back, up]), 0.05, 0.07, GREEN)
+    }
+  }
+  if (lockers) locker(add, at, length - 2 * BAY - 0.15, 0.88 * width)
+}
+
+/** A steel box that bikes are locked in, doors at the front and back, with a bike in white on its long sides. */
+function locker(add: Piece, at: ReturnType<typeof placed>, wide: number, deep: number) {
+  bar(add, at(0, -deep / 2, 1.2), at(0, deep / 2, 1.2), wide, 1.2, GREEN)
+  bar(add, at(0, -deep / 2 - 0.04, 1.27), at(0, deep / 2 + 0.04, 1.27), wide + 0.08, 0.08, SHELL)
+  for (const side of [-1, 1]) {
+    const line = (...points: (readonly [number, number])[]) => {
+      for (let i = 1; i < points.length; i++) {
+        const [[u, h], [v, j]] = [points[i - 1], points[i]]
+        const [du, dh] = [v - u, j - h].map((d) => (d * 0.02) / Math.hypot(v - u, j - h))
+        const spot = (along: number, up: number) => at(side * (wide / 2 + 0.01), along, up)
+        slab(add, [spot(u + dh, h - du), spot(v + dh, j - du), spot(v - dh, j + du), spot(u - dh, h + du)], WHITE)
+      }
+    }
+    for (const hub of [-0.42, 0.42])
+      line(
+        ...Array.from({ length: 13 }, (_, i): [number, number] => [
+          hub + 0.28 * Math.cos((i * Math.PI) / 6),
+          0.42 + 0.28 * Math.sin((i * Math.PI) / 6),
+        ]),
+      )
+    line([-0.42, 0.42], [-0.02, 0.42], [0.3, 0.82], [-0.2, 0.82], [-0.42, 0.42])
+    line([-0.02, 0.42], [-0.24, 0.94])
+    line([-0.34, 0.94], [-0.14, 0.94])
+    line([0.42, 0.42], [0.26, 0.98], [0.42, 0.98])
   }
 }
 

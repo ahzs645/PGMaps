@@ -972,6 +972,9 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
   0.15 m each and were not counted.
 - The bus shelter and the bike shelter beside it stand where the aerial photo has them, with roof heights from the
   survey. The bus shelter's roof is twisted, so opposite corners are the high ones. Its posts and glass are spaced by eye.
+- Both bike shelters are the same model: two bays of 2.8 m, each a smoked curved roof on green steel, 1.2 m apart and
+  open on one side. The one by Building 08 was placed from the front posts in three street photos, the one south of
+  McCaffray Hall from the aerial photo. That one also has green lockers between its bays (1.25 m high, by eye).
 - Left off because their place or shape was too uncertain: the steps at the Library's north door, a low flight on the
   plaza south-west of the Library and the covered passage at Neyoh. Dropped kerbs are not drawn.
 
