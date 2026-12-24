@@ -1,4 +1,4 @@
-import { DoorOpen, Spline } from 'lucide-react'
+import { DoorOpen, Snowflake, Spline } from 'lucide-react'
 import { doorRows, type DoorRow } from '../doorDraft'
 import { floorName } from '../campus'
 import { heldOf, removeMany } from '../manyPaths'
@@ -18,6 +18,7 @@ import {
   type PathDesk,
 } from '../pathDraft'
 import type { PathEdits } from '../pathEditsFile'
+import { snowName, snowRoute, snowRoutes, spanLines, spanMetres } from '../snowDraft'
 import type { PathPreview, PathTool } from '../state/paths'
 import type { Next } from '../PathEditor'
 import { distanceText, type XY } from '../walking'
@@ -76,7 +77,24 @@ export function searchPaths(context: PathContext, query: string): SearchItem[] {
         open: () => openDoor(row, context),
       }),
     )
-  return [...paths, ...doors]
+  // A path is found once, under Paths, and its snow clearing is set there.
+  const cleared = snowRoutes(desk, nameOf)
+    .filter(({ id, name, kind }) => kind !== 'Path' && textMatches([name, id].join(' '), query))
+    .slice(0, LIMIT)
+    .map(
+      (route): SearchItem => ({
+        id: route.id,
+        kind: 'Snow clearing',
+        name: route.name,
+        detail: [route.kind, route.id, distanceText(spanMetres(desk, route))].join(' · '),
+        icon: Snowflake,
+        open: () => {
+          goTo('paths')
+          choose({ snow: { id: route.id }, show: true })
+        },
+      }),
+    )
+  return [...paths, ...doors, ...cleared]
 }
 function openDoor({ path, to, door }: DoorRow, { choose, goTo }: PathContext, reveal = true) {
   goTo('doors', { reveal })
@@ -132,13 +150,14 @@ export function pathChecks(context: PathContext): Check[] {
       title: 'Path changes to fix first',
       explain: 'The paths cannot be saved until these are put right.',
       run: () =>
-        preview.wrong.map(({ path, door, message }, i): Problem => {
+        preview.wrong.map(({ path, door, snow, message }, i): Problem => {
           const row = door ? doorRows(desk).find((d) => d.room === door) : undefined
           return {
             id: String(i),
-            name: path ? nameOf(path) : door ? 'Door ' + door : 'Paths',
+            name: path ? nameOf(path) : door ? 'Door ' + door : snow ? snowName(desk, snow, nameOf) : 'Paths',
             message,
             ...(path && pathLinesNow(desk, path).length ? at('paths', { path }) : undefined),
+            ...(snow && snowRoute(desk, snow, nameOf) && at('paths', { snow: { id: snow } })),
             ...(row?.path && at('doors', { path: row.path, node: row.to })),
           }
         }),
@@ -202,8 +221,29 @@ export function middleOf(desk: PathDesk, line: readonly XY[]): XY | undefined {
 }
 
 export function pathSelection({ desk, nameOf, tool, act, choose, fit }: PathContext): Selection | undefined {
-  const { path, node, edge, many } = tool
+  const { path, node, edge, many, snow } = tool
   const linesOf = (id: string) => pathLinesNow(desk, id).map((line) => line.map((n) => placeOf(desk, n)!))
+  if (snow) {
+    const { id, from, to, section } = snow
+    const route = id ? snowRoute(desk, id, nameOf) : undefined
+    return {
+      name: route ? 'Snow clearing of ' + route.name : 'Snow clearing',
+      show: route && (() => fit(spanLines(desk, route, { from, to }).flat())),
+      // The last thing chosen first: the end of the section, its start, the section, the route.
+      clear: () =>
+        choose(
+          to !== undefined
+            ? { snow: { id, section, from } }
+            : from !== undefined
+              ? { snow: { id, section } }
+              : section
+                ? { snow: { id } }
+                : id
+                  ? { snow: {} }
+                  : undefined,
+        ),
+    }
+  }
   if (many?.length) {
     const free = many.length - heldOf(desk, many).length
     return {

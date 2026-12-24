@@ -16,6 +16,8 @@ import { readDetails, readFacilityFloors, type FacilityDetails } from '../roomAr
 import marksUrl from '../campus-marks.json?url'
 import siteUrl from '../campus-site.json?url'
 import { readCampusSite } from '../campusSite'
+import { readRoads, type SnowRoad } from '../snow'
+import roadsUrl from '../unbc-roads.geojson?url'
 import { readMarks } from '../campusMarks'
 import officesUrl from '../campus-directory.json?url'
 import { officeDirectory, type OfficePacket } from '../offices'
@@ -117,6 +119,19 @@ export const campusSiteAtom = toolRuntime
     }),
   )
   .pipe(Atom.withLabel('indoor-maps:campus-site'))
+/** The roads, for one that is cleared of snow. */
+export const snowRoadsAtom = toolRuntime
+  .atom(
+    Effect.gen(function* () {
+      const files = yield* DataFiles
+      return yield* Effect.tryPromise({
+        try: async (signal) => readRoads(await files.json<GeoJSON.FeatureCollection>(roadsUrl, signal)),
+        catch: failed,
+      })
+    }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:snow-roads'))
+export const snowRoadsIdle = notAsked<SnowRoad[], Error>('indoor-maps:snow-roads-idle')
 /** The same with this browser's changes. */
 export const editedMarksAtom = toolRuntime
   .atom((get) =>

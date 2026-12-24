@@ -1929,6 +1929,11 @@ Choose one in the list or on the map.
   entrance, and directions go in and out there. Drag its mark to the doorway.
 - **Disconnect** takes a door out of directions. A reviewed door stays in the
   **Doors** list to put back.
+- **Snow clearing** on a chosen path gives all of it a priority from 1 to 4, or none. **Set a section** does a part:
+  tap the point where it starts, then where it ends, and choose the priority. **From** and **To** list the same
+  points for the keyboard. **Snow clearing** above the list of paths also has the roads and the other cleared walks.
+  Sections go by the points of the path, so they move with it. When a point at an end is removed, the section runs to
+  the next point. A road goes by the points of its line in `unbc-roads.geojson`.
 - **Try a walk** (`?edit=walk`) gives directions with the changes before they are
   saved, outdoors and to any room. The walk is still there after a change in another step.
 
@@ -1944,7 +1949,8 @@ differs from the trail map and names the trail version it belongs to, so changes
 made to another version are refused.
 
 Doors are saved by room number, with the path point each meets. `null` is a door
-that was disconnected.
+that was disconnected. `snow` holds the snow clearing (**Optional reference layers**). A file without it leaves the
+snow clearing as it is.
 
 ### Edit access
 
@@ -2064,17 +2070,21 @@ still need confirmation on site.
 **Campus layers** lets you compare Walk, Original or Review with these
 independent overlays. Neither layer supplies routing edges.
 
-- **Snow clearing priority** shows the four [UNBC Facilities plans](https://www.unbc.ca/facilities/snow-and-ice-removal),
-  dated September 25, 2019. P1 red covers key approaches, including stairs.
-  P2 yellow includes the west Sport Centre approach and parking sidewalks.
-  P3 green includes the bus loop sidewalk and drop-off routes. P4 cyan
-  includes other walks, fire lanes, hydrants and exits. P1 and P2 may be
-  repeated before P3. Conditions and clearing times are unknown.
-  The GeoJSON contains the approximate highlight bands, registered to
-  City of Prince George building outlines in NAD83(CSRS) / UTM zone 10N
-  (EPSG 3157) and exported as longitude and latitude. Each feature
-  records its PDF URL. The band width is a graphic convention. It cannot
-  establish a public door, crossing, surface width or step-free route.
+- **Snow clearing priority** draws the priorities of the four [UNBC Facilities plans](https://www.unbc.ca/facilities/snow-and-ice-removal),
+  dated September 25, 2019, as lines along the campus paths and roads. Show all four or one at a time. P1 is red,
+  P2 yellow, P3 green and P4 blue, and each line carries its number. A tap says what UNBC clears at that priority.
+  **Path slope** is off while they show, since both colour the same lines. P1 and P2 may be repeated before P3.
+  UNBC gives no clearing times.
+  `path-edits.json` holds the lines under `snow`: `sections` by path or road, and `walks` for the 20 cleared walks
+  that are not campus paths, such as the parking lot sidewalks. They are for looking at only, and directions
+  never use them. `snow.ts` turns them into lines. Where two sections meet, the lower number holds.
+  [snow_routes.py](../scripts/indoor-maps/snow_routes.py) made them from the plans' highlighted bands in
+  `unbc-winter.geojson`, which the app no longer draws. Run it with `--write` to make them again. That replaces every
+  priority in the file, so repeat the ones set in the editor since, or put them in the script. The bands are
+  approximate, registered to City of Prince George building outlines in NAD83(CSRS) / UTM zone 10N (EPSG 3157).
+  Against the totals in the plans' legends the lines measure P1 582 of 627 m, P2 1,527 of 1,609 m, P3 816 of 860 m
+  and P4 2,290 of 2,472 m. Missing are the pads at doors, short stubs, and the hydrants, compost and trailer of P4.
+  The plans cannot establish a public door, a crossing or a step-free route.
 - **Roads and parking aisles** shows road alignments from
   [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
   under ODbL 1.0. The separate unbc-roads.geojson contains clipped

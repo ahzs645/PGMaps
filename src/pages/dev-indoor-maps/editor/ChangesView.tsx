@@ -19,6 +19,8 @@ import { pathPreviewAtom, pathsAtom } from '../state/paths'
 import { placePreviewAtom, placesAtom } from '../state/places'
 import { organizationPreviewAtom, organizationsAtom } from '../state/review'
 import { useOpenAccess } from '../useTapAccess'
+import { snowPriorities } from '../snow'
+import { revertSnow, snowName, snowOf, snowRoute } from '../snowDraft'
 import type { EditorStep } from './steps'
 
 /** Everything changed so far, in every file, and what has to be fixed before it can be saved. */
@@ -87,6 +89,26 @@ export function ChangesView({
       />
     )
   })
+  const snow = preview.snow.map((id) => {
+    const own = snowOf(desk, id).map((s) => s.priority)
+    const now = snowPriorities.filter((p) => own.includes(p))
+    return (
+      <Row
+        key={id}
+        title={snowName(desk, id, nameOf)}
+        note={(now.length ? 'Priority ' + now.join(', ') : 'No priority') + ' · ' + id}
+        onOpen={
+          snowRoute(desk, id, nameOf)
+            ? () => {
+                onStep('paths')
+                choosePath({ snow: { id }, show: true })
+              }
+            : undefined
+        }
+        onRevert={() => actPaths({ edit: (now) => revertSnow(now, desk.file, id) })}
+      />
+    )
+  })
   const { draft } = groups
   const organizations = [
     ...Object.entries(draft.groups).map(([id, { was, now }]) => (
@@ -139,7 +161,10 @@ export function ChangesView({
     />
   ))
   const wrong = [
-    ...preview.wrong.map((p) => [p.path ? nameOf(p.path) : p.door, p.message]),
+    ...preview.wrong.map((p) => [
+      p.path ? nameOf(p.path) : (p.door ?? (p.snow && snowName(desk, p.snow, nameOf))),
+      p.message,
+    ]),
     ...offices.wrong.map((p) => [p.id && (offices.offices.group(p.id)?.name ?? p.id), p.message]),
     ...placePreview.problems.flatMap((p) =>
       p.fix ? [[places.marks.find((mark) => mark.id === p.id)?.name || p.id, p.message]] : [],
@@ -164,14 +189,20 @@ export function ChangesView({
       )}
       <Part title="Paths" rows={paths} />
       <Part title="Doors" rows={entrances} />
+      <Part title="Snow clearing" rows={snow} />
       <Part title="Offices" rows={organizations} />
       <Part title="Places" rows={marks} />
       <Part title="Access" rows={rules} />
-      {!paths.length && !entrances.length && !organizations.length && !marks.length && !rules.length && (
-        <p role="status" className="p-3 text-sm text-muted-foreground">
-          Nothing has changed yet.
-        </p>
-      )}
+      {!paths.length &&
+        !entrances.length &&
+        !snow.length &&
+        !organizations.length &&
+        !marks.length &&
+        !rules.length && (
+          <p role="status" className="p-3 text-sm text-muted-foreground">
+            Nothing has changed yet.
+          </p>
+        )}
     </div>
   )
 }

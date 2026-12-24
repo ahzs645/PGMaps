@@ -276,6 +276,8 @@ export function createWalking(
     approaches: patch && approaches,
     /** The path editor's changes to which path each door meets. */
     doors: edits?.doors,
+    /** Which stretches are cleared of snow first. It never changes a route. */
+    snow: edits?.snow,
     pathIds,
     originalChoices,
     networkLength,

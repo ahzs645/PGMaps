@@ -9,6 +9,8 @@ import campusPathsUrl from '../campus-paths.json?url'
 import { differentDoors, doorProblems } from '../doorDraft'
 import type { ApproachPacket } from '../entrances'
 import editsUrl from '../path-edits.json?url'
+import { readRoads, type SnowEnd } from '../snow'
+import { differentSnow } from '../snowDraft'
 import {
   changePaths,
   cutOff,
@@ -25,6 +27,7 @@ import {
 } from '../pathDraft'
 import { formatEdits, readEdits, type PathEdits } from '../pathEditsFile'
 import trailsUrl from '../trails.json?url'
+import roadsUrl from '../unbc-roads.geojson?url'
 import { createWalking, type TrailPacket, type Walking, type XY } from '../walking'
 import { campusAtom } from './web'
 
@@ -38,11 +41,12 @@ const readPathsAtom = toolRuntime
       const files = yield* DataFiles
       return yield* Effect.tryPromise({
         try: async (signal) => {
-          const [bytes, packet, paths, approaches] = await Promise.all([
+          const [bytes, packet, paths, approaches, roads] = await Promise.all([
             files.bytes(editsUrl, signal),
             files.json<TrailPacket>(trailsUrl, signal),
             files.json<CampusPaths>(campusPathsUrl, signal),
             files.json<ApproachPacket>(approachesUrl, signal),
+            files.json<GeoJSON.FeatureCollection>(roadsUrl, signal),
           ])
           const edits = readEdits(JSON.parse(new TextDecoder().decode(bytes)))
           if (!edits) throw Error('The project’s path changes could not be read.')
@@ -52,6 +56,7 @@ const readPathsAtom = toolRuntime
             saved: { hash: Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join(''), edits } as SavedPaths,
             walks,
             held: heldPlaces(walks, approaches),
+            roads: readRoads(roads),
             network: (edits: PathEdits) => createWalking(packet, paths, approaches, edits),
           }
         },
@@ -120,8 +125,8 @@ export const pathsAtom = Atom.writable(
     const { kept, saved: keeps } = get(keptPathsAtom)
     return AsyncResult.map(get(readPathsAtom), (read) => {
       const { hash, edits: file } = saved ?? read.saved
-      const { walks, held } = read
-      const desk = { walks, held, file, hash, kept: keeps }
+      const { walks, held, roads } = read
+      const desk = { walks, held, roads, file, hash, kept: keeps }
       if (!kept) return { ...desk, edits: file, history: startPaths(file) }
       if (formatEdits(kept.was) === formatEdits(file))
         return { ...desk, edits: kept.history.now, history: kept.history }
@@ -151,6 +156,8 @@ export type PathPreview = {
   /** What differs from the project's file. */
   changed: string[]
   doors: string[]
+  /** Paths, roads and walks whose snow clearing differs. */
+  snow: string[]
   wrong: ReturnType<typeof pathProblems>
   /** Paths that no walk from the bus shelter reaches any more. */
   apart: string[]
@@ -163,13 +170,15 @@ export const pathPreviewAtom = Atom.make((get): AsyncResult.AsyncResult<PathPrev
     const wrong = [...pathProblems(desk), ...doorProblems(desk)]
     const changed = differentPaths(desk, desk.file)
     const doors = differentDoors(desk, desk.file)
+    const snow = differentSnow(desk.edits, desk.file)
     try {
-      return { changed, doors, wrong, apart: cutOff(desk), network: read.network(desk.edits) }
+      return { changed, doors, snow, wrong, apart: cutOff(desk), network: read.network(desk.edits) }
     } catch {
       const before = last && AsyncResult.isSuccess(last) ? last.value.network : read.network(desk.file)
       return {
         changed,
         doors,
+        snow,
         wrong: wrong.length ? wrong : [{ message: 'The paths could not be joined up. Undo the last change.' }],
         apart: [],
         network: before,
@@ -190,6 +199,8 @@ export type PathTool = {
   draw?: { end?: string; spots: Spot[] }
   /** Several paths are being chosen, to change together. */
   many?: string[]
+  /** Snow clearing is being set: on this route, or on the one chosen next, and between these points of it. */
+  snow?: { id?: string; from?: SnowEnd; to?: SnowEnd; section?: true }
   /** What `show` brings into view, when that is less than the whole path. */
   at?: XY[]
   /** Points let go near another path join it. */

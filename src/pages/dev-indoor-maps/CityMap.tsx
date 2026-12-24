@@ -90,6 +90,7 @@ import { IndoorLegend } from './IndoorLegend'
 import { slopeLegend } from './campusGround'
 import { campusPalette, drawingColours, indoorLegend, type IndoorLegendEntry } from './presentation'
 import type { RoomLabel } from './roomLabels'
+import { snowLegend } from './snow'
 import { headingOf, stepCamera } from './stepCamera'
 import { useDark } from './useDark'
 
@@ -714,7 +715,9 @@ export default function CityMap({
   const showDoorways =
     doorways && ((campus && outdoorPaths && !inside && !outline && !trip && !sportFocus) || planner?.mode === 'walk')
   if (showDoorways) drawn.add('approach')
-  const sloped = !pathEditor && planner?.mode === 'walk' && planner.access.slope && !!planner.slopes
+  const priority = pathEditor || !planner ? 'off' : planner.access.priority
+  const sloped =
+    !pathEditor && planner?.mode === 'walk' && planner.access.slope && !!planner.slopes && priority === 'off'
   if (planner && !sloped) drawn.add('path')
   if (review) for (const id of ['path', 'route-outdoors']) drawn.add(id)
   if (overview && outside) {
@@ -751,6 +754,7 @@ export default function CityMap({
   }, [step, fit])
   const campusLegend = [
     ...(sloped ? slopeLegend() : []),
+    ...snowLegend(priority),
     ...indoorLegend('campus', { dark, route: true }).filter((entry) => drawn.has(entry.id)),
   ]
   const roomLegend = indoorLegend(flat ? 'plan' : '3d', {

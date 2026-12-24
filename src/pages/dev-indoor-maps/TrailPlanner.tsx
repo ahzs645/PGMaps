@@ -175,7 +175,7 @@ export function TrailPanel({ plan: p, onDirections }: { plan: Planner; onDirecti
   const { mode, from, to, route, review, original } = p
   const { walks, totalLength, nameOf, originalChoices, pathLength, networkLength } = p.network
   // Coloured by slope, the paths do not tell the added approaches apart.
-  const sloped = mode === 'walk' && p.access.slope && !!p.slopes
+  const sloped = mode === 'walk' && p.access.slope && p.access.priority === 'off' && !!p.slopes
   return (
     <>
       {mode === 'walk' ? (

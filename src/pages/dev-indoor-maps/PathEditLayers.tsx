@@ -30,6 +30,9 @@ import {
 import { PathBox } from './PathBox'
 import { finishDrawing } from './PathEditor'
 import { campusPalette } from './presentation'
+import { snowRoute, spanLines } from './snowDraft'
+import { SnowEditLayers, useSnowLines } from './SnowEditLayers'
+import { SnowLayers } from './SnowLayers'
 import { editorLayersAtom, pickListAtom, type PickItem } from './state/editorView'
 import { pathPreviewAtom, pathsAtom, pathToolAtom } from './state/paths'
 import { useDark } from './useDark'
@@ -94,7 +97,7 @@ function Layers({
   const { map, isLoaded } = useMap()
   const dark = useDark()
   const palette = campusPalette(dark)
-  const { path, node: point, draw, join, show, connect, many } = tool
+  const { path, node: point, draw, join, show, connect, many, snow } = tool
   const [zoom, setZoom] = useState(17)
   const [refit, setRefit] = useState(0)
   /** The point under the finger, and what it would join. */
@@ -106,7 +109,18 @@ function Layers({
     () => (id: string) => pathLinesNow(desk, id).map((line) => line.map((n) => placeOf(desk, n)!)),
     [desk],
   )
+  const priorities = useSnowLines(desk, nameOf)
+  // With one path open its own priorities show, so that a change made in its form does.
+  const shown = useMemo(
+    () =>
+      snow
+        ? priorities
+        : { ...priorities, features: priorities.features.filter((f) => path && f.properties.id === path) },
+    [priorities, snow, path],
+  )
   const framing = useEffectEvent(() => {
+    const cleared = snow?.id ? snowRoute(desk, snow.id, nameOf) : undefined
+    if (cleared) return spanLines(desk, cleared, snow).flat()
     const own = tool.at ?? (path ? [path] : (many ?? [])).flatMap((id) => places(id).flat())
     return own.length ? own : allPaths(desk).flatMap((id) => places(id).flat())
   })
@@ -147,7 +161,7 @@ function Layers({
   const doors = useMemo(() => doorRows(desk), [desk])
   const drawing = !!draw
   const doorsShown =
-    (zoom < DOORS || !doorsOn) && !connect ? [] : doors.filter((row) => row.path || connect || draw || drag)
+    ((zoom < DOORS || !doorsOn) && !connect) || snow ? [] : doors.filter((row) => row.path || connect || draw || drag)
   const chosen = useMemo(() => {
     if (!path)
       return {
@@ -290,6 +304,10 @@ function Layers({
         color={['match', ['get', 'tone'], 'changed', colours.changed, palette.path]}
         width={3}
       />
+      {shown.features.length > 0 && !draw && <SnowLayers data={shown} order={snow ? 31 : 25} quiet />}
+      {snow && (
+        <SnowEditLayers desk={desk} nameOf={nameOf} pixel={() => reach() / REACH} offer={offer} onChoose={onChoose} />
+      )}
       <MapLineLayer {...shared} data={links} layerOrder={22} color={palette.path} width={2} dashArray={[1, 1.4]} />
       <MapLineLayer {...shared} data={closed} layerOrder={22} color={colours.closed} width={3} dashArray={[2, 1.6]} />
       <MapLineLayer
@@ -302,7 +320,7 @@ function Layers({
       />
       <MapLineLayer {...shared} data={chosen.stretch} layerOrder={31} color={dark ? '#ffffff' : '#0f172a'} width={7} />
       <MapLineLayer {...shared} data={moving} layerOrder={32} color={colours.chosen} width={3} dashArray={[2, 1]} />
-      {!draw && (
+      {!draw && !snow && (
         <MapLineLayer
           data={tappable}
           layerOrder={42}
@@ -458,7 +476,7 @@ function Layers({
           </MarkerContent>
         </MapMarker>
       )}
-      {!draw && (
+      {!draw && !snow && (
         <PathBox
           onBox={(corners) => {
             const found = pathsIn(desk, corners)
@@ -470,7 +488,7 @@ function Layers({
         />
       )}
       <FitButton
-        label={path ? 'Fit this path' : many?.length ? 'Fit these paths' : 'Fit all paths'}
+        label={path || snow?.id ? 'Fit this path' : many?.length ? 'Fit these paths' : 'Fit all paths'}
         onClick={() => {
           setTool({ ...tool, at: undefined })
           setRefit((i) => i + 1)

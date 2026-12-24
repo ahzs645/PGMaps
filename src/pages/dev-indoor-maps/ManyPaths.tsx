@@ -10,6 +10,8 @@ import { describeMany, heldOf, metresOfMany, MIXED, removeMany, sharedFields, to
 import { allPaths, pathLinesNow, type describePath } from './pathDraft'
 import { pathKinds, type Shared } from './PathEditor'
 import type { PathKind } from './pathEditsFile'
+import { SnowSelect } from './SnowClearing'
+import { setSnowMany, snowRoute, spanSnow } from './snowDraft'
 import { pathsAtom } from './state/paths'
 import { distanceText } from './walking'
 
@@ -22,6 +24,7 @@ export function ManyPaths({ desk, nameOf, choose, many: chosen }: Shared & { man
   const shared = sharedFields(desk, many)
   const set = (patch: Parameters<typeof describePath>[2], field?: string) =>
     act({ edit: (now) => describeMany(now, many, patch), field })
+  const cleared = new Set(many.map((id) => spanSnow(desk, snowRoute(desk, id, nameOf)!)))
   const rest = allPaths(desk).filter((id) => pathLinesNow(desk, id).length && !many.includes(id))
   return (
     <>
@@ -68,6 +71,11 @@ export function ManyPaths({ desk, nameOf, choose, many: chosen }: Shared & { man
               <option value="open">Open</option>
               <option value="closed">Closed</option>
             </SelectField>
+            <SnowSelect
+              label="Snow clearing"
+              value={cleared.size > 1 ? MIXED : [...cleared][0]}
+              onChange={(priority) => act({ edit: (now) => setSnowMany(now, many, priority) })}
+            />
             <FormField label="Note">
               <input
                 className={FORM_INPUT_CLASS}
