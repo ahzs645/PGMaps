@@ -19,6 +19,8 @@ const date = 'December 24, 2026'
 const said = (ops: readonly DrawOp[]) => ops.flatMap((op) => (op.op === 'text' ? [op.text] : []))
 const boxes = (ops: readonly DrawOp[]) => ops.flatMap((op) => (op.op === 'rect' && !op.fill ? [op] : []))
 
+type Paved = { id?: string; properties: { kind: string }; geometry: { type: string; coordinates: unknown } }
+
 /** Whether a point is in a shape. */
 const within = ([x, y]: Point, ring: Point[]) =>
   ring.reduce((odd, [ax, ay], i) => {
@@ -96,7 +98,6 @@ describe('the campus drawing', () => {
   })
 
   it('keeps the sidewalks off the lot between the Library and Building 09, and takes its path to Lot B', () => {
-    type Paved = { id?: string; properties: { kind: string }; geometry: { type: string; coordinates: unknown } }
     const features: Paved[] = read('./campus-roads.json').features
     const rings = (id: string) => {
       const { type, coordinates } = features.find((f) => f.id === id)!.geometry
