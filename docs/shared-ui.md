@@ -1808,7 +1808,9 @@ uses the shared pieces in `src/components/raster-data/` over the source catalogu
 `src/lib/rasterSources/` ([Raster data sources](raster-sources.md)): `RasterSourcePicker` (sources by
 theme, years, the ones that cannot be read with why, **Add your own**), `RasterViewLayer` with
 `useRasterView` (read by view window, drawn at the window's corners), and `RasterSaveSection` (Save for
-GIS over the host's areas, the view or a drawn area). Never write a reader or a picker for one dataset:
+GIS over the host's areas, the view or a drawn area). A field of readings where the shape matters more
+than any class, such as magnetics, uses `useField`, `FieldLayer` and `FieldControls`
+([Geophysics rasters](geophysics-rasters.md)). Never write a reader or a picker for one dataset:
 add a source file, or an access kind to `read.ts` when a new kind of host needs one.
 
 ## Imagery by date

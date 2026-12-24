@@ -86,6 +86,13 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
 - **Highest sample** colours the map from every assay in the package. It reads
   them all once, the first time a metal is chosen.
 
+## Geophysics
+
+The magnet button in the map's title bar draws a magnetic or gravity map under the
+holes ([Geophysics rasters](geophysics-rasters.md)). Nothing is read until it is
+switched on. Pointing at a hole then gives the reading there. These grids are public
+and ship with the site; the holes still never leave the browser.
+
 ## Layouts
 
 The page is a `DashboardWorkspace` (`docs/shared-ui.md`, _Chart dashboards_). Its
@@ -103,7 +110,7 @@ the open hole share one bar; what colours the map is in the map's own title bar.
   above, tested in `analysis.test.ts` and `summary.test.ts`.
 - `src/pages/dev-drillholes/` holds the opening screen and the explorer:
   `HoleBar.tsx` and `Findings.tsx` (the open record and its warnings),
-  `Underground.tsx`, `EstimateBar.tsx` and `holesScene.ts` (3D), `DepthLog.tsx` and
+  `Underground.tsx`, `EstimateBar.tsx` and `holesScene.ts` (3D), `Geophysics.tsx`, `DepthLog.tsx` and
   `LogStrip.tsx` (best intervals and the log), and `ReportCharts.tsx`. The metal,
   colours and marked depth the panes share live in `useHoles.ts`. The table is
   `BcerTable`.

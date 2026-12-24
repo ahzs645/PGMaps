@@ -213,6 +213,18 @@ on the second zoom out were long, at most 78 ms. The sampler detects
 saturated pixels on the combined map canvas. The separate offline test
 checks the actual counts, score filters, selection and exported rows.
 
+### Geophysics under the drillholes
+
+The [magnetic and gravity maps](geophysics-rasters.md) are read whole, once, as one
+picture. A stretch over what is on screen is worked out again when the map stops, and
+the last picture stays until then. Run with
+`--setup scripts/map-loading/setups/drillhole-geophysics.mjs`, which needs a data
+package in `DRILLHOLE_PACKAGE`.
+
+On 24 December 2026 (software rendering) the drag, zoom in and zoom out sampled
+222/43/55 frames, and two changes of source 4 each. No frame lacked the layer or went
+blank. The gestures made no request; the first change to gravity made two.
+
 ### Cloudburst
 
 The [rain map](cloudburst.md) draws a cutaway with Three.js. The test samples

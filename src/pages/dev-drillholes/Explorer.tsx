@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Drill, FileText, Mountain } from 'lucide-react'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
@@ -11,7 +11,8 @@ import {
   TabbedDashboard,
   useDashboardLayout,
 } from '@/components/ui/dashboard-workspace'
-import { Map, MapControls, MapMarker, MapScaleBar, MarkerContent } from '@/components/ui/map'
+import { FieldLayer } from '@/components/raster-data/FieldLayer'
+import { Map, MapControls, MapMarker, MapScaleBar, MarkerContent, useMap } from '@/components/ui/map'
 import { useFlyToSelection } from '@/components/ui/map-fly-to'
 import { MapPaneLegend } from '@/components/ui/map-key'
 import { MapCircleLayer } from '@/components/ui/map-layers'
@@ -20,6 +21,8 @@ import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { TabBar } from '@/components/ui/tab-bar'
 import { TilePane } from '@/components/ui/tiled-workspace'
+import { readingAt } from '@/lib/rasterSources/stretch'
+import type { LonLatBounds } from '@/lib/rasterSources/window'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useSetUrlParams } from '@/hooks/useUrlState'
 import { formatGrade, NOT_ASSAYED, NOT_DETECTED } from '@/lib/drillholes/grades'
@@ -30,6 +33,7 @@ import { useTheme } from '@/lib/theme/ThemeProvider'
 import { cn } from '@/lib/utils'
 import { BcerTable } from '../dev-bcer/WellTable'
 import { DepthLog } from './DepthLog'
+import { GeophysicsButton, useGeophysics } from './Geophysics'
 import { HoleBar } from './HoleBar'
 import { gradeColor, legendOf, NO_RESULT, type Theme } from './paints'
 import { ReportCharts } from './ReportCharts'
@@ -125,6 +129,14 @@ function SelectedMarker({ site }: { site: Site }) {
   )
 }
 
+function GoTo({ bounds }: { bounds: LonLatBounds | null }) {
+  const { map } = useMap()
+  useEffect(() => {
+    if (map && bounds) map.fitBounds(bounds, { padding: 24 })
+  }, [map, bounds])
+  return null
+}
+
 export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites: readonly Site[]; aside: ReactNode }) {
   const [params] = useSearchParams()
   const setParams = useSetUrlParams()
@@ -212,6 +224,15 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
     choosePaint,
     pick,
   } = useHoles(data, sites, selected, select)
+  const geophysics = useGeophysics()
+  const field = geophysics.shown
+  const readingUnder = (id: string): [string, string][] => {
+    const site = field && rows.find((row) => row.id === id)
+    const reading = site ? readingAt(field.field, site.lon, site.lat) : null
+    return field && reading !== null
+      ? [[field.source.label, `${whole.format(reading)} ${field.source.values?.unit ?? ''}`.trim()]]
+      : []
+  }
   const { columns, hidden, suffix } = arrange(layout.hidden, hole !== null, useMediaQuery(DASHBOARD_QUERY))
   const kilometres = rows.reduce((sum, site) => sum + (site.length ?? 0), 0) / 1000
 
@@ -316,6 +337,7 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
                       </label>
                     )
                   }
+                  actions={<GeophysicsButton {...geophysics} />}
                 >
                   {() => (
                     <div className="relative min-h-0 flex-1 overflow-hidden rounded-lg border">
@@ -329,8 +351,9 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
                           data={points}
                           color={['get', 'color']}
                           radius={DOT_RADIUS}
-                          strokeWidth={0.5}
+                          strokeWidth={field ? 1.25 : 0.5}
                           opacity={0.85}
+                          layerOrder={2}
                           selectedId={selected?.id ?? null}
                           onFeatureClick={(id) => select(String(id))}
                           hoverHtml={(properties) =>
@@ -347,23 +370,30 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
                                       ],
                                     ]
                                   : []),
+                                ...readingUnder(String(properties.id)),
                               ],
                             })
                           }
                         />
                         {selected && <SelectedMarker site={selected} />}
-                        <MapPaneLegend
-                          legend={
-                            metal !== null
-                              ? {
-                                  title: `Highest ${METALS[metal].label.toLowerCase()} sample`,
-                                  items: [...legendOf(metal, theme)],
-                                }
-                              : view === 'holes'
-                                ? { title: 'Data in the database', items: Object.values(CONTENTS) }
-                                : { title: 'Year', items: [...PERIODS, NO_YEAR] }
-                          }
-                        />
+                        <GoTo bounds={geophysics.goTo} />
+                        <FieldLayer id="drillhole-geophysics" shown={field} look={geophysics.look} layerOrder={1}>
+                          {(scale) => (
+                            <MapPaneLegend
+                              legend={{
+                                ...(metal !== null
+                                  ? {
+                                      title: `Highest ${METALS[metal].label.toLowerCase()} sample`,
+                                      items: [...legendOf(metal, theme)],
+                                    }
+                                  : view === 'holes'
+                                    ? { title: 'Data in the database', items: Object.values(CONTENTS) }
+                                    : { title: 'Year', items: [...PERIODS, NO_YEAR] }),
+                                scale,
+                              }}
+                            />
+                          )}
+                        </FieldLayer>
                       </Map>
                     </div>
                   )}

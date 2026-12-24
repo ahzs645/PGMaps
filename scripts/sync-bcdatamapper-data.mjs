@@ -63,6 +63,8 @@ const appOwnedDataPaths = [
   'trip-planner',
   // Brazil's power day: a dated snapshot packed by scripts/brazil-infrastructure/build.mjs (docs/brazil-infrastructure.md).
   'brazil-infrastructure',
+  // BC magnetic and gravity grids (docs/geophysics-rasters.md).
+  'geophysics',
 ]
 
 // App-owned data is not published by a scraper host, so a remote folder that
