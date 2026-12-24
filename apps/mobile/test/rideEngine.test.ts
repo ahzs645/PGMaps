@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { rendererUrl } from '@/lib/engines/catalogue'
 import { SITE_CONFIG } from '@/lib/siteConfig'
 import { dispatchControl } from '../src/ski/rideControls'
-import { fieldRidePlan, localWorkerEntry } from '../src/ski/rideEngine'
+import { fieldRidePlan, localWorkerEntry, planWithAdapter } from '../src/ski/rideEngine'
 
 describe('Field Free Ride', () => {
   it('requests the shared SmartImposter worker even with a touch screen, and releases its local entry', async () => {
@@ -38,6 +38,26 @@ describe('Field Free Ride', () => {
       })
     } finally {
       blob.mockRestore()
+    }
+  })
+
+  it('starts on Three.js at once where WebGPU has no adapter, and otherwise leaves the engine to try', async () => {
+    const plan = fieldRidePlan(true, true, true)
+    const asked = (requestAdapter: () => Promise<unknown>) => planWithAdapter(plan, { requestAdapter })
+    expect(await asked(async () => null)).toMatchObject({
+      engine: null,
+      reason: expect.stringMatching(/compatible graphics adapter/),
+    })
+    expect(await asked(async () => ({}))).toBe(plan)
+    expect(await asked(() => Promise.reject(Error('lost')))).toBe(plan)
+    expect(await planWithAdapter(plan, undefined)).toBe(plan)
+    vi.useFakeTimers()
+    try {
+      const silent = asked(() => new Promise(() => {}))
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(await silent).toBe(plan)
+    } finally {
+      vi.useRealTimers()
     }
   })
 

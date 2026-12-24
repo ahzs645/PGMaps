@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react'
+import { toByteArray } from 'base64-js'
 import { ActivityIndicator, AppState, Modal, StyleSheet, Text, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -8,6 +9,7 @@ import { Glass } from '../components/Glass'
 import { useLiveAction } from '../components/useLiveAction'
 import { useTheme } from '../components/theme'
 import type { RideFiles, RideSource } from './storage'
+import { shareTable } from '../features/map/shareTable'
 import { RideMenu } from './RideMenu'
 import {
   type RidePause,
@@ -24,6 +26,8 @@ import type { PlannedRide } from './loadRide'
 
 // Changes to charge and boost should only redraw the controls, never send props back to the game.
 const Game = memo(SkiRide)
+// Why the other renderer is not drawing holds for every ride: say it once while the app is open.
+const told = new Set<string>()
 const dom = {
   style: { flex: 1 },
   scrollEnabled: false,
@@ -97,8 +101,12 @@ function RideSurface({
     setPaused(snapshot)
   })
   const renderer = useLiveAction(async (next: RideDisplay) => setDisplay(next))
+  const picture = useLiveAction((url: string, name: string) =>
+    shareTable(name.replace(/\.png$/, ''), [toByteArray(url.slice(url.indexOf(',') + 1))], 'png', 'picture'),
+  )
   useEffect(() => {
-    if (!ready || !display?.reason) return
+    if (!ready || !display?.reason || told.has(display.reason)) return
+    told.add(display.reason)
     setNotice(true)
     const timer = setTimeout(() => setNotice(false), 5500)
     return () => clearTimeout(timer)
@@ -107,7 +115,9 @@ function RideSurface({
   const transfer = useRef<AbortController | null>(null)
   const [loaded, setLoaded] = useState(0)
   const read = useLiveAction(async (name: string) => {
-    const controller = (transfer.current ??= new AbortController())
+    // The web view can start over, when iOS takes its memory back or a file changes: it reads the hill again.
+    if (!transfer.current || transfer.current.signal.aborted) transfer.current = new AbortController()
+    const controller = transfer.current
     const bytes = await files.read(name, source, controller.signal)
     if (source === 'online') setLoaded((count) => count + 1)
     return bytes
@@ -155,6 +165,7 @@ function RideSurface({
               place={place}
               conditions={conditions}
               display={renderer}
+              picture={picture}
               pause={pause}
               insets={insets}
               active={playing}
@@ -192,7 +203,7 @@ function RideSurface({
               startRun={(runId) => game.current?.startRun?.(runId)}
             />
             {notice && playing && state.visible && display?.reason && (
-              <View pointerEvents="none" style={[styles.notice, { top: insets.top + 180 }]}>
+              <View pointerEvents="none" style={[styles.notice, { top: insets.top + 194 }]}>
                 <Glass style={styles.reason}>
                   <Text style={{ color: theme.label, textAlign: 'center' }}>
                     {display.reason} Using {display.label}.

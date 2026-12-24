@@ -37,6 +37,8 @@ const CAMERA =
   'Take pictures to attach to your field notes. Shared projects can include the photos and their locations.'
 const PHOTOS =
   'Attach selected photos to your observations. PGMaps uses their location when available to align them with the terrain.'
+// Without this, Save Image in a share sheet asks for the whole photo library.
+const SAVE_PHOTOS = 'Save the map and ride pictures you choose to keep.'
 
 export default function config({ config: given }: ConfigContext): ExpoConfig {
   if (process.env.EAS_BUILD === 'true')
@@ -94,6 +96,7 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
         NSLocationWhenInUseUsageDescription: LOCATION,
         NSCameraUsageDescription: CAMERA,
         NSPhotoLibraryUsageDescription: PHOTOS,
+        NSPhotoLibraryAddUsageDescription: SAVE_PHOTOS,
         ITSAppUsesNonExemptEncryption: false,
       },
     },

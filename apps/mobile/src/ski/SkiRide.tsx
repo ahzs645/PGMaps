@@ -13,7 +13,7 @@ import css from '../../../../vendor/hart-ski-hill/src/ride.css?raw'
 import { loadRide, type PlannedRide } from './loadRide'
 import type { SkiId } from './catalogue'
 import { dispatchControl, type RideControlState, type RideHandle, type RidePause } from './rideControls'
-import { fieldRidePlan, localWorkerEntry, type RideDisplay } from './rideEngine'
+import { fieldRidePlan, localWorkerEntry, planWithAdapter, type RideDisplay } from './rideEngine'
 
 type Props = {
   ref?: Ref<RideHandle>
@@ -28,6 +28,8 @@ type Props = {
   controls(state: RideControlState): Promise<void>
   pause(snapshot: RidePause | null): Promise<void>
   display(next: RideDisplay): Promise<void>
+  /** The photo mode's picture, as a data URL: a web view cannot save a file. */
+  picture(url: string, name: string): Promise<void>
   read(name: string): Promise<string>
   report(status: 'ready' | 'close' | 'failed' | 'loading', message?: string): Promise<void>
   active: boolean
@@ -83,16 +85,20 @@ export default function SkiRide({ ref, ...props }: Props) {
       if (!shown) requestAnimationFrame(() => requestAnimationFrame(() => send('ready')))
       shown = next.label
     }
-    const plan = localWorkerEntry(
-      fieldRidePlan(latest.current.preferEngine, 'gpu' in navigator, navigator.onLine !== false, isSecureContext),
-      stop.signal,
-    )
     // The engine comes over the network and compiles its shaders: both go on while the hill's files are read.
-    const release = plan.engine
-      ? warmEngineWorker(plan.url, plan.label, rideWarmScene(skiDestinations[id].ride.forest))
-      : undefined
-    void loadRide(id, run, (name) => latest.current.read(name), stop.signal, latest.current.plan)
-      .then(({ hill, start }) => {
+    let release: (() => void) | undefined
+    const choosing = planWithAdapter(
+      fieldRidePlan(latest.current.preferEngine, 'gpu' in navigator, navigator.onLine !== false, isSecureContext),
+      (navigator as { gpu?: Parameters<typeof planWithAdapter>[1] }).gpu,
+    ).then((chosen) => {
+      if (stop.signal.aborted) return chosen
+      const plan = localWorkerEntry(chosen, stop.signal)
+      if (plan.engine) release = warmEngineWorker(plan.url, plan.label, rideWarmScene(skiDestinations[id].ride.forest))
+      return plan
+    })
+    const loading = loadRide(id, run, (name) => latest.current.read(name), stop.signal, latest.current.plan)
+    void Promise.all([loading, choosing])
+      .then(([{ hill, start }, plan]) => {
         if (stop.signal.aborted) return
         const today = new Date()
         const conditions = rideConditions(latest.current.conditions, latest.current.place, today)
@@ -114,6 +120,13 @@ export default function SkiRide({ ref, ...props }: Props) {
             onPause(snapshot) {
               target.classList.toggle('field-paused', !!snapshot)
               if (!stop.signal.aborted) void latest.current.pause(snapshot)
+            },
+            onPicture(blob, name) {
+              const reader = new FileReader()
+              reader.onload = () => {
+                if (!stop.signal.aborted) void latest.current.picture(String(reader.result), name)
+              }
+              reader.readAsDataURL(blob)
             },
             onControls(state) {
               if (stop.signal.aborted) return
@@ -170,6 +183,7 @@ html, body { margin:0; overflow:hidden; touch-action:none }
 .field-paused .ride-root > :not(.ride-canvas, [data-engine]) { visibility:hidden }
 .ride-root.is-touch { --inset-x:14px; --inset-bottom:14px }
 .ride-root .ride-hud-attribution,
+.field-toolbar .hud-boost-ring,
 .field-toolbar .ride-hud-run button,
 .field-toolbar[data-thumbs="native"] :is(.touch-buttons, .hud-lift-btn, .ability-btn-wing) { display:none }
 .field-toolbar .ride-root .ride-minimap-card { width:var(--mini); height:var(--mini) }

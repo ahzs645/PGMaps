@@ -19,9 +19,11 @@ export async function shareTable(
   name: string,
   data: string | Uint8Array[] | Uint8Array,
   format?: 'geojson' | 'png' | 'pdf',
+  called?: string,
 ) {
   const extension = format ?? (typeof data === 'string' ? 'csv' : 'xlsx')
-  const [mimeType, UTI, title] = types[extension]
+  const [mimeType, UTI, kind] = types[extension]
+  const title = called ?? kind
   try {
     if (!(await Sharing.isAvailableAsync())) throw Error('Sharing is unavailable on this device.')
     const uri = await writeExport(name + '-' + Date.now() + '.' + extension, data)

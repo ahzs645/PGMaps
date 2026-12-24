@@ -1,4 +1,4 @@
-import { chooseEngine, type EnginePlan } from '@/lib/engines/chooseEngine'
+import { chooseEngine, failedReason, type EnginePlan } from '@/lib/engines/chooseEngine'
 import { SITE_CONFIG } from '@/lib/siteConfig'
 import { RIDE_ENGINES } from '@/pages/dev-ski-hills/rideEngines'
 
@@ -29,4 +29,17 @@ export function localWorkerEntry(plan: EnginePlan, lifetime: AbortSignal): Engin
   } catch {
     return { engine: null, label: null, url: null, reason: `${plan.label} could not start its graphics worker.` }
   }
+}
+
+type GpuProbe = { requestAdapter(): Promise<unknown> }
+
+/** WebGPU can be there with no adapter behind it (the iOS Simulator, a virtual machine). The engine finds that out only
+ * after its worker, shaders and forest are loaded, some seconds in; asked here first, the ride starts on Three.js at
+ * once. An answer that fails or takes over a second leaves the plan alone, as the engine has its own fallback. */
+export async function planWithAdapter(plan: EnginePlan, gpu: GpuProbe | undefined): Promise<EnginePlan> {
+  if (!plan.engine || !gpu) return plan
+  const slow = new Promise<true>((resolve) => setTimeout(() => resolve(true), 1000))
+  const adapter = await Promise.race([gpu.requestAdapter(), slow]).catch(() => true)
+  if (adapter) return plan
+  return { engine: null, label: null, url: null, reason: failedReason(plan.label, 'WebGPU found no adapters') }
 }
