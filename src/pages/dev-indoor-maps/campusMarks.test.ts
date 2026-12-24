@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { gunzipSync } from 'fflate'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { visitorDirectory } from '../../../scripts/indoor-maps/directory/rooms.mjs'
@@ -50,6 +50,17 @@ describe('the campus marks file', () => {
     expect(points.every((mark) => !onFloor(mark))).toBe(true)
   })
 
+  it('has the logo each mark names, and where it came from', () => {
+    const own = marks.flatMap(({ logo }) => logo ?? [])
+    expect(own).toEqual(['david-douglas-garden', 'khasdzoon-yuskut'])
+    const sources = JSON.parse(readFileSync(new URL('./logos/sources.json', import.meta.url), 'utf8'))
+    for (const logo of own) {
+      for (const name of [logo, logo + '-mark'])
+        expect(existsSync(new URL(`./logos/${name}.svg`, import.meta.url)), name).toBe(true)
+      expect(sources).toHaveProperty([logo])
+    }
+  })
+
   it('names what is wrong with a mark', () => {
     const good = { id: 'atm-1', kind: 'bank-machine', name: 'ATM', floor: '1', building: '07', at: [1, 2] }
     expect(markProblems(good)).toEqual([])
@@ -65,6 +76,7 @@ describe('the campus marks file', () => {
       [{ at: [1, NaN] }, /two distances/],
       [{ room: 'Cashier' }, /room number/],
       [{ note: '' }, /note is empty/],
+      [{ logo: 'logos/a.svg' }, /name of a file in logos/],
       [{ colour: 'red' }, /"colour" is not part/],
     ]
     for (const [change, problem] of wrong) {

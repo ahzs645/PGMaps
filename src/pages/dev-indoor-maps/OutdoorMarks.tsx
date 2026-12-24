@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useMap } from '@/components/ui/map'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
 import { cn } from '@/lib/utils'
-import { MarkIcon } from './campusMarkIcons'
 import { markColour, markKinds, markNumber, onFloor, OUTDOOR_ZOOM, type CampusMark } from './campusMarks'
+import { MarkPicture } from './MarkPicture'
+import { logoUrl } from './placeLogos'
 import { drawingColours } from './presentation'
 import type { XY } from './walking'
 
@@ -45,6 +46,7 @@ export function OutdoorMarks({
     .sort((a, b) => named(b) - named(a))
     .map((mark) => {
       const own = mark.id === chosen
+      const logo = !!logoUrl(mark.logo)
       return (
         <MapMarker
           // A marker reads its class once, so it is another one while taps go through it.
@@ -68,10 +70,14 @@ export function OutdoorMarks({
               tabIndex={passive ? -1 : undefined}
               className={cn(
                 'relative grid place-items-center rounded-full border-2 border-white text-white shadow-md',
-                own ? 'size-8' : 'size-6 [&>svg]:size-3.5',
+                // A logo needs more room than an icon to be told apart.
+                logo ? (own ? 'size-11' : 'size-9') : own ? 'size-8' : 'size-6 [&>svg]:size-3.5',
                 own && onMove && 'cursor-grab',
               )}
-              style={{ backgroundColor: markColour(mark) }}
+              style={{
+                backgroundColor: logo ? 'white' : markColour(mark),
+                borderColor: logo ? markColour(mark) : undefined,
+              }}
               onClick={(e) => {
                 // A tap elsewhere on the map folds a phone's panel away.
                 e.stopPropagation()
@@ -82,7 +88,7 @@ export function OutdoorMarks({
               {markNumber(mark) ? (
                 <span className="text-xs font-bold">{markNumber(mark)}</span>
               ) : (
-                <MarkIcon kind={mark.kind} />
+                <MarkPicture mark={mark} className="size-full rounded-full p-0.5" />
               )}
               {own && (
                 <span

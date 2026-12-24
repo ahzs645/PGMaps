@@ -31,7 +31,7 @@ import { useAtom, useAtomSet } from '@effect/atom-react'
 import { layerShown, type EditorLayer } from './dev-indoor-maps/editor/layers'
 import type { Tap } from './dev-indoor-maps/editorMapView'
 import { editorLayersAtom, pickListAtom, type PickItem } from './dev-indoor-maps/state/editorView'
-import { MarkIcon } from './dev-indoor-maps/campusMarkIcons'
+import { MarkPicture } from './dev-indoor-maps/MarkPicture'
 import {
   isMark,
   markKinds,
@@ -381,8 +381,8 @@ function PlaceInput({
         room={place.name}
         floor={markFloor(place)}
         icon={
-          <span className="text-primary">
-            <MarkIcon kind={place.kind} />
+          <span className="shrink-0 text-primary">
+            <MarkPicture mark={place} className="size-12 rounded border p-0.5" />
           </span>
         }
         detail={[place.name !== kind && kind, place.building && 'Building ' + place.building, place.note]
@@ -464,7 +464,7 @@ function PlaceInput({
       {small.map((mark) => (
         <ResultRow
           key={mark.id}
-          leading={<MarkIcon kind={mark.kind} />}
+          leading={<MarkPicture mark={mark} />}
           title={mark.name}
           subtitle={[mark.building && 'Building ' + mark.building, mark.note ?? markKinds[mark.kind].label]
             .filter(Boolean)

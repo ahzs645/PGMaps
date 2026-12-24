@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useAtomSet } from '@effect/atom-react'
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, MapPin, MousePointerClick, Undo2, Plus, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, Eye, MapPin, MousePointerClick, Undo2, Plus, X } from 'lucide-react'
 import {
   formatReviewed,
   type Problem,
@@ -27,6 +27,7 @@ import { isFacility } from './facilityRoutes'
 import { HoursFields } from './HoursFields'
 import { hallPlace } from './hallSpots'
 import { findModelRooms, placeDescription, type ModelRoom } from './modelNumbers'
+import { LogoField } from './LogoField'
 import { Logo, OfficeRow, where } from './OfficeDirectory'
 import {
   groupKinds,
@@ -66,14 +67,9 @@ import {
   type Draft,
 } from './organizationDraft'
 import { placeIcons } from './placeIcons'
+import { logoNames } from './placeLogos'
 import { searchMapPlaces } from './placeSearch'
-import {
-  logoNames,
-  officeTableAtom,
-  organizationPreviewAtom,
-  organizationsAtom,
-  saveOrganizationsAtom,
-} from './state/review'
+import { officeTableAtom, organizationPreviewAtom, organizationsAtom, saveOrganizationsAtom } from './state/review'
 
 type EditorCampus = CampusMapData & { modelRooms: ModelRoom[] }
 type Edit = (edit: (desk: Desk) => Draft, field?: string) => void
@@ -769,59 +765,6 @@ function Words({
           onChange(wordsIn(e.target.value))
         }}
       />
-    </FormField>
-  )
-}
-
-function LogoField({ logo, error, onChange }: { logo?: string; error?: string; onChange: (logo?: string) => void }) {
-  const [open, setOpen] = useState(false)
-  const choice = 'relative grid h-14 place-items-center rounded-md border bg-white p-1 hover:border-primary'
-  const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-  return (
-    <FormField label="Logo" group error={error}>
-      <div className="flex items-center gap-3">
-        {logo ? (
-          <>
-            <Logo group={{ logo }} className="h-12 max-w-32" />
-            <span className="flex items-center gap-1.5">
-              <Logo group={{ logo }} small className="size-8" /> in lists
-            </span>
-          </>
-        ) : (
-          <span className="text-sm">None</span>
-        )}
-        <Button size="xs" variant="outline" className="ml-auto" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Close' : logo ? 'Change' : 'Choose'}
-        </Button>
-      </div>
-      {open && (
-        <div className="mt-2 grid grid-cols-4 gap-2">
-          <button
-            type="button"
-            aria-pressed={!logo}
-            className={cn('grid h-14 place-items-center rounded-md border text-xs hover:border-primary', focus)}
-            onClick={() => onChange()}
-          >
-            None
-          </button>
-          {logoNames.map((name) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={name === logo}
-              aria-label={name.replace(/-/g, ' ')}
-              title={name.replace(/-/g, ' ')}
-              className={cn(choice, focus, name === logo && 'ring-2 ring-primary')}
-              onClick={() => onChange(name)}
-            >
-              <Logo group={{ logo: name }} className="max-h-12 max-w-full border-0" />
-              {name === logo && (
-                <Check className="absolute right-0.5 top-0.5 size-4 rounded-full bg-primary p-0.5 text-primary-foreground" />
-              )}
-            </button>
-          ))}
-        </div>
-      )}
     </FormField>
   )
 }

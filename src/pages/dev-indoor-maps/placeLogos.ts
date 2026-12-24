@@ -9,3 +9,8 @@ export function logoUrl(name: string | undefined, small = false): string | undef
   const file = './logos/' + name
   return name ? (small && logos[file + '-mark.svg']) || logos[file + '.svg'] || logos[file + '.webp'] : undefined
 }
+
+/** Every logo a group or a place can have. A `-mark` file only goes with one. */
+export const logoNames = Object.keys(logos)
+  .map((path) => path.replace(/^.*\/|\.\w+$/g, ''))
+  .filter((name) => !name.endsWith('-mark'))

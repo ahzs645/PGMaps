@@ -15,6 +15,7 @@ import directoryUrl from '../campus-directory.json?url'
 import { readDecisions, readReview, type Decisions } from '../floorReview'
 import { officeDirectory, type OfficePacket } from '../offices'
 import type { TablePlan } from '../officeTable'
+import { logoNames } from '../placeLogos'
 import {
   change,
   changeCount,
@@ -225,12 +226,6 @@ export const organizationsAtom = Atom.writable(
   },
 ).pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:organizations'))
 
-/** The logos a group can have. A `-mark` file only goes with one. */
-export const logoNames = Object.keys(
-  import.meta.glob('../logos/*.{svg,webp}', { eager: true, query: '?url&no-inline', import: 'default' }),
-)
-  .map((path) => path.replace(/^.*\/|\.\w+$/g, ''))
-  .filter((name) => !name.endsWith('-mark'))
 /** What the page shows with the changes in it, and what is wrong with them. */
 export const organizationPreviewAtom = Atom.make((get) =>
   AsyncResult.map(

@@ -7,7 +7,7 @@ import type { XY } from './walking'
 
 export type Marks = readonly CampusMark[]
 
-const fields = ['kind', 'name', 'floor', 'building', 'at', 'room', 'note', 'source', 'checked'] as const
+const fields = ['kind', 'name', 'floor', 'building', 'at', 'room', 'note', 'logo', 'source', 'checked'] as const
 type Field = (typeof fields)[number]
 const fieldNames: Record<Field, string> = {
   kind: 'kind',
@@ -17,6 +17,7 @@ const fieldNames: Record<Field, string> = {
   at: 'position',
   room: 'room',
   note: 'note',
+  logo: 'logo',
   source: 'source',
   checked: 'last checked',
 }
@@ -145,7 +146,7 @@ export function editMark(marks: Marks, id: string, change: Partial<Omit<CampusMa
     // A name still that of its kind follows the kind.
     if (change.kind && change.name === undefined && mark.name === markKinds[mark.kind].label)
       next.name = markKinds[change.kind].label
-    for (const key of ['room', 'note', 'source', 'checked'] as const) if (!next[key]?.trim()) delete next[key]
+    for (const key of ['room', 'note', 'logo', 'source', 'checked'] as const) if (!next[key]?.trim()) delete next[key]
     return next
   })
 }

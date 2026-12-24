@@ -2518,7 +2518,9 @@ Where the vectors came from. Replace any of them with the owner's file if one tu
 
 - **Original artwork:** NUGSS (`nugss.ai` and its cerulean #0579ba), NBCGSS (`GSS Logo.svg`, its
   water ripples traced from the bitmap inside it), CDI (its 2016-17 annual report) and NCCIH (the
-  cover of a 2026 publication, its colour bands turned into gradients, English wording only).
+  cover of a 2026 publication, its colour bands turned into gradients, English wording only) and the
+  David Douglas Botanical Garden Society (the cover of its 2026 brochure, lettering as outlines; the portrait alone is
+  its `-mark`).
   Over the Edge, SparkLab, the Timberwolves and Northern Analytical Laboratory Services use the
   vectors on their own sites (the laboratory's in its green, without the box). The Northern Sport Centre's is the white logo in its 2024 brochure, in
   the colours of its picture on UNBC's site.
@@ -2527,7 +2529,8 @@ Where the vectors came from. Replace any of them with the owner's file if one tu
   John Prince Research Forest, NRESi, CFUR, Good Earth, the First Nations Centre, the Bird Cave,
   the Thirsty Moose, the Access Resource Centre and the Northern Women's Centre (traced), PGPIRG (its
   tree traced, its letters measured; the line of small print under them is left out), and the
-  Northern Pride Centre (bands and fades measured, its name set in Jost).
+  Northern Pride Centre (bands and fades measured, its name set in Jost), and Khasdzoon Yusk'ut Botanical Garden
+  (from two photographs, by its supplier). Its `-mark` is the sprig alone, with solid leaves so that it reads small.
 - **Still a picture:** the Childcare Centre's, a child's crayon drawing.
 
 Logos belong to their organizations and are outside this repository's licence. They
@@ -2594,7 +2597,9 @@ says what kinds there are and checks the file.
 - `id` is lowercase letters, digits and dashes, and stays the same when the mark
   moves. `kind` is a key of `markKinds`. `floor` is `B`, `1` to `4`, or a Sport
   Centre or laboratory level such as `14-2`. `at` is x and z in the floor
-  drawing's own metres. `room`, `note`, `source` and `checked` are optional.
+  drawing's own metres. `room`, `note`, `logo`, `source` and `checked` are optional.
+- `logo` names a picture in `logos/` for a mark outdoors. It stands in place of the kind's icon on the map, in the
+  search and on the card, as for the two botanical gardens. **Logo** in the places editor sets it.
   `checked` is the last day somebody saw it on site, such as `2026-03-14`.
 - **Outdoors**, `floor` is `outdoors` and `at` is longitude and latitude. Such a
   mark has no `building` and no `room`.

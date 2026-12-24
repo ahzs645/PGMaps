@@ -984,12 +984,23 @@
       "source": "UNBC Library floor maps, unbc.ca/library, December 2026"
     },
     {
+      "id": "garden-david-douglas",
+      "kind": "garden",
+      "name": "David Douglas Botanical Garden",
+      "floor": "outdoors",
+      "at": [-122.8118, 53.89268],
+      "note": "The garden society’s display garden, between Parking Lots A and B.",
+      "logo": "david-douglas-garden",
+      "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
+    },
+    {
       "id": "garden-botanical",
       "kind": "garden",
       "name": "Khasdzoon Yusk'ut Botanical Garden",
       "floor": "outdoors",
       "at": [-122.8171536, 53.890209],
       "note": "Paths, planted beds and a pond. Open from dawn to dusk.",
+      "logo": "khasdzoon-yuskut",
       "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
     },
     {
