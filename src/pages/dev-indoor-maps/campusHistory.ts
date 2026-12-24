@@ -16,10 +16,10 @@ export interface Opening {
   from?: number
   note?: string
   source?: Source
-  /** What it is on the map: a building's number, parking lots, a piece of `outdoor-pieces.json`, and marks. */
+  /** What it is on the map: a building's number, parking lots, what stands outdoors (`outdoorPieces.ts`), and marks. */
   building?: string
   lots?: string[]
-  shelter?: string
+  pieces?: string[]
   marks?: string[]
 }
 type Planned = Pick<Opening, 'id' | 'name' | 'note' | 'source'>
@@ -72,7 +72,7 @@ export interface CampusThen {
   /** Numbers of the buildings that were not open yet. */
   buildings: ReadonlySet<string>
   lots: ReadonlySet<string>
-  /** Shelters, lights, stairs and ramps that were not there yet, by id. */
+  /** Shelters, lights, stairs, ramps and the fire circle that were not there yet, by id. */
   pieces: ReadonlySet<string>
   /** The marks that do show: nobody kept the dates of the others. */
   marks: ReadonlySet<string>
@@ -88,7 +88,7 @@ export function campusThen(
     year,
     buildings: new Set(later.flatMap(({ building }) => building ?? [])),
     lots: new Set(later.flatMap(({ lots }) => lots ?? [])),
-    pieces: new Set([...bare, ...later.flatMap(({ shelter }) => shelter ?? [])]),
+    pieces: new Set([...bare, ...later.flatMap(({ pieces }) => pieces ?? [])]),
     marks: new Set(opened.filter((item) => item.year <= year).flatMap(({ marks }) => marks ?? [])),
   }
 }

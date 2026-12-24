@@ -166,7 +166,7 @@
     {"id": "childcare-garden-gate", "foot": [-122.8171958, 53.8908236], "head": [-122.8172308, 53.8908173], "width": 1.2, "steps": 9, "rail": "brown"},
     {"id": "greenhouse", "foot": [-122.8154686, 53.893182], "head": [-122.8156043, 53.8932], "width": 1.8, "steps": 24, "rail": "brown"},
     {"id": "bioenergy-yard", "foot": [-122.8164031, 53.8932485], "head": [-122.8164946, 53.8932719], "width": 1.5, "steps": 22, "rail": "grey"},
-    {"id": "cabin", "foot": [-122.817301, 53.8903015], "head": [-122.817272, 53.8903114], "width": 1.2, "steps": 5, "rail": "brown"},
+    {"id": "cabin", "foot": [-122.8172721, 53.8903021], "head": [-122.8172436, 53.8903084], "width": 1.2, "steps": 5, "rail": "brown"},
     {"id": "keyoh-bins", "foot": [-122.8170098, 53.8916394], "head": [-122.8170281, 53.8916466], "width": 1.2, "steps": 4, "rail": "brown"},
     {"id": "library-east-door", "foot": [-122.8124683, 53.8931288], "head": [-122.8125223, 53.8931398], "width": 2.3, "steps": 8, "rail": "brown"},
     {"id": "lot-c-maintenance", "foot": [-122.8133169, 53.8949902], "head": [-122.8133419, 53.8949862], "width": 2.2, "steps": 8, "rail": "grey"},
@@ -179,6 +179,10 @@
   "shelters": [
     {"id": "bus-loop", "kind": "bus", "at": [-122.813547, 53.8913479], "toward": 356, "length": 11.6, "width": 7.2, "corners": [4.7, 3.4, 4.8, 3.2]},
     {"id": "bike-bus-loop", "kind": "bike", "at": [-122.8133524, 53.8912912], "toward": 76, "length": 6.8, "width": 2.4, "lockers": true},
-    {"id": "bike-08", "kind": "bike", "at": [-122.8138774, 53.8939893], "toward": 301, "length": 6.8, "width": 2.4}
+    {"id": "bike-08", "kind": "bike", "at": [-122.8138774, 53.8939893], "toward": 301, "length": 6.8, "width": 2.4},
+    {"id": "garden-pavilion", "kind": "pavilion", "at": [-122.8172282, 53.8903368], "toward": 159.5, "length": 6.5, "width": 4.5, "corners": [3.9, 5.2, 5.2, 3.9]},
+    {"id": "garden-shed", "kind": "shed", "at": [-122.8175203, 53.8901703], "toward": 162.6, "length": 3.9, "width": 2.7, "corners": [2.6, 2.6, 2.6, 2.6]},
+    {"id": "garden-gazebo", "kind": "gazebo", "at": [-122.8174174, 53.8895861], "toward": -7, "length": 6.2, "width": 6.2, "eave": 2.35, "height": 3.3},
+    {"id": "compost-garden-office", "kind": "trailer", "at": [-122.8176414, 53.8892571], "toward": 70.9, "length": 12.3, "width": 3.15, "corners": [3.5, 3.5, 3.5, 3.5]}
   ]
 }

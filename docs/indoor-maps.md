@@ -1028,8 +1028,8 @@ not have these pieces.
 
 #### Street lights, stairs, ramps and shelters
 
-`outdoor-pieces.json` has 159 lights, eleven flights of outdoor steps, one ramp and three shelters, and `outdoorPieces.ts` builds
-them. They were found and placed by eye from street-level and campus photographs taken from several spots, then
+`outdoor-pieces.json` has 159 lights, eleven flights of outdoor steps, one ramp, three shelters and four buildings of the
+botanical garden, and `outdoorPieces.ts` builds them. They were found and placed by eye from street-level and campus photographs taken from several spots, then
 moved 0.6 m east and 0.8 m north, which is how far those photographs sit from this map. No photograph is kept.
 
 - A light is good to about 1 to 2 m. Each has a kind, and sizes belong to the kind: 10 to 11 m on the roads and in
@@ -1047,6 +1047,11 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
 - Both bike shelters are the same model: two bays of 2.8 m, each a smoked curved roof on green steel, 1.2 m apart and
   open on one side. The one by Building 08 was placed from the front posts in three street photos, the one south of
   McCaffray Hall from the aerial photo. That one also has green lockers between its bays (1.25 m high, by eye).
+- The botanical garden's entry pavilion, shed, eight-sided gazebo and compost garden office are among the `shelters`.
+  Their outlines are from the aerial photo. The gazebo's eave (2.35 m) and peak (3.3 m) and the pavilion's roof, 5.2 m on
+  the west and 3.9 m on the east, are from the survey of July 2024. The shed (2.6 m) and the office (3.5 m) are newer than
+  the survey: their heights are judged from their shadows. The pavilion's posts, deck and railings, and its lower roof on
+  the north (about 3.1 m), are judged by eye. The five steps `cabin`, first placed from the street, now meet its deck.
 - Left off because their place or shape was too uncertain: the steps at the Library's north door, a low flight on the
   plaza south-west of the Library and the covered passage at Neyoh. Dropped kerbs are not drawn.
 
@@ -1982,10 +1987,10 @@ areas and lifts out of service, but not door times.
 
 The revision in [campus-paths.json](../src/pages/dev-indoor-maps/campus-paths.json)
 is tied to the SHA-256 of the trail source. Applying it preserves the
-original packet. The revised graph has 58 added paths. Interior bends were
+original packet. The revised graph has 66 added paths. Interior bends were
 straightened on 14 of the existing traces. Road crossings and the deck
 keep their original placement.
-The 633 routing segments form 196 continuous lines before splitting
+The 727 routing segments form 212 continuous lines before splitting
 by floor. The web map, Field and the slope overlay use the
 same curves through the revised vertices.
 
@@ -2081,11 +2086,16 @@ over the Sport Centre drive, W71 over the drive to Lot B and W73 have no painted
 crosswalk. Whether the doors on W67, W68 and W70 can be used needs a check
 on site. These walks come from UNBC's overview map and the aerial.
 
+W48 to W55 lead round the new botanical garden and join the campus at the west end of the ring road's sidewalk (n1202).
+W48 to W53 follow the middle of its gravel paths, with W52 into the middle of the labyrinth. No path was seen between
+that garden and the two fenced ones west of it, so W54 goes round by the edge of the gravel road and the gravel lot to the
+Rotary Community Garden, and W55 on to the compost garden. Both have gates that may be locked.
+
 Every path is in one connected network apart from L16, which goes through
 Building 04. The remaining loose ends are doors, parking lots (n0204, n0267,
 n1803, n1902, n2005, n2302, n5102, n5202, n5301, n6906, n8120), the bus shelter
-(n0337), the community garden (n0211), the kerb of Campus Ring Road (n0008) and
-the edge of the mapped area (n1202, n2504, n5503).
+(n0337), the kerb of Campus Ring Road (n0008) and
+the edge of the mapped area (n2504, n5503).
 
 Before W39 to W46 were added, the walking preview was swept with the
 default alignment and no exclusions. It found all 3,306 directed trips between different outdoor stops. Of these, 114
@@ -2637,6 +2647,12 @@ of UNBC's pregnancy parking map. The other pay stations indoors are not marked: 
 them is from 2015. What is in the library comes from the library's own floor maps and its printing page.
 That map puts Study Rooms 14 and 15 the other way round from LibCal's room numbers, which are used here.
 
+The `garden` marks are the new botanical garden south-west of the residences and the parts of it that can be told from
+the air. Their names are from the garden society's pages (ddbotgarden.bc.ca). The David Douglas Botanical Garden Society
+runs two gardens: this one has been Khasdzoon Yusk'ut Botanical Garden since June 2025, and the older one between Lots A
+and B, which the basemap names, is the David Douglas Educational Display Garden. A search for `David Douglas` finds the
+new one too. The rose and peace gardens on the society's plan could not be told from the air and have no mark.
+
 In December 2026 street photos from July 2024 added the bike lockers, the Forestry Laboratory's bike
 rack, two campus map boards, two car chargers, six Help Line phones and a pay station in the Sport
 Centre's west parking. They also moved both bike shelter marks, muster points 8 and 9, and the
@@ -2672,7 +2688,7 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
 - **On the map** `ParkingStalls.tsx` draws the stalls and the planted islands from zoom 16.5.
   `keepOnGround` keeps them before the floors and buildings.
 - **Roads and walks the basemap does not have** are in `campus-roads.json`, each as the shape of its pavement, with a
-  `kind`: `road`, `parking`, `walk` or `crossing`. `CampusRoads.tsx` draws roads and lots in the basemap's road colours,
+  `kind`: `road`, `parking`, `walk` or `crossing`, or `garden`, `bed`, `water`, `track` or `plot`. `CampusRoads.tsx` draws roads and lots in the basemap's road colours,
   just before its own minor roads, so one opens onto the road it joins. Walks go over them a tone darker with a thin
   kerb, and the bars of a crosswalk go over every road. They are left out over satellite images.
   - The road and loop at Lab Parking. Its corners lie on the middle of the ring road.
@@ -2683,8 +2699,17 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   - The walk, the lower path and the steps south of Building 03, with the paths to the lot and along its west wall.
     That last one ends at a wall, so directions do not use it.
 
+  - Khasdzoon Yusk'ut Botanical Garden, south-west of the Residence Parking Lot, as it was in May 2026: `garden` is the
+    ground under it, then its planted `bed`s, pond, gravel paths with the labyrinth, and the dirt service `track` round
+    it. West of it are the gravel lot, the Rotary Community Garden and the REAPS compost garden with their raised beds
+    (`plot`), and the gravel end of Campus Ring Road, which the basemap has as a track.
+    The paths' gravel was found by its colour and smoothed; the rest was traced by eye. The edges of the beds, the track
+    and the pond are softer than a kerb: allow 0.5 m. Compost boxes, seats, fences and the greenhouse are left out.
+
   Their edges were traced from an aerial photo, to about 0.3 m. Shapes that meet share their edge, or overlap: a strip
   of ground between two walks shows as a break in the path, and `campusPage.test.ts` looks for one.
+  `campus-site.json` has the garden's outlines too, for the printed map, and the tree lines there were cut back to the
+  trees that still stand.
 - **To print**, **Floor plans** in the campus editor has **Campus map, in colour** (`campusPage.ts`): north to
   the right and each building in UNBC's colour for it, as on UNBC's own map. **Point out a place**
   puts a box and an arrow at a lot or a building. **Places outdoors** adds the muster points, parking and
@@ -2704,7 +2729,7 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
 to 2026 and then the plan to 2040. It is off until someone turns it on. The switch, or the slider's close button, goes
 back to the campus of today, and so does opening a building, a place or directions.
 
-- **`campus-history.json`** has what opened when: a `year`, what it is on the map (`building`, `lots`, `shelter`), a
+- **`campus-history.json`** has what opened when: a `year`, what it is on the map (`building`, `lots`, `pieces`), a
   short `note` and a `source`. `from` is when work on a building began, and its outline is dashed until it opens. A
   date known only from air photos is the first photo that shows it, and its note says "By 2003". To add something,
   add an entry: `campusHistory.test.ts` fails when a building, lot or shelter on the map has no date.

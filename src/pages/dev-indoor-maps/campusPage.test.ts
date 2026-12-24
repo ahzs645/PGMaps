@@ -103,7 +103,9 @@ describe('the campus drawing', () => {
       const parts = (type === 'Polygon' ? [coordinates] : coordinates) as Point[][][]
       return parts.map(([ring]) => ring.map((p) => mapToSite(site, p)))
     }
-    expect(new Set(features.map((f) => f.properties.kind))).toEqual(new Set(['road', 'parking', 'walk', 'crossing']))
+    expect(new Set(features.map((f) => f.properties.kind))).toEqual(
+      new Set(['road', 'parking', 'walk', 'crossing', 'garden', 'bed', 'water', 'track', 'plot']),
+    )
     const [lot] = rings('health-lot')
     for (const line of site.lots.find(({ id }) => id === 'Library')!.lines) {
       const middle: Point = [(line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2]
@@ -138,9 +140,12 @@ describe('the campus drawing', () => {
         }),
       )
     }
+    const planted = new Set(['garden-beds', 'garden-pond', 'community-garden'])
     const apart = paved.flatMap((a, i) =>
       paved.slice(i + 1).flatMap((b) => {
         if (!a.walk && !b.walk) return []
+        // A bed or a pond has planted ground round it, and a fence stands between the garden and its lot.
+        if (planted.has(a.id) || planted.has(b.id)) return []
         const least = Math.min(...a.ring.map((p) => gap(p, b.ring)), ...b.ring.map((p) => gap(p, a.ring)))
         return least > 0.03 && least < 1.5 ? [`${a.id} and ${b.id}: ${least.toFixed(2)} m`] : []
       }),

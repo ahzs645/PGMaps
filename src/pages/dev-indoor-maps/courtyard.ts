@@ -160,8 +160,14 @@ function fire(add: Piece, buried: number) {
 export const courtyardPlaces: readonly XY[] = [...lampPosts, fireCircle.at]
 
 /** Draw them all. `grounds` holds the height in metres under each of `courtyardPlaces`. */
-export function courtyardPieces(start: Start, grounds: readonly number[], buried: number) {
+export function courtyardPieces(
+  start: Start,
+  grounds: readonly number[],
+  buried: number,
+  without?: ReadonlySet<string>,
+) {
   courtyardPlaces.forEach((place, i) => {
+    if (place === fireCircle.at && without?.has('fire-circle')) return
     const add = start(place, grounds[i])
     if (place === fireCircle.at) fire(add, buried)
     else lantern(add, buried)

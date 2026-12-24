@@ -53,10 +53,16 @@ describe('Street lights, stairs and ramps', () => {
 
   it('stands the shelters on their ground', () => {
     const vertices = standingVertices(frame, false, flat, BURIED)
-    for (const { at, kind, width } of shelters) {
-      const heights = near(vertices, at, width / 2)
+    for (const { at, kind, length, width } of shelters) {
+      const heights = near(
+        vertices,
+        at,
+        kind === 'bus' || kind === 'bike' ? width / 2 : Math.hypot(length, width) / 2 + 0.1,
+      )
       expect(Math.max(...heights)).toBeGreaterThan(2)
-      expect(Math.max(...heights)).toBeLessThan(kind === 'bus' ? 5 : 2.6)
+      expect(Math.max(...heights)).toBeLessThan(
+        { bus: 5, bike: 2.6, pavilion: 5.3, shed: 2.7, trailer: 3.6, gazebo: 3.4 }[kind],
+      )
     }
   })
 

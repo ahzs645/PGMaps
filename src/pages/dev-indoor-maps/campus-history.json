@@ -17,13 +17,13 @@
       "name": "Power Plant",
       "year": 1994,
       "building": "02",
-      "marks": [
-        "power-plant"
-      ],
       "source": {
         "title": "UNBC: History",
         "url": "https://www.unbc.ca/about-unbc/history"
-      }
+      },
+      "marks": [
+        "power-plant"
+      ]
     },
     {
       "id": "03",
@@ -82,13 +82,13 @@
       "year": 1995,
       "from": 1993,
       "building": "17",
-      "marks": [
-        "residence-1"
-      ],
       "source": {
         "title": "UNBC Housing: residence renovations",
         "url": "https://unbc.ca/housing/residence-renovations-0"
-      }
+      },
+      "marks": [
+        "residence-1"
+      ]
     },
     {
       "id": "16",
@@ -97,13 +97,13 @@
       "note": "Opened in January.",
       "from": 1995,
       "building": "16",
-      "marks": [
-        "childcare-centre"
-      ],
       "source": {
         "title": "UNBC Childcare Society",
         "url": "https://www.unbc.ca/child-care-centre/about-unbc-childcare-society"
-      }
+      },
+      "marks": [
+        "childcare-centre"
+      ]
     },
     {
       "id": "18",
@@ -111,13 +111,13 @@
       "year": 1996,
       "from": 1995,
       "building": "18",
-      "marks": [
-        "residence-2"
-      ],
       "source": {
         "title": "UNBC Housing: residence renovations",
         "url": "https://unbc.ca/housing/residence-renovations-0"
-      }
+      },
+      "marks": [
+        "residence-2"
+      ]
     },
     {
       "id": "lot-a",
@@ -193,13 +193,13 @@
       "name": "Maintenance Building",
       "year": 2003,
       "building": "12",
-      "marks": [
-        "maintenance-building"
-      ],
       "source": {
         "title": "UNBC Board package, 14 Sept 2018",
         "url": "https://www.unbc.ca/sites/default/files/sections/governance/20180914boardpublicsessionmeetingpackagenominutes.pdf"
-      }
+      },
+      "marks": [
+        "maintenance-building"
+      ]
     },
     {
       "id": "lot-lab",
@@ -260,13 +260,13 @@
       "lots": [
         "C"
       ],
-      "marks": [
-        "parking-lot-c"
-      ],
       "source": {
         "title": "UNBC release, 21 Mar 2003: site clearing",
         "url": "https://www.unbc.ca/releases/2003/03-21-03clearing"
-      }
+      },
+      "marks": [
+        "parking-lot-c"
+      ]
     },
     {
       "id": "lot-library",
@@ -352,13 +352,13 @@
       "note": "Opened on March 18.",
       "from": 2009,
       "building": "19",
-      "marks": [
-        "bioenergy-plant"
-      ],
       "source": {
         "title": "BC Government release, 18 Mar 2011: Premier opens Bioenergy Plant",
         "url": "https://news.gov.bc.ca/releases/2011PREM0020-000274"
-      }
+      },
+      "marks": [
+        "bioenergy-plant"
+      ]
     },
     {
       "id": "connector-trail",
@@ -375,21 +375,25 @@
       "name": "Bike shelters by Building 03",
       "year": 2013,
       "note": "By 2013.",
-      "shelter": "bike-bus-loop",
-      "marks": [
-        "bike-shelter-bus-loop"
-      ],
       "source": {
         "title": "UNBC: Cycling",
         "url": "https://www.unbc.ca/green/cycling"
-      }
+      },
+      "pieces": [
+        "bike-bus-loop"
+      ],
+      "marks": [
+        "bike-shelter-bus-loop"
+      ]
     },
     {
       "id": "bike-shelter-08",
       "name": "Bike shelters by Building 08",
       "year": 2013,
       "note": "By 2013.",
-      "shelter": "bike-08",
+      "pieces": [
+        "bike-08"
+      ],
       "marks": [
         "bike-shelter-08"
       ]
@@ -408,11 +412,13 @@
       "id": "bus-shelter",
       "name": "Bus shelter",
       "year": 2018,
-      "shelter": "bus-loop",
       "source": {
         "title": "CKPG, 16 Aug 2018: new addition to UNBC campus",
         "url": "https://ckpgtoday.ca/article/536798/new-addition-unbc-campus"
-      }
+      },
+      "pieces": [
+        "bus-loop"
+      ]
     },
     {
       "id": "gravel-lot-north",
@@ -439,7 +445,10 @@
       "source": {
         "title": "UNBC: Ceremonial fire circle",
         "url": "https://www.unbc.ca/indigenous-connections/ceremonial-fire-circle"
-      }
+      },
+      "pieces": [
+        "fire-circle"
+      ]
     },
     {
       "id": "garden-khasdzoon-yuskut",
@@ -450,6 +459,44 @@
       "source": {
         "title": "Prince George Citizen, June 2025: Khasdzoon Yusk'ut Botanical Garden",
         "url": "https://www.princegeorgecitizen.com/latest/unbc-unveils-the-newly-renamed-khasdzoon-yuskut-botanical-garden-10874566"
+      },
+      "pieces": [
+        "garden-pavilion",
+        "garden-shed",
+        "garden-gazebo"
+      ],
+      "marks": [
+        "garden-botanical",
+        "garden-labyrinth"
+      ]
+    },
+    {
+      "id": "garden-community",
+      "name": "Rotary Community Garden",
+      "year": 2024,
+      "note": "Unveiled on June 2.",
+      "marks": [
+        "garden-community"
+      ],
+      "source": {
+        "title": "Botanical garden society: Rotary Community Garden",
+        "url": "https://ddbotgarden.bc.ca/news/143/20/Rotary-Community-Garden-Rental-Beds"
+      }
+    },
+    {
+      "id": "garden-compost",
+      "name": "REAPS compost garden",
+      "year": 2024,
+      "note": "Work began in July 2023. In use by July 2024.",
+      "pieces": [
+        "compost-garden-office"
+      ],
+      "marks": [
+        "garden-compost"
+      ],
+      "source": {
+        "title": "CKPG Today, July 2024: Free composting program returns",
+        "url": "https://ckpgtoday.ca/2024/07/03/free-composting-program-returns-to-prince-george"
       }
     }
   ],

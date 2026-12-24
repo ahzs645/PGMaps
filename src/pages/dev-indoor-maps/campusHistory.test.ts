@@ -32,7 +32,7 @@ describe('campus history', () => {
       history.opened.flatMap(pick).sort()
     expect(on(({ building }) => (building ? [building] : []))).toEqual(site.buildings.map(({ id }) => id).sort())
     expect(on(({ lots }) => lots ?? [])).toEqual(site.lots.map(({ id }) => id).sort())
-    expect(on(({ shelter }) => (shelter ? [shelter] : []))).toEqual(shelters.map(({ id }) => id).sort())
+    expect(on(({ pieces }) => pieces ?? [])).toEqual([...shelters.map(({ id }) => id), 'fire-circle'].sort())
   })
   it('shows each building and lot by its mark once it is there', () => {
     const dated = history.opened.flatMap(({ marks }) => marks ?? [])

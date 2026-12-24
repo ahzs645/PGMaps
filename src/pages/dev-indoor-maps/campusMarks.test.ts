@@ -130,6 +130,13 @@ describe('finding a mark', () => {
     expect(found('residence')).toEqual(expect.arrayContaining(['residence-1', 'residence-2']))
   })
 
+  it('finds the new garden by its own name and the older one it grew from', () => {
+    for (const query of ['Khasdzoon', 'botanical garden', 'David Douglas'])
+      expect(found(query), query).toContain('garden-botanical')
+    expect(found('labyrinth')).toEqual(['garden-labyrinth'])
+    expect(found('community garden')).toContain('garden-community')
+  })
+
   it('offers an emergency exit only to someone who asks for one', () => {
     expect(found('exit')).toEqual([])
     expect(found('door')).toEqual([])
