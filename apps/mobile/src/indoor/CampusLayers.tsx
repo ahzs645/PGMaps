@@ -112,6 +112,9 @@ export const CampusLayers = memo(function CampusLayers({
         target?: XY
         reset: number
         left: number
+        /** The room kept at the foot, and when the view was framed. */
+        foot: number
+        at: number
         top?: number
         bottom?: number
       }
@@ -129,8 +132,13 @@ export const CampusLayers = memo(function CampusLayers({
     // Keep the user's pan/zoom on a return from Plan or 3D. Reframe for
     // another place, route section, orientation or an explicit Fit.
     const last = previous.current
+    const now = performance.now()
+    // A trip is framed before its card is measured. The card's height comes at once after; a later change is no
+    // reason to take the map from the user.
+    const measured = !!last && !!points?.length && last.foot !== padding.bottom && now - last.at < 1000
     if (
       last &&
+      !measured &&
       last.floor === floor &&
       last.points === points &&
       last.target === target &&
@@ -145,7 +153,18 @@ export const CampusLayers = memo(function CampusLayers({
       }
       return
     }
-    previous.current = { floor, pitch, points, target, reset, left: padding.left, top, bottom }
+    previous.current = {
+      floor,
+      pitch,
+      points,
+      target,
+      reset,
+      left: padding.left,
+      foot: padding.bottom,
+      at: now,
+      top,
+      bottom,
+    }
     if (section && top !== undefined && bottom !== undefined) {
       // The way ahead is up the screen, as on the floors.
       const view = { width, height, top, bottom, side: padding.right + 20 }
@@ -154,6 +173,26 @@ export const CampusLayers = memo(function CampusLayers({
       return
     }
     const options = { pitch, bearing: 0, padding, duration: reduced ? 0 : 380 }
+    // Native fitBounds can use the previous pitched perspective to fit another floor or a trip, which leaves its
+    // ends under the cards. Compute the fit independently of the previous view.
+    const framed = ([w, s, e, n]: readonly [number, number, number, number], min: number, max: number) => {
+      const { center, zoom } = stepCamera(
+        [
+          [w, s],
+          [e, n],
+        ],
+        {
+          width: width - padding.left - padding.right,
+          height: height - padding.top - padding.bottom,
+          top: 0,
+          bottom: 0,
+          side: 0,
+        },
+        { min, max, heightShare: 0.83 },
+        0,
+      )
+      return { center, zoom }
+    }
     if (!points?.length) {
       if (target && !(floor && last?.reset !== reset && last?.target === target))
         viewCamera
@@ -164,41 +203,24 @@ export const CampusLayers = memo(function CampusLayers({
             ...options,
           })
           .catch(interrupted)
-      else if (floor) {
-        // Native fitBounds can use the previous pitched perspective to fit
-        // the new level. Compute the fit independently of the previous room.
-        const [w, s, e, n] = floor.bounds
-        const fit = stepCamera(
-          [
-            [w, s],
-            [e, n],
-          ],
-          {
-            width: width - padding.left - padding.right,
-            height: height - padding.top - padding.bottom,
-            top: 0,
-            bottom: 0,
-            side: 0,
-          },
-          { min: 15.5, max: 20, heightShare: 0.83 },
-          0,
-        )
-        viewCamera.setStop({ easing: 'ease', ...options, center: fit.center, zoom: fit.zoom }).catch(interrupted)
-      } else viewCamera.setStop({ ...options, bounds: campusBounds, easing: 'fly' }).catch(interrupted)
+      else if (floor)
+        viewCamera.setStop({ easing: 'ease', ...options, ...framed(floor.bounds, 15.5, 20) }).catch(interrupted)
+      else viewCamera.setStop({ ...options, bounds: campusBounds, easing: 'fly' }).catch(interrupted)
       return
     }
     const xs = points.map((p) => p[0]),
       ys = points.map((p) => p[1])
+    const box = [
+      Math.min(...xs) - 0.00022,
+      Math.min(...ys) - 0.00012,
+      Math.max(...xs) + 0.00022,
+      Math.max(...ys) + 0.00012,
+    ] as const
     viewCamera
       .setStop({
         ...options,
         easing: 'fly',
-        bounds: [
-          Math.min(...xs) - 0.00022,
-          Math.min(...ys) - 0.00012,
-          Math.max(...xs) + 0.00022,
-          Math.max(...ys) + 0.00012,
-        ],
+        ...(pitch ? framed(box, 13, 20) : { bounds: [...box] }),
       })
       .catch(interrupted)
   }, [

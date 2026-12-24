@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { strFromU8, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { campusJourney, type Request } from './campusJourney'
+import approaches from './approaches.json'
 import checks from './route-checks.json'
 import { sortNotes } from './tripNotes'
 import { campus, graph, view } from './visitorNetwork.testing'
@@ -54,6 +55,16 @@ describe('the notes of a trip', () => {
       ],
       checks: ['Something new.'],
     })
+  })
+  it('warn of vehicles at an entrance, without the rest of its review', () => {
+    const at = (room: string) => {
+      const row = approaches.candidates.find((entry) => entry.room === room)!
+      return sortNotes([room + ' · ' + row.review]).warnings
+    }
+    expect(at('10-B500')).toEqual(['Watch for vehicles on the service drive.'])
+    expect(at('08-156')).toEqual(['Stay clear of the service drive.'])
+    expect(at('10-1300')).toEqual(['Stay clear of the service drive.'])
+    expect(at('09-270')).toEqual([])
   })
   it('leave no doubt about the drawings on any trip, indoors or out', async () => {
     const places = graph.places.filter((p) => p.d.length).map((p) => p.key)

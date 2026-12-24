@@ -9,6 +9,8 @@ import { withoutConfirmed } from './confirmedLifts'
 /** Notes a visitor can act on: what they start with, and other words for those that need them. */
 const useful: readonly (readonly [note: RegExp, words?: string])[] = [
   [/^Watch for vehicles /],
+  // The review of an outdoor entrance comes with its room and what to check there; the vehicles are for the visitor.
+  [/^\S+ · (?:.* )?((?:Watch for vehicles on|Stay clear of) the service drive\.).*$/, '$1'],
   [/^This route uses outdoor stairs/],
   [/^Both stops are at the same point\.$/],
   [/^Check in at reception\./],
