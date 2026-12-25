@@ -1164,6 +1164,19 @@ arrows, and "Campus, with its entrances" names them, the Sport Centre's and the 
 Forestry Laboratory's door follows its floor plan, on the west side. Directions end on the east side, so check which
 is right on site.
 
+#### Buildings from outside
+
+The map opens to the floors from zoom 16.8. **Buildings from outside** in the floor menu keeps the walls and roofs on however
+close the map is, and a building's number then flies to that building instead of going in. A room, a floor or
+directions end it. `?view=outside` opens it, and `&building=10` at one building. It is the `outside` aim in `CityMap.tsx`.
+
+#### Labels on the map
+
+**Labels on the map** in the panel has a switch for each kind of label: buildings, rooms, washrooms, parking with the bus
+and bikes, and other places. `labelGroupOf` in `campusMarks.ts` says which kind an outdoor place or a mark on a floor belongs
+to. A room's own label goes by its rank. The browser remembers what is off (`state/mapLabels.ts`). A place that is chosen, or
+safety points that were asked for, show whatever is off, and so do lifts. The editors show every label.
+
 #### Signs and fences in 3D
 
 The campus model builds the signs and fences from what the editor holds, so moving, turning or adding one shows at once. They

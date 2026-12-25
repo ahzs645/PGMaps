@@ -128,6 +128,17 @@ describe('finding a mark', () => {
     expect(shown.some((mark) => mark.kind === 'aed')).toBe(true)
   })
 
+  it('leaves out the labels that a visitor turned off, but not the place that is chosen', () => {
+    const lots = marks.filter((mark) => mark.kind === 'parking-lot')
+    const shown = plainMarks(marks, lots[0].id, false, new Set(['parking']))
+    expect(shown.filter((mark) => mark.kind === 'parking-lot')).toEqual([lots[0]])
+    expect(shown.some((mark) => mark.kind === 'bike-shelter' || mark.kind === 'bus-stop')).toBe(false)
+    expect(shown.some((mark) => mark.kind === 'garden')).toBe(true)
+    const places = new Set(['places'] as const)
+    expect(plainMarks(marks, undefined, false, places).some((mark) => mark.kind === 'aed')).toBe(false)
+    expect(plainMarks(marks, undefined, true, places).some((mark) => mark.kind === 'aed')).toBe(true)
+  })
+
   it('keeps the signs for whoever asks for a sign', () => {
     const signs = marks.filter((mark) => mark.kind === 'sign')
     expect(signs).toHaveLength(14)

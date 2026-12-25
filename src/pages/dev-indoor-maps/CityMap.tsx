@@ -60,6 +60,7 @@ import { FitButton, FitSlot } from './FitButton'
 import { fenceThing, type FencedArea } from './fencePieces'
 import { signThing, stands } from './signPieces'
 import { STANDING_SINCE } from './standing'
+import { labelsOffAtom } from './state/mapLabels'
 import { fencesShownAtom, signsShownAtom } from './state/standing'
 import { liftBadge, type FloorHit, type OverlayRoute } from './floorOverlay'
 import {
@@ -90,14 +91,14 @@ import {
   type BuildingNumber,
 } from './TrailLayers'
 import type { Planner } from './TrailPlanner'
-import { markGroups, markKinds, onFloor, type CampusMark } from './campusMarks'
+import { markGroups, markKinds, onFloor, type CampusMark, type LabelGroup } from './campusMarks'
 import type { StatPoint } from './campusStatsTypes'
 import type { DistanceClasses, RoomTint } from './campusStatsView'
 import { facilityLegend } from './facilityPalette'
 import { IndoorLegend } from './IndoorLegend'
 import { slopeLegend } from './campusGround'
 import { campusPalette, drawingColours, indoorLegend, type IndoorLegendEntry } from './presentation'
-import type { RoomLabel } from './roomLabels'
+import type { LabelRank, RoomLabel } from './roomLabels'
 import { snowLegend } from './snow'
 import { useIndoorMaterials } from './state/buildingLook'
 import { headingOf, stepCamera } from './stepCamera'
@@ -137,6 +138,8 @@ const others: BuildingNumber[] = [
   { id: '14', at: [-122.81235, 53.88898], label: 'Explore Building 14' },
 ]
 const TILT = 38
+/** Low enough to see a building's walls. */
+const BESIDE = 62
 
 /** Rooms show from here in, and their files are fetched a little before. */
 const INSIDE = 16.8
@@ -148,6 +151,8 @@ const FARTHEST = 12
 export type Aim =
   | { at: 'campus' }
   | { at: 'agora' }
+  /** The buildings with their roofs and walls on, however close. One of them, or from where the map already is. */
+  | { at: 'outside'; building?: string }
   | { at: 'sport' }
   /** Points in the floor's own metres. One point is shown close up; several are fitted. */
   | { at: 'inside'; storey: DisplayStorey; points: XY[]; zoom?: number }
@@ -253,6 +258,7 @@ function CampusCamera({
   flat,
   drawing,
   fit,
+  numbers,
   storeyInView,
   flight,
   onFramed,
@@ -263,6 +269,8 @@ function CampusCamera({
   flat: boolean
   drawing: Outline
   fit: ReturnType<typeof fitCampus>
+  /** Where each building's number stands. */
+  numbers: readonly BuildingNumber[]
   /** The building whose rooms are on show now, if any. */
   storeyInView?: Venue
   flight: CampusFlight
@@ -294,6 +302,19 @@ function CampusCamera({
         zoom: compact ? 17.9 : 18.6,
         bearing: -164,
         pitch: flat ? 0 : 52,
+      }))
+      return
+    }
+    if (aim.at === 'outside') {
+      const building = numbers.find(({ id }) => id === aim.building)
+      const { lng, lat } = map.getCenter()
+      const bearing = first ? 0 : map.getBearing()
+      go((flat) => ({
+        center: building?.at ?? [lng, lat],
+        zoom: building || first ? (compact ? 17.4 : 18.1) : Math.max(map.getZoom(), INSIDE + 0.2),
+        bearing,
+        pitch: flat ? 0 : BESIDE,
+        offset: [0, compact ? cameraTop(container, 108, 0.2) / 2 : 0],
       }))
       return
     }
@@ -406,7 +427,7 @@ function InsideWatch({
       // Returning to the campus starts above the indoor threshold. Keep
       // the walls visible for the whole flight back out of the courtyard.
       const at = destination()
-      courtyard = at === 'agora' || (courtyard && at === 'campus' && zoom >= INSIDE - 0.2)
+      courtyard = at === 'agora' || at === 'outside' || (courtyard && at === 'campus' && zoom >= INSIDE - 0.2)
       const { lng, lat } = map.getCenter()
       // Compare squared distances once per vertex. A move fires on every frame of a zoom.
       let venue: Venue = 'main'
@@ -476,12 +497,15 @@ export interface ShownStats {
 /** The trip on the map: its outdoor part, if any, and its floors. */
 export type ShownTrip = Partial<Pick<Journey, 'overview'>> & { floors: JourneyFloors }
 /** Whether rooms are on show, and whose. */
-export type Seen = { inside: boolean; venue: Venue; agora?: boolean }
+export type Seen = { inside: boolean; venue: Venue; agora?: boolean; outside?: boolean }
 
 const noAreas: readonly ClosedArea[] = []
 const noSigns: readonly CampusMark[] = []
 const noFences: readonly FencedArea[] = []
 const nothingShut: readonly ShutPlace[] = []
+const noLabels: ReadonlySet<LabelGroup> = new Set()
+const roomRanks: readonly LabelRank[] = ['landmark', 'room', 'detail', 'number']
+const washroomRanks: readonly LabelRank[] = ['amenity']
 /** The access editor's own drawings and taps, over whatever part of campus is on show. */
 export interface AccessOnMap {
   layers: (view: AccessView) => ReactNode
@@ -647,6 +671,13 @@ export default function CityMap({
   const edited = placeEditor ? 'signs' : accessEditor ? 'fences' : undefined
   const signsShown = useAtomValue(signsShownAtom) || edited === 'signs'
   const fencesShown = useAtomValue(fencesShownAtom) || edited === 'fences'
+  // A visitor's choice. The editors always show what there is to edit.
+  const ownOff = useAtomValue(labelsOffAtom)
+  const labelsOff = editorView ? noLabels : ownOff
+  const ranksOff = useMemo(
+    () => new Set([...(labelsOff.has('rooms') ? roomRanks : []), ...(labelsOff.has('washrooms') ? washroomRanks : [])]),
+    [labelsOff],
+  )
   const early = !!past && past.year < STANDING_SINCE
   const things = useMemo(
     () => [
@@ -686,6 +717,7 @@ export default function CityMap({
   // Fitting the campus again from the map's own button holds until the page asks for something else.
   const looking = refit?.from === aim ? refit.aim : aim
   const agora = looking.at === 'agora' && campus && !trip
+  const shell = looking.at === 'outside' && campus && !trip
   const leave = activeStep === undefined ? undefined : trip?.floors.steps[activeStep]
   const arrival = leave?.arrival
   const step = arrival && storeys[venueOf(arrival.storey)] === arrival.storey ? arrival : leave
@@ -697,6 +729,7 @@ export default function CityMap({
     !planEditor &&
     !sportFocus &&
     !agora &&
+    !shell &&
     !outline &&
     !past &&
     (seen.inside || (!!trip && !overview) || !!step || !!stats?.tint)
@@ -743,9 +776,9 @@ export default function CityMap({
   const numbersAt = useMemo(() => numbers.map((n) => n.at), [numbers])
   const venue = step ? venueOf(step.storey) : seen.venue
   useEffect(() => {
-    onSeen({ inside, venue, agora })
+    onSeen({ inside, venue, agora, outside: shell })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the page's setter; only what is seen matters
-  }, [inside, venue, agora])
+  }, [inside, venue, agora, shell])
   const dark = useDark()
   const palette = campusPalette(dark)
   const drawn = new Set<string>()
@@ -918,6 +951,7 @@ export default function CityMap({
             flat={flat || outline}
             drawing={drawing}
             fit={fit}
+            numbers={numbers}
             storeyInView={inside ? venue : undefined}
             flight={flight}
             onFramed={() => setFramed(true)}
@@ -985,6 +1019,7 @@ export default function CityMap({
               venue={venue}
               onOpen={setOpened}
               labels={editorView?.labels}
+              without={ranksOff}
               strength={editorView?.floor}
               onSeveral={editorView && ((taps, at) => editorView.onSeveral(taps, at, setTapped))}
             />
@@ -1056,7 +1091,7 @@ export default function CityMap({
           ) : (
             campus && !trip && marks && <OutdoorMarks marks={marks} chosen={chosenMark} onMark={onMark} />
           )}
-          {numbered && (
+          {numbered && !labelsOff.has('buildings') && (
             <BuildingNumbers
               numbers={numbers}
               notes={buildingNotes}
@@ -1092,9 +1127,14 @@ export default function CityMap({
               {outdoorPaths && !stats && !editorView?.quietPaths && (
                 <PathPicker data={traces} pick={onOutdoor} covered={(at) => !!floors.current?.covers(at)} />
               )}
-              {!stats && !accessEditor && !past && outdoorFrom?.id !== 'P01' && outdoorTo?.id !== 'P01' && (
-                <Shelter data={data} pick={() => onOutdoor(data.shelter)} avoid={numbered ? numbersAt : undefined} />
-              )}
+              {!stats &&
+                !accessEditor &&
+                !past &&
+                !labelsOff.has('parking') &&
+                outdoorFrom?.id !== 'P01' &&
+                outdoorTo?.id !== 'P01' && (
+                  <Shelter data={data} pick={() => onOutdoor(data.shelter)} avoid={numbered ? numbersAt : undefined} />
+                )}
               {/* A trip within a facility has no outdoor overview. Both stops
                 share the entrance on the trail graph, but the floor draws
                 its own pins at the actual ends of the corridor route. */}

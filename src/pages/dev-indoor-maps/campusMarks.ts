@@ -133,13 +133,44 @@ export type MarkKind = keyof typeof kinds
 export const markKinds: Readonly<Record<MarkKind, KindInfo>> = kinds
 /** Whether directions never end at this kind of mark. */
 export const noDirections = (kind: MarkKind) => !!(markKinds[kind].avoid || markKinds[kind].noWalk)
+
+/** What a visitor can leave the labels of off the map (`state/mapLabels.ts`). */
+export type LabelGroup = 'buildings' | 'rooms' | 'washrooms' | 'parking' | 'places'
+const labelled: Partial<Record<MarkKind, LabelGroup>> = {
+  'campus-building': 'buildings',
+  washroom: 'washrooms',
+  shower: 'washrooms',
+  'parking-lot': 'parking',
+  'accessible-parking': 'parking',
+  'pregnancy-parking': 'parking',
+  'visitor-parking': 'parking',
+  'pay-station': 'parking',
+  'car-charger': 'parking',
+  'bus-stop': 'parking',
+  'bike-rack': 'parking',
+  'bike-shelter': 'parking',
+  'bike-lockers': 'parking',
+  'bike-repair': 'parking',
+}
+export const labelGroupOf = (kind: MarkKind): LabelGroup => labelled[kind] ?? 'places'
 const isSign = (kind: MarkKind) => kind === 'sign' || kind === 'road-sign'
 /**
  * The marks a map shows by itself. The one that is chosen shows whatever its kind. `safety` adds the safety
- * points and the reserved parking, which leaves only the signs out.
+ * points and the reserved parking, which leaves only the signs out. The visitor turned those in `off` off.
  */
-export const plainMarks = (marks: readonly CampusMark[], chosen?: string, safety = false) =>
-  marks.filter(({ id, kind }) => id === chosen || !markKinds[kind].quiet || (safety && !isSign(kind)))
+export const plainMarks = (
+  marks: readonly CampusMark[],
+  chosen?: string,
+  safety = false,
+  off?: ReadonlySet<LabelGroup>,
+) =>
+  marks.filter(({ id, kind }) => {
+    if (id === chosen) return true
+    const { quiet, group } = markKinds[kind]
+    // Safety points that were asked for are not among the other places that can be off.
+    if (quiet) return safety && !isSign(kind)
+    return !off?.has(labelGroupOf(kind)) || (safety && group === 'safety')
+  })
 export const isMarkKind = (value: unknown): value is MarkKind =>
   typeof value === 'string' && Object.keys(kinds).includes(value)
 export const markColour = (mark: CampusMark) => markGroups[markKinds[mark.kind].group].colour
