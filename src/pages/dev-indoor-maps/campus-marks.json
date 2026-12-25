@@ -1053,6 +1053,15 @@
       "floor": "outdoors",
       "at": [-122.8175957, 53.8893506],
       "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
+    },
+    {
+      "id": "tree-farm",
+      "kind": "tree-farm",
+      "name": "Christmas tree farm",
+      "floor": "outdoors",
+      "at": [-122.8156086, 53.8993726],
+      "note": "The UNBC Forestry Club’s, beside the UNBC Connector trail north of campus.",
+      "source": "Lidar, 2024, and aerial photo, 2026; from unbc.ca, 19 September 2016"
     }
   ]
 }

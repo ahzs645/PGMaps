@@ -444,6 +444,19 @@
       }
     },
     {
+      "id": "tree-farm",
+      "name": "Christmas tree farm",
+      "year": 2016,
+      "note": "The Forestry Club began it.",
+      "source": {
+        "title": "UNBC, 19 Sept 2016: Christmas Tree Farm takes root",
+        "url": "https://www.unbc.ca/newsroom/unbc-stories/christmas-tree-farm-takes-root-thanks-unbc-forestry-club"
+      },
+      "marks": [
+        "tree-farm"
+      ]
+    },
+    {
       "id": "bus-shelter",
       "name": "Bus shelter",
       "year": 2018,

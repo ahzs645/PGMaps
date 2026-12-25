@@ -18,7 +18,7 @@ describe('UNBC revised paths', () => {
     expect(packet).toEqual(load('./trails.json'))
     expect(() => createWalking({ ...packet, sourceSha256: 'other' }, patch)).toThrow(/realigned/)
     expect(originalChoices).toHaveLength(20)
-    expect(choices).toHaveLength(92)
+    expect(choices).toHaveLength(94)
     expect(walks.review).toHaveLength(35)
     expect(walks.review.every((d) => d.nearby && d.outcome)).toBe(true)
     expect(walks.review.filter((d) => d.outcome === 'Accepted for planning')).toHaveLength(25)
@@ -166,11 +166,18 @@ describe('UNBC revised paths', () => {
     // The flights are straight. The path between them keeps its curve.
     for (const id of ['e3102', 'e2402', 'e0035', 'e8104']) expect(network.curves.has(id)).toBe(false)
   })
+  it('goes to the Christmas tree farm by the trail', () => {
+    const stop = (id: string) => ({ id, node: id, name: id, coordinate: network.point(id) })
+    const walk = walkBetween(stop('n0077'), stop('n8735'))!
+    expect([...new Set(walk.steps.map(({ id }) => id))]).toEqual(['W81', 'W82'])
+    expect(walk.metres).toBeGreaterThan(700)
+    expect(walk.metres).toBeLessThan(760)
+  })
   it('consolidates strokes while preserving all tap targets, junctions, stops and parallel walks', () => {
     const lines = pathLines(network)
     expect(lines.length).toBeLessThan(walks.edges.length / 2)
     // The display samples add no nodes or selectable edges to the router.
-    expect(walks.edges).toHaveLength(798)
+    expect(walks.edges).toHaveLength(833)
     expect(lines.reduce((n, line) => n + line.coordinates.length - 1, 0)).toBeLessThan(walks.edges.length * 5)
     const tips = new Set(lines.flatMap(({ coordinates }) => [coordinates[0], coordinates.at(-1)]))
     for (const id of choices) expect(tips.has(anchor(id).coordinate), id).toBe(true)
@@ -277,7 +284,7 @@ describe('UNBC revised paths', () => {
     const crossings = walks.edges.filter((e) =>
       intersects(streets, { type: 'LineString', coordinates: [network.point(e.from), network.point(e.to)] }),
     )
-    expect(crossings).toHaveLength(32)
+    expect(crossings).toHaveLength(35)
     for (const e of crossings) expect(network.curves.has(e.id)).toBe(false)
     expect(intersects(streets, { type: 'MultiLineString', coordinates: [...network.curves.values()] })).toBe(false)
   })

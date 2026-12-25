@@ -37,6 +37,7 @@ import Wrench, { __iconNode as wrench } from 'lucide-react/dist/esm/icons/wrench
 import Shower, { __iconNode as shower } from 'lucide-react/dist/esm/icons/shower-head.js'
 import Building, { __iconNode as building } from 'lucide-react/dist/esm/icons/building-2.js'
 import Path, { __iconNode as path } from 'lucide-react/dist/esm/icons/route.js'
+import TreeFarm, { __iconNode as treeFarm } from 'lucide-react/dist/esm/icons/tree-pine.js'
 import Garden, { __iconNode as garden } from 'lucide-react/dist/esm/icons/flower-2.js'
 import Baby, { __iconNode as baby } from 'lucide-react/dist/esm/icons/baby.js'
 import Printer, { __iconNode as printer } from 'lucide-react/dist/esm/icons/printer.js'
@@ -100,6 +101,7 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   path: [Path, path],
   bridge: [Bridge, bridge],
   garden: [Garden, garden],
+  'tree-farm': [TreeFarm, treeFarm],
   ramp: [Ramp, ramp],
   'hearing-help': [Ear, ear],
   'quiet-space': [Moon, moon],
