@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkHole, directionOf } from './checks'
+import { checkHole, directionOf, elevationFactor } from './checks'
 import { fitView, panView, showDepth, zoomView } from './depthView'
 import { compositeHoles, estimateAt, gradeModel, holdOut } from './estimate'
 import {
@@ -18,6 +18,7 @@ import {
 import { classLabels, formatGrade, gradeClass, samplesOf, scaleOf } from './grades'
 import { groundToRead, heightReader, surfaceOf } from './ground'
 import { bestIntervals, overlaps, uncovered, usefulCutoffs, withGrades, withoutOverlaps } from './intervals'
+import { gradeBetween, gradeField, sectionOf, shellOf } from './shells'
 import { METALS, type HoleData, type Site } from './sites'
 
 const GOLD = METALS.findIndex(({ column }) => column === 'Au')
@@ -438,11 +439,28 @@ describe('the ground', () => {
   })
 
   it('warns of a recorded elevation far from it, but not for a hole that starts underground', () => {
-    const titles = (change: Partial<Site>, above: number) =>
-      checkHole(site(change), empty, [], above).map(({ title }) => title)
+    const titles = (change: Partial<Site>, aboveGround: number) =>
+      checkHole(site(change), empty, [], { aboveGround, shift: 0, factor: 1 }).map(({ title }) => title)
     expect(titles({}, 45)).toContain('off the ground')
     expect(titles({}, 12)).not.toContain('off the ground')
     expect(titles({ underground: true }, -200)).not.toContain('off the ground')
+  })
+
+  it('says when a whole report misses it, and when its elevations were in the wrong unit', () => {
+    const titles = (shift: number, factor: number) =>
+      checkHole(site(), empty, [], { aboveGround: 0, shift, factor }).map(({ title }) => title)
+    expect(titles(-60, 1)).toContain('report off the ground')
+    expect(titles(-12, 1)).toEqual([])
+    expect(titles(3, 3.28084)).toContain('elevation in the wrong unit')
+  })
+
+  it('finds elevations that were metres and were converted from feet, only when every hole agrees', () => {
+    const at = (...elevations: number[]) => elevations.map((elevation) => site({ elevation }))
+    const high = () => 1200
+    expect(elevationFactor(at(365, 368, 362), high)).toBeCloseTo(3.28084)
+    expect(elevationFactor(at(365, 368), high)).toBe(1)
+    expect(elevationFactor(at(365, 368, 1190), high)).toBe(1)
+    expect(elevationFactor(at(1195, 1201, 1210), high)).toBe(1)
   })
 
   it('is read between its cells, and is unknown past its edge or beside a hole in the map', () => {
@@ -468,5 +486,90 @@ describe('the ground', () => {
     expect(wanted.center).toEqual([-123, 54])
     expect(wanted.radius).toBe(4000)
     expect(groundToRead([])).toBeNull()
+  })
+})
+
+describe('an estimate drawn smooth', () => {
+  const cell = 2
+  /** A ball of high grade, 9 m across the middle, in a box of lower. */
+  const ball = (() => {
+    const cells: number[] = []
+    for (let i = -8; i < 8; i++)
+      for (let j = -8; j < 8; j++)
+        for (let k = -8; k < 8; k++) {
+          const at = [i, j, k].map((step) => (step + 0.5) * cell)
+          cells.push(...at, Math.max(0, 10 - Math.hypot(...at)))
+        }
+    return gradeField({ cell, cells: Float32Array.from(cells) })
+  })()
+  const corners = ({ positions }: { positions: Float32Array }) =>
+    Array.from({ length: positions.length / 3 }, (_, index) => positions.slice(index * 3, index * 3 + 3))
+
+  it('closes one surface round the grade asked for, facing out', () => {
+    const shell = shellOf(ball, 4)
+    // The grade is 4 at 6 m from the middle.
+    for (const at of corners(shell)) expect(Math.abs(Math.hypot(...at) - 6)).toBeLessThan(cell / 2)
+    const sides = new Map<string, number>()
+    let volume = 0
+    const all = corners(shell)
+    for (let at = 0; at < shell.indices.length; at += 3) {
+      const [a, b, c] = [0, 1, 2].map((side) => shell.indices[at + side])
+      for (const [from, to] of [
+        [a, b],
+        [b, c],
+        [c, a],
+      ])
+        sides.set(`${from} ${to}`, (sides.get(`${from} ${to}`) ?? 0) + 1)
+      const [p, q, r] = [all[a], all[b], all[c]]
+      volume +=
+        (p[0] * (q[1] * r[2] - q[2] * r[1]) - p[1] * (q[0] * r[2] - q[2] * r[0]) + p[2] * (q[0] * r[1] - q[1] * r[0])) /
+        6
+    }
+    for (const [side, times] of sides) expect([times, sides.get(side.split(' ').reverse().join(' '))]).toEqual([1, 1])
+    expect(volume / ((4 / 3) * Math.PI * 6 ** 3)).toBeCloseTo(1, 0)
+  })
+
+  it('stops half a cell past the last one with an estimate, and is empty above every grade', () => {
+    const one = gradeField({ cell, cells: Float32Array.from([1, 1, 1, 5]) })
+    for (const at of corners(shellOf(one, 3))) for (const part of at) expect(Math.abs(part - 1)).toBeLessThanOrEqual(1)
+    expect(shellOf(one, 6).indices).toHaveLength(0)
+    expect(gradeBetween(one, 1, 1, 1)).toBe(5)
+    expect(gradeBetween(one, 3, 1, 1)).toBeNaN()
+  })
+
+  it('has no pinholes in a layer thinner than the cells and at a slant to them', () => {
+    const cells: number[] = []
+    for (let i = -9; i < 9; i++)
+      for (let j = -9; j < 9; j++)
+        for (let k = -9; k < 9; k++) {
+          const at = [i + 0.5, j + 0.5, k + 0.5]
+          if (Math.hypot(...at) > 7) continue
+          const away = Math.abs(at[0] * 0.42 + at[1] * 0.66 + at[2] * 0.62)
+          cells.push(...at.map((part) => part * cell), away < 0.7 ? 4 : 1)
+        }
+    const shell = shellOf(gradeField({ cell, cells: Float32Array.from(cells) }), 3)
+    // One closed surface with no hole through it: corners - lines + triangles is 2.
+    expect(shell.positions.length / 3 - shell.indices.length / 2 + shell.indices.length / 3).toBe(2)
+    for (const at of corners(shell)) expect(Math.abs(at[0] * 0.42 + at[1] * 0.66 + at[2] * 0.62)).toBeLessThan(3 * cell)
+  })
+
+  it('stays under the ground', () => {
+    const under = gradeField({ cell, cells: Float32Array.from([1, 1, 1, 4, 1, 3, 1, 4, 3, 3, 1, 4]) }, (east) =>
+      east < 2 ? 2 : NaN,
+    )
+    // Where the ground is not known nothing is left out.
+    expect(under.cells).toEqual([
+      [0, 0, 0, 4],
+      [1, 1, 0, 4],
+    ])
+  })
+
+  it('is cut where the slice is', () => {
+    const slice: Slice = { bearing: 0, offset: 0, width: 50, through: [0, 0, 0] }
+    const cut = sectionOf(ball, slice, [2, 6])!
+    const at = (share: number) => cut.classes[Math.floor(cut.rows / 2) * cut.columns + Math.floor(cut.columns * share)]
+    expect(cut.origin[0]).toBeCloseTo(0)
+    expect([at(0), at(0.2), at(0.5)]).toEqual([0, 1, 2])
+    expect(sectionOf(ball, { ...slice, offset: 40 }, [2, 6])).toBeNull()
   })
 })

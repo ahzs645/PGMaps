@@ -19,9 +19,9 @@ import { METALS, type HoleData, type Site } from '@/lib/drillholes/sites'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { EstimateNote } from './EstimateNote'
 import { GROUND_OPACITY, mountHolesScene, type HolesScene } from './holesScene'
-import { barsOf, estimateColor, keysOf, type Paint } from './paints'
+import { barsOf, estimateGrades, keysOf, type Paint } from './paints'
 import type { Pointing } from './pointing'
-import { useEstimate } from './useEstimate'
+import { useEstimate, useShells } from './useEstimate'
 import type { Ground } from './useGround'
 import type { RockColors } from './useRockColors'
 import { ViewKey } from './ViewKey'
@@ -82,7 +82,7 @@ export function Underground({
   const [tall, setTall] = useState(1)
   const surface = useMemo(
     () =>
-      ground && groundOn
+      ground
         ? surfaceOf(
             ground.window,
             frameOf(
@@ -91,7 +91,7 @@ export function Underground({
             ),
           )
         : null,
-    [holes, ground, groundOn],
+    [holes, ground],
   )
   const home = placed.find(({ site }) => site.id === selected) ?? placed[0]
   const [slice, setSlice] = useState<Slice | null>(null)
@@ -118,6 +118,7 @@ export function Underground({
   const model = estimate !== null && typeof estimate === 'object' ? estimate.model : null
   const opening = useMemo(() => (model && wanted !== null ? openingClass(model.cells, wanted) : 2), [model, wanted])
   const from = least && least.metal === wanted ? least.from : opening
+  const shells = useShells(model, wanted, surface)
 
   const pick = useRef(onPick)
   const picked = useRef<string | null>(null)
@@ -165,7 +166,7 @@ export function Underground({
       scene.frame(selected, slice)
     else if (slice && last.bearing !== bearing) scene.face(slice)
   }, [scene, selected, slice])
-  useEffect(() => scene?.ground(surface), [scene, surface])
+  useEffect(() => scene?.ground(surface, groundOn), [scene, surface, groundOn])
   useEffect(() => scene?.slice(slice), [scene, slice])
   const { colors } = rocks
   const palette = colors.join()
@@ -180,8 +181,8 @@ export function Underground({
     return pointing.subscribe(() => scene.point(pointing.get()))
   }, [scene, pointing])
   useEffect(
-    () => scene?.estimate(model, wanted === null ? () => null : estimateColor(wanted, theme, from)),
-    [scene, model, wanted, theme, from],
+    () => scene?.estimate(model, wanted === null ? [] : estimateGrades(wanted, theme, from, shells)),
+    [scene, model, wanted, theme, from, shells],
   )
 
   // Asked for in one view: choosing a hole or a slice points the camera at that instead.
@@ -295,7 +296,7 @@ export function Underground({
                 {whole ? <Focus className="size-4" aria-hidden /> : <Maximize className="size-4" aria-hidden />}
               </ViewButton>
             </div>
-            {surface && (
+            {surface && groundOn && (
               <a
                 href="https://mapterhorn.com/attribution"
                 target="_blank"

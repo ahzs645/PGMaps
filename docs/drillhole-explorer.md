@@ -66,10 +66,16 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
   the app's other 3D maps use, over at most 4 km either side of the holes' middle.
   Only tile squares are asked for, never a hole's position. The elevation map is
   moved up or down by the middle difference to meet the recorded elevations, and
-  **the recorded elevations are never changed**: across 45 reports half the holes
-  were then within 2 m of it, and 3% more than 40 m off. A hole with no elevation
-  starts on the ground, and one over 30 m from it gets a warning. With no tiles the
-  holes hang from a flat grid.
+  **the recorded elevations are never changed**. Every hole with one was compared
+  (December 2026: 6,384 holes in 462 reports, tiles of zoom 12): half were within
+  4.5 m of the map as recorded, 90% within 19 m and 6% over 30 m off. Moved to meet
+  its report, half were within 2.5 m and 4% over 30 m off. A hole with no elevation
+  starts on the ground (617 holes). Three warnings (`checks.ts`): a hole over 30 m
+  from the moved ground; a report whose ground had to be moved over 30 m, which
+  would else hide its error; and elevations that look like metres converted from
+  feet by mistake (`elevationFactor`: at least 3 holes, all off as recorded and all
+  meeting the ground with that undone; two reports). With no tiles the holes hang
+  from a flat grid.
 - **Overlapping samples** (`withoutOverlaps`): the shortest sample speaks for its
   depth, and samples of the same length are averaged, so no metre counts twice.
 - **Best intervals** (`bestIntervals`): samples at or above the cut-off, joined
@@ -127,6 +133,15 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
   the estimate, and a slice's place. The key is one strip in the corner
   (`ViewKey.tsx`), pressed for every colour by name. Do not add rows above or below
   the view.
+- **The estimate is drawn as smooth surfaces** (`shells.ts`), one in another for
+  each grade colour from the lowest shown, not as cells. What it may change is how the
+  estimate looks, not where it is: a surface stays between the cell middles it
+  parts, a thin layer at a slant is mended with cells that touch it (it would
+  else be full of pinholes), and nothing is drawn above the ground, shown or
+  hidden. Do not blur the grades to make it smoother: the check beside it is of
+  the grades as estimated. With a slice on, the surfaces give way to the cut
+  itself, at the slice's middle. All cut-offs are worked out once, in a worker, so
+  choosing another only shows and hides them.
 - **Heights and ground** stretch every height 2, 3 or 5 times and
   set how solid the ground is, down to hidden. Stretching is a matter of drawing only
   (`stretched` in `geometry.ts`): picking, slices and depths stay in true metres, and
@@ -169,7 +184,7 @@ the open hole share one bar; what colours the map is in the map's own title bar.
 - `src/lib/drillholes/package.ts` reads and checks a package, `sites.ts` turns it
   into map records and logs (both free of DOM access), `packageStore.ts` keeps it.
 - `src/lib/drillholes/intervals.ts`, `grades.ts`, `checks.ts`, `geometry.ts`, `ground.ts`, `depthView.ts`,
-  `estimate.ts` (run in `estimate.worker.ts`) and `summary.ts` hold the rules
+  `estimate.ts`, `shells.ts` (each run in a worker beside it) and `summary.ts` hold the rules
   above, tested in `analysis.test.ts` and `summary.test.ts`.
 - `src/pages/dev-drillholes/` holds the opening screen and the explorer:
   `HoleBar.tsx` and `Findings.tsx` (the open record and its warnings),

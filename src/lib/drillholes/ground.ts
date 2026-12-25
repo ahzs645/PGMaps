@@ -58,3 +58,19 @@ export function surfaceOf(window: Heights, frame: Frame): Surface {
     up: elevations.map((each) => each + frame.shift - frame.level),
   }
 }
+
+/** The ground's height between its cells, NaN outside it. */
+export function surfaceReader({ east, south, up }: Surface) {
+  const place = (line: Float32Array, at: number) => {
+    const last = line.length - 1
+    return ((at - line[0]) / (line[last] - line[0])) * last
+  }
+  return (x: number, z: number) => {
+    const [col, row] = [place(east, x), place(south, z)]
+    const [left, top] = [Math.floor(col), Math.floor(row)]
+    if (left < 0 || top < 0 || left + 1 >= east.length || top + 1 >= south.length) return NaN
+    const at = (right: number, below: number) => up[(top + below) * east.length + left + right]
+    const across = (below: number) => at(0, below) + (at(1, below) - at(0, below)) * (col - left)
+    return across(0) + (across(1) - across(0)) * (row - top)
+  }
+}

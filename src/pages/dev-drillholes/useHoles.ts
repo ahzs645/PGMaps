@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { checkHole } from '@/lib/drillholes/checks'
+import { checkHole, elevationFactor } from '@/lib/drillholes/checks'
 import { frameOf } from '@/lib/drillholes/geometry'
 import type { DrillholePackage } from '@/lib/drillholes/package'
 import { readHole, type Site } from '@/lib/drillholes/sites'
@@ -26,19 +26,19 @@ export function useHoles(
             .map((other) => ({ site: other, ...readHole(data, other) })),
     [data, sites, report],
   )
-  const hole = holes.find((each) => each.site.id === site?.id) ?? null
   const reported = useMemo(() => holes.map((each) => each.site), [holes])
   const ground = useGround(reported)
+  const hole = holes.find((each) => each.site.id === site?.id) ?? null
   const findings = useMemo(() => {
     if (!hole) return []
     const { elevation, lon, lat } = hole.site
     const height = ground?.heightAt(lon, lat) ?? null
-    const above =
-      ground && elevation !== null && height !== null
-        ? elevation - height - frameOf(reported, ground.heightAt).shift
-        : null
-    return checkHole(hole.site, hole, sites, above)
-  }, [hole, sites, ground, reported])
+    if (!ground) return checkHole(hole.site, hole, sites)
+    const { shift } = frameOf(reported, ground.heightAt)
+    const factor = elevationFactor(reported, ground.heightAt)
+    const aboveGround = elevation !== null && height !== null ? elevation - height - shift : null
+    return checkHole(hole.site, hole, sites, { aboveGround, shift, factor })
+  }, [hole, reported, sites, ground])
   // Kept from one hole to the next, so a report can be read for one metal.
   const [metal, setMetal] = useState<number | null>(null)
   const [paint, setPaint] = useState<Paint>(ROCK)

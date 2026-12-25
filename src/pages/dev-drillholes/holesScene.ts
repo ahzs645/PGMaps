@@ -1,11 +1,10 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { GradeModel } from '@/lib/drillholes/estimate'
-import type { Surface } from '@/lib/drillholes/ground'
+import { surfaceReader, type Surface } from '@/lib/drillholes/ground'
 import { directionOf } from '@/lib/drillholes/checks'
 import {
   across,
-  fromMiddle,
   neighbours,
   pickHole,
   pointAt,
@@ -15,6 +14,7 @@ import {
   type Slice,
 } from '@/lib/drillholes/geometry'
 import { uncovered, type Span } from '@/lib/drillholes/intervals'
+import { gradeField, sectionOf, type GradeField, type Shell } from '@/lib/drillholes/shells'
 
 /** A coloured stretch of a hole. */
 export interface Bar extends Span {
@@ -32,8 +32,8 @@ interface Place {
 export interface HolesScene {
   /** Colours every hole; what has no bar is drawn as a thin grey path. */
   paint: (selected: string, barsOf: (hole: PlacedHole) => readonly Bar[]) => void
-  /** Draws an estimate's cells; those `colorOf` gives no colour stay out. */
-  estimate: (model: GradeModel | null, colorOf: (grade: number) => string | null) => void
+  /** Draws an estimate as one surface for each grade given, from the lowest up, as each is worked out. */
+  estimate: (model: GradeModel | null, grades: readonly { least: number; color: string; shell?: Shell }[]) => void
   slice: (slice: Slice | null) => void
   mark: (at: Place | null) => void
   /** The spot under the pointer in the log or here: a dot of constant size. */
@@ -42,8 +42,8 @@ export interface HolesScene {
   stretch: (times: number) => void
   /** How solid the ground is, 0 to 1. */
   opacity: (share: number) => void
-  /** Draws the ground the holes start from, or a flat grid with none. */
-  ground: (surface: Surface | null) => void
+  /** The ground the holes start from, which no estimate rises above. Not `drawn`, the grid is flat, as with none. */
+  ground: (surface: Surface | null, drawn: boolean) => void
   /** Points the camera at a hole and its neighbours, or at every hole; square to the slice if there is one. */
   frame: (id: string, slice: Slice | null, whole?: boolean) => void
   /** Nearer (under 1) or further, within the limits the wheel has. */
@@ -89,8 +89,11 @@ const LITTLE_FURTHER = 2.2
 const STEP_BACK = 1.4
 const GRID_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
 const GRID_LINES = 9
-const ESTIMATE_OPACITY = 0.16
-const SLICED_OPACITY = 0.55
+/** Clear enough to see the holes that the estimate came from. */
+const SHELL_OPACITY = 0.34
+const RIM_OPACITY = 0.85
+const RIM_SHADE = 0.6
+const FACE_OPACITY = 0.6
 const OPENING_VIEW = new THREE.Vector3(0.75, 0.42, 1).normalize()
 const UP = new THREE.Vector3(0, 1, 0)
 
@@ -131,12 +134,15 @@ export function mountHolesScene(
   // A bar thinner than a pixel breaks into dots: a line down its middle keeps a distant hole whole.
   const line = new THREE.LineBasicMaterial({ vertexColors: true })
   const outside = new THREE.LineBasicMaterial({ color: PATH_COLOR, transparent: true, opacity: 0.3 })
-  const block = new THREE.BoxGeometry(1, 1, 1)
-  // Clear enough to see the holes that the estimate came from; a slice shows its cut face solid.
-  const haze = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false })
   let model: GradeModel | null = null
-  let tintOf: Parameters<HolesScene['estimate']>[1] = () => null
-  let blocks: THREE.InstancedMesh | null = null
+  /** Read from the model when a slice first asks for it. */
+  let field: GradeField | null = null
+  /** The ground, drawn or not. */
+  let earth: Surface | null = null
+  let tints: Parameters<HolesScene['estimate']>[1] = []
+  const shells = new THREE.Group()
+  scene.add(shells)
+  let face: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null
   let bars: THREE.InstancedMesh | null = null
   let cores: THREE.LineSegments | null = null
 
@@ -271,7 +277,7 @@ export function mountHolesScene(
     const half = Math.ceil((size * 0.8) / step) * step
     const middle = orbit.target
     const [east, south] = [middle.x, middle.z].map((at) => Math.round(at / step) * step)
-    const read = surface && readerOf(surface)
+    const read = surface && surfaceReader(surface)
     const heightAt = read ? (x: number, z: number) => read(x, z) * tall : () => level
     const pieces = surface ? 48 : 1
     const points: number[] = []
@@ -417,43 +423,106 @@ export function mountHolesScene(
     if (under) spot.position.set(...under.at)
   }
 
-  const dropBlocks = () => {
-    if (!blocks) return
-    scene.remove(blocks)
-    blocks.dispose()
-    blocks = null
-  }
-  /** Whole cells in or out of the slice: cut ones would show their empty insides. */
-  const placeBlocks = () => {
-    dropBlocks()
-    if (!model) return
-    const { cell, cells } = model
-    const kept: { at: THREE.Vector3; tint: THREE.Color }[] = []
-    const colors = new Map<string, THREE.Color>()
-    for (let index = 0; index < cells.length; index += 4) {
-      const color = tintOf(cells[index + 3])
-      if (!color) continue
-      const point = [cells[index], cells[index + 1], cells[index + 2]] as const
-      if (shown && Math.abs(fromMiddle(shown, point)) > Math.max(shown.width, cell) / 2) continue
-      let tint = colors.get(color)
-      if (!tint) colors.set(color, (tint = new THREE.Color(color)))
-      kept.push({ at: new THREE.Vector3(...point), tint })
+  const dropShells = () => {
+    for (const { geometry, material } of shells.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) {
+      geometry.dispose()
+      material.dispose()
     }
-    haze.opacity = shown ? SLICED_OPACITY : ESTIMATE_OPACITY
-    blocks = new THREE.InstancedMesh(block, haze, kept.length)
-    blocks.frustumCulled = false
-    blocks.scale.y = tall
-    const matrix = new THREE.Matrix4().makeScale(cell, cell, cell)
-    kept.forEach(({ at, tint }, index) => {
-      blocks!.setMatrixAt(index, matrix.setPosition(at))
-      blocks!.setColorAt(index, tint)
+    shells.clear()
+  }
+  /** The richest first, so each shows through the one round it. */
+  const placeShells = () => {
+    dropShells()
+    tints.forEach(({ color, shell }, index) => {
+      if (!shell?.indices.length) return
+      const { positions, normals, indices } = shell
+      const geometry = new THREE.BufferGeometry()
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+      geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3))
+      geometry.setIndex(new THREE.BufferAttribute(indices, 1))
+      // Its depth first, then its colour once: where a surface folds over itself it would else show darker.
+      const depth = new THREE.MeshBasicMaterial({ colorWrite: false })
+      const skin = new THREE.MeshLambertMaterial({
+        color,
+        transparent: true,
+        opacity: SHELL_OPACITY,
+        depthWrite: false,
+      })
+      skin.onBeforeCompile = rimmed
+      depth.transparent = true
+      for (const [step, material] of [depth, skin].entries()) {
+        const mesh = new THREE.Mesh(geometry, material)
+        mesh.frustumCulled = false
+        // All before the marks.
+        mesh.renderOrder = (tints.length - index + step / 2) / (tints.length + 2)
+        shells.add(mesh)
+      }
     })
-    scene.add(blocks)
+  }
+
+  const dropFace = () => {
+    if (!face) return
+    scene.remove(face)
+    face.geometry.dispose()
+    face.material.map?.dispose()
+    face.material.dispose()
+    face = null
+  }
+  /** The slice's middle, coloured by the estimate. */
+  const placeFace = () => {
+    dropFace()
+    if (!shown || !model) return
+    field ??= gradeField(model, earth ? surfaceReader(earth) : undefined)
+    const cut = sectionOf(
+      field,
+      shown,
+      tints.map(({ least }) => least),
+    )
+    if (!cut) return
+    const { columns, rows, classes, origin, along, width, height } = cut
+    const pixels = new Uint8Array(columns * rows * 4)
+    const colors = tints.map(({ color }) => new THREE.Color(color).convertLinearToSRGB())
+    classes.forEach((index, at) => {
+      // Clear pixels keep a colour, or the edge would be blended with black.
+      const { r, g, b } = colors[Math.max(0, index - 1)]
+      pixels.set([r * 255, g * 255, b * 255, index ? 255 : 0], at * 4)
+    })
+    const map = new THREE.DataTexture(pixels, columns, rows)
+    map.colorSpace = THREE.SRGBColorSpace
+    map.magFilter = map.minFilter = THREE.LinearFilter
+    map.needsUpdate = true
+    const corner = (right: number, over: number) => [
+      origin[0] + along[0] * width * right,
+      origin[1] + height * over,
+      origin[2] + along[2] * width * right,
+    ]
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute([...corner(0, 0), ...corner(1, 0), ...corner(1, 1), ...corner(0, 1)], 3),
+    )
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2))
+    geometry.setIndex([0, 1, 2, 0, 2, 3])
+    face = new THREE.Mesh(
+      geometry,
+      new THREE.MeshBasicMaterial({
+        map,
+        transparent: true,
+        opacity: FACE_OPACITY,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    )
+    face.frustumCulled = false
+    face.scale.y = tall
+    scene.add(face)
   }
 
   const slice: HolesScene['slice'] = (next) => {
     shown = next
-    placeBlocks()
+    // A slice shows the cut itself: surfaces in front of it would hide it.
+    shells.visible = !next
+    placeFace()
     ghosts.visible = !!next
     const planes = next
       ? [1, -1].map((side) => {
@@ -525,10 +594,12 @@ export function mountHolesScene(
 
   return {
     paint,
-    estimate: (next, colorOf) => {
+    estimate: (next, grades) => {
+      if (next !== model) field = null
       model = next
-      tintOf = colorOf
-      placeBlocks()
+      tints = grades
+      placeShells()
+      placeFace()
       draw()
     },
     slice,
@@ -555,7 +626,8 @@ export function mountHolesScene(
       collars.scale.y = tall
       ghosts.scale.y = tall
       if (landMesh) landMesh.scale.y = tall
-      if (blocks) blocks.scale.y = tall
+      shells.scale.y = tall
+      if (face) face.scale.y = tall
       limit()
       if (ids.size) {
         framed = holes.filter(({ site }) => ids.has(site.id))
@@ -575,8 +647,14 @@ export function mountHolesScene(
       land.depthWrite = share >= SOLID
       draw()
     },
-    ground: (next) => {
+    ground: (known, drawn) => {
+      const next = drawn ? known : null
       surface = next
+      if (known !== earth) {
+        earth = known
+        field = null
+        placeFace()
+      }
       dropLand()
       if (next) {
         landMesh = new THREE.Mesh(landGeometry(next), land)
@@ -618,7 +696,8 @@ export function mountHolesScene(
       watch.disconnect()
       orbit.dispose()
       dropBars()
-      dropBlocks()
+      dropShells()
+      dropFace()
       dropGrid()
       dropLand()
       scale.remove()
@@ -630,14 +709,24 @@ export function mountHolesScene(
       marker.geometry.dispose()
       marker.material.dispose()
       cylinder.dispose()
-      block.dispose()
-      for (const material of [solid, line, outside, haze, land, rule, collarPoints, chosenPoint, pointedPoint])
+      for (const material of [solid, line, outside, land, rule, collarPoints, chosenPoint, pointedPoint])
         material.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
       renderer.domElement.remove()
     },
   }
+}
+
+/** Denser where a surface turns away from the eye, as glass is: without it a clear surface reads as a flat shape. */
+function rimmed(shader: { fragmentShader: string }) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <opaque_fragment>',
+    `float turned = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
+    diffuseColor.a = mix(diffuseColor.a, ${RIM_OPACITY.toFixed(2)}, turned * turned);
+    outgoingLight *= mix(1.0, ${RIM_SHADE.toFixed(2)}, turned * turned);
+    #include <opaque_fragment>`,
+  )
 }
 
 /** A stretch as dashes: full width, then thin, the pattern counted from the top of the hole. */
@@ -669,22 +758,6 @@ function roundTexture() {
     context.fill()
   }
   return new THREE.CanvasTexture(canvas)
-}
-
-/** The ground's height between its cells, NaN outside it. */
-function readerOf({ east, south, up }: Surface) {
-  const place = (line: Float32Array, at: number) => {
-    const last = line.length - 1
-    return ((at - line[0]) / (line[last] - line[0])) * last
-  }
-  return (x: number, z: number) => {
-    const [col, row] = [place(east, x), place(south, z)]
-    const [left, top] = [Math.floor(col), Math.floor(row)]
-    if (left < 0 || top < 0 || left + 1 >= east.length || top + 1 >= south.length) return NaN
-    const at = (right: number, below: number) => up[(top + below) * east.length + left + right]
-    const across = (below: number) => at(0, below) + (at(1, below) - at(0, below)) * (col - left)
-    return across(0) + (across(1) - across(0)) * (row - top)
-  }
 }
 
 function landGeometry({ east, south, up }: Surface) {

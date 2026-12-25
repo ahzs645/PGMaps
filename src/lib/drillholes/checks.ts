@@ -1,3 +1,4 @@
+import type { HeightAt } from './geometry'
 import { overlaps, uncovered, type Span } from './intervals'
 import type { HoleData, Site } from './sites'
 
@@ -37,6 +38,37 @@ function sameHole(site: Site, sites: readonly Site[]): Site | undefined {
 /** How far a recorded elevation may be from the ground: maps and surveys rarely differ by more. */
 const OFF_GROUND_M = 30
 
+const FEET_PER_METRE = 3.28084
+/** Fewer holes than this could fit the ground by chance. */
+const LEAST_FITTING = 3
+
+/**
+ * What a report's elevations would have to be multiplied by to meet the ground. Some were metres to begin
+ * with and were turned from feet all the same, which leaves a third of them: known by every hole missing the
+ * ground as recorded and meeting it when that is undone. Otherwise 1.
+ */
+export function elevationFactor(sites: readonly Site[], groundAt: HeightAt): number {
+  const pairs = sites.flatMap(({ elevation, underground, lon, lat }) => {
+    const ground = groundAt(lon, lat)
+    return elevation === null || underground || ground === null ? [] : [{ elevation, ground }]
+  })
+  const undone = pairs.every(
+    ({ elevation, ground }) =>
+      Math.abs(elevation - ground) > OFF_GROUND_M && Math.abs(elevation * FEET_PER_METRE - ground) <= OFF_GROUND_M,
+  )
+  return undone && pairs.length >= LEAST_FITTING ? FEET_PER_METRE : 1
+}
+
+/** What the ground says of a hole's recorded elevation, once it is known. */
+export interface Footing {
+  /** Metres the hole starts above the ground, with the report's own shift taken out. */
+  aboveGround: number | null
+  /** Metres the whole report's elevations are above the elevation map. */
+  shift: number
+  /** From `elevationFactor`: anything but 1 is a mistake to warn of. The recorded elevations are not changed. */
+  factor: number
+}
+
 /** What is known of the way a hole runs. All are drawn straight: `sure` is false where that is a guess. */
 export function directionOf({ azimuth, dip, localAzimuth, bends }: Site): { sure: boolean; text: string } {
   if (dip === null) return { sure: false, text: 'Not recorded, so drawn straight down' }
@@ -50,8 +82,7 @@ export function checkHole(
   site: Site,
   { log, assays }: HoleData,
   sites: readonly Site[],
-  /** Metres its recorded elevation is above the ground, once the ground is known. */
-  aboveGround: number | null = null,
+  footing: Footing | null = null,
 ): Finding[] {
   const found: Finding[] = []
   const add = (level: Finding['level'], title: string, text: string, depth?: number) =>
@@ -115,12 +146,29 @@ export function checkHole(
     )
   if (site.elevation === null)
     add('warning', 'no elevation', 'The ground elevation is not recorded, so the hole’s height in 3D is an estimate.')
-  else if (aboveGround !== null && !site.underground && Math.abs(aboveGround) > OFF_GROUND_M)
-    add(
-      'warning',
-      'off the ground',
-      `The recorded elevation is ${metres.format(Math.abs(aboveGround))} m ${aboveGround > 0 ? 'above' : 'below'} the ground on the elevation map. The elevation or the location may be wrong.`,
-    )
+  else if (footing && !site.underground) {
+    const { aboveGround, shift, factor } = footing
+    if (factor !== 1)
+      add(
+        'warning',
+        'elevation in the wrong unit',
+        `The recorded elevation, ${metres.format(site.elevation)} m, looks like metres that were converted from feet by mistake, as in the rest of this report. It meets the ground at ${metres.format(site.elevation * factor)} m, so heights between holes in 3D are wrong.`,
+      )
+    else {
+      if (Math.abs(shift) > OFF_GROUND_M)
+        add(
+          'warning',
+          'report off the ground',
+          `The elevations in this report are mostly about ${metres.format(Math.abs(shift))} m ${shift > 0 ? 'above' : 'below'} the elevation map. 3D moves the ground to meet them.`,
+        )
+      if (aboveGround !== null && Math.abs(aboveGround) > OFF_GROUND_M)
+        add(
+          'warning',
+          'off the ground',
+          `The recorded elevation is ${metres.format(Math.abs(aboveGround))} m ${aboveGround > 0 ? 'above' : 'below'} the ground ${Math.abs(shift) > OFF_GROUND_M ? 'as moved' : 'on the elevation map'}. The elevation or the location may be wrong.`,
+        )
+    }
+  }
   const twin = sameHole(site, sites)
   if (twin)
     add(
