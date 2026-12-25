@@ -1,15 +1,18 @@
 # PGMaps Field on TestFlight
 
-Start with an internal group and non-sensitive sample data. The beta uses the same bundle ID
+Use non-sensitive sample data. The beta uses the same bundle ID
 and link scheme as production. Installing it can replace the App Store copy. Export important
 projects first. The development and preview apps keep their own identifiers.
 
 ## Xcode Cloud by default
 
-Use **Release** for Field archives. Xcode Cloud is connected to `ahzs645/PGMaps`.
-The only start condition is **Manual Start** on `main`.
-Distribution preparation is **None** and there are no post-actions. Keep delivery off
-while native work continues. No push, pull request or tag starts the workflow.
+Use [**Release**](https://appstoreconnect.apple.com/teams/6b15de65-b6cd-4a22-bbbe-3070f738256b/xcode-cloud/products/e0d87b9b-82d1-4adc-a4cb-5ef849c41857/workflows/E7B6D5A5-666B-4F4C-A942-2807D1D984E5)
+for a requested Field beta. Start it manually on `ahzs645/PGMaps` branch `main`.
+Successful archives go to **PGMaps Field Internal** and **PGMaps Field External**
+in TestFlight. Apple may hold external delivery for beta review. No push, pull
+request, tag or GitHub release starts the workflow. Public App Review is separate.
+Use the unsigned checks below for rehearsals.
+
 The Expo SDK, prebuild and Metro still produce the app. Apple runs Xcode and manages
 signing. Do not use EAS Build, including local mode. Leave over-the-air updates off for
 TestFlight. When the native app settles, revisit [updates](README.md#updates) separately.
@@ -34,34 +37,38 @@ An existing embedded-only beta needs a new native build to start receiving updat
 2. Check the shared scheme, automatic signing, a current stable Xcode
    on Apple silicon and the iOS **Archive** action in Release configuration. Use only
    [Manual Start](https://developer.apple.com/documentation/xcode/configuring-start-conditions)
-   for the custom branch `main`. Keep push, pull request and tag triggers off. Set **Distribution Preparation**
-   to **None** and leave post-actions empty. Skip tester groups and App Review. No
-   Expo login, distribution certificate, private key or App Store Connect API key is needed
-   in the workflow. Apple stores the workflow settings outside Git.
-3. In **Report navigator → Cloud → PGMapsField**, right-click **Release**, choose
-   **Start Build** and select `main`. Check the commit, the post-clone log for
-   pinned MapLibre, and the final archive verification message. Check the version,
-   permissions, embedded bundle and symbols. An archive prepared with **None** cannot
-   be distributed to testers.
-4. In App Store Connect, open **Xcode Cloud → Settings → Build Number** and check
+   for the custom branch `main`. Keep push, pull request and tag triggers off. Check that
+   [Distribution Preparation](https://developer.apple.com/documentation/xcode/configuring-your-xcode-cloud-workflow-s-actions)
+   is **App Store Connect**. Confirm both TestFlight post-actions use the iOS archive
+   and the groups above. Apple restricts edits to the Account Holder, Admins and App Managers
+   for external distribution. The workflow needs no Expo login, distribution certificate,
+   private key or App Store Connect API key. Apple stores the workflow settings outside Git.
+3. In App Store Connect, open **Xcode Cloud → Settings → Build Number** and check
    [Next Build Number](https://developer.apple.com/documentation/xcode/setting-the-next-build-number-for-xcode-cloud-builds).
    Before delivery, it must exceed every uploaded or processing Field build, including
    any fallback upload. Only raise the counter. A local rehearsal reserves no number.
 
 ### When a beta is requested
 
-Run `npm --prefix apps/mobile run testflight:check` on the intended commit. Confirm the
-version in `apps/mobile/package.json` and the Apple counter. Keep manual starts on `main`.
-For a candidate that can later go to App Review, set [Distribution Preparation](https://developer.apple.com/documentation/xcode/configuring-your-xcode-cloud-workflow-s-actions)
-to **App Store Connect** (**TestFlight and App Store** in earlier Xcode versions) only
-when delivery is authorized. Start a new **Release** archive from the reviewed
-commit. Check the uploaded build in TestFlight and any existing automatic group
-distribution settings before inviting testers. Never upload a Cloud build again from
-the mini. A separate App Review decision should select the exact version and build
-that testers approved. There is no tag-triggered submission or automatic App Store
-release in this setup.
+1. Run `npm --prefix apps/mobile run testflight:check` on the intended commit and
+   verify the workflow above. The marketing version comes from `apps/mobile/package.json`.
+   Apple assigns the build number, so another beta can keep the same marketing version.
+2. Choose **Start Build → Release → main** in App Store Connect or start **Release**
+   in Xcode's **Report navigator → Cloud → PGMapsField**. Check the commit, the
+   post-clone log for pinned MapLibre and the final archive verification message.
+   Check the version, permissions, embedded bundle and symbols.
+3. Check **TestFlight → iOS Builds** and the **Builds** tab for each group.
+   Look for **Testing** on the new build. If beta review is pending, check the
+   review status and automatic notifications. Never upload a Cloud build again
+   from the mini. Only submit a tested version and build to public App Review
+   after a separate decision.
 
 ### How the workspace stays current
+
+Xcode Cloud checks out submodules recursively before running any Field scripts.
+Keep `vendor/threejs-worldgen` set to `update = none` in `.gitmodules`. Field
+doesn't use that web renderer. Web and desktop builds explicitly fetch the pin
+with `npm run worldgen:checkout` so the Blender files in Git LFS stay out of the build.
 
 Xcode uses the checked-in project metadata to identify the product and shared scheme.
 The [post-clone script](xcode-cloud/ci_scripts/ci_post_clone.sh) requires a fresh checkout,
@@ -138,9 +145,11 @@ npm --prefix apps/mobile run testflight:mini:submit -- --path "/absolute/path/to
 
 This uses the existing App Store Connect submission credentials and the destination in
 [`eas.json`](eas.json). It never selects a cloud build. Wait for processing in App Store
-Connect and resolve any compliance prompts. Review tester notes and feedback address before
-assigning an [internal group](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/).
-Tester management and submission for App Review are separate decisions.
+Connect and resolve any compliance prompts. Raise the Cloud counter above the uploaded
+number if needed. Cloud post-actions do not run for a mini upload. For a release to all
+testers, review the notes and feedback address, add both existing groups to the build
+and enable automatic notifications. Submit for TestFlight beta review if prompted,
+then check each group's **Builds** tab. Public App Review is separate.
 
 ## Unsigned checks
 

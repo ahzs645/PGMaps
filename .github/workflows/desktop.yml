@@ -17,6 +17,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - run: npm run worldgen:checkout
       - run: npm ci
       - run: npm --prefix apps/desktop test
       # Electron's types only: the binary is not needed to type-check.
@@ -26,6 +27,7 @@ jobs:
       - run: npm --prefix apps/desktop run typecheck
       - run: npm run build:deploy
         env:
+          PGMAPS_REQUIRED_ENGINES: worldgen
           VITE_BASE_PATH: /
           NODE_OPTIONS: --max-old-space-size=8192
       # The repository marks these test fonts as not ready for distribution.

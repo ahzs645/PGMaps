@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
@@ -259,6 +260,23 @@ test('rejected new build preserves every byte of the previously staged worker', 
   await assert.rejects(f.build(), /Worker file checksum mismatch: scene\.mjs/)
   assert.equal(f.state.buildCalls, 2)
   assert.deepEqual(await snapshot(f.target), before)
+})
+
+test('Field can recursively initialize submodules without Worldgen and web builds request its explicit checkout', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'pgmaps-field-checkout-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const git = (...args) => execFileSync('git', ['-c', 'protocol.allow=never', ...args], { cwd: root, stdio: 'pipe' })
+  git('init', '--quiet')
+  await copyFile(join(projectRoot, '.gitmodules'), join(root, '.gitmodules'))
+  // Only the Worldgen gitlink is in this index. Any attempt to fetch it fails offline.
+  git('add', '.gitmodules')
+  git('update-index', '--add', '--cacheinfo', `160000,${COMMIT},vendor/threejs-worldgen`)
+  git('submodule', 'update', '--init', '--recursive')
+  assert.equal(existsSync(join(root, 'vendor/threejs-worldgen/.git')), false)
+  await assert.rejects(
+    buildEngines({ root, args: ['--if-ready', '--engine=worldgen'], requiredEnvironment: 'worldgen' }),
+    /npm run worldgen:checkout/,
+  )
 })
 
 test('--require overrides --if-ready for missing checkouts and unavailable Rust', async (t) => {

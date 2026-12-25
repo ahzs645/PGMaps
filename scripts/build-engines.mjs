@@ -14,7 +14,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const projectRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ENGINES = [
   { id: 'nanite', label: 'Nanite Forest', submodule: 'vendor/threejs-nanites' },
-  { id: 'worldgen', label: 'threejs-worldgen', submodule: 'vendor/threejs-worldgen' },
+  {
+    id: 'worldgen',
+    label: 'threejs-worldgen',
+    submodule: 'vendor/threejs-worldgen',
+    checkout: 'npm run worldgen:checkout',
+  },
   {
     id: 'smartimposter',
     label: 'SmartImposter',
@@ -77,7 +82,8 @@ export async function buildEngines({
     const optional = options.ifReady && !options.required.has(engine.id)
     try {
       if (!existsSync(join(source, 'package.json'))) {
-        const note = `${engine.label}: ${engine.submodule} is not checked out (git submodule update --init ${engine.submodule}).`
+        const checkout = engine.checkout ?? `git submodule update --init ${engine.submodule}`
+        const note = `${engine.label}: ${engine.submodule} is not checked out (${checkout}).`
         if (optional) {
           log(`${note} Skipped; the road view will say it is not built.`)
           continue

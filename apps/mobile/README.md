@@ -13,7 +13,7 @@ Physical camera, GPS, sharing and airplane mode checks for both platforms are li
 [First device run](#first-device-run).
 
 Use the **Release** workflow in Xcode Cloud for [TestFlight releases](TESTFLIGHT.md).
-Start it manually on `main` with distribution off. The Mac mini (`ios-mini`) is the fallback
+Start it manually on `main` to distribute to both TestFlight groups. The Mac mini (`ios-mini`) is the fallback
 for releases and the default for simulator tests. Do not use EAS Build.
 
 ## What this version does
