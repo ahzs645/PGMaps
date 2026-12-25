@@ -70,12 +70,21 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
   (December 2026: 6,384 holes in 462 reports, tiles of zoom 12): half were within
   4.5 m of the map as recorded, 90% within 19 m and 6% over 30 m off. Moved to meet
   its report, half were within 2.5 m and 4% over 30 m off. A hole with no elevation
-  starts on the ground (617 holes). Three warnings (`checks.ts`): a hole over 30 m
+  starts on the ground (617 holes). Four warnings (`checks.ts`): a hole over 30 m
   from the moved ground; a report whose ground had to be moved over 30 m, which
-  would else hide its error; and elevations that look like metres converted from
-  feet by mistake (`elevationFactor`: at least 3 holes, all off as recorded and all
-  meeting the ground with that undone; two reports). With no tiles the holes hang
+  would else hide its error; elevations that look like metres converted from feet by
+  mistake (`elevationFactor`: at least 3 holes, all off as recorded and all meeting
+  the ground with that undone; two reports); and one elevation for every hole over
+  ground that varies by more than 30 m (four reports). With no tiles the holes hang
   from a flat grid.
+- **Use ground height** (`placeHoles`, `isDoubtful`) starts a report's holes from the
+  ground in place of their recorded elevations, in the drawing only. It is offered
+  where one of those warnings applies and a hole would move 5 m or more, and is on
+  from the start only for the unit mistake, the one case where the elevations are
+  known to be what is wrong. Elsewhere the hole's place may be, and the ground there
+  no better. While on, the grid's label says the holes were moved and the warnings say
+  so too: never move them without both. Underground holes keep their distance from the
+  middle of the others.
 - **Overlapping samples** (`withoutOverlaps`): the shortest sample speaks for its
   depth, and samples of the same length are averaged, so no metre counts twice.
 - **Best intervals** (`bestIntervals`): samples at or above the cut-off, joined
@@ -137,7 +146,7 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
   button under the log turns them off (kept in this browser). The 3D bars are about
   12 pixels wide, too thin for a pattern to read, so they have none.
 - **One button holds the 3D view's settings** (`ViewSettings.tsx`): the estimate and
-  its limits, the slice, heights and ground. It counts those in force. The pane keeps
+  its limits, the slice, ground height, heights and ground. It counts those in force. The pane keeps
   only what is read or dragged while looking: the colour dropdown, how far to trust
   the estimate, and a slice's place. The key is one strip in the corner
   (`ViewKey.tsx`), pressed for every colour by name. Do not add rows above or below

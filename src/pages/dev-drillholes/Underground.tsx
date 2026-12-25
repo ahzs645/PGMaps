@@ -58,6 +58,8 @@ export function Underground({
   onPaint,
   rocks,
   ground,
+  onGround,
+  onOnGround,
   mark,
   pointing,
   onPick,
@@ -68,6 +70,9 @@ export function Underground({
   onPaint: (paint: Paint) => void
   rocks: RockColors
   ground: Ground | null
+  /** Whether holes start from the ground, not their recorded elevations; null where that is not offered. */
+  onGround: boolean | null
+  onOnGround: (on: boolean) => void
   mark: Mark | null
   pointing: Pointing
   onPick: (id: string, depth: number) => void
@@ -75,9 +80,9 @@ export function Underground({
   const box = useRef<HTMLDivElement>(null)
   const [scene, setScene] = useState<HolesScene | null>(null)
   const theme = useTheme().resolvedTheme === 'dark' ? 'dark' : 'light'
-  // The ground moves only holes with no elevation of their own: the rest need not be placed again for it.
-  const needed = holes.some(({ site }) => site.elevation === null) ? ground : null
-  const placed = useMemo(() => placeHoles(holes, needed?.heightAt), [holes, needed])
+  // The ground moves only holes that start from it: the rest need not be placed again for it.
+  const needed = onGround || holes.some(({ site }) => site.elevation === null) ? ground : null
+  const placed = useMemo(() => placeHoles(holes, needed?.heightAt, !!onGround), [holes, needed, onGround])
   const [opacity, setOpacity] = useState(GROUND_OPACITY)
   const groundOn = opacity > 0
   const [tall, setTall] = useState(1)
@@ -140,6 +145,7 @@ export function Underground({
           pick.current(id, depth)
         },
         pointing.set,
+        onGround ? 'moved to ground' : '',
       )
       setScene(mounted)
       return () => {
@@ -153,7 +159,7 @@ export function Underground({
         element.textContent = ''
       }
     }
-  }, [placed, pointing])
+  }, [placed, pointing, onGround])
 
   // The camera moves for a new report, a hole chosen elsewhere, or the slice turning; never for a hole
   // pressed in this view, or the slice's place and width. Runs before the paint, which takes its bar size.
@@ -246,6 +252,8 @@ export function Underground({
             slice={slice}
             onSlicing={(on) => setSlice(on ? sliceThrough(home, USUAL_WIDTH) : null)}
             onSlice={setSlice}
+            onGround={onGround}
+            onOnGround={onOnGround}
             tall={tall}
             onTall={setTall}
             opacity={ground ? opacity : null}

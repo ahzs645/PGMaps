@@ -117,6 +117,8 @@ export function mountHolesScene(
   placed: readonly PlacedHole[],
   onPick: (id: string, depth: number) => void,
   onPoint: (at: Place | null) => void,
+  /** Said beside the grid's size: anything about where the holes are that is not as recorded. */
+  moved: string,
 ): HolesScene {
   let tall = 1
   let holes: readonly DrawnHole[] = placed.map((hole) => stretched(hole, tall))
@@ -312,7 +314,7 @@ export function mountHolesScene(
     grid = segments(points, rule)
     grid.frustumCulled = false
     scene.add(grid)
-    scale.textContent = `Grid ${step} m${tall === 1 ? '' : ` · heights ×${tall}`}`
+    scale.textContent = [`Grid ${step} m`, tall !== 1 && `heights ×${tall}`, moved].filter(Boolean).join(' · ')
   }
   const dropLand = () => {
     if (!landMesh) return

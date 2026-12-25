@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkHole, directionOf, elevationFactor } from './checks'
+import { checkHole, directionOf, elevationFactor, footingOf, isDoubtful, type Footing } from './checks'
 import { fitView, panView, showDepth, zoomView } from './depthView'
 import { chanceAt, compositeHoles, gradeModel, holdOut, isBorneOut, strideOf, type GradeModel } from './estimate'
 import {
@@ -445,6 +445,13 @@ describe('the depth a log shows', () => {
 describe('the ground', () => {
   const sites = [site({ elevation: 710 }), site({ id: 'h2', elevation: 712 }), site({ id: 'h3', elevation: null })]
   const flat = () => 700
+  const footing = (change: { shift?: number; factor?: number; sameOver?: number; aboveGround?: number }): Footing => ({
+    shift: 0,
+    factor: 1,
+    sameOver: null,
+    ...change,
+    aboveGround: () => change.aboveGround ?? 0,
+  })
 
   it('is moved to meet the recorded elevations, and holds up a hole with none', () => {
     expect(frameOf(sites, flat)).toMatchObject({ level: 712, shift: 12 })
@@ -457,7 +464,7 @@ describe('the ground', () => {
 
   it('warns of a recorded elevation far from it, but not for a hole that starts underground', () => {
     const titles = (change: Partial<Site>, aboveGround: number) =>
-      checkHole(site(change), empty, [], { aboveGround, shift: 0, factor: 1 }).map(({ title }) => title)
+      checkHole(site(change), empty, [], footing({ aboveGround })).map(({ title }) => title)
     expect(titles({}, 45)).toContain('off the ground')
     expect(titles({}, 12)).not.toContain('off the ground')
     expect(titles({ underground: true }, -200)).not.toContain('off the ground')
@@ -465,10 +472,60 @@ describe('the ground', () => {
 
   it('says when a whole report misses it, and when its elevations were in the wrong unit', () => {
     const titles = (shift: number, factor: number) =>
-      checkHole(site(), empty, [], { aboveGround: 0, shift, factor }).map(({ title }) => title)
+      checkHole(site(), empty, [], footing({ shift, factor })).map(({ title }) => title)
     expect(titles(-60, 1)).toContain('report off the ground')
     expect(titles(-12, 1)).toEqual([])
     expect(titles(3, 3.28084)).toContain('elevation in the wrong unit')
+  })
+
+  it('can hold up every hole from the surface instead, and leaves the records as they are', () => {
+    const uneven = [
+      site({ elevation: 300 }),
+      site({ id: 'h2', elevation: 310, lat: 55 }),
+      site({ id: 'h3', elevation: 290, lat: 55.5, underground: true }),
+    ]
+    const groundAt = (_: number, lat: number) => (lat >= 55 ? 1100 : 1000)
+    const drawn = (onGround: boolean) =>
+      placeHoles(
+        uneven.map((each) => ({ ...empty, site: each })),
+        groundAt,
+        onGround,
+      )
+    const heights = (onGround: boolean) => drawn(onGround).map(({ top }) => top[1])
+    expect(heights(false)).toEqual([0, 10, -10])
+    const [low, high, below] = heights(true)
+    expect(high - low).toBe(100)
+    expect(below).toBe(-10)
+    expect(drawn(true).map((hole) => hole.site.elevation)).toEqual([300, 310, 290])
+    // Out of the map's reach a hole keeps its own.
+    const unknown = placeHoles(
+      uneven.map((each) => ({ ...empty, site: each })),
+      () => null,
+      true,
+    )
+    expect(unknown.map(({ top }) => top[1])).toEqual([0, 10, -10])
+  })
+
+  it('warns of one elevation for every hole where the ground is not level', () => {
+    const three = (elevations: number[]) =>
+      elevations.map((elevation, index) => site({ id: `h${index}`, elevation, lat: 54 + index / 100 }))
+    const slope = (_: number, lat: number) => 700 + (lat - 54) * 2500
+    const found = (sites: Site[], groundAt: typeof slope, onGround = false) =>
+      checkHole(sites[0], empty, [], footingOf(sites, groundAt), onGround)
+    const same = three([725, 725, 725])
+    expect(found(same, slope).map(({ title }) => title)).toEqual(['same elevation throughout'])
+    expect(found(same, slope)[0].text).not.toContain('instead')
+    expect(found(same, slope, true)[0].text).toContain('instead')
+    expect(found(same, () => 725)).toEqual([])
+    expect(found(same.slice(0, 2), slope)).toEqual([])
+    expect(found(three([700, 725, 750]), slope)).toEqual([])
+  })
+
+  it('is offered in place of the elevations only where they are in doubt and it would move a hole', () => {
+    expect(isDoubtful(footing({ aboveGround: 40 }), sites)).toBe(true)
+    expect(isDoubtful(footing({ aboveGround: 20 }), sites)).toBe(false)
+    expect(isDoubtful(footing({ aboveGround: 20, shift: -60 }), sites)).toBe(true)
+    expect(isDoubtful(footing({ aboveGround: 1, shift: -60 }), sites)).toBe(false)
   })
 
   it('finds elevations that were metres and were converted from feet, only when every hole agrees', () => {

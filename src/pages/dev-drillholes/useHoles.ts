@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
-import { checkHole, elevationFactor } from '@/lib/drillholes/checks'
-import { frameOf } from '@/lib/drillholes/geometry'
+import { checkHole, footingOf, isDoubtful } from '@/lib/drillholes/checks'
 import type { DrillholePackage } from '@/lib/drillholes/package'
 import { readHole, type Site } from '@/lib/drillholes/sites'
 import { ROCK, type Paint } from './paints'
@@ -29,16 +28,14 @@ export function useHoles(
   const reported = useMemo(() => holes.map((each) => each.site), [holes])
   const ground = useGround(reported)
   const hole = holes.find((each) => each.site.id === site?.id) ?? null
-  const findings = useMemo(() => {
-    if (!hole) return []
-    const { elevation, lon, lat } = hole.site
-    const height = ground?.heightAt(lon, lat) ?? null
-    if (!ground) return checkHole(hole.site, hole, sites)
-    const { shift } = frameOf(reported, ground.heightAt)
-    const factor = elevationFactor(reported, ground.heightAt)
-    const aboveGround = elevation !== null && height !== null ? elevation - height - shift : null
-    return checkHole(hole.site, hole, sites, { aboveGround, shift, factor })
-  }, [hole, reported, sites, ground])
+  const footing = useMemo(() => (ground ? footingOf(reported, ground.heightAt) : null), [reported, ground])
+  const [chosen, setChosen] = useState<{ report: string | null; onGround: boolean } | null>(null)
+  // Off unless the mistake in the elevations is known: elsewhere the hole's place may be what is wrong.
+  const onGround = !!footing && (chosen?.report === report ? chosen.onGround : footing.factor !== 1)
+  const findings = useMemo(
+    () => (hole ? checkHole(hole.site, hole, sites, footing, onGround) : []),
+    [hole, sites, footing, onGround],
+  )
   // Kept from one hole to the next, so a report can be read for one metal.
   const [metal, setMetal] = useState<number | null>(null)
   const [paint, setPaint] = useState<Paint>(ROCK)
@@ -50,6 +47,9 @@ export function useHoles(
     pointing,
     findings,
     ground,
+    /** Whether 3D starts the holes from the ground, not their recorded elevations; null where there is no reason to. */
+    onGround: footing && isDoubtful(footing, reported) ? onGround : null,
+    chooseOnGround: (next: boolean) => setChosen({ report, onGround: next }),
     metal,
     paint,
     rocks: useRockColors(),

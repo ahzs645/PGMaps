@@ -221,6 +221,8 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
     paint,
     rocks,
     ground,
+    onGround,
+    chooseOnGround,
     mark,
     pointing,
     chooseMetal,
@@ -419,6 +421,8 @@ export function Explorer({ data, sites, aside }: { data: DrillholePackage; sites
                   onPaint={choosePaint}
                   rocks={rocks}
                   ground={ground}
+                  onGround={onGround}
+                  onOnGround={chooseOnGround}
                   mark={mark}
                   pointing={pointing}
                   onPick={pick}
