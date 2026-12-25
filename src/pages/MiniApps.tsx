@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useHref, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useHref, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Atom } from 'effect/reactivity'
-import { ArrowRight, Map as MapIcon, PackageOpen } from 'lucide-react'
+import { ArrowRight, Map as MapIcon, PackageOpen, Route as RouteIcon } from 'lucide-react'
 import { DefaultMapButton } from '@/components/map/mini-apps/DefaultMapButton'
 import { useSavedMaps } from '@/components/map/mini-apps/savedMaps'
 import { useImportReview } from '@/components/map/mini-apps/useImportReview'
@@ -22,13 +22,24 @@ import { formatBytes } from '@/lib/format'
 import { miniMapLinkPrompt } from '@/lib/mapApps/miniMapImport'
 import { MAX_MINI_APP_BYTES, validMiniMapId } from '@/lib/mapApps/miniApp'
 import { driveNotice, isDriveLink, miniMapLink } from '@/lib/mapApps/miniMapDownload'
+import { SHARE_FRAGMENT } from '@/lib/share/envelope'
+import { SITE_CONFIG } from '@/lib/siteConfig'
 import { failureText, lastRead } from '@/lib/state/results'
 import { useOwnedRun } from '@/lib/state/web/hooks'
 import { ToolState } from '@/lib/state/web/ToolState'
+import { tripProgress } from '@/lib/trips/model'
+import { useTrips } from '@/lib/trips/web/useTrips'
 import { PackageMap } from './mini-apps/PackageMap'
 import { openAtom, removeAtom } from './mini-apps/state/web'
 
+/** The fragment of a pasted share link (a trip or a list): it opens at `/s`, with nothing to download. */
+function shareFragment(url: string) {
+  const at = url.indexOf(SHARE_FRAGMENT)
+  return at < 0 ? undefined : url.slice(at).trim()
+}
+
 function mapLink(url: string) {
+  if (shareFragment(url)) return undefined
   try {
     return new URL(miniMapLink(url, import.meta.env.DEV).url)
   } catch {
@@ -45,6 +56,7 @@ function Library({ initial, packageId, savedKey }: { initial: string; packageId?
     initial && !sharedLink ? 'Enter a direct HTTPS link to a mini map ZIP.' : '',
   )
   const { maps: saved, preferred, error: storageError } = useSavedMaps()
+  const { trips } = useTrips()
   const { review, prompt } = useImportReview<number>(preferred)
   const [opened, open] = useOwnedRun(openAtom)
   const [removed, remove] = useOwnedRun(removeAtom)
@@ -165,6 +177,8 @@ function Library({ initial, packageId, savedKey }: { initial: string; packageId?
               onSubmit={(event) => {
                 event.preventDefault()
                 setFileError('')
+                const share = shareFragment(url)
+                if (share) return navigate({ pathname: SITE_CONFIG.sharePath, hash: share })
                 open({ url, review })
               }}
             >
@@ -178,7 +192,7 @@ function Library({ initial, packageId, savedKey }: { initial: string; packageId?
                   value={url}
                   onChange={(event) => setUrl(event.target.value)}
                   disabled={busy}
-                  placeholder="ZIP or Google Drive link"
+                  placeholder="ZIP, Google Drive, trip or list link"
                 />
               </FormField>
               {url.trim() && (
@@ -289,6 +303,35 @@ function Library({ initial, packageId, savedKey }: { initial: string; packageId?
         <p role="status" className="mt-4 text-sm">
           {storageError}
         </p>
+      )}
+      <div className="mb-2 mt-7 flex items-baseline justify-between gap-3">
+        <h2 className="text-base font-semibold">Trips</h2>
+        <Link to="/trips" className="text-sm font-medium text-primary hover:underline">
+          Plan a trip
+        </Link>
+      </div>
+      {trips?.length ? (
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+          {trips.map((trip) => {
+            const { stops, done } = tripProgress(trip)
+            return (
+              <li key={trip.id}>
+                <Link
+                  to={'/trips?trip=' + trip.id}
+                  className="flex min-w-0 items-center gap-3 p-4 hover:bg-muted focus-visible:outline-offset-[-2px]"
+                >
+                  <RouteIcon aria-hidden className="size-5 shrink-0 text-primary" />
+                  <span className="flex-1 truncate text-sm font-medium">{trip.name || 'Untitled trip'}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {done} of {stops} done
+                  </span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">Days and stops on a map, shared as a link others can add to.</p>
       )}
       {!!saved?.length && (
         <>

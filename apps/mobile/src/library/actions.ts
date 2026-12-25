@@ -2,7 +2,8 @@
 import * as Sharing from 'expo-sharing'
 import { Alert, Share } from 'react-native'
 import { itemsFromFile, type ReadItems } from '@/lib/library/files'
-import { listShareFile, readSharedList, shareList, type SharedList } from '@/lib/library/share'
+import { listShareFile, shareList, type SharedList } from '@/lib/library/share'
+import { readShareAsList } from '@/lib/trips/share'
 import type { LibraryList } from '@/lib/library/model'
 import type { LibraryStore } from '@/lib/library/store'
 import { looksLikeShareFile, readShareFile, readShareLink } from '@/lib/share/envelope'
@@ -17,7 +18,7 @@ export type PendingImport =
   | { kind: 'file'; name: string; read: ReadItems }
 
 export function readLibraryLink(url: string): PendingImport {
-  return { kind: 'share', read: readSharedList(readShareLink(url, shareOrigins())) }
+  return { kind: 'share', read: readShareAsList(readShareLink(url, shareOrigins())) }
 }
 
 /** A shared `.pgmaps.json` list, or GeoJSON, GPX or KML read as new items. */
@@ -25,7 +26,7 @@ export async function pickLibraryFile(): Promise<PendingImport | undefined> {
   return readDocument('notes', async (file, name) => {
     if (file.size > 8 * 1024 * 1024) throw Error('Choose a file up to 8 MB.')
     const text = await file.text()
-    if (looksLikeShareFile(text)) return { kind: 'share', read: readSharedList(readShareFile(text)) }
+    if (looksLikeShareFile(text)) return { kind: 'share', read: readShareAsList(readShareFile(text)) }
     const read = itemsFromFile(name, text, { at: new Date().toISOString(), kml: parseKml })
     if (!read.items.length) throw Error('No points, lines or areas in ' + name + '.')
     return { kind: 'file', name, read }

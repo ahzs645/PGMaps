@@ -7,7 +7,13 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
 import { ResultRow } from '@/components/ui/result-list'
-import { BC_GEOCODER_CREDIT, readTypedPlace, searchBcPlaces, type FoundPlace } from '@/lib/geo/placeSearch'
+import {
+  BC_GEOCODER_CREDIT,
+  readTypedPlace,
+  searchBcPlaces,
+  type FoundPlace,
+  type TypedPlace,
+} from '@/lib/geo/placeSearch'
 import { readFamily } from '@/lib/state/reads'
 import { Fetch } from '@/lib/state/services'
 import { useRead } from '@/lib/state/web/hooks'
@@ -25,7 +31,20 @@ const placesAtom = readFamily('goTo:places', (name: string) =>
   }),
 )
 
-export function MapGoTo({ onGo, className }: { onGo: (place: FoundPlace) => void; className?: string }) {
+export function MapGoTo({
+  onGo,
+  className,
+  read = readTypedPlace,
+  label = 'Go to a place, address or coordinate',
+  placeholder = 'Address, place or 53.91, -122.75',
+}: {
+  onGo: (place: FoundPlace) => void
+  className?: string
+  /** Reads the typed line; a page whose places are not all in BC passes its own. */
+  read?: (text: string) => TypedPlace
+  label?: string
+  placeholder?: string
+}) {
   const [text, setText] = useState('')
   const [asked, setAsked] = useState('')
   const [wrong, setWrong] = useState<string | null>(null)
@@ -38,7 +57,7 @@ export function MapGoTo({ onGo, className }: { onGo: (place: FoundPlace) => void
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!text.trim()) return
-    const typed = readTypedPlace(text)
+    const typed = read(text)
     if (typed.kind === 'point') onGo(typed.place)
     if (typed.kind === 'wrong') setWrong(typed.reason)
     if (typed.kind !== 'name') return
@@ -51,8 +70,8 @@ export function MapGoTo({ onGo, className }: { onGo: (place: FoundPlace) => void
         <SearchInput
           icon
           className="min-w-0 flex-1"
-          aria-label="Go to a place, address or coordinate"
-          placeholder="Address, place or 53.91, -122.75"
+          aria-label={label}
+          placeholder={placeholder}
           value={text}
           onChange={(event) => change(event.target.value)}
           onClear={() => change('')}

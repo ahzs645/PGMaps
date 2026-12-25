@@ -1,10 +1,12 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
+import { planListImport } from '@/lib/library/share'
 import { createLibraryStore } from '@/lib/library/store'
 import { LIBRARY_SCHEMA_VERSION, sqliteBackend, type LibraryDatabase } from '../src/library/sqliteBackend'
 import { incomingLink } from '../src/navigation/inbox'
 import { SITE } from '@/lib/mapApps/links'
-import { shareLink, phoneShareLink } from '@/lib/share/envelope'
+import { readShareAsList } from '@/lib/trips/share'
+import { shareLink, phoneShareLink, readShareLink } from '@/lib/share/envelope'
 
 vi.mock('expo-constants', () => ({ default: {} }))
 
@@ -95,5 +97,20 @@ describe('share links in the inbox', () => {
       expect(incomingLink(phoneShareLink(link, scheme))?.kind).toBe('library')
     expect(incomingLink('https://evil.example/s#share=v1.abc')).toBeUndefined()
     expect(incomingLink(SITE + '/s#share=v1.' + 'a'.repeat(9000))).toBeUndefined()
+  })
+  it('opens a shared trip as a list of its places, which a newer link of the same trip replaces', async () => {
+    const stop = (id: string, name: string, done = false) => ({ id, name, at: [-122.75, 53.91], done })
+    const link = (stops: unknown[]) =>
+      shareLink({ v: 1, kind: 'trip-plan', data: { id: 'demo', name: 'City day', days: [{ id: 'd1', stops }] } })
+    const sent = link([stop('a', 'City Hall')])
+    expect(incomingLink(sent)).toEqual({ kind: 'library', url: sent })
+    const store = library(new DatabaseSync(':memory:'))
+    const open = async (url: string) =>
+      store.importList(planListImport(await store.records(), readShareAsList(readShareLink(url))))
+    await open(sent)
+    await open(link([stop('a', 'City Hall', true), stop('b', 'Lunch')]))
+    const { lists, items } = await store.records()
+    expect(lists.map((list) => [list.name, list.itemIds.length])).toEqual([['City day', 2]])
+    expect(items.map((item) => item.title).sort()).toEqual(['City Hall', 'Lunch'])
   })
 })

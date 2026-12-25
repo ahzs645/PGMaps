@@ -12,16 +12,17 @@ import { MapLibraryLayer, type MapLibraryItem } from '@/components/ui/map-librar
 import { InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { BC_CENTER } from '@/components/ui/map-styles'
 import { geometryBounds, unionBounds } from '@/lib/library/geometry'
-import { planListImport, readSharedList } from '@/lib/library/share'
+import { planListImport } from '@/lib/library/share'
+import { readShareAsList } from '@/lib/trips/share'
 import { shareOrigins, useLibraryRecords, type PendingImport } from '@/lib/library/web/useLibrary'
 import { webLibrary } from '@/lib/library/web/indexedDbBackend'
 import { SHARE_FRAGMENT, readShareLink } from '@/lib/share/envelope'
 
-function readOpenedShare(): { shared: ReturnType<typeof readSharedList> | null; error: string | null } {
+function readOpenedShare(): { shared: ReturnType<typeof readShareAsList> | null; error: string | null } {
   const hash = window.location.hash
   if (!hash.startsWith(SHARE_FRAGMENT)) return { shared: null, error: null }
   try {
-    return { shared: readSharedList(readShareLink(hash, shareOrigins())), error: null }
+    return { shared: readShareAsList(readShareLink(hash, shareOrigins())), error: null }
   } catch (error) {
     return { shared: null, error: error instanceof Error ? error.message : String(error) }
   }
