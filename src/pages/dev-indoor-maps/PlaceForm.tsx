@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, MapPin, Move, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
-import { FORM_INPUT_CLASS, FormField, NumberField, SelectField } from '@/components/ui/form-field'
+import { CheckboxField, FORM_INPUT_CLASS, FormField, NumberField, SelectField } from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import { useAtomSet } from '@effect/atom-react'
@@ -15,7 +15,11 @@ import {
   markGroups,
   markKinds,
   noDirections,
+  isSignShape,
   onFloor,
+  signShapes,
+  wayFaced,
+  waysToFace,
   type CampusMark,
   type MarkFloor,
   type MarkKind,
@@ -163,7 +167,13 @@ export default function PlaceForm({
         <FormField label="Name" error={name.trim() ? undefined : 'It needs a name.'}>
           <input className={FORM_INPUT_CLASS} value={name} onChange={(e) => set({ name: e.target.value }, 'name')} />
         </FormField>
-        {words('note', 'Note', 'Shown with it, such as “beside the cashier windows”.')}
+        {words(
+          'note',
+          'Note',
+          kind === 'sign' || kind === 'road-sign'
+            ? 'What it says, or where it points.'
+            : 'Shown with it, such as “beside the cashier windows”.',
+        )}
         {!inside && <LogoField logo={mark.logo} onChange={(logo) => set({ logo })} />}
         {words('source', 'Where this comes from', 'Such as a site visit or a photograph.')}
         <FormField label="Last checked on site" hint="Leave it empty if nobody has written it down.">
@@ -256,6 +266,56 @@ export default function PlaceForm({
             <Move /> Tap a new spot
           </Button>
         </div>
+        {!inside && markKinds[kind].front && (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              <SelectField
+                label="Its front faces"
+                value={mark.faces === undefined ? '' : String(wayFaced(mark.faces).degrees)}
+                onChange={(e) => set({ faces: e.target.value ? Number(e.target.value) : undefined })}
+              >
+                <option value="">Not known</option>
+                {waysToFace.map(({ name, degrees }) => (
+                  <option key={name} value={degrees}>
+                    {name[0].toUpperCase() + name.slice(1)}
+                  </option>
+                ))}
+              </SelectField>
+              {mark.faces !== undefined && (
+                <NumberField
+                  label="Degrees from north"
+                  value={mark.faces}
+                  step={5}
+                  precision={0}
+                  updateOn="commit"
+                  onValueChange={(value) => set({ faces: ((Math.round(value) % 360) + 360) % 360 }, 'faces')}
+                />
+              )}
+            </div>
+            <SelectField
+              label="In 3D"
+              value={mark.shape ?? ''}
+              onChange={(e) => set({ shape: isSignShape(e.target.value) ? e.target.value : undefined })}
+            >
+              <option value="">Not shown</option>
+              {Object.entries(signShapes).map(([shape, label]) => (
+                <option key={shape} value={shape}>
+                  {label}
+                </option>
+              ))}
+            </SelectField>
+            {mark.shape && mark.faces === undefined && (
+              <p className="text-xs leading-5 text-muted-foreground">Choose which way it faces, and it shows in 3D.</p>
+            )}
+            {mark.faces !== undefined && (
+              <CheckboxField
+                label="It can be read from both sides"
+                checked={!!mark.bothSides}
+                onCheckedChange={(on) => set({ bothSides: on || undefined })}
+              />
+            )}
+          </>
+        )}
         <p className="text-xs leading-5 text-muted-foreground">
           Drag it on the map, or use the arrow keys: 20 cm a press, 2 m with Shift.
           {inside && ' The numbers are the floor drawing’s own metres.'}

@@ -1,17 +1,37 @@
 import { useState } from 'react'
-import { BoxSelect, Check, Copy, Crosshair, DoorClosed, PenLine, Undo2, X } from 'lucide-react'
+import {
+  BoxSelect,
+  Check,
+  Copy,
+  Crosshair,
+  DoorClosed,
+  Fence as FenceIcon,
+  PenLine,
+  Plus,
+  Undo2,
+  X,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
-import { CheckboxField, SelectField } from '@/components/ui/form-field'
+import { CheckboxField, NumberField, SelectField } from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { ResultRow } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { areaSummary, dropItem, freshId, putItem } from './accessDraft'
 import { BackTo, Dates, problemOf, Words, type AccessStep } from './AccessFields'
-import { drawHint, measureOf, surfaceName, withoutLast, type Surface } from './accessMap'
+import { drawHint, measureOf, rounded, surfaceName, withoutLast, type Surface } from './accessMap'
 import { squareMetres } from './areaDraw'
-import type { ClosedArea } from './campusRules'
+import {
+  FENCE_HEIGHT,
+  fenceKinds,
+  GATE_WIDTH,
+  newFence,
+  type AreaFence,
+  type ClosedArea,
+  type FenceKind,
+} from './campusRules'
 import { plural } from './EditorChanges'
+import { middleOfFence } from './fencePieces'
 import { HoursFields } from './HoursFields'
 import { venueOf, type Storey } from './mapFloors'
 import type { AccessDraw } from './state/access'
@@ -36,6 +56,9 @@ export function AccessAreas(step: AccessStep) {
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={() => start({ how: 'corners', corners: [] })}>
           <PenLine /> Draw an area
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => start({ how: 'corners', corners: [], fence: true })}>
+          <FenceIcon /> Draw a fence
         </Button>
         <Button size="sm" variant="outline" onClick={() => start({ how: 'rectangle', corners: [] })}>
           <BoxSelect /> Rectangle
@@ -66,8 +89,12 @@ export function AccessAreas(step: AccessStep) {
 function Drawing({ tool, choose, draw }: AccessStep & { draw: AccessDraw }) {
   if (draw.how === 'link') return null
   const count = 'corners' in draw ? draw.corners.length : 0
+  const fenced = draw.how === 'corners' && draw.fence
   return (
-    <SidebarSection title={draw.how === 'room' ? 'Block a room or hallway' : 'New area'} className="space-y-3">
+    <SidebarSection
+      title={draw.how === 'room' ? 'Block a room or hallway' : fenced ? 'New fenced area' : 'New area'}
+      className="space-y-3"
+    >
       <p role="status" className="text-sm">
         {drawHint(draw)}
       </p>
@@ -128,6 +155,86 @@ function Drawing({ tool, choose, draw }: AccessStep & { draw: AccessDraw }) {
   )
 }
 
+/** Whether an area has a fence round it, what kind, and its gates. The fence stands in the campus model. */
+function Fence({ area, set }: { area: ClosedArea; set: (patch: Partial<ClosedArea>, typed?: string) => void }) {
+  const { fence, ring } = area
+  const gates = fence?.gates ?? []
+  const change = (patch: Partial<AreaFence>, typed?: string) =>
+    fence && set({ fence: { ...fence, ...patch } }, typed && 'fence ' + typed)
+  const setGates = (next: typeof gates, typed?: string) => change({ gates: next.length ? next : undefined }, typed)
+  return (
+    <SidebarSection title="Fence" className="space-y-3">
+      <CheckboxField
+        label="It has a fence round it"
+        description="The fence is on the map in 3D, in place of the red or amber."
+        checked={!!fence}
+        onCheckedChange={(on) =>
+          set(on ? { fence: newFence } : { fence: undefined, ...(area.mode === 'open' && { mode: 'closed' }) })
+        }
+      />
+      {fence && (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            <SelectField
+              label="Kind"
+              value={fence.kind}
+              onChange={(e) => change({ kind: e.target.value as FenceKind })}
+            >
+              {Object.entries(fenceKinds).map(([kind, label]) => (
+                <option key={kind} value={kind}>
+                  {label}
+                </option>
+              ))}
+            </SelectField>
+            <NumberField
+              label="Height, m"
+              value={fence.height}
+              step={0.1}
+              precision={1}
+              {...FENCE_HEIGHT}
+              updateOn="commit"
+              onValueChange={(height) => change({ height }, 'height')}
+            />
+          </div>
+          {gates.map((gate, i) => (
+            <div key={i} className="flex items-end gap-2">
+              <NumberField
+                label={`Gate ${i + 1}, m wide`}
+                value={gate.width}
+                step={0.5}
+                precision={1}
+                {...GATE_WIDTH}
+                updateOn="commit"
+                onValueChange={(width) =>
+                  setGates(
+                    gates.map((g, k) => (k === i ? { ...g, width } : g)),
+                    'gate ' + i,
+                  )
+                }
+              />
+              <Button size="sm" variant="outline" onClick={() => setGates(gates.filter((_, k) => k !== i))}>
+                <X /> Remove gate {i + 1}
+              </Button>
+            </div>
+          ))}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setGates([...gates, { at: rounded('outdoors', [middleOfFence(ring)])[0], width: 4 }])}
+          >
+            <Plus /> Add a gate
+          </Button>
+          {gates.length > 0 && (
+            <p className="text-xs leading-5 text-muted-foreground">
+              Drag a gate along the fence on the map, or move it with the left and right arrow keys.
+            </p>
+          )}
+        </>
+      )}
+    </SidebarSection>
+  )
+}
+
 /** The floors that share a drawing with this one, so that the same outline is the same place. */
 const floorsBeside = (surface: Surface): Storey[] =>
   surface === 'outdoors'
@@ -160,10 +267,17 @@ function Form({ area, rules, act, choose, tool, ...step }: AccessStep & { area: 
           options={[
             { value: 'closed', label: 'Closed' },
             { value: 'avoid', label: 'Avoid' },
+            ...(area.fence ? [{ value: 'open' as const, label: 'Open' }] : []),
           ]}
         />
         <p className="text-xs text-muted-foreground">
-          {area.mode === 'closed' ? 'Nobody walks through.' : 'Directions go round it when possible.'}
+          {
+            {
+              closed: 'Nobody walks through.',
+              avoid: 'Directions go round it when possible.',
+              open: 'People walk in through its gates.',
+            }[area.mode]
+          }
         </p>
         <Words
           label="Reason visitors see"
@@ -191,6 +305,7 @@ function Form({ area, rules, act, choose, tool, ...step }: AccessStep & { area: 
         )}
         <Words label="Note" value={area.note} onChange={(note) => set({ note }, 'note')} />
       </SidebarSection>
+      {area.floor === 'outdoors' && <Fence area={area} set={set} />}
       <SidebarSection title="On the map" className="space-y-3">
         <p className="text-sm">
           {[

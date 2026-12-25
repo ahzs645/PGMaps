@@ -72,6 +72,20 @@ describe('changing the places', () => {
     expect(editMark(file, rack.id, { kind: 'bus-stop' })[2].name).toBe('Bikes')
   })
 
+  it('keeps the way a sign faces while it is a sign outdoors', () => {
+    const sign: CampusMark = { ...rack, id: 'sign-outdoors', kind: 'sign' }
+    const turned = editMark([sign], sign.id, { faces: 0, bothSides: true })
+    expect(turned).toEqual([{ ...sign, faces: 0, bothSides: true }])
+    expect(markChanges([sign], turned)[0].parts).toBe('way it faces and sides to read')
+    expect(editMark(turned, sign.id, { faces: undefined })).toEqual([sign])
+    expect(editMark(turned, sign.id, { kind: 'directory' })[0]).toMatchObject({ faces: 0 })
+    expect('faces' in editMark(turned, sign.id, { kind: 'bike-rack' })[0]).toBe(false)
+    const shaped = editMark(turned, sign.id, { shape: 'board' })
+    expect(markChanges(turned, shaped)[0].parts).toBe('look in 3D')
+    expect('shape' in editMark(shaped, sign.id, { kind: 'bike-rack' })[0]).toBe(false)
+    expect('faces' in moveMark(turned, sign.id, { floor: '1', building: '07', at: [1, 2] })[0]).toBe(false)
+  })
+
   it('moves between floors without the room, and outdoors without the building', () => {
     expect(moveMark(file, atm.id, { floor: '1', building: '07', at: [11, 20] })[0]).toEqual({ ...atm, at: [11, 20] })
     const [up] = moveMark(file, atm.id, { floor: '2', building: '06', at: [10, 20] })

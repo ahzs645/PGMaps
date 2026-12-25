@@ -23,6 +23,12 @@ export interface CampusMark {
   /** The room it is in or serves, such as 07-204. Directions end there when they can. */
   room?: string
   note?: string
+  /** Which way the front of a sign or board outdoors looks, in whole degrees clockwise from north. */
+  faces?: number
+  /** The back of it can be read too. */
+  bothSides?: true
+  /** What it looks like, so that the campus model can stand it there. It has to face a way too. */
+  shape?: SignShape
   /** A picture in `logos/`, which stands for it in place of its kind's icon. */
   logo?: string
   /** Where the position comes from. */
@@ -49,12 +55,14 @@ interface KindInfo {
   words?: string
   /** Not a place to walk to: directions never end at it, and it is found only by name. */
   avoid?: true
-  /** For an emergency only: it is found like any other, but directions never end at it. */
+  /** It is found like any other, but directions never end at it: it is for an emergency only, or for drivers. */
   noWalk?: true
   /** Big enough to find the way by: outdoors its name stands under it. */
   landmark?: true
   /** Left off the map until it is searched for or asked for: there are many, and few people need them. */
   quiet?: true
+  /** It has a front to read, so outdoors it can say which way that looks. */
+  front?: true
 }
 const kinds = {
   'emergency-exit': { label: 'Emergency exit', group: 'safety', words: 'fire door', avoid: true },
@@ -78,7 +86,16 @@ const kinds = {
   water: { label: 'Bottle filler', group: 'service', words: 'water drinking fountain refill' },
   washroom: { label: 'Washroom', group: 'service', words: 'toilet restroom WC' },
   lockers: { label: 'Lockers', group: 'service' },
-  directory: { label: 'Directory board', group: 'service', words: 'map sign' },
+  directory: { label: 'Directory board', group: 'service', words: 'map sign', front: true },
+  sign: { label: 'Sign', group: 'service', words: 'signs signpost signage wayfinding', quiet: true, front: true },
+  'road-sign': {
+    label: 'Road sign',
+    group: 'service',
+    words: 'signs traffic',
+    noWalk: true,
+    quiet: true,
+    front: true,
+  },
   'accessible-parking': { label: 'Accessible parking', group: 'service', words: 'disabled wheelchair', quiet: true },
   'pregnancy-parking': {
     label: 'Pregnancy parking',
@@ -108,7 +125,7 @@ const kinds = {
   'self-checkout': { label: 'Self-checkout', group: 'service', words: 'library borrow books' },
   collection: { label: 'Library collection', group: 'feature', words: 'books shelves stacks' },
   recycling: { label: 'Recycling', group: 'service', words: 'bin garbage waste' },
-  'notice-board': { label: 'Notice board', group: 'feature', words: 'bulletin posters' },
+  'notice-board': { label: 'Notice board', group: 'feature', words: 'bulletin posters', front: true },
   fireplace: { label: 'Fireplace', group: 'feature' },
   artwork: { label: 'Artwork', group: 'feature', words: 'sculpture painting' },
 } satisfies Record<string, KindInfo>
@@ -116,12 +133,55 @@ export type MarkKind = keyof typeof kinds
 export const markKinds: Readonly<Record<MarkKind, KindInfo>> = kinds
 /** Whether directions never end at this kind of mark. */
 export const noDirections = (kind: MarkKind) => !!(markKinds[kind].avoid || markKinds[kind].noWalk)
-/** The marks a map shows by itself. The one that is chosen shows whatever its kind. */
-export const plainMarks = (marks: readonly CampusMark[], chosen?: string) =>
-  marks.filter(({ id, kind }) => id === chosen || !markKinds[kind].quiet)
+const isSign = (kind: MarkKind) => kind === 'sign' || kind === 'road-sign'
+/**
+ * The marks a map shows by itself. The one that is chosen shows whatever its kind. `safety` adds the safety
+ * points and the reserved parking, which leaves only the signs out.
+ */
+export const plainMarks = (marks: readonly CampusMark[], chosen?: string, safety = false) =>
+  marks.filter(({ id, kind }) => id === chosen || !markKinds[kind].quiet || (safety && !isSign(kind)))
 export const isMarkKind = (value: unknown): value is MarkKind =>
   typeof value === 'string' && Object.keys(kinds).includes(value)
 export const markColour = (mark: CampusMark) => markGroups[markKinds[mark.kind].group].colour
+
+const winds = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'] as const
+/** The eight ways a sign can be said to face, by their degrees. */
+export const waysToFace = winds.map((name, i) => ({ name, degrees: i * 45 }))
+/** The closest of them. */
+export const wayFaced = (degrees: number) => waysToFace[Math.round(degrees / 45) % 8]
+
+/** The signs and boards that the campus model can build (`signPieces.ts`), by what they look like. */
+export const signShapes = {
+  upright: 'Tall panel on a base',
+  entrance: 'Long entrance sign',
+  'map-board': 'Map in a frame',
+  board: 'Large board on a post',
+  small: 'Small sign on a post',
+  'on-post': 'Small sign on a lamp post',
+  plate: 'Plate on a fence or gate',
+  pillar: 'Pillar with a plaque',
+  // Of the road. Those on a lamp post stand at its middle, so their own post is inside it.
+  stop: 'Stop sign',
+  'stop-plate': 'Stop sign with a small plate',
+  yield: 'Yield sign',
+  crossing: 'Pedestrian crossing',
+  speed: 'Speed limit, 30 km/h',
+  'speed-board': 'Board that shows your speed',
+  arrow: 'Keep right',
+  'no-parking': 'No parking',
+  'no-parking-words': 'No parking over a notice',
+  reserved: 'Red parking sign',
+  accessible: 'Accessible parking',
+  words: 'White notice',
+  symbol: 'Small white sign with a symbol',
+  'lot-plate': 'Green sign on a parking lot’s lamp post',
+  ways: 'Building directions on a lamp post',
+  directions: 'Green board on two posts',
+  'street-name': 'Street name',
+} as const
+export type SignShape = keyof typeof signShapes
+export const isSignShape = (value: unknown): value is SignShape =>
+  typeof value === 'string' && Object.keys(signShapes).includes(value)
 
 /** The number a muster point is told by, which its symbol shows. */
 export const markNumber = ({ kind, name }: Pick<CampusMark, 'kind' | 'name'>) =>
@@ -140,7 +200,22 @@ export interface MarksFile {
 
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
-const fields = ['id', 'kind', 'name', 'floor', 'building', 'at', 'room', 'note', 'logo', 'source', 'checked']
+const fields = [
+  'id',
+  'kind',
+  'name',
+  'floor',
+  'building',
+  'at',
+  'room',
+  'note',
+  'faces',
+  'bothSides',
+  'shape',
+  'logo',
+  'source',
+  'checked',
+]
 const filled = (value: unknown) => typeof value === 'string' && value.trim() !== ''
 const isStorey = (value: unknown): value is Storey => storeys.some((storey) => storey === value)
 /** The building a floor is only in: the Sport Centre's and the Forestry Laboratory's floors name theirs. */
@@ -152,7 +227,7 @@ const onCampus = ([lng, lat]: number[]) => Math.abs(lng + 122.81) < 0.05 && Math
 /** What is wrong with one mark, in words for the person who made it. */
 export function markProblems(value: unknown): string[] {
   if (!record(value)) return ['It is not a mark.']
-  const { id, kind, name, floor, building, at, room, logo, checked } = value
+  const { id, kind, name, floor, building, at, room, faces, bothSides, shape, logo, checked } = value
   const outdoors = floor === 'outdoors'
   const problems: string[] = []
   if (typeof id !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(id))
@@ -175,6 +250,19 @@ export function markProblems(value: unknown): string[] {
     problems.push('The room must be a room number such as 07-204.')
   if (logo !== undefined && (typeof logo !== 'string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(logo)))
     problems.push('The logo must be the name of a file in logos, without its ending.')
+  if (faces !== undefined) {
+    if (!Number.isInteger(faces) || Number(faces) < 0 || Number(faces) > 359)
+      problems.push('The way it faces must be whole degrees from north, 0 to 359.')
+    if (!outdoors || (isMarkKind(kind) && !markKinds[kind].front))
+      problems.push('Only a sign or a board outdoors faces a way.')
+  }
+  if (bothSides !== undefined && (bothSides !== true || faces === undefined))
+    problems.push('Both sides can only be true, for a sign that faces a way.')
+  if (shape !== undefined) {
+    if (!isSignShape(shape)) problems.push(`There is no 3D sign "${String(shape)}".`)
+    if (!outdoors || (isMarkKind(kind) && !markKinds[kind].front))
+      problems.push('Only a sign or a board outdoors is shown in 3D.')
+  }
   for (const key of ['note', 'source'])
     if (value[key] !== undefined && !filled(value[key])) problems.push(`The ${key} is empty.`)
   if (checked !== undefined)
@@ -240,6 +328,11 @@ export function searchMarks(marks: readonly CampusMark[], query: string): Campus
     // "Exit" alone asks for a way out, which this is not.
     if (avoid && !asked.some((word) => word.length > 2 && ['emergency', 'fire'].some((w) => w.startsWith(word))))
       return false
+    // Nor does a lot's name ask for the sign that points to it.
+    const forSign = (word: string) => word.length > 2 && words(more).some((w) => w.startsWith(word))
+    if (isSign(kind) && !asked.some(forSign)) return false
+    // There are so many on the roads that "sign" alone does not ask for them.
+    if (kind === 'road-sign' && asked.every((word) => 'signs'.startsWith(word))) return false
     return asked.every((word) => own.some((w) => w.startsWith(word)))
   })
 }

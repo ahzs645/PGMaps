@@ -237,8 +237,8 @@ export const cutOffIdle = notAsked<CutOff[], unknown>('indoor-maps:cut-off-idle'
 
 export type AccessPart = 'doors' | 'areas' | 'outages' | 'links'
 export type AccessDraw =
-  /** The corners so far, on the floor or the ground that the first one was put on. */
-  | { how: 'corners' | 'rectangle'; surface?: Surface; corners: XZ[] }
+  /** The corners so far, of a fence if it says so, on the floor or the ground that the first one was put on. */
+  | { how: 'corners' | 'rectangle'; surface?: Surface; corners: XZ[]; fence?: true }
   /** The next tap is on a room, or on a hallway to take `length` metres of. */
   | { how: 'room'; length: number }
   | { how: 'link'; from?: { floor: CampusFloor; at: XZ } }
