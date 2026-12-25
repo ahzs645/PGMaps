@@ -5,6 +5,7 @@ import { formatBytes } from '@/lib/format'
 import { Link } from 'react-router-dom'
 import {
   PackageOpen,
+  Route,
   Map as MapIcon,
   Star,
   UtensilsCrossed,
@@ -151,6 +152,14 @@ const mapProjects: MapCardProps[] = [
     icon: PackageOpen,
     href: '/mini-maps',
     color: 'bg-teal-600',
+    status: 'available',
+  },
+  {
+    title: 'Trips',
+    description: 'Plan days and stops on a map, tick off what you did, and share a link others can add to.',
+    icon: Route,
+    href: '/trips',
+    color: 'bg-blue-600',
     status: 'available',
   },
   {

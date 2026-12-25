@@ -274,6 +274,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     databases: [{ name: 'pgmaps-library-v1' }],
     href: '/library',
   },
+  {
+    id: 'trips',
+    label: 'Trips',
+    detail: 'Trip plans you made or saved from a link: days, stops, notes and what is done.',
+    role: 'work',
+    note: 'Change or remove a trip on the Trips page.',
+    databases: [{ name: 'pgmaps-trips-v1' }],
+    href: '/trips',
+  },
 ]
 
 /** Bookkeeping, never listed: the service worker's own state and the inventory-copies switch. */

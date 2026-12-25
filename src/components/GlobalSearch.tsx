@@ -4,7 +4,7 @@ import { mapDestination } from '@/components/map/mini-apps/mapPresentation'
 import { findMaps, type MapAppId } from '@/lib/mapApps/catalogue'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Search, ShieldAlert, MapPin, Database, LayoutGrid, PackageOpen, Handshake } from 'lucide-react'
+import { Search, ShieldAlert, MapPin, Database, LayoutGrid, PackageOpen, Handshake, Route } from 'lucide-react'
 import { fetchJson } from '@/lib/fetchJson'
 import { requestMapSearch } from '@/lib/mapSearch'
 import { CANUE_V2_CATALOG_URL, type CanueV2Catalog } from '@/maps/pgdata/canueV2'
@@ -82,6 +82,15 @@ function staticSearchIndex(): SearchItem[] {
       sectionPath: '/mini-maps',
       icon: PackageOpen,
       iconColor: 'text-teal-600',
+    },
+    {
+      id: 'nav-trips',
+      label: 'Trips',
+      sublabel: 'Plan days and stops on a map, tick them off and share a link',
+      section: 'Maps',
+      sectionPath: '/trips',
+      icon: Route,
+      iconColor: 'text-blue-600',
     },
     {
       id: 'nav-census-atlas',

@@ -13,6 +13,7 @@ const spaRoutes = [
   'explorer',
   'library',
   's',
+  'trips',
   'mini-maps',
   'mini-apps',
   'monitoring',

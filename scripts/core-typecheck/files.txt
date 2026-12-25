@@ -759,6 +759,7 @@ src/lib/activity/fixtures/*.ts
 # Personal library and the share envelope (docs/library-and-sharing.md); ./web/ is browser-only
 src/lib/siteConfig.ts
 src/lib/library/*.ts
+src/lib/trips/*.ts
 src/lib/share/*.ts
 src/maps/explorer/state/fieldNotes.ts
 src/lib/resolveDataPath.ts

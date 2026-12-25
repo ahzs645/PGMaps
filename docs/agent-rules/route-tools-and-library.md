@@ -16,6 +16,7 @@
 
 - A share is a copy: a link or file never carries a local id, revision, tombstone, folder, device path or photo metadata. A shared list carries one random share id, and items are matched on import by content hash (`src/lib/library/hash.ts`). New share kinds go into the `{ v, kind, data }` envelope (`src/lib/share/envelope.ts`), never a new format; the older outdoors plan, score builder and `#field=v1.` links keep decoding.
 - A share link stays under 7,500 characters (Field's inbox refuses over 8,192); past that, the share is a `.pgmaps.json` file with the same envelope.
+- A trip (`/trips`, `src/lib/trips/`; doc **Trips**) is the `trip-plan` share kind, the whole trip with its places inside, and `/s` opens each kind on its page (`PAGE_FOR`, `src/pages/SharedLink.tsx`). Other sites write this shape: never change what a field means, and keep the pinned link in `trips.test.ts` opening. `mergeTrips` only adds: never remove, move or overwrite what the person has. A reader of any share takes it through `readShareAsList`, so a kind without a page there still opens.
 - The site origin lives only in `src/config/site.json`; new code reads `SITE_CONFIG`, `siteHost()` or `SITE`, never a written-out `https://…` origin. iOS associated domains and `/.well-known/apple-app-site-association` are generated from it.
 - Do not move `actions/upload-pages-artifact` to v4: it drops `.well-known`, and universal links stop working with no error.
 - Opening a shared link previews it and saves on one optional click; it never forces a step before the person can use the map.

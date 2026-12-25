@@ -6,16 +6,19 @@ A personal library of routes, tracks, areas, waypoints and notes, in folders and
 
 ## Where it lives
 
-| Part                                                                              | Where                                                                                                                          |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Model, hash, geometry, stats, query, store, share, files (pure, core-typechecked) | `src/lib/library/`                                                                                                             |
-| The share envelope and link forms                                                 | `src/lib/share/envelope.ts`                                                                                                    |
-| The Apple app-site association                                                    | `src/lib/share/appLinks.ts`, `scripts/app-site-association-plugin.ts`                                                          |
-| The site origin                                                                   | `src/config/site.json`, read through `src/lib/siteConfig.ts`                                                                   |
-| Web storage (IndexedDB `pgmaps-library-v1`) and hooks                             | `src/lib/library/web/`                                                                                                         |
-| Web panel and map layer                                                           | `src/components/ui/library-panel.tsx`, `src/components/ui/map-library-layer.tsx`                                               |
-| Web pages                                                                         | `src/pages/Library.tsx` (`/library` and `/s`), the **Library** section of `/dev/outdoors` (`src/maps/outdoors/planLibrary.ts`) and of `/dev/ski-hills` (`src/pages/dev-ski-hills/routeLibrary.ts`) |
-| Field storage (SQLite `field-saved-library.db`), screens and map layer            | `apps/mobile/src/library/`                                                                                                     |
+| Part                                                                              | Where                                                                                                                                                                                                               |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Model, hash, geometry, stats, query, store, share, files (pure, core-typechecked) | `src/lib/library/`                                                                                                                                                                                                  |
+| The share envelope and link forms                                                 | `src/lib/share/envelope.ts`                                                                                                                                                                                         |
+| The Apple app-site association                                                    | `src/lib/share/appLinks.ts`, `scripts/app-site-association-plugin.ts`                                                                                                                                               |
+| The site origin                                                                   | `src/config/site.json`, read through `src/lib/siteConfig.ts`                                                                                                                                                        |
+| Web storage (IndexedDB `pgmaps-library-v1`) and hooks                             | `src/lib/library/web/`                                                                                                                                                                                              |
+| Web panel and map layer                                                           | `src/components/ui/library-panel.tsx`, `src/components/ui/map-library-layer.tsx`                                                                                                                                    |
+| Web pages                                                                         | `src/pages/Library.tsx` (`/library`, and lists opened at `/s`), the **Library** section of `/dev/outdoors` (`src/maps/outdoors/planLibrary.ts`) and of `/dev/ski-hills` (`src/pages/dev-ski-hills/routeLibrary.ts`) |
+| Trips: model, merge, share, typed places (pure, core-typechecked)                 | `src/lib/trips/`                                                                                                                                                                                                    |
+| Trips: web storage (IndexedDB `pgmaps-trips-v1`) and page                         | `src/lib/trips/web/`, `src/pages/Trips.tsx` (`/trips`), `src/pages/trips/`                                                                                                                                          |
+| Which page a share link opens                                                     | `src/pages/SharedLink.tsx` (`/s`)                                                                                                                                                                                   |
+| Field storage (SQLite `field-saved-library.db`), screens and map layer            | `apps/mobile/src/library/`                                                                                                                                                                                          |
 
 ## The model
 
@@ -51,6 +54,15 @@ A list's `data` is `{ id, name, description, updatedAt?, items: [{ kind, title, 
 
 A reader refuses an unknown kind and says when an envelope comes from a newer PGMaps (`v` above 1).
 
+**Kinds.** `SHARE_KINDS` lists them, and `/s` sends each to its page (`PAGE_FOR` in `src/pages/SharedLink.tsx`):
+
+| Kind           | What               | Opens in                                                            |
+| -------------- | ------------------ | ------------------------------------------------------------------- |
+| `library-list` | A list of items    | The library, web and Field                                          |
+| `trip-plan`    | A trip (see below) | `/trips` on the web; in Field, the library, as a list of its places |
+
+To add a kind: a line in `SHARE_KINDS`, a pure module with its reader (which validates everything) and writer, a pinned link in its tests, a line in `PAGE_FOR` when it has a page, and what a reader without that page does with it (`readShareAsList`).
+
 ### Budgets
 
 | Limit                     | Value                               | Why                                                                  |
@@ -70,6 +82,33 @@ Opening a link or file shows a preview. **Show on map** draws it without saving.
 - If a list with the same share id already exists, the import **replaces that list's order and name**. Items the new copy leaves out stay in the library. The preview says how many.
 - If the copy is older than the one already imported (`updatedAt` against `sharedUpdatedAt`), the preview says so. It is still one click to take it.
 
+### Trips
+
+`/trips` plans days of stops on a map: order, time, note and a tick for what was done. **Mini maps** lists the saved trips and takes a trip link. A trip's `data` is the whole trip, places included, so a site outside PGMaps can write one and its visitors open it here:
+
+```json
+{
+  "id": "…",
+  "name": "City day",
+  "startDate": "2027-06-01",
+  "days": [
+    {
+      "id": "…",
+      "title": "Centre",
+      "stops": [
+        { "id": "…", "name": "City Hall", "at": [126.97806, 37.56636], "time": "10:00", "note": "", "done": true }
+      ]
+    }
+  ]
+}
+```
+
+- `id`s are letters, digits, `-` or `_`, random, and made for the trip: they are not local ids. Everything but a trip's `id` and `days` and a stop's `name` may be left out; a missing or repeated part id gets a new one.
+- Limits (`src/lib/trips/model.ts`): 30 days, 40 stops a day, notes of 500 characters. `readTrip` drops and counts what is past them.
+- **Continuing someone's trip.** Opening a link to a trip already kept offers what is new in it (`mergeTrips`): days and stops mine lacks, ticks, and a time or note where mine has none. Nothing of mine is removed, moved or overwritten, and merging the same copy twice changes nothing. A stop deleted here comes back if their copy still has it, since a share carries no tombstones.
+- **In Field** there is no trip page yet. A trip opens as a library list of its places in visiting order (`tripAsList`), coloured and tagged by day with times and notes in each item's notes; the list keeps the trip's id, so a newer link replaces it. It cannot be sent on as a trip from there.
+- Names are looked up only in BC (the BC Address Geocoder). Elsewhere, type a coordinate, paste the long form of a Google Maps link (`readTripPlace`), or click the map.
+
 ### Older formats
 
 Three earlier share formats keep their own readers and still decode as before. `shareLinkFormat` tells them apart by shape, and `src/lib/share/share.test.ts` pins one real token of each:
@@ -77,6 +116,8 @@ Three earlier share formats keep their own readers and still decode as before. `
 - The outdoors plan: `/dev/outdoors?s=1.lz.…` (json-url, `src/maps/outdoors/plan.ts`).
 - The score builder: `/score-builder?s=…` (and the density and correlation labs, `src/maps/scorebuilder/lib/shareState.ts`).
 - Field notes: `/explorer#field=v1.…` (`src/lib/fieldNotes/links.ts`).
+
+The boundaries explorer also keeps its **view** in its address (`/misc?tab=boundaries&s=…`, json-url, `src/maps/boundaries/BoundariesSection.tsx`), as other pages keep a camera. A mini map link (`/mini-maps?url=…&id=…`) is not a share either: it names a ZIP to download.
 
 New kinds go into the envelope. Do not add a fourth format.
 
@@ -104,6 +145,8 @@ The rule that holds until then: **a share is a copy**. A link or file never carr
 
 - `src/lib/library/library.test.ts`: model, hash snapshot, store, query, stats and files.
 - `src/lib/library/share.test.ts`: envelopes, budgets, matching and replacing.
+- `src/lib/trips/trips.test.ts`: reading, limits, merging, the trip share with a pinned link, trips as lists, typed places.
+- `tests/e2e/trips.spec.ts`: opening, saving and merging a trip link, planning one, the Mini maps page, and a phone-sized screen.
 - `src/lib/share/share.test.ts`: link and file forms, refusals and the three older tokens.
 - `apps/mobile/test/siteConfig.test.ts`: site config, association file and the phone's associated domains.
 - `src/maps/outdoors/planLibrary.test.ts`: planner features to items and back.
