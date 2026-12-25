@@ -72,7 +72,7 @@ The worker owns four cache families: `pgmaps-shell-`, `pgmaps-data-`, `pgmaps-ti
 
 ## Offline tools
 
-The Forestry plan, the road designer, the visual quality page, the block planner and the cutblock editor open with no network after one online visit. Two things make that true.
+The Forestry plan, the road designer, the visual quality page, the block planner, the cutblock editor and Trips open with no network after one online visit. Two things make that true.
 
 **The build lists what each tool needs.** `scripts/offline-precache-plugin.ts` writes `offline-precache.json` beside `sw.js`:
 

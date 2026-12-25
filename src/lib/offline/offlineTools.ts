@@ -7,7 +7,7 @@ import { FORESTRY_PLANNERS } from '../mapApps/forestryWorkspaces'
  * `offline-precache.json` (`vite.config.ts`); the service worker fetches every file of it, lazily
  * loaded ones included, and keeps doing so for later builds.
  */
-export type OfflineToolId = 'forestry' | 'road-design' | 'visual-quality' | 'block-planning' | 'cutblocks'
+export type OfflineToolId = 'forestry' | 'road-design' | 'visual-quality' | 'block-planning' | 'cutblocks' | 'trips'
 
 /** The offline tools as a person knows them, for the storage dialog. */
 export const OFFLINE_TOOLS: ReadonlyArray<{ id: OfflineToolId; label: string; href: string; limits: string }> = [
@@ -36,6 +36,12 @@ export const OFFLINE_TOOLS: ReadonlyArray<{ id: OfflineToolId; label: string; hr
     label: 'Visual quality',
     href: '/dev/forestry/visual-quality',
     limits: 'The page opens offline; a run still needs a connection for the inventory.',
+  },
+  {
+    id: 'trips',
+    label: 'Trips',
+    href: '/trips',
+    limits: 'Your trips open and change offline. A trip’s map needs Save for offline on that trip first.',
   },
 ]
 

@@ -27,7 +27,11 @@ import { haptic } from '../components/haptics'
 import { ROW_ICONS, RowIcon } from '../components/native/RowIcon'
 import { Sheet, useSheetSearch } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
-import { pickLibraryFile, shareLibraryFile, shareLibraryList, type PendingImport } from './actions'
+import type { Area } from '../offline/area'
+import { listPoints, savedTripMap, tripMapDownload } from '../offline/tripMap'
+import type { useDownloads } from '../offline/useDownloads'
+import { streetsAround } from '@/lib/trips/offline'
+import { pickLibraryFile, readLibraryAddress, shareLibraryFile, shareLibraryList, type PendingImport } from './actions'
 import { libraryMapData, type LibraryMapData } from './mapData'
 import { useLibrary } from './useLibrary'
 import { ProfileTouch } from '../location/ActivityPanel'
@@ -35,6 +39,8 @@ import { useTheme } from '../components/theme'
 import TrailProfileDOM from '../widgets/TrailProfileDOM'
 
 type View = { screen: 'home' } | { screen: 'item'; id: string } | { screen: 'list'; id: string } | { screen: 'import' }
+
+type Downloads = Pick<ReturnType<typeof useDownloads>, 'areas' | 'start' | 'progress' | 'jobName' | 'cancel'>
 
 interface Props {
   visible: boolean
@@ -46,6 +52,9 @@ interface Props {
   onPendingDone(): void
   onShow(data: LibraryMapData): void
   notify(text: string): void
+  downloads: Downloads
+  /** Opens a saved street area with the list drawn on it, network or not. */
+  onOpenSaved(area: Area, shown: LibraryMapData): Promise<void>
   /** Personal Munter rates the person accepted (`personalRateOptions`), for every travel time shown. */
   rate?: PersonalRates
 }
@@ -168,6 +177,8 @@ export function LibrarySheet(props: Props) {
           show={show}
           back={back}
           openItem={(id) => setView({ screen: 'item', id })}
+          downloads={props.downloads}
+          openSaved={props.onOpenSaved}
         />
       ) : (
         <HomeView
@@ -184,6 +195,12 @@ export function LibrarySheet(props: Props) {
               const file = await pickLibraryFile()
               if (!file) return
               setPicked(file)
+              setView({ screen: 'import' })
+            })
+          }
+          openLink={(address) =>
+            void run(async () => {
+              setPicked(await readLibraryAddress(address))
               setView({ screen: 'import' })
             })
           }
@@ -205,6 +222,7 @@ function HomeView(props: {
   openItem(id: string): void
   openList(id: string): void
   importFile(): void
+  openLink(address: string): void
 }) {
   const { store, records, run } = props
   const [kind, setKind] = useState<LibraryKind | typeof ALL>(ALL)
@@ -212,6 +230,7 @@ function HomeView(props: {
   const [sort, setSort] = useState<LibrarySort>('updated')
   const [newFolder, setNewFolder] = useState('')
   const [newList, setNewList] = useState('')
+  const [link, setLink] = useState('')
   const folderId = folder === ALL ? undefined : folder === TOP ? null : folder
   const nearest = sort === 'distance' && !props.near ? 'updated' : sort
   const items = useMemo(
@@ -373,6 +392,22 @@ function HomeView(props: {
       </FieldGroup.Section>
 
       <FieldGroup.Section title="Import">
+        <Input
+          label="Trip or list link, or a site’s address"
+          initial=""
+          change={setLink}
+          max={8192}
+          id="library-link"
+        />
+        {link.trim() ? (
+          <ListItem
+            testID="library-open-link"
+            leading={<RowIcon name={ROW_ICONS.update} />}
+            onPress={() => props.openLink(link)}
+          >
+            Open link
+          </ListItem>
+        ) : null}
         <ListItem testID="library-import-file" leading={<RowIcon name={ROW_ICONS.open} />} onPress={props.importFile}>
           Open a shared list or a GPX, KML or GeoJSON file…
         </ListItem>
@@ -571,6 +606,8 @@ function ListView(props: {
   show(items: readonly LibraryContent[], title: string): void
   back(): void
   openItem(id: string): void
+  downloads: Downloads
+  openSaved: Props['onOpenSaved']
 }) {
   const { store, records, run } = props
   const list = records.lists.find((l) => l.id === props.id)
@@ -656,6 +693,7 @@ function ListView(props: {
           </FieldGroup.SectionFooter>
         ) : null}
       </FieldGroup.Section>
+      <OfflineMap name={list.name} items={items} {...props} />
       <FieldGroup.Section title="Share">
         {items.length ? (
           <ListItem
@@ -710,6 +748,71 @@ function ListView(props: {
         </ListItem>
       </FieldGroup.Section>
     </>
+  )
+}
+
+/** The streets round a list's places, kept on this phone. A trip's places open the same way. */
+function OfflineMap({
+  name,
+  items,
+  downloads,
+  run,
+  openSaved,
+}: {
+  name: string
+  items: readonly LibraryItem[]
+  downloads: Downloads
+  run: Run
+  openSaved: Props['onOpenSaved']
+}) {
+  const points = useMemo(() => listPoints(items), [items])
+  const plan = useMemo(() => streetsAround(points), [points])
+  if (!points.length) return null
+  const saved = plan && savedTripMap(downloads.areas, plan)
+  const { progress } = downloads
+  return (
+    <FieldGroup.Section title="Offline map">
+      {!plan ? (
+        <Text>These places are too many or too far apart to keep one map for.</Text>
+      ) : progress ? (
+        <>
+          <Text>{`Saving ${downloads.jobName} · ${progress.done} of ${progress.total} tiles`}</Text>
+          <ListItem testID="library-list-offline-cancel" onPress={downloads.cancel}>
+            Cancel download
+          </ListItem>
+        </>
+      ) : saved ? (
+        <ListItem
+          testID="library-list-offline-open"
+          leading={<RowIcon name={ROW_ICONS.offline} />}
+          supportingText={<Supporting>{(saved.bytes / 1e6).toFixed(1) + ' MB on this phone'}</Supporting>}
+          onPress={() => void run(() => openSaved(saved, libraryMapData(items, name)))}
+        >
+          Open the offline map
+        </ListItem>
+      ) : (
+        <ListItem
+          testID="library-list-offline-save"
+          leading={<RowIcon name={ROW_ICONS.update} />}
+          onPress={() =>
+            void run(async () => {
+              if (await downloads.start(tripMapDownload(name, points, plan))) {
+                haptic.done()
+                return 'Saved the map of ' + name + ' for offline.'
+              }
+            })
+          }
+        >
+          Save the map for offline
+        </ListItem>
+      )}
+      <FieldGroup.SectionFooter>
+        <Text>
+          The list itself is always on this phone. This keeps the streets round its places too, up to 40 MB. Saved maps
+          are listed under Offline maps.
+        </Text>
+      </FieldGroup.SectionFooter>
+    </FieldGroup.Section>
   )
 }
 

@@ -114,7 +114,7 @@ import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 import { useAppStore } from './storage/useAppStore'
 import { useAppUpdates } from './updates/useAppUpdates'
 import { LibrarySheet } from './library/LibrarySheet'
-import { readLibraryLink, type PendingImport } from './library/actions'
+import { readLibraryAddress, type PendingImport } from './library/actions'
 import type { LibraryMapData } from './library/mapData'
 import { saveToLibrary } from './library/save'
 
@@ -307,7 +307,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       workspace.closeMiniMap()
       if (item.kind === 'map') return workspace.openLink(item.destination)
       if (item.kind === 'library') {
-        setLibraryPending(readLibraryLink(item.url))
+        setLibraryPending(await readLibraryAddress(item.url))
         setSheet('library')
         return
       }
@@ -1379,6 +1379,11 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           near={fix ? [fix.lon, fix.lat] : undefined}
           pending={libraryPending}
           onPendingDone={() => setLibraryPending(null)}
+          downloads={workspace.downloads}
+          onOpenSaved={async (area, shown) => {
+            await workspace.useArea(area)
+            showDrawing(shown)
+          }}
           notify={setNotice}
           onShow={showDrawing}
         />
@@ -1459,6 +1464,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           url={miniApps.url}
           packageId={miniApps.packageId}
           onIdle={setMiniMapIdle}
+          onLibrary={(address) => inbox.add({ kind: 'library', url: address })}
           rows={miniMaps.rows}
           setRows={miniMaps.setRows}
           defaultKey={miniMaps.defaultKey}
