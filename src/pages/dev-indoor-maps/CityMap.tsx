@@ -49,6 +49,7 @@ import { OutdoorMarks } from './OutdoorMarks'
 import { CampusBuildings } from './CampusBuildings'
 import { CampusRoads } from './CampusRoads'
 import { ParkingStalls } from './ParkingStalls'
+import { StallNumbers } from './StallNumbers'
 import { city, cityLines, extent, fitCampus, original, pixel, shellHash } from './alignment'
 import { MatchCorners } from './MatchCorners'
 import { doorwayLines, initialDraft, type Journey } from './campusJourney'
@@ -602,6 +603,7 @@ export default function CityMap({
   // An aerial photo has the campus of today.
   const base = past ? 'map' : (editorView?.base ?? ownBase)
   const then = useMemo(() => past && campusThen(past.read.history, past.year, past.read.notStanding(past.year)), [past])
+  const lot = allMarks?.find(({ id, kind }) => id === chosenMark && kind === 'parking-lot')
   const marks = useMemo(() => (then ? allMarks?.filter(({ id }) => then.marks.has(id)) : allMarks), [allMarks, then])
   const [seen, setSeen] = useState<{ near: boolean; inside: boolean; venue: Venue }>({
     near: false,
@@ -1012,6 +1014,7 @@ export default function CityMap({
               without={then?.lots}
             />
           )}
+          {lot && !past && <StallNumbers key={lot.id} at={lot.at} />}
           <OutdoorAreas areas={areas} onArea={setTapped} />
           {placeEditor ? (
             <Suspense fallback={null}>

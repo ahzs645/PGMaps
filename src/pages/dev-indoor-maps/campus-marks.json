@@ -648,6 +648,14 @@
       "source": "UNBC pregnancy parking map and aerial photos"
     },
     {
+      "id": "parking-lot-library",
+      "kind": "parking-lot",
+      "name": "Parking by the library",
+      "floor": "outdoors",
+      "at": [-122.812674, 53.893364],
+      "source": "UNBC campus and parking maps, March 2026, and aerial photos"
+    },
+    {
       "id": "parking-lot-03",
       "kind": "parking-lot",
       "name": "Parking by McCaffray Hall",

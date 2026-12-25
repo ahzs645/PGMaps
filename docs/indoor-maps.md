@@ -2923,6 +2923,12 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
 
 - **On the map** `ParkingStalls.tsx` draws the stalls and the planted islands from zoom 16.5.
   `keepOnGround` keeps them before the floors and buildings.
+- **How many there are** `stallsOf` in `parkingStalls.ts` counts the stalls of a lot from its lines, so the count follows
+  the drawing. A stall is the space between two lines side by side, or between two short ticks along a kerb. In December
+  2026 there were 1,540: Lot A 471, Lot B 416, Lot C 187, Sport Centre south 185, Residence 150, Sport Centre west 90, by
+  McCaffray Hall 21, Lab Parking 11 and by the library 9. The stalls that are not drawn are not counted. A search for
+  `parking` gives each lot's number, and a lot that is chosen has a number in every stall from zoom 18
+  (`StallNumbers.tsx`), to count on the map. They are not numbers painted on the ground.
 - **Roads and walks the basemap does not have** are in `campus-roads.json`, each as the shape of its pavement, with a
   `kind`: `road`, `parking`, `walk` or `crossing`, or `garden`, `bed`, `water`, `track` or `plot`. `CampusRoads.tsx` draws roads and lots in the basemap's road colours,
   just before its own minor roads, so one opens onto the road it joins. Walks go over them a tone darker with a thin

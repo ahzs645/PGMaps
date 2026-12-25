@@ -132,7 +132,7 @@ export function PlaceCard({
 }: {
   room: string
   floor: string
-  detail: string
+  detail: ReactNode
   /** In place of the pin. */
   icon?: ReactNode
   /** The office here whose rooms are one place. */
@@ -157,7 +157,8 @@ export function PlaceCard({
         {single && <span className="block font-semibold">{entryTitle(single)}</span>}
         <span className={single ? 'block text-xs font-medium' : 'block font-semibold'}>{shown}</span>
         <span className="block text-xs text-muted-foreground">
-          {[detail, others.length > 0 && 'Includes ' + numbers(others)].filter(Boolean).join(' · ')}
+          {detail}
+          {others.length > 0 && (detail ? ' · ' : '') + 'Includes ' + numbers(others)}
         </span>
         {hours && <OpenNow hours={hours} />}
       </span>
