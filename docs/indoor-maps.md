@@ -2902,6 +2902,28 @@ accessible stalls at Lot C and the residences. The photos are not in the project
 
 Lot C's east lane is behind a gate signed No Parking, so its stalls are not drawn.
 
+Signs seen in the street photos of July 2024, placed from two or more photos, to about 1 m unless it says otherwise.
+Most of their words are too small to read there, so read them on site before using any. The two map boards by the bus
+loop and the library, and muster points 8 and 9, are marks already. The rest are only noted here.
+
+| Sign | Longitude, latitude | What shows |
+| --- | --- | --- |
+| Main entrance, east side | -122.813132, 53.887550 | Long orange sign with the UNBC logo on a stone base |
+| Main entrance, west side | -122.814126, 53.887580 | The same |
+| Ceremonial Road, south of the Sport Centre | -122.813950, 53.888108 | Green upright sign |
+| Sport Centre's south drive | -122.814205, 53.888857 | Smaller green sign with an arrow, in the bushes |
+| Ceremonial Road, north of the Sport Centre | -122.814422, 53.889910 | Green upright sign |
+| Ring road, east of the junction | -122.813332, 53.890357 | Green upright sign, plain on the side seen |
+| Residence Parking Lot, at the entrance | -122.815752, 53.890559 | Green upright sign |
+| Lab Parking, at the entrance | -122.814972, 53.894054 | Green upright sign, headed Research Laboratory; about 2 m |
+| Loop drive by Building 10 | -122.812569, 53.894232 | Green upright sign in a flower bed |
+| Lot B, at the entrance | -122.812110, 53.894219 | Green upright sign with a white notice on it |
+| Grass by the plaza | -122.812796, 53.892404 | White board with a green top like the two map boards; probably a third |
+| In front of Neyoh | -122.816668, 53.891678 | Pay parking, with a small map; about 3 m |
+| Brick walk at the Sport Centre | -122.813420, 53.888801 | Pillar with a sloped top, like a plaque |
+| Kerb in front of the plaza | -122.812599, 53.892615 | Small parking sign on a lamp post, by a blue kerb |
+| Gate to Lot C's east lane | -122.812515, 53.895376 | No Parking |
+
 The lockers on Floor 3 of 06 are a mark, not a bank in
 `locker-banks.json`, because their numbers are not known.
 
