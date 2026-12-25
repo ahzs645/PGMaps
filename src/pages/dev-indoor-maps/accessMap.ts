@@ -6,7 +6,7 @@ import { freshId, putItem } from './accessDraft'
 import type { AccessRules } from './accessFiles'
 import { hallwayPiece, outlineProblem, shapeAt, type Wall } from './areaDraw'
 import type { XZ } from './areaShape'
-import type { CampusFloor, ClosedArea } from './campusRules'
+import type { AreaFence, CampusFloor, ClosedArea } from './campusRules'
 import type { DoorSpot } from './doorPlaces'
 import type { FloorShapes } from './floorShapes'
 import { plural } from './EditorChanges'
@@ -31,12 +31,43 @@ export const rounded = (surface: Surface, ring: readonly XZ[]): XZ[] => {
   return ring.map(([x, z]) => [Number(x.toFixed(digits)), Number(z.toFixed(digits))])
 }
 
+/** An area with another outline. When the whole of it moved, its gates move as well. */
+export function withRing(area: ClosedArea, ring: readonly XZ[]): ClosedArea {
+  const by = ring[0].map((n, i) => n - area.ring[0][i])
+  const { fence } = area
+  const whole =
+    ring.length === area.ring.length &&
+    ring.every((p, k) => p.every((n, i) => Math.abs(n - area.ring[k][i] - by[i]) < 3e-7))
+  if (!fence?.gates || !whole) return { ...area, ring: [...ring] }
+  const gates = fence.gates.map((gate) => ({
+    ...gate,
+    at: rounded(area.floor, [[gate.at[0] + by[0], gate.at[1] + by[1]]])[0],
+  }))
+  return { ...area, ring: [...ring], fence: { ...fence, gates } }
+}
+
 /** A new closed area. Throws in words when the outline cannot be one. */
-export function addArea(rules: AccessRules, surface: Surface, ring: readonly XZ[], name = 'New area') {
-  const wrong = outlineProblem(ring.map(measureOf(surface).to))
+export function addArea(
+  rules: AccessRules,
+  surface: Surface,
+  ring: readonly XZ[],
+  name = 'New area',
+  fence?: AreaFence,
+) {
+  const wrong =
+    fence && surface !== 'outdoors'
+      ? 'A fence goes outdoors. Show the campus from outside to draw one.'
+      : outlineProblem(ring.map(measureOf(surface).to))
   if (wrong) throw Error(wrong)
   const id = freshId(rules.areas, name)
-  const area: ClosedArea = { id, name, floor: surface, ring: rounded(surface, ring), mode: 'closed' }
+  const area: ClosedArea = {
+    id,
+    name,
+    floor: surface,
+    ring: rounded(surface, ring),
+    mode: 'closed',
+    ...(fence && { fence }),
+  }
   return { id, rules: putItem(rules, 'areas', area) }
 }
 

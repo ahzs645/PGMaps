@@ -145,3 +145,60 @@ test('on a phone, picking a place moves the sheet away and brings it back to nam
   await page.getByRole('button', { name: 'Add stop' }).click()
   await expect(stops(page)).toHaveCount(3)
 })
+
+const site = /^https:\/\/trip\.example\.com\//
+
+test('a site address opens the trip it publishes, from Trips and from Mini maps', async ({ page }) => {
+  await page.route(site, (route) =>
+    route.fulfill({ json: trip([hall, park]), headers: { 'access-control-allow-origin': '*' } }),
+  )
+  await page.goto('/mini-maps')
+  await page.getByLabel('Package link').fill('trip.example.com')
+  await page.getByRole('button', { name: 'Open link' }).click()
+  await expect(page).toHaveURL(/\/trips$/)
+  await expect(page.getByTestId('shared-trip')).toBeVisible()
+  await expect(stops(page)).toHaveCount(2)
+})
+
+test('a site that cannot be read offers to send its trip itself', async ({ page }) => {
+  await page.goto('/trips')
+  await page.getByLabel('Trip link').fill('trip.example.com')
+  await page.getByRole('button', { name: 'Open', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('trip.example.com')
+  await expect(page.getByRole('link', { name: /Get it from trip\.example\.com/ })).toHaveAttribute(
+    'href',
+    'http://trip.example.com/#pgmaps',
+  )
+})
+
+test('keeps the streets round the stops, draws them on request, and removes them', async ({ page }) => {
+  await page.route('https://tiles.openfreemap.org/**', (route) => {
+    const url = route.request().url()
+    const headers = { 'access-control-allow-origin': '*' }
+    if (url.endsWith('/planet'))
+      return route.fulfill({
+        headers,
+        json: {
+          tiles: ['https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf'],
+          vector_layers: [{ id: 'transportation', fields: {} }],
+          maxzoom: 14,
+        },
+      })
+    // An empty font range (0x0a), then one empty layer: 0x1a, its name and version.
+    if (url.includes('/fonts/')) return route.fulfill({ headers, body: Buffer.from([0x0a, 0]) })
+    return url.endsWith('.pbf')
+      ? route.fulfill({ headers, body: Buffer.from([0x1a, 5, 0x0a, 1, 0x61, 0x78, 2]) })
+      : route.fallback()
+  })
+  await page.goto(local(trip([hall, park])))
+  await page.getByTestId('shared-trip').getByRole('button', { name: 'Save for offline' }).click()
+  const offline = page.getByTestId('trip-offline')
+  await expect(offline).toContainText('Ready to use offline', { timeout: 20_000 })
+  await page.reload()
+  await expect(offline).toContainText('Ready to use offline')
+  await offline.getByRole('button', { name: 'Show the offline map now' }).click()
+  await expect(page.getByText('OpenFreeMap', { exact: false }).first()).toBeVisible()
+  await offline.getByRole('button', { name: 'Remove the offline map' }).click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(offline.getByRole('button', { name: 'Save for offline' })).toBeVisible()
+})

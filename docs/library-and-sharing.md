@@ -106,7 +106,9 @@ Opening a link or file shows a preview. **Show on map** draws it without saving.
 - `id`s are letters, digits, `-` or `_`, random, and made for the trip: they are not local ids. Everything but a trip's `id` and `days` and a stop's `name` may be left out; a missing or repeated part id gets a new one.
 - Limits (`src/lib/trips/model.ts`): 30 days, 40 stops a day, notes of 500 characters. `readTrip` drops and counts what is past them.
 - **Continuing someone's trip.** Opening a link to a trip already kept offers what is new in it (`mergeTrips`): days and stops mine lacks, ticks, and a time or note where mine has none. Nothing of mine is removed, moved or overwritten, and merging the same copy twice changes nothing. A stop deleted here comes back if their copy still has it, since a share carries no tombstones.
-- **In Field** there is no trip page yet. A trip opens as a library list of its places in visiting order (`tripAsList`), coloured and tagged by day with times and notes in each item's notes; the list keeps the trip's id, so a newer link replaces it. It cannot be sent on as a trip from there.
+- **A site's own trip.** A site may publish its trip as `trip.pgmaps.json` (the envelope above) at its root, served with `Access-Control-Allow-Origin`. Typing the site's plain address on **Trips** or **Mini maps**, or in Field's library or mini maps, opens it (`src/lib/trips/site.ts`). The page asks over HTTPS only. Where that fails it offers a link to `<site>/#pgmaps`, which a site that knows PGMaps answers by sending the visitor to `/s#share=…`.
+- **Offline.** **Save for offline** keeps the streets round each stop in the browser, not the rectangle round all of them (`streetsAround`: up to 180 OpenFreeMap tiles, less ground and then less detail for a trip with more), and an overview of the country at zooms 4 to 7 (`overviewAround`). The page is one of the offline tools, so `/trips` opens with no network and draws the kept map. Streets are stored apart from the trip and never travel in a share.
+- **In Field** there is no trip page yet. A trip opens as a library list of its places in visiting order (`tripAsList`), coloured and tagged by day with times and notes in each item's notes; the list keeps the trip's id, so a newer link replaces it. It cannot be sent on as a trip from there. A list's page has **Save the map for offline**, which downloads the same area as the web (without the overview: Field's saved maps start at zoom 6) into **Offline maps**, and then **Open the offline map**.
 - Names are looked up only in BC (the BC Address Geocoder). Elsewhere, type a coordinate, paste the long form of a Google Maps link (`readTripPlace`), or click the map.
 
 ### Older formats
@@ -145,7 +147,7 @@ The rule that holds until then: **a share is a copy**. A link or file never carr
 
 - `src/lib/library/library.test.ts`: model, hash snapshot, store, query, stats and files.
 - `src/lib/library/share.test.ts`: envelopes, budgets, matching and replacing.
-- `src/lib/trips/trips.test.ts`: reading, limits, merging, the trip share with a pinned link, trips as lists, typed places.
+- `src/lib/trips/trips.test.ts`: reading, limits, merging, the trip share with a pinned link, trips as lists, typed places, sites' addresses and the area kept for offline.
 - `tests/e2e/trips.spec.ts`: opening, saving and merging a trip link, planning one, the Mini maps page, and a phone-sized screen.
 - `src/lib/share/share.test.ts`: link and file forms, refusals and the three older tokens.
 - `apps/mobile/test/siteConfig.test.ts`: site config, association file and the phone's associated domains.

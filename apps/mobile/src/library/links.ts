@@ -2,6 +2,7 @@
 import { SITE } from '@/lib/mapApps/links'
 import { SITE_CONFIG } from '@/lib/siteConfig'
 import { FIELD_SCHEMES, SHARE_FRAGMENT } from '@/lib/share/envelope'
+import { isTripSiteAddress } from '@/lib/trips/site'
 
 /** The site a share link may come from: the configured one, and the phone's `EXPO_PUBLIC_PGMAPS_SITE`. */
 export function shareOrigins(): string[] {
@@ -20,3 +21,6 @@ export function isShareLink(url: string): boolean {
     FIELD_SCHEMES.some((scheme) => before === scheme + ':/' + path)
   )
 }
+
+/** Typed or pasted text the library opens: a share link from any site that writes one, or a site's plain address. */
+export const isLibraryAddress = (text: string) => text.includes(SHARE_FRAGMENT) || isTripSiteAddress(text)

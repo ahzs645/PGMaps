@@ -41,6 +41,7 @@ import standingGrounds from './standing-grounds.json'
 import storeys from './wall-storeys.json'
 import sportUrl from './sport-exterior.bin?url&inline'
 import { SPORT_SKIRT } from './sportCentre'
+import { thingVertices, type StandingThing } from './standing'
 import { pathCeiling } from './outdoorVisibility'
 import { deckLayers, doorStrip, walkLayer, type DeckWalk, type DoorWalk } from './deckWalk'
 import { doorVertices, wallDoors, type WallDoor } from './exteriorDoors'
@@ -98,6 +99,7 @@ const modelFootprints = [
   35184413387652, 35184413387643,
 ]
 const none: ReadonlySet<string> = new Set()
+const nothing: readonly StandingThing[] = []
 /** The same set for as long as it holds the same. */
 function useSame(set?: ReadonlySet<string>) {
   const key = set && JSON.stringify([...set])
@@ -164,18 +166,35 @@ const COURTYARD = 'unbc-courtyard'
 /** The buildings joined in the main drawing, from the first to open. */
 const joined = ['03', '04', '05', '06', '07', '08', '09', '10']
 
+const SIGNS_AND_FENCES = 'unbc-signs-and-fences'
+
 /** The first layer an exterior has to stay under: the lights in front of it, or a floor. */
 const aboveExterior = (map: MapGL) =>
-  map.getLayersOrder().find((key) => key === COURTYARD || key.startsWith('unbc-floor-'))
+  map.getLayersOrder().find((key) => key === COURTYARD || key === SIGNS_AND_FENCES || key.startsWith('unbc-floor-'))
+
+/** What stands outdoors as a layer of its own, over the exteriors and under the floors. */
+function addStanding(map: MapGL, id: string, frame: Frame, vertices: Float32Array) {
+  if (map.getLayer(id)) map.removeLayer(id)
+  if (!vertices.length) return
+  const layer = sceneLayer(id, lngLat(frame.origin), vertices, 0, {
+    // Posts thinner than a pixel only shimmer.
+    opacity: () => Math.max(0, Math.min(1, (map.getZoom() - 15.7) / 0.5)),
+    offsetMetres: () => terrainOffset('main', map.getCenterElevation()),
+    verticalUnit: frame.metre,
+  })
+  // After the shell. That replaces the terrain's depth, and would draw over a lamp in front.
+  map.addLayer(
+    layer,
+    map.getLayersOrder().find((key) => key.startsWith('unbc-floor-')),
+  )
+}
+
+/** Hands over what a layer has standing outdoors, by the layer's name, for the floors to draw too. */
+export type OnStanding = (layer: string, vertices?: Float32Array) => void
 
 /** The lights, stairs, ramps and the fire circle, each standing on the ground the map draws there. A floor
  * paints over this layer, so `onStanding` lets it draw the ones in front of its rooms again. */
-function useCourtyard(
-  frame: Frame,
-  dark: boolean,
-  onStanding: (vertices?: Float32Array) => void,
-  left?: ReadonlySet<string>,
-) {
+function useCourtyard(frame: Frame, dark: boolean, onStanding: OnStanding, left?: ReadonlySet<string>) {
   const { map, isLoaded } = useMap()
   useEffect(() => {
     if (!map || !isLoaded) return
@@ -185,32 +204,58 @@ function useCourtyard(
       const next = standingPlaces.map((at, i) => map.queryTerrainElevation(at) || heights[i] || standingGrounds[i])
       if (next.every((h, i) => Math.abs(h - heights[i]) < 0.02)) return
       heights = next
-      onStanding(standingVertices(frame, dark, heights, 0, left))
-      if (map.getLayer(COURTYARD)) map.removeLayer(COURTYARD)
-      const layer = sceneLayer(
-        COURTYARD,
-        lngLat(frame.origin),
-        standingVertices(frame, dark, heights, BURIED, left),
-        0,
-        {
-          // Posts thinner than a pixel only shimmer.
-          opacity: () => Math.max(0, Math.min(1, (map.getZoom() - 15.7) / 0.5)),
-          offsetMetres: () => terrainOffset('main', map.getCenterElevation()),
-          verticalUnit: frame.metre,
-        },
-      )
-      // After the shell. That replaces the terrain's depth, and would draw over a lamp in front.
-      const floor = map.getLayersOrder().find((key) => key.startsWith('unbc-floor-'))
-      map.addLayer(layer, floor)
+      onStanding(COURTYARD, standingVertices(frame, dark, heights, 0, left))
+      addStanding(map, COURTYARD, frame, standingVertices(frame, dark, heights, BURIED, left))
     }
     update()
     map.on('idle', update)
     return () => {
       map.off('idle', update)
-      onStanding(undefined)
+      onStanding(COURTYARD)
       if (map.getLayer(COURTYARD)) map.removeLayer(COURTYARD)
     }
   }, [map, isLoaded, frame, dark, onStanding, left])
+}
+
+/** The signs and fences, which an editor can change. Each waits for the ground under it to arrive. */
+function useThings(frame: Frame, dark: boolean, onStanding: OnStanding, things: readonly StandingThing[]) {
+  const { map, isLoaded } = useMap()
+  /** The heights read last, by place: one that is moved does not make the rest wait again. */
+  const known = useRef(new Map<string, number>())
+  useEffect(() => {
+    if (!map || !isLoaded || !things.length) return
+    const places = things.flatMap((thing) => thing.places)
+    let drawn: (number | undefined)[] | undefined
+    const update = () => {
+      const next = places.map((at) => {
+        const key = at.join(' ')
+        const height = map.queryTerrainElevation(at) || known.current.get(key)
+        if (height !== undefined) known.current.set(key, height)
+        return height
+      })
+      if (drawn && next.every((h, i) => h === drawn![i] || Math.abs((h ?? NaN) - (drawn![i] ?? NaN)) < 0.02)) return
+      drawn = next
+      onStanding(SIGNS_AND_FENCES, thingVertices(frame, dark, things, next, 0))
+      addStanding(map, SIGNS_AND_FENCES, frame, thingVertices(frame, dark, things, next, BURIED))
+    }
+    // A slow map is busy for long after the ground is there. Look now and then until all of it is.
+    let looked = 0
+    const early = () => {
+      if (performance.now() - looked < 400) return
+      looked = performance.now()
+      update()
+      if (drawn?.every((height) => height !== undefined)) map.off('render', early)
+    }
+    map.on('render', early)
+    map.on('idle', update)
+    early()
+    return () => {
+      map.off('render', early)
+      map.off('idle', update)
+      onStanding(SIGNS_AND_FENCES)
+      if (map.getLayer(SIGNS_AND_FENCES)) map.removeLayer(SIGNS_AND_FENCES)
+    }
+  }, [map, isLoaded, frame, dark, onStanding, things])
 }
 
 /** Keep each exterior underneath its floor, even if the exterior finishes loading last. */
@@ -341,12 +386,12 @@ export function CampusModel({
   then,
   site,
   areas,
+  things = nothing,
 }: {
   fit: FittedTransformation
   dark: boolean
   floors: ReadonlyRef<FloorPicker>
-  /** Hands over what stands in the courtyard, for the floors to draw too. */
-  onStanding: (vertices?: Float32Array) => void
+  onStanding: OnStanding
   upperWalk?: DeckWalk
   /** Show `upperWalk`, the part of the outdoor paths on the raised decks. */
   outdoorPaths: boolean
@@ -359,6 +404,8 @@ export function CampusModel({
   then?: CampusThen
   site?: CampusSite
   areas?: CampusHistory['areas']
+  /** The signs and fences. The same list for as long as none of them changes. */
+  things?: readonly StandingThing[]
 }) {
   // Nothing new was built in most years. The model stays as it is over those.
   const left = useSame(then?.buildings)
@@ -425,6 +472,7 @@ export function CampusModel({
   useExterior('unbc-building-187629', '11', lab, floors, undefined, solid, !left?.has('11'))
   useExterior('unbc-sport-roof', '14', centre, floors, undefined, solid, !left?.has('14'))
   useCourtyard(frame, dark, onStanding, pieces)
+  useThings(frame, dark, onStanding, things)
   useEffect(() => {
     walkShown.current = outdoorPaths
     map?.triggerRepaint()

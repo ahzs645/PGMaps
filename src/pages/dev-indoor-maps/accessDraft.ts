@@ -133,8 +133,8 @@ export function areaSummary(area: ClosedArea, at: Date) {
   } catch {
     on = true
   }
-  const words = area.mode === 'closed' ? 'Closed' : 'Best avoided'
-  return [words, areaDates(area), area.hours ? (on ? 'at these hours' : 'not at this hour') : undefined]
+  const words = [area.fence && 'Fenced', { closed: 'Closed', avoid: 'Best avoided', open: undefined }[area.mode]]
+  return [...words, areaDates(area), area.hours ? (on ? 'at these hours' : 'not at this hour') : undefined]
     .filter(Boolean)
     .join(' · ')
 }
@@ -218,10 +218,12 @@ export function accessStep(before: AccessRules, after: AccessRules): string {
   if (list === 'doors') return `${verbs[what]} times of ${name}`
   if (what === 'Changed') {
     const [old, item] = [before, after].map((rules) => rules.areas.find((a) => a.id === id)!)
-    const only = (['ring', 'name', 'mode', 'reason', 'hours', 'note'] as const).filter(
+    const only = (['ring', 'name', 'mode', 'reason', 'hours', 'note', 'fence'] as const).filter(
       (key) => !same(old[key], item[key]),
     )
     const words = { ring: 'move area', name: 'rename area', mode: 'change area', reason: 'change reason' } as const
+    // Its gates go with it.
+    if (only.includes('ring') && only.every((key) => key === 'ring' || key === 'fence')) return words.ring
     if (only.length === 1 && only[0] in words) return words[only[0] as keyof typeof words]
     if (only.length === 1) return 'change ' + only[0]
     if (!only.length) return 'change dates'

@@ -12,7 +12,9 @@ import {
   tripStops,
   type Trip,
 } from './model'
+import { MAX_TRIP_TILES, overviewAround, streetsAround } from './offline'
 import { readTripPlace } from './place'
+import { SiteTripError, fetchSiteTrip, isTripSiteAddress, tripSite } from './site'
 import { readShareAsList, readSharedTrip, tripEnvelope, tripShareFile, tripShareLink } from './share'
 
 const stop = (id: string, extra: Partial<Trip['days'][number]['stops'][number]> = {}) => ({
@@ -227,5 +229,87 @@ describe('readTripPlace', () => {
   it('leaves UTM points and names to the Go to box', () => {
     expect(at('10 516437 5974032')?.[0]).toBeCloseTo(53.915, 1)
     expect(at('Fort George Park')).toBe('name')
+  })
+})
+
+describe('streetsAround', () => {
+  it('keeps the ground round each stop, not the land between', () => {
+    const one = streetsAround([[126.978, 37.566]])!
+    const far = streetsAround([
+      [126.978, 37.566],
+      [129.075, 35.18],
+    ])!
+    expect(one.detail).toBe(14)
+    expect(far.detail).toBe(14)
+    // Two cities 300 km apart cost about two of one: a rectangle round both would be thousands.
+    expect(far.tiles).toBeLessThan(one.tiles * 3)
+    expect(far.polygon.coordinates).toHaveLength(2)
+  })
+
+  it('takes less ground, then less detail, to stay under the limit, and says when it cannot', () => {
+    const grid = (count: number, step: number) =>
+      Array.from({ length: count }, (_, i): [number, number] => [100 + (i % 20) * step, 30 + Math.floor(i / 20) * step])
+    const near = streetsAround(grid(60, 0.03))!
+    expect(near.tiles).toBeLessThanOrEqual(MAX_TRIP_TILES)
+    expect(streetsAround(grid(1000, 1))).toBeNull()
+    expect(streetsAround([])).toBeNull()
+    expect(
+      streetsAround([
+        [-179, 0],
+        [179, 0],
+      ]),
+    ).toBeNull()
+  })
+})
+
+describe('overviewAround', () => {
+  it('covers wider ground than the streets for a few tiles, unless the stops span too much', () => {
+    const wide = overviewAround([126.9, 34.8, 128.7, 37.7])!
+    expect(wide.bounds[0]).toBeLessThan(126)
+    expect(wide.tiles).toBeLessThan(40)
+    expect(overviewAround([-120, 10, 30, 60])).toBeNull()
+  })
+})
+
+describe('tripSite', () => {
+  it('reads a plain address and asks for its file over HTTPS', () => {
+    expect(tripSite(' trip.example.com ')).toEqual({
+      host: 'trip.example.com',
+      file: 'https://trip.example.com/trip.pgmaps.json',
+      handoff: 'http://trip.example.com/#pgmaps',
+    })
+    expect(tripSite('https://example.com/seoul')).toMatchObject({
+      file: 'https://example.com/seoul/trip.pgmaps.json',
+      handoff: 'https://example.com/seoul/#pgmaps',
+    })
+    expect(isTripSiteAddress('http://example.com')).toBe(true)
+    expect(isTripSiteAddress('https://example.com/seoul')).toBe(false)
+  })
+
+  it('leaves files, shares, private addresses and anything else alone', () => {
+    for (const text of [
+      '',
+      'my trip',
+      'localhost',
+      '192.168.1.4',
+      'https://10.0.0.1/',
+      'https://example.com:8080/',
+      'https://user:pass@example.com/',
+      'https://example.com/map.zip',
+      'https://example.com/?file=a',
+      'javascript:alert(1)',
+      tripShareLink(two)!,
+    ])
+      expect(tripSite(text), text).toBeNull()
+  })
+
+  it('takes only a trip from the site', async () => {
+    const site = tripSite('example.com')!
+    const answer = (body: string, status = 200) =>
+      fetchSiteTrip(site, (async () => new Response(body, { status })) as typeof fetch)
+    expect(readSharedTrip(await answer(tripShareFile(two).text)).trip).toEqual(two)
+    await expect(answer('<!doctype html>')).rejects.toBeInstanceOf(SiteTripError)
+    await expect(answer('{}', 404)).rejects.toThrow('Could not read a trip from example.com.')
+    await expect(answer('{"v":1,"kind":"library-list","data":{}}')).rejects.toBeInstanceOf(SiteTripError)
   })
 })

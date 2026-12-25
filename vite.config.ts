@@ -270,6 +270,10 @@ export default defineConfig({
           // Read by address at run time: its workspace layouts and their chooser pictures.
           extras: ['visuals-layouts.json', 'interface-previews/'],
         },
+        {
+          id: 'trips',
+          roots: /^(Trips|SharedLink)-/,
+        },
       ],
       maxFileBytes: OFFLINE_MAX_FILE_BYTES,
       shellExtras: ['favicon.svg', 'manifest.json'],

@@ -73,20 +73,23 @@ export const southOf = ({ latitude }: Frame, lat: number) => -(lat - latitude) *
 
 /**
  * Holes as straight lines from their start direction: the database has no downhole surveys. One with no
- * elevation starts on the ground where `groundAt` knows it, else level with the others.
+ * elevation starts on the ground where `groundAt` knows it, else level with the others. With `onGround`
+ * every hole from the surface does: the recorded elevations then count only through the frame, and `site` keeps them.
  */
 export function placeHoles(
   holes: readonly (HoleData & { site: Site })[],
   groundAt: HeightAt | null = null,
+  onGround = false,
 ): PlacedHole[] {
   const frame = frameOf(
     holes.map(({ site }) => site),
     groundAt,
   )
   const { level, shift } = frame
-  const onGround = ({ lon, lat, underground }: Site) => {
+  const heightOf = ({ lon, lat, underground, elevation }: Site) => {
+    if (elevation !== null && !onGround) return elevation
     const height = underground ? null : (groundAt?.(lon, lat) ?? null)
-    return height === null ? level : height + shift
+    return height === null ? (elevation ?? level) : height + shift
   }
   return holes.map(({ site, log, assays }) => {
     const azimuth = (site.azimuth ?? 0) * RADIANS
@@ -95,7 +98,7 @@ export function placeHoles(
       site,
       log,
       assays,
-      top: [eastOf(frame, site.lon), (site.elevation ?? onGround(site)) - level, southOf(frame, site.lat)],
+      top: [eastOf(frame, site.lon), heightOf(site) - level, southOf(frame, site.lat)],
       direction: [Math.sin(azimuth) * Math.cos(dip), Math.sin(dip), -Math.cos(azimuth) * Math.cos(dip)],
       length: [...log, ...assays].reduce((deepest, { to }) => Math.max(deepest, to), Math.max(1, site.length ?? 0)),
     }

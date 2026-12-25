@@ -557,7 +557,7 @@ they go through it and say so. A door that locks soon gets a note. A trip is wal
 
 ### Blocked areas
 
-`closed-areas.json` blocks off part of a floor or of the outdoors. It is empty.
+`closed-areas.json` blocks off part of a floor or of the outdoors. It has one item, the fenced yard at Parking Lot C.
 
 ```json
 {
@@ -1163,6 +1163,35 @@ the exterior, so it fades and is cut with it. An entrance added to the network g
 arrows, and "Campus, with its entrances" names them, the Sport Centre's and the Forestry Laboratory's too. The
 Forestry Laboratory's door follows its floor plan, on the west side. Directions end on the east side, so check which
 is right on site.
+
+#### Signs and fences in 3D
+
+The campus model builds the signs and fences from what the editor holds, so moving, turning or adding one shows at once. They
+are a layer of their own (`useThings` in `CampusModel.tsx`), each standing on the map's own ground. They are off
+until somebody turns on **Signs** or **Fences** under the basemaps, and the browser remembers both (`state/standing.ts`).
+The Places editor always shows the signs and the Access editor the fences, so neither has a switch for its own. The campus of a year before 2024
+has neither: nobody wrote down when each was put up, and the photos are from then.
+
+- **Signs** (`signPieces.ts`) come from the marks that have a `shape` and a `faces`. Sizes are per shape: the green panels
+  are 0.9 m wide and 2.45 m high on a concrete foot, the two orange entrance signs 5 m long, the map boards 2.2 m high. They
+  were measured in the street photos and checked against the lidar, whose highest points on the signs are 2.1 to 2.5 m up.
+  Words that could not be read are plain lines. The splats are too coarse to measure a sign's face from, and
+  nothing of them or of the photos is in the repo.
+- **Road signs** are marks of the kind `road-sign`, 109 of them: 23 stop signs, 3 yield signs, 14 pedestrian crossing signs, 5 speed
+  limits of 30 km/h, the board that shows a driver's speed, and the parking, notice and direction signs on lamp posts and
+  posts of their own. Their panels are the usual sizes (a stop sign is 60 cm) at the usual heights, not measured ones. One on a
+  lamp post is `at` the middle of the lamp post, so its own post is inside it, and every panel is 10 cm out from the middle.
+  The paint is drawn before the metal and the post, as the model is a little see-through and what is drawn later behind
+  something is hidden.
+- **Fences** (`fencePieces.ts`) come from the areas in `closed-areas.json` that have a `fence`: a `kind` (`mesh`, `rails` or
+  `boards`), a `height` in metres, and `gates`, each with the place `at` its middle and its `width`. A gate stays on the
+  closest side when a corner moves, and goes along when the whole area does. The wires of a mesh are drawn 45 cm apart,
+  as real ones would be a grey wall from any distance.
+- A fenced area is not drawn in red or amber, also while the fences are off. Its `mode` still says what directions do:
+  `closed` and `avoid` as for any area, or `open`, which only a fenced area can be, where people walk in.
+- **Parking Lot C's yard** was measured on aerial photos to about 0.5 m, and its gate from two street photos as well, which
+  agree to 0.1 m. The height of 2.4 m is from the photos. A second, fainter line goes on north of the yard on the
+  aerial photos. Nobody has looked at whether that is a fence.
 
 #### Real materials
 
@@ -2075,6 +2104,8 @@ The **Places** step adds, moves, changes and removes the [campus marks](#campus-
   keyboard. Only add what somebody has seen there.
 - **Move** it by dragging, with **Tap a new spot**, by typing its position, or with the arrow keys: 10 cm a press, 1 m
   with Shift, the way the screen shows. Another floor of the same building keeps it straight above or below.
+- **Its front faces** is for a sign or a board outdoors: one of eight ways, then the degrees when they are known. An arrow
+  on the map shows it, and a second one when **It can be read from both sides** is ticked. What the sign says goes in **Note**.
 - **Last checked on site** is a day, not a guess. Leave it empty when nobody has written it down.
 - **To check** lists two places at the same spot, a place outside its floor's drawing, a room that does not exist and a
   check more than a year old. Those marked to fix first hold up **Save to project**.
@@ -2143,7 +2174,9 @@ service. It has four parts:
   lies along the nearest wall, not along the drawing's own axes, which are turned from it. Shift keeps a side to
   steps of 45° from that wall, and corners go to walls that are near. Enter or the first corner closes an outline,
   Backspace takes a corner back and Esc drops it. An outline that crosses itself is refused. Zoom in and tap beside
-  the buildings to draw outdoors.
+  the buildings to draw outdoors. **Draw a fence** does the same outdoors and stands a fence on the outline. Any area
+  outdoors can have one under **Fence**: its kind, height and gates. Drag a gate along the fence, or move it with the
+  left and right arrow keys. **Open** is for a fenced place that people may walk into.
 - **Lifts.** Lifts and stairs, with a reason and dates.
 - **Links.** The added links above. Tap two points of the hallways on one floor to add one. All links work both
   ways.
@@ -2828,6 +2861,10 @@ says what kinds there are and checks the file.
   moves. `kind` is a key of `markKinds`. `floor` is `B`, `1` to `4`, or a Sport
   Centre or laboratory level such as `14-2`. `at` is x and z in the floor
   drawing's own metres. `room`, `note`, `logo`, `source` and `checked` are optional.
+- `faces` is the way the front of a sign or a board outdoors looks, in whole degrees clockwise from north, and
+  `bothSides` is `true` when its back can be read too. Only the kinds with `front` in `markKinds` have them.
+- `shape` is what a sign or board looks like, a key of `signShapes`. With `faces`, the campus model builds it there
+  (see "Signs and fences in 3D"). **In 3D** in the places editor sets it.
 - `logo` names a picture in `logos/` for a mark outdoors. It stands in place of the kind's icon on the map, in the
   search and on the card, as for the two botanical gardens. **Logo** in the places editor sets it.
   `checked` is the last day somebody saw it on site, such as `2026-03-14`.
@@ -2855,8 +2892,11 @@ says what kinds there are and checks the file.
   (`noDirections`), and an emergency exit is not in `entrances.json`.
 
 - **Left off the map** until they are searched for: the `quiet` kinds, which are muster points, naloxone kits,
-  help phones, and accessible and pregnancy parking. **Show safety points and reserved parking** in the page's panel shows
-  them all, and one that is chosen always shows. Defibrillators stay.
+  help phones, accessible and pregnancy parking, and signs. **Show safety points and reserved parking** in the page's panel
+  shows them all but the signs and road signs, and one that is chosen always shows. Defibrillators stay.
+- **Signs** are found only by a search with a word for them, such as `entrance sign`, so that a search for a lot does not
+  list the sign that points to it. One that is chosen has an arrow for the way it faces.
+- **Road signs** need more than `sign`, such as `stop sign`, `parking sign` or `road sign`, and directions never lead to one.
 - **Outdoors on the map** they show from zoom 16, so the whole campus stays clear.
   A `landmark` kind (a parking lot, a building without a floor plan) has its name
   under it. The editor always shows them all.
@@ -2890,7 +2930,7 @@ new one too. The older garden also has marks for the Rotary Pavilion and, as a `
 Their names are from a video of the society's and the bridge's plaque. The rose and peace gardens on the society's plan could not be told from the air and have no mark.
 
 In December 2026 street photos from July 2024 added the bike lockers, the Forestry Laboratory's bike
-rack, two campus map boards, two car chargers, six Help Line phones and a pay station in the Sport
+rack, three campus map boards, two car chargers, six Help Line phones and a pay station in the Sport
 Centre's west parking. They also moved both bike shelter marks, muster points 8 and 9, and the
 accessible stalls at Lot C and the residences. The photos are not in the project. Not settled by them:
 
@@ -2900,7 +2940,27 @@ accessible stalls at Lot C and the residences. The photos are not in the project
   electrical and is not marked.
 - The bus loop's bike shelter was seen from two stops only.
 
-Lot C's east lane is behind a gate signed No Parking, so its stalls are not drawn.
+Lot C's east lane is behind a gate signed No Parking, so its stalls are not drawn. The yard behind the gate is a fenced
+area in `closed-areas.json` (see "Signs and fences in 3D").
+
+The outdoor signs come from the street photos of July 2024, each placed from two or more. Which way each faces was worked
+out from how wide it looks from different sides, to about 10 degrees. The 2024 lidar survey has five of them, 1 m to the
+north-east of where the photos had put them, and the splats made from the same photos agree, so all were moved by as much.
+Those five are good to about 0.3 m and the others to about 1 m. The front of the pay parking sign at Neyoh is known to
+about 15 degrees. Most of the words are too small to read there, so read them on site and put them in the notes. The board on
+the grass by the plaza has the same green top and white panel as the one by the bus loop, so it is marked as a third campus map.
+
+The road signs come from the same photos. Those on their own posts were placed from two to seven photos each and moved
+by the same 1 m, which makes most of them good to about 1 m. Those on a lamp post stand where the lamp post does. The ways they face were worked
+out from the photos they can be read in, to about 20 degrees, and to about 30 for the small ones on lamp posts.
+Look at these on site:
+
+- Nearly all the small plates are too small to read in the photos, so their notes say nothing about the words. Six more lamp
+  posts have a plate that could not even be told apart (`lights` 16, 25, 27, 40, 59 and 64 in `outdoor-pieces.json`), and those are left out.
+- The eight small white signs with a black symbol and a bar look alike. What they mean is not known.
+- Left out too: the street name that hangs from the pole at the University Way junction and the road name over the 30 km/h sign
+  on Ceremonial Road, the large white board on wooden posts by the Sport Centre, the sandwich boards, and the notices on walls.
+- The numbers on the red parking signs are not drawn.
 
 The lockers on Floor 3 of 06 are a mark, not a bank in
 `locker-banks.json`, because their numbers are not known.
