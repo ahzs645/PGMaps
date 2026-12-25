@@ -17,6 +17,7 @@ const fields = [
   'note',
   'faces',
   'bothSides',
+  'shape',
   'logo',
   'source',
   'checked',
@@ -32,6 +33,7 @@ const fieldNames: Record<Field, string> = {
   note: 'note',
   faces: 'way it faces',
   bothSides: 'sides to read',
+  shape: 'look in 3D',
   logo: 'logo',
   source: 'source',
   checked: 'last checked',
@@ -153,10 +155,11 @@ export function addMark(marks: Marks, kind: CampusMark['kind'], spot: MarkSpot):
   return { id, marks: [...marks, { id, kind, name: markKinds[kind].label, ...own }] }
 }
 
-/** Only a sign or a board outdoors faces a way. */
+/** Only a sign or a board outdoors faces a way, and stands in the campus model. */
 function withFront(mark: CampusMark): CampusMark {
   if (onFloor(mark) || !markKinds[mark.kind].front || mark.faces === undefined) delete mark.faces
   if (mark.faces === undefined || !mark.bothSides) delete mark.bothSides
+  if (onFloor(mark) || !markKinds[mark.kind].front) delete mark.shape
   return mark
 }
 

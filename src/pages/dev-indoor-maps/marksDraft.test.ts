@@ -80,6 +80,9 @@ describe('changing the places', () => {
     expect(editMark(turned, sign.id, { faces: undefined })).toEqual([sign])
     expect(editMark(turned, sign.id, { kind: 'directory' })[0]).toMatchObject({ faces: 0 })
     expect('faces' in editMark(turned, sign.id, { kind: 'bike-rack' })[0]).toBe(false)
+    const shaped = editMark(turned, sign.id, { shape: 'board' })
+    expect(markChanges(turned, shaped)[0].parts).toBe('look in 3D')
+    expect('shape' in editMark(shaped, sign.id, { kind: 'bike-rack' })[0]).toBe(false)
     expect('faces' in moveMark(turned, sign.id, { floor: '1', building: '07', at: [1, 2] })[0]).toBe(false)
   })
 

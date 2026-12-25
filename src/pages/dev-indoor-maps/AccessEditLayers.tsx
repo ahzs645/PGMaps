@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useAtom, useAtomSet } from '@effect/atom-react'
-import { Check, Move, Plus, Undo2, X } from 'lucide-react'
+import { Check, DoorOpen, Move, Plus, Undo2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useMap } from '@/components/ui/map'
 import { keyBelongsElsewhere, type TargetLike } from '@/lib/geo/mapCameraKeys'
@@ -20,6 +20,7 @@ import type { FittedTransformation } from '../dev-georeference/transforms'
 import { freshId, putItem, ruleAt } from './accessDraft'
 import {
   addArea,
+  withRing,
   doorOfRoom,
   drawHint,
   measureOf,
@@ -47,10 +48,11 @@ import {
   wallDirection,
 } from './areaDraw'
 import type { XZ } from './areaShape'
-import { areaState, doorState, type ClosedArea, type DoorRule } from './campusRules'
+import { areaState, doorState, newFence, type AreaFence, type ClosedArea, type DoorRule } from './campusRules'
 import { areaColour, areaMiddle, hatchLines } from './closedAreaView'
 import { climbKey } from './climbs'
 import { linkSpots, openingOf, type DoorSpot } from './doorPlaces'
+import { alongFence, ontoFence } from './fencePieces'
 import type { FloorPicker } from './FloorLayers'
 import { inBuilding } from './outdoorWalls'
 import { venueFrame, venueOf, type DisplayStorey, type Storey } from './mapFloors'
@@ -116,7 +118,7 @@ export default function AccessEditLayers({
   /** Where the pointer would put the next corner. */
   const aim = useRef<{ at: XZ; to?: 'corner' | 'wall'; closes?: boolean } | undefined>(undefined)
   /** An area's outline while a handle is dragged. It is a step for Undo only once it is let go. */
-  const held = useRef<{ id: string; ring: XZ[] } | undefined>(undefined)
+  const held = useRef<ClosedArea | undefined>(undefined)
   /** The handle that is pressed, and after it whether that press moved it. */
   const grip = useRef<{ start?: Screen; from?: XZ; dragged: boolean } | undefined>(undefined)
   const [entrances] = useState(() => venueFrame('main', view.fit))
@@ -168,10 +170,10 @@ export default function AccessEditLayers({
     return rectangle(start, to(c), direction).map(from)
   }
   const say = (said: string) => setTool({ ...tool, said })
-  function finish(on: Surface, ring: XZ[], name?: string) {
+  function finish(on: Surface, ring: XZ[], name?: string, fence?: AreaFence) {
     if (!rules) return
     try {
-      const added = addArea(rules, on, ring, name)
+      const added = addArea(rules, on, ring, name, fence)
       act({ edit: () => added.rules })
       aim.current = undefined
       setTool({ part: 'areas', snap: tool.snap, show: tool.show, chosen: added.id })
@@ -186,7 +188,9 @@ export default function AccessEditLayers({
     if (draw && 'corners' in draw) setTool({ ...tool, said: undefined, draw: withoutLast(draw) })
   }
   function finishNow() {
-    if (draw && 'corners' in draw && draw.surface) finish(draw.surface, draw.corners)
+    if (!draw || !('corners' in draw) || !draw.surface) return
+    if (draw.fence) finish(draw.surface, draw.corners, 'Fenced area', newFence)
+    else finish(draw.surface, draw.corners)
   }
 
   /** One tap while something is being drawn. */
@@ -286,7 +290,14 @@ export default function AccessEditLayers({
       points.forEach((p, i) => p && (i ? context.lineTo(...p) : context.moveTo(...p)))
       if (closed) context.closePath()
     }
-    const outlined = (on: Surface, ring: XZ[], mode: ClosedArea['mode'], strong: boolean, now = true) => {
+    const outlined = (
+      on: Surface,
+      ring: XZ[],
+      mode: ClosedArea['mode'],
+      strong: boolean,
+      now = true,
+      hatched = true,
+    ) => {
       const { to, from } = measureOf(on)
       const flat = ring.map(to)
       // Outdoors the lines go over the rise and fall of the ground.
@@ -309,7 +320,8 @@ export default function AccessEditLayers({
       context.lineWidth = 1.5
       // Seen from far away the lines keep apart, or the area would be solid.
       const gap = Math.max(on === 'outdoors' ? 1.2 : 0.6, 8 / scale())
-      for (const hatch of hatchLines(flat, gap)) {
+      // Not over a fence, which has to be seen while its gates are placed.
+      for (const hatch of hatched ? hatchLines(flat, gap) : []) {
         line(drawn(hatch.map(([x, z]): XZ => [x, z])))
         context.stroke()
       }
@@ -341,7 +353,7 @@ export default function AccessEditLayers({
       } catch {
         // Hours half typed. It is drawn as if it were on.
       }
-      outlined(item.floor, ring, item.mode, item.id === area?.id, on)
+      outlined(item.floor, ring, item.mode, item.id === area?.id, on, !item.fence)
     }
 
     if (part === 'doors' && surface) {
@@ -468,6 +480,12 @@ export default function AccessEditLayers({
       move('corner ' + i, a)
       if (a && b && Math.hypot(b[0] - a[0], b[1] - a[1]) > ROOM)
         move('side ' + i, screenOf(area.floor, from(middleOf(flat, i))))
+    })
+    const { fence } = held.current?.id === area.id ? held.current : area
+    fence?.gates?.forEach((gate, i) => {
+      const at = screenOf(area.floor, ontoFence(ring, gate.at))
+      // Over the fence, clear of the handle in the middle of a side.
+      if (at) move('gate ' + i, [at[0], at[1] - 26])
     })
     const middle = screenOf(area.floor, from(areaMiddle(flat) as XZ))
     const corners = ring.flatMap((p) => [screenOf(area.floor, p) ?? []].filter((at) => at.length)) as Pixel[]
@@ -629,15 +647,41 @@ export default function AccessEditLayers({
   }, [show, places, isLoaded])
 
   if (!map || !isLoaded) return null
-  const change = (ring: XZ[], field?: string) => {
-    if (!area) return
-    const next = rounded(area.floor, ring)
-    const wrong = outlineProblem(next.map(measureOf(area.floor).to))
+  const save = (next: ClosedArea, field?: string) => {
+    const wrong = outlineProblem(next.ring.map(measureOf(next.floor).to))
     if (wrong) say(wrong + ' It was put back.')
     else {
       if (tool.said) setTool({ ...tool, said: undefined })
-      act({ edit: (all) => putItem(all, 'areas', { ...area, ring: next }), field })
+      act({ edit: (all) => putItem(all, 'areas', next), field })
     }
+  }
+  const change = (ring: XZ[], field?: string) => {
+    if (area) save(withRing(area, rounded(area.floor, ring)), field)
+  }
+  /** The area with one of its gates somewhere else along the fence. */
+  const withGate = (i: number, place: (at: XZ) => XZ): ClosedArea | undefined =>
+    area?.fence?.gates && {
+      ...area,
+      fence: {
+        ...area.fence,
+        gates: area.fence.gates.map((gate, k) =>
+          k === i ? { ...gate, at: rounded(area.floor, [place(gate.at)])[0] } : gate,
+        ),
+      },
+    }
+  /** The area as a drag of a handle leaves it. */
+  function dragged(key: string, point: Screen, from: XZ | undefined, straight: boolean) {
+    if (!area) return undefined
+    if (key.startsWith('gate ')) {
+      const place = placeAt(point, area.floor)
+      if (!place || !from || place.surface !== area.floor) return undefined
+      const { at } = place
+      return withGate(Number(key.slice(5)), (was) =>
+        ontoFence(area.ring, [was[0] + at[0] - from[0], was[1] + at[1] - from[1]]),
+      )
+    }
+    const ring = moved(key, point, from, straight)
+    return ring && withRing(area, rounded(area.floor, ring))
   }
   /** The outline with one of its handles moved to a point of the screen. */
   function moved(key: string, point: Screen, from: XZ | undefined, straight: boolean): XZ[] | undefined {
@@ -710,14 +754,13 @@ export default function AccessEditLayers({
       const point = within(e)
       if (!hold.dragged && Math.hypot(point.x - hold.start.x, point.y - hold.start.y) < 4) return
       hold.dragged = true
-      const ring = moved(key, point, hold.from, e.shiftKey)
-      if (ring) held.current = { id: area.id, ring }
+      held.current = dragged(key, point, hold.from, e.shiftKey) ?? held.current
       repaint()
     },
     onPointerUp: () => {
-      const ring = held.current?.ring
+      const next = held.current
       letGo()
-      if (ring) change(ring)
+      if (next) save(next)
     },
     onPointerCancel: letGo,
   })
@@ -798,6 +841,32 @@ export default function AccessEditLayers({
               }
               {...drags('corner ' + i)}
             />
+          ))}
+          {area.fence?.gates?.map((_, i) => (
+            <button
+              key={'gate ' + i}
+              ref={handle('gate ' + i)}
+              type="button"
+              aria-label={`Gate ${i + 1}. The left and right arrow keys move it along the fence.`}
+              title="Drag the gate along the fence"
+              data-testid="area-gate"
+              className={cn(
+                round,
+                'grid size-7 cursor-grab place-items-center border-white text-white focus-visible:ring-2 focus-visible:ring-foreground',
+              )}
+              style={{ background: ink.timed }}
+              onKeyDown={(e) => {
+                if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+                e.preventDefault()
+                e.stopPropagation()
+                const by = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 5 : 0.5)
+                const next = withGate(i, (at) => alongFence(area.ring, at, by))
+                if (next) save(next, `nudge ${area.id} gate ${i}`)
+              }}
+              {...drags('gate ' + i)}
+            >
+              <DoorOpen className="size-4" />
+            </button>
           ))}
           <button
             ref={handle('all')}

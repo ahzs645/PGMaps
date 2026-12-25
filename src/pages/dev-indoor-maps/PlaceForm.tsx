@@ -15,7 +15,9 @@ import {
   markGroups,
   markKinds,
   noDirections,
+  isSignShape,
   onFloor,
+  signShapes,
   wayFaced,
   waysToFace,
   type CampusMark,
@@ -290,6 +292,21 @@ export default function PlaceForm({
                 />
               )}
             </div>
+            <SelectField
+              label="In 3D"
+              value={mark.shape ?? ''}
+              onChange={(e) => set({ shape: isSignShape(e.target.value) ? e.target.value : undefined })}
+            >
+              <option value="">Not shown</option>
+              {Object.entries(signShapes).map(([shape, label]) => (
+                <option key={shape} value={shape}>
+                  {label}
+                </option>
+              ))}
+            </SelectField>
+            {mark.shape && mark.faces === undefined && (
+              <p className="text-xs leading-5 text-muted-foreground">Choose which way it faces, and it shows in 3D.</p>
+            )}
             {mark.faces !== undefined && (
               <CheckboxField
                 label="It can be read from both sides"

@@ -813,7 +813,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const [viaOutside, setViaOutside] = useState(saved?.via ?? false)
   // Asked about only while something on campus opens, shuts or is blocked off by the clock.
   const [leaving, setLeaving] = useState(saved?.at)
-  const { rules, timed, areas, shut } = useCampusRules({ editing: !!editor, leaving, network: campus.network })
+  const { rules, timed, areas, fences, shut } = useCampusRules({ editing: !!editor, leaving, network: campus.network })
   const tapAccess = useTapAccess()
   const [excludedEntrances, setExcludedEntrances] = useState<ReadonlySet<string>>(saved?.excluded ?? new Set())
   const [review, setReview] = useState<{ rows: Entrance[]; selected: Entrance }>()
@@ -2549,6 +2549,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               outline={outline}
               editing={editing}
               indoorPaths={displayedPaths}
+              signs={marks}
+              fences={fences}
               areas={editor !== 'access' && editor !== 'plan' && inLayers('areas') ? areas : undefined}
               shut={shut}
               accessEditor={

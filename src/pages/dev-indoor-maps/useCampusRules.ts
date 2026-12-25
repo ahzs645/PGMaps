@@ -2,9 +2,10 @@ import { useMemo } from 'react'
 import { useAtomValue } from '@effect/atom-react'
 import { useRead } from '@/lib/state/web/hooks'
 import type { Walking } from './walking'
-import { areasAt, timedRules } from './campusRules'
+import { areasAt, areaState, timedRules } from './campusRules'
 import { entranceSpots } from './doorPlaces'
 import { entranceCandidates } from './entrances'
+import { isFenced } from './fencePieces'
 import { readCampusTime } from './openHours'
 import { needsNetwork, shutPlaces } from './shutPlaces'
 import { accessPlacesAtom, accessPlacesIdle, accessPreviewAtom, accessPreviewIdle, siteRulesAtom } from './state/access'
@@ -32,10 +33,12 @@ export function useCampusRules({
     () => new Map(entranceSpots(entranceCandidates(network)).map((spot) => [spot.key, spot])),
     [network],
   )
-  const areas = useMemo(() => areasAt(rules, at), [rules, at])
+  // A fence shows what it closes. The others are drawn over the map.
+  const areas = useMemo(() => areasAt(rules, at).filter((area) => !area.fence), [rules, at])
+  const fences = useMemo(() => rules.areas.filter(isFenced).filter((area) => areaState(area, at).on), [rules, at])
   const shut = useMemo(
     () => shutPlaces(rules, at, { spots: places?.spots ?? entrances, climbs: places?.climbs }),
     [rules, at, places, entrances],
   )
-  return { rules, timed, areas, shut }
+  return { rules, timed, areas, fences, shut }
 }

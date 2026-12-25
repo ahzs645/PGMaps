@@ -9,9 +9,10 @@ import { drawingColours } from './presentation'
 type Point = readonly [number, number]
 type Line = [Point, Point]
 
-export const areaColour = ({ mode }: Pick<ClosedArea, 'mode'>) =>
-  mode === 'closed' ? drawingColours.closed : drawingColours.avoid
-export const areaWords = ({ mode }: Pick<ClosedArea, 'mode'>) => (mode === 'closed' ? 'Closed' : 'Best avoided')
+const colours = { closed: drawingColours.closed, avoid: drawingColours.avoid, open: '#64748b' } as const
+const words = { closed: 'Closed', avoid: 'Best avoided', open: 'Fenced' } as const
+export const areaColour = ({ mode }: Pick<ClosedArea, 'mode'>) => colours[mode]
+export const areaWords = ({ mode }: Pick<ClosedArea, 'mode'>) => words[mode]
 
 /** Lines at 45 degrees inside a ring, `gap` apart. A very large area gets wider gaps, not more than `most` lines. */
 export function hatchLines(ring: readonly Point[], gap: number, most = 120): Line[] {

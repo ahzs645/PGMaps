@@ -27,6 +27,8 @@ export interface CampusMark {
   faces?: number
   /** The back of it can be read too. */
   bothSides?: true
+  /** What it looks like, so that the campus model can stand it there. It has to face a way too. */
+  shape?: SignShape
   /** A picture in `logos/`, which stands for it in place of its kind's icon. */
   logo?: string
   /** Where the position comes from. */
@@ -139,6 +141,21 @@ export const waysToFace = winds.map((name, i) => ({ name, degrees: i * 45 }))
 /** The closest of them. */
 export const wayFaced = (degrees: number) => waysToFace[Math.round(degrees / 45) % 8]
 
+/** The signs and boards that the campus model can build (`signPieces.ts`), by what they look like. */
+export const signShapes = {
+  upright: 'Tall panel on a base',
+  entrance: 'Long entrance sign',
+  'map-board': 'Map in a frame',
+  board: 'Large board on a post',
+  small: 'Small sign on a post',
+  'on-post': 'Small sign on a lamp post',
+  plate: 'Plate on a fence or gate',
+  pillar: 'Pillar with a plaque',
+} as const
+export type SignShape = keyof typeof signShapes
+export const isSignShape = (value: unknown): value is SignShape =>
+  typeof value === 'string' && Object.keys(signShapes).includes(value)
+
 /** The number a muster point is told by, which its symbol shows. */
 export const markNumber = ({ kind, name }: Pick<CampusMark, 'kind' | 'name'>) =>
   kind === 'assembly-point' ? /\d+$/.exec(name)?.[0] : undefined
@@ -167,6 +184,7 @@ const fields = [
   'note',
   'faces',
   'bothSides',
+  'shape',
   'logo',
   'source',
   'checked',
@@ -182,7 +200,7 @@ const onCampus = ([lng, lat]: number[]) => Math.abs(lng + 122.81) < 0.05 && Math
 /** What is wrong with one mark, in words for the person who made it. */
 export function markProblems(value: unknown): string[] {
   if (!record(value)) return ['It is not a mark.']
-  const { id, kind, name, floor, building, at, room, faces, bothSides, logo, checked } = value
+  const { id, kind, name, floor, building, at, room, faces, bothSides, shape, logo, checked } = value
   const outdoors = floor === 'outdoors'
   const problems: string[] = []
   if (typeof id !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(id))
@@ -213,6 +231,11 @@ export function markProblems(value: unknown): string[] {
   }
   if (bothSides !== undefined && (bothSides !== true || faces === undefined))
     problems.push('Both sides can only be true, for a sign that faces a way.')
+  if (shape !== undefined) {
+    if (!isSignShape(shape)) problems.push(`There is no 3D sign "${String(shape)}".`)
+    if (!outdoors || (isMarkKind(kind) && !markKinds[kind].front))
+      problems.push('Only a sign or a board outdoors is shown in 3D.')
+  }
   for (const key of ['note', 'source'])
     if (value[key] !== undefined && !filled(value[key])) problems.push(`The ${key} is empty.`)
   if (checked !== undefined)

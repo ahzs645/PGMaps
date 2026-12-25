@@ -271,7 +271,7 @@ export async function planTrip(request: TripRequest, signal: AbortSignal): Promi
       // Say what is in the way, if anything is: what the shortest way has to go through.
       const open: CampusRules = {
         ...rules,
-        areas: rules.areas.map((area) => ({ ...area, mode: 'avoid' })),
+        areas: rules.areas.map((area) => (area.mode === 'closed' ? { ...area, mode: 'avoid' } : area)),
         doors: rules.doors.filter((rule) => !shutFor(rule)),
         outages: [],
       }

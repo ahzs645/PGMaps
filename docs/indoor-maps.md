@@ -557,7 +557,7 @@ they go through it and say so. A door that locks soon gets a note. A trip is wal
 
 ### Blocked areas
 
-`closed-areas.json` blocks off part of a floor or of the outdoors. It is empty.
+`closed-areas.json` blocks off part of a floor or of the outdoors. It has one item, the fenced yard at Parking Lot C.
 
 ```json
 {
@@ -1163,6 +1163,28 @@ the exterior, so it fades and is cut with it. An entrance added to the network g
 arrows, and "Campus, with its entrances" names them, the Sport Centre's and the Forestry Laboratory's too. The
 Forestry Laboratory's door follows its floor plan, on the west side. Directions end on the east side, so check which
 is right on site.
+
+#### Signs and fences in 3D
+
+The campus model builds the signs and fences from what the editor holds, so moving, turning or adding one shows at once. They
+are a layer of their own (`useThings` in `CampusModel.tsx`), each standing on the map's own ground. **Signs** and **Fences**
+under the basemaps take them off the map. The browser remembers both (`state/standing.ts`). The campus of a year before 2024
+has neither: nobody wrote down when each was put up, and the photos are from then.
+
+- **Signs** (`signPieces.ts`) come from the marks that have a `shape` and a `faces`. Sizes are per shape: the green panels
+  are 0.9 m wide and 2.45 m high on a concrete foot, the two orange entrance signs 5 m long, the map boards 2.2 m high. They
+  were measured in the street photos and checked against the lidar, whose highest points on the signs are 2.1 to 2.5 m up.
+  Words that could not be read are plain lines. The splats are too coarse to measure a sign's face from, and
+  nothing of them or of the photos is in the repo.
+- **Fences** (`fencePieces.ts`) come from the areas in `closed-areas.json` that have a `fence`: a `kind` (`mesh`, `rails` or
+  `boards`), a `height` in metres, and `gates`, each with the place `at` its middle and its `width`. A gate stays on the
+  closest side when a corner moves, and goes along when the whole area does. The wires of a mesh are drawn 45 cm apart,
+  as real ones would be a grey wall from any distance.
+- A fenced area is not drawn in red or amber, as the fence shows what it is. Its `mode` still says what directions do:
+  `closed` and `avoid` as for any area, or `open`, which only a fenced area can be, where people walk in.
+- **Parking Lot C's yard** was measured on aerial photos to about 0.5 m, and its gate from two street photos as well, which
+  agree to 0.1 m. The height of 2.4 m is from the photos. A second, fainter line goes on north of the yard on the
+  aerial photos. Nobody has looked at whether that is a fence.
 
 #### Real materials
 
@@ -2145,7 +2167,9 @@ service. It has four parts:
   lies along the nearest wall, not along the drawing's own axes, which are turned from it. Shift keeps a side to
   steps of 45° from that wall, and corners go to walls that are near. Enter or the first corner closes an outline,
   Backspace takes a corner back and Esc drops it. An outline that crosses itself is refused. Zoom in and tap beside
-  the buildings to draw outdoors.
+  the buildings to draw outdoors. **Draw a fence** does the same outdoors and stands a fence on the outline. Any area
+  outdoors can have one under **Fence**: its kind, height and gates. Drag a gate along the fence, or move it with the
+  left and right arrow keys. **Open** is for a fenced place that people may walk into.
 - **Lifts.** Lifts and stairs, with a reason and dates.
 - **Links.** The added links above. Tap two points of the hallways on one floor to add one. All links work both
   ways.
@@ -2832,6 +2856,8 @@ says what kinds there are and checks the file.
   drawing's own metres. `room`, `note`, `logo`, `source` and `checked` are optional.
 - `faces` is the way the front of a sign or a board outdoors looks, in whole degrees clockwise from north, and
   `bothSides` is `true` when its back can be read too. Only the kinds with `front` in `markKinds` have them.
+- `shape` is what a sign or board looks like, a key of `signShapes`. With `faces`, the campus model builds it there
+  (see "Signs and fences in 3D"). **In 3D** in the places editor sets it.
 - `logo` names a picture in `logos/` for a mark outdoors. It stands in place of the kind's icon on the map, in the
   search and on the card, as for the two botanical gardens. **Logo** in the places editor sets it.
   `checked` is the last day somebody saw it on site, such as `2026-03-14`.
@@ -2906,19 +2932,15 @@ accessible stalls at Lot C and the residences. The photos are not in the project
   electrical and is not marked.
 - The bus loop's bike shelter was seen from two stops only.
 
-Lot C's east lane is behind a gate signed No Parking, so its stalls are not drawn.
+Lot C's east lane is behind a gate signed No Parking, so its stalls are not drawn. The yard behind the gate is a fenced
+area in `closed-areas.json` (see "Signs and fences in 3D").
 
-The outdoor signs come from the street photos of July 2024. Each was placed from two or more photos, to about 1 m (the one
-at Lab Parking to about 2 m, the pay parking sign at Neyoh to about 3 m). Which way each faces was worked out from how wide
-it looks from different sides, to about 10 degrees. Most of their words are too small to read there, so read them on site and
-put them in the notes. The board on the grass by the plaza has the same green top and white panel as the one by the bus loop,
-so it is marked as a third campus map. Seen but not marked, because what they say is not known or matters to nobody walking:
-
-| Sign | Longitude, latitude | What shows |
-| --- | --- | --- |
-| Brick walk at the Sport Centre | -122.813420, 53.888801 | Pillar with a sloped top, like a plaque |
-| Kerb in front of the plaza | -122.812599, 53.892615 | Small parking sign on a lamp post, by a blue kerb |
-| Gate to Lot C's east lane | -122.812515, 53.895376 | No Parking |
+The outdoor signs come from the street photos of July 2024, each placed from two or more. Which way each faces was worked
+out from how wide it looks from different sides, to about 10 degrees. The 2024 lidar survey has five of them, 1 m to the
+north-east of where the photos had put them, and the splats made from the same photos agree, so all were moved by as much.
+Those five are good to about 0.3 m and the others to about 1 m. The front of the pay parking sign at Neyoh is known to
+about 15 degrees. Most of the words are too small to read there, so read them on site and put them in the notes. The board on
+the grass by the plaza has the same green top and white panel as the one by the bus loop, so it is marked as a third campus map.
 
 The lockers on Floor 3 of 06 are a mark, not a bank in
 `locker-banks.json`, because their numbers are not known.

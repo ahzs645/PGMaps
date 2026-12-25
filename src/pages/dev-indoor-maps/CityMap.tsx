@@ -9,6 +9,7 @@ import type { EditorMapView } from './editorMapView'
 import { campusFlight, type CampusFlight } from './campusFlight'
 import { outdoorRoute, pathCeiling } from './outdoorVisibility'
 import { BuildingLookChoice } from './BuildingLookChoice'
+import { StandingChoice } from './StandingChoice'
 import { CampusGround, CampusModel } from './CampusModel'
 import { campusThen, PLANNED } from './campusHistory'
 import { historyColours } from './historyColours'
@@ -28,6 +29,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { useAtomValue } from '@effect/atom-react'
 import { Navigation } from 'lucide-react'
 import { Map, MapControls, useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
@@ -55,6 +57,10 @@ import { MatchCorners } from './MatchCorners'
 import { doorwayLines, initialDraft, type Journey } from './campusJourney'
 import { FloorLayers, type FloorPicker, type Storeys } from './FloorLayers'
 import { FitButton, FitSlot } from './FitButton'
+import { fenceThing, type FencedArea } from './fencePieces'
+import { signThing, stands } from './signPieces'
+import { STANDING_SINCE } from './standing'
+import { fencesShownAtom, signsShownAtom } from './state/standing'
 import { liftBadge, type FloorHit, type OverlayRoute } from './floorOverlay'
 import {
   storeyElevation,
@@ -473,6 +479,8 @@ export type ShownTrip = Partial<Pick<Journey, 'overview'>> & { floors: JourneyFl
 export type Seen = { inside: boolean; venue: Venue; agora?: boolean }
 
 const noAreas: readonly ClosedArea[] = []
+const noSigns: readonly CampusMark[] = []
+const noFences: readonly FencedArea[] = []
 const nothingShut: readonly ShutPlace[] = []
 /** The access editor's own drawings and taps, over whatever part of campus is on show. */
 export interface AccessOnMap {
@@ -522,6 +530,8 @@ export default function CityMap({
   chosenMark,
   onMark,
   placeEditor,
+  signs = noSigns,
+  fences = noFences,
   areas = noAreas,
   shut = nothingShut,
   accessEditor,
@@ -588,6 +598,10 @@ export default function CityMap({
   onMark: (mark: CampusMark) => void
   /** The places are being edited: taps on the map choose, add and move them. */
   placeEditor?: { onChoose: () => void }
+  /** Every mark, for the signs that the model builds. Most of them have no symbol on the map. */
+  signs?: readonly CampusMark[]
+  /** The fences that stand at the time of the trip, or now. */
+  fences?: readonly FencedArea[]
   /** What is blocked off at the time of the trip, or now. */
   areas?: readonly ClosedArea[]
   /** The doors that are shut then, and the lifts and stairs out of service. */
@@ -621,9 +635,23 @@ export default function CityMap({
   const [refit, setRefit] = useState<{ from: Aim; aim: Aim }>()
   const floors = useRef<FloorPicker>(null)
   const standing = useRef<Float32Array | undefined>(undefined)
-  const keepStanding = useCallback((vertices?: Float32Array) => {
-    standing.current = vertices
+  const stood = useRef<Record<string, Float32Array | undefined>>({})
+  const keepStanding = useCallback((layer: string, vertices?: Float32Array) => {
+    stood.current[layer] = vertices
+    const all = Object.values(stood.current).filter((own) => own !== undefined)
+    const joined = new Float32Array(all.reduce((sum, { length }) => sum + length, 0))
+    all.reduce((from, own) => (joined.set(own, from), from + own.length), 0)
+    standing.current = all.length ? joined : undefined
   }, [])
+  const [signsShown, fencesShown] = [useAtomValue(signsShownAtom), useAtomValue(fencesShownAtom)]
+  const early = !!past && past.year < STANDING_SINCE
+  const things = useMemo(
+    () => [
+      ...(signsShown && !early ? signs.filter(stands).map(signThing) : []),
+      ...(fencesShown && !early ? fences.map(fenceThing) : []),
+    ],
+    [signs, fences, signsShown, fencesShown, early],
+  )
   const project = saved.draft?.project ?? original
   const fit = useMemo(() => fitCampus(project), [project])
   const overview = trip?.overview
@@ -866,6 +894,7 @@ export default function CityMap({
               <div className="relative z-10 order-first">
                 <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={editorView?.onBase ?? setBase}>
                   <BuildingLookChoice />
+                  <StandingChoice />
                 </MapBasemapControl>
               </div>
               <div ref={setFitSlot} className="contents" />
@@ -912,6 +941,7 @@ export default function CityMap({
               then={then}
               site={past?.read.site}
               areas={past?.read.history.areas}
+              things={things}
             />
           )}
           {(seen.near || inside) && !planEditor && (
