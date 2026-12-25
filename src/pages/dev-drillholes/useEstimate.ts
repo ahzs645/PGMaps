@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { compositeHoles, type GradeModel } from '@/lib/drillholes/estimate'
+import { compositeHoles, LIKELY, type GradeModel } from '@/lib/drillholes/estimate'
 import type { EstimateRequest, EstimateResult } from '@/lib/drillholes/estimate.worker'
 import type { PlacedHole } from '@/lib/drillholes/geometry'
 import type { Surface } from '@/lib/drillholes/ground'
@@ -8,6 +8,8 @@ import type { Shell } from '@/lib/drillholes/shells'
 import type { ShellsRequest } from '@/lib/drillholes/shells.worker'
 
 const NONE: readonly Shell[] = []
+/** The chances drawn: possible, likely and very likely. */
+const LEVELS = [0.3, LIKELY, 0.75]
 
 export type Estimate = EstimateResult | 'working' | 'failed' | 'too-few'
 
@@ -29,18 +31,21 @@ export function useEstimate(placed: readonly PlacedHole[], metal: number | null,
   return answer?.holes === holes && answer.reach === reach ? answer.result : 'working'
 }
 
-/**
- * An estimate's surface at every cut-off, so that choosing another only shows and hides them. Off the
- * page's own thread, where a phone would stop for seconds. Empty until worked out.
- */
-export function useShells(model: GradeModel | null, metal: number | null, surface: Surface | null): readonly Shell[] {
-  const [answer, setAnswer] = useState<{ model: GradeModel; surface: Surface | null; shells: Shell[] }>()
+/** The surfaces round where a grade has each chance of `LEVELS`, off the page's own thread. Empty until worked out. */
+export function useShells(model: GradeModel | null, cutoff: number, surface: Surface | null): readonly Shell[] {
+  const [answer, setAnswer] = useState<{
+    model: GradeModel
+    cutoff: number
+    surface: Surface | null
+    shells: Shell[]
+  }>()
   useEffect(() => {
-    if (!model || metal === null) return
+    if (!model) return
     const worker = new Worker(new URL('../../lib/drillholes/shells.worker.ts', import.meta.url), { type: 'module' })
-    worker.onmessage = ({ data }: MessageEvent<Shell[]>) => setAnswer({ model, surface, shells: data })
-    worker.postMessage({ model, surface, grades: scaleOf(metal).breaks } satisfies ShellsRequest)
+    worker.onmessage = ({ data }: MessageEvent<Shell[]>) => setAnswer({ model, cutoff, surface, shells: data })
+    worker.postMessage({ model, cutoff, surface, levels: LEVELS } satisfies ShellsRequest)
     return () => worker.terminate()
-  }, [model, metal, surface])
-  return answer && answer.model === model && answer.surface === surface ? answer.shells : NONE
+  }, [model, cutoff, surface])
+  const fresh = answer?.model === model && answer?.cutoff === cutoff && answer?.surface === surface
+  return fresh ? answer.shells : NONE
 }

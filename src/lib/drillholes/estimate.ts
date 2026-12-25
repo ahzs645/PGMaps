@@ -1,5 +1,5 @@
 /**
- * Grade between holes, by inverse distance: a picture for exploring, never a mineral resource.
+ * The chance of each grade between holes, by kriging: a picture for exploring, never a mineral resource.
  * Free of DOM access. Written from the rules in docs/drillhole-explorer.md ("Estimate between holes").
  */
 import { pointAt, type PlacedHole, type Point } from './geometry'
@@ -10,13 +10,18 @@ import { withoutOverlaps } from './intervals'
 export const COMPOSITE_M = 2
 /** A length less assayed than this is left out rather than filled. */
 const LEAST_ASSAYED = 0.5
-const POWER = 2
 /** Few from any one hole, so a densely sampled hole does not speak for its neighbours. */
-const MOST_PER_HOLE = 3
-const MOST_SAMPLES = 12
+const MOST_PER_HOLE = 4
+const MOST_SAMPLES = 24
 const LEAST_HOLES = 2
-/** The highest results are cut to this quantile, or one rich sample paints everything round it. */
-const TOP_CUT = 0.98
+/** The share of a grade's variation that two samples side by side already do not have in common. */
+const NUGGET = 0.4
+/** Metres at which samples tell next to nothing of each other. Fitting this and the nugget to each report did no better. */
+const RANGE_M = 120
+/** However many samples are near, some doubt is left. */
+const LEAST_VARIANCE = 0.02
+/** Chances from here are called likely. */
+export const LIKELY = 0.5
 const MOST_CELLS = 60_000
 /** Cells along each side of the blocks that are searched or skipped together. */
 const BLOCK_CELLS = 6
@@ -30,37 +35,49 @@ export interface CompositeHole {
   values: Float64Array
 }
 
+/** Holes with each average as its rank among all of them, placed on a bell curve: a few rich samples then weigh no more than they should. */
+interface Ranked {
+  holes: readonly (CompositeHole & { scores: Float64Array })[]
+  /** For each cut-off, where it falls on that curve. */
+  cutoffs: readonly number[]
+}
+
 export interface GradeModel {
   /** Metres along each side of a cell. */
   cell: number
-  /** Four numbers for each cell with an estimate: east, up, south, parts per million. */
+  /** For each cell with an estimate: east, up, south, then the chance of reaching each cut-off. */
   cells: Float32Array
+  cutoffs: readonly number[]
 }
+/** Numbers for each cell of a model. */
+export const strideOf = ({ cutoffs }: GradeModel) => 3 + cutoffs.length
 
 export interface HoldOut {
   /** Measured lengths that the other holes gave an estimate for. */
   compared: number
-  /** Of those, how many measure at least the cut-off, are estimated at it, and both. */
+  /** Of those, how many measure at least the cut-off, are likely to, and both. */
   measured: number
   estimated: number
   both: number
 }
 
-/** Holes ready to estimate from: composited, top-cut, and without copies of the same hole. */
+/** Fewer measured lengths than this say little about how good an estimate is. */
+const LEAST_COMPARED = 50
+export const isChecked = ({ compared, measured }: HoldOut) => compared >= LEAST_COMPARED && measured > 0
+/** Whether what is called likely was right at least half the time. Only then may it be drawn as solid. */
+export const isBorneOut = (check: HoldOut) =>
+  isChecked(check) && check.estimated > 0 && check.both * 2 >= check.estimated
+
+/** Holes ready to estimate from: composited, and without copies of the same hole. */
 export function compositeHoles(holes: readonly PlacedHole[], metal: number): CompositeHole[] {
   const seen = new Set<string>()
-  const composites = holes.flatMap((hole) => {
+  return holes.flatMap((hole) => {
     const samples = withoutOverlaps(samplesOf(hole.assays, metal))
     const place = [...hole.top, ...hole.direction].map((part) => part.toFixed(3)).join()
     if (!samples.length || seen.has(place)) return []
     seen.add(place)
     return [{ id: hole.site.id, top: hole.top, direction: hole.direction, values: composite(samples, hole.length) }]
   })
-  const sorted = composites.flatMap(({ values }) => [...values].filter((value) => value >= 0)).sort((a, b) => a - b)
-  const most = sorted[Math.floor((sorted.length - 1) * TOP_CUT)] ?? 0
-  // Where nearly nothing was detected the quantile is 0, and would cut away every result there is.
-  if (most > 0) for (const { values } of composites) values.forEach((value, i) => value > most && (values[i] = most))
-  return composites
 }
 
 function composite(samples: readonly { from: number; to: number; value: number }[], length: number): Float64Array {
@@ -78,27 +95,80 @@ function composite(samples: readonly { from: number; to: number; value: number }
   return metal.map((sum, index) => (assayed[index] >= LEAST_ASSAYED * COMPOSITE_M ? sum / assayed[index] : NaN))
 }
 
-/** Reused for every point: the nearest samples found so far, nearest first. */
-const distances = new Float64Array(MOST_SAMPLES)
-const grades = new Float64Array(MOST_SAMPLES)
+function ranked(holes: readonly CompositeHole[], cutoffs: readonly number[]): Ranked {
+  const sorted = Float64Array.from(holes.flatMap(({ values }) => [...values].filter((value) => value >= 0))).sort()
+  const scores = new Map<number, number>()
+  for (let from = 0; from < sorted.length; ) {
+    let to = from
+    while (sorted[to + 1] === sorted[from]) to++
+    scores.set(sorted[from], bellAt(((from + to) / 2 + 0.5) / sorted.length))
+    from = to + 1
+  }
+  return {
+    holes: holes.map((hole) => ({ ...hole, scores: hole.values.map((value) => scores.get(value) ?? NaN) })),
+    cutoffs: cutoffs.map((cutoff) => {
+      const at = sorted.findIndex((value) => value >= cutoff)
+      if (at < 0) return Infinity
+      return at ? (scores.get(sorted[at - 1])! + scores.get(sorted[at])!) / 2 : -Infinity
+    }),
+  }
+}
+
+/** The share of a bell curve below a place on it (Abramowitz and Stegun 26.2.17). */
+function shareBelow(at: number): number {
+  if (!Number.isFinite(at)) return at > 0 ? 1 : 0
+  const t = 1 / (1 + 0.2316419 * Math.abs(at))
+  const tail =
+    (Math.exp((-at * at) / 2) / Math.sqrt(2 * Math.PI)) *
+    t *
+    (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))))
+  return at > 0 ? 1 - tail : tail
+}
+/** The place on a bell curve with this share below it. */
+function bellAt(share: number): number {
+  let [low, high] = [-6, 6]
+  for (let step = 0; step < 40; step++) {
+    const middle = (low + high) / 2
+    if (shareBelow(middle) < share) low = middle
+    else high = middle
+  }
+  return (low + high) / 2
+}
+
+/** Reused for every point: the nearest samples found so far, nearest first, and the sums that weigh them. */
+const near = {
+  distance: new Float64Array(MOST_SAMPLES),
+  score: new Float64Array(MOST_SAMPLES),
+  x: new Float64Array(MOST_SAMPLES),
+  y: new Float64Array(MOST_SAMPLES),
+  z: new Float64Array(MOST_SAMPLES),
+}
+const FIELDS = [near.distance, near.score, near.x, near.y, near.z]
+const factor = new Float64Array(MOST_SAMPLES * MOST_SAMPLES)
+const alike = new Float64Array(MOST_SAMPLES)
+const known = new Float64Array(MOST_SAMPLES)
+
+/** How much two samples this far apart have in common, 0 to 1. */
+const likeness = (metres: number) => (1 - NUGGET) * Math.exp((-3 * metres) / RANGE_M)
 
 /**
- * The estimate at a point, or NaN with fewer than two holes in reach. Holes are straight, so each
- * one's nearest samples are found from the point's foot on its line, not by searching.
+ * The chance of reaching each cut-off at a point, into `chances`; false with fewer than two holes in reach.
+ * Holes are straight, so each one's nearest samples are found from the point's foot on its line, not by searching.
  */
-export function estimateAt(
-  holes: readonly CompositeHole[],
+function chancesAt(
+  { holes, cutoffs }: Ranked,
   east: number,
   up: number,
   south: number,
   reach: number,
+  chances: number[],
   without = -1,
-): number {
+): boolean {
   let found = 0
   let sources = 0
   for (let index = 0; index < holes.length; index++) {
     if (index === without) continue
-    const { top, direction, values } = holes[index]
+    const { top, direction, scores } = holes[index]
     const x = east - top[0]
     const y = up - top[1]
     const z = south - top[2]
@@ -115,52 +185,92 @@ export function estimateAt(
     for (let step = 0; taken < MOST_PER_HOLE; step++) {
       const offset = step % 2 ? side * ((step + 1) >> 1) : -side * (step >> 1)
       const at = start + offset
-      const apart = (at + 0.5) * COMPOSITE_M - along
+      const depth = (at + 0.5) * COMPOSITE_M
+      const apart = depth - along
       if (Math.abs(apart) > half) {
         // The other side of the foot can be a step nearer still.
         if ((step >> 1) * COMPOSITE_M > half + COMPOSITE_M) break
         continue
       }
-      const value = values[at]
-      if (!(value >= 0)) continue
+      const score = scores[at]
+      if (score === undefined || Number.isNaN(score)) continue
       if (!taken++) sources++
-      const square = aside + apart * apart
-      if (found === MOST_SAMPLES && square >= distances[found - 1]) continue
+      const distance = Math.sqrt(aside + apart * apart)
+      if (found === MOST_SAMPLES && distance >= near.distance[found - 1]) continue
       let place = found < MOST_SAMPLES ? found++ : found - 1
-      for (; place > 0 && distances[place - 1] > square; place--) {
-        distances[place] = distances[place - 1]
-        grades[place] = grades[place - 1]
-      }
-      distances[place] = square
-      grades[place] = value
+      for (; place > 0 && near.distance[place - 1] > distance; place--)
+        for (const field of FIELDS) field[place] = field[place - 1]
+      near.distance[place] = distance
+      near.score[place] = score
+      near.x[place] = top[0] + direction[0] * depth
+      near.y[place] = top[1] + direction[1] * depth
+      near.z[place] = top[2] + direction[2] * depth
     }
   }
-  if (sources < LEAST_HOLES) return NaN
-  let weights = 0
-  let sum = 0
-  for (let index = 0; index < found; index++) {
-    // Half a length: a point on a sample takes that sample's grade without dividing by zero.
-    const weight = Math.max(distances[index], (COMPOSITE_M / 2) ** 2) ** (-POWER / 2)
-    weights += weight
-    sum += weight * grades[index]
+  if (sources < LEAST_HOLES) return false
+  // Simple kriging by Cholesky: with L L' = the samples' likeness to each other, both the expected score and
+  // what doubt is left come from solving L once for the likeness to the point and once for the scores.
+  let expected = 0
+  let variance = 1
+  for (let row = 0; row < found; row++) {
+    const start = row * MOST_SAMPLES
+    let toPoint = likeness(near.distance[row])
+    let score = near.score[row]
+    let square = 1
+    for (let column = 0; column < row; column++) {
+      const other = column * MOST_SAMPLES
+      const dx = near.x[row] - near.x[column]
+      const dy = near.y[row] - near.y[column]
+      const dz = near.z[row] - near.z[column]
+      let sum = likeness(Math.sqrt(dx * dx + dy * dy + dz * dz))
+      for (let k = 0; k < column; k++) sum -= factor[start + k] * factor[other + k]
+      const part = sum / factor[other + column]
+      factor[start + column] = part
+      square -= part * part
+      toPoint -= part * alike[column]
+      score -= part * known[column]
+    }
+    const root = Math.sqrt(square)
+    factor[start + row] = root
+    alike[row] = toPoint / root
+    known[row] = score / root
+    expected += alike[row] * known[row]
+    variance -= alike[row] * alike[row]
   }
-  return sum / weights
+  const spread = Math.sqrt(Math.max(variance, LEAST_VARIANCE))
+  cutoffs.forEach((cutoff, which) => {
+    chances[which] = 1 - shareBelow((cutoff - expected) / spread)
+  })
+  return true
+}
+
+/** The chance of reaching each cut-off at a point, or null with fewer than two holes in reach. */
+export function chanceAt(
+  holes: readonly CompositeHole[],
+  [east, up, south]: Point,
+  reach: number,
+  cutoffs: readonly number[],
+): number[] | null {
+  const chances: number[] = []
+  return chancesAt(ranked(holes, cutoffs), east, up, south, reach, chances) ? chances : null
 }
 
 /** Every cell within reach of two holes, as fine as `MOST_CELLS` allows. */
-export function gradeModel(holes: readonly CompositeHole[], reach: number): GradeModel {
-  if (holes.length < LEAST_HOLES) return { cell: SMALLEST_CELL_M, cells: new Float32Array() }
+export function gradeModel(holes: readonly CompositeHole[], reach: number, cutoffs: readonly number[]): GradeModel {
+  if (holes.length < LEAST_HOLES) return { cell: SMALLEST_CELL_M, cells: new Float32Array(), cutoffs }
+  const all = ranked(holes, cutoffs)
   const finest = Math.max(SMALLEST_CELL_M, reach / 10)
   // The box round the holes is mostly out of reach, so a coarse pass measures what is in it.
-  const rough = fill(holes, reach, Math.max(finest, reach / 3))
-  const cell = Math.max(finest, rough.cell * Math.cbrt(rough.cells.length / 4 / MOST_CELLS))
-  return cell < rough.cell ? fill(holes, reach, cell) : rough
+  const rough = Math.max(finest, reach / 3)
+  const first = fill(all, reach, rough)
+  const cell = Math.max(finest, rough * Math.cbrt(first.length / (3 + cutoffs.length) / MOST_CELLS))
+  return cell < rough ? { cell, cells: fill(all, reach, cell), cutoffs } : { cell: rough, cells: first, cutoffs }
 }
 
-function fill(holes: readonly CompositeHole[], reach: number, cell: number): GradeModel {
+function fill({ holes, cutoffs }: Ranked, reach: number, cell: number): Float32Array {
   const block = cell * BLOCK_CELLS
   // Blocks that two holes pass near; the rest hold nothing to estimate.
-  const near = new Map<string, { corner: Point; holes: Set<CompositeHole> }>()
+  const near = new Map<string, { corner: Point; holes: Set<Ranked['holes'][number]> }>()
   const margin = Math.ceil((reach + block) / block)
   for (const hole of holes) {
     const length = hole.values.length * COMPOSITE_M
@@ -180,36 +290,38 @@ function fill(holes: readonly CompositeHole[], reach: number, cell: number): Gra
   }
   const surface = Math.max(...holes.map(({ top }) => top[1]))
   const cells: number[] = []
+  const chances: number[] = []
   for (const { corner, holes: around } of near.values()) {
     if (around.size < LEAST_HOLES) continue
-    const some = [...around]
+    const some = { holes: [...around], cutoffs }
     for (let i = 0; i < BLOCK_CELLS ** 3; i++) {
       const east = corner[0] * block + ((i % BLOCK_CELLS) + 0.5) * cell
       const up = corner[1] * block + ((Math.floor(i / BLOCK_CELLS) % BLOCK_CELLS) + 0.5) * cell
       const south = corner[2] * block + (Math.floor(i / BLOCK_CELLS ** 2) + 0.5) * cell
       if (up > surface) continue
-      const grade = estimateAt(some, east, up, south, reach)
-      if (grade >= 0) cells.push(east, up, south, grade)
+      if (chancesAt(some, east, up, south, reach, chances)) cells.push(east, up, south, ...chances)
     }
   }
-  return { cell, cells: Float32Array.from(cells) }
+  return Float32Array.from(cells)
 }
 
-/** Hides each hole in turn, asks the others for its grades, and counts how they agree at each cut-off. */
+/** Hides each hole in turn, asks the others what is likely in it, and counts how they agree at each cut-off. */
 export function holdOut(holes: readonly CompositeHole[], reach: number, cutoffs: readonly number[]): HoldOut[] {
   const results = cutoffs.map(() => ({ compared: 0, measured: 0, estimated: 0, both: 0 }))
+  const all = ranked(holes, cutoffs)
+  const chances: number[] = []
   holes.forEach((hole, index) =>
     hole.values.forEach((value, at) => {
       if (!(value >= 0)) return
       const [east, up, south] = pointAt(hole, (at + 0.5) * COMPOSITE_M)
-      const guess = estimateAt(holes, east, up, south, reach, index)
-      if (!(guess >= 0)) return
+      if (!chancesAt(all, east, up, south, reach, chances, index)) return
       cutoffs.forEach((cutoff, which) => {
         const result = results[which]
+        const likely = chances[which] >= LIKELY
         result.compared++
         if (value >= cutoff) result.measured++
-        if (guess >= cutoff) result.estimated++
-        if (value >= cutoff && guess >= cutoff) result.both++
+        if (likely) result.estimated++
+        if (value >= cutoff && likely) result.both++
       })
     }),
   )

@@ -3,7 +3,7 @@
  * No surface leaves the gap between the cell centres it passes between: smoothing changes how the
  * estimate looks, not where it is.
  */
-import type { GradeModel } from './estimate'
+import { strideOf, type GradeModel } from './estimate'
 import { across, fromMiddle, type Point, type Slice } from './geometry'
 
 export interface Shell {
@@ -14,13 +14,15 @@ export interface Shell {
   indices: Uint32Array
 }
 
-/** An estimate's cells by place. */
+/** The chance of one grade in each cell, by place. */
 export interface GradeField {
   cell: number
   /** Whole-cell steps east, up and south; undefined with no estimate there. */
   at: (i: number, j: number, k: number) => number | undefined
-  /** Each cell's steps east, up and south, and its grade. */
+  /** Each cell's steps east, up and south, and its chance. */
   cells: readonly (readonly [i: number, j: number, k: number, grade: number])[]
+  /** The ground's height, where it is known. */
+  groundAt?: (east: number, south: number) => number
 }
 
 const SMOOTHINGS = 8
@@ -49,9 +51,13 @@ const TORN = Array.from({ length: 256 }, (_, filled) => !together(filled) || !to
 
 /** The cells under the ground, where it is known. */
 export function gradeField(
-  { cell, cells }: GradeModel,
+  model: GradeModel,
+  /** Which of the model's cut-offs. */
+  cutoff: number,
   groundAt?: (east: number, south: number) => number,
 ): GradeField {
+  const { cell, cells } = model
+  const stride = strideOf(model)
   const known = new Map<number, number>()
   const kept: [number, number, number, number][] = []
   const middle = (step: number) => (step + 0.5) * cell
@@ -62,9 +68,9 @@ export function gradeField(
     known.set(keyOf(i, j, k), grade)
     kept.push([i, j, k, grade])
   }
-  for (let at = 0; at < cells.length; at += 4)
-    keep(placeOf(cells[at], cell), placeOf(cells[at + 1], cell), placeOf(cells[at + 2], cell), cells[at + 3])
-  return { cell, cells: kept, at: (i, j, k) => known.get(keyOf(i, j, k)) }
+  for (let at = 0; at < cells.length; at += stride)
+    keep(placeOf(cells[at], cell), placeOf(cells[at + 1], cell), placeOf(cells[at + 2], cell), cells[at + 3 + cutoff])
+  return { cell, cells: kept, groundAt, at: (i, j, k) => known.get(keyOf(i, j, k)) }
 }
 
 /** The cell whose middle is at a coordinate. */
@@ -246,8 +252,8 @@ function evened(
   return now
 }
 
-/** The grade at a point by its eight nearest cells, or NaN where most of their weight has no estimate. */
-export function gradeBetween(field: GradeField, east: number, up: number, south: number): number {
+/** The grade at a point by its eight nearest cells, or NaN where more of their weight than `gap` has no estimate. */
+export function gradeBetween(field: GradeField, east: number, up: number, south: number, gap = 0.5): number {
   const { cell } = field
   const x = east / cell - 0.5
   const y = up / cell - 0.5
@@ -263,16 +269,20 @@ export function gradeBetween(field: GradeField, east: number, up: number, south:
     weights += weight
     sum += weight * grade
   }
-  return weights >= 0.5 ? sum / weights : NaN
+  return weights > 0 && weights >= 1 - gap ? sum / weights : NaN
 }
 
 const MOST_PIXELS = 40_000
+/** The share of the cells round a point that have an estimate, where a section starts to show and where it does so fully. */
+const EDGE = [1 / 3, 0.62]
 
 export interface Section {
   columns: number
   rows: number
-  /** For each pixel, row by row from the bottom: 0 below the first grade, then which of them it reaches. */
-  classes: Uint8Array
+  /** The chance at each pixel, row by row from the bottom; NaN with no estimate. */
+  chances: Float32Array
+  /** 0 to 1: how far inside the estimate each pixel is, so that its edge fades and does not step from cell to cell. */
+  cover: Float32Array
   /** The bottom corner that rows and columns start from. */
   origin: Point
   /** Level, the way the columns go. */
@@ -281,15 +291,33 @@ export interface Section {
   height: number
 }
 
+/** For any cell, the share of it and the 26 round it that have an estimate. */
+function filledRound(field: GradeField): GradeField {
+  const known = new Map<number, number>()
+  const at = (i: number, j: number, k: number) => {
+    const key = keyOf(i, j, k)
+    let share = known.get(key)
+    if (share === undefined) {
+      let count = 0
+      for (let di = -1; di <= 1; di++)
+        for (let dj = -1; dj <= 1; dj++)
+          for (let dk = -1; dk <= 1; dk++) if (field.at(i + di, j + dj, k + dk) !== undefined) count++
+      known.set(key, (share = count / 27))
+    }
+    return share
+  }
+  return { cell: field.cell, cells: [], at }
+}
+
 /** The estimate where the middle of a slice cuts it, or null where it cuts none. */
-export function sectionOf(field: GradeField, slice: Slice, grades: readonly number[]): Section | null {
+export function sectionOf(field: GradeField, slice: Slice, least: number): Section | null {
   const { cell } = field
   const facing = across(slice)
   const along: Point = [facing[2], 0, -facing[0]]
   let [left, right, low, high] = [Infinity, -Infinity, Infinity, -Infinity]
   for (const [i, j, k, grade] of field.cells) {
     const point: Point = [(i + 0.5) * cell, (j + 0.5) * cell, (k + 0.5) * cell]
-    if (!(grade >= grades[0]) || Math.abs(fromMiddle(slice, point)) > cell) continue
+    if (!(grade >= least) || Math.abs(fromMiddle(slice, point)) > cell) continue
     const place = point[0] * along[0] + point[2] * along[2]
     left = Math.min(left, place - cell)
     right = Math.max(right, place + cell)
@@ -303,13 +331,19 @@ export function sectionOf(field: GradeField, slice: Slice, grades: readonly numb
   // The slice's middle, level, as far out from the origin of the metres.
   const out = -fromMiddle(slice, [0, 0, 0])
   const origin: Point = [facing[0] * out + along[0] * left, low, facing[2] * out + along[2] * left]
-  const classes = new Uint8Array(columns * rows)
+  const chances = new Float32Array(columns * rows)
+  const cover = new Float32Array(columns * rows)
+  const filled = filledRound(field)
   for (let row = 0; row < rows; row++)
     for (let column = 0; column < columns; column++) {
       const away = ((column + 0.5) / columns) * width
       const up = low + ((row + 0.5) / rows) * height
-      const grade = gradeBetween(field, origin[0] + along[0] * away, up, origin[2] + along[2] * away)
-      classes[row * columns + column] = grades.filter((least) => grade >= least).length
+      const [east, south] = [origin[0] + along[0] * away, origin[2] + along[2] * away]
+      const at = row * columns + column
+      chances[at] = gradeBetween(field, east, up, south, 1)
+      if (Number.isNaN(chances[at]) || (field.groundAt && up > field.groundAt(east, south))) continue
+      const share = gradeBetween(filled, east, up, south)
+      cover[at] = Math.min(1, Math.max(0, (share - EDGE[0]) / (EDGE[1] - EDGE[0])))
     }
-  return { columns, rows, classes, origin, along, width, height }
+  return { columns, rows, chances, cover, origin, along, width, height }
 }

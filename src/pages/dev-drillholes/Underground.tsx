@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { TilePane } from '@/components/ui/tiled-workspace'
+import { isBorneOut, LIKELY, strideOf } from '@/lib/drillholes/estimate'
+import type { EstimateResult } from '@/lib/drillholes/estimate.worker'
 import {
   depthsInSlice,
   frameOf,
@@ -14,12 +16,11 @@ import {
   type Slice,
 } from '@/lib/drillholes/geometry'
 import { surfaceOf } from '@/lib/drillholes/ground'
-import { scaleOf } from '@/lib/drillholes/grades'
 import { METALS, type HoleData, type Site } from '@/lib/drillholes/sites'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { EstimateNote } from './EstimateNote'
 import { GROUND_OPACITY, mountHolesScene, type HolesScene } from './holesScene'
-import { barsOf, estimateGrades, keysOf, type Paint } from './paints'
+import { barsOf, gradeColors, keysOf, type Paint } from './paints'
 import type { Pointing } from './pointing'
 import { useEstimate, useShells } from './useEstimate'
 import type { Ground } from './useGround'
@@ -115,10 +116,12 @@ export function Underground({
   const [least, setLeast] = useState<{ metal: number; from: number } | null>(null)
   const wanted = estimating && !rock ? metal : null
   const estimate = useEstimate(placed, wanted, reach)
-  const model = estimate !== null && typeof estimate === 'object' ? estimate.model : null
-  const opening = useMemo(() => (model && wanted !== null ? openingClass(model.cells, wanted) : 2), [model, wanted])
+  const result = estimate !== null && typeof estimate === 'object' ? estimate : null
+  const model = result?.model ?? null
+  const opening = useMemo(() => (result ? openingClass(result) : 2), [result])
   const from = least && least.metal === wanted ? least.from : opening
-  const shells = useShells(model, wanted, surface)
+  const solid = !!result && isBorneOut(result.checks[from - 2])
+  const shells = useShells(model, from - 2, surface)
 
   const pick = useRef(onPick)
   const picked = useRef<string | null>(null)
@@ -181,8 +184,8 @@ export function Underground({
     return pointing.subscribe(() => scene.point(pointing.get()))
   }, [scene, pointing])
   useEffect(
-    () => scene?.estimate(model, wanted === null ? [] : estimateGrades(wanted, theme, from, shells)),
-    [scene, model, wanted, theme, from, shells],
+    () => scene?.estimate(model && { model, cutoff: from - 2, color: gradeColors(theme)[from], shells, solid }),
+    [scene, model, theme, from, shells, solid],
   )
 
   // Asked for in one view: choosing a hole or a slice points the camera at that instead.
@@ -342,12 +345,13 @@ function ViewButton({ label, onClick, children }: { label: string; onClick: () =
   )
 }
 
-/** Where an estimate opens: the middle class, or a lower one when little reaches that. */
-function openingClass(cells: Float32Array, metal: number): number {
-  const { breaks } = scaleOf(metal)
+/** Where an estimate opens: the middle class, or a lower one when that is likely almost nowhere or its check fails. */
+function openingClass({ model, checks }: EstimateResult): number {
+  const { cells } = model
   for (let index = MIDDLE_BREAK; index > 0; index--) {
+    if (!isBorneOut(checks[index])) continue
     let filled = 0
-    for (let at = 3; at < cells.length; at += 4) if (cells[at] >= breaks[index]) filled++
+    for (let at = 3 + index; at < cells.length; at += strideOf(model)) if (cells[at] >= LIKELY) filled++
     if (filled >= ENOUGH_CELLS) return index + 2
   }
   return 2

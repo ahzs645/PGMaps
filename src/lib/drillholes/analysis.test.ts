@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { checkHole, directionOf, elevationFactor } from './checks'
 import { fitView, panView, showDepth, zoomView } from './depthView'
-import { compositeHoles, estimateAt, gradeModel, holdOut } from './estimate'
+import { chanceAt, compositeHoles, gradeModel, holdOut, isBorneOut, strideOf, type GradeModel } from './estimate'
 import {
   depthsInSlice,
   frameOf,
@@ -18,7 +18,7 @@ import {
 import { classLabels, formatGrade, gradeClass, samplesOf, scaleOf } from './grades'
 import { groundToRead, heightReader, surfaceOf } from './ground'
 import { bestIntervals, overlaps, uncovered, usefulCutoffs, withGrades, withoutOverlaps } from './intervals'
-import { gradeBetween, gradeField, sectionOf, shellOf } from './shells'
+import { gradeBetween, gradeField, sectionOf, shellOf, type GradeField } from './shells'
 import { METALS, type HoleData, type Site } from './sites'
 
 const GOLD = METALS.findIndex(({ column }) => column === 'Au')
@@ -321,19 +321,28 @@ describe('the estimate between holes', () => {
     expect(compositeHoles([a, a, b], 0)).toHaveLength(2)
   })
 
-  it('gives the common grade between two holes, half of it when one has none, and nothing out of reach', () => {
+  it('is sure where every sample agrees, even between a rich hole and a poor one, and says nothing out of reach', () => {
     const even = compositeHoles(pair(steady, steady), 0)
     const middle = [0, -5, (even[0].top[2] + even[1].top[2]) / 2] as const
-    expect(estimateAt(even, ...middle, 15)).toBeCloseTo(1)
-    expect(estimateAt(even, ...middle, 9)).toBeNaN()
-    expect(estimateAt(even, ...middle, 15, 0)).toBeNaN()
-    expect(estimateAt(compositeHoles(pair(steady, [0, 0, 0, 0, 0]), 0), ...middle, 15)).toBeCloseTo(0.5)
+    expect(chanceAt(even, middle, 15, [0.5, 2])).toEqual([1, 0])
+    expect(chanceAt(even, middle, 9, [0.5])).toBeNull()
+    const uneven = compositeHoles(pair([5, 6, 7, 8, 9], [0, 1, 2, 3, 4]), 0)
+    const [half] = chanceAt(uneven, middle, 15, [4.5])!
+    expect(Math.abs(half - 0.5)).toBeLessThan(0.1)
+    const nearRich = [0, -5, uneven[0].top[2]] as const
+    const [low, high] = chanceAt(uneven, nearRich, 25, [2.5, 6.5])!
+    expect(low).toBeGreaterThan(high)
+    expect(chanceAt(uneven, nearRich, 25, [4.5])![0]).toBeGreaterThan(0.6)
   })
 
   it('fills every cell in reach of both holes, and none above the ground', () => {
     const holes = compositeHoles(pair(steady, steady), 0)
-    const { cell, cells } = gradeModel(holes, 25)
-    const points = Array.from({ length: cells.length / 4 }, (_, index) => cells.slice(index * 4, index * 4 + 3))
+    const model = gradeModel(holes, 25, [0.5])
+    const { cell, cells } = model
+    const stride = strideOf(model)
+    const points = Array.from({ length: cells.length / stride }, (_, index) =>
+      cells.slice(index * stride, index * stride + 3),
+    )
     expect(Math.max(...points.map(([, up]) => up))).toBeLessThan(0)
     let missed = 0
     let all = 0
@@ -341,7 +350,7 @@ describe('the estimate between holes', () => {
       for (let up = -40; up < 0; up++)
         for (let south = -40; south < 40; south++) {
           const at = [(east + 0.5) * cell, (up + 0.5) * cell, (south + 0.5) * cell] as const
-          if (Number.isNaN(estimateAt(holes, ...at, 25))) continue
+          if (!chanceAt(holes, at, 25, [0.5])) continue
           all++
           if (
             at[0] === (0 + 0.5) * cell &&
@@ -363,6 +372,14 @@ describe('the estimate between holes', () => {
     // The middle hole's last length is empty, and the two rich holes beside it say otherwise.
     expect(holdOut(holes, 25, [0.6])).toEqual([{ compared: 15, measured: 14, estimated: 15, both: 14 }])
     expect(holdOut(holes.slice(0, 2), 25, [0.6])[0].compared).toBe(0)
+  })
+
+  it('may be drawn solid only where its check was right at least half the time', () => {
+    const check = { compared: 60, measured: 30, estimated: 20, both: 10 }
+    expect(isBorneOut(check)).toBe(true)
+    expect(isBorneOut({ ...check, both: 9 })).toBe(false)
+    expect(isBorneOut({ ...check, compared: 49 })).toBe(false)
+    expect(isBorneOut({ ...check, estimated: 0, both: 0 })).toBe(false)
   })
 })
 
@@ -491,6 +508,11 @@ describe('the ground', () => {
 
 describe('an estimate drawn smooth', () => {
   const cell = 2
+  /** Cells of four numbers: a place and one value, which here need not be a chance. */
+  const fieldOf = (cells: readonly number[], groundAt?: (east: number, south: number) => number): GradeField => {
+    const model: GradeModel = { cell, cells: Float32Array.from(cells), cutoffs: [0] }
+    return gradeField(model, 0, groundAt)
+  }
   /** A ball of high grade, 9 m across the middle, in a box of lower. */
   const ball = (() => {
     const cells: number[] = []
@@ -500,7 +522,7 @@ describe('an estimate drawn smooth', () => {
           const at = [i, j, k].map((step) => (step + 0.5) * cell)
           cells.push(...at, Math.max(0, 10 - Math.hypot(...at)))
         }
-    return gradeField({ cell, cells: Float32Array.from(cells) })
+    return fieldOf(cells)
   })()
   const corners = ({ positions }: { positions: Float32Array }) =>
     Array.from({ length: positions.length / 3 }, (_, index) => positions.slice(index * 3, index * 3 + 3))
@@ -530,7 +552,7 @@ describe('an estimate drawn smooth', () => {
   })
 
   it('stops half a cell past the last one with an estimate, and is empty above every grade', () => {
-    const one = gradeField({ cell, cells: Float32Array.from([1, 1, 1, 5]) })
+    const one = fieldOf([1, 1, 1, 5])
     for (const at of corners(shellOf(one, 3))) for (const part of at) expect(Math.abs(part - 1)).toBeLessThanOrEqual(1)
     expect(shellOf(one, 6).indices).toHaveLength(0)
     expect(gradeBetween(one, 1, 1, 1)).toBe(5)
@@ -547,16 +569,14 @@ describe('an estimate drawn smooth', () => {
           const away = Math.abs(at[0] * 0.42 + at[1] * 0.66 + at[2] * 0.62)
           cells.push(...at.map((part) => part * cell), away < 0.7 ? 4 : 1)
         }
-    const shell = shellOf(gradeField({ cell, cells: Float32Array.from(cells) }), 3)
+    const shell = shellOf(fieldOf(cells), 3)
     // One closed surface with no hole through it: corners - lines + triangles is 2.
     expect(shell.positions.length / 3 - shell.indices.length / 2 + shell.indices.length / 3).toBe(2)
     for (const at of corners(shell)) expect(Math.abs(at[0] * 0.42 + at[1] * 0.66 + at[2] * 0.62)).toBeLessThan(3 * cell)
   })
 
   it('stays under the ground', () => {
-    const under = gradeField({ cell, cells: Float32Array.from([1, 1, 1, 4, 1, 3, 1, 4, 3, 3, 1, 4]) }, (east) =>
-      east < 2 ? 2 : NaN,
-    )
+    const under = fieldOf([1, 1, 1, 4, 1, 3, 1, 4, 3, 3, 1, 4], (east) => (east < 2 ? 2 : NaN))
     // Where the ground is not known nothing is left out.
     expect(under.cells).toEqual([
       [0, 0, 0, 4],
@@ -566,10 +586,35 @@ describe('an estimate drawn smooth', () => {
 
   it('is cut where the slice is', () => {
     const slice: Slice = { bearing: 0, offset: 0, width: 50, through: [0, 0, 0] }
-    const cut = sectionOf(ball, slice, [2, 6])!
-    const at = (share: number) => cut.classes[Math.floor(cut.rows / 2) * cut.columns + Math.floor(cut.columns * share)]
+    const cut = sectionOf(ball, slice, 2)!
+    const at = (share: number) => cut.chances[Math.floor(cut.rows / 2) * cut.columns + Math.floor(cut.columns * share)]
     expect(cut.origin[0]).toBeCloseTo(0)
-    expect([at(0), at(0.2), at(0.5)]).toEqual([0, 1, 2])
-    expect(sectionOf(ball, { ...slice, offset: 40 }, [2, 6])).toBeNull()
+    expect(at(0)).toBeLessThan(2)
+    expect(at(0.5)).toBeGreaterThan(8)
+    expect(sectionOf(ball, { ...slice, offset: 40 }, 2)).toBeNull()
+  })
+
+  it('fades a cut out at the edge of the estimate, and stops it at the ground', () => {
+    const cells: number[] = []
+    for (let i = -5; i < 5; i++)
+      for (let j = -5; j < 5; j++) for (let k = -5; k < 5; k++) cells.push(...[i, j, k].map((at) => at * 2 + 1), 1)
+    const slice: Slice = { bearing: 0, offset: 0, width: 50, through: [0, 0, 0] }
+    const across = (cut: NonNullable<ReturnType<typeof sectionOf>>) => {
+      const row = Math.floor(cut.rows / 2) * cut.columns
+      return [...cut.cover.slice(row, row + cut.columns)]
+    }
+    const covers = across(sectionOf(fieldOf(cells), slice, 0.5)!)
+    expect(covers[0]).toBeLessThan(0.25)
+    expect(covers[Math.floor(covers.length / 2)]).toBe(1)
+    expect(covers.some((cover) => cover > 0.2 && cover < 0.8)).toBe(true)
+    const buried = sectionOf(
+      fieldOf(cells, () => 0),
+      slice,
+      0.5,
+    )!
+    buried.cover.forEach((cover, at) => {
+      const up = buried.origin[1] + ((Math.floor(at / buried.columns) + 0.5) / buried.rows) * buried.height
+      if (up > 0) expect(cover).toBe(0)
+    })
   })
 })

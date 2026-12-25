@@ -93,21 +93,30 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
 - **Slice** (`geometry.ts`): a vertical slab through a point, by bearing, offset
   and width. Holes outside it stay as faint lines and cannot be chosen.
 
-- **Estimate between holes** (`estimate.ts`): one metal, worked out from distance
-  alone. Samples are averaged into 2 m lengths, used where at least half the
-  length was assayed; not detected counts as 0. The richest 2% are capped, so one
-  sample cannot colour the ground round it. A cell averages the 12 nearest lengths
-  by distance squared, at most 3 from one hole, and is empty unless two holes are
-  in reach. **It must keep its check beside it**: each hole is hidden in turn and
-  estimated from the others, and the page says how often the estimate was right, in
-  one line. The counts, and that it is no mineral resource estimate, are behind the (i)
-  on that line: never drop either.
-  That is often poor. Call it an estimate between holes; never use the words
-  resource, reserve, tonnage or value for it. It runs in a worker in the browser,
-  phones included. Hiding each hole in turn on the real package, ordinary kriging,
-  a flattened search and distance to the first or third power did no better, and
-  the same loop compiled to WebAssembly was two to three times faster on work that
-  already takes well under a second. So neither was added.
+- **Estimate between holes** (`estimate.ts`): the chance that one metal reaches the
+  chosen grade, not a grade. Samples are averaged into 2 m lengths, used where at
+  least half the length was assayed; not detected counts as 0. The lengths are ranked
+  and the ranks placed on a bell curve, so a few rich samples weigh no more than they
+  should, and each cell is worked out by simple kriging from the 24 nearest lengths,
+  at most 4 from one hole. It is empty unless two holes are in reach. The nugget (0.4)
+  and range (120 m) are fixed. **It must keep its check beside it**: each hole is
+  hidden in turn, and the page says how often what the others called likely (a chance
+  of a half or more) was right, in one line. The counts, and that it is no mineral
+  resource estimate, are behind the (i) on that line: never drop either. **Only an
+  estimate its check bears out (`isBorneOut`: right at least half the time) is drawn
+  solid**; the rest stays faint. It opens on the highest grade, up to the middle one,
+  that passes. Call it an estimate between holes; never use the words resource,
+  reserve, tonnage or value for it. It runs in a worker, phones included.
+- **Why chances** (December 2026, hiding each hole on the real package, gold and
+  copper): no method was much better at telling rich ground from poor. Inverse
+  distance to the first, second or third power, on grades or their logarithms;
+  kriging fitted to each report; a search flattened or stretched along the best
+  direction: all ranked the hidden lengths about alike. Kriging of the ranks was
+  better at saying how sure it is, which is what is drawn: over every report, likely
+  was right for 69% of gold lengths at 0.1 ppm and 81% of copper at 200 ppm, and
+  0.5 ppm gold for 54%. It is still wrong more often than right in about one report
+  and grade in six. Fitting the nugget and range to a report, or to its own check, did
+  no better, so neither was added.
 - **Charts** (`summary.ts`): grade by rock counts metres that are both assayed and
   logged, split evenly where rows overlap. Two metals are compared by rank, so one
   very rich sample does not decide it, and only where both were assayed.
@@ -133,15 +142,14 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
   the estimate, and a slice's place. The key is one strip in the corner
   (`ViewKey.tsx`), pressed for every colour by name. Do not add rows above or below
   the view.
-- **The estimate is drawn as smooth surfaces** (`shells.ts`), one in another for
-  each grade colour from the lowest shown, not as cells. What it may change is how the
-  estimate looks, not where it is: a surface stays between the cell middles it
-  parts, a thin layer at a slant is mended with cells that touch it (it would
-  else be full of pinholes), and nothing is drawn above the ground, shown or
-  hidden. Do not blur the grades to make it smoother: the check beside it is of
-  the grades as estimated. With a slice on, the surfaces give way to the cut
-  itself, at the slice's middle. All cut-offs are worked out once, in a worker, so
-  choosing another only shows and hides them.
+- **The estimate is drawn as smooth surfaces** (`shells.ts`) round chances of 30%,
+  50% and 75%: a haze where the grade is possible round a body where it is likely.
+  Smoothing may change how it looks, not where it is: a surface stays between the cell
+  middles it parts, a thin layer at a slant is mended with cells that touch it (it
+  would else be full of pinholes), and nothing is drawn above the ground, shown or
+  hidden. Do not blur the chances to make it smoother. With a slice on, the surfaces
+  give way to the cut itself, fading with the chance and at the edge of the estimate.
+  Holes are drawn at half their width while the estimate is on, or many would hide it.
 - **Heights and ground** stretch every height 2, 3 or 5 times and
   set how solid the ground is, down to hidden. Stretching is a matter of drawing only
   (`stretched` in `geometry.ts`): picking, slices and depths stay in true metres, and

@@ -12,7 +12,7 @@ export interface EstimateResult {
 }
 
 self.onmessage = ({ data }: MessageEvent<EstimateRequest>) => {
-  const model = gradeModel(data.holes, data.reach)
+  const model = gradeModel(data.holes, data.reach, data.cutoffs)
   const result: EstimateResult = { model, checks: holdOut(data.holes, data.reach, data.cutoffs) }
   self.postMessage(result, { transfer: [model.cells.buffer] })
 }

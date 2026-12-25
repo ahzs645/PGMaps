@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { GradeModel } from '@/lib/drillholes/estimate'
+import { LIKELY, type GradeModel } from '@/lib/drillholes/estimate'
 import { surfaceReader, type Surface } from '@/lib/drillholes/ground'
 import { directionOf } from '@/lib/drillholes/checks'
 import {
@@ -29,11 +29,21 @@ interface Place {
   depth: number
 }
 
+interface Estimate {
+  model: GradeModel
+  /** Which of the model's cut-offs. */
+  cutoff: number
+  color: string
+  shells: readonly Shell[]
+  /** Whether its check bears it out: if not, all of it is drawn as only possible. */
+  solid: boolean
+}
+
 export interface HolesScene {
   /** Colours every hole; what has no bar is drawn as a thin grey path. */
   paint: (selected: string, barsOf: (hole: PlacedHole) => readonly Bar[]) => void
-  /** Draws an estimate as one surface for each grade given, from the lowest up, as each is worked out. */
-  estimate: (model: GradeModel | null, grades: readonly { least: number; color: string; shell?: Shell }[]) => void
+  /** Draws the chance of one grade: surfaces from the least chance up, once worked out, or a slice's cut. */
+  estimate: (estimate: Estimate | null) => void
   slice: (slice: Slice | null) => void
   mark: (at: Place | null) => void
   /** The spot under the pointer in the log or here: a dot of constant size. */
@@ -69,6 +79,8 @@ const SOLID = 0.9
 const RADIUS = { path: 0.4, bar: 1, chosenPath: 0.9, chosenBar: 2.1 }
 /** Bars keep about the same width on screen: the camera's distance over this, redone when it is out by `RESIZE`. */
 const DISTANCE_PER_RADIUS = 300
+/** Bars are this much of their usual width while an estimate is drawn, or many holes would hide it. */
+const SLIM = 0.5
 const RESIZE = 1.3
 /** No bar is thicker than this share of its hole's length: a short hole would be a disc. */
 const THICKEST = 0.08
@@ -89,11 +101,13 @@ const LITTLE_FURTHER = 2.2
 const STEP_BACK = 1.4
 const GRID_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]
 const GRID_LINES = 9
-/** Clear enough to see the holes that the estimate came from. */
-const SHELL_OPACITY = 0.34
-const RIM_OPACITY = 0.85
+/** From possible to very likely: the likely part is the body, and what is only possible a haze round it. */
+const SHELL_OPACITY = [0.1, 0.38, 0.6]
+const RIM_OPACITY = [0.3, 0.85, 0.9]
 const RIM_SHADE = 0.6
-const FACE_OPACITY = 0.6
+const FACE_OPACITY = 0.75
+/** A cut shows chances from here, faintly, and all of `LIKELY` and up plainly. */
+const LEAST_SHOWN = 0.2
 const OPENING_VIEW = new THREE.Vector3(0.75, 0.42, 1).normalize()
 const UP = new THREE.Vector3(0, 1, 0)
 
@@ -134,12 +148,11 @@ export function mountHolesScene(
   // A bar thinner than a pixel breaks into dots: a line down its middle keeps a distant hole whole.
   const line = new THREE.LineBasicMaterial({ vertexColors: true })
   const outside = new THREE.LineBasicMaterial({ color: PATH_COLOR, transparent: true, opacity: 0.3 })
-  let model: GradeModel | null = null
+  let estimated: Estimate | null = null
   /** Read from the model when a slice first asks for it. */
   let field: GradeField | null = null
   /** The ground, drawn or not. */
   let earth: Surface | null = null
-  let tints: Parameters<HolesScene['estimate']>[1] = []
   const shells = new THREE.Group()
   scene.add(shells)
   let face: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null
@@ -365,7 +378,9 @@ export function mountHolesScene(
         from: span.from * hole.perMetre,
         to: span.to * hole.perMetre,
       }))
-      const [path, bar] = hole.site.id === chosen ? [RADIUS.chosenPath, RADIUS.chosenBar] : [RADIUS.path, RADIUS.bar]
+      const [path, bar] = (
+        hole.site.id === chosen ? [RADIUS.chosenPath, RADIUS.chosenBar] : [RADIUS.path, RADIUS.bar]
+      ).map((each) => each * (estimated ? SLIM : 1))
       const most = thickest(hole)
       const whole = [
         ...uncovered(spans, hole.length, 0).map((span) => ({ hole, ...span, color: PATH_COLOR, width: path })),
@@ -430,12 +445,13 @@ export function mountHolesScene(
     }
     shells.clear()
   }
-  /** The richest first, so each shows through the one round it. */
+  /** The likeliest first, so each shows through the one round it. */
   const placeShells = () => {
     dropShells()
-    tints.forEach(({ color, shell }, index) => {
-      if (!shell?.indices.length) return
-      const { positions, normals, indices } = shell
+    if (!estimated) return
+    const { color, shells: levels, solid } = estimated
+    levels.forEach(({ positions, normals, indices }, index) => {
+      if (!indices.length) return
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
       geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3))
@@ -445,16 +461,17 @@ export function mountHolesScene(
       const skin = new THREE.MeshLambertMaterial({
         color,
         transparent: true,
-        opacity: SHELL_OPACITY,
+        opacity: SHELL_OPACITY[solid ? index : 0],
         depthWrite: false,
       })
-      skin.onBeforeCompile = rimmed
+      skin.onBeforeCompile = rimmed(RIM_OPACITY[solid ? index : 0])
+      skin.customProgramCacheKey = () => `rim ${solid ? index : 0}`
       depth.transparent = true
       for (const [step, material] of [depth, skin].entries()) {
         const mesh = new THREE.Mesh(geometry, material)
         mesh.frustumCulled = false
         // All before the marks.
-        mesh.renderOrder = (tints.length - index + step / 2) / (tints.length + 2)
+        mesh.renderOrder = (levels.length - index + step / 2) / (levels.length + 2)
         shells.add(mesh)
       }
     })
@@ -471,21 +488,21 @@ export function mountHolesScene(
   /** The slice's middle, coloured by the estimate. */
   const placeFace = () => {
     dropFace()
-    if (!shown || !model) return
-    field ??= gradeField(model, earth ? surfaceReader(earth) : undefined)
-    const cut = sectionOf(
-      field,
-      shown,
-      tints.map(({ least }) => least),
-    )
+    if (!shown || !estimated) return
+    const { model, cutoff, solid } = estimated
+    field ??= gradeField(model, cutoff, earth ? surfaceReader(earth) : undefined)
+    const cut = sectionOf(field, shown, LEAST_SHOWN)
     if (!cut) return
-    const { columns, rows, classes, origin, along, width, height } = cut
+    const { columns, rows, chances, cover, origin, along, width, height } = cut
     const pixels = new Uint8Array(columns * rows * 4)
-    const colors = tints.map(({ color }) => new THREE.Color(color).convertLinearToSRGB())
-    classes.forEach((index, at) => {
-      // Clear pixels keep a colour, or the edge would be blended with black.
-      const { r, g, b } = colors[Math.max(0, index - 1)]
-      pixels.set([r * 255, g * 255, b * 255, index ? 255 : 0], at * 4)
+    const { r, g, b } = new THREE.Color(estimated.color).convertLinearToSRGB()
+    chances.forEach((chance, at) => {
+      const share =
+        chance >= LIKELY && solid
+          ? 0.7 + 0.6 * (chance - LIKELY)
+          : (Math.min(LIKELY, Math.max(LEAST_SHOWN, chance)) - LEAST_SHOWN) * 1.1
+      // Clear pixels keep the colour, or the edge would be blended with black.
+      pixels.set([r * 255, g * 255, b * 255, (share || 0) * cover[at] * 255], at * 4)
     })
     const map = new THREE.DataTexture(pixels, columns, rows)
     map.colorSpace = THREE.SRGBColorSpace
@@ -594,10 +611,11 @@ export function mountHolesScene(
 
   return {
     paint,
-    estimate: (next, grades) => {
-      if (next !== model) field = null
-      model = next
-      tints = grades
+    estimate: (next) => {
+      if (next?.model !== estimated?.model || next?.cutoff !== estimated?.cutoff) field = null
+      const slimmed = !next !== !estimated
+      estimated = next
+      if (slimmed) build()
       placeShells()
       placeFace()
       draw()
@@ -719,11 +737,11 @@ export function mountHolesScene(
 }
 
 /** Denser where a surface turns away from the eye, as glass is: without it a clear surface reads as a flat shape. */
-function rimmed(shader: { fragmentShader: string }) {
+const rimmed = (opacity: number) => (shader: { fragmentShader: string }) => {
   shader.fragmentShader = shader.fragmentShader.replace(
     '#include <opaque_fragment>',
     `float turned = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
-    diffuseColor.a = mix(diffuseColor.a, ${RIM_OPACITY.toFixed(2)}, turned * turned);
+    diffuseColor.a = mix(diffuseColor.a, ${opacity.toFixed(2)}, turned * turned);
     outgoingLight *= mix(1.0, ${RIM_SHADE.toFixed(2)}, turned * turned);
     #include <opaque_fragment>`,
   )
