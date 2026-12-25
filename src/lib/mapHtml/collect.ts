@@ -8,6 +8,8 @@ import { mapLayerCards } from '@/components/ui/map-layers'
 import { markerTooltipContent } from '@/components/ui/map-markers'
 import { SATELLITE_SOURCE } from '@/lib/geo/satellite'
 import { markersOf } from '@/lib/mapMarkers'
+import { carriedBy } from './carried'
+import { collectClouds, collectGrids, joined, type DataRun, type PackedData } from './collectData'
 import { createFrozenBook, type FrozenBook } from './freeze'
 import {
   boxesMeet,
@@ -15,6 +17,7 @@ import {
   eventProperties,
   FEATURE_INDEX,
   geometryBox,
+  drawsAny,
   groupLayers,
   isMyLocation,
   isShown,
@@ -29,6 +32,7 @@ import {
   usedSources,
   type Box,
   type MapHtmlOptions,
+  type SavedBasemap,
   type MapHtmlPayload,
   type SavedCards,
   type SavedGroup,
@@ -44,6 +48,9 @@ const MOST_CARDS = 20_000
 const SATELLITE_ID = 'pgmaps-saved-satellite'
 /** The page's drawn-in-place layers (deck.gl, three.js), kept as one picture. */
 const PICTURE_ID = 'pgmaps-saved-picture'
+/** The groups and layers of the grids and point clouds a page hands over (`carried.ts`). */
+const GRID_ID = 'pgmaps-grid-'
+const CLOUD_ID = 'pgmaps-cloud-'
 
 type AnySource = Record<string, unknown> & { type: string }
 type StyledLayer = LayerSpecification & { source?: string }
@@ -102,7 +109,7 @@ const reachable = (url: string) =>
 
 /** What the dialog shows before anything is read. */
 export interface MapSurvey {
-  groups: (SavedGroup & { features?: number })[]
+  groups: (SavedGroup & { features?: number; cells?: number; returns?: number; optional?: boolean })[]
   /** The base map drawn now, and whether there is one at all beyond a plain ground. */
   basemap: 'map' | 'satellite' | null
   hasLegend: boolean
@@ -129,9 +136,11 @@ function readStyle(map: MapLibreMap) {
 
 /** Canvases a page lays over its map (wind, a lens), apart from the map's own and those in its controls and markers. */
 function canvasesOver(map: MapLibreMap): HTMLCanvasElement[] {
+  const carried = carriedBy(map).canvases
   return [...map.getContainer().querySelectorAll('canvas')].filter(
     (canvas) =>
       canvas !== map.getCanvas() &&
+      !carried.has(canvas) &&
       canvas.clientWidth > 80 &&
       canvas.clientHeight > 80 &&
       !canvas.closest(
@@ -146,11 +155,16 @@ export const isMapLoading = (map: MapLibreMap) => !!map.getContainer().querySele
 
 /** The legends drawn with this map: in the nearest ancestor that holds one, as the page lays them beside the map. */
 function legendsOf(map: MapLibreMap): HTMLElement[] {
+  if (!carriedBy(map).legend) return []
   const box = map.getContainer().getBoundingClientRect()
   for (let scope: HTMLElement | null = map.getContainer(); scope; scope = scope.parentElement) {
     const panels = [...scope.querySelectorAll<HTMLElement>('[data-map-legend-panel]')]
     if (!panels.length) continue
     return panels.filter((panel) => {
+      // Beside other maps, a legend belongs to the one it stands with.
+      let pane = panel.parentElement
+      while (pane && !pane.querySelector('.maplibregl-map')) pane = pane.parentElement
+      if (!pane?.contains(map.getContainer()) && !map.getContainer().contains(panel)) return false
       const rect = panel.getBoundingClientRect()
       return rect.height > 0 && rect.left < box.right && rect.right > box.left
     })
@@ -166,35 +180,70 @@ async function featuresOf(map: MapLibreMap, id: string): Promise<GeoJSON.Feature
   return [data.type === 'Feature' ? data : { type: 'Feature', geometry: data, properties: {} }]
 }
 
+/** The layers a page draws with its own WebGL. */
+const customLayers = (map: MapLibreMap) =>
+  Object.entries(internals(map).style._layers).flatMap(([id, layer]) => (layer.type === 'custom' ? [id] : []))
+
 export async function surveyMap(map: MapLibreMap): Promise<MapSurvey> {
-  const { sources, basemap, page, satellite } = readStyle(map)
-  const custom =
-    Object.values(internals(map).style._layers).some((layer) => layer.type === 'custom') || canvasesOver(map).length > 0
+  const { sources, basemap, page: drawn, satellite } = readStyle(map)
+  const { grids, clouds, names } = carriedBy(map)
+  // The one on top is listed first; those the map does not draw follow.
+  const place = ({ layers = [] }: { layers?: readonly string[] }) =>
+    drawn.findIndex((layer) => layers.includes(layer.id))
+  grids.sort((a, b) => place(b) - place(a))
+  // What the page hands over as data is that, not the picture it draws of it.
+  const carried = new Set([...grids, ...clouds].flatMap(({ layers = [] }) => layers))
+  const page = drawn.filter(({ id }) => !carried.has(id))
+  const custom = customLayers(map).some((id) => !carried.has(id)) || canvasesOver(map).length > 0
   const counts = new Map<string, number>()
+  const shapes = new Map<string, Set<string>>()
   await Promise.all(
     [...new Set(page.map((layer) => layer.source))].map(async (id) => {
       if (id && sources[id]?.type === 'geojson')
-        counts.set(
-          id,
-          await featuresOf(map, id).then(
-            ({ length }) => length,
-            () => 0,
-          ),
+        await featuresOf(map, id).then(
+          (features) => {
+            counts.set(id, features.length)
+            shapes.set(id, new Set(features.map(({ geometry }) => geometry?.type)))
+          },
+          () => counts.set(id, 0),
         )
     }),
   )
   // A layer waiting for a selection or a drawing is on the map with nothing in it.
   const groups = groupLayers(
-    page.filter((layer) => !layer.source || counts.get(layer.source) !== 0),
+    page.filter(
+      (layer) => !layer.source || (counts.get(layer.source) !== 0 && drawsAny(layer, shapes.get(layer.source))),
+    ),
     sources,
+    names,
   ).map((group) => ({
     ...group,
     ...(group.sources.length ? { features: group.sources.reduce((sum, id) => sum + counts.get(id)!, 0) } : {}),
   }))
   return {
     groups: [
+      ...clouds.map(({ id, label, count, layers = [], optional }) => ({
+        id: CLOUD_ID + id,
+        label,
+        layers: [CLOUD_ID + id],
+        sources: [],
+        returns: count,
+        ...(optional ? { optional } : {}),
+        ...(layers.length && !customLayers(map).some((layer) => layers.includes(layer)) ? { off: true } : {}),
+      })),
       ...(custom ? [{ id: PICTURE_ID, label: 'Drawn on the map', layers: [PICTURE_ID], sources: [] }] : []),
       ...groups,
+      ...grids.map(({ id, label, width, height, layers = [], optional }) => ({
+        id: GRID_ID + id,
+        label,
+        layers: [GRID_ID + id],
+        sources: [],
+        cells: width * height,
+        ...(optional ? { optional } : {}),
+        ...([...drawn.map((layer) => layer.id), ...customLayers(map)].some((layer) => layers.includes(layer))
+          ? {}
+          : { off: true }),
+      })),
     ],
     basemap: satellite ? 'satellite' : basemap.some((layer) => layer.type !== 'background') ? 'map' : null,
     hasLegend: legendsOf(map).length > 0,
@@ -202,7 +251,7 @@ export async function surveyMap(map: MapLibreMap): Promise<MapSurvey> {
 }
 
 /** The layers the page draws itself, alone on a clear ground: one frame drawn without the rest, then the map again. */
-function pictureOfCustomLayers(map: MapLibreMap, only?: ReadonlySet<string>): Promise<HTMLCanvasElement | null> {
+function pictureOfCustomLayers(map: MapLibreMap, only: ReadonlySet<string>): Promise<HTMLCanvasElement | null> {
   const { painter, style } = internals(map)
   const inherited = painter.renderLayer
   return new Promise((resolve) => {
@@ -242,8 +291,7 @@ function pictureOfCustomLayers(map: MapLibreMap, only?: ReadonlySet<string>): Pr
       const layer = args.find((arg) => !!arg && typeof arg === 'object' && 'id' in arg && 'type' in arg) as
         | { id: string; type: string }
         | undefined
-      if (layer && style._layers[layer.id]?.type === 'custom' && (!only || only.has(layer.id)))
-        return inherited.apply(this, args)
+      if (layer && style._layers[layer.id]?.type === 'custom' && only.has(layer.id)) return inherited.apply(this, args)
     }
     map.on('render', drawn)
     map.triggerRepaint()
@@ -316,7 +364,10 @@ export async function collectMap(
   const survey = await surveyMap(map)
   const groups = survey.groups
     .filter(({ id }) => !options.without.includes(id))
-    .map((group) => ({ ...without(group, 'features'), label: options.names[group.id]?.trim() || group.label }))
+    .map((group) => ({
+      ...without(group, 'features', 'cells', 'returns', 'optional'),
+      label: options.names[group.id]?.trim() || group.label,
+    }))
   const grouped = new Set(groups.flatMap((group) => group.layers))
   const bounds = map.getBounds()
   const view: Box = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]
@@ -343,6 +394,19 @@ export async function collectMap(
   }
   const allowed = (layer: StyledLayer) => !layer.source || !refused.has(layer.source)
   const baseLayers = options.basemap === 'none' && !options.basemapChoice ? [] : read.basemap.filter(allowed)
+  const handed = carriedBy(map)
+  /** Grids and clouds that go along, with their group and the name the person gave it. */
+  const chosenOf = <T extends { id: string }>(prefix: string, list: readonly T[]) =>
+    list.flatMap((one) => {
+      const group = groups.find(({ id }) => id === prefix + one.id)
+      return group ? [{ ...one, group: group.id, name: group.label }] : []
+    })
+  const carriedGrids = chosenOf(GRID_ID, handed.grids).filter(({ id, credit }) => {
+    const kept = keptOnSite(id, credit)
+    if (kept) note(`${kept.name}: ${kept.why}.`)
+    return !kept
+  })
+  const carriedClouds = chosenOf(CLOUD_ID, handed.clouds)
   const pageLayers = read.page.filter((layer) => grouped.has(layer.id) && allowed(layer))
   const chosen = new Set([...baseLayers, ...pageLayers].map(({ id }) => id))
   const layers = (style.layers as StyledLayer[])
@@ -538,10 +602,47 @@ export async function collectMap(
     } as unknown as SourceSpecification
   }
 
+  // -- Grids and point clouds ----------------------------------------------------------------------------------------
+  const packedData: PackedData = { parts: [], length: 0 }
+  const run: DataRun = { view: options.viewOnly ? view : null, note, progress, check: () => aborted(signal) }
+  const grids = await collectGrids(carriedGrids, packedData, run)
+  const clouds = await collectClouds(carriedClouds, packedData, run)
+  /** The ids of the map's own layers from the bottom up: where a grid's picture stood. */
+  const order = (style.layers as StyledLayer[]).map(({ id }) => id)
+  const rank = new Map(order.map((id, at) => [id, at]))
+  const firstOverGround = () => {
+    const at = layers.findIndex(
+      ({ id, type }) => pageLayers.some((layer) => layer.id === id) && !['raster', 'hillshade'].includes(type),
+    )
+    return at < 0 ? layers.length : at
+  }
+  for (const grid of [...grids].reverse()) {
+    const own = carriedGrids.find(({ id }) => id === grid.id)!
+    const stood = order.findIndex((id) => own.layers?.includes(id) && read.page.some((layer) => layer.id === id))
+    const above = stood < 0 ? -1 : layers.findIndex(({ id }) => (rank.get(id) ?? -1) > stood)
+    rank.set(grid.group, stood)
+    layers.splice(stood < 0 ? firstOverGround() : above < 0 ? layers.length : above, 0, {
+      id: grid.group,
+      type: 'raster',
+      source: grid.group,
+      ...(groups.find(({ id }) => id === grid.group)?.off ? { layout: { visibility: 'none' } } : {}),
+      paint: { 'raster-opacity': own.opacity ?? 1, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
+    })
+    // The page paints the canvas from the cells when it opens.
+    savedSources[grid.group] = {
+      type: 'canvas',
+      animate: false,
+      coordinates: grid.corners as never,
+    } as unknown as SourceSpecification
+  }
+
   // -- What the page draws itself -------------------------------------------------------------------------------------
   const savedGroups = groups.map((group) => ({
     ...group,
-    layers: group.layers.filter((id) => id === PICTURE_ID || layers.some((layer) => layer.id === id)),
+    layers: group.layers.filter(
+      (id) =>
+        id === PICTURE_ID || clouds.some((cloud) => cloud.group === id) || layers.some((layer) => layer.id === id),
+    ),
     sources: group.sources.filter((id) => collections.get(id)?.length),
   }))
   if (groups.some(({ id }) => id === PICTURE_ID)) {
@@ -556,7 +657,8 @@ export async function collectMap(
       note('Shapes drawn in 3D were left out. Look straight down first to keep them as a flat picture.')
     } else {
       progress('Drawing the map’s own shapes')
-      const picture = await pictureOfCustomLayers(map)
+      const cloudLayers = new Set([...handed.clouds, ...handed.grids].flatMap(({ layers = [] }) => layers))
+      const picture = await pictureOfCustomLayers(map, new Set(customLayers(map).filter((id) => !cloudLayers.has(id))))
       if (picture && !isBlank(picture)) {
         const { clientWidth: width, clientHeight: height } = map.getCanvas()
         const corners = [
@@ -582,10 +684,10 @@ export async function collectMap(
   const drawnBase = baseLayers.filter((layer) => layers.some(({ id }) => id === layer.id))
   // Names alone, over imagery, are no street map to change to.
   const hasMap = drawnBase.some((layer) => layer.type !== 'background' && layer.type !== 'symbol')
-  const choices = options.basemapChoice
-    ? ([...(hasMap ? ['map'] : []), 'satellite', 'none'] as const)
-    : ([options.basemap] as const)
-  const wantsSatellite = (choices as readonly string[]).includes('satellite')
+  const choices: readonly SavedBasemap[] = options.basemapChoice
+    ? [...(hasMap ? (['map'] as const) : []), 'satellite', 'none']
+    : [options.basemap]
+  const wantsSatellite = choices.includes('satellite')
   if (wantsSatellite) {
     savedSources[SATELLITE_ID] = { type: 'raster', ...SATELLITE_SOURCE }
     const ground = layers.findIndex((layer) => layer.type !== 'background')
@@ -777,9 +879,9 @@ export async function collectMap(
     aborted(signal)
     const inline = (text: string) => {
       for (const [address, data] of inlined) {
-        text = text.replaceAll(address, data)
-        const escaped = address.replaceAll('&', '&amp;')
-        if (escaped !== address) text = text.replaceAll(escaped, data)
+        text = text.split(address).join(data)
+        const escaped = address.replace(/&/g, '&amp;')
+        if (escaped !== address) text = text.split(escaped).join(data)
       }
       return text
     }
@@ -835,8 +937,10 @@ export async function collectMap(
       states,
       tiles,
       groups: savedGroups.filter((group) => group.layers.length),
+      grids,
+      clouds,
       basemap: {
-        start: (choices as readonly string[]).includes(options.basemap) ? options.basemap : choices[0],
+        start: choices.includes(options.basemap) ? options.basemap : choices[0],
         choices: [...choices],
         layers: drawnBase.map(({ id }) => id),
         satellite: wantsSatellite ? [SATELLITE_ID] : [],
@@ -851,11 +955,13 @@ export async function collectMap(
       })),
       legends: legends.map(inline),
       css,
+      data: joined(packedData),
       credits: [
         ...new Set(
           [...map.getContainer().querySelectorAll('.maplibregl-ctrl-attrib-inner')]
             .map((element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '')
-            .filter(Boolean),
+            .filter(Boolean)
+            .concat(carriedGrids.flatMap(({ credit }) => (credit ? [credit] : []))),
         ),
       ].join(' · '),
       notes,

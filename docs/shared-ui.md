@@ -1671,7 +1671,9 @@ Every map rendered through the application's `Map` (`src/components/ui/map.tsx`)
   corner (a long attribution, a narrow card map) would reach it.
 - **Save as a web page** (`map-save-html.tsx`, `src/lib/mapHtml/`): the menu entry and the status bar's last button
   save the map as one HTML file with its layers, legend, cards and base map choice, which opens anywhere. What goes in,
-  what never does and how to name layers for it: `docs/map-html.md`. Off with `essentials={{ saveHtml: false }}`.
+  what never does and how to name layers for it: `docs/map-html.md`. A page with real values behind its picture (a
+  canopy model, a point cloud) hands them over with `CarriedWithMap` (`map-carried.tsx`), so the saved page can read,
+  compare and measure them; `useSaveHtmlOf(map)` serves a map outside the shared component. Off with `essentials={{ saveHtml: false }}`.
 - **Camera keys** (`map-camera-keys.tsx`, `src/lib/geo/mapCameraKeys.ts`): N north up, U straight
   down, R back to the camera after the page's opening fit, ? the shortcut sheet. They act on the map
   under the pointer or holding focus, never while typing, in a dialog or menu, or with Ctrl, Cmd or

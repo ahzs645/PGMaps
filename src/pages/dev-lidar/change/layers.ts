@@ -45,7 +45,7 @@ function interpolate(colors: RGB[], value: number): RGB {
     b = colors[i + 1]
   return [a[0] + (b[0] - a[0]) * (t - i), a[1] + (b[1] - a[1]) * (t - i), a[2] + (b[2] - a[2]) * (t - i)]
 }
-function heightColor(h: number) {
+export function heightColor(h: number) {
   return h < 0.5 ? ground : h <= 5 ? low : interpolate(canopy, (h - 5) / 10)
 }
 

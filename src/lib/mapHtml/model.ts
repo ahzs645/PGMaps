@@ -4,6 +4,8 @@
  * access: `collect.ts` reads the live map, `viewer.js` draws the saved one.
  */
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl'
+import type { RasterStyle } from '@/lib/rasterSources/types'
+import type { CloudColouring, Corners } from './carried'
 import { isBasemapSource, isStateLayer, layerLabel, type SourceSpecLike } from '@/lib/geo/whatsHere'
 
 export const MAP_HTML_VERSION = 1
@@ -42,6 +44,8 @@ export interface SavedGroup {
   sources: string[]
   /** Its one colour, when it has one. */
   color?: string
+  /** Goes along switched off. */
+  off?: boolean
 }
 
 export interface SavedMarker {
@@ -73,6 +77,53 @@ export interface SavedCards {
   keyed?: Record<string, [hover: number, click: number]>
 }
 
+/** A grid of values in the file. Its cells are among the packed bytes, `bytes` of them from `at`. */
+export interface SavedGrid {
+  id: string
+  /** The group whose row switches it. */
+  group: string
+  label: string
+  detail?: string
+  quantity: string
+  unit: string
+  corners: Corners
+  /** Metres across and down a cell. */
+  cell: [number, number]
+  native?: { epsg: number; bounds: number[] }
+  style: RasterStyle
+  /** Other colours the reader can choose. */
+  styles: { label: string; style: RasterStyle }[]
+  width: number
+  height: number
+  /** A cell's value is `base` and its code times `step`. */
+  base: number
+  step: number
+  minimum: number
+  maximum: number
+  at: number
+  bytes: number
+}
+
+/** A point cloud in the file, kept as `packCloud` packs it. */
+export interface SavedCloud {
+  id: string
+  group: string
+  label: string
+  detail?: string
+  rgbLabel?: string
+  count: number
+  base: number
+  box: [low: number, high: number][]
+  /** Elevations the colours run between: the ends without the strays. */
+  usual: [number, number]
+  has: ('kind' | 'strength' | 'rgb')[]
+  colouring: CloudColouring
+  size: number
+  hidden: number[]
+  at: number
+  bytes: number
+}
+
 export interface MapHtmlPayload {
   version: typeof MAP_HTML_VERSION
   title: string
@@ -88,6 +139,8 @@ export interface MapHtmlPayload {
   states: { source: string; sourceLayer?: string; id: string; state: Record<string, unknown> }[]
   tiles: Record<string, SavedTiles>
   groups: SavedGroup[]
+  grids: SavedGrid[]
+  clouds: SavedCloud[]
   basemap: { start: SavedBasemap; choices: SavedBasemap[]; layers: string[]; satellite: string[] }
   /** By layer id. */
   cards: Record<string, SavedCards>
@@ -95,6 +148,8 @@ export interface MapHtmlPayload {
   markers: SavedMarker[]
   legends: string[]
   css: string
+  /** The cells and returns of every grid and cloud, packed; kept beside the JSON, not in it. */
+  data: Uint8Array
   credits: string
   /** What the page could not take along, in plain words. */
   notes: string[]
@@ -130,10 +185,17 @@ export const isMyLocation = (sourceId: string | undefined) => !!sourceId?.endsWi
 /** A marker that says it is where the person stands. */
 export const marksPerson = (label: string) => /\b(your|my|current) (location|position)\b|\byou are here\b/i.test(label)
 
-type LayerLike = { id: string; type: string; source?: string; layout?: { visibility?: unknown }; paint?: object }
+type LayerLike = {
+  id: string
+  type: string
+  source?: string
+  filter?: unknown
+  layout?: { visibility?: unknown }
+  paint?: object
+}
 
 /** Whether a layer is drawn at some zoom: a page's hidden layers stay out of the file. */
-export const isShown = (layer: LayerLike) => layer.layout?.visibility !== 'none'
+export const isShown = (layer: Pick<LayerLike, 'layout'>) => layer.layout?.visibility !== 'none'
 
 /** Esri imagery laid over the vector map, which the saved page's own Satellite choice stands for. */
 const isImagery = (spec: SourceSpecLike | undefined) =>
@@ -178,6 +240,19 @@ const KIND: Record<string, string> = {
 const REACT_ID = /[:«»_]+r_?[0-9a-z]{1,4}[:«»_]+|(^|[-_])r[0-9][0-9a-z]{0,3}$|-(layer|source)-r[0-9a-z]{1,3}$/i
 
 /** Whether an id says nothing to a reader: one React made, or nothing left once the kind of drawing is taken out. */
+/**
+ * Whether a layer has any of its source's shapes to draw: a page adds a fill, a line and a circle layer for whatever
+ * comes, each filtered to its own. Not sure, it says yes.
+ */
+export function drawsAny(layer: LayerLike, shapes?: ReadonlySet<string>): boolean {
+  if (!shapes || shapes.has('GeometryCollection')) return true
+  const has = (kind: string) => [...shapes].some((shape) => shape?.endsWith(kind))
+  if (layer.type === 'fill' || layer.type === 'fill-extrusion') return has('Polygon')
+  const filter = JSON.stringify(layer.filter ?? null)
+  const asked = ['Polygon', 'LineString', 'Point'].filter((kind) => filter.includes(kind))
+  return !/geometry-type|\$type/.test(filter) || /"!|"case"|"any"/.test(filter) || !asked.length || asked.some(has)
+}
+
 const madeUp = (id: string) =>
   REACT_ID.test(id) ||
   id
@@ -207,24 +282,28 @@ function swatchOf(layer: LayerLike): string | undefined {
 export function groupLayers(
   layers: readonly LayerLike[],
   sources: Readonly<Record<string, SourceSpecLike | undefined>>,
+  /** What the page itself calls a layer; '' for one that is nothing to a reader. */
+  names: Readonly<Record<string, string>> = {},
 ): SavedGroup[] {
   type Group = SavedGroup & { kinds: string[] }
   const list: Group[] = []
   const state: LayerLike[] = []
   for (const layer of [...layers].reverse()) {
+    const given = names[layer.id]
+    if (given === '') continue
     if (showsState(layer.id)) {
       state.push(layer)
       continue
     }
     const from = layer.source ?? ''
-    const unnamed = madeUp(layer.id)
+    const unnamed = !given && madeUp(layer.id)
     // Unnamed layers of one source are one thing drawn in parts; a name met again is the same thing on another source.
     let group = unnamed
       ? list.find((other) => from !== '' && other.id.startsWith(`${from}|`))
-      : list.find((other) => other.label === layerLabel(layer.id))
+      : list.find((other) => other.label === (given ?? layerLabel(layer.id)))
     if (!group) {
       const source = from.replace(/^(fill|line|circle|heatmap|point)-shared-/, '')
-      const label = unnamed ? (madeUp(source) ? '' : layerLabel(source)) : layerLabel(layer.id)
+      const label = unnamed ? (madeUp(source) ? '' : layerLabel(source)) : (given ?? layerLabel(layer.id))
       group = (label && list.find((other) => other.label === label)) || undefined
       if (!group) list.push((group = { id: `${from}|${label}`, label, layers: [], sources: [], kinds: [] }))
     }

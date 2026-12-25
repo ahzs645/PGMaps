@@ -9,6 +9,8 @@ import { EMPTY_FEATURES } from './data'
 import { LidarMap, type LidarPane } from '../LidarMap'
 import { Notification } from '@/components/ui/notification'
 import { createCameraLink } from '@/components/map/cameraLink'
+import { CarriedWithMap } from '@/components/ui/map-carried'
+import { cropCloud } from '../carried'
 
 /** Relative centres let cameras stay linked even for two different crown locations. */
 export interface ComparisonCamera {
@@ -368,6 +370,25 @@ export function ComparisonMap(props: Props) {
         onMapCreate={createMap}
         onCreateError={(e) => setError(`Map unavailable: ${String(e)}`)}
       >
+        <CarriedWithMap
+          give={() => ({
+            names: Object.fromEntries(
+              ['fill', 'line', 'tops'].flatMap((part) => [
+                [`comparison-output-${part}`, props.label],
+                [`comparison-reference-${part}`, 'Outlines'],
+              ]),
+            ),
+            clouds: props.crop
+              ? [
+                  cropCloud(props.crop, 'analysis-tree-points', false, {
+                    colour: props.pointColour ?? (props.assignments ? 'segment' : 'height'),
+                    assignments: props.assignments,
+                    pointSize: props.pointSize ?? 2,
+                  }),
+                ]
+              : [],
+          })}
+        />
         {props.children}
       </LidarMap>
       {error && (

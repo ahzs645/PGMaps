@@ -3,6 +3,7 @@ import {
   carriesSecret,
   eventProperties,
   geometryBox,
+  drawsAny,
   groupLayers,
   isMyLocation,
   keptOnSite,
@@ -67,7 +68,31 @@ describe('sortLayers', () => {
   })
 })
 
+it('drops a layer whose shapes its source has none of', () => {
+  const lines = ['==', ['geometry-type'], 'LineString']
+  expect(drawsAny({ id: 'a', type: 'line', filter: lines }, new Set(['Polygon']))).toBe(false)
+  expect(drawsAny({ id: 'a', type: 'line', filter: lines }, new Set(['Polygon', 'MultiLineString']))).toBe(true)
+  expect(drawsAny({ id: 'a', type: 'line', filter: ['!=', ['geometry-type'], 'Point'] }, new Set(['Polygon']))).toBe(
+    true,
+  )
+  expect(drawsAny({ id: 'a', type: 'fill' }, new Set(['Point']))).toBe(false)
+  expect(drawsAny({ id: 'a', type: 'circle' }, new Set(['Polygon']))).toBe(true)
+})
+
 describe('groupLayers', () => {
+  it('uses the names a page gives, and leaves out what it calls nothing', () => {
+    const groups = groupLayers(
+      [
+        { id: 'label-anchor', type: 'background' },
+        { id: 'workflow-forest', type: 'fill', source: 'a' },
+        { id: 'workflow-forest-lines', type: 'line', source: 'a' },
+      ],
+      { a: { type: 'geojson' } },
+      { 'label-anchor': '', 'workflow-forest': 'Stands', 'workflow-forest-lines': 'Stands' },
+    )
+    expect(groups.map(({ label, layers }) => [label, layers.length])).toEqual([['Stands', 2]])
+  })
+
   const sources = { a: { type: 'geojson' }, b: { type: 'geojson' }, t: { type: 'raster' } }
 
   it('lists the unnamed parts of one source once, by what they draw, and never a hover layer', () => {

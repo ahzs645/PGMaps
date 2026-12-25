@@ -7,6 +7,7 @@ import { FileButton } from '@/components/ui/file-button'
 import { InfoTip } from '@/components/ui/info-tip'
 import { Map, MapControls, useMap } from '@/components/ui/map'
 import { basemapStyles, SatelliteImagery } from '@/components/ui/map-satellite-imagery'
+import { CarriedWithMap } from '@/components/ui/map-carried'
 import { MapGeoJsonLayer, MapImageLayer } from '@/components/ui/map-layers'
 import { InlineAlert, KeyValueRows, MapSwatch, SidebarSection } from '@/components/ui/map-panels'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
@@ -20,6 +21,7 @@ import { CHM_MAX_HEIGHT_M, CHM_NEIGHBOUR_BUFFER_M } from '@/lib/lidar/tileChm'
 import { rasterSource } from '@/lib/rasterSources/catalogue'
 import { styleLegend } from '@/lib/rasterSources/style'
 import type { Basemap } from '../basemaps'
+import { tileModelGrids } from '../carried'
 import { LidarLayersControl, LidarLayersPane, LidarTerrain } from '../LidarMap'
 import { LidarToolLayout } from '../LidarToolLayout'
 import { LIDAR_BASE } from '../workspaceTools'
@@ -394,6 +396,16 @@ export function TileChmWorkspace({ basemap }: { basemap: Basemap }) {
           <LidarTerrain />
           <LidarLayersPane />
           <FitTo bounds={bounds} />
+          <CarriedWithMap
+            give={() => {
+              const style = rasterSource('meta-chm-v2')?.style
+              const made = run.tiles.flatMap((tile) => {
+                const state = run.states[tile.name]
+                return state?.status === 'done' && state.picture ? [{ tile, record: state.record }] : []
+              })
+              return { grids: run.folder && style ? tileModelGrids(run.folder, made, style) : [] }
+            }}
+          />
           {run.tiles.map((t) => {
             const state = run.states[t.name]
             return state?.status === 'done' && state.picture ? (

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useState } from 'react'
 import { FileCode2 } from 'lucide-react'
+import type { Map as MapLibreMap } from 'maplibre-gl'
 
 import { useMap } from '@/components/ui/map'
 
@@ -11,7 +12,11 @@ const Dialog = lazy(() => import('./map-save-html-dialog'))
  * controls.
  */
 export function useMapSaveHtml() {
-  const { map } = useMap()
+  return useSaveHtmlOf(useMap().map)
+}
+
+/** The same for a map the page holds itself, outside the shared `Map`. */
+export function useSaveHtmlOf(map: MapLibreMap | null) {
   const [shown, setShown] = useState(false)
   const open = useCallback(() => setShown(true), [])
   return {

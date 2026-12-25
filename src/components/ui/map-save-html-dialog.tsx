@@ -24,6 +24,15 @@ function pageName() {
 
 const megabytes = (bytes: number) => `${(bytes / 1e6).toLocaleString('en-CA', { maximumFractionDigits: 1 })} MB`
 
+/** What a layer holds, in short: a grid's cells and a cloud's returns run to millions. */
+function amountOf({ features, cells, returns }: MapSurvey['groups'][number]) {
+  const short = (count: number) =>
+    count.toLocaleString('en-CA', { notation: 'compact', maximumFractionDigits: 1 }).replace(/\s/g, ' ')
+  if (cells) return `${short(cells)} cells`
+  if (returns) return `${short(returns)} returns`
+  return features === undefined ? null : `${features.toLocaleString('en-CA')} features`
+}
+
 /**
  * Saves the map as one HTML file that opens in any browser, with its layers, base map, legend and cards
  * (`docs/map-html.md`). Opened from the map menu and the status bar; loaded only then.
@@ -39,7 +48,8 @@ export default function MapSaveHtmlDialog({ map, onClose }: { map: MapLibreMap; 
   const [legend, setLegend] = useState(true)
   const [details, setDetails] = useState(true)
   const [downloads, setDownloads] = useState(true)
-  const [without, setWithout] = useState<readonly string[]>([])
+  /** What the person has said of a layer; one they have not touched goes in unless it is only offered. */
+  const [chosen, setChosen] = useState<Readonly<Record<string, boolean>>>({})
   const [names, setNames] = useState<Record<string, string>>({})
   const [progress, setProgress] = useState('')
   const [outcome, setOutcome] = useState<{ text: string; notes: string[]; failed?: boolean } | null>(null)
@@ -79,6 +89,10 @@ export default function MapSaveHtmlDialog({ map, onClose }: { map: MapLibreMap; 
       map.off('sourcedata', changed)
     }
   }, [map])
+
+  const kept = ({ id, optional }: MapSurvey['groups'][number]) => chosen[id] ?? !optional
+  const without = (survey?.groups ?? []).filter((group) => !kept(group)).map(({ id }) => id)
+  const holdsData = survey?.groups.some(({ cells, returns }) => cells || returns)
 
   const title = documentTitle(ownTitle, follows)
   const filename = `${titleFileStem(title, 'Map')}.html`
@@ -198,20 +212,18 @@ export default function MapSaveHtmlDialog({ map, onClose }: { map: MapLibreMap; 
             <h3 className="text-xs font-medium text-muted-foreground">Layers, and the names readers see</h3>
             <ul className="space-y-1.5">
               {survey.groups.map((group) => {
-                const kept = !without.includes(group.id)
+                const included = kept(group)
                 return (
                   <li key={group.id} className="flex items-center gap-2">
                     <CheckboxField
                       label={<span className="sr-only">{`Include ${group.label}`}</span>}
-                      checked={kept}
-                      onCheckedChange={(on) =>
-                        setWithout(on ? without.filter((id) => id !== group.id) : [...without, group.id])
-                      }
+                      checked={included}
+                      onCheckedChange={(on) => setChosen({ ...chosen, [group.id]: on })}
                     />
                     <input
                       aria-label={`Name of ${group.label}`}
                       className={cn(FORM_INPUT_CLASS, 'h-8 min-w-0 flex-1 py-1 md:text-xs')}
-                      disabled={!kept}
+                      disabled={!included}
                       maxLength={80}
                       placeholder={group.label}
                       value={names[group.id] ?? ''}
@@ -225,12 +237,18 @@ export default function MapSaveHtmlDialog({ map, onClose }: { map: MapLibreMap; 
                           style={{ backgroundColor: group.color }}
                         />
                       )}
-                      {group.features !== undefined && `${group.features.toLocaleString('en-CA')} features`}
+                      {amountOf(group)}
                     </span>
                   </li>
                 )
               })}
             </ul>
+            {holdsData && (
+              <p className="text-xs text-muted-foreground">
+                Cells and returns keep their values: readers can read them under the pointer, add up areas, compare two
+                grids and draw a profile. A layer that is off here goes in switched off.
+              </p>
+            )}
           </section>
         )}
 
@@ -243,7 +261,7 @@ export default function MapSaveHtmlDialog({ map, onClose }: { map: MapLibreMap; 
             onCheckedChange={setDetails}
           />
           <CheckboxField
-            label="Download a layer’s features as GeoJSON"
+            label={holdsData ? 'Download a layer as GeoJSON or GeoTIFF' : 'Download a layer’s features as GeoJSON'}
             checked={downloads}
             onCheckedChange={setDownloads}
             description={
@@ -253,7 +271,7 @@ export default function MapSaveHtmlDialog({ map, onClose }: { map: MapLibreMap; 
             }
           />
           <CheckboxField
-            label="Only features in the current view"
+            label={holdsData ? 'Only what is in the current view' : 'Only features in the current view'}
             checked={viewOnly}
             onCheckedChange={setViewOnly}
             description="A smaller file. Readers can still pan away, to an empty map."

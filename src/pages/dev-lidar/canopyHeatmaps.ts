@@ -44,7 +44,8 @@ export function heatmapLegend(options: WorkflowOptions) {
   }
 }
 const samplesCache = new WeakMap<HeatmapRaster, Float32Array>()
-export function sampleHeatmap(data: CanopyHeatmaps, key: HeatmapKey, lng: number, lat: number) {
+/** A heatmap's own cells, `NaN` where there is too little to say. */
+export function heatmapSamples(data: CanopyHeatmaps, key: HeatmapKey) {
   const raster = data.rasters[key]
   let samples = samplesCache.get(raster)
   if (!samples) {
@@ -53,7 +54,10 @@ export function sampleHeatmap(data: CanopyHeatmaps, key: HeatmapKey, lng: number
     samples = Float32Array.from(bytes, (value) => (value === 255 ? NaN : (value / 254) * raster.sample_maximum))
     samplesCache.set(raster, samples)
   }
-  return heightAtLocation(samples, { ...data.grid, file: '' }, lng, lat)
+  return samples
+}
+export function sampleHeatmap(data: CanopyHeatmaps, key: HeatmapKey, lng: number, lat: number) {
+  return heightAtLocation(heatmapSamples(data, key), { ...data.grid, file: '' }, lng, lat)
 }
 const KEYS: HeatmapKey[] = ['height', 'density2', 'density5']
 export function installCanopyHeatmaps(map: Map, data: CanopyHeatmaps) {

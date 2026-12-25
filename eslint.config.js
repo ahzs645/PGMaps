@@ -40,6 +40,7 @@ const BROWSER_GLOBALS = [
     'atob',
     'Blob',
     'cancelAnimationFrame',
+    'clearTimeout',
     'console',
     'DecompressionStream',
     'document',
@@ -47,6 +48,7 @@ const BROWSER_GLOBALS = [
   ],
   ...[
     'Image',
+    'ImageData',
     'innerHeight',
     'innerWidth',
     'matchMedia',
@@ -82,7 +84,7 @@ export default tseslint.config(
   },
   {
     // The page inside a saved map (docs/map-html.md): browser JavaScript put into an HTML file as it is.
-    files: ['src/lib/mapHtml/viewer/viewer.js'],
+    files: ['src/lib/mapHtml/viewer/*.js'],
     languageOptions: { globals: Object.fromEntries(BROWSER_GLOBALS.map((name) => [name, 'readonly'])) },
   },
   {

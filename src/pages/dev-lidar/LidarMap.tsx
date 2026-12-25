@@ -27,6 +27,7 @@ import { MapLayersPane } from '@/components/map-layers/MapLayersPane'
 import { firstSymbolLayerId } from '@/lib/layerGallery/order'
 import { Map as ToolkitMap, MapControls, MapScaleBar, useMap, type MapLayersOverlay } from '@/components/ui/map'
 import { MapTerrain, type MapTerrainProps } from '@/components/ui/map-layers'
+import { CarriedWithMap } from '@/components/ui/map-carried'
 import { MapControlButton } from '@/components/ui/map-control-button'
 import { MAP_CHROME_SURFACE } from '@/components/ui/map-overlay'
 import { MapFloatingPanel } from '@/components/ui/map-overlays'
@@ -38,7 +39,14 @@ import {
   type ImageryBasemap,
 } from '@/components/ui/map-satellite-imagery'
 import { MAX_DEM_ZOOM, TERRAIN_ATTRIBUTION, TERRARIUM_TILE_URL } from '@/lib/forestry/terrain/terrain'
-import { applyBasemapLabels, IMAGERY_ANCHOR, installLidarAnchors, RELIEF_ANCHOR, type Basemap } from './basemaps'
+import {
+  applyBasemapLabels,
+  IMAGERY_ANCHOR,
+  installLidarAnchors,
+  LABEL_ANCHOR,
+  RELIEF_ANCHOR,
+  type Basemap,
+} from './basemaps'
 import {
   useLidarBasemap,
   useLidarFrame,
@@ -523,6 +531,7 @@ export function LidarMap({
       <SatelliteImagery visible={basemap === 'satellite'} beforeId={IMAGERY_ANCHOR} />
       <LidarTerrain />
       {pane === 'secondary' ? <LidarGalleryLayers /> : <LidarLayersPane overlays={overlays} />}
+      <CarriedWithMap give={() => ({ names: { [LABEL_ANCHOR]: '' } })} />
       {children}
     </ToolkitMap>
   )

@@ -46,6 +46,16 @@ import { readSourceGrid, type SourceGrid } from '@/lib/lidar/sourceGrids'
 import { LidarMap, MAP_CHIP, pointCloudFrame, RegionalHillshade } from './LidarMap'
 import { CAMERA_PARAM, formatCamera, parseCamera } from './mapCamera'
 import { DEFAULT_LOCALE } from '@/lib/format'
+import { carryWithMap } from '@/lib/mapHtml/carried'
+import {
+  ANALYSIS_LAYER_NAMES,
+  analysisGrids,
+  controlCanvas,
+  controlClouds,
+  cropCloud,
+  heatmapGrid,
+  regionalCarried,
+} from './carried'
 import { Notification } from '@/components/ui/notification'
 
 /** Keeps the address bar on the current view, so a copied link opens the same place. */
@@ -364,8 +374,38 @@ export function NativeLidarMap(props: Props) {
     instance.on('moveend', () => {
       if (active) shareCamera(instance)
     })
+    const release = carryWithMap(instance, () => {
+      const { summary, analysisBase, surfaceVisible, surfaceOpacity, workflowOptions, heatmaps, treeCrop } =
+        latest.current
+      const { regional, raster, cloud, pointAppearance } = latest.current
+      const heatmap =
+        heatmaps && isHeatmapMode(workflowOptions.mode)
+          ? heatmapGrid(heatmaps, heatmapKey(workflowOptions), summary, analysisBase, workflowOptions.heatOpacity)
+          : null
+      return {
+        names: ANALYSIS_LAYER_NAMES,
+        // The page's legend is the grid's own, but for a workflow's and the crown regions'.
+        legend: workflowOptions.mode ? !heatmap : surfaceVisible && !regional && raster === 'crowns',
+        canvases: [controlCanvas(lidar.current)],
+        grids: [
+          ...(heatmap ? [heatmap] : []),
+          ...(regional ? [regionalCarried(regional, surfaceOpacity)] : []),
+          // The workflow's own heights are these with the roofs left out.
+          ...analysisGrids(summary, analysisBase, surfaceVisible && !regional ? raster : null, surfaceOpacity).map(
+            (grid) => (grid.id === 'height-1m' && heatmap?.id === 'canopy-height' ? { ...grid, optional: true } : grid),
+          ),
+        ],
+        clouds: [
+          ...(treeCrop
+            ? [cropCloud(treeCrop, 'analysis-tree-points', latestOffset.current.onTerrain, pointAppearance)]
+            : []),
+          ...(cloud ? controlClouds(lidar.current, 'Original returns') : []),
+        ],
+      }
+    })
     return () => {
       active = false
+      release()
       abort.abort()
       lidar.current = null
       latest.current.onPointControl?.(null)

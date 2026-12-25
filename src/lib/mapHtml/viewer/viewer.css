@@ -41,14 +41,24 @@ body {
 [hidden] {
   display: none !important;
 }
-#map {
+#maps {
   position: absolute;
   inset: 0;
+  display: flex;
+  gap: 2px;
+}
+#map,
+#second {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   background: var(--ground);
   font: inherit;
 }
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -255,12 +265,14 @@ input[type='checkbox'] {
   z-index: 3;
   bottom: 34px;
   left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 4px;
   max-width: calc(100vw - 20px);
   padding: 6px 8px 6px 12px;
   transform: translateX(-50%);
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 #measure output {
   min-width: 130px;
@@ -478,4 +490,280 @@ summary {
   height: 12px;
   border: 1px solid var(--edge);
   border-radius: 3px;
+}
+
+/* Grids and point clouds (`analysis.js`). */
+select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: 13px;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.wide[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--panel);
+}
+.more select {
+  flex: 1;
+}
+.more label + label {
+  margin-top: 4px;
+}
+.kinds {
+  margin: 6px 0;
+}
+.kinds input {
+  flex: none;
+}
+.swatch.clear {
+  background: linear-gradient(135deg, transparent 45%, var(--edge) 45% 55%, transparent 55%);
+}
+#figures section {
+  padding: 4px 8px 8px;
+}
+#figures section + section {
+  border-top: 1px solid var(--edge);
+}
+#figures h3 {
+  margin: 4px 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#figures p {
+  margin: 4px 0;
+  color: var(--soft);
+  font-size: 12px;
+}
+#figures .said {
+  margin: 4px 8px;
+  color: var(--ink);
+}
+.figures {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.figures th,
+.figures td {
+  padding: 1px 0;
+  border: 0;
+  white-space: nowrap;
+}
+.figures tbody th {
+  max-width: none;
+  color: var(--ink);
+}
+.figures tbody .swatch {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: -1px;
+}
+.figures td,
+.figures thead th + th {
+  padding-left: 14px;
+  text-align: right;
+}
+.ramp {
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 3px;
+}
+.ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--soft);
+  font-size: 12px;
+}
+#values {
+  position: absolute;
+  z-index: 2;
+  bottom: 34px;
+  left: 10px;
+  max-width: min(340px, calc(100vw - 20px));
+  padding: 4px 10px;
+  pointer-events: none;
+  font-size: 13px;
+}
+#values div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+#values span {
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+#values strong,
+.map-head output {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#second {
+  border-left: 2px solid var(--panel);
+}
+.map-head {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 20px);
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+}
+.map-head .wide {
+  margin: 0;
+}
+#map .map-head {
+  left: 300px;
+  max-width: calc(100% - 352px);
+}
+.map-head output:empty {
+  display: none;
+}
+.cross {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.cross::before,
+.cross::after {
+  position: absolute;
+  background: #18212b;
+  box-shadow: 0 0 0 1px #fff;
+  content: '';
+}
+.cross::before {
+  top: -0.5px;
+  left: -9px;
+  width: 18px;
+  height: 1px;
+}
+.cross::after {
+  top: -9px;
+  left: -0.5px;
+  width: 1px;
+  height: 18px;
+}
+[data-profile] #measure {
+  right: 360px;
+  left: 10px;
+  max-width: none;
+  transform: none;
+}
+[data-profile] #panel {
+  max-height: calc(100dvh - 330px);
+}
+[data-profile] #values {
+  display: none;
+}
+.profile-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  font-size: 13px;
+}
+.profile-tools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.profile-tools .wide {
+  margin: 0;
+}
+.charts {
+  max-height: min(340px, 42dvh);
+  overflow: auto;
+}
+figure {
+  margin: 4px 0 0;
+}
+figure canvas {
+  display: block;
+  width: 100%;
+  height: 148px;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 12px;
+}
+.keys strong {
+  font-weight: 600;
+}
+.keys span {
+  color: var(--soft);
+}
+.keys b {
+  margin-left: 6px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.keys i {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  margin-right: 5px;
+  vertical-align: 3px;
+}
+#measure .keys output {
+  min-width: 0;
+  margin: 0 0 0 auto;
+  color: var(--soft);
+}
+.profile-place {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #e4572e;
+  box-shadow: 0 0 3px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  [data-profile] #measure {
+    right: 10px;
+  }
+  /* The two maps one over the other, and the first one's bar under the panel's name. */
+  #maps {
+    flex-direction: column;
+  }
+  #second {
+    border-top: 2px solid var(--panel);
+    border-left: 0;
+  }
+  #map .map-head {
+    top: 60px;
+    left: 10px;
+    max-width: calc(100% - 62px);
+  }
+}
+@media (min-width: 641px) and (max-width: 900px) {
+  #map .map-head {
+    top: 10px;
+    left: 300px;
+    max-width: calc(100% - 352px);
+  }
 }

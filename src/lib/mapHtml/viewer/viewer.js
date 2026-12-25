@@ -1,36 +1,12 @@
 /*
- * The page inside a saved map (docs/map-html.md). `document.ts` puts this file into the HTML as it is, beside MapLibre
- * and the map's own data, so it must stay plain JavaScript with no imports and must never hold a closing script tag.
+ * The page inside a saved map (docs/map-html.md). `document.ts` joins this folder's files into one script and puts it
+ * into the HTML beside MapLibre and the map's own data. So they stay plain JavaScript that imports only from each
+ * other, no two of them use one name at the top level for different things, and none holds a closing script tag.
  */
-const $ = (id) => document.getElementById(id)
+import { analyse, openData } from './analysis.js'
+import { $, area, areaText, button, distance, download, figure, fileStem, icon, lengthText, make } from './page.js'
+
 const FEATURE_INDEX = '__pgmaps'
-
-const ICONS = {
-  chevron: '<path d="m6 9 6 6 6-6"/>',
-  more: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
-  close: '<path d="M18 6 6 18M6 6l12 12"/>',
-  back: '<path d="m15 18-6-6 6-6"/>',
-  next: '<path d="m9 18 6-6-6-6"/>',
-  home: '<path d="M3 11 12 3l9 8M5 9.5V21h14V9.5"/>',
-  measure: '<path d="M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2"/>',
-  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 21h16"/>',
-}
-const icon = (name, className = '') =>
-  `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`
-
-/** An element with its properties and children; text is always set as text. */
-function make(tag, props = {}, ...children) {
-  const element = document.createElement(tag)
-  for (const [name, value] of Object.entries(props)) {
-    if (name === 'html') element.innerHTML = value
-    else if (name in element && !name.startsWith('aria')) element[name] = value
-    else element.setAttribute(name, value)
-  }
-  element.append(...children.filter((child) => child !== null && child !== undefined))
-  return element
-}
-const button = (label, name, onclick, className = 'icon') =>
-  make('button', { type: 'button', className, title: label, 'aria-label': label, html: icon(name), onclick })
 
 function problem(text) {
   $('problem').hidden = false
@@ -53,15 +29,16 @@ const unpack = (id) => {
 async function start() {
   if (typeof DecompressionStream === 'undefined')
     throw new Error('This map needs a newer browser: one from 2023 or later.')
-  const [saved, engine, worker] = await Promise.all([
+  const [saved, data, engine, worker] = await Promise.all([
     unpack('saved-map').json(),
+    $('saved-data') ? unpack('saved-data').arrayBuffer() : new ArrayBuffer(0),
     unpack('saved-engine').arrayBuffer(),
     unpack('saved-worker').arrayBuffer(),
   ])
   const script = (code) => URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
   const maplibregl = await import(script(engine))
   maplibregl.setWorkerUrl(script(worker))
-  draw(saved, maplibregl)
+  draw(saved, openData(saved, new Uint8Array(data)), maplibregl)
 }
 
 // -- Tiles kept in the file ----------------------------------------------------------------------------------------------
@@ -124,32 +101,72 @@ function dimmed(value, by) {
   return value
 }
 
-// -- Geometry ------------------------------------------------------------------------------------------------------------
-
-const RADIUS = 6371008.8
-const rad = (degrees) => (degrees * Math.PI) / 180
-function distance([lng1, lat1], [lng2, lat2]) {
-  const a =
-    Math.sin(rad(lat2 - lat1) / 2) ** 2 +
-    Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2
-  return 2 * RADIUS * Math.asin(Math.min(1, Math.sqrt(a)))
-}
-function area(points) {
-  let sum = 0
-  points.forEach(([lng, lat], i) => {
-    const [nextLng, nextLat] = points[(i + 1) % points.length]
-    sum += rad(nextLng - lng) * (2 + Math.sin(rad(lat)) + Math.sin(rad(nextLat)))
-  })
-  return Math.abs((sum * RADIUS * RADIUS) / 2)
-}
-const figure = (value, digits) => value.toLocaleString('en-CA', { maximumFractionDigits: digits })
-const lengthText = (m) => (m < 1000 ? `${figure(m, 0)} m` : `${figure(m / 1000, m < 10000 ? 2 : 1)} km`)
-const areaText = (m2) =>
-  m2 < 10000 ? `${figure(m2, 0)} m²` : m2 < 1e7 ? `${figure(m2 / 10000, 1)} ha` : `${figure(m2 / 1e6, 1)} km²`
-
 // -- The page ------------------------------------------------------------------------------------------------------------
 
-function draw(saved, maplibregl) {
+/** The map, and a second one beside it that follows it while two layers are compared. */
+function sideBySide(make2, first) {
+  const placed = []
+  const ready = []
+  const loaded = []
+  const views = {
+    first,
+    second: null,
+    /** Every map whose style has loaded. */
+    each: (visit) => ready.forEach(visit),
+    /** For each map as it is made. */
+    attach(visit) {
+      placed.push(visit)
+      visit(first)
+      if (views.second) visit(views.second)
+    },
+    /** For each map once its style has loaded. */
+    styled(visit) {
+      loaded.push(visit)
+      ready.forEach(visit)
+    },
+    open() {
+      const second = make2(first)
+      views.second = second
+      placed.forEach((visit) => visit(second))
+      whenReady(second)
+      let leading = false
+      const follow = (from, to) =>
+        from.on('move', () => {
+          if (leading || views.second !== second) return
+          leading = true
+          to.jumpTo({
+            center: from.getCenter(),
+            zoom: from.getZoom(),
+            bearing: from.getBearing(),
+            pitch: from.getPitch(),
+          })
+          leading = false
+        })
+      follow(first, second)
+      follow(second, first)
+      return second
+    },
+    close() {
+      const { second } = views
+      if (!second) return
+      views.second = null
+      if (ready.includes(second)) ready.splice(ready.indexOf(second), 1)
+      const holder = second.getContainer()
+      second.remove()
+      holder.remove()
+    },
+  }
+  function whenReady(map) {
+    map.once('style.load', () => {
+      ready.push(map)
+      loaded.forEach((visit) => visit(map))
+    })
+  }
+  whenReady(first)
+  return views
+}
+
+function draw(saved, data, maplibregl) {
   serveTiles(saved.tiles, maplibregl)
   const { style, limits, size } = saved
   // The ground the page showed, in this window: a small map opens closer in a large one and the other way round.
@@ -165,21 +182,36 @@ function draw(saved, maplibregl) {
     delete style.sources[id].scheme
   }
 
-  const map = new maplibregl.Map({
-    container: 'map',
-    style,
-    ...camera,
-    minZoom: limits.minZoom,
-    maxZoom: limits.maxZoom,
-    maxPitch: limits.maxPitch,
-    maxBounds: limits.bounds,
-    attributionControl: false,
-    hash: true,
-  })
+  const mapOn = (options) => {
+    const made = new maplibregl.Map({
+      minZoom: limits.minZoom,
+      maxZoom: limits.maxZoom,
+      maxPitch: limits.maxPitch,
+      maxBounds: limits.bounds,
+      attributionControl: false,
+      // It ran on the page already, and a grid's canvas is not a thing the check knows.
+      validateStyle: false,
+      ...options,
+    })
+    // A tile that neither the file nor its server has is not worth a word in the console.
+    made.on('error', () => {})
+    made.on('styleimagemissing', () => {})
+    return made
+  }
+  const map = mapOn({ container: 'map', style, ...camera, hash: true })
   window.savedMap = map
-  // A tile that neither the file nor its server has is not worth a word in the console.
-  map.on('error', () => {})
-  map.on('styleimagemissing', () => {})
+  const views = sideBySide((from) => {
+    const container = make('div', { id: 'second', role: 'region', 'aria-label': 'Second map' })
+    $('maps').append(container)
+    return mapOn({
+      container,
+      style: from.getStyle(),
+      center: from.getCenter(),
+      zoom: from.getZoom(),
+      bearing: from.getBearing(),
+      pitch: from.getPitch(),
+    })
+  }, map)
 
   const controls = make('div', { className: 'maplibregl-ctrl maplibregl-ctrl-group' })
   const control = (label, name, onclick) => {
@@ -191,6 +223,10 @@ function draw(saved, maplibregl) {
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
   map.addControl({ onAdd: () => controls, onRemove: () => controls.remove() }, 'top-right')
   control('Back to the saved view', 'home', () => map.easeTo({ ...camera, zoom: zoomHere(), duration: 700 }))
+  if (data.clouds.length)
+    control('Look from the side, or straight down', 'tilt', () =>
+      map.easeTo({ pitch: map.getPitch() > 5 ? 0 : Math.min(60, limits.maxPitch), duration: 700 }),
+    )
   if (document.fullscreenEnabled)
     map.addControl(new maplibregl.FullscreenControl({ container: document.documentElement }), 'top-right')
   map.addControl(new maplibregl.ScaleControl({ maxWidth: 110 }), 'bottom-left')
@@ -203,7 +239,7 @@ function draw(saved, maplibregl) {
     return { ...image, picture }
   })
   const styled = new Promise((resolve) => map.once('style.load', resolve))
-  styled.then(async () => {
+  views.styled(async (map) => {
     for (const { source, sourceLayer, id, state } of saved.states)
       map.setFeatureState({ source, sourceLayer, id }, state)
     for (const { id, picture, pixelRatio, sdf, extra } of await Promise.all(pictures))
@@ -211,10 +247,11 @@ function draw(saved, maplibregl) {
       if (!map.hasImage(id)) map.addImage(id, picture, { pixelRatio, sdf, ...extra })
   })
 
-  layersPanel(saved, map, styled, maplibregl)
+  const work = analyse(saved, data, views, maplibregl)
+  layersPanel(saved, map, views, work, styled, maplibregl)
   legend(saved)
-  const measuring = measure(map, styled, control)
-  cards(saved, map, maplibregl, measuring)
+  const measuring = measure(views, control, work)
+  views.attach((map) => cards(saved, map, maplibregl, measuring))
 }
 
 function fold(head, body, open) {
@@ -227,16 +264,7 @@ function fold(head, body, open) {
   return set
 }
 
-function download(name, text) {
-  const link = make('a', {
-    href: URL.createObjectURL(new Blob([text], { type: 'application/geo+json' })),
-    download: name,
-  })
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000)
-}
-
-function layersPanel(saved, map, styled, maplibregl) {
+function layersPanel(saved, map, views, work, styled, maplibregl) {
   const { style, groups, basemap } = saved
   const byId = new Map(style.layers.map((layer) => [layer.id, layer]))
   $('panel-head').insertAdjacentHTML('beforeend', icon('chevron', 'chevron'))
@@ -245,8 +273,8 @@ function layersPanel(saved, map, styled, maplibregl) {
 
   const standing = markers(saved, map, maplibregl)
   const list = make('div')
-  const row = (label, onToggle, more, color) => {
-    const box = make('input', { type: 'checkbox', checked: true, onchange: () => onToggle(box.checked) })
+  const row = (label, onToggle, more, color, on = true) => {
+    const box = make('input', { type: 'checkbox', checked: on, onchange: () => onToggle(box.checked) })
     const swatch = color ? make('span', { className: 'swatch' }) : null
     if (swatch) swatch.style.background = color
     const line = make('div', { className: 'layer' }, make('label', {}, box, swatch, make('span', {}, label)))
@@ -273,14 +301,15 @@ function layersPanel(saved, map, styled, maplibregl) {
       max: 100,
       value: 100,
       oninput: () => {
+        if (work.has(group.id) && work.fade(group.id, slider.value / 100)) return
         for (const id of group.layers) {
           const layer = byId.get(id)
           for (const name of OPACITY[layer.type] ?? [])
-            map.setPaintProperty(id, name, dimmed(layer.paint?.[name], slider.value / 100))
+            views.each((map) => map.setPaintProperty(id, name, dimmed(layer.paint?.[name], slider.value / 100)))
         }
       },
     })
-    const more = make('div', { className: 'more' }, make('label', {}, 'Opacity', slider))
+    const more = make('div', { className: 'more' }, ...work.options(group.id), make('label', {}, 'Opacity', slider))
     if (saved.downloads && group.sources.length) {
       const save = make('button', { type: 'button', className: 'wide', html: icon('download') }, 'Download GeoJSON')
       save.firstChild.style.width = '14px'
@@ -292,34 +321,38 @@ function layersPanel(saved, map, styled, maplibregl) {
             return { ...feature, properties }
           }),
         )
-        const name =
-          group.label
-            .toLowerCase()
-            .replace(/[^\p{L}\p{N}]+/gu, '-')
-            .replace(/^-|-$/g, '') || 'layer'
-        download(`${name}.geojson`, JSON.stringify({ type: 'FeatureCollection', features }))
+        download(
+          `${fileStem(group.label)}.geojson`,
+          JSON.stringify({ type: 'FeatureCollection', features }),
+          'application/geo+json',
+        )
       }
       more.append(save)
     }
     row(
       group.label,
       (on) => {
-        for (const id of group.layers) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+        if (work.has(group.id)) return work.show(group.id, on)
+        for (const id of group.layers)
+          views.each((map) => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'))
       },
       more,
+      undefined,
+      !group.off,
     )
   }
   if (list.childElementCount) body.append(make('h2', {}, 'Layers'), list)
+  if (work.compare) body.append(work.compare)
 
   const show = (choice) => {
     for (const id of basemap.layers) {
       const { type } = byId.get(id)
       // Imagery keeps the map's names; the plain ground keeps only its colour.
       const on = choice === 'map' || type === 'background' || (choice === 'satellite' && type === 'symbol')
-      map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+      views.each((map) => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'))
     }
     for (const id of basemap.satellite)
-      map.setLayoutProperty(id, 'visibility', choice === 'satellite' ? 'visible' : 'none')
+      views.each((map) => map.setLayoutProperty(id, 'visibility', choice === 'satellite' ? 'visible' : 'none'))
   }
   styled.then(() => show(basemap.start))
   if (basemap.choices.length > 1) {
@@ -366,7 +399,7 @@ function layersPanel(saved, map, styled, maplibregl) {
 }
 
 function legend(saved) {
-  if (!saved.legends.length) return
+  if (!saved.legends.length && !saved.grids.length && !saved.clouds.length) return
   $('legend').hidden = false
   $('legend-head').insertAdjacentHTML('beforeend', icon('chevron', 'chevron'))
   for (const html of saved.legends) {
@@ -418,7 +451,7 @@ function markers(saved, map, maplibregl) {
   })
 }
 
-function measure(map, styled, control) {
+function measure(views, control, work) {
   const state = { on: false }
   let points = []
   const bar = $('measure')
@@ -427,7 +460,9 @@ function measure(map, styled, control) {
   const update = () => {
     const line = points.slice(1).reduce((sum, point, i) => sum + distance(points[i], point), 0)
     said.textContent = !points.length
-      ? 'Click the map to measure'
+      ? work.board
+        ? 'Click the map to draw a line or an area'
+        : 'Click the map to measure'
       : points.length < 3
         ? lengthText(line)
         : `${lengthText(line)} · ${areaText(area(points))} inside`
@@ -444,20 +479,26 @@ function measure(map, styled, control) {
         properties: {},
         geometry: { type: 'Polygon', coordinates: [[...points, points[0]]] },
       })
-    map.getSource('own-measure')?.setData({ type: 'FeatureCollection', features })
+    views.each((map) => map.getSource('own-measure')?.setData({ type: 'FeatureCollection', features }))
+    work.drawn(points)
+  }
+  const ready = (map) => {
+    map.getCanvas().style.cursor = state.on ? 'crosshair' : ''
+    map.doubleClickZoom[state.on ? 'disable' : 'enable']()
   }
   const toggle = () => {
     state.on = !state.on
     points = []
     bar.hidden = !state.on
     opener.setAttribute('aria-pressed', String(state.on))
-    map.getCanvas().style.cursor = state.on ? 'crosshair' : ''
-    map.doubleClickZoom[state.on ? 'disable' : 'enable']()
+    views.each(ready)
     update()
   }
-  const opener = control('Measure distance and area', 'measure', toggle)
+  const opener = control(work.board ? 'Measure, and draw a profile' : 'Measure distance and area', 'measure', toggle)
   opener.setAttribute('aria-pressed', 'false')
-  bar.append(
+  const tools = make(
+    'div',
+    { className: 'tools' },
     said,
     plain('Undo', () => {
       points.pop()
@@ -469,15 +510,21 @@ function measure(map, styled, control) {
     }),
     button('Stop measuring', 'close', toggle),
   )
-  map.on('click', ({ lngLat }) => {
-    if (!state.on) return
-    points.push([lngLat.lng, lngLat.lat])
-    update()
-  })
+  bar.append(tools, ...(work.board ? [work.board] : []))
+  views.attach((map) =>
+    map.on('click', ({ lngLat }) => {
+      if (!state.on) return
+      points.push([lngLat.lng, lngLat.lat])
+      update()
+    }),
+  )
   addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && state.on) toggle()
   })
-  styled.then(() => {
+  views.styled((map) => {
+    ready(map)
+    // A second map starts as a copy of the first, drawing and all.
+    if (map.getSource('own-measure')) return update()
     map.addSource('own-measure', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
     const color = '#e4572e'
     map.addLayer({

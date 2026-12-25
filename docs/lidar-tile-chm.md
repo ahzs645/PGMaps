@@ -69,6 +69,9 @@ the whole tile; most of the rest lie on lidR's chunk lines.
 - **The mosaic.** Tiles' grids sit on whole metres in one CRS, so the VRT places each at a whole-cell
   offset. A cell on the line between two tiles is filled from one tile's returns, not both.
 
+- **A web page to send.** The map's _Save as a web page…_ takes the models themselves, joined where they share a CRS and
+  whole-metre grid, read from the folder only for the part that is saved ([saving a map](map-html.md)).
+
 ### Browsers
 
 - **Chrome and Edge** (`showDirectoryPicker`): the outputs go into the folder, and a later visit
