@@ -28,6 +28,7 @@ import { failureText, lastRead } from '@/lib/state/results'
 import { useOwnedRun } from '@/lib/state/web/hooks'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { tripProgress } from '@/lib/trips/model'
+import { isTripSiteAddress } from '@/lib/trips/site'
 import { useTrips } from '@/lib/trips/web/useTrips'
 import { PackageMap } from './mini-apps/PackageMap'
 import { openAtom, removeAtom } from './mini-apps/state/web'
@@ -39,7 +40,7 @@ function shareFragment(url: string) {
 }
 
 function mapLink(url: string) {
-  if (shareFragment(url)) return undefined
+  if (shareFragment(url) || isTripSiteAddress(url)) return undefined
   try {
     return new URL(miniMapLink(url, import.meta.env.DEV).url)
   } catch {
@@ -179,6 +180,7 @@ function Library({ initial, packageId, savedKey }: { initial: string; packageId?
                 setFileError('')
                 const share = shareFragment(url)
                 if (share) return navigate({ pathname: SITE_CONFIG.sharePath, hash: share })
+                if (isTripSiteAddress(url)) return navigate('/trips', { state: { tripSite: url } })
                 open({ url, review })
               }}
             >
@@ -192,7 +194,7 @@ function Library({ initial, packageId, savedKey }: { initial: string; packageId?
                   value={url}
                   onChange={(event) => setUrl(event.target.value)}
                   disabled={busy}
-                  placeholder="ZIP, Google Drive, trip or list link"
+                  placeholder="ZIP, Google Drive, trip or site link"
                 />
               </FormField>
               {url.trim() && (

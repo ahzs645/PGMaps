@@ -60,6 +60,7 @@ it('goes directly to import or update for shared links and keeps the paste field
         setRows: vi.fn(),
         close: vi.fn(),
         confirmRemove: vi.fn(),
+        onLibrary: vi.fn(),
       }),
     )
   }

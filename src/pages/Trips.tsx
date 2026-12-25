@@ -3,11 +3,22 @@
  * or a file (docs/library-and-sharing.md, **Trips**). A shared trip opens here as a preview; saving
  * it, or adding what is new in it to the copy already kept, is one optional click.
  */
-import { ArrowLeft, Download, FileUp, Link2, MapPin, Plus, Route as RouteIcon } from 'lucide-react'
+import {
+  ArrowLeft,
+  CloudDownload,
+  Download,
+  ExternalLink,
+  FileUp,
+  Link2,
+  MapPin,
+  Plus,
+  Route as RouteIcon,
+} from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
+import { useSavedMapStyles } from '@/components/map/savedMapStyles'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
@@ -19,6 +30,8 @@ import { MapGoTo } from '@/components/ui/map-go-to'
 import { InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { BC_CENTER } from '@/components/ui/map-styles'
 import { shareOrigins } from '@/lib/library/web/useLibrary'
+import { useOfflineTool } from '@/lib/offline/offlineTools'
+import { useOnline } from '@/lib/offline/useOnline'
 import { FILE_MAX_BYTES, SHARE_FRAGMENT, readShareFile, readShareLink } from '@/lib/share/envelope'
 import { ToolState } from '@/lib/state/web/ToolState'
 import {
@@ -35,14 +48,17 @@ import {
 } from '@/lib/trips/model'
 import { readTripPlace } from '@/lib/trips/place'
 import { readSharedTrip, tripShareFile, tripShareLink } from '@/lib/trips/share'
+import { SiteTripError, fetchSiteTrip, tripSite, type TripSite } from '@/lib/trips/site'
+import { useTripStreets } from '@/lib/trips/web/useTripStreets'
 import { useTrips } from '@/lib/trips/web/useTrips'
 import { cn } from '@/lib/utils'
 import { downloadText } from '@/lib/download'
 import { DraftField } from './trips/DraftField'
 import { TripDays } from './trips/TripDays'
 import { PickPlace, TripMap } from './trips/TripMap'
+import { TripOffline } from './trips/TripOffline'
 
-type Opened = { shared: { trip: Trip; skipped: number } | null; error: string | null }
+type Opened = { shared: { trip: Trip; skipped: number } | null; error: string | null; site?: TripSite }
 const NOTHING: Opened = { shared: null, error: null }
 const attempt = (read: () => { trip: Trip; skipped: number }): Opened => {
   try {
@@ -100,6 +116,37 @@ function TripsPage() {
   const [dayId, setDayId] = useState('')
   const [newName, setNewName] = useState('')
   const [link, setLink] = useState('')
+  const [reading, setReading] = useState<string | null>(null)
+  const [showSaved, setShowSaved] = useState(false)
+  const online = useOnline()
+  useOfflineTool('trips')
+
+  /** A share link holds its trip. A site's plain address is asked for the trip it publishes. */
+  const openTyped = useCallback(async (typed: string) => {
+    const site = tripSite(typed)
+    if (!site) return setOpened(openLink(typed.trim()))
+    setOpened(NOTHING)
+    setReading(site.host)
+    try {
+      setOpened({ shared: readSharedTrip(await fetchSiteTrip(site, fetch)), error: null })
+    } catch (error) {
+      setOpened({
+        shared: null,
+        error: error instanceof Error ? error.message : String(error),
+        site: error instanceof SiteTripError ? site : undefined,
+      })
+    } finally {
+      setReading(null)
+    }
+  }, [])
+  // An address typed in Mini maps comes in the history state, never in this page's address: a link
+  // must not make a visitor's browser ask another site for something.
+  const handed = (useLocation().state as { tripSite?: unknown } | null)?.tripSite
+  useEffect(() => {
+    if (typeof handed !== 'string') return
+    window.history.replaceState({ ...window.history.state, usr: null }, '')
+    void Promise.resolve().then(() => openTyped(handed))
+  }, [handed, openTyped])
 
   const openId = params.get('trip')
   const saved = trips?.find((trip) => trip.id === openId) ?? null
@@ -107,6 +154,9 @@ function TripsPage() {
   const mine = (shared && trips?.find((trip) => trip.id === shared.id)) || null
   const merged = useMemo(() => (shared && mine ? mergeTrips(mine, shared) : null), [shared, mine])
   const trip = merged?.trip ?? shared ?? saved
+  const offline = useTripStreets(saved?.id ?? null)
+  const drawn = (!online || showSaved) && !shared ? offline.streets : undefined
+  const savedStyles = useSavedMapStyles(drawn?.map, drawn?.overview)
 
   const fit = useCallback((shown: Trip | null) => {
     const map = mapRef.current
@@ -268,6 +318,20 @@ function TripsPage() {
           >
             {merged ? 'Add to my copy' : 'Save to my trips'}
           </Button>
+          {!merged && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!trips || !online || offline.busy}
+              onClick={() => {
+                void save(shared)
+                open(shared.id)
+                void offline.download(shared)
+              }}
+            >
+              <CloudDownload /> Save for offline
+            </Button>
+          )}
           <Button size="sm" variant="ghost" onClick={() => open(mine?.id ?? null)}>
             {mine ? 'Keep mine as it is' : 'Close'}
           </Button>
@@ -342,6 +406,7 @@ function TripsPage() {
           </p>
         </div>
       </SidebarSection>
+      <TripOffline trip={saved} offline={offline} online={online} showSaved={showSaved} onShowSaved={setShowSaved} />
       <SidebarSection title="Add a stop">
         {draft ? (
           <form
@@ -451,7 +516,7 @@ function TripsPage() {
           className="flex gap-2"
           onSubmit={(event) => {
             event.preventDefault()
-            setOpened(openLink(link.trim()))
+            void openTyped(link)
             setLink('')
           }}
         >
@@ -460,11 +525,11 @@ function TripsPage() {
             aria-label="Trip link"
             inputMode="url"
             autoComplete="off"
-            placeholder="Paste a trip link"
+            placeholder="Trip link or a site’s address"
             value={link}
             onChange={(event) => setLink(event.target.value)}
           />
-          <Button size="field" type="submit" variant="outline" disabled={!link.trim()}>
+          <Button size="field" type="submit" variant="outline" disabled={!link.trim() || !!reading}>
             Open
           </Button>
           <FileButton
@@ -524,11 +589,29 @@ function TripsPage() {
         )
       }
     >
+      {reading && (
+        <SidebarSection>
+          <p role="status" className="text-xs">
+            Asking {reading} for its trip…
+          </p>
+        </SidebarSection>
+      )}
       {(opened.error || storageError) && (
         <SidebarSection>
           {opened.error && (
             <InlineAlert tone="error" title="This trip could not be opened">
               {opened.error}
+              {opened.site && (
+                <>
+                  {' '}
+                  The site may be able to send its trip here instead.
+                  <Button asChild size="sm" variant="outline" className="mt-2 flex w-fit">
+                    <a href={opened.site.handoff}>
+                      Get it from {opened.site.host} <ExternalLink />
+                    </a>
+                  </Button>
+                </>
+              )}
             </InlineAlert>
           )}
           {storageError && <InlineAlert tone="error">{storageError}</InlineAlert>}
@@ -560,6 +643,7 @@ function TripsPage() {
         ref={mapRef}
         center={BC_CENTER}
         zoom={5}
+        styles={savedStyles}
         controls={<MapControls position="top-right" />}
         onMapCreate={(map) => {
           map.once('load', () => fit(shownRef.current))

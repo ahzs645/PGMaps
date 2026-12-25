@@ -7,8 +7,8 @@ import type { MapBounds } from '@/lib/mapApps/places'
 import { inspectSheets, checkSize } from '@/lib/fieldNotes/fieldSheets'
 import { TIFF_LIMITS } from '@/lib/fieldNotes/elevationGrid'
 import { checkProjectMap, type ProjectMap } from '@/lib/fieldNotes/projectMaps'
-import { fontRanges, transfer } from '@/lib/fieldNotes/streetTransfer'
-import { MAX_BYTES, type Detail } from '@/lib/fieldNotes/streetTiles'
+import { downloadStreets } from '@/lib/fieldNotes/streetDownload'
+import type { Detail } from '@/lib/fieldNotes/streetTiles'
 
 export const visibleAreaAtom = Atom.make<MapBounds | null>(null).pipe(
   Atom.keepAlive,
@@ -58,39 +58,10 @@ export const projectMapAtom = toolRuntime
           }, readFailure)
         }
         return readWithProgress<string, ProjectMap, Error>(async (signal, progress) => {
-          const fonts: Uint8Array[] = [],
-            chunks: Uint8Array[] = []
           const { bounds, detail } = job
-          const { bytes } = await transfer(
-            { selection: { bounds, places: [] }, name: 'Streets', includeData: false, zoom: detail },
-            {
-              async get(url) {
-                const response = await fetch(url, { signal, credentials: 'omit' })
-                if (!response.ok || Number(response.headers.get('content-length')) > MAX_BYTES)
-                  throw Error('Cannot download streets. Check your connection and try a smaller area.')
-                return new Uint8Array(await response.arrayBuffer())
-              },
-              async append(data) {
-                chunks.push(data)
-              },
-              async write(name, data) {
-                fonts[fontRanges.indexOf(name.replace('.pbf', ''))] = data
-              },
-              async finish(prefix) {
-                chunks[0] = prefix
-              },
-            },
-            signal,
-            ({ done, total }) => progress('Street tiles · ' + done + ' of ' + total),
+          const map = await downloadStreets({ bounds, detail, name: 'Streets · zoom ' + detail }, fetch, signal, (p) =>
+            progress('Street tiles · ' + p.done + ' of ' + p.total),
           )
-          const tiles = new Uint8Array(bytes - fonts.reduce((s, f) => s + f.length, 0))
-          let offset = 0
-          for (const b of chunks) {
-            tiles.set(b, offset)
-            offset += b.length
-          }
-          const map: ProjectMap = { kind: 'streets', name: 'Streets · zoom ' + detail, tiles, fonts }
-          checkProjectMap(map)
           return map
         }, readFailure)
       }),

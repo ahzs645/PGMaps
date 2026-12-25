@@ -2,6 +2,7 @@ import { FieldGroup, ListItem, Text, TextInput, useNativeState } from '@expo/ui'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Keyboard } from 'react-native'
 import { useImportReview } from '@/components/map/mini-apps/useImportReview'
+import { isLibraryAddress } from '../library/links'
 import { miniMapLinkPrompt } from '@/lib/mapApps/miniMapImport'
 import { MAX_MINI_APP_BYTES } from '@/lib/mapApps/miniApp'
 import { driveNotice } from '@/lib/mapApps/miniMapDownload'
@@ -19,6 +20,8 @@ type Props = MiniMapRequest &
     close(map?: SavedMiniApp): void
     onIdle(idle: boolean): void
     confirmRemove: MapLibrary['confirmRemove']
+    /** A trip or list link, or a site's address: the library opens it once this sheet has gone. */
+    onLibrary(address: string): void
   }
 
 function report(error: unknown) {
@@ -26,7 +29,17 @@ function report(error: unknown) {
   Alert.alert('Cannot open mini map', error instanceof Error ? error.message : 'Check the file and try again.')
 }
 
-export function MiniApps({ url, packageId, close, onIdle, rows, setRows, confirmRemove, defaultKey }: Props) {
+export function MiniApps({
+  url,
+  packageId,
+  close,
+  onIdle,
+  rows,
+  setRows,
+  confirmRemove,
+  defaultKey,
+  onLibrary,
+}: Props) {
   const address = useNativeState('')
   const [input, setInput] = useState('')
   const matched = packageId && rows?.find((row) => 'manifest' in row && row.manifest.id === packageId)
@@ -71,6 +84,11 @@ export function MiniApps({ url, packageId, close, onIdle, rows, setRows, confirm
 
   function download() {
     Keyboard.dismiss()
+    if (isLibraryAddress(input)) {
+      onLibrary(input.trim())
+      setClosing(true)
+      return
+    }
     try {
       const { url: link, driveDownload } = fieldMiniMapLink(input)
       const message = driveDownload ? driveNotice : 'Field will download and store a copy on this device.\n\n' + link
@@ -170,7 +188,7 @@ export function MiniApps({ url, packageId, close, onIdle, rows, setRows, confirm
               Open ZIP
             </ListItem>
           </FieldGroup.Section>
-          <FieldGroup.Section title="Google Drive or ZIP link">
+          <FieldGroup.Section title="Trip, Google Drive or ZIP link">
             <TextInput
               testID="mini-app-url"
               value={address}
@@ -188,7 +206,7 @@ export function MiniApps({ url, packageId, close, onIdle, rows, setRows, confirm
             ) : null}
             <FieldGroup.SectionFooter>
               <Text>
-                {'PGMaps mini map ZIPs up to ' +
+                {'A trip or list link, the address of a site that shares its trip, or a mini map ZIP up to ' +
                   sizeLabel(MAX_MINI_APP_BYTES) +
                   '. Anyone with the Drive link must be able to download the file.'}
               </Text>

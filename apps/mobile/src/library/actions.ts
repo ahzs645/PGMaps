@@ -4,9 +4,10 @@ import { Alert, Share } from 'react-native'
 import { itemsFromFile, type ReadItems } from '@/lib/library/files'
 import { listShareFile, shareList, type SharedList } from '@/lib/library/share'
 import { readShareAsList } from '@/lib/trips/share'
+import { SiteTripError, fetchSiteTrip, tripSite } from '@/lib/trips/site'
 import type { LibraryList } from '@/lib/library/model'
 import type { LibraryStore } from '@/lib/library/store'
-import { looksLikeShareFile, readShareFile, readShareLink } from '@/lib/share/envelope'
+import { SHARE_FRAGMENT, looksLikeShareFile, readShareFile, readShareLink } from '@/lib/share/envelope'
 import { readDocument } from '../native/documents'
 import { parseKml } from '../shared/roadDesigner'
 import { writeExport } from '../storage/expoStorage'
@@ -17,8 +18,19 @@ export type PendingImport =
   | { kind: 'share'; read: { list: SharedList; skipped: number } }
   | { kind: 'file'; name: string; read: ReadItems }
 
-export function readLibraryLink(url: string): PendingImport {
-  return { kind: 'share', read: readShareAsList(readShareLink(url, shareOrigins())) }
+/** A share link holds its list or trip. A site's plain address is asked for the trip it publishes. */
+export async function readLibraryAddress(text: string, fetcher: typeof fetch = fetch): Promise<PendingImport> {
+  const at = text.indexOf(SHARE_FRAGMENT)
+  if (at >= 0) return { kind: 'share', read: readShareAsList(readShareLink(text.slice(at).trim(), shareOrigins())) }
+  const site = tripSite(text)
+  if (!site) throw Error('Paste a trip or list link, or the address of a site that shares its trip.')
+  try {
+    return { kind: 'share', read: readShareAsList(await fetchSiteTrip(site, fetcher)) }
+  } catch (e) {
+    if (e instanceof SiteTripError)
+      throw Error(e.message + ' Open the site in your browser and choose Open in PGMaps there, if it has it.')
+    throw e
+  }
 }
 
 /** A shared `.pgmaps.json` list, or GeoJSON, GPX or KML read as new items. */

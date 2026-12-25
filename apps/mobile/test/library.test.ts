@@ -7,6 +7,10 @@ import { incomingLink } from '../src/navigation/inbox'
 import { SITE } from '@/lib/mapApps/links'
 import { readShareAsList } from '@/lib/trips/share'
 import { shareLink, phoneShareLink, readShareLink } from '@/lib/share/envelope'
+import { streetsAround } from '@/lib/trips/offline'
+import { isLibraryAddress } from '../src/library/links'
+import { validArea, type Area } from '../src/offline/area'
+import { listPoints, savedTripMap, tripMapDownload } from '../src/offline/tripMap'
 
 vi.mock('expo-constants', () => ({ default: {} }))
 
@@ -112,5 +116,40 @@ describe('share links in the inbox', () => {
     const { lists, items } = await store.records()
     expect(lists.map((list) => [list.name, list.itemIds.length])).toEqual([['City day', 2]])
     expect(items.map((item) => item.title).sort()).toEqual(['City Hall', 'Lunch'])
+  })
+})
+
+describe('a list kept for offline', () => {
+  const point = (lng: number, lat: number) => ({
+    geometry: { type: 'Point' as const, coordinates: [lng, lat] as [number, number] },
+  })
+  it('recognises what to open: a share link from any site, or a plain address', () => {
+    expect(isLibraryAddress('http://trip.example.com/#share=v1.abc')).toBe(true)
+    expect(isLibraryAddress('trip.example.com')).toBe(true)
+    expect(isLibraryAddress('https://example.com/map.zip')).toBe(false)
+    expect(isLibraryAddress('https://drive.google.com/file/d/abc/view')).toBe(false)
+  })
+  it('saves a valid area anywhere, and finds it again only for the same places', () => {
+    const points = listPoints([point(126.978, 37.566), point(127.0, 37.55), { geometry: null }])
+    const plan = streetsAround(points)!
+    const { name, zoom, selection } = tripMapDownload('City day', points, plan)
+    const area: Area = {
+      id: '00000000-0000-4000-8000-000000000001',
+      name,
+      mode: selection.mode,
+      camera: selection.camera,
+      bounds: selection.bounds,
+      coverage: selection.coverage,
+      detail: zoom,
+      savedAt: '2027-01-01T00:00:00Z',
+      records: 0,
+      tiles: plan.tiles,
+      bytes: 1000,
+    }
+    expect(validArea(area)).toBe(true)
+    // As it comes back from the state document.
+    const kept = [JSON.parse(JSON.stringify(area)) as Area]
+    expect(savedTripMap(kept, streetsAround(points)!)?.id).toBe(area.id)
+    expect(savedTripMap(kept, streetsAround([...points, [126.92, 37.55]])!)).toBeUndefined()
   })
 })
