@@ -12,10 +12,13 @@ function problem(what, command) {
 }
 const major = Number(read('.nvmrc').trim())
 if (Number(process.versions.node.split('.')[0]) < major) problem('Node ' + major + ' or newer', 'nvm use')
+const worldgen = 'vendor/threejs-worldgen'
 const missing = [...read('.gitmodules').matchAll(/^\s*path\s*=\s*(\S+)/gm)]
   .map((m) => m[1])
-  .filter((dir) => !exists(dir + '/.git'))
+  .filter((dir) => dir !== worldgen && !exists(dir + '/.git'))
 if (missing.length) problem('submodules ' + missing.join(', '), 'git submodule update --init --recursive')
+if (!exists(worldgen + '/.git'))
+  console.log('Optional Worldgen renderer is absent. For web or desktop run npm run worldgen:checkout.')
 for (const [file, cmd] of [
   ['node_modules/vite/package.json', 'npm ci'],
   ['apps/mobile/node_modules/expo/package.json', 'npm --prefix apps/mobile ci'],

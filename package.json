@@ -185,6 +185,7 @@
     "economic-regions:sync": "npm --prefix vendor/bcdatamapper run economic-regions:sync -- && npm run data:sync-from-bcdatamapper",
     "economic-regions:validate": "npm --prefix vendor/bcdatamapper run economic-regions:validate",
     "toolkit:build": "npm run build --workspace @pgmaps/geo-toolkit",
+    "worldgen:checkout": "GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --checkout -- vendor/threejs-worldgen",
     "engines:build": "node scripts/build-engines.mjs",
     "toolkit:watch": "npm run watch --workspace @pgmaps/geo-toolkit",
     "lidar:regional": "python3 scripts/lidar/run_regional.py",

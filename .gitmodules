@@ -22,6 +22,8 @@
 [submodule "vendor/threejs-worldgen"]
 	path = vendor/threejs-worldgen
 	url = https://github.com/ahzs645/threejs-worldgen.git
+	# Xcode Cloud recurses before Field's hooks run. Web builds opt in without Blender LFS assets.
+	update = none
 [submodule "vendor/document-kit"]
 	path = vendor/document-kit
 	url = https://github.com/ahzs645/document-kit.git

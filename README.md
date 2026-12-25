@@ -8,10 +8,13 @@ From the checkout root use Node 22 (see `.nvmrc`) and npm. A fresh checkout need
 
 ```sh
 git submodule update --init --recursive
+npm run worldgen:checkout
 npm ci
 npm --prefix apps/mobile ci
 npm run setup:check
 ```
+
+For Field alone, skip `npm run worldgen:checkout`. Recursive checkout skips the Worldgen renderer so Xcode Cloud can fetch Field without downloading Blender assets. For web and desktop, run `npm run worldgen:checkout` after cloning and whenever the Worldgen pin changes. It checks out the pinned source with Git LFS downloads disabled for that command only.
 
 On an existing checkout, start with `npm run setup:check`. It reads the local setup without changing it. Check for edits inside submodules before updating them. If you work only on the website you can omit the Field install and expect the combined check to flag it.
 
