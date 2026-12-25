@@ -1167,8 +1167,9 @@ is right on site.
 #### Signs and fences in 3D
 
 The campus model builds the signs and fences from what the editor holds, so moving, turning or adding one shows at once. They
-are a layer of their own (`useThings` in `CampusModel.tsx`), each standing on the map's own ground. **Signs** and **Fences**
-under the basemaps take them off the map. The browser remembers both (`state/standing.ts`). The campus of a year before 2024
+are a layer of their own (`useThings` in `CampusModel.tsx`), each standing on the map's own ground. They are off
+until somebody turns on **Signs** or **Fences** under the basemaps, and the browser remembers both (`state/standing.ts`).
+The Places editor always shows the signs and the Access editor the fences, so neither has a switch for its own. The campus of a year before 2024
 has neither: nobody wrote down when each was put up, and the photos are from then.
 
 - **Signs** (`signPieces.ts`) come from the marks that have a `shape` and a `faces`. Sizes are per shape: the green panels
@@ -1186,7 +1187,7 @@ has neither: nobody wrote down when each was put up, and the photos are from the
   `boards`), a `height` in metres, and `gates`, each with the place `at` its middle and its `width`. A gate stays on the
   closest side when a corner moves, and goes along when the whole area does. The wires of a mesh are drawn 45 cm apart,
   as real ones would be a grey wall from any distance.
-- A fenced area is not drawn in red or amber, as the fence shows what it is. Its `mode` still says what directions do:
+- A fenced area is not drawn in red or amber, also while the fences are off. Its `mode` still says what directions do:
   `closed` and `avoid` as for any area, or `open`, which only a fenced area can be, where people walk in.
 - **Parking Lot C's yard** was measured on aerial photos to about 0.5 m, and its gate from two street photos as well, which
   agree to 0.1 m. The height of 2.4 m is from the photos. A second, fainter line goes on north of the yard on the

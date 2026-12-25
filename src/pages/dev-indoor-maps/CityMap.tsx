@@ -643,7 +643,10 @@ export default function CityMap({
     all.reduce((from, own) => (joined.set(own, from), from + own.length), 0)
     standing.current = all.length ? joined : undefined
   }, [])
-  const [signsShown, fencesShown] = [useAtomValue(signsShownAtom), useAtomValue(fencesShownAtom)]
+  // They are left out until they are asked for, but their own editors always show them.
+  const edited = placeEditor ? 'signs' : accessEditor ? 'fences' : undefined
+  const signsShown = useAtomValue(signsShownAtom) || edited === 'signs'
+  const fencesShown = useAtomValue(fencesShownAtom) || edited === 'fences'
   const early = !!past && past.year < STANDING_SINCE
   const things = useMemo(
     () => [
@@ -894,7 +897,7 @@ export default function CityMap({
               <div className="relative z-10 order-first">
                 <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={editorView?.onBase ?? setBase}>
                   <BuildingLookChoice />
-                  <StandingChoice />
+                  <StandingChoice editing={edited} />
                 </MapBasemapControl>
               </div>
               <div ref={setFitSlot} className="contents" />
