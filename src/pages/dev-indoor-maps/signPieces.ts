@@ -19,6 +19,13 @@ const ORANGE: RGB = [206, 98, 40]
 const BRICK: RGB = [190, 78, 42]
 const STONE: RGB = [186, 178, 162]
 const DARK: RGB = [58, 62, 64]
+const BLACK: RGB = [28, 30, 32]
+const SIGNAL: RGB = [196, 30, 36]
+const YELLOW: RGB = [236, 190, 40]
+const BLUE: RGB = [36, 84, 160]
+/** Bare metal, as the posts and backs of road signs are. */
+const METAL: RGB = [142, 148, 150]
+const LIME: RGB = [122, 184, 72]
 
 /** Letters on a grid three wide and five high, from the top left. */
 const letters = {
@@ -27,8 +34,13 @@ const letters = {
   b: ['#  ', '#  ', '###', '# #', '###'],
   c: ['   ', '   ', '###', '#  ', '###'],
   P: ['###', '# #', '###', '#  ', '#  '],
+  S: ['###', '#  ', '###', '  #', '###'],
+  T: ['###', ' # ', ' # ', ' # ', ' # '],
+  O: ['###', '# #', '# #', '# #', '###'],
+  3: ['###', '  #', '###', '  #', '###'],
+  0: ['###', '# #', '# #', '# #', '###'],
 } as const
-type Letter = keyof typeof letters
+type Letter = `${keyof typeof letters}`
 
 /** A sign's own axes: `right` as somebody reading that side sees it. */
 type Face = (right: number, up: number, out?: number) => Vector
@@ -87,6 +99,109 @@ function plan(add: Piece, on: Face, [l, r]: [number, number], [low, high]: [numb
   part(0.32, 0.46, 0.34, 0.64, INK, 0.016)
   part(0.52, 0.7, 0.54, 0.66, INK, 0.016)
   part(0.54, 0.64, 0.32, 0.46, INK, 0.016)
+}
+
+/** A flat shape, its corners in order round it. No corner may turn inwards. */
+function flat(add: Piece, on: Face, corners: [number, number][], colour: RGB, out = 0) {
+  const [first, ...rest] = corners.map(([right, up]) => on(right, up, out))
+  for (let i = 0; i < rest.length - 1; i += 2)
+    slab(add, [first, rest[i], rest[i + 1], rest[i + 2] ?? rest[i + 1]], colour)
+}
+type Corners = [number, number][]
+const box = (half: number, low: number, high: number): Corners => [
+  [-half, low],
+  [half, low],
+  [half, high],
+  [-half, high],
+]
+/** Eight sides, flat on top. `reach` is from the middle to a side. */
+const octagon = (reach: number, middle: number): Corners =>
+  Array.from({ length: 8 }, (_, i) => {
+    const turn = ((i + 0.5) * Math.PI) / 4
+    const far = reach / Math.cos(Math.PI / 8)
+    return [far * Math.cos(turn), middle + far * Math.sin(turn)]
+  })
+
+/** A thin metal sign on a post. Its back is bare metal. */
+interface Panel {
+  outline: Corners
+  colour: RGB
+  /** Paints it. `up` is measured from the ground. */
+  paint?: (add: Piece, on: Face) => void
+}
+/** From the middle of the post to a panel: clear of a lamp post, whose middle the sign's own post may stand in. */
+const CLEAR = 0.1
+function road(add: Piece, at: ReturnType<typeof placed>, foot: number, both: boolean, panels: Panel[], clear = CLEAR) {
+  // The model is drawn a little see-through, and what is drawn first hides what comes later behind it. So the paint
+  // comes first, from the top coat down, then the metal, then the post.
+  const held: Parameters<Piece>[] = []
+  const hold: Piece = (...point) => held.push(point)
+  for (const on of sides(at, 2 * clear, both))
+    for (const { outline, colour, paint } of panels) {
+      flat(hold, on, outline, METAL, -PAINT)
+      flat(hold, on, outline, colour)
+      paint?.(hold, on)
+    }
+  for (let i = held.length - 3; i >= 0; i -= 3) for (const point of held.slice(i, i + 3)) add(...point)
+  const ups = panels.map(({ outline }) => outline.map(([, up]) => up))
+  block(add, at, 0.07, 0.07, foot, Math.max(...ups.flat()) - 0.04, METAL)
+  // What holds each panel to the post.
+  for (const own of ups) {
+    const middle = (Math.min(...own) + Math.max(...own)) / 2
+    bar(add, at(both ? -clear : 0, 0, middle), at(clear, 0, middle), 0.05, 0.05, METAL)
+  }
+}
+/** Lines in place of words. */
+const lines = (add: Piece, on: Face, [l, r]: [number, number], top: number, step: number, longs: number[], c: RGB) =>
+  longs.forEach((long, i) =>
+    patch(add, on, [l, l + long * (r - l)], [top - i * step - step * 0.45, top - i * step], c, 0.012),
+  )
+const stopSign: Panel = {
+  outline: octagon(0.3, 2.35),
+  colour: WHITE,
+  paint(add, on) {
+    flat(add, on, octagon(0.275, 2.35), SIGNAL, 0.012)
+    write(add, on, ['S', 'T', 'O', 'P'], -0.225, 2.425, 0.15, WHITE, 0.024)
+  },
+}
+const noParking = (middle: number): Panel => ({
+  outline: box(0.16, middle - 0.16, middle + 0.16),
+  colour: WHITE,
+  paint(add, on) {
+    flat(add, on, octagon(0.13, middle), SIGNAL, 0.012)
+    flat(add, on, octagon(0.098, middle), WHITE, 0.024)
+    write(add, on, ['P'], -0.036, middle + 0.06, 0.12, BLACK, 0.036)
+    const [a, b] = [0.055, 0.08]
+    const slash: Corners = [
+      [-b, middle + a],
+      [-a, middle + b],
+      [b, middle - a],
+      [a, middle - b],
+    ]
+    flat(add, on, slash, SIGNAL, 0.048)
+  },
+})
+const wordy = (low: number): Panel => ({
+  outline: box(0.23, low, low + 0.6),
+  colour: WHITE,
+  paint: (add, on) => lines(add, on, [-0.17, 0.17], low + 0.53, 0.1, [1, 0.8, 0.95, 0.7, 0.85], INK),
+})
+/** Somebody walking. */
+function walker(add: Piece, on: Face, low: number) {
+  const part = (...corners: Corners) =>
+    flat(
+      add,
+      on,
+      corners.map(([right, up]) => [right, low + up]),
+      BLACK,
+      0.012,
+    )
+  flat(add, on, octagon(0.045, low + 0.5), BLACK, 0.012)
+  part([-0.05, 0.22], [0.05, 0.22], [0.05, 0.43], [-0.04, 0.43])
+  part([-0.15, 0], [-0.1, 0], [0.02, 0.22], [-0.05, 0.22])
+  part([0.1, 0], [0.15, 0], [0.05, 0.22], [-0.02, 0.22])
+  part([-0.14, 0.22], [-0.1, 0.2], [-0.03, 0.4], [-0.05, 0.43])
+  part([0.13, 0.22], [0.16, 0.25], [0.05, 0.43], [0.04, 0.37])
 }
 
 type Draw = (add: Piece, at: ReturnType<typeof placed>, sign: { both: boolean; map: boolean; foot: number }) => void
@@ -175,6 +290,174 @@ const shapes: Record<SignShape, Draw> = {
     for (const side of [-1, 1]) slab(add, [down(-1, side), down(1, side), top(1, side), top(-1, side)], BRICK)
     slab(add, [top(1, -1), top(1, 1), top(-1, 1), top(-1, -1)], WHITE)
   },
+  stop: (add, at, { both, foot }) => road(add, at, foot, both, [stopSign]),
+  'stop-plate': (add, at, { both, foot }) =>
+    road(add, at, foot, both, [stopSign, { outline: box(0.2, 1.82, 2), colour: WHITE }]),
+  yield: (add, at, { both, foot }) =>
+    road(add, at, foot, both, [
+      {
+        outline: [
+          [0, 1.98],
+          [0.4, 2.67],
+          [-0.4, 2.67],
+        ],
+        colour: SIGNAL,
+        paint(add, on) {
+          const middle: Corners = [
+            [0, 2.2],
+            [0.21, 2.56],
+            [-0.21, 2.56],
+          ]
+          flat(add, on, middle, WHITE, 0.012)
+        },
+      },
+    ]),
+  crossing: (add, at, { both, foot }) =>
+    road(add, at, foot, both, [
+      { outline: box(0.3, 2, 2.75), colour: WHITE, paint: (add, on) => walker(add, on, 2.1) },
+    ]),
+  speed: (add, at, { both, foot }) =>
+    road(add, at, foot, both, [
+      {
+        outline: box(0.3, 2, 2.75),
+        colour: WHITE,
+        paint(add, on) {
+          patch(add, on, [-0.22, 0.22], [2.6, 2.67], BLACK, 0.012)
+          write(add, on, ['3', '0'], -0.21, 2.5, 0.3, BLACK, 0.012)
+          patch(add, on, [-0.1, 0.1], [2.08, 2.13], BLACK, 0.012)
+        },
+      },
+    ]),
+  'speed-board': (add, at, { both, foot }) =>
+    road(add, at, foot, both, [
+      {
+        outline: box(0.38, 2.2, 3.3),
+        colour: YELLOW,
+        paint(add, on) {
+          patch(add, on, [-0.28, 0.28], [2.98, 3.06], BLACK, 0.012)
+          patch(add, on, [-0.28, 0.28], [3.12, 3.2], BLACK, 0.012)
+          patch(add, on, [-0.31, 0.31], [2.28, 2.88], BLACK, 0.012)
+        },
+      },
+    ]),
+  arrow: (add, at, { both, foot }) =>
+    road(add, at, foot, both, [
+      {
+        outline: box(0.23, 1.9, 2.65),
+        colour: WHITE,
+        paint(add, on) {
+          const head: Corners = [
+            [0.15, 1.98],
+            [0.15, 2.18],
+            [-0.05, 1.98],
+          ]
+          patch(add, on, [-0.12, -0.05], [2.3, 2.56], BLACK, 0.012)
+          const turn: Corners = [
+            [-0.12, 2.3],
+            [0.02, 2.05],
+            [0.08, 2.11],
+            [-0.05, 2.3],
+          ]
+          flat(add, on, turn, BLACK, 0.012)
+          flat(add, on, head, BLACK, 0.012)
+        },
+      },
+    ]),
+  'no-parking': (add, at, { both, foot }) => road(add, at, foot, both, [noParking(1.8)]),
+  'no-parking-words': (add, at, { both, foot }) => road(add, at, foot, both, [noParking(2.14), wordy(1.36)]),
+  reserved: (add, at, { both, foot }) =>
+    road(add, at, foot, both, [
+      {
+        outline: box(0.23, 1.9, 2.65),
+        colour: SIGNAL,
+        paint(add, on) {
+          lines(add, on, [-0.17, 0.17], 2.57, 0.11, [1, 0.8, 0.9], WHITE)
+          write(add, on, ['P'], -0.075, 2.2, 0.24, WHITE, 0.012)
+        },
+      },
+    ]),
+  accessible: (add, at, { both, foot }) =>
+    road(add, at, foot, both, [
+      {
+        outline: box(0.23, 1.8, 2.4),
+        colour: WHITE,
+        paint(add, on) {
+          patch(add, on, [-0.17, 0.17], [2, 2.34], BLUE, 0.012)
+          // A seat, its back and its wheel.
+          flat(add, on, octagon(0.03, 2.29), WHITE, 0.024)
+          patch(add, on, [-0.02, 0.02], [2.14, 2.25], WHITE, 0.024)
+          patch(add, on, [-0.02, 0.09], [2.14, 2.17], WHITE, 0.024)
+          patch(add, on, [0.06, 0.09], [2.04, 2.14], WHITE, 0.024)
+          patch(add, on, [-0.09, 0.04], [2.04, 2.07], WHITE, 0.024)
+          patch(add, on, [-0.09, -0.06], [2.04, 2.17], WHITE, 0.024)
+          patch(add, on, [-0.12, 0.12], [1.86, 1.92], GREEN, 0.012)
+        },
+      },
+    ]),
+  words: (add, at, { both, foot }) => road(add, at, foot, both, [wordy(1.6)]),
+  symbol: (add, at, { both, foot }) =>
+    road(add, at, foot, both, [
+      {
+        outline: box(0.15, 1.65, 1.95),
+        colour: WHITE,
+        paint(add, on) {
+          flat(add, on, octagon(0.055, 1.84), BLACK, 0.012)
+          patch(add, on, [-0.1, 0.1], [1.7, 1.74], BLACK, 0.012)
+        },
+      },
+    ]),
+  /** Further out than the others: a parking lot's posts are thick. */
+  'lot-plate': (add, at, { both, foot }) =>
+    road(
+      add,
+      at,
+      foot,
+      both,
+      [
+        {
+          outline: box(0.25, 2.9, 3.6),
+          colour: WHITE,
+          paint(add, on) {
+            patch(add, on, [-0.25, 0.25], [3.08, 3.38], LIME, 0.012)
+            patch(add, on, [-0.17, 0.17], [2.97, 3.03], INK, 0.012)
+            patch(add, on, [-0.17, 0.17], [3.45, 3.52], INK, 0.012)
+          },
+        },
+      ],
+      0.18,
+    ),
+  ways: (add, at, { both, foot }) =>
+    road(add, at, foot, both, [
+      {
+        outline: box(0.55, 2.2, 3),
+        colour: WHITE,
+        paint(add, on) {
+          patch(add, on, [-0.4, 0.4], [2.83, 2.92], GREEN, 0.012)
+          patch(add, on, [-0.55, -0.02], [2.2, 2.74], DEEP, 0.012)
+          for (const top of [2.64, 2.5, 2.36]) patch(add, on, [-0.48, -0.12], [top - 0.05, top], WHITE, 0.024)
+          for (const top of [2.64, 2.5, 2.36]) patch(add, on, [0.06, 0.45], [top - 0.05, top], INK, 0.012)
+        },
+      },
+    ]),
+  directions(add, at, { both, foot }) {
+    for (const side of [-0.5, 0.5]) {
+      const post: typeof at = (ahead, right, up) => at(ahead, side + right, up)
+      block(add, post, 0.09, 0.09, foot, 1.4, METAL)
+    }
+    block(add, at, 1.4, 0.06, 1.4, 2.15, DEEP)
+    for (const on of sides(at, 0.06, both)) {
+      patch(add, on, [-0.7, 0.7], [1.4, 2.15], GREEN)
+      lines(add, on, [-0.55, 0.55], 2.05, 0.15, [0.5, 1, 0.8, 0.9], WHITE)
+    }
+  },
+  'street-name': (add, at, { both, foot }) =>
+    road(add, at, foot, both, [
+      {
+        outline: box(0.5, 2.7, 2.92),
+        colour: GREEN,
+        paint: (add, on) => patch(add, on, [-0.4, 0.4], [2.77, 2.85], WHITE, 0.012),
+      },
+    ]),
 }
 function notice(add: Piece, at: ReturnType<typeof placed>, thick: number, both: boolean) {
   for (const on of sides(at, thick, both)) {

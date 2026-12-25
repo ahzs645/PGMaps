@@ -55,7 +55,7 @@ interface KindInfo {
   words?: string
   /** Not a place to walk to: directions never end at it, and it is found only by name. */
   avoid?: true
-  /** For an emergency only: it is found like any other, but directions never end at it. */
+  /** It is found like any other, but directions never end at it: it is for an emergency only, or for drivers. */
   noWalk?: true
   /** Big enough to find the way by: outdoors its name stands under it. */
   landmark?: true
@@ -88,6 +88,14 @@ const kinds = {
   lockers: { label: 'Lockers', group: 'service' },
   directory: { label: 'Directory board', group: 'service', words: 'map sign', front: true },
   sign: { label: 'Sign', group: 'service', words: 'signs signpost signage wayfinding', quiet: true, front: true },
+  'road-sign': {
+    label: 'Road sign',
+    group: 'service',
+    words: 'signs traffic',
+    noWalk: true,
+    quiet: true,
+    front: true,
+  },
   'accessible-parking': { label: 'Accessible parking', group: 'service', words: 'disabled wheelchair', quiet: true },
   'pregnancy-parking': {
     label: 'Pregnancy parking',
@@ -125,12 +133,13 @@ export type MarkKind = keyof typeof kinds
 export const markKinds: Readonly<Record<MarkKind, KindInfo>> = kinds
 /** Whether directions never end at this kind of mark. */
 export const noDirections = (kind: MarkKind) => !!(markKinds[kind].avoid || markKinds[kind].noWalk)
+const isSign = (kind: MarkKind) => kind === 'sign' || kind === 'road-sign'
 /**
  * The marks a map shows by itself. The one that is chosen shows whatever its kind. `safety` adds the safety
  * points and the reserved parking, which leaves only the signs out.
  */
 export const plainMarks = (marks: readonly CampusMark[], chosen?: string, safety = false) =>
-  marks.filter(({ id, kind }) => id === chosen || !markKinds[kind].quiet || (safety && kind !== 'sign'))
+  marks.filter(({ id, kind }) => id === chosen || !markKinds[kind].quiet || (safety && !isSign(kind)))
 export const isMarkKind = (value: unknown): value is MarkKind =>
   typeof value === 'string' && Object.keys(kinds).includes(value)
 export const markColour = (mark: CampusMark) => markGroups[markKinds[mark.kind].group].colour
@@ -151,6 +160,24 @@ export const signShapes = {
   'on-post': 'Small sign on a lamp post',
   plate: 'Plate on a fence or gate',
   pillar: 'Pillar with a plaque',
+  // Of the road. Those on a lamp post stand at its middle, so their own post is inside it.
+  stop: 'Stop sign',
+  'stop-plate': 'Stop sign with a small plate',
+  yield: 'Yield sign',
+  crossing: 'Pedestrian crossing',
+  speed: 'Speed limit, 30 km/h',
+  'speed-board': 'Board that shows your speed',
+  arrow: 'Keep right',
+  'no-parking': 'No parking',
+  'no-parking-words': 'No parking over a notice',
+  reserved: 'Red parking sign',
+  accessible: 'Accessible parking',
+  words: 'White notice',
+  symbol: 'Small white sign with a symbol',
+  'lot-plate': 'Green sign on a parking lot’s lamp post',
+  ways: 'Building directions on a lamp post',
+  directions: 'Green board on two posts',
+  'street-name': 'Street name',
 } as const
 export type SignShape = keyof typeof signShapes
 export const isSignShape = (value: unknown): value is SignShape =>
@@ -302,8 +329,10 @@ export function searchMarks(marks: readonly CampusMark[], query: string): Campus
     if (avoid && !asked.some((word) => word.length > 2 && ['emergency', 'fire'].some((w) => w.startsWith(word))))
       return false
     // Nor does a lot's name ask for the sign that points to it.
-    if (kind === 'sign' && !asked.some((word) => word.length > 2 && words(more).some((w) => w.startsWith(word))))
-      return false
+    const forSign = (word: string) => word.length > 2 && words(more).some((w) => w.startsWith(word))
+    if (isSign(kind) && !asked.some(forSign)) return false
+    // There are so many on the roads that "sign" alone does not ask for them.
+    if (kind === 'road-sign' && asked.every((word) => 'signs'.startsWith(word))) return false
     return asked.every((word) => own.some((w) => w.startsWith(word)))
   })
 }

@@ -1176,6 +1176,12 @@ has neither: nobody wrote down when each was put up, and the photos are from the
   were measured in the street photos and checked against the lidar, whose highest points on the signs are 2.1 to 2.5 m up.
   Words that could not be read are plain lines. The splats are too coarse to measure a sign's face from, and
   nothing of them or of the photos is in the repo.
+- **Road signs** are marks of the kind `road-sign`, 109 of them: 23 stop signs, 3 yield signs, 14 pedestrian crossing signs, 5 speed
+  limits of 30 km/h, the board that shows a driver's speed, and the parking, notice and direction signs on lamp posts and
+  posts of their own. Their panels are the usual sizes (a stop sign is 60 cm) at the usual heights, not measured ones. One on a
+  lamp post is `at` the middle of the lamp post, so its own post is inside it, and every panel is 10 cm out from the middle.
+  The paint is drawn before the metal and the post, as the model is a little see-through and what is drawn later behind
+  something is hidden.
 - **Fences** (`fencePieces.ts`) come from the areas in `closed-areas.json` that have a `fence`: a `kind` (`mesh`, `rails` or
   `boards`), a `height` in metres, and `gates`, each with the place `at` its middle and its `width`. A gate stays on the
   closest side when a corner moves, and goes along when the whole area does. The wires of a mesh are drawn 45 cm apart,
@@ -2886,9 +2892,10 @@ says what kinds there are and checks the file.
 
 - **Left off the map** until they are searched for: the `quiet` kinds, which are muster points, naloxone kits,
   help phones, accessible and pregnancy parking, and signs. **Show safety points and reserved parking** in the page's panel
-  shows them all but the signs, and one that is chosen always shows. Defibrillators stay.
+  shows them all but the signs and road signs, and one that is chosen always shows. Defibrillators stay.
 - **Signs** are found only by a search with a word for them, such as `entrance sign`, so that a search for a lot does not
   list the sign that points to it. One that is chosen has an arrow for the way it faces.
+- **Road signs** need more than `sign`, such as `stop sign`, `parking sign` or `road sign`, and directions never lead to one.
 - **Outdoors on the map** they show from zoom 16, so the whole campus stays clear.
   A `landmark` kind (a parking lot, a building without a floor plan) has its name
   under it. The editor always shows them all.
@@ -2941,6 +2948,18 @@ north-east of where the photos had put them, and the splats made from the same p
 Those five are good to about 0.3 m and the others to about 1 m. The front of the pay parking sign at Neyoh is known to
 about 15 degrees. Most of the words are too small to read there, so read them on site and put them in the notes. The board on
 the grass by the plaza has the same green top and white panel as the one by the bus loop, so it is marked as a third campus map.
+
+The road signs come from the same photos. Those on their own posts were placed from two to seven photos each and moved
+by the same 1 m, which makes most of them good to about 1 m. Those on a lamp post stand where the lamp post does. The ways they face were worked
+out from the photos they can be read in, to about 20 degrees, and to about 30 for the small ones on lamp posts.
+Look at these on site:
+
+- Nearly all the small plates are too small to read in the photos, so their notes say nothing about the words. Six more lamp
+  posts have a plate that could not even be told apart (`lights` 16, 25, 27, 40, 59 and 64 in `outdoor-pieces.json`), and those are left out.
+- The eight small white signs with a black symbol and a bar look alike. What they mean is not known.
+- Left out too: the street name that hangs from the pole at the University Way junction and the road name over the 30 km/h sign
+  on Ceremonial Road, the large white board on wooden posts by the Sport Centre, the sandwich boards, and the notices on walls.
+- The numbers on the red parking signs are not drawn.
 
 The lockers on Floor 3 of 06 are a mark, not a bank in
 `locker-banks.json`, because their numbers are not known.

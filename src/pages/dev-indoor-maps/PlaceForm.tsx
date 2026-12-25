@@ -170,7 +170,7 @@ export default function PlaceForm({
         {words(
           'note',
           'Note',
-          kind === 'sign'
+          kind === 'sign' || kind === 'road-sign'
             ? 'What it says, or where it points.'
             : 'Shown with it, such as “beside the cashier windows”.',
         )}

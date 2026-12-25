@@ -19,12 +19,12 @@ const reach = (points: Vector[], axis: 0 | 1 | 2) => {
 }
 
 it('builds every sign that is on the map, on the ground', () => {
-  expect(signs).toHaveLength(17)
+  expect(signs).toHaveLength(126)
   for (const mark of signs) {
     const points = drawn(mark)
     expect(points.length % 3, mark.id).toBe(0)
     expect(Math.min(...points.map((p) => p[2])), mark.id).toBeGreaterThanOrEqual(0)
-    expect(Math.max(...points.map((p) => p[2])), mark.id).toBeLessThan(3.2)
+    expect(Math.max(...points.map((p) => p[2])), mark.id).toBeLessThan(3.7)
     expect(points.flat().every(Number.isFinite), mark.id).toBe(true)
   }
 })
@@ -37,6 +37,21 @@ it('turns a sign the way its mark faces', () => {
   // The plate itself is in front of its post.
   expect(drawn(sign({ shape: 'on-post', faces: 90 })).every(([east]) => east > 0.08)).toBe(true)
   expect(drawn(sign({ shape: 'on-post', faces: 180 })).every(([, y]) => y < -0.08)).toBe(true)
+})
+
+it('leaves the back of a road sign bare', () => {
+  const colours = (own: Partial<StandingSign>, front: boolean) => {
+    const seen = new Set<string>()
+    const add: Piece = (_, north, up, colour) => {
+      // Past the metal the sign is made of.
+      if (up > 2.1 && (front ? north > 0.12 : north < -0.12)) seen.add(colour.join())
+    }
+    signThing(sign({ shape: 'stop', ...own })).draw(() => add, [0], 0)
+    return seen.size
+  }
+  expect(colours({}, true)).toBe(2)
+  expect(colours({}, false)).toBe(0)
+  expect(colours({ bothSides: true }, false)).toBe(2)
 })
 
 it('paints the back only where it can be read', () => {

@@ -143,6 +143,22 @@ describe('finding a mark', () => {
       ).toEqual([])
   })
 
+  it('finds the signs of the road by what they are, and never leads to one', () => {
+    const road = marks.filter((mark) => mark.kind === 'road-sign')
+    expect(road).toHaveLength(109)
+    expect(plainMarks(marks, undefined, true).some((mark) => mark.kind === 'road-sign')).toBe(false)
+    expect(found('stop sign')).toHaveLength(23)
+    expect(found('stop signs')).toHaveLength(23)
+    expect(found('yield sign')).toHaveLength(3)
+    expect(found('road sign')).toEqual(expect.arrayContaining(road.map(({ id }) => id)))
+    for (const query of ['sign', 'signs', 'stop', 'bus stop', 'Parking Lot B', 'crossing'])
+      expect(
+        found(query).filter((id) => id.startsWith('road-')),
+        query,
+      ).toEqual([])
+    expect(noDirections('road-sign')).toBe(true)
+  })
+
   it('says what a sign or a board outdoors looks like in 3D, and nothing else does', () => {
     const sign = { id: 'a', kind: 'sign', name: 'A', floor: 'outdoors', at: [-122.81, 53.89], shape: 'upright' }
     expect(markProblems(sign)).toEqual([])
@@ -231,9 +247,16 @@ describe('walking to a mark', () => {
     }
   })
 
-  it('never leads to what is for an alarm or a fire, wherever it is', () => {
+  it('never leads to what is for an alarm, a fire or drivers, wherever it is', () => {
     const never = Object.keys(markKinds).filter((kind) => noDirections(kind as keyof typeof markKinds))
-    expect(never.sort()).toEqual(['assembly-point', 'emergency-exit', 'fire-alarm', 'fire-extinguisher', 'refuge-area'])
+    expect(never.sort()).toEqual([
+      'assembly-point',
+      'emergency-exit',
+      'fire-alarm',
+      'fire-extinguisher',
+      'refuge-area',
+      'road-sign',
+    ])
     for (const kind of never)
       expect(markEnd({ ...one('cashier-windows-07'), kind: kind as 'fire-alarm' }, campus, stats), kind).toBeUndefined()
   })
