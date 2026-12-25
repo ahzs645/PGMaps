@@ -611,7 +611,7 @@ map. Walking time is the whole distance at 1.2 m a second.
 `pyproj`, `tifffile` and `imagecodecs`.
 
 - `campus-ground.bin` holds bare ground every 2 m. A cell under a roof or far
-  from a ground return is left out, so 86% is measured and a walk through a
+  from a ground return is left out, so 90% is measured and a walk through a
   building has no height rather than an invented one. `campus-ground.json`
   describes the grid, the inputs' digests and the doors.
 - `trail-terrain.json` holds approach samples. The surface model masks
@@ -1168,7 +1168,7 @@ is right on site.
 
 **Buildings and floors** in the Basemap menu has two choices. **Simple** is the drawing's own colours and the one that
 the map starts with. **Real materials** gives each closed building what it is built of, and the floors inside too: see
-"Real materials inside" below. The browser remembers the choice (`state/buildingLook.ts`). The rest of this section's
+"Real materials inside" below. The same choice is first in the **Developer** panel. The browser remembers the choice (`state/buildingLook.ts`). The rest of this section's
 code and data load with the second choice only.
 
 `building-materials.json` is the one file to edit:
@@ -2236,7 +2236,7 @@ Each cubic uses 12 subdivisions with a 2 cm simplification tolerance.
 Each control handle spans at most one third of the shorter adjoining
 segment and extends at most 80 cm sideways. That keeps the line within
 60 cm of its original segment in the campus projection. Turns over 120
-degrees stay sharp. Preserve the 32 road intersections as straight
+degrees stay sharp. Preserve the 35 road intersections as straight
 segments (`roadEdges`). Two of them (e0166 and e0167) only touch the line
 of University Way, which runs along the inside of the curve beside L08.
 The terrace still uses the deck drawing. A tap on a curve projects to
@@ -2923,6 +2923,12 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
 
 - **On the map** `ParkingStalls.tsx` draws the stalls and the planted islands from zoom 16.5.
   `keepOnGround` keeps them before the floors and buildings.
+- **How many there are** `stallsOf` in `parkingStalls.ts` counts the stalls of a lot from its lines, so the count follows
+  the drawing. A stall is the space between two lines side by side, or between two short ticks along a kerb. In December
+  2026 there were 1,540: Lot A 471, Lot B 416, Lot C 187, Sport Centre south 185, Residence 150, Sport Centre west 90, by
+  McCaffray Hall 21, Lab Parking 11 and by the library 9. The stalls that are not drawn are not counted. A search for
+  `parking` gives each lot's number, and a lot that is chosen has a number in every stall from zoom 18
+  (`StallNumbers.tsx`), to count on the map. They are not numbers painted on the ground.
 - **Roads and walks the basemap does not have** are in `campus-roads.json`, each as the shape of its pavement, with a
   `kind`: `road`, `parking`, `walk` or `crossing`, or `garden`, `bed`, `water`, `track` or `plot`. `CampusRoads.tsx` draws roads and lots in the basemap's road colours,
   just before its own minor roads, so one opens onto the road it joins. Walks go over them a tone darker with a thin
@@ -2946,6 +2952,16 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
     shows on both sides. The gravel path in the north rock garden is drawn but not in directions, as it was not seen to
     meet a walk. Left out: seats, boulders, signs, the garden shed, the sand and bark in the terrace's beds, the dry
     basin in the middle of the east loop, and the End View Vista and Lilac Walk, whose places are not known.
+
+  - The UNBC Forestry Club's Christmas tree farm, north of campus on the east side of the UNBC Connector trail. UNBC's
+    story of 19 September 2016 puts it "north of the Teaching and Learning Centre" along "an access road/walking trail",
+    3.4 ha of spruce and Douglas-fir planted a part at a time. No source gives a map. The clearing drawn is the only one found that
+    fits: it was forest in 2010, was partly cleared by 2018, was 1.7 ha in the lidar of July 2024, and has rows of small
+    evergreens at its north end in the photo of May 2026. The shape (`tree-farm`) is that clearing, so it has to be drawn
+    again as more is cleared. Whether trees are for sale is not known.
+    W81 goes there from the ring road, by the lane west of Lot C, a path through the trees and the trail, whose line was
+    checked against the City's trail layer. W82 is the gap in the trees between the trail and the clearing. Neither has
+    been walked.
 
   Their edges were traced from an aerial photo, to about 0.3 m. Shapes that meet share their edge, or overlap: a strip
   of ground between two walks shows as a break in the path, and `campusPage.test.ts` looks for one.
@@ -3188,7 +3204,9 @@ in PGMaps to check all 24 matches against the public projection.
 After reviewing changes, use `--write` to regenerate the ground controls
 in `entrances.json` and the additional links and distance table in
 `approaches.json`. When changing `campus-paths.json`, check the ground
-grid bounds and refresh its input digest in `campus-ground.json`.
+grid bounds and refresh its input digest in `campus-ground.json`. Run
+`prepare-ground.py` again when a path goes past the grid. It keeps the
+heights already there and adds rows or columns on that side.
 
 Keeping
 only the directory in OpenIndoorMaps would also require a versioned source

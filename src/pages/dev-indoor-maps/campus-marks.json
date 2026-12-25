@@ -648,6 +648,14 @@
       "source": "UNBC pregnancy parking map and aerial photos"
     },
     {
+      "id": "parking-lot-library",
+      "kind": "parking-lot",
+      "name": "Parking by the library",
+      "floor": "outdoors",
+      "at": [-122.812674, 53.893364],
+      "source": "UNBC campus and parking maps, March 2026, and aerial photos"
+    },
+    {
       "id": "parking-lot-03",
       "kind": "parking-lot",
       "name": "Parking by McCaffray Hall",
@@ -1045,6 +1053,15 @@
       "floor": "outdoors",
       "at": [-122.8175957, 53.8893506],
       "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
+    },
+    {
+      "id": "tree-farm",
+      "kind": "tree-farm",
+      "name": "Christmas tree farm",
+      "floor": "outdoors",
+      "at": [-122.8156086, 53.8993726],
+      "note": "The UNBC Forestry Club’s, beside the UNBC Connector trail north of campus.",
+      "source": "Lidar, 2024, and aerial photo, 2026; from unbc.ca, 19 September 2016"
     }
   ]
 }

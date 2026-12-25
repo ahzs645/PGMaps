@@ -138,7 +138,7 @@ describe('finding a mark', () => {
       'shower-08',
     ])
     expect(found('shower')).toHaveLength(2)
-    expect(found('parking lot').filter((id) => id.startsWith('parking-lot-'))).toHaveLength(8)
+    expect(found('parking lot').filter((id) => id.startsWith('parking-lot-'))).toHaveLength(9)
     expect(found('residence')).toEqual(expect.arrayContaining(['residence-1', 'residence-2']))
   })
 

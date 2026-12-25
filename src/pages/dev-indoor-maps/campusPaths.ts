@@ -157,6 +157,9 @@ const roadEdges = new Set([
   'e7301',
   'e7399',
   'e8101',
+  'e8701',
+  'e8703',
+  'e8706',
 ])
 
 /** A cubic through the original vertices. The two handles at a bend share

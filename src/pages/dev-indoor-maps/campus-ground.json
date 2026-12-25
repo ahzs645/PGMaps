@@ -7,17 +7,17 @@
     "ground-support-distance.tif": "f2d28881bce2cacc0a650e237dbdf2d3bd86bfdf51b00ffbbee589a643a14c26"
   },
   "trails": "979ca7675b1b1b61d01e10757f10b4fd716dc1c94c035f148066547b3c4ba1ab",
-  "paths": "3dccb61d6b3794b4f9f53d848b085eac6c0ee3b2c3b402c1e9923925888ca729",
-  "sha256": "888eaf93c3a34f4af95ed216d85d890b587461514521caf57a1de16111b57745",
+  "paths": "3cff0e8d2246bebd33d3dbefd772700b981ddeb13f86111d8ccf2397e197cfaa",
+  "sha256": "58ff03f0e23e268ea59b757eeb00ab3287672a38f9cbfe9f3ab50cf3dfeb4cd6",
   "west": -122.81806945000001,
-  "north": 53.895627659999995,
+  "north": 53.90013718209845,
   "step": [
     3.0486193995433222e-05,
     1.796622349982034e-05
   ],
   "columns": 329,
-  "rows": 494,
-  "base": 711,
+  "rows": 745,
+  "base": 628,
   "floor1": 760.9,
   "floor1Spread": 1.2,
   "doors": [

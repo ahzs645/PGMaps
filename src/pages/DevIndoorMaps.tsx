@@ -32,6 +32,7 @@ import { layerShown, type EditorLayer } from './dev-indoor-maps/editor/layers'
 import type { Tap } from './dev-indoor-maps/editorMapView'
 import { editorLayersAtom, pickListAtom, type PickItem } from './dev-indoor-maps/state/editorView'
 import { MarkPicture } from './dev-indoor-maps/MarkPicture'
+import { StallCount } from './dev-indoor-maps/StallNumbers'
 import {
   isMark,
   markKinds,
@@ -95,6 +96,7 @@ import { useOwnedRun, useRead } from '@/lib/state/web/hooks'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { cn } from '@/lib/utils'
 import { failureText, settledSuccess } from '@/lib/state/results'
+import { BuildingLookChoice } from './dev-indoor-maps/BuildingLookChoice'
 import { GuideDrawing, GuidePanel, useGuide } from './dev-indoor-maps/CampusGuide'
 import { entryName } from './dev-indoor-maps/guide'
 import {
@@ -386,9 +388,15 @@ function PlaceInput({
             <MarkPicture mark={place} className="size-12 rounded border p-0.5" />
           </span>
         }
-        detail={[place.name !== kind && kind, place.building && 'Building ' + place.building, place.note]
-          .filter(Boolean)
-          .join(' · ')}
+        detail={
+          place.kind === 'parking-lot' ? (
+            <StallCount mark={place} otherwise={kind} />
+          ) : (
+            [place.name !== kind && kind, place.building && 'Building ' + place.building, place.note]
+              .filter(Boolean)
+              .join(' · ')
+          )
+        }
         entries={[]}
         clearLabel={'Clear ' + label}
         onClear={() => choose()}
@@ -467,9 +475,15 @@ function PlaceInput({
           key={mark.id}
           leading={<MarkPicture mark={mark} />}
           title={mark.name}
-          subtitle={[mark.building && 'Building ' + mark.building, mark.note ?? markKinds[mark.kind].label]
-            .filter(Boolean)
-            .join(' · ')}
+          subtitle={
+            mark.kind === 'parking-lot' ? (
+              <StallCount mark={mark} otherwise={markKinds[mark.kind].label} />
+            ) : (
+              [mark.building && 'Building ' + mark.building, mark.note ?? markKinds[mark.kind].label]
+                .filter(Boolean)
+                .join(' · ')
+            )
+          }
           trailing={markFloor(mark)}
           onClick={() => show(mark)}
         />
@@ -1557,6 +1571,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         className="text-sm"
         contentClassName="space-y-2 [&>button]:w-full [&>button]:justify-start [&>a]:w-full [&>a]:justify-start"
       >
+        {/* The same choice as in the Basemap menu. */}
+        <BuildingLookChoice />
         <ToggleRow
           label="Show indoor paths"
           icon={Route}

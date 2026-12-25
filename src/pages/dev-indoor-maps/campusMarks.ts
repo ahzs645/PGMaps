@@ -98,6 +98,7 @@ const kinds = {
   path: { label: 'Path', group: 'feature', words: 'trail walk bike' },
   bridge: { label: 'Bridge', group: 'feature', words: 'footbridge' },
   garden: { label: 'Garden', group: 'feature', words: 'David Douglas botanical plants flowers', landmark: true },
+  'tree-farm': { label: 'Tree farm', group: 'feature', words: 'Xmas trees forestry club', landmark: true },
   'bus-stop': { label: 'Bus stop', group: 'service', words: 'transit' },
   ramp: { label: 'Ramp', group: 'service', words: 'wheelchair step-free' },
   'hearing-help': { label: 'Hearing assistance', group: 'service', words: 'loop listening' },

@@ -275,6 +275,9 @@
       "note": "By 2006.",
       "lots": [
         "Library"
+      ],
+      "marks": [
+        "parking-lot-library"
       ]
     },
     {
@@ -439,6 +442,19 @@
         "title": "Prince George Citizen, 18 Aug 2015: UNBC to shed light on solar power",
         "url": "https://www.princegeorgecitizen.com/local-news/unbc-to-shed-light-on-solar-power-3719329"
       }
+    },
+    {
+      "id": "tree-farm",
+      "name": "Christmas tree farm",
+      "year": 2016,
+      "note": "The Forestry Club began it.",
+      "source": {
+        "title": "UNBC, 19 Sept 2016: Christmas Tree Farm takes root",
+        "url": "https://www.unbc.ca/newsroom/unbc-stories/christmas-tree-farm-takes-root-thanks-unbc-forestry-club"
+      },
+      "marks": [
+        "tree-farm"
+      ]
     },
     {
       "id": "bus-shelter",

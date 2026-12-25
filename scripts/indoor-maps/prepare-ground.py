@@ -73,8 +73,20 @@ nodes = np.array(
 )
 west, south = nodes.min(0) - 0.0006
 east, north = nodes.max(0) + 0.0006
-step = [2 / (111320 * np.cos(np.deg2rad(53.891))), 2 / 111320]
-columns, lines = int((east - west) / step[0]), int((north - south) / step[1])
+# The grid keeps its corner and grows by whole cells, so the heights already in it stay as they are. It grows on a side
+# where a path has less than about 7 m left, to 65 m past that path.
+kept = json.loads((page / 'campus-ground.json').read_text())
+step = kept['step']
+
+
+def grow(cells):
+    return int(np.ceil(cells)) if cells > 30 else 0
+
+
+before = dict(west=grow((kept['west'] - west) / step[0]), north=grow((north - kept['north']) / step[1]))
+columns = before['west'] + kept['columns'] + grow((east - kept['west']) / step[0] - kept['columns'])
+lines = before['north'] + kept['rows'] + grow((kept['north'] - south) / step[1] - kept['rows'])
+west, north = kept['west'] - before['west'] * step[0], kept['north'] + before['north'] * step[1]
 LNG, LAT = np.meshgrid(west + (np.arange(columns) + 0.5) * step[0], north - (np.arange(lines) + 0.5) * step[1])
 E, N = utm.transform(LNG, LAT)
 
