@@ -22,6 +22,8 @@ export function ViewSettings({
   slice,
   onSlicing,
   onSlice,
+  onGround,
+  onOnGround,
   tall,
   onTall,
   opacity,
@@ -43,6 +45,9 @@ export function ViewSettings({
   slice: Slice | null
   onSlicing: (on: boolean) => void
   onSlice: (slice: Slice) => void
+  /** Null where no recorded elevation is in doubt. */
+  onGround: boolean | null
+  onOnGround: (on: boolean) => void
   tall: number
   onTall: (times: number) => void
   /** Null without the ground. */
@@ -54,7 +59,7 @@ export function ViewSettings({
       label="View settings"
       icon={<SlidersHorizontal className="size-3.5" aria-hidden />}
       buttonSize="field"
-      count={Number(!!estimate) + Number(!!slice) + Number(tall !== 1)}
+      count={Number(!!estimate) + Number(!!slice) + Number(!!onGround) + Number(tall !== 1)}
       align="end"
       width={256}
     >
@@ -122,6 +127,9 @@ export function ViewSettings({
             </>
           )}
         </div>
+        {onGround !== null && (
+          <ToggleRow active={onGround} label="Use ground height" onClick={() => onOnGround(!onGround)} />
+        )}
         <Setting name="Heights">
           <SegmentedControl
             label="Heights"

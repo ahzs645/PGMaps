@@ -141,11 +141,5 @@ export const gradeLegend = (metal: number, theme: Theme) => [
   ...[NOT_DETECTED, ...classLabels(metal)].map((label, index) => ({ label, color: GRADE_COLORS[theme][index] })),
 ]
 
-/** A grade's colour, or null below the class an estimate is shown from. */
-export const estimateColor = (metal: number, theme: Theme, from: number) => (grade: number) => {
-  const group = gradeClass(metal, grade)
-  return group >= from ? GRADE_COLORS[theme][group] : null
-}
-
 export const gradeColor = (metal: number, theme: Theme, grade: number) => GRADE_COLORS[theme][gradeClass(metal, grade)]
 export const gradeColors = (theme: Theme) => GRADE_COLORS[theme]

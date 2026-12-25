@@ -66,10 +66,25 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
   the app's other 3D maps use, over at most 4 km either side of the holes' middle.
   Only tile squares are asked for, never a hole's position. The elevation map is
   moved up or down by the middle difference to meet the recorded elevations, and
-  **the recorded elevations are never changed**: across 45 reports half the holes
-  were then within 2 m of it, and 3% more than 40 m off. A hole with no elevation
-  starts on the ground, and one over 30 m from it gets a warning. With no tiles the
-  holes hang from a flat grid.
+  **the recorded elevations are never changed**. Every hole with one was compared
+  (December 2026: 6,384 holes in 462 reports, tiles of zoom 12): half were within
+  4.5 m of the map as recorded, 90% within 19 m and 6% over 30 m off. Moved to meet
+  its report, half were within 2.5 m and 4% over 30 m off. A hole with no elevation
+  starts on the ground (617 holes). Four warnings (`checks.ts`): a hole over 30 m
+  from the moved ground; a report whose ground had to be moved over 30 m, which
+  would else hide its error; elevations that look like metres converted from feet by
+  mistake (`elevationFactor`: at least 3 holes, all off as recorded and all meeting
+  the ground with that undone; two reports); and one elevation for every hole over
+  ground that varies by more than 30 m (four reports). With no tiles the holes hang
+  from a flat grid.
+- **Use ground height** (`placeHoles`, `isDoubtful`) starts a report's holes from the
+  ground in place of their recorded elevations, in the drawing only. It is offered
+  where one of those warnings applies and a hole would move 5 m or more, and is on
+  from the start only for the unit mistake, the one case where the elevations are
+  known to be what is wrong. Elsewhere the hole's place may be, and the ground there
+  no better. While on, the grid's label says the holes were moved and the warnings say
+  so too: never move them without both. Underground holes keep their distance from the
+  middle of the others.
 - **Overlapping samples** (`withoutOverlaps`): the shortest sample speaks for its
   depth, and samples of the same length are averaged, so no metre counts twice.
 - **Best intervals** (`bestIntervals`): samples at or above the cut-off, joined
@@ -87,21 +102,30 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
 - **Slice** (`geometry.ts`): a vertical slab through a point, by bearing, offset
   and width. Holes outside it stay as faint lines and cannot be chosen.
 
-- **Estimate between holes** (`estimate.ts`): one metal, worked out from distance
-  alone. Samples are averaged into 2 m lengths, used where at least half the
-  length was assayed; not detected counts as 0. The richest 2% are capped, so one
-  sample cannot colour the ground round it. A cell averages the 12 nearest lengths
-  by distance squared, at most 3 from one hole, and is empty unless two holes are
-  in reach. **It must keep its check beside it**: each hole is hidden in turn and
-  estimated from the others, and the page says how often the estimate was right, in
-  one line. The counts, and that it is no mineral resource estimate, are behind the (i)
-  on that line: never drop either.
-  That is often poor. Call it an estimate between holes; never use the words
-  resource, reserve, tonnage or value for it. It runs in a worker in the browser,
-  phones included. Hiding each hole in turn on the real package, ordinary kriging,
-  a flattened search and distance to the first or third power did no better, and
-  the same loop compiled to WebAssembly was two to three times faster on work that
-  already takes well under a second. So neither was added.
+- **Estimate between holes** (`estimate.ts`): the chance that one metal reaches the
+  chosen grade, not a grade. Samples are averaged into 2 m lengths, used where at
+  least half the length was assayed; not detected counts as 0. The lengths are ranked
+  and the ranks placed on a bell curve, so a few rich samples weigh no more than they
+  should, and each cell is worked out by simple kriging from the 24 nearest lengths,
+  at most 4 from one hole. It is empty unless two holes are in reach. The nugget (0.4)
+  and range (120 m) are fixed. **It must keep its check beside it**: each hole is
+  hidden in turn, and the page says how often what the others called likely (a chance
+  of a half or more) was right, in one line. The counts, and that it is no mineral
+  resource estimate, are behind the (i) on that line: never drop either. **Only an
+  estimate its check bears out (`isBorneOut`: right at least half the time) is drawn
+  solid**; the rest stays faint. It opens on the highest grade, up to the middle one,
+  that passes. Call it an estimate between holes; never use the words resource,
+  reserve, tonnage or value for it. It runs in a worker, phones included.
+- **Why chances** (December 2026, hiding each hole on the real package, gold and
+  copper): no method was much better at telling rich ground from poor. Inverse
+  distance to the first, second or third power, on grades or their logarithms;
+  kriging fitted to each report; a search flattened or stretched along the best
+  direction: all ranked the hidden lengths about alike. Kriging of the ranks was
+  better at saying how sure it is, which is what is drawn: over every report, likely
+  was right for 69% of gold lengths at 0.1 ppm and 81% of copper at 200 ppm, and
+  0.5 ppm gold for 54%. It is still wrong more often than right in about one report
+  and grade in six. Fitting the nugget and range to a report, or to its own check, did
+  no better, so neither was added.
 - **Charts** (`summary.ts`): grade by rock counts metres that are both assayed and
   logged, split evenly where rows overlap. Two metals are compared by rank, so one
   very rich sample does not decide it, and only where both were assayed.
@@ -122,11 +146,19 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
   button under the log turns them off (kept in this browser). The 3D bars are about
   12 pixels wide, too thin for a pattern to read, so they have none.
 - **One button holds the 3D view's settings** (`ViewSettings.tsx`): the estimate and
-  its limits, the slice, heights and ground. It counts those in force. The pane keeps
+  its limits, the slice, ground height, heights and ground. It counts those in force. The pane keeps
   only what is read or dragged while looking: the colour dropdown, how far to trust
   the estimate, and a slice's place. The key is one strip in the corner
   (`ViewKey.tsx`), pressed for every colour by name. Do not add rows above or below
   the view.
+- **The estimate is drawn as smooth surfaces** (`shells.ts`) round chances of 30%,
+  50% and 75%: a haze where the grade is possible round a body where it is likely.
+  Smoothing may change how it looks, not where it is: a surface stays between the cell
+  middles it parts, a thin layer at a slant is mended with cells that touch it (it
+  would else be full of pinholes), and nothing is drawn above the ground, shown or
+  hidden. Do not blur the chances to make it smoother. With a slice on, the surfaces
+  give way to the cut itself, fading with the chance and at the edge of the estimate.
+  Holes are drawn at half their width while the estimate is on, or many would hide it.
 - **Heights and ground** stretch every height 2, 3 or 5 times and
   set how solid the ground is, down to hidden. Stretching is a matter of drawing only
   (`stretched` in `geometry.ts`): picking, slices and depths stay in true metres, and
@@ -169,7 +201,7 @@ the open hole share one bar; what colours the map is in the map's own title bar.
 - `src/lib/drillholes/package.ts` reads and checks a package, `sites.ts` turns it
   into map records and logs (both free of DOM access), `packageStore.ts` keeps it.
 - `src/lib/drillholes/intervals.ts`, `grades.ts`, `checks.ts`, `geometry.ts`, `ground.ts`, `depthView.ts`,
-  `estimate.ts` (run in `estimate.worker.ts`) and `summary.ts` hold the rules
+  `estimate.ts`, `shells.ts` (each run in a worker beside it) and `summary.ts` hold the rules
   above, tested in `analysis.test.ts` and `summary.test.ts`.
 - `src/pages/dev-drillholes/` holds the opening screen and the explorer:
   `HoleBar.tsx` and `Findings.tsx` (the open record and its warnings),
