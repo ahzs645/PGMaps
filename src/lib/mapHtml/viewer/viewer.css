@@ -1,0 +1,481 @@
+/* The saved map's own page (docs/map-html.md). Nothing of PGMaps' stylesheets is here: the file stands alone. */
+:root {
+  color-scheme: light;
+  --ink: #18212b;
+  --soft: #5b6875;
+  --panel: #ffffff;
+  --edge: #d9dee4;
+  --wash: #f1f4f6;
+  --accent: #1f6f5c;
+  --ground: #eef1f3;
+  font:
+    14px/1.45 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+}
+:root[data-dark] {
+  color-scheme: dark;
+  --ink: #edf1f4;
+  --soft: #a3aeb9;
+  --panel: #1b2127;
+  --edge: #343d46;
+  --wash: #28313a;
+  --accent: #7fd1b9;
+  --ground: #14181c;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--ink);
+}
+[hidden] {
+  display: none !important;
+}
+#map {
+  position: absolute;
+  inset: 0;
+  background: var(--ground);
+  font: inherit;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.card {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.14);
+}
+
+/* The panel: the map's name, then its layers. */
+#panel {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  max-width: calc(100vw - 72px);
+  max-height: calc(100dvh - 64px);
+}
+#panel-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  text-align: left;
+}
+h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--soft);
+  transition: transform 0.15s;
+}
+[aria-expanded='true'] > .chevron {
+  transform: rotate(180deg);
+}
+#panel-body {
+  overflow: auto;
+  padding: 0 12px 10px;
+}
+h2 {
+  margin: 10px 0 4px;
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+.layer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.layer label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+input[type='checkbox'],
+input[type='range'] {
+  flex: none;
+  accent-color: var(--accent);
+  margin: 0;
+}
+input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+}
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--soft);
+}
+.icon:hover,
+.wide:hover {
+  background: var(--wash);
+}
+.icon svg {
+  width: 16px;
+  height: 16px;
+}
+.more {
+  margin: 0 0 6px 24px;
+}
+.more label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+  font-size: 12px;
+}
+.more input {
+  flex: 1;
+  min-width: 0;
+}
+.wide {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.choices {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--wash);
+}
+.choices button {
+  flex: 1;
+  min-height: 28px;
+  border-radius: 6px;
+  color: var(--soft);
+  font-size: 13px;
+}
+.choices [aria-checked='true'] {
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.16);
+  color: var(--ink);
+}
+#about {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--edge);
+  color: var(--soft);
+  font-size: 12px;
+}
+#about p,
+#about ul {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+#about ul {
+  padding-left: 16px;
+}
+
+/* The legend, exactly as the page drew it. */
+#legend {
+  position: absolute;
+  z-index: 2;
+  right: 10px;
+  bottom: 34px;
+  display: flex;
+  flex-direction: column;
+  max-width: min(320px, calc(100vw - 20px));
+  max-height: min(60dvh, calc(100dvh - 260px));
+}
+#legend-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 13px;
+}
+#legend-body {
+  overflow: auto;
+  padding: 0 4px 4px;
+}
+
+/* Measuring. */
+#measure {
+  position: absolute;
+  z-index: 3;
+  bottom: 34px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100vw - 20px);
+  padding: 6px 8px 6px 12px;
+  transform: translateX(-50%);
+}
+#measure output {
+  min-width: 130px;
+  margin-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+#measure .wide {
+  margin: 0;
+}
+
+/* MapLibre's own controls, in this page's colours. */
+.maplibregl-ctrl-group,
+.maplibregl-ctrl.maplibregl-ctrl-attrib,
+.maplibregl-ctrl.maplibregl-ctrl-scale {
+  background: var(--panel) !important;
+  color: var(--ink);
+}
+.maplibregl-ctrl-group button + button {
+  border-top-color: var(--edge) !important;
+}
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  color: var(--ink);
+}
+:root[data-dark] .maplibregl-ctrl-group .maplibregl-ctrl-icon,
+:root[data-dark] .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+:root[data-dark] .maplibregl-ctrl-group .own .maplibregl-ctrl-icon {
+  filter: none;
+}
+.maplibregl-ctrl-group .own .maplibregl-ctrl-icon {
+  display: grid;
+  place-items: center;
+}
+.maplibregl-ctrl-group .own svg {
+  width: 17px;
+  height: 17px;
+}
+.maplibregl-ctrl-group .own[aria-pressed='true'] {
+  background: var(--accent);
+}
+.maplibregl-ctrl-group .own[aria-pressed='true'] .maplibregl-ctrl-icon {
+  color: var(--panel);
+}
+.maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+.maplibregl-ctrl-scale {
+  border-color: var(--soft) !important;
+  color: var(--ink) !important;
+}
+
+/* Cards. A hover card and a marker's popup bring their own frame; a clicked feature gets this page's. */
+.maplibregl-popup-content {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+}
+.bare .maplibregl-popup-tip {
+  display: none;
+}
+.tip {
+  pointer-events: none;
+}
+.words,
+.framed .maplibregl-popup-content {
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+}
+.words {
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.framed .maplibregl-popup-content {
+  width: max-content;
+  min-width: 200px;
+  max-width: min(340px, calc(100vw - 32px));
+}
+.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--panel);
+}
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--panel);
+}
+.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--panel);
+}
+.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--panel);
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 4px 4px 12px;
+  border-bottom: 1px solid var(--edge);
+}
+.card-head strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 600;
+}
+.card-head span {
+  color: var(--soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.card-body {
+  max-height: min(300px, 45dvh);
+  overflow: auto;
+  padding: 8px 12px 10px;
+}
+/* A hover card shown inside the click frame gives up its own. */
+.card-body .unframed > * > * {
+  max-width: none;
+  padding: 0;
+  border-width: 0;
+  background: none;
+  box-shadow: none;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+th,
+td {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--edge);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+tr:last-child > * {
+  border-bottom: 0;
+}
+td {
+  overflow-wrap: anywhere;
+}
+th {
+  max-width: 150px;
+  padding-right: 14px;
+  color: var(--soft);
+  font-weight: 400;
+}
+details {
+  margin-top: 8px;
+}
+summary {
+  color: var(--soft);
+  font-size: 12px;
+  cursor: pointer;
+}
+.saved-marker {
+  color: var(--ink);
+}
+.saved-marker[data-opens] {
+  cursor: pointer;
+}
+
+/* Markup frozen from the page: every look is a class of its own, so the browser's defaults are taken off first. */
+:where(.frozen :not(svg, svg *)) {
+  all: unset;
+}
+.frozen a[href] {
+  cursor: pointer;
+}
+
+#problem {
+  position: absolute;
+  z-index: 9;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--ground);
+  text-align: center;
+}
+@media (max-width: 640px) {
+  #legend {
+    max-height: 40dvh;
+  }
+  #panel-body {
+    max-height: 50dvh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+@media print {
+  #measure,
+  .maplibregl-ctrl-top-right {
+    display: none;
+  }
+}
+.maplibregl-ctrl-attrib,
+.maplibregl-ctrl-scale {
+  font-size: 11px;
+}
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+}

@@ -3,7 +3,18 @@ import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { useState, type ReactNode } from 'react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ExternalLink } from '@/components/ui/text-button'
-import { Crosshair, Info, Layers as LayersIcon, Loader2, Maximize, Minus, Plus, RotateCcw } from 'lucide-react'
+import {
+  Crosshair,
+  FileCode2,
+  Info,
+  Layers as LayersIcon,
+  Loader2,
+  Maximize,
+  Minus,
+  Plus,
+  RotateCcw,
+} from 'lucide-react'
+import { useMapSaveHtml } from '@/components/ui/map-save-html'
 import { MapScaleBar, useMap } from '@/components/ui/map'
 import { MapFloatingPanel } from '@/components/ui/map-overlays'
 import { cn } from '@/lib/utils'
@@ -769,54 +780,66 @@ export function MapUtilityControls({
   }
 
   const mobile = useIsMobile()
+  const saveHtml = useMapSaveHtml()
   return (
-    <MapTableToolbar
-      table={tableAction}
-      moreLabel={translate('controls.more', locale)}
-      actions={[
-        {
-          id: 'zoom-in',
-          icon: Plus,
-          iconOnly: true,
-          label: translate('controls.zoomIn', locale),
-          onSelect: zoomIn,
-          menuOrder: 6,
-        },
-        {
-          id: 'zoom-out',
-          icon: Minus,
-          iconOnly: true,
-          label: translate('controls.zoomOut', locale),
-          onSelect: zoomOut,
-          menuOrder: 5,
-        },
-        {
-          id: 'locate',
-          icon: waitingForLocation ? Loader2 : Crosshair,
-          iconOnly: true,
-          label: translate('controls.zoomToLocation', locale),
-          disabled: !geolocationAvailable || waitingForLocation,
-          onSelect: locate,
-          menuOrder: 3,
-        },
-        {
-          id: 'reset',
-          icon: RotateCcw,
-          iconOnly: true,
-          label: translate('controls.resetView', locale),
-          onSelect: reset,
-          menuOrder: 2,
-        },
-        !mobile && {
-          id: 'fullscreen',
-          icon: Maximize,
-          iconOnly: true,
-          label: translate('controls.fullscreen', locale),
-          onSelect: toggleFullscreen,
-          menuOrder: 1,
-        },
-      ]}
-    />
+    <>
+      <MapTableToolbar
+        table={tableAction}
+        moreLabel={translate('controls.more', locale)}
+        actions={[
+          {
+            id: 'zoom-in',
+            icon: Plus,
+            iconOnly: true,
+            label: translate('controls.zoomIn', locale),
+            onSelect: zoomIn,
+            menuOrder: 6,
+          },
+          {
+            id: 'zoom-out',
+            icon: Minus,
+            iconOnly: true,
+            label: translate('controls.zoomOut', locale),
+            onSelect: zoomOut,
+            menuOrder: 5,
+          },
+          {
+            id: 'locate',
+            icon: waitingForLocation ? Loader2 : Crosshair,
+            iconOnly: true,
+            label: translate('controls.zoomToLocation', locale),
+            disabled: !geolocationAvailable || waitingForLocation,
+            onSelect: locate,
+            menuOrder: 3,
+          },
+          {
+            id: 'reset',
+            icon: RotateCcw,
+            iconOnly: true,
+            label: translate('controls.resetView', locale),
+            onSelect: reset,
+            menuOrder: 2,
+          },
+          {
+            id: 'save-html',
+            icon: FileCode2,
+            iconOnly: true,
+            label: translate('controls.saveHtml', locale),
+            onSelect: saveHtml.open,
+            menuOrder: 4,
+          },
+          !mobile && {
+            id: 'fullscreen',
+            icon: Maximize,
+            iconOnly: true,
+            label: translate('controls.fullscreen', locale),
+            onSelect: toggleFullscreen,
+            menuOrder: 1,
+          },
+        ]}
+      />
+      {saveHtml.dialog}
+    </>
   )
 }
 

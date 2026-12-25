@@ -5,6 +5,7 @@ import { nearestOnLine } from '@pgmaps/geo-toolkit/calculations/corridor-geometr
 import { MapEffects, type MapEffect } from '@pgmaps/geo-toolkit/map/map-effects'
 import { marchingLine, pulseAt, vehicleAt } from '@pgmaps/geo-toolkit/map/map-effect-drawings'
 import { MapSpotlight } from '@pgmaps/geo-toolkit/map/map-spotlight'
+import { MapMenu } from '@/components/ui/map-essentials'
 import { Map, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { Button } from '@/components/ui/button'
@@ -233,6 +234,7 @@ export function MissionsPage() {
           dragRotate={false}
           pitchWithRotate={false}
         >
+          <MapMenu />
           <MapSpotlight ring={site.aoi} dashed shadeOpacity={0.45} />
           <MapLineLayer
             data={lines}

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { StyleSpecification } from 'maplibre-gl'
+import { MapMenu } from '@/components/ui/map-essentials'
 import { Map, MapMarker, MarkerContent, useMap, type MapRef } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -373,6 +374,7 @@ export function CorridorBasemap({
       styles={pg ? pgStyles : styles}
       theme="dark"
     >
+      <MapMenu />
       {children}
     </Map>
   )

@@ -34,6 +34,31 @@ function designTokenSelectors() {
   ]
 }
 
+const BROWSER_GLOBALS = [
+  ...[
+    'addEventListener',
+    'atob',
+    'Blob',
+    'cancelAnimationFrame',
+    'console',
+    'DecompressionStream',
+    'document',
+    'fetch',
+  ],
+  ...[
+    'Image',
+    'innerHeight',
+    'innerWidth',
+    'matchMedia',
+    'NodeFilter',
+    'requestAnimationFrame',
+    'Response',
+    'setTimeout',
+    'URL',
+    'window',
+  ],
+]
+
 export default tseslint.config(
   {
     ignores: [
@@ -54,6 +79,11 @@ export default tseslint.config(
     languageOptions: {
       globals: { structuredClone: 'readonly', URL: 'readonly', TextDecoder: 'readonly', TextEncoder: 'readonly' },
     },
+  },
+  {
+    // The page inside a saved map (docs/map-html.md): browser JavaScript put into an HTML file as it is.
+    files: ['src/lib/mapHtml/viewer/viewer.js'],
+    languageOptions: { globals: Object.fromEntries(BROWSER_GLOBALS.map((name) => [name, 'readonly'])) },
   },
   {
     // The Flatten routing engine is browser JavaScript; its graph methods alias `this` as `g`.

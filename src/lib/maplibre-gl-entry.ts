@@ -19,12 +19,29 @@
  * remove maps routinely (the visual-quality road view mounts its own map only
  * while it is open): each removal threw an unhandled "workers were terminated
  * while a message was in flight", and the next map started its workers again.
+ *
+ * `Marker` also notes which map it stands on (`mapMarkers.ts`): MapLibre keeps no list, and a map
+ * saved as a web page takes its markers along.
  */
 
-import { prewarm, setWorkerUrl } from 'maplibre-gl/dist/maplibre-gl.mjs'
+import { Marker as BaseMarker, prewarm, setWorkerUrl, type Map as MapLibreMap } from 'maplibre-gl/dist/maplibre-gl.mjs'
+import { markerAdded, markerRemoved } from '@/lib/mapMarkers'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 
 setWorkerUrl(workerUrl)
 prewarm()
 
 export * from 'maplibre-gl/dist/maplibre-gl.mjs'
+
+export class Marker extends BaseMarker {
+  addTo(map: MapLibreMap) {
+    super.addTo(map)
+    markerAdded(map, this)
+    return this
+  }
+
+  remove() {
+    markerRemoved(this)
+    return super.remove()
+  }
+}

@@ -352,7 +352,8 @@ export default defineConfig({
         manualChunks(id) {
           // Keep the LiDAR plugin out of the base map chunk. Both renderers share
           // the same deck.gl and luma.gl runtime when loaded in one tab.
-          if (id.includes('node_modules/maplibre-gl/')) return 'maplibre'
+          // MapLibre as text, for a map saved as a web page (`docs/map-html.md`), loads only when one is saved.
+          if (id.includes('node_modules/maplibre-gl/') && !id.includes('?raw')) return 'maplibre'
           if (id.includes('node_modules/@turf')) return 'turf'
         },
       },
