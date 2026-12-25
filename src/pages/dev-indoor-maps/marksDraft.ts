@@ -7,7 +7,20 @@ import type { XY } from './walking'
 
 export type Marks = readonly CampusMark[]
 
-const fields = ['kind', 'name', 'floor', 'building', 'at', 'room', 'note', 'logo', 'source', 'checked'] as const
+const fields = [
+  'kind',
+  'name',
+  'floor',
+  'building',
+  'at',
+  'room',
+  'note',
+  'faces',
+  'bothSides',
+  'logo',
+  'source',
+  'checked',
+] as const
 type Field = (typeof fields)[number]
 const fieldNames: Record<Field, string> = {
   kind: 'kind',
@@ -17,6 +30,8 @@ const fieldNames: Record<Field, string> = {
   at: 'position',
   room: 'room',
   note: 'note',
+  faces: 'way it faces',
+  bothSides: 'sides to read',
   logo: 'logo',
   source: 'source',
   checked: 'last checked',
@@ -138,6 +153,13 @@ export function addMark(marks: Marks, kind: CampusMark['kind'], spot: MarkSpot):
   return { id, marks: [...marks, { id, kind, name: markKinds[kind].label, ...own }] }
 }
 
+/** Only a sign or a board outdoors faces a way. */
+function withFront(mark: CampusMark): CampusMark {
+  if (onFloor(mark) || !markKinds[mark.kind].front || mark.faces === undefined) delete mark.faces
+  if (mark.faces === undefined || !mark.bothSides) delete mark.bothSides
+  return mark
+}
+
 /** Changes a mark. An empty optional field is left out of the file. */
 export function editMark(marks: Marks, id: string, change: Partial<Omit<CampusMark, 'id'>>): Marks {
   return marks.map((mark) => {
@@ -147,7 +169,7 @@ export function editMark(marks: Marks, id: string, change: Partial<Omit<CampusMa
     if (change.kind && change.name === undefined && mark.name === markKinds[mark.kind].label)
       next.name = markKinds[change.kind].label
     for (const key of ['room', 'note', 'logo', 'source', 'checked'] as const) if (!next[key]?.trim()) delete next[key]
-    return next
+    return withFront(next)
   })
 }
 
@@ -159,7 +181,7 @@ export function moveMark(marks: Marks, id: string, spot: MarkSpot): Marks {
     const next: CampusMark = { ...mark, ...own }
     if (!own.building) delete next.building
     if (next.floor !== mark.floor) delete next.room
-    return next
+    return withFront(next)
   })
 }
 

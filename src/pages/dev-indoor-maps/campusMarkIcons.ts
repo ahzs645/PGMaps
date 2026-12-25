@@ -14,6 +14,7 @@ import Note, { __iconNode as note } from 'lucide-react/dist/esm/icons/sticky-not
 import Card, { __iconNode as card } from 'lucide-react/dist/esm/icons/credit-card.js'
 import Phone, { __iconNode as phone } from 'lucide-react/dist/esm/icons/phone.js'
 import Pill, { __iconNode as pill } from 'lucide-react/dist/esm/icons/pill.js'
+import Sign, { __iconNode as sign } from 'lucide-react/dist/esm/icons/milestone.js'
 import Signpost, { __iconNode as signpost } from 'lucide-react/dist/esm/icons/signpost.js'
 import Toilet, { __iconNode as toilet } from 'lucide-react/dist/esm/icons/toilet.js'
 import Users, { __iconNode as users } from 'lucide-react/dist/esm/icons/users.js'
@@ -86,6 +87,7 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   washroom: [Toilet, toilet],
   lockers: [Lock, lock],
   directory: [Signpost, signpost],
+  sign: [Sign, sign],
   'accessible-parking': [Accessible, accessible],
   'pregnancy-parking': [Baby, baby],
   'visitor-parking': [Car, car],

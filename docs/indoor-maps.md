@@ -2075,6 +2075,8 @@ The **Places** step adds, moves, changes and removes the [campus marks](#campus-
   keyboard. Only add what somebody has seen there.
 - **Move** it by dragging, with **Tap a new spot**, by typing its position, or with the arrow keys: 10 cm a press, 1 m
   with Shift, the way the screen shows. Another floor of the same building keeps it straight above or below.
+- **Its front faces** is for a sign or a board outdoors: one of eight ways, then the degrees when they are known. An arrow
+  on the map shows it, and a second one when **It can be read from both sides** is ticked. What the sign says goes in **Note**.
 - **Last checked on site** is a day, not a guess. Leave it empty when nobody has written it down.
 - **To check** lists two places at the same spot, a place outside its floor's drawing, a room that does not exist and a
   check more than a year old. Those marked to fix first hold up **Save to project**.
@@ -2828,6 +2830,8 @@ says what kinds there are and checks the file.
   moves. `kind` is a key of `markKinds`. `floor` is `B`, `1` to `4`, or a Sport
   Centre or laboratory level such as `14-2`. `at` is x and z in the floor
   drawing's own metres. `room`, `note`, `logo`, `source` and `checked` are optional.
+- `faces` is the way the front of a sign or a board outdoors looks, in whole degrees clockwise from north, and
+  `bothSides` is `true` when its back can be read too. Only the kinds with `front` in `markKinds` have them.
 - `logo` names a picture in `logos/` for a mark outdoors. It stands in place of the kind's icon on the map, in the
   search and on the card, as for the two botanical gardens. **Logo** in the places editor sets it.
   `checked` is the last day somebody saw it on site, such as `2026-03-14`.
@@ -2855,8 +2859,10 @@ says what kinds there are and checks the file.
   (`noDirections`), and an emergency exit is not in `entrances.json`.
 
 - **Left off the map** until they are searched for: the `quiet` kinds, which are muster points, naloxone kits,
-  help phones, and accessible and pregnancy parking. **Show safety points and reserved parking** in the page's panel shows
-  them all, and one that is chosen always shows. Defibrillators stay.
+  help phones, accessible and pregnancy parking, and signs. **Show safety points and reserved parking** in the page's panel
+  shows them all but the signs, and one that is chosen always shows. Defibrillators stay.
+- **Signs** are found only by a search with a word for them, such as `entrance sign`, so that a search for a lot does not
+  list the sign that points to it. One that is chosen has an arrow for the way it faces.
 - **Outdoors on the map** they show from zoom 16, so the whole campus stays clear.
   A `landmark` kind (a parking lot, a building without a floor plan) has its name
   under it. The editor always shows them all.
@@ -2890,7 +2896,7 @@ new one too. The older garden also has marks for the Rotary Pavilion and, as a `
 Their names are from a video of the society's and the bridge's plaque. The rose and peace gardens on the society's plan could not be told from the air and have no mark.
 
 In December 2026 street photos from July 2024 added the bike lockers, the Forestry Laboratory's bike
-rack, two campus map boards, two car chargers, six Help Line phones and a pay station in the Sport
+rack, three campus map boards, two car chargers, six Help Line phones and a pay station in the Sport
 Centre's west parking. They also moved both bike shelter marks, muster points 8 and 9, and the
 accessible stalls at Lot C and the residences. The photos are not in the project. Not settled by them:
 
@@ -2902,24 +2908,14 @@ accessible stalls at Lot C and the residences. The photos are not in the project
 
 Lot C's east lane is behind a gate signed No Parking, so its stalls are not drawn.
 
-Signs seen in the street photos of July 2024, placed from two or more photos, to about 1 m unless it says otherwise.
-Most of their words are too small to read there, so read them on site before using any. The two map boards by the bus
-loop and the library, and muster points 8 and 9, are marks already. The rest are only noted here.
+The outdoor signs come from the street photos of July 2024. Each was placed from two or more photos, to about 1 m (the one
+at Lab Parking to about 2 m, the pay parking sign at Neyoh to about 3 m). Which way each faces was worked out from how wide
+it looks from different sides, to about 10 degrees. Most of their words are too small to read there, so read them on site and
+put them in the notes. The board on the grass by the plaza has the same green top and white panel as the one by the bus loop,
+so it is marked as a third campus map. Seen but not marked, because what they say is not known or matters to nobody walking:
 
 | Sign | Longitude, latitude | What shows |
 | --- | --- | --- |
-| Main entrance, east side | -122.813132, 53.887550 | Long orange sign with the UNBC logo on a stone base |
-| Main entrance, west side | -122.814126, 53.887580 | The same |
-| Ceremonial Road, south of the Sport Centre | -122.813950, 53.888108 | Green upright sign |
-| Sport Centre's south drive | -122.814205, 53.888857 | Smaller green sign with an arrow, in the bushes |
-| Ceremonial Road, north of the Sport Centre | -122.814422, 53.889910 | Green upright sign |
-| Ring road, east of the junction | -122.813332, 53.890357 | Green upright sign, plain on the side seen |
-| Residence Parking Lot, at the entrance | -122.815752, 53.890559 | Green upright sign |
-| Lab Parking, at the entrance | -122.814972, 53.894054 | Green upright sign, headed Research Laboratory; about 2 m |
-| Loop drive by Building 10 | -122.812569, 53.894232 | Green upright sign in a flower bed |
-| Lot B, at the entrance | -122.812110, 53.894219 | Green upright sign with a white notice on it |
-| Grass by the plaza | -122.812796, 53.892404 | White board with a green top like the two map boards; probably a third |
-| In front of Neyoh | -122.816668, 53.891678 | Pay parking, with a small map; about 3 m |
 | Brick walk at the Sport Centre | -122.813420, 53.888801 | Pillar with a sloped top, like a plaque |
 | Kerb in front of the plaza | -122.812599, 53.892615 | Small parking sign on a lamp post, by a blue kerb |
 | Gate to Lot C's east lane | -122.812515, 53.895376 | No Parking |

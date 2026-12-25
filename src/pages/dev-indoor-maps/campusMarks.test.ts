@@ -12,6 +12,7 @@ import {
   plainMarks,
   readMarks,
   searchMarks,
+  wayFaced,
 } from './campusMarks'
 import { indoors } from './campusJourney'
 import { campusStats, type StatsPacket } from './campusStats'
@@ -127,6 +128,46 @@ describe('finding a mark', () => {
     expect(shown.some((mark) => mark.kind === 'aed')).toBe(true)
   })
 
+  it('keeps the signs for whoever asks for a sign', () => {
+    const signs = marks.filter((mark) => mark.kind === 'sign')
+    expect(signs).toHaveLength(11)
+    expect(plainMarks(marks, undefined, true).some((mark) => mark.kind === 'sign')).toBe(false)
+    expect(plainMarks(marks, signs[0].id, true)).toContain(signs[0])
+    for (const query of ['sign', 'signs', 'signage'])
+      expect(found(query), query).toEqual(expect.arrayContaining(signs.map(({ id }) => id)))
+    expect(found('entrance sign')).toEqual(['sign-entrance-east', 'sign-entrance-west'])
+    for (const query of ['main entrance', 'parking lot', 'Neyoh', 'direction'])
+      expect(
+        found(query).filter((id) => id.startsWith('sign-')),
+        query,
+      ).toEqual([])
+  })
+
+  it('says which way a sign or a board outdoors faces, and nothing else does', () => {
+    const sign = { id: 'a', kind: 'sign', name: 'A', floor: 'outdoors', at: [-122.81, 53.89], faces: 0 }
+    expect(markProblems(sign)).toEqual([])
+    expect(markProblems({ ...sign, bothSides: true })).toEqual([])
+    const indoors = { floor: '1', building: '07', at: [1, 2] }
+    for (const change of [
+      { faces: 360 },
+      { faces: 1.5 },
+      { faces: '90' },
+      { kind: 'aed' },
+      indoors,
+      { bothSides: false },
+      { faces: undefined, bothSides: true },
+    ])
+      expect(markProblems({ ...sign, ...change }), JSON.stringify(change)).toHaveLength(1)
+    expect([0, 22, 23, 185, 340, 359].map((degrees) => wayFaced(degrees).name)).toEqual([
+      'north',
+      'north',
+      'north-east',
+      'south',
+      'north',
+      'north',
+    ])
+  })
+
   it('lists everything for cyclists, and the parking lots', () => {
     expect(found('bike').sort()).toEqual([
       'bike-lockers-10',
@@ -231,7 +272,13 @@ describe('walking to a mark', () => {
       .filter((mark) => !onFloor(mark) && !noDirections(mark.kind) && !markEnd(mark, campus))
       .map((mark) => mark.id)
     // The walking paths do not go there yet. The places still show on the map.
-    expect(far.sort()).toEqual(['bike-rack-11', 'help-phone-lot-a-east', 'help-phone-lot-a-south', 'parking-lot-c'])
+    expect(far.sort()).toEqual([
+      'bike-rack-11',
+      'help-phone-lot-a-east',
+      'help-phone-lot-a-south',
+      'parking-lot-c',
+      'sign-entrance-west',
+    ])
   })
 
   it('needs no walking network where the mark has a listed room', () => {

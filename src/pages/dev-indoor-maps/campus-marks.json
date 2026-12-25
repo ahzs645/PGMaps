@@ -203,6 +203,7 @@
       "floor": "outdoors",
       "at": [-122.814, 53.891596],
       "note": "Between the bus loop and Building 06.",
+      "faces": 180,
       "source": "Street photos, July 2024"
     },
     {
@@ -212,6 +213,17 @@
       "floor": "outdoors",
       "at": [-122.812642, 53.892771],
       "note": "At the library's south-east corner.",
+      "faces": 113,
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "campus-map-plaza",
+      "kind": "directory",
+      "name": "Campus map",
+      "floor": "outdoors",
+      "at": [-122.812796, 53.892404],
+      "note": "On the grass by the plaza.",
+      "faces": 52,
       "source": "Street photos, July 2024"
     },
     {
@@ -1062,6 +1074,118 @@
       "at": [-122.8156086, 53.8993726],
       "note": "The UNBC Forestry Club’s, beside the UNBC Connector trail north of campus.",
       "source": "Lidar, 2024, and aerial photo, 2026; from unbc.ca, 19 September 2016"
+    },
+    {
+      "id": "sign-entrance-east",
+      "kind": "sign",
+      "name": "Main entrance sign, east",
+      "floor": "outdoors",
+      "at": [-122.813132, 53.88755],
+      "note": "Long and orange, with the UNBC logo.",
+      "faces": 223,
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-entrance-west",
+      "kind": "sign",
+      "name": "Main entrance sign, west",
+      "floor": "outdoors",
+      "at": [-122.814126, 53.88758],
+      "note": "Long and orange, with the UNBC logo.",
+      "faces": 135,
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-ceremonial-south",
+      "kind": "sign",
+      "name": "Direction sign, Ceremonial Road south of the Sport Centre",
+      "floor": "outdoors",
+      "at": [-122.81395, 53.888108],
+      "note": "Green.",
+      "faces": 352,
+      "bothSides": true,
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-sport-centre",
+      "kind": "sign",
+      "name": "Direction sign, Sport Centre south drive",
+      "floor": "outdoors",
+      "at": [-122.814205, 53.888857],
+      "note": "Green, with an arrow.",
+      "faces": 185,
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-ceremonial-north",
+      "kind": "sign",
+      "name": "Direction sign, Ceremonial Road north of the Sport Centre",
+      "floor": "outdoors",
+      "at": [-122.814422, 53.88991],
+      "note": "Green.",
+      "faces": 208,
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-ring-road",
+      "kind": "sign",
+      "name": "Direction sign, Ring Road east of the junction",
+      "floor": "outdoors",
+      "at": [-122.813332, 53.890357],
+      "note": "Green.",
+      "faces": 100,
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-residence-lot",
+      "kind": "sign",
+      "name": "Direction sign, Residence Parking Lot",
+      "floor": "outdoors",
+      "at": [-122.815752, 53.890559],
+      "note": "Green, at the entrance.",
+      "faces": 15,
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-lab-parking",
+      "kind": "sign",
+      "name": "Direction sign, Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.814972, 53.894054],
+      "note": "Green, at the entrance. Research Laboratory.",
+      "faces": 202,
+      "bothSides": true,
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-loop-10",
+      "kind": "sign",
+      "name": "Direction sign, loop at Building 10",
+      "floor": "outdoors",
+      "at": [-122.812569, 53.894232],
+      "note": "Green, in a flower bed.",
+      "faces": 126,
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-lot-b",
+      "kind": "sign",
+      "name": "Direction sign, Parking Lot B",
+      "floor": "outdoors",
+      "at": [-122.81211, 53.894219],
+      "note": "Green, at the entrance.",
+      "faces": 252,
+      "bothSides": true,
+      "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-pay-parking-neyoh",
+      "kind": "sign",
+      "name": "Pay parking sign, Neyoh",
+      "floor": "outdoors",
+      "at": [-122.816668, 53.891678],
+      "note": "With a small map.",
+      "source": "Street photos, July 2024"
     }
   ]
 }

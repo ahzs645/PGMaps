@@ -798,7 +798,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       : undefined
   // The rest are found by a search, and one that is chosen shows.
   const keptMark = (mark ?? (asked && isMark(asked) ? asked : undefined))?.id
-  const visible = useMemo(() => marks && plainMarks(marks, keptMark), [marks, keptMark])
+  const visible = useMemo(() => marks && plainMarks(marks, keptMark, safety), [marks, keptMark, safety])
   const { endOf, waiting: measuringEnd } = useMarkEnds(routing || (!!mark && !placing), walkingCampus)
   const markStop = mark && endOf(mark)
   const askedStop = asked && isMark(asked) && to ? endOf(asked) : undefined
@@ -2615,7 +2615,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               marks={
                 measuring || !inLayers('marks', editor === 'offices' && !inEditor ? 'walk' : editor)
                   ? undefined
-                  : editor || safety
+                  : editor
                     ? marks
                     : visible
               }
