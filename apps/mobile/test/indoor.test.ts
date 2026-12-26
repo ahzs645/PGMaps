@@ -56,6 +56,11 @@ import { levels, type FacilityLevel } from '@/pages/dev-indoor-maps/facilityRout
 import { floors, isMainFloor } from '../src/indoor/model'
 import { visitorModule } from '../src/indoor/visitor'
 import { campusOffices } from '../src/indoor/offices'
+import { campusMarks } from '../src/indoor/marks'
+import { campusWalks } from '../src/indoor/walks'
+import { leavingChoices } from '../src/indoor/leaving'
+import { campusStats, readStatsPacket } from '@/pages/dev-indoor-maps/campusStats'
+import { plainMarks } from '@/pages/dev-indoor-maps/campusMarks'
 import { campus as network, room, view as packagedView, worker } from '@/pages/dev-indoor-maps/visitorNetwork.testing'
 
 it('keeps the UNBC worker scripts local and all six verified drawings readable on a Release file origin', () => {
@@ -550,6 +555,89 @@ describe('UNBC visitor in Field', () => {
     expect(placeDescription(bank, !!bank.way)).toBe('Building 07')
     const room = offices.here('2/05-243').rows.find((row) => row.booking)
     expect(room?.url).toContain('libcal.com/space/11258')
+  })
+  const figures = () =>
+    campusStats(
+      readStatsPacket(
+        readFileSync(new URL('../../../src/pages/dev-indoor-maps/campus-stats.bin', import.meta.url)),
+        campus.manifest,
+      ),
+    )
+  it('finds the marks of the web page, each on the map, and says where directions to one end', () => {
+    const marks = campusMarks(campus, located)
+    const [aed] = marks.search('AED')
+    expect(aed).toMatchObject({ id: 'aed-07', level: '1', detail: 'Building 07 · Floor 1' })
+    expect(Math.abs(aed.place[0] + 122.814) + Math.abs(aed.place[1] - 53.892)).toBeLessThan(0.003)
+    // Its own room needs no walking figures. One without a room does.
+    expect(marks.measured(aed)).toBe(false)
+    expect(marks.here(aed.id)).toMatchObject({ way: { name: '07-207' }, note: 'Directions end at 07-207.' })
+    const sport = marks.marks.find((mark) => mark.id === 'aed-14')!
+    expect(marks.measured(sport)).toBe(true)
+    const stats = figures()
+    expect(marks.found(sport, stats).way).toBeDefined()
+    expect(marks.here(sport.id, stats).note).toMatch(/^Directions end at .+, about \d+ m from it\.$/)
+    // A help phone ends on the closest path. Nobody is led to a muster point.
+    const phone = marks.search('help phone')[0]
+    expect(marks.found(phone).way).toHaveProperty('coordinate')
+    const muster = marks.marks.find((mark) => mark.kind === 'assembly-point')!
+    expect(marks.here(muster.id, stats)).toEqual({ rows: [], way: undefined, note: 'Directions never lead here.' })
+    // The map leaves the many out until they are asked for.
+    const shown = (safety: boolean) => plainMarks(marks.marks, undefined, safety).map((mark) => mark.kind)
+    expect(shown(false)).not.toContain('emergency-phone')
+    expect(shown(true)).toContain('emergency-phone')
+    expect(shown(true)).not.toContain('road-sign')
+  })
+  it('gives the closest places from a room or a mark, and a colour for the rooms, as the web page does', () => {
+    const stats = figures()
+    const { marks } = campusMarks(campus, located)
+    const walks = campusWalks(campus, stats, visitorNumbers(campus), marks, located)
+    const asked = { profile: 'walk' as const, dark: false }
+    const rows = walks.closest({ ...asked, place: '1/07-240' })!
+    expect(rows.map((row) => row.kind)).toEqual(['washroom', 'exit', 'lift', 'stairs'])
+    const own = stats.rooms.find((r) => r.storey === '2' && r.number === '05-243')!
+    const [near] = stats.nearest(own, 'washroom', 'walk', 1)!
+    const [washroom] = walks.closest({ ...asked, place: '2/05-243' })!
+    expect(washroom.title).toContain('Washroom · ' + Math.round(near.metres) + ' m')
+    expect(washroom.way).toHaveProperty('coordinate')
+    expect(walks.closest({ ...asked, place: 'mark/aed-07' })).toHaveLength(4)
+    expect(walks.closest({ ...asked, place: 'mark/help-phone-lot-a-east' })).toBeUndefined()
+    expect(walks.closest({ ...asked, place: '1/nowhere' })).toBeUndefined()
+    const colours = walks.colours({ ...asked, colour: 'washroom' })!
+    expect(colours.rooms.find((r) => r.level === '2')!.colours.length).toBeGreaterThan(50)
+    expect(colours.legend[0].label).toMatch(/^Under \d+ m$/)
+    // The fills name the rooms the floor draws. The drawing has no outline for a few listed rooms.
+    const drawn = nativeFloor(
+      floorScene(
+        campus,
+        '2',
+        drawings,
+        readFileSync(new URL('../../../src/pages/dev-indoor-maps/floor-details-2.bin', import.meta.url)),
+      ),
+    )
+    const lost = colours.rooms.find((r) => r.level === '2')!.colours.filter(([id]) => !drawn.footprints[id])
+    expect(lost.length).toBeLessThan(20)
+  })
+  it('plans a trip for the time a link asks for, and passes the time back', async () => {
+    const [from, to] = [room('07-231'), room('03-3030')].map(located)
+    const door = {
+      id: 'd',
+      name: 'the door by 03-3030',
+      at: { room: '03-3030' },
+      hours: { week: { mon: [['08:00', '17:00']] as [string, string][] } },
+    }
+    const at = (time: string) => ({ from, to, profile: 'walk' as const, outside: false, lift: false, at: time })
+    const packaged = { worker, rules: { links: [], doors: [door], areas: [] } }
+    // Monday in the day, and at night.
+    const open = await solve(network, packagedView, at('2027-01-11T10:00'), signal, packaged)
+    const shut = await solve(network, packagedView, at('2027-01-11T21:00'), signal, packaged)
+    expect(itinerary(shut, at('2027-01-11T21:00')).notices).not.toEqual(itinerary(open, at('2027-01-11T10:00')).notices)
+    const { link } = itinerary(open, at('2027-01-11T10:00'))
+    expect(new URLSearchParams(link).get('at')).toBe('2027-01-11T10:00')
+    const opened = openLink({ ...campus, modelRooms: [] }, readIndoorLink(indoorPhoneLink(link))!)
+    expect(opened).toMatchObject({ route: { at: '2027-01-11T10:00' } })
+    const choices = leavingChoices('2027-01-11T10:10', new Date('2027-01-10T20:00:00Z'))
+    expect(choices.days.slice(0, 2).map((d) => d.label)).toEqual(['Today', 'Mon, Jan 11'])
+    expect(choices.times.map((t) => t.value)).toContain('10:10')
   })
   it('opens a link from the web page on the same place, start or trip', () => {
     const here = { ...campus, modelRooms: visitorNumbers(campus) }

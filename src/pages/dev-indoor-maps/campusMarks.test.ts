@@ -17,7 +17,7 @@ import {
 import { indoors } from './campusJourney'
 import { campusStats, type StatsPacket } from './campusStats'
 import entrances from './entrances.json'
-import { markEnd } from './useMarkEnds'
+import { markEnd } from './markEnds'
 import { createWalking } from './walking'
 
 const text = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8')

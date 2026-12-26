@@ -555,7 +555,8 @@ so they get only the badge.
 
 Directions go round a door that is locked when the trip is walked. When nothing else joins the two places
 they go through it and say so. A door that locks soon gets a note. A trip is walked now, or at the time in
-`?at=2026-07-14T06:30`. The **Leaving** choice shows only while a door or an area goes by the clock.
+`?at=2026-07-14T06:30`. The **Leaving** choice shows only while a door or an area goes by the clock. PGMaps Field
+has the same choice under **Directions**, and shows it too for a link that carries a time.
 
 ### Blocked areas
 
@@ -2830,7 +2831,8 @@ Two things are live, and `libraryFeed.ts` reads both:
 - **Free times** come through `scripts/library-worker`, because LibCal does not let another site's page read them.
   It is not online yet; its README has the steps.
   `VITE_LIBRARY_URL` is its address. Without one the page links to the library instead. `npm run dev` answers
-  in its place.
+  in its place. PGMaps Field needs no worker: that rule holds for web pages only, so the app asks LibCal itself
+  with the same request (`timesRequest`), and only while its study rooms are on show.
 
 The page asks again every five minutes. LibCal lists half hours, and may leave out the one now running, so a room
 free from the next half hour is shown as "Free within 30 minutes" and no room is called taken.
@@ -2972,8 +2974,12 @@ The lockers on Floor 3 of 06 are a mark, not a bank in
 `locker-banks.json`, because their numbers are not known.
 
 The two emergency doors on Floor 1 of 07 and the solid stone fireplace in
-07-217 are drawn by `plan-fixes.json`. PGMaps Field shares the drawing but does
-not show the marks yet.
+07-217 are drawn by `plan-fixes.json`.
+
+PGMaps Field shows the same marks from the same file (`apps/mobile/src/indoor/marks.ts`, `MarkLayer.tsx`), with
+the same distances, search words, quiet kinds and ends for directions (`markEnds.ts`). There a mark also keeps clear of the
+others, the building numbers and the chosen place's name (`clearBoxes` in `campusLabels.ts`). It does not draw the logos,
+the 3D signs and fences, or the marks in its optional WebGL floors. Marks are edited on the web only.
 
 ## Campus drawing
 

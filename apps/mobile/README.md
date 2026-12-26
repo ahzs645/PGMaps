@@ -1146,7 +1146,7 @@ is there; tap it for their website, UNBC profile or booking page. **Directions**
 accepts a starting point and destination, plans with the web page's rules (added links, door hours, closed
 entrances, plain steps) and says any notice above the steps. A place with only a map location, such as
 a bank of lockers, is reached by the hallway in front of it. `pgmaps-field://indoor?…` takes the web page's
-own `room`, `floor`, `from`, `to`, `profile` and `instruction`, and the web page's **Open in PGMaps Field** writes it. **Start** follows the trip
+own `room`, `floor`, `from`, `to`, `profile`, `at` and `instruction`, and the web page's **Open in PGMaps Field** writes it. **Start** follows the trip
 as the web page does (`docs/indoor-maps.md`, Following a trip): from above with the way ahead up the
 screen, and in 3D only where a lift or stair changes floor. `TripCards.tsx` draws the card with the
 next move, which takes the place of the title row, and the card with the progress line and the
@@ -1156,6 +1156,17 @@ access notes and visitor licences. **Basemap credits** opens the native attribut
 active basemap. **Steps** lists the instructions, access notes and a share action that opens the
 equivalent trip on the web. These are route previews.
 Follow posted restrictions and check access on site.
+
+The map has the web page's marks: defibrillators, first aid, pay stations, parking lots and the rest
+(`src/indoor/marks.ts`). They show from the web's own distances, and none covers another: safety comes first.
+**Map information → Safety points and reserved parking** adds muster points, help phones, naloxone kits and
+reserved parking, which search finds at any time. **Find a place** also opens two lists. **Library study rooms**
+has each room's free times, read from the library every five minutes while they are on show, and colours the rooms
+by them. **Walking distances** has the closest washroom, way out, lift and stairs to a room, with directions, and colours the
+rooms by the walk to a washroom or a way out. A button above **Directions** goes back to the usual colours.
+**Leaving** under **Directions** plans for another day and time; it shows only while a door or an area goes by the
+clock, or when a link carries a time. The editors for places, paths and rooms stay on the web: they write to the
+project's files through its local server.
 
 Names, campus colours, the legend and the drawings' dark appearance come from the web
 page's `src/pages/dev-indoor-maps/presentation.ts`, so the page and the phone match. The campus
@@ -1191,7 +1202,7 @@ allowlisted text assets in `.expo/indoor`. When updating the visitor, run
 `npm --prefix apps/mobile test`. On the simulator, check the lift from 10-1000
 to 10-2000 and the bookstore to training track example in both directions
 through the steps, in light and dark appearance. Check that closing the map restores the prior view.
-Its menu, legend and sheet layout have not been checked on Android.
+Check the same on Android, and there also change the phone to dark and back while the map is open.
 
 ## Basemaps and offline areas
 

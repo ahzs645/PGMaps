@@ -167,8 +167,19 @@ export function readPhoneLink(link: string): Destination | undefined {
   }
 }
 
-/** The settings a link to the UNBC map may carry: a place, or a trip and its step (`routeLink.ts`). */
-const INDOOR_CONTROLS = ['room', 'floor', 'from', 'to', 'profile', 'via', 'lift', 'exclude', 'instruction'] as const
+/** The settings a link to the UNBC map may carry: a place, or a trip, its time and its step (`routeLink.ts`). */
+const INDOOR_CONTROLS = [
+  'room',
+  'floor',
+  'from',
+  'to',
+  'profile',
+  'via',
+  'lift',
+  'at',
+  'exclude',
+  'instruction',
+] as const
 function indoorQuery(query: string) {
   const source = new URLSearchParams(query)
   const result = new URLSearchParams()

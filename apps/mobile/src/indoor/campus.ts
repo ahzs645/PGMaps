@@ -20,6 +20,8 @@ import { shippedRules } from '@/pages/dev-indoor-maps/shippedRules'
 import { tripGuide } from '@/pages/dev-indoor-maps/tripGuide'
 import { createWalking, distanceText } from '@/pages/dev-indoor-maps/walking'
 import { readPlace, readRoute, routeParams } from '@/pages/dev-indoor-maps/routeLink'
+import { readCampusTime } from '@/pages/dev-indoor-maps/openHours'
+import { timedRules } from '@/pages/dev-indoor-maps/campusRules'
 import trails from '@/pages/dev-indoor-maps/trails.json?raw'
 import approaches from '@/pages/dev-indoor-maps/approaches.json?raw'
 import paths from '@/pages/dev-indoor-maps/campus-paths.json?raw'
@@ -56,9 +58,9 @@ export function loadCampus(campus: Campus): CampusMapData {
 export function openLink(campus: CampusMapData & { modelRooms: ModelRoom[] }, query: string): SceneEvent | undefined {
   const saved = readRoute(campus, query)
   if (saved) {
-    const { profile, lift = false, via, excluded, index } = saved
+    const { profile, lift = false, via, excluded, index, at } = saved
     const from = located(saved.from)
-    const route = { from, to: located(saved.to), profile, lift, outside: via, excluded: [...excluded] }
+    const route = { from, to: located(saved.to), profile, lift, outside: via, excluded: [...excluded], at }
     return { type: 'opened', from, route, index }
   }
   const place = readPlace(campus, query)
@@ -95,7 +97,11 @@ function routeEntrances(campus: CampusMapData) {
   return { entrances, entranceError, rows }
 }
 
-export function campusData(campus: CampusMapData, drawing: Outline, offices: CampusData['offices'] = []): CampusData {
+export function campusData(
+  campus: CampusMapData,
+  drawing: Outline,
+  listed: Partial<Pick<CampusData, 'offices' | 'marks'>> = {},
+): CampusData {
   const { network, directory } = campus
   const { rows, ...review } = routeEntrances(campus)
   const levels = outdoorLevels(network)
@@ -108,7 +114,9 @@ export function campusData(campus: CampusMapData, drawing: Outline, offices: Cam
   return {
     count: directory.count + destinations.length,
     ...review,
-    offices,
+    offices: listed.offices ?? [],
+    marks: listed.marks ?? [],
+    timed: timedRules(shippedRules),
     profiles: [...campus.profiles],
     suggestions: [book, bus, west, east, track, lobby],
     facilities: destinations.map((p) => facilityPlace(network, p.id)!),
@@ -164,10 +172,20 @@ export function solve(
   signal: AbortSignal,
   packaged: Pick<TripRequest, 'worker' | 'stepMap' | 'rules' | 'at'> = {},
 ) {
-  const { from, to } = input
+  const { at, ...asked } = input
+  const { from, to } = asked
   const outside = !sameFacility(from, to) && (input.outside || !indoors(from) || !indoors(to))
   return planTrip(
-    { rules: shippedRules, ...packaged, ...input, campus, view, outside, excludedEntrances: new Set(input.excluded) },
+    {
+      rules: shippedRules,
+      at: at ? readCampusTime(at) : undefined,
+      ...packaged,
+      ...asked,
+      campus,
+      view,
+      outside,
+      excludedEntrances: new Set(input.excluded),
+    },
     signal,
   )
 }

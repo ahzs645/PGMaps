@@ -1,43 +1,22 @@
-/* global fetch, Request, Response, URL, URLSearchParams, caches, AbortSignal, console */
+/* global fetch, Request, Response, URL, caches, AbortSignal, console */
 // When the UNBC Library's study rooms are free, for the campus map. LibCal shows this to anyone but does
 // not let another website's page read it. This passes on that one answer and nothing else: a caller
 // cannot choose what is asked, and nothing about a booking or a person is in it.
-import { LIBCAL, bookingPage, libcal, readTimes } from '../../src/pages/dev-indoor-maps/libraryFeed.ts'
+import { readTimes, timesRequest } from '../../src/pages/dev-indoor-maps/libraryFeed.ts'
 import listed from '../../src/pages/dev-indoor-maps/study-rooms.json' with { type: 'json' }
 
-const DAYS = 14
 /** Everyone who looks within five minutes shares one request to the library. */
 export const FRESH = 300
 export const origins = ['https://pgmaps.ahmadjalil.com']
-const zone = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Vancouver', dateStyle: 'short' })
-const later = (date, days) => new Date(Date.parse(date + 'T00:00:00Z') + days * 86_400_000).toISOString().slice(0, 10)
 
 /** Asks the library once. The answer keeps the free times and drops the rest. */
 export async function askLibrary(ask = fetch, at = new Date()) {
-  const from = zone.format(at)
-  const to = later(from, DAYS)
-  const answer = await ask(LIBCAL + '/spaces/availability/grid', {
-    method: 'POST',
+  const { url, from, to, headers, ...request } = timesRequest(at)
+  const answer = await ask(url, {
+    ...request,
     redirect: 'error',
     signal: AbortSignal.timeout(20_000),
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-      'X-Requested-With': 'XMLHttpRequest',
-      Referer: bookingPage(),
-      'User-Agent': 'campus-map/1.0',
-    },
-    body: new URLSearchParams({
-      lid: String(libcal.building),
-      gid: '0',
-      eid: '-1',
-      seat: '0',
-      seatId: '0',
-      zone: '0',
-      start: from,
-      end: to,
-      pageIndex: '0',
-      pageSize: '50',
-    }).toString(),
+    headers: { ...headers, 'User-Agent': 'campus-map/1.0' },
   })
   if (!answer.ok) throw Error('The library answered ' + answer.status)
   const ids = listed.rooms.map(({ id }) => id)

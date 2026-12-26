@@ -1,6 +1,6 @@
 import { FieldGroup, ListItem, Picker, Switch, Text } from '@expo/ui'
 import { useRef, useState } from 'react'
-import { Alert, Linking, Share } from 'react-native'
+import { Alert, Share } from 'react-native'
 import { facilityName, accessNote } from '@/pages/dev-indoor-maps/facilityRoutes'
 import { placeDescription } from '@/pages/dev-indoor-maps/modelNumbers'
 import { floorName } from '@/pages/dev-indoor-maps/campus'
@@ -21,7 +21,11 @@ import {
   type OfficeRow,
   type Profile,
 } from './model'
+import { LeavingSection, StudyPanel, StudyRoomPanel, visit, WalksPanel } from './CampusPanels'
+import { MARK_ICONS } from './MarkLayer'
 import type { CampusController } from './useCampus'
+import type { StudyTimes } from './useStudyTimes'
+import { studyRooms } from '@/pages/dev-indoor-maps/studyRooms.ts'
 import { RowContent } from '../components/native/RowContent'
 
 export function detail(place: Destination) {
@@ -40,15 +44,20 @@ const titles = {
   about: 'Map information',
   offices: 'Offices and services',
   here: 'At this place',
+  study: 'Library study rooms',
+  room: 'Study room',
+  walks: 'Walking distances',
 }
 
 export function CampusSheet({
   c,
+  study,
   showAttribution,
   home,
   makeDefault,
 }: {
   c: CampusController
+  study: StudyTimes
   showAttribution(): void
   /** Whether Field opens on this map; the information sheet offers the choice, as a mini map's does. */
   home: boolean
@@ -62,6 +71,12 @@ export function CampusSheet({
   const sport = [from, to].some((p) => p && 'id' in p && p.id.startsWith('14-'))
   const link = withBase('/dev/indoor-maps/') + (trip ? instructionLink(trip, c.index) : '')
   const chart = panel === 'steps' && trip?.slope ? slopeChart(trip.slope) : undefined
+  const room = studyRooms.find(({ id }) => id === c.studyId)
+  const shown = c.mark?.name ?? c.to?.name ?? c.location?.number
+  function showRoom(id: number) {
+    const row = data?.offices.flatMap(({ rows }) => rows).find((other) => studyOf(other) === id)
+    if (row) c.chooseOffice(row)
+  }
   const share = () => void Share.share({ message: link }).catch((e) => Alert.alert('Unable to share', String(e)))
   return (
     <Sheet
@@ -80,9 +95,11 @@ export function CampusSheet({
           ? { label: 'Search', onPress: () => c.open('search') }
           : panel === 'from' || panel === 'to' || panel === 'entrances'
             ? { label: 'Directions', onPress: () => c.open('directions') }
-            : panel === 'steps' || panel === 'about'
-              ? { label: 'Share', onPress: share }
-              : undefined
+            : panel === 'room'
+              ? { label: 'All rooms', onPress: () => c.open('study') }
+              : panel === 'steps' || panel === 'about'
+                ? { label: 'Share', onPress: share }
+                : undefined
       }
     >
       {finding ? (
@@ -111,6 +128,22 @@ export function CampusSheet({
               >
                 Offices and services
               </ListItem>
+              <ListItem
+                testID="indoor-study"
+                leading={<RowIcon name={{ ios: 'calendar', android: 'calendar_month' }} />}
+                trailing={<RowIcon name={ROW_ICONS.forward} tone="muted" />}
+                onPress={c.openStudy}
+              >
+                Library study rooms
+              </ListItem>
+              <ListItem
+                testID="indoor-walks"
+                leading={<RowIcon name={{ ios: 'figure.walk', android: 'directions_walk' }} />}
+                trailing={<RowIcon name={ROW_ICONS.forward} tone="muted" />}
+                onPress={() => c.open('walks')}
+              >
+                Walking distances
+              </ListItem>
             </FieldGroup.Section>
           ) : null}
           {c.offices.length ? (
@@ -120,7 +153,22 @@ export function CampusSheet({
               ))}
             </FieldGroup.Section>
           ) : null}
-          {c.offices.length && c.results && !c.results.length && !c.locations.length ? null : (
+          {c.marks.length ? (
+            <FieldGroup.Section title="Marked on the map">
+              {c.marks.map((mark) => (
+                <ListItem
+                  key={mark.id}
+                  testID={'indoor-mark-' + mark.id}
+                  onPress={() => c.chooseMark(mark.id, mark.way)}
+                  supportingText={<Supporting>{mark.detail}</Supporting>}
+                  leading={<RowIcon name={MARK_ICONS[mark.kind]} />}
+                >
+                  {mark.name}
+                </ListItem>
+              ))}
+            </FieldGroup.Section>
+          ) : null}
+          {(c.offices.length || c.marks.length) && c.results && !c.results.length && !c.locations.length ? null : (
             <FieldGroup.Section title={c.query.trim() ? 'Rooms and paths' : 'Suggested places'}>
               {c.locations.map((location) => (
                 <ListItem
@@ -164,17 +212,49 @@ export function CampusSheet({
             ))}
           </FieldGroup.Section>
         ))
+      ) : panel === 'study' ? (
+        <StudyPanel c={c} study={study} />
+      ) : panel === 'room' && room ? (
+        <StudyRoomPanel key={room.id} room={room} study={study} show={() => showRoom(room.id)} />
+      ) : panel === 'walks' ? (
+        <WalksPanel c={c} name={shown} />
       ) : panel === 'here' ? (
-        c.here?.rows.map((row) => (
-          <FieldGroup.Section key={row.key}>
-            <Office row={row} />
-            {row.url ? (
-              <ListItem leading={<RowIcon name={ROW_ICONS.online} />} onPress={() => visit(row.url!)}>
-                {row.booking ? 'Book this room' : row.person ? 'Open UNBC profile' : 'Open website'}
+        <>
+          <FieldGroup.Section title={shown}>
+            {c.mark?.note ? <Text>{c.mark.note}</Text> : null}
+            {c.here?.note ? <Text>{c.here.note}</Text> : null}
+            {c.mark && !c.mark.level ? null : (
+              <ListItem
+                testID="indoor-here-walks"
+                leading={<RowIcon name={{ ios: 'figure.walk', android: 'directions_walk' }} />}
+                trailing={<RowIcon name={ROW_ICONS.forward} tone="muted" />}
+                onPress={() => c.open('walks')}
+              >
+                Nearest washroom and way out
               </ListItem>
-            ) : null}
+            )}
           </FieldGroup.Section>
-        ))
+          {c.here?.rows.map((row) => (
+            <FieldGroup.Section key={row.key}>
+              <Office row={row} />
+              {row.url ? (
+                <ListItem leading={<RowIcon name={ROW_ICONS.online} />} onPress={() => visit(row.url!)}>
+                  {row.booking ? 'Book this room' : row.person ? 'Open UNBC profile' : 'Open website'}
+                </ListItem>
+              ) : null}
+              {row.booking ? (
+                <ListItem
+                  testID="indoor-here-study"
+                  leading={<RowIcon name={{ ios: 'clock', android: 'schedule' }} />}
+                  trailing={<RowIcon name={ROW_ICONS.forward} tone="muted" />}
+                  onPress={() => c.openRoom(studyOf(row)!)}
+                >
+                  {study.times ? study.status(studyOf(row)!).text : 'Free times and details'}
+                </ListItem>
+              ) : null}
+            </FieldGroup.Section>
+          ))}
+        </>
       ) : panel === 'entrances' ? (
         <>
           <FieldGroup.Section>
@@ -264,6 +344,7 @@ export function CampusSheet({
             ) : null}
             {c.error ? <Text>{c.error}</Text> : null}
           </FieldGroup.Section>
+          {data?.timed || c.leaving ? <LeavingSection c={c} /> : null}
           <SlopeControl c={c} />
           <FieldGroup.Section title="Try a route">
             {data?.examples.map(([a, b], i) => (
@@ -370,6 +451,20 @@ export function CampusSheet({
               </ListItem>
             )}
           </FieldGroup.Section>
+          <FieldGroup.Section title="Marks">
+            <Switch
+              testID="indoor-safety"
+              label="Safety points and reserved parking"
+              value={c.safety}
+              onValueChange={c.setSafety}
+            />
+            <FieldGroup.SectionFooter>
+              <Text>
+                Muster points, help phones, naloxone kits, and accessible and pregnancy parking. Search finds them at
+                any time.
+              </Text>
+            </FieldGroup.SectionFooter>
+          </FieldGroup.Section>
           <SlopeControl c={c} />
           <FieldGroup.Section title="Campus sources">
             <Text>Building outlines under the Open Government Licence – City of Prince George</Text>
@@ -404,7 +499,8 @@ export function CampusSheet({
   )
 }
 
-const visit = (url: string) => void Linking.openURL(url).catch(() => Alert.alert('Unable to open the page'))
+/** The library's own number of a study room's row. */
+export const studyOf = ({ key, booking }: OfficeRow) => (booking ? Number(key.replace('study/', '')) : undefined)
 
 /** A row with a room goes to it. One without opens its own page, as a study room's opens its booking. */
 function rowAction(row: OfficeRow, c: CampusController) {

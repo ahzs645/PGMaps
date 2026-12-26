@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { labelSpot, labelSpots, nameSides, onScreen, spreadNumbers, type Point } from './campusLabels'
+import { clearBoxes, labelSpot, labelSpots, nameSides, onScreen, spreadNumbers, type Point } from './campusLabels'
 
 const stop = { x: 200, y: 200 }
 const touching = (a: Point, b: Point) => Math.abs(a.x - b.x) < 27 && Math.abs(a.y - b.y) < 22
@@ -102,4 +102,11 @@ it('keeps building names clear of the name under a mark outdoors', () => {
   const plant = { x: 340, y: 100 }
   expect(nameSides([lab], { width: 520, stops: [{ ...plant, under: 'Power Plant' }] })).toEqual([undefined])
   expect(nameSides([lab], { width: 800, stops: [{ ...plant, under: 'Power Plant' }] })).toEqual(['right'])
+})
+
+it('leaves out what would cover something that matters more', () => {
+  const box = (x: number, y: number, width = 24) => ({ x, y, width, height: 24 })
+  expect(clearBoxes([box(0, 0), box(20, 10), box(24, 0), box(40, 0, 60)])).toEqual([true, false, true, false])
+  // One that is left out takes no room from the next.
+  expect(clearBoxes([box(0, 0), box(20, 0), box(30, 0)])).toEqual([true, false, true])
 })
