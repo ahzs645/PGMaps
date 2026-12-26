@@ -126,7 +126,7 @@ export function beam(a: Point, b: Point, [wide, deep]: number[]) {
 }
 
 /** A flat shape with the places of its corners: along it and up it, or as the hall runs if it is level. */
-function flat(corners: Point[], towards?: Point) {
+export function flat(corners: Point[], towards?: Point) {
   let normal = unit(cross(minus(corners[1], corners[0]), minus(corners[2], corners[0])))
   if (towards && dot(normal, minus(towards, corners[0])) < 0) normal = normal.map((v) => -v) as Point
   const level = Math.hypot(normal[0], normal[1])

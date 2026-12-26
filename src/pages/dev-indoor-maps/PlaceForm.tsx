@@ -11,10 +11,12 @@ import { MarkIcon } from './campusMarkIcons'
 import { LogoField } from './LogoField'
 import {
   buildingOf,
+  flags,
   markColour,
   markGroups,
   markKinds,
   noDirections,
+  isFlag,
   isSignShape,
   onFloor,
   signShapes,
@@ -315,6 +317,20 @@ export default function PlaceForm({
               />
             )}
           </>
+        )}
+        {!inside && kind === 'flagpole' && (
+          <SelectField
+            label="Flag"
+            value={mark.flag ?? ''}
+            onChange={(e) => set({ flag: isFlag(e.target.value) ? e.target.value : undefined })}
+          >
+            <option value="">No flag</option>
+            {Object.entries(flags).map(([flag, label]) => (
+              <option key={flag} value={flag}>
+                {label}
+              </option>
+            ))}
+          </SelectField>
         )}
         <p className="text-xs leading-5 text-muted-foreground">
           Drag it on the map, or use the arrow keys: 20 cm a press, 2 m with Shift.

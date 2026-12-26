@@ -1,4 +1,9 @@
-import { Atom } from 'effect/reactivity'
+import { useAtomValue } from '@effect/atom-react'
+import * as Effect from 'effect/Effect'
+import { AsyncResult, Atom } from 'effect/reactivity'
+import { notAsked } from '@/lib/state/reads'
+import { toolRuntime } from '@/lib/state/runtime'
+import type { CampusTrees } from '../treePieces'
 
 /** Something the campus model shows that can be left out, remembered in this browser. It is left out until it is turned on. */
 const shownAtom = (what: string) => {
@@ -24,3 +29,19 @@ const shownAtom = (what: string) => {
 }
 export const signsShownAtom = shownAtom('signs')
 export const fencesShownAtom = shownAtom('fences')
+export const treesShownAtom = shownAtom('trees')
+
+/** The list of trees, which loads when they are asked for. */
+const treesAtom = toolRuntime
+  .atom(
+    Effect.tryPromise({
+      try: () => import('../campus-trees.json').then(({ default: trees }) => trees as unknown as CampusTrees),
+      catch: (error) => (error instanceof Error ? error : new Error('The trees could not be loaded.')),
+    }),
+  )
+  .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:tree-list'))
+const treesIdle = notAsked<CampusTrees, Error>('indoor-maps:tree-list-idle')
+export function useTrees(wanted: boolean) {
+  const loaded = useAtomValue(wanted ? treesAtom : treesIdle)
+  return AsyncResult.isSuccess(loaded) ? loaded.value.trees : undefined
+}

@@ -1072,6 +1072,24 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
   show only in the aerial photo, and the most easterly of the three on the plaza overlaps another in the photos. The round
   tables are not all fixed: one on the plaza stood elsewhere in July 2024. The terrace is part of the building's model, so its
   table and bench have a `deck` height in place of the ground's, and are left out while a floor is open.
+- The five **flagpoles** are marks of the kind `flagpole` in `campus-marks.json`, not in `outdoor-pieces.json`, so that the
+  Places editor can add, move and remove one and choose its `flag`, and a search for `flag pole` finds them. `flagPieces.ts` builds
+  them in the layer of the signs and fences, but they always show, as the lights do, with no switch and no symbol. Four stand in a row
+  on the island of the bus loop, 4.9 m apart, numbered from the west, and one by the north-west corner of Lot A. All the street photos
+  were searched. Those of the loop were placed from ten photos each and the one by Lot A from six, then moved to the thin returns of the
+  July 2024 survey, 0.1 to 0.2 m away at the loop and 0.4 m at Lot A. They are good to about 0.3 m.
+  - The survey's highest return on each is 10.5 to 10.6 m up, and the photos put the tops at 10.5 to 10.8 m. All are drawn 10.7 m
+    tall (`POLE_HEIGHT`). How thick they are, the ball, the base and the size of a flag are judged by eye.
+  - Flags seen in July 2024: pole 1 had the Canadian flag, drawn as red, white and red without the leaf. The others are plain cloth, as
+    their designs were not told for certain. Pole 2 had a pale and dark blue one with some orange, perhaps British Columbia's, drawn blue. Pole 3
+    had a dark red one and pole 4 a dark green one, both hanging. The one by Lot A had a rainbow flag with a chevron at the pole. It is plain
+    blue: the owner asked for generic flags for now.
+  - The pole, ball and flags keep their colours in dark mode (`keptColour`), where the drawing's others turn round: the white of a flag
+    would go black.
+  - When they were put up is not known. They date from the ground beside them (`groundSince`), as the lights do, which for all five is the
+    first year of the slider, the same as the lamp closest to each.
+  - Directions never end at one, and no walking path is within 8 m. The courtyards inside the campus cannot be seen from the
+    street, so a pole there would be missing.
 - A bench dates from the oldest path or lot beside it, as a light does. `since` is for one whose shelter or lot opened later.
 - Loose chairs and tables are not drawn. Only about half of the street-level places were looked through, and an aerial
   photo shows nothing under trees or roofs, so a bench may be missing.
@@ -1177,6 +1195,102 @@ and bikes, and other places. `labelGroupOf` in `campusMarks.ts` says which kind 
 to. A room's own label goes by its rank. The browser remembers what is off (`state/mapLabels.ts`). A place that is chosen, or
 safety points that were asked for, show whatever is off, and so do lifts. The editors show every label.
 
+#### The outside of the buildings, part by part
+
+The prepared drawings have the walls, floors and surveyed roofs. What they lack is in the files of `outside/`: buildings
+that no drawing has, upper parts, roof edges, canopies, frames, columns, big windows and rails. `outside.ts` says what a file can hold and
+turns it into triangles, and `outsideGroups.ts` lists the files. Nobody has to prepare a drawing again to change one.
+
+- A **group** is a building or one part of it, with axes of its own on the plan: `t` along it, `u` to the left of that and `h` metres above
+  Floor 1. `on` names the drawing it belongs to, or `site` for a building with none. Those get a layer of their own, and
+  `footprints` hides the basemap's flat shapes under them.
+- A **part** is a beam, box, block, wall, flat face, row of panes, turned shape or rail. Each has a `look` for the Simple map and a
+  `material` for Real materials.
+- A **cut** takes out what the drawing has inside a volume, so that a truer shape can stand there.
+- `only` puts a part or a cut in one of the two looks. **Simple stays simple:** it gets the right masses, heights, roofs, big canopies and
+  main windows. Bars, brackets, pipes and small rails are `"only": "real"`.
+- `ground` marks what stands on the ground: the ground covers its foot, so it starts below. Everything else shows even where the map's smooth
+  ground is a little higher.
+- `source` and `sure` say what a part rests on. Street photos and the survey were measured from, and nothing of them is in the files.
+- Only the closed buildings have these parts. The floors and their cutaways keep the drawing as it is.
+
+**The residences and the childcare centre** (`outside/residences.json`) have no drawing. Their roofs were measured in the survey of July 2024
+and their windows, siding and porches in street photos. In metres above Floor 1 (760.9 m), Residence 1 has its ridge at 26.0 and its eaves at
+22.25, Residence 2 at 33.15 and 29.4, and the childcare centre at 18.4 and 16.0. The survey has nothing on the walls, so they stand 0.7 m
+inside the roof's edge. No photo shows the uphill side of Residence 2: its bays are from the survey and its windows are taken to be like the
+other side's. Most end walls are behind trees and are plain. The outlines of 16, 17 and 18 in `campus-site.json` were set on the same survey in
+December 2026; those of 16 and 18 had been about 7 m off.
+
+**The Agora, Winter Garden, Dining Hall and the Library's south side** (`outside/student-services.json`) were measured in the same survey and
+in street photos. The heights are in metres above Floor 1.
+
+- The two pyramids top out at 9.95 on a stone foot to about 5.2. The drawing's low tents are cut out.
+- Dining Hall tower: roof 15.4, vent 16.8, radius 3.0. Its balcony is at 12.3, set by eye in the photos; the survey says about 13.2. The four
+  stepped roofs are at about 12.1, 9.6, 7.7 and 5.9 beside the tower.
+- Winter Garden: ridge 11.2, eave 8.4, skylight 11.6, flues 14.2. Glazed walk to the Library: 6.95 at its west eave, rising to about 9.5.
+- Library: east wing's eave 2.95 and ridge 5.65; the arch over the court entrance 20.6.
+- The court's deck is really at 4.6. It stays at the drawing's 4.4 so that the two meet.
+- Only the survey shows the west side of the glazed walk and of the Winter Garden. Still missing: a low building with a stone chimney in the
+  north court, seen in one photo, two of the patio's eight or so small trees, hanging baskets and bollard lights.
+
+**Buildings 03, 04 and 06** (`outside/teaching.json`), from the survey of 2023 and street photos, in metres above Floor 1:
+
+- 03: ledge 12.0, set-back floor under a roof edge at 15.55 to 16.7, skylight 21.5, plant room 22.0, boxes 24.1. No clear photo of its south
+  wall was found, so that keeps the drawing's windows.
+- 04: the drum on the tower is 7.5 across and 25.0 high, the west glass runs from 19.7 down to 16.35 beside a block of 20.1, the canopy
+  is at 14.0, the stacks at about 25.5 and two aerials at about 33. A third aerial, 35.4, shows only in the survey and is left out. The
+  windows on the west side of its south wing may be wider than drawn.
+- 06: roof edge 14.25, canopies 8.4. The tall glass strips on its north face, and most of 04's north-west entrance, rest on one photo.
+- The drawing is 1 to 1.5 m off the survey in places. The new pieces were fitted to the drawing's walls.
+
+**Buildings 08, 11 and 14** (`outside/research-sport.json`), from the survey and street photos. Heights are above Floor 1 for 08 (760.9 m), 762.92 m
+for 14 and 775.45 m for 11:
+
+- 14: lobby roof 9.7 behind a fascia to 10.0, canopies 7.4, the roof between the halls 14.4, raised roofs on the wing 9.7 and 11.3.
+- 08: piers 19.7, cross ducts 24.7, edge ducts 20.4, north stair glass 9.4 to 18.0, north-west strip 4.6 to 16.1, the links' glass to 8.5
+  (Building 10) and 12.45 (Building 04). Its buff bays have pink panels between their windows that are not drawn.
+- 11: the greenhouses' gables are glass from 0.55 to the slope, which ends at 7.4 and 8.4.
+- Seen in the survey only: 14's raised roofs and rear plant, 08's south ducts. Seen from one place only: 11's office front and coolers.
+
+**Buildings 02, 12, 19, 20, the sheds and the dome** (`outside/north-east.json`), above 760.9 m:
+
+- 02 Power Plant: north roof 13.05, south roof 15.22, chimney tower 14.65 to 28.3. Its yard wall steps up from 13.1 to 13.7.
+- 20 Facilities Management: roof 14.2, parapet 14.8.
+- 19 Bioenergy: board box 32.3 by 9.5 m from 21.8 to 28.1, boiler hall 32.1, chimneys 35.7 and 35.1, silo to 30.8. The chip shed is an arched
+  fabric shed, 18.4 by 11 m, with its ridge at 29.9.
+- 12 Maintenance: roof 5.1 to 6.4, and the retaining wall behind it with its top at -0.8.
+- The Lab Parking shed has its ridge at 19.45 and the dome by Lot C its top at 1.9.
+- No photo shows the east and north walls of 02 or the east and south walls of 20, so they are plain. Less sure: the windows in the foot of 19,
+  the south-west end of the chip shed and the fence east of 02's yard. Containers and small garden sheds are left out.
+- Against the model the 1 m survey lies 1.5 m too far east and 0.5 m too far south; these pieces are moved for it.
+
+**Buildings 09 and 10** (`outside/health-learning.json`), from the survey, photographs and street photos, in metres above Floor 1:
+
+- 09's waved roof is 43.3 long and 8.6 to 12.2 wide, 10.1 to 12.1 high along its south edge and 7.9 to 8.1 along its north. It has 74 rafters
+  0.589 apart; 56 were counted and the last 18 go on at the same step. Only their ends are built, as the middle is inside. The wall
+  under its low side was not seen, and the ducts on the roof are roughly right.
+- 10's wings have curved roofs of height 22.23 - 0.0165u², with beams about 6 apart. The V roof's valley is at 20.31 and its edges at 22.04.
+- 10's steel shows outside as inside, in the same dark red (`oxide-steel`): seven tall columns and a braced frame at 17.3 before the big
+  glass front, crossed beams under the V roof, curved beams and bars that run on past the roofs. The white frame round the front glass and
+  the pale posts up the long walls are steel too. Simple has the main columns and beams only. The outer columns stand about 5 m before the glass
+  and those of the atrium 0.8 m behind it, so they do not meet. One back column of the south entrance is left out, and a dark
+  column that street photos show behind the glass, right of the door, is not in the atrium.
+
+A face seen along its own side can come out nearer than it is, and speckled the roof over it. `slopeBias` in `sceneLayers.ts` puts each face of
+the exteriors back by its change of depth over a pixel.
+
+#### Trees
+
+**Trees** under the basemaps is off until it is turned on, like Signs and Fences. `campus-trees.json` has a place, height and crown
+radius for each tree, from the LiDAR survey, and whether it is a conifer where its shape tells. `treePieces.ts` draws a simple tree of that
+size. The list loads when it is asked for. The years before the survey have no trees, and a floor on show paints over them.
+
+There are 2,504 crowns from LidarBC tile 093G086 4.4.4, flown 13 July 2024 (open data of the Province of British Columbia). They are those within
+48 m of a building, road, walk or lot, or 12 m of a path, and the outer row of the closed forest. Anything under 2.5 m is left out, and so
+are wires, posts and walls. Beside single trees counted in an aerial photo the list agreed (9 of 9 in the oval at the main entrance, 7 of 7
+along Lot A). In a dense clump one crown can be two trees. What a tree is comes from its crown's shape only: against its colour in the photo a
+conifer was right about 2 times in 3, so nothing on the page names a kind.
+
 #### Signs and fences in 3D
 
 The campus model builds the signs and fences from what the editor holds, so moving, turning or adding one shows at once. They
@@ -1184,6 +1298,9 @@ are a layer of their own (`useThings` in `CampusModel.tsx`), each standing on th
 until somebody turns on **Signs** or **Fences** under the basemaps, and the browser remembers both (`state/standing.ts`).
 The Places editor always shows the signs and the Access editor the fences, so neither has a switch for its own. The campus of a year before 2024
 has neither: nobody wrote down when each was put up, and the photos are from then.
+
+This goes for signs, fences, flagpoles and trees alike: while the map loads, its ground can read many metres off (746 m in place of 764 m at the bus loop). Until the map is first
+idle, a height more than 3 m from the survey's under the closest light is not believed and that one is used (`standingGround.ts`).
 
 - **Signs** (`signPieces.ts`) come from the marks that have a `shape` and a `faces`. Sizes are per shape: the green panels
   are 0.9 m wide and 2.45 m high on a concrete foot, the two orange entrance signs 5 m long, the map boards 2.2 m high. They
@@ -1265,7 +1382,7 @@ approximate. The web had few facts about materials: open photographs of 04 and t
 
 #### Real materials inside
 
-With **Real materials**, every floor but Floor 5 is drawn in floor and wall materials, and the two tall halls that we
+With **Real materials**, every floor but Floor 5 is drawn in floor and wall materials, and the four tall halls that we
 could measure stand up in it. `indoorMaterials.ts` and what it imports load only then.
 
 `dressFloor` takes the scene of the simple drawing, reads each face's material from its colour, and returns another
@@ -1308,13 +1425,51 @@ Only the solid parts of the far side, such as the ground storey's wood panels, c
 | --- | --- | --- |
 | Canfor Winter Garden (07-216) | One photograph with a camera good to about 5 cm, for the columns, struts, galleries, beams, windows and stair. The outlines are the floor drawing's; the roof's slope is the prepared exterior's | Thickness of the upper posts, the number of bars and rafters, tile size. The strut ends at the roof are read to about 0.5 m |
 | Building 03 atrium | Two photographs good to a few tenths of a metre, for the columns, beams, wood panels, skylight and colours. The storeys are `wall-storeys.json`'s | Distance between the trusses, heights of the wood and glass bands on the upper fronts, the slate band at every pair of columns |
+| Building 09 Student Commons | One photograph with a camera good to about 0.1 m, for the struts, seats, concrete wall, timber wall, windows, railing and glass end. The roof is the measured one | Thickness of the posts, the last third of the windows in the timber wall, the high windows of the south side, how far the carpet goes |
+| Building 10 atrium | Two photographs, one good to about 0.1 m and one to a few tenths, for the columns, gallery beams, railings, west wall and lift tower | Columns by the south glass and its crossed braces (one view against the light), colour of the top painted band, size of the braces |
 
 The atrium's floors are 4.233 m apart but their drawings stand 3 m apart. `floors` moves the hall down to the drawing
 on show, so what is over that floor has its true height above it. Fronts are left out where that floor's own drawing
 has the walls.
 
+In Buildings 09 and 10, `h` starts at the hall's own Floor 1. The photographs put the floors of both 4.05 m apart
+(Building 10: 4.04 with an error of 0.07; Building 09: from the walkway to the ground floor). The drawings stand 5.4 m
+and 3.4 m or 3 m apart, so `floors` puts the hall on the drawing on show, as in Building 03. `wall-storeys.json` has
+4.4 m for Building 10's outside walls. That has not been changed and should be checked.
+
+- **Student Commons.** The camera stands on the walkway of Floor 2 at the west end and looks east. Most points of the
+  floor drawing fall within 2 pixels of the photograph. The far gable, which the fit did not use, meets the measured
+  roof to 0.1 m. The four seats are 6.6 m apart and each carries three struts. Seven of the twelve strut heads are in
+  sight. A fifth fan could stand behind the camera. The west bridge and the wall behind it were not seen. The roof
+  beams stand 0.56 m apart all along the hall; only the twelve over the struts are drawn, so that the roof does not
+  hide the floor.
+- **Building 10 atrium.** The first photograph looks from the north gallery of Floor 2 to the south-west, the second
+  from the ground floor to the north. Both are from UNBC's page on the opening
+  (<https://www2.unbc.ca/node/6801>). Windows on three floors of the west wall come out the same size to 0.05 m, which
+  supports the height of the floors. The columns of the two rows were placed by both. The east wall is in neither. The
+  raised glass roof in the middle was seen but not measured, so the steel stops at the roof beams. The tall lamps were
+  seen in 2007 only and are not drawn.
+
+Solid parts over the floor on show are thin. Walls, windows and railings over it are see-through. The floors of the
+upper galleries are left out for the same reason. `hallFrames.test.ts` checks this.
+
+Two stairs are in `indoor-halls.json` with no parts, only `swaps`: 07-236 (dark grey steps) and 06-309 (carpet and
+timber steps). Both have red steel railings. Photographs show both from bottom to top.
+
+Places where photographs and the indoor drawings differ, not corrected here:
+
+| Place | In the photographs | On the map |
+| --- | --- | --- |
+| Building 09, Floor 2 walkway | Slots along the concrete wall let light down, behind three glass guards | A whole floor |
+| Building 06, Floors 2 and 3 | Corridors have carpet; the outer end of Floor 3 has a blue wall with timber windows | Polished concrete, as every hallway |
+| Stair 07-236 | 29 steps, give or take one | 33 |
+| Stair 06-309 | 25 steps, give or take one | 27 |
+| Building 07, Floor 1 hall | Several round concrete columns, stone piers, bands of slate tiles across the floor, timber and glass shop fronts | One round column, bare hallway floor and plain walls |
+| Building 07, 07-217 | Patterned carpet, stone piers between the windows | Plain finish by use |
+| Winter Garden | Timber board ceiling and lamps | Left out, as before |
+
 Not drawn, because no photograph lets us measure them: the vault, struts and stone piers of the Student Street, the
-inside of the Agora, and furniture. The board roofs of both halls are left out because the map never looks up at them.
+inside of the Agora, and furniture. The board roofs of the halls are left out because the map never looks up at them.
 
 #### Exterior and cutaway geometry
 
@@ -2878,6 +3033,7 @@ says what kinds there are and checks the file.
   `bothSides` is `true` when its back can be read too. Only the kinds with `front` in `markKinds` have them.
 - `shape` is what a sign or board looks like, a key of `signShapes`. With `faces`, the campus model builds it there
   (see "Signs and fences in 3D"). **In 3D** in the places editor sets it.
+- `flag` is what flies from a `flagpole` outdoors, a key of `flags`. **Flag** in the places editor sets it.
 - `logo` names a picture in `logos/` for a mark outdoors. It stands in place of the kind's icon on the map, in the
   search and on the card, as for the two botanical gardens. **Logo** in the places editor sets it.
   `checked` is the last day somebody saw it on site, such as `2026-03-14`.
@@ -2901,14 +3057,15 @@ says what kinds there are and checks the file.
   end at the room or washroom on that floor with the shortest walk from the
   mark, and the page says which and how far it is. Outdoors they end on the
   closest path, up to 40 m away. They never lead to an emergency exit, a fire
-  extinguisher, a fire alarm, an assembly point or a refuge area
+  extinguisher, a fire alarm, an assembly point, a refuge area, a road sign or a flagpole
   (`noDirections`), and an emergency exit is not in `entrances.json`.
 
 - **Left off the map** until they are searched for: the `quiet` kinds, which are muster points, naloxone kits,
-  help phones, accessible and pregnancy parking, and signs. **Show safety points and reserved parking** in the page's panel
-  shows them all but the signs and road signs, and one that is chosen always shows. Defibrillators stay.
+  help phones, accessible and pregnancy parking, signs and flagpoles. **Show safety points and reserved parking** in the page's panel
+  shows them all but the signs, road signs and flagpoles, and one that is chosen always shows. Defibrillators stay.
 - **Signs** are found only by a search with a word for them, such as `entrance sign`, so that a search for a lot does not
   list the sign that points to it. One that is chosen has an arrow for the way it faces.
+- **Flagpoles** are found only by a word such as `flag` or `pole`, and are left off printed plans.
 - **Road signs** need more than `sign`, such as `stop sign`, `parking sign` or `road sign`, and directions never lead to one.
 - **Outdoors on the map** they show from zoom 16, so the whole campus stays clear.
   A `landmark` kind (a parking lot, a building without a floor plan) has its name
@@ -3003,9 +3160,13 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   `parking` gives each lot's number, and a lot that is chosen has a number in every stall from zoom 18
   (`StallNumbers.tsx`), to count on the map. They are not numbers painted on the ground.
 - **Roads and walks the basemap does not have** are in `campus-roads.json`, each as the shape of its pavement, with a
-  `kind`: `road`, `parking`, `walk` or `crossing`, or `garden`, `bed`, `water`, `track` or `plot`. `CampusRoads.tsx` draws roads and lots in the basemap's road colours,
-  just before its own minor roads, so one opens onto the road it joins. Walks go over them a tone darker with a thin
-  kerb, and the bars of a crosswalk go over every road. They are left out over satellite images.
+  `kind`: `grass`, `woods`, `gravel`, `road`, `parking`, `walk`, `plaza` or `crossing`, or `garden`, `bed`, `water`, `track` or `plot`. `CampusRoads.tsx` draws
+  them over the basemap's roads and dashed paths and under its names, in quiet tints for Simple and natural colours for Real materials, each light
+  and dark. They are left out over satellite images.
+  - The ground of campus: one shape of grass under everything, woods where it is forest, then gravel, roads, lots with their planted islands,
+    walks and plazas. Positions were read from the aerial photo and the kerb lines. Edges are good to about half a metre in the open and
+    less sure under trees and in shade; the woods' edge is rough on purpose. Roads and trails outside campus stay the basemap's. The ground
+    under the raised terraces round the Agora is not drawn.
   - The road and loop at Lab Parking. Its corners lie on the middle of the ring road.
   - The gravel road southwest of the Bioenergy Plant. It continues past the end of this shape.
   - Campus Ring Road, as wide as it is, with the sidewalk on its outer side and the crosswalks by Building 09 and the

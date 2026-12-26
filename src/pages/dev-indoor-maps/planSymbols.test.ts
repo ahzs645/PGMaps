@@ -5,6 +5,8 @@ import { floorPage, PLAN_NOTICE, sitePage, type PlanFloor, type PlanPaper } from
 import { iconLines, pathLines, planSymbols } from './planSymbols'
 
 const kinds = Object.keys(markKinds) as MarkKind[]
+/** Flagpoles are left off the page. */
+const printed = kinds.filter((kind) => kind !== 'flagpole')
 const all = new Set<MarkGroup>(['safety', 'service', 'feature'])
 // Made up. None of these are on campus.
 const mark = (kind: MarkKind, i: number, more?: Partial<CampusMark>): CampusMark => ({
@@ -117,15 +119,15 @@ describe('marks on the floor plans', () => {
 
   it('keeps a long legend clear of the plan and of the notice', () => {
     for (const paper of ['letter', 'tabloid'] as const) {
-      const marks = kinds.map((kind, i) => mark(kind, i))
+      const marks = printed.map((kind, i) => mark(kind, i))
       const drawn = page(marks, all, paper)
       const words = texts(drawn)
       const notice = Math.min(...words.filter((op) => PLAN_NOTICE.includes(op.text) && op.size === 8).map((op) => op.y))
       const keys = words.filter((op) => op.baseline === 'middle' && op.size === 8 && op.text !== 'N')
-      expect(keys.length).toBeGreaterThanOrEqual(kinds.length + 5)
+      expect(keys.length).toBeGreaterThanOrEqual(printed.length + 5)
       expect(Math.max(...keys.map((op) => op.y))).toBeLessThan(notice - 10)
       const symbols = drawn.ops.flatMap((op) => (op.op === 'circle' && op.r === 5.5 ? [op.y] : []))
-      expect(symbols).toHaveLength(kinds.length)
+      expect(symbols).toHaveLength(printed.length)
       expect(Math.max(...symbols)).toBeLessThan(Math.min(...keys.map((op) => op.y)) - 10)
     }
   })

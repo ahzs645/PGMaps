@@ -14,6 +14,13 @@ export const GREY: RGB = [148, 154, 156]
 export const TIMBER: RGB = [188, 106, 54]
 export const BEAM: RGB = [128, 68, 38]
 
+const kept = new WeakSet<RGB>()
+/** A colour that is the same in the dark, where a drawing's others turn round: a flag's white must not go black. */
+export function keptColour(colour: RGB) {
+  kept.add(colour)
+  return colour
+}
+
 export type Ring = readonly [radius: number, height: number]
 export type Piece = (x: number, y: number, up: number, colour: RGB, facing: number) => void
 /** Begin a piece at a place, `ground` metres above the sea. */
@@ -119,7 +126,7 @@ export function pieceVertices(frame: Pick<Frame, 'locate' | 'metre'>, dark: bool
         light,
         (rgb = drawnRgb(
           colour.map((c) => c * light),
-          dark,
+          dark && !kept.has(colour),
         ).map((c) => c / 255)),
       )
     return rgb

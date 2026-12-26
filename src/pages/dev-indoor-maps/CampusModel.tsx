@@ -41,6 +41,7 @@ import standingGrounds from './standing-grounds.json'
 import storeys from './wall-storeys.json'
 import sportUrl from './sport-exterior.bin?url&inline'
 import { SPORT_SKIRT } from './sportCentre'
+import { groundBeside, likelyGround } from './standingGround'
 import { thingVertices, type StandingThing } from './standing'
 import { pathCeiling } from './outdoorVisibility'
 import { deckLayers, doorStrip, walkLayer, type DeckWalk, type DoorWalk } from './deckWalk'
@@ -48,6 +49,8 @@ import { doorVertices, wallDoors, type WallDoor } from './exteriorDoors'
 import type { DressedShell } from './buildingMaterials'
 import { withLoadingBay } from './loadingBay'
 import { withTerrace } from './diningTerrace'
+import { emptyShell, withOutside } from './outside'
+import { outsideOf } from './outsideGroups'
 import { buildingLookAtom, buildingMaterialsAtom, buildingMaterialsIdle } from './state/buildingLook'
 import { CAMPUS_DEM } from './groundGrade'
 import type { Walking } from './walking'
@@ -79,15 +82,21 @@ const coloured = withTerrace(withLoadingBay(storeyWalls(exterior, storeys)))
 const sport = decodeShell(sportUrl)
 const forestry = decodeShell(labUrl)
 export const campusShells = { main: exterior, '11': forestry, '14': sport }
+/** With what `outside/` adds to them and takes away, for the closed buildings only. */
+const closed = {
+  main: withOutside(coloured, outsideOf('main'), 'simple'),
+  '11': withOutside(forestry, outsideOf('11'), 'simple'),
+  '14': withOutside(sport, outsideOf('14'), 'simple'),
+}
 
 type Materials = typeof import('./buildingMaterials')
 /** The same in their real materials, worked out the first time that they are asked for. */
 let dressed: Record<Venue | 'raised', DressedShell> | undefined
 const dress = ({ dressShell, raisedOutline }: Materials) =>
   (dressed ??= {
-    main: dressShell(coloured, 'main'),
-    '11': dressShell(forestry, '11'),
-    '14': dressShell(sport, '14'),
+    main: dressShell(withOutside(coloured, outsideOf('main'), 'real'), 'main'),
+    '11': dressShell(withOutside(forestry, outsideOf('11'), 'real'), '11'),
+    '14': dressShell(withOutside(sport, outsideOf('14'), 'real'), '14'),
     raised: dressShell(raisedOutline(raisedWalls), 'main'),
   })
 
@@ -119,6 +128,7 @@ function useModelFootprints(left: ReadonlySet<string> = none) {
   const { map, isLoaded } = useMap()
   const hidden = JSON.stringify([
     ...modelFootprints,
+    ...outsideOf('site').flatMap(({ footprints = [] }) => footprints),
     ...Object.entries(cityFootprints).flatMap(([id, shapes]) => (left.has(id) ? shapes : [])),
   ])
   useEffect(() => {
@@ -166,11 +176,54 @@ const COURTYARD = 'unbc-courtyard'
 /** The buildings joined in the main drawing, from the first to open. */
 const joined = ['03', '04', '05', '06', '07', '08', '09', '10']
 
+const OTHERS = 'unbc-other-buildings'
+
+/** The buildings that no drawing has, each standing on the ground: the power plant, the residences and so on. */
+function useOthers(
+  frame: Frame,
+  dark: boolean,
+  strength: ReadonlyRef<number>,
+  materials?: Materials,
+  left?: ReadonlySet<string>,
+) {
+  const { map, isLoaded } = useMap()
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    const groups = outsideOf('site').filter(({ building }) => !left?.has(building))
+    if (!groups.length) return
+    const plain = withOutside(emptyShell(), groups, materials ? 'real' : 'simple')
+    const real = materials?.dressShell(plain, 'main')
+    const vertices = shellVertices(real ?? plain, frame, dark)
+    const layer = sceneLayer(OTHERS, lngLat(frame.origin), vertices, 0, {
+      opacity: () => strength.current ?? 1,
+      offsetMetres: () => terrainOffset('main', map.getCenterElevation()),
+      verticalUnit: frame.metre,
+      surface: real && materials?.paintMaterials(vertices, real, dark, 0),
+      slopeBias: true,
+    })
+    // After the exteriors, as the lights are. Those replace the terrain's depth, and would draw over a chimney in front.
+    map.addLayer(layer, aboveExterior(map))
+    return () => {
+      if (map.getLayer(OTHERS)) map.removeLayer(OTHERS)
+    }
+  }, [map, isLoaded, frame, dark, strength, materials, left])
+}
+
 const SIGNS_AND_FENCES = 'unbc-signs-and-fences'
+const TREES = 'unbc-trees'
 
 /** The first layer an exterior has to stay under: the lights in front of it, or a floor. */
 const aboveExterior = (map: MapGL) =>
-  map.getLayersOrder().find((key) => key === COURTYARD || key === SIGNS_AND_FENCES || key.startsWith('unbc-floor-'))
+  map
+    .getLayersOrder()
+    .find(
+      (key) =>
+        key === OTHERS ||
+        key === COURTYARD ||
+        key === SIGNS_AND_FENCES ||
+        key === TREES ||
+        key.startsWith('unbc-floor-'),
+    )
 
 /** What stands outdoors as a layer of its own, over the exteriors and under the floors. */
 function addStanding(map: MapGL, id: string, frame: Frame, vertices: Float32Array) {
@@ -217,45 +270,62 @@ function useCourtyard(frame: Frame, dark: boolean, onStanding: OnStanding, left?
   }, [map, isLoaded, frame, dark, onStanding, left])
 }
 
-/** The signs and fences, which an editor can change. Each waits for the ground under it to arrive. */
-function useThings(frame: Frame, dark: boolean, onStanding: OnStanding, things: readonly StandingThing[]) {
+/** The signs, fences and flagpoles, which an editor can change. Each waits for the ground under it to arrive. */
+function useThings(
+  id: string,
+  frame: Frame,
+  dark: boolean,
+  things: readonly StandingThing[],
+  /** Without it, a floor leaves them out where they stand in front of its rooms. */
+  onStanding?: OnStanding,
+) {
   const { map, isLoaded } = useMap()
   /** The heights read last, by place: one that is moved does not make the rest wait again. */
   const known = useRef(new Map<string, number>())
   useEffect(() => {
     if (!map || !isLoaded || !things.length) return
     const places = things.flatMap((thing) => thing.places)
+    const beside = places.map(groundBeside)
     let drawn: (number | undefined)[] | undefined
+    let done = false
     const update = () => {
-      const next = places.map((at) => {
+      const next = places.map((at, i) => {
         const key = at.join(' ')
         const height = map.queryTerrainElevation(at) || known.current.get(key)
         if (height !== undefined) known.current.set(key, height)
-        return height
+        return done ? height : likelyGround(height, beside[i])
       })
       if (drawn && next.every((h, i) => h === drawn![i] || Math.abs((h ?? NaN) - (drawn![i] ?? NaN)) < 0.02)) return
       drawn = next
-      onStanding(SIGNS_AND_FENCES, thingVertices(frame, dark, things, next, 0))
-      addStanding(map, SIGNS_AND_FENCES, frame, thingVertices(frame, dark, things, next, BURIED))
+      onStanding?.(id, thingVertices(frame, dark, things, next, 0))
+      addStanding(map, id, frame, thingVertices(frame, dark, things, next, BURIED))
     }
-    // A slow map is busy for long after the ground is there. Look now and then until all of it is.
-    let looked = 0
+    // A slow map is busy for long after the ground is there. Look now and then until it is done, and once more after
+    // the last frame.
+    let timer: ReturnType<typeof setTimeout> | undefined
     const early = () => {
-      if (performance.now() - looked < 400) return
-      looked = performance.now()
+      timer ??= setTimeout(() => {
+        timer = undefined
+        update()
+      }, 400)
+    }
+    const settled = () => {
+      done = true
+      map.off('render', early)
+      clearTimeout(timer)
       update()
-      if (drawn?.every((height) => height !== undefined)) map.off('render', early)
     }
     map.on('render', early)
-    map.on('idle', update)
-    early()
+    map.on('idle', settled)
+    update()
     return () => {
       map.off('render', early)
-      map.off('idle', update)
-      onStanding(SIGNS_AND_FENCES)
-      if (map.getLayer(SIGNS_AND_FENCES)) map.removeLayer(SIGNS_AND_FENCES)
+      map.off('idle', settled)
+      clearTimeout(timer)
+      onStanding?.(id)
+      if (map.getLayer(id)) map.removeLayer(id)
     }
-  }, [map, isLoaded, frame, dark, onStanding, things])
+  }, [map, isLoaded, id, frame, dark, onStanding, things])
 }
 
 /** Keep each exterior underneath its floor, even if the exterior finishes loading last. */
@@ -301,6 +371,7 @@ function useExterior(
       replaceTerrain: [mesh.shell.common, mesh.solidEnd],
       hidden: mesh.shell.hidden,
       surface: mesh.surface,
+      slopeBias: true,
     })
     // Before the exterior, which replaces the terrain's depth: the ground has to hide these where it is higher.
     const raised =
@@ -346,7 +417,7 @@ function facilityShell(
   const frame = venueFrame(venue, fit)
   const base = storeyElevation(`${venue}-1`)
   const real = materials && dress(materials)[venue]
-  const shell = real ?? campusShells[venue]
+  const shell = real ?? closed[venue]
   const foot = base - (venue === '11' ? 2 : SPORT_SKIRT)
   const drawn = withDoors(shellVertices(shell, frame, dark, { base, foot }), frame, doors, venue, dark)
   const surface = real && materials.paintMaterials(drawn.vertices, real, dark, foot - base)
@@ -387,6 +458,7 @@ export function CampusModel({
   site,
   areas,
   things = nothing,
+  trees = nothing,
 }: {
   fit: FittedTransformation
   dark: boolean
@@ -404,8 +476,9 @@ export function CampusModel({
   then?: CampusThen
   site?: CampusSite
   areas?: CampusHistory['areas']
-  /** The signs and fences. The same list for as long as none of them changes. */
+  /** The signs, fences and flagpoles. The same list for as long as none of them changes. */
   things?: readonly StandingThing[]
+  trees?: readonly StandingThing[]
 }) {
   // Nothing new was built in most years. The model stays as it is over those.
   const left = useSame(then?.buildings)
@@ -421,7 +494,7 @@ export function CampusModel({
   const materials = AsyncResult.isSuccess(loaded) ? loaded.value : undefined
   const today = useMemo(() => {
     const real = materials && dress(materials)
-    const shell = real?.main ?? coloured
+    const shell = real?.main ?? closed.main
     const { base, foot } = ground ?? fallbackGround
     const drawn = withDoors(shellVertices(shell, frame, dark, ground), frame, doors, 'main', dark, ground?.base, (at) =>
       // Not before the terrain that `ground` was read from.
@@ -471,8 +544,10 @@ export function CampusModel({
   useExterior('unbc-building-187676', 'main', main, floors, walkShown, solid)
   useExterior('unbc-building-187629', '11', lab, floors, undefined, solid, !left?.has('11'))
   useExterior('unbc-sport-roof', '14', centre, floors, undefined, solid, !left?.has('14'))
+  useOthers(frame, dark, solid, materials, left)
   useCourtyard(frame, dark, onStanding, pieces)
-  useThings(frame, dark, onStanding, things)
+  useThings(SIGNS_AND_FENCES, frame, dark, things, onStanding)
+  useThings(TREES, frame, dark, trees)
   useEffect(() => {
     walkShown.current = outdoorPaths
     map?.triggerRepaint()

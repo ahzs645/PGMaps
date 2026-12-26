@@ -2391,6 +2391,52 @@
       "faces": 279,
       "shape": "symbol",
       "source": "Street photos, July 2024"
+    },
+    {
+      "id": "flagpole-loop-1",
+      "kind": "flagpole",
+      "name": "Flagpole 1, bus loop",
+      "floor": "outdoors",
+      "at": [-122.8140764, 53.8913882],
+      "note": "Flies the Canadian flag.",
+      "flag": "canada",
+      "source": "Street photos and lidar survey, July 2024"
+    },
+    {
+      "id": "flagpole-loop-2",
+      "kind": "flagpole",
+      "name": "Flagpole 2, bus loop",
+      "floor": "outdoors",
+      "at": [-122.8140044, 53.8913734],
+      "flag": "blue",
+      "source": "Street photos and lidar survey, July 2024"
+    },
+    {
+      "id": "flagpole-loop-3",
+      "kind": "flagpole",
+      "name": "Flagpole 3, bus loop",
+      "floor": "outdoors",
+      "at": [-122.813932, 53.8913612],
+      "flag": "red",
+      "source": "Street photos and lidar survey, July 2024"
+    },
+    {
+      "id": "flagpole-loop-4",
+      "kind": "flagpole",
+      "name": "Flagpole 4, bus loop",
+      "floor": "outdoors",
+      "at": [-122.8138604, 53.8913513],
+      "flag": "green",
+      "source": "Street photos and lidar survey, July 2024"
+    },
+    {
+      "id": "flagpole-lot-a",
+      "kind": "flagpole",
+      "name": "Flagpole, Parking Lot A",
+      "floor": "outdoors",
+      "at": [-122.81216, 53.8924075],
+      "flag": "blue",
+      "source": "Street photos and lidar survey, July 2024"
     }
   ]
 }

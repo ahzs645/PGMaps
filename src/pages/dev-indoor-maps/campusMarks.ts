@@ -29,6 +29,8 @@ export interface CampusMark {
   bothSides?: true
   /** What it looks like, so that the campus model can stand it there. It has to face a way too. */
   shape?: SignShape
+  /** What flies from a flagpole outdoors. */
+  flag?: Flag
   /** A picture in `logos/`, which stands for it in place of its kind's icon. */
   logo?: string
   /** Where the position comes from. */
@@ -127,6 +129,7 @@ const kinds = {
   recycling: { label: 'Recycling', group: 'service', words: 'bin garbage waste' },
   'notice-board': { label: 'Notice board', group: 'feature', words: 'bulletin posters', front: true },
   fireplace: { label: 'Fireplace', group: 'feature' },
+  flagpole: { label: 'Flagpole', group: 'feature', words: 'flagpoles flags poles', noWalk: true, quiet: true },
   artwork: { label: 'Artwork', group: 'feature', words: 'sculpture painting' },
 } satisfies Record<string, KindInfo>
 export type MarkKind = keyof typeof kinds
@@ -156,7 +159,7 @@ export const labelGroupOf = (kind: MarkKind): LabelGroup => labelled[kind] ?? 'p
 const isSign = (kind: MarkKind) => kind === 'sign' || kind === 'road-sign'
 /**
  * The marks a map shows by itself. The one that is chosen shows whatever its kind. `safety` adds the safety
- * points and the reserved parking, which leaves only the signs out. The visitor turned those in `off` off.
+ * points and the reserved parking, which leaves only the signs and flagpoles out. The visitor turned those in `off` off.
  */
 export const plainMarks = (
   marks: readonly CampusMark[],
@@ -168,7 +171,7 @@ export const plainMarks = (
     if (id === chosen) return true
     const { quiet, group } = markKinds[kind]
     // Safety points that were asked for are not among the other places that can be off.
-    if (quiet) return safety && !isSign(kind)
+    if (quiet) return safety && !isSign(kind) && kind !== 'flagpole'
     return !off?.has(labelGroupOf(kind)) || (safety && group === 'safety')
   })
 export const isMarkKind = (value: unknown): value is MarkKind =>
@@ -214,6 +217,16 @@ export type SignShape = keyof typeof signShapes
 export const isSignShape = (value: unknown): value is SignShape =>
   typeof value === 'string' && Object.keys(signShapes).includes(value)
 
+/** What can fly from a flagpole (`flagPieces.ts`). One whose design is not known is plain cloth. */
+export const flags = {
+  canada: 'Canadian flag',
+  blue: 'Plain blue',
+  red: 'Plain dark red',
+  green: 'Plain green',
+} as const
+export type Flag = keyof typeof flags
+export const isFlag = (value: unknown): value is Flag => typeof value === 'string' && Object.keys(flags).includes(value)
+
 /** The number a muster point is told by, which its symbol shows. */
 export const markNumber = ({ kind, name }: Pick<CampusMark, 'kind' | 'name'>) =>
   kind === 'assembly-point' ? /\d+$/.exec(name)?.[0] : undefined
@@ -243,6 +256,7 @@ const fields = [
   'faces',
   'bothSides',
   'shape',
+  'flag',
   'logo',
   'source',
   'checked',
@@ -258,7 +272,7 @@ const onCampus = ([lng, lat]: number[]) => Math.abs(lng + 122.81) < 0.05 && Math
 /** What is wrong with one mark, in words for the person who made it. */
 export function markProblems(value: unknown): string[] {
   if (!record(value)) return ['It is not a mark.']
-  const { id, kind, name, floor, building, at, room, faces, bothSides, shape, logo, checked } = value
+  const { id, kind, name, floor, building, at, room, faces, bothSides, shape, flag, logo, checked } = value
   const outdoors = floor === 'outdoors'
   const problems: string[] = []
   if (typeof id !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(id))
@@ -293,6 +307,10 @@ export function markProblems(value: unknown): string[] {
     if (!isSignShape(shape)) problems.push(`There is no 3D sign "${String(shape)}".`)
     if (!outdoors || (isMarkKind(kind) && !markKinds[kind].front))
       problems.push('Only a sign or a board outdoors is shown in 3D.')
+  }
+  if (flag !== undefined) {
+    if (!isFlag(flag)) problems.push(`There is no flag "${String(flag)}".`)
+    if (!outdoors || (isMarkKind(kind) && kind !== 'flagpole')) problems.push('Only a flagpole outdoors has a flag.')
   }
   for (const key of ['note', 'source'])
     if (value[key] !== undefined && !filled(value[key])) problems.push(`The ${key} is empty.`)
@@ -359,9 +377,9 @@ export function searchMarks(marks: readonly CampusMark[], query: string): Campus
     // "Exit" alone asks for a way out, which this is not.
     if (avoid && !asked.some((word) => word.length > 2 && ['emergency', 'fire'].some((w) => w.startsWith(word))))
       return false
-    // Nor does a lot's name ask for the sign that points to it.
+    // Nor does a lot's name ask for the sign that points to it, or for a flagpole beside it.
     const forSign = (word: string) => word.length > 2 && words(more).some((w) => w.startsWith(word))
-    if (isSign(kind) && !asked.some(forSign)) return false
+    if ((isSign(kind) || kind === 'flagpole') && !asked.some(forSign)) return false
     // There are so many on the roads that "sign" alone does not ask for them.
     if (kind === 'road-sign' && asked.every((word) => 'signs'.startsWith(word))) return false
     return asked.every((word) => own.some((w) => w.startsWith(word)))

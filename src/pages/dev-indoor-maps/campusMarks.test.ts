@@ -170,6 +170,24 @@ describe('finding a mark', () => {
     expect(noDirections('road-sign')).toBe(true)
   })
 
+  it('finds a flagpole by a word for it, and puts no symbol on the map for one', () => {
+    const poles = marks.filter((mark) => mark.kind === 'flagpole').map(({ id }) => id)
+    expect(poles).toHaveLength(5)
+    for (const query of ['flag pole', 'flagpole', 'flag poles', 'flags', 'Flagpoles'])
+      expect(found(query), query).toEqual(poles)
+    for (const query of ['bus loop', 'Parking Lot A', 'lot a'])
+      expect(
+        found(query).filter((id) => poles.includes(id)),
+        query,
+      ).toEqual([])
+    expect(plainMarks(marks, undefined, true).some((mark) => mark.kind === 'flagpole')).toBe(false)
+    const pole = { id: 'a', kind: 'flagpole', name: 'A', floor: 'outdoors', at: [-122.81, 53.89], flag: 'canada' }
+    expect(markProblems(pole)).toEqual([])
+    const indoors = { floor: '1', building: '07', at: [1, 2] }
+    for (const change of [{ flag: 'pirate' }, { flag: 'toString' }, { kind: 'aed' }, indoors])
+      expect(markProblems({ ...pole, ...change }), JSON.stringify(change)).toHaveLength(1)
+  })
+
   it('says what a sign or a board outdoors looks like in 3D, and nothing else does', () => {
     const sign = { id: 'a', kind: 'sign', name: 'A', floor: 'outdoors', at: [-122.81, 53.89], shape: 'upright' }
     expect(markProblems(sign)).toEqual([])
@@ -265,6 +283,7 @@ describe('walking to a mark', () => {
       'emergency-exit',
       'fire-alarm',
       'fire-extinguisher',
+      'flagpole',
       'refuge-area',
       'road-sign',
     ])

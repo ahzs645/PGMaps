@@ -135,6 +135,12 @@ describe('The view of a hall', () => {
   })
 })
 
+const named = (id: string) => {
+  const found = halls.find((one) => one.id === id)
+  if (!found) throw Error(id)
+  return found
+}
+
 describe('The halls of the campus', () => {
   it('have a source for every part, and only materials we have', () => {
     for (const { parts, swaps } of halls) {
@@ -160,6 +166,50 @@ describe('The halls of the campus', () => {
       expect(Math.min(...all)).toBeCloseTo(4.4, 1)
       expect(Math.max(...all)).toBeLessThan(20)
     }
+    const [commons, teaching] = ['student-commons', 'teaching-learning-atrium'].map((id) => named(id))
+    for (const floor of ['1', '2']) {
+      const all = heights(hallFaces(commons, floor))
+      expect(Math.min(...all)).toBeCloseTo(0, 1)
+      expect(Math.max(...all)).toBeLessThan(12.5)
+    }
+    for (const floor of ['1', '2', '3', '4']) {
+      const all = heights(hallFaces(teaching, floor))
+      expect(Math.min(...all)).toBeCloseTo(0, 1)
+      expect(Math.max(...all)).toBeLessThan(16.6)
+    }
+  })
+
+  it('put each floor of Buildings 09 and 10 on its drawing', () => {
+    // The photographs put the floors 4.05 m apart.
+    for (const [id, drawn] of [
+      ['student-commons', [-1, 4.4]],
+      ['teaching-learning-atrium', [1, 4.4, 7.4, 10.4]],
+    ] as const)
+      for (const [k, height] of drawn.entries())
+        expect(named(id).floors[k + 1] + 4.05 * k, `${id} ${k + 1}`).toBeCloseTo(height, 2)
+  })
+
+  it('carry the roof of the Student Commons on four fans of three struts', () => {
+    const struts = named('student-commons').parts.find(({ what }) => what.startsWith('Timber struts'))
+    if (struts?.shape !== 'beam') throw Error('no struts')
+    expect(struts.lines).toHaveLength(12)
+    for (const [foot, head] of struts.lines) {
+      // From the wall over the walkway, out over the hall and up to the roof.
+      expect(foot[1]).toBeGreaterThan(-0.75)
+      expect(head[1]).toBeLessThan(foot[1])
+      expect(head[2]).toBeGreaterThan(9.8)
+    }
+  })
+
+  it('leave the floor on show in sight', () => {
+    // Solid parts over a floor are thin. Walls and glass over it are see-through.
+    for (const id of ['student-commons', 'teaching-learning-atrium'])
+      for (const floor of Object.keys(named(id).floors))
+        for (const { corners, cover, material } of hallFaces(named(id), floor)) {
+          if (cover < 1 || Math.min(...corners.map((c) => c[2])) < 4.05 * (Number(floor) - 1) + 0.1) continue
+          const sides = corners.map((c, i) => Math.hypot(...c.map((v, k) => v - corners[(i + 1) % corners.length][k])))
+          expect(Math.min(...sides), `${id} ${floor} ${material}`).toBeLessThan(0.85)
+        }
   })
 
   it('stay small', () => {

@@ -105,7 +105,10 @@ describe('the campus drawing', () => {
       return parts.map(([ring]) => ring.map((p) => mapToSite(site, p)))
     }
     expect(new Set(features.map((f) => f.properties.kind))).toEqual(
-      new Set(['road', 'parking', 'walk', 'crossing', 'garden', 'bed', 'water', 'track', 'plot']),
+      new Set([
+        ...['grass', 'woods', 'gravel', 'road', 'parking', 'walk', 'plaza', 'crossing'],
+        ...['garden', 'bed', 'water', 'track', 'plot'],
+      ]),
     )
     const [lot] = rings('health-lot')
     for (const line of site.lots.find(({ id }) => id === 'Library')!.lines) {
@@ -121,7 +124,8 @@ describe('the campus drawing', () => {
   })
   it('joins each walk to the walks and roads it meets, with no strip of ground between them', () => {
     const paved = (read('./campus-roads.json').features as (Paved & { id: string })[])
-      .filter((f) => f.properties.kind !== 'crossing')
+      // Grass and woods lie under all the rest.
+      .filter((f) => !['crossing', 'grass', 'woods'].includes(f.properties.kind))
       .flatMap(({ id, properties, geometry: { type, coordinates } }) =>
         ((type === 'Polygon' ? [coordinates] : coordinates) as Point[][][]).map(([ring]) => ({
           id,
@@ -145,11 +149,22 @@ describe('the campus drawing', () => {
       ...['garden-beds', 'garden-pond', 'community-garden'],
       ...['display-garden-beds', 'display-garden-ponds', 'display-garden-plots'],
     ])
+    // The photos show a kerb or a strip of grass between these, or they meet at another part.
+    const strips = new Set([
+      ...[
+        'ring-road and ring-islands',
+        'ring-road and lot-a-walks',
+        'ring-walk and lot-a',
+        'ring-walk and lot-a-walks',
+      ],
+      ...['display-garden-ground and lot-a-walks', 'lot-03 and agora-east-walk', 'lot-sport-south and sport-walks'],
+      ...['power-yard and west-bridge', 'agora-west-path and teaching-lab-path'],
+    ])
     const apart = paved.flatMap((a, i) =>
       paved.slice(i + 1).flatMap((b) => {
-        if (!a.walk && !b.walk) return []
+        if ((!a.walk && !b.walk) || a.id === b.id) return []
         // A bed or a pond has planted ground round it, and a fence stands between the garden and its lot.
-        if (planted.has(a.id) || planted.has(b.id)) return []
+        if (planted.has(a.id) || planted.has(b.id) || strips.has(`${a.id} and ${b.id}`)) return []
         const least = Math.min(...a.ring.map((p) => gap(p, b.ring)), ...b.ring.map((p) => gap(p, a.ring)))
         return least > 0.03 && least < 1.5 ? [`${a.id} and ${b.id}: ${least.toFixed(2)} m`] : []
       }),

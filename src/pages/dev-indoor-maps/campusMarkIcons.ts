@@ -6,6 +6,7 @@ import Bell, { __iconNode as bell } from 'lucide-react/dist/esm/icons/bell-ring.
 import Coffee, { __iconNode as coffee } from 'lucide-react/dist/esm/icons/coffee.js'
 import Extinguisher, { __iconNode as extinguisher } from 'lucide-react/dist/esm/icons/fire-extinguisher.js'
 import Fireplace, { __iconNode as fireplace } from 'lucide-react/dist/esm/icons/flame-kindling.js'
+import Flag, { __iconNode as flag } from 'lucide-react/dist/esm/icons/flag.js'
 import FirstAid, { __iconNode as firstAid } from 'lucide-react/dist/esm/icons/briefcase-medical.js'
 import Heart, { __iconNode as heart } from 'lucide-react/dist/esm/icons/heart-pulse.js'
 import Lock, { __iconNode as lock } from 'lucide-react/dist/esm/icons/lock-keyhole.js'
@@ -116,6 +117,7 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   recycling: [Recycle, recycle],
   'notice-board': [Note, note],
   fireplace: [Fireplace, fireplace],
+  flagpole: [Flag, flag],
   artwork: [Artwork, artwork],
 }
 export const iconOfMark = (kind: MarkKind): LucideIcon => icons[kind][0]

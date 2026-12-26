@@ -58,10 +58,13 @@ import { doorwayLines, initialDraft, type Journey } from './campusJourney'
 import { FloorLayers, type FloorPicker, type Storeys } from './FloorLayers'
 import { FitButton, FitSlot } from './FitButton'
 import { fenceThing, type FencedArea } from './fencePieces'
+import { isPole, poleThing } from './flagPieces'
 import { signThing, stands } from './signPieces'
 import { STANDING_SINCE } from './standing'
+import { treeThing } from './treePieces'
+import { buildingLookAtom } from './state/buildingLook'
 import { labelsOffAtom } from './state/mapLabels'
-import { fencesShownAtom, signsShownAtom } from './state/standing'
+import { fencesShownAtom, signsShownAtom, treesShownAtom, useTrees } from './state/standing'
 import { liftBadge, type FloorHit, type OverlayRoute } from './floorOverlay'
 import {
   storeyElevation,
@@ -622,7 +625,7 @@ export default function CityMap({
   onMark: (mark: CampusMark) => void
   /** The places are being edited: taps on the map choose, add and move them. */
   placeEditor?: { onChoose: () => void }
-  /** Every mark, for the signs that the model builds. Most of them have no symbol on the map. */
+  /** Every mark, for the signs and flagpoles that the model builds. Most of them have no symbol on the map. */
   signs?: readonly CampusMark[]
   /** The fences that stand at the time of the trip, or now. */
   fences?: readonly FencedArea[]
@@ -681,11 +684,16 @@ export default function CityMap({
   const early = !!past && past.year < STANDING_SINCE
   const things = useMemo(
     () => [
+      // These always show, from the year that the lights beside them do.
+      ...signs.filter((mark) => isPole(mark) && !(past && past.read.groundSince(mark.at) > past.year)).map(poleThing),
       ...(signsShown && !early ? signs.filter(stands).map(signThing) : []),
       ...(fencesShown && !early ? fences.map(fenceThing) : []),
     ],
-    [signs, fences, signsShown, fencesShown, early],
+    [signs, fences, signsShown, fencesShown, early, past],
   )
+  const treeList = useTrees(useAtomValue(treesShownAtom) && !early)
+  const look = useAtomValue(buildingLookAtom)
+  const trees = useMemo(() => treeList?.map((tree) => treeThing(tree, look)), [treeList, look])
   const project = saved.draft?.project ?? original
   const fit = useMemo(() => fitCampus(project), [project])
   const overview = trip?.overview
@@ -979,6 +987,7 @@ export default function CityMap({
               site={past?.read.site}
               areas={past?.read.history.areas}
               things={things}
+              trees={trees}
             />
           )}
           {(seen.near || inside) && !planEditor && (
@@ -1069,7 +1078,7 @@ export default function CityMap({
             />
           )}
           {campus && outline && <MapLineLayer data={outlines} color="#ffbf36" width={3} interactive={false} />}
-          {!outline && base === 'map' && !past && <CampusRoads dark={dark} />}
+          {!outline && base === 'map' && !past && <CampusRoads dark={dark} real={look === 'real'} />}
           {!outline && base === 'map' && <CampusBuildings dark={dark} without={then?.buildings} />}
           {past && (
             <Suspense fallback={null}>

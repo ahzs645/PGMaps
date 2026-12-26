@@ -86,6 +86,15 @@ describe('changing the places', () => {
     expect('faces' in moveMark(turned, sign.id, { floor: '1', building: '07', at: [1, 2] })[0]).toBe(false)
   })
 
+  it('keeps a flag on a flagpole outdoors only', () => {
+    const pole: CampusMark = { ...rack, id: 'flagpole-outdoors', kind: 'flagpole' }
+    const flown = editMark([pole], pole.id, { flag: 'canada' })
+    expect(markChanges([pole], flown)[0].parts).toBe('flag')
+    expect(editMark(flown, pole.id, { flag: undefined })).toEqual([pole])
+    expect('flag' in editMark(flown, pole.id, { kind: 'sign' })[0]).toBe(false)
+    expect('flag' in moveMark(flown, pole.id, { floor: '1', building: '07', at: [1, 2] })[0]).toBe(false)
+  })
+
   it('moves between floors without the room, and outdoors without the building', () => {
     expect(moveMark(file, atm.id, { floor: '1', building: '07', at: [11, 20] })[0]).toEqual({ ...atm, at: [11, 20] })
     const [up] = moveMark(file, atm.id, { floor: '2', building: '06', at: [10, 20] })
