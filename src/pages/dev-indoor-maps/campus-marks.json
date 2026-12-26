@@ -349,6 +349,14 @@
       "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
     },
     {
+      "id": "facilities-management",
+      "kind": "campus-building",
+      "name": "Facilities Management Building",
+      "floor": "outdoors",
+      "at": [-122.81491, 53.89234],
+      "source": "UNBC overhead campus map, March 2026. Its place is from LidarBC 2024."
+    },
+    {
       "id": "maintenance-building",
       "kind": "campus-building",
       "name": "Maintenance Building",

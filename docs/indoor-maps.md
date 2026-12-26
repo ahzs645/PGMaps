@@ -1208,6 +1208,8 @@ it joins over 1.5 m. A curb's step is spread over a metre or two, as before. Poi
 surface goes on from beside them: under the walks round the Agora, and at University Way's bridge, which keeps the map's own ground.
 Walks that were traced with a small zigzag of up to 12 cm along a straight edge have that edge straight (39 edges, 552 m); points shared with
 a road, a curb or another walk stayed.
+The lawn along the porch of Facilities Management is measured the same way (`lawn` in the script): the map's own ground is up to a metre
+too low there, which left the porch standing on a plinth above the steps.
 
 **Doors at the ground's height.** The model has Floor 1 about 0.5 m over the measured ground at its doors, and Floor 2 on the
 west side about 0.6 m under it. The walk is right, so the closed buildings' doors are drawn on it: `door-heights.json`
@@ -1367,6 +1369,8 @@ for 14 and 775.45 m for 11:
   12.03, and the east side a strip window from 10.88 to 11.97.
   - The south and east sides come from five photos from the user, not in the project, solved together with the roof edge and two lengths from
     LiDAR. They fit to about 4 pixels in 1,000. Widths on the two sides are good to 0.2 m and heights to 0.1 m.
+  - The walk from the head of the steps runs level up to the porch, by LiDAR and the photos. In the air photos the overhang hides where it ends,
+    so it is drawn to the porch's south edge.
   - Still a guess: what is behind the porch between the two buildings (drawn as a dark wall), where the
     glass doors open and the size of the sign. All glass is drawn on the wall, and is set back about 0.3 m in reality.
   - The photos also show a second bank of pale rocks north of the steps and two thin posts on round bases before the porch. The
@@ -2587,7 +2591,7 @@ is tied to the SHA-256 of the trail source. Applying it preserves the
 original packet. The revised graph has 93 added paths. Interior bends were
 straightened on 14 of the existing traces. Road crossings and the deck
 keep their original placement.
-The 921 routing segments form 262 continuous lines before splitting
+The 924 routing segments form 262 continuous lines before splitting
 by floor. The web map, Field and the slope overlay use the
 same curves through the revised vertices.
 
@@ -2691,12 +2695,12 @@ W48 to W53 follow the middle of its gravel paths, with W52 into the middle of th
 that garden and the two fenced ones west of it, so W54 goes round by the edge of the gravel road and the gravel lot to the
 Rotary Community Garden, and W55 on to the compost garden. Both have gates that may be locked.
 
-W83 to W101 came with the sidewalks of December 2026, from aerial photos of 2020, 2023 and 2026. W83 and W84 go to the
+W83 to W102 came with the sidewalks of December 2026, from aerial photos of 2020, 2023 and 2026. W83 and W84 go to the
 two stair towers of Building 10, W85 to a west door of Building 08, W86 to the accessible stalls of Lab Parking, W87 into the
 court north of Building 04, W88 to Lot B's north entrance. W89 to W92 are the trails east of the pond and along the
 creek, with their ways to University Way. W93 is the walk east of Neyoh, W94 the lane behind Keyoh, on a road, and W95 its
 back door. W100 is Neyoh's east door and W101 the bench by the pond. W96, W97 and W98 go to doors of the Sport Centre, the Conference Centre and the Library, and W99 to the steps of
-the Bioenergy Plant. The edges on W94 are road, so directions warn of vehicles. Nobody has walked them.
+the Bioenergy Plant. W102 goes from the head of the steps by Building 20 along its porch to the glass front doors. The edges on W94 are road, so directions warn of vehicles. Nobody has walked them.
 
 - The last edge of W27 (e3705) has six steps down to the west door of Building 08. The lidar of July 2024 has the walk at
   766.84 m and the foot at 765.86 m, over 1.5 m. They are drawn as `building-08-west`.
@@ -2710,7 +2714,7 @@ Every path is in one connected network apart from L16, which goes through
 Building 04. The remaining loose ends are doors, parking lots (n0204, n0267,
 n1803, n1902, n2005, n2302, n5102, n5202, n5301, n6906, n8120, n8316, n8740, n8757), the bus shelter
 (n0337), the older garden's rock garden (n8366) and pavilion (n8368), the kerb of Campus Ring Road (n0008), the
-steps of the Bioenergy Plant (n8810), the court north of Building 04 (n8755) and the edge of the mapped area (n8811).
+steps of the Bioenergy Plant (n8810), the front doors of Facilities Management (n8819), the court north of Building 04 (n8755) and the edge of the mapped area (n8811).
 
 Before W39 to W46 were added, the walking preview was swept with the
 default alignment and no exclusions. It found all 3,306 directed trips between different outdoor stops. Of these, 114

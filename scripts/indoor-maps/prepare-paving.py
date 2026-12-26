@@ -2,8 +2,9 @@
 
 Reads the ground points (class 2) of LidarBC's survey of July 2024 as LAZ files in EPSG:3857, as the point-cloud viewer has
 them, and `campus-roads.json` and `outdoor-pieces.json` beside the page. Writes `campus-paved.bin` there: the height of each
-half metre of road, parking, walk, plaza, crossing and gravel, packed as `unpacked` in `groundGrade.ts` reads it. Only
-`groundGrade.test.ts` uses the file, to work out `campus-grade.bin`. Write that again afterwards (see docs/indoor-maps.md).
+half metre of road, parking, walk, plaza, crossing and gravel, and of one lawn, packed as `unpacked` in `groundGrade.ts` reads
+it. Only `groundGrade.test.ts` uses the file, to work out `campus-grade.bin`. Write that again afterwards (see
+docs/indoor-maps.md).
 
 The surface bends as little as it can and still passes the points within about 2 cm. What is shorter than about 8 m is
 smoothed away, on gravel about 5 m. Points far off it (a curb, a planter, a car) hardly count.
@@ -61,6 +62,17 @@ for feature in features:
         fill(outline, hard)
     if feature['id'] in ('court', 'agora-north-passage'):
         under_roofs.append(outline.buffer(3))
+# The lawn between the porch of Facilities Management and its bank is level with both, up to the head of the steps.
+lawn = [
+    [-122.8147310, 53.8922872],
+    [-122.8147207, 53.8922884],
+    [-122.8147067, 53.8922959],
+    [-122.8146967, 53.8923180],
+    [-122.8147052, 53.8923558],
+    [-122.8147214, 53.8924063],
+    [-122.8147830, 53.8923961],
+]
+fill(shapely.Polygon(cells(lawn)), paved)
 # Steps and ramps are drawn on the ground at their foot and head.
 steps = np.zeros((ROWS, COLUMNS), bool)
 pieces = json.loads((page / 'outdoor-pieces.json').read_text())

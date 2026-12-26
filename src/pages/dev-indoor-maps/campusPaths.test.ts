@@ -18,7 +18,7 @@ describe('UNBC revised paths', () => {
     expect(packet).toEqual(load('./trails.json'))
     expect(() => createWalking({ ...packet, sourceSha256: 'other' }, patch)).toThrow(/realigned/)
     expect(originalChoices).toHaveLength(20)
-    expect(choices).toHaveLength(113)
+    expect(choices).toHaveLength(114)
     expect(walks.review).toHaveLength(35)
     expect(walks.review.every((d) => d.nearby && d.outcome)).toBe(true)
     expect(walks.review.filter((d) => d.outcome === 'Accepted for planning')).toHaveLength(25)
@@ -177,7 +177,7 @@ describe('UNBC revised paths', () => {
     const lines = pathLines(network)
     expect(lines.length).toBeLessThan(walks.edges.length / 2)
     // The display samples add no nodes or selectable edges to the router.
-    expect(walks.edges).toHaveLength(921)
+    expect(walks.edges).toHaveLength(924)
     expect(lines.reduce((n, line) => n + line.coordinates.length - 1, 0)).toBeLessThan(walks.edges.length * 5)
     const tips = new Set(lines.flatMap(({ coordinates }) => [coordinates[0], coordinates.at(-1)]))
     for (const id of choices) expect(tips.has(anchor(id).coordinate), id).toBe(true)
@@ -258,7 +258,8 @@ describe('UNBC revised paths', () => {
     const bend = curves.get('e0102')!
     const original = [...bend]
     expect(bend.length).toBeGreaterThan(3)
-    expect(curves.get('e0341')!.length).toBeGreaterThan(2)
+    // The link up to Building 20 forks at both ends since the walk to its front doors, so it has no bend to follow.
+    expect(curves.has('e0341')).toBe(false)
     const a = anchor('L07')
     const b = onEdge('e0103', point('n0110'))
     const forward = walkBetween(a, b)!

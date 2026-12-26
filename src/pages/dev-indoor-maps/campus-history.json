@@ -547,6 +547,9 @@
       "year": 2021,
       "from": 2020,
       "building": "20",
+      "marks": [
+        "facilities-management"
+      ],
       "source": {
         "title": "BC Hydro, 2025: UNBC clean energy champ",
         "url": "https://www.bchydro.com/news/conservation/2025/unbc-clean-energy-champ.html"
