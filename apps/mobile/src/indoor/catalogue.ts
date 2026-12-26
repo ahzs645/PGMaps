@@ -6,6 +6,7 @@
  * Pure: no React Native, DOM or network access.
  */
 import { MAP_APPS, type MapAppId } from '@/lib/mapApps/catalogue'
+import { isLabelGroup, type LabelGroup } from '@/pages/dev-indoor-maps/campusMarks'
 import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 
 import { hills, skiEntry, type SkiId } from '../ski/catalogue'
@@ -78,4 +79,15 @@ export function isIndoorDefault(home: DefaultMap | undefined): home is { indoor:
 /** The local copy a mini map default names, if the default is one. */
 export function miniDefault(home: DefaultMap | undefined) {
   return typeof home === 'object' && 'mini' in home ? home.mini : undefined
+}
+
+/** What the campus map remembers: the look, when it is not the simple one, and the labels left off. */
+export type CampusChoices = { look?: 'real'; labelsOff?: LabelGroup[] }
+/** As stored. An unknown value is the map as it comes. */
+export function readCampusChoices(raw: unknown): CampusChoices | undefined {
+  if (!raw || typeof raw !== 'object') return
+  const { look, labelsOff } = raw as { look?: unknown; labelsOff?: unknown }
+  const off = Array.isArray(labelsOff) ? [...new Set(labelsOff.filter(isLabelGroup))] : []
+  if (look !== 'real' && !off.length) return
+  return { ...(look === 'real' ? { look } : {}), ...(off.length ? { labelsOff: off } : {}) }
 }

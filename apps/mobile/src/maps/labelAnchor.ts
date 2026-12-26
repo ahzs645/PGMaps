@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'react'
 import { above } from './layerOrder'
 
-type StyleLayers = { layers?: ReadonlyArray<{ id: string; type: string }> }
+type StyleLayers = { layers?: ReadonlyArray<{ id: string; type: string; 'source-layer'?: string }> }
 
 /** The hybrid basemap's places and boundaries (`onlineStyle`), drawn as a raster over the imagery. */
 const HYBRID_LABELS = 'reference'
@@ -23,8 +23,19 @@ export function labelAnchor(style: unknown): string | undefined {
   return (layers.find((layer) => layer.type === 'symbol') ?? layers.find((layer) => layer.id === HYBRID_LABELS))?.id
 }
 
+/**
+ * The first label over a street style's roads, for a drawing that takes the roads' place. Some styles name their
+ * water before the roads. Undefined for a style without roads, such as a photograph.
+ */
+export function roadLabelAnchor(style: unknown): string | undefined {
+  const layers = (style as StyleLayers | null)?.layers ?? []
+  const last = layers.findLastIndex((layer) => layer.type === 'line' && layer['source-layer'] === 'transportation')
+  return last < 0 ? undefined : layers.slice(last).find((layer) => layer.type === 'symbol')?.id
+}
+
 const FETCH_TIMEOUT_MS = 10_000
 const anchors = new Map<string, string | null>()
+const roadAnchors = new Map<string, string | undefined>()
 const pending = new Map<string, Promise<string | null>>()
 
 /** The label layer of the style at `url`, fetched once per session; null when it has none or cannot be read. */
@@ -39,6 +50,7 @@ export function fetchLabelAnchor(url: string, load: typeof fetch = fetch): Promi
     .then((style: unknown) => {
       const anchor = labelAnchor(style) ?? null
       anchors.set(url, anchor)
+      roadAnchors.set(url, roadLabelAnchor(style))
       return anchor
     })
     // Not kept: the next style change or mount tries again.
@@ -71,8 +83,29 @@ export function useLabelAnchor(style: string | object): string {
   return anchor ?? above.shapes
 }
 
+/** The same for a drawing in place of the roads: `fallback` when the streets cannot be read, none without streets. */
+export function useRoadLabelAnchor(style: string | object, fallback: string): string | undefined {
+  const url = typeof style === 'string' ? style : null
+  const [read, setRead] = useState<{ url: string; anchor?: string } | null>(() =>
+    url && roadAnchors.has(url) ? { url, anchor: roadAnchors.get(url) } : null,
+  )
+  useEffect(() => {
+    if (!url || read?.url === url) return
+    let live = true
+    void fetchLabelAnchor(url).then(() => {
+      if (live) setRead({ url, anchor: roadAnchors.get(url) })
+    })
+    return () => {
+      live = false
+    }
+  }, [url, read?.url])
+  if (!url) return roadLabelAnchor(style)
+  return read?.url === url ? (read.anchor ?? fallback) : undefined
+}
+
 /** Forgets fetched anchors (tests). */
 export function clearLabelAnchors() {
   anchors.clear()
+  roadAnchors.clear()
   pending.clear()
 }

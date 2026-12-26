@@ -1,6 +1,7 @@
 import { useAtom } from '@effect/atom-react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { buildingLookAtom, buildingLooks } from './state/buildingLook'
+import { buildingLooks } from './presentation'
+import { buildingLookAtom } from './state/buildingLook'
 
 /** Whether the buildings, outside and inside, have the plan's colours or their real materials, under the basemaps. */
 export function BuildingLookChoice() {

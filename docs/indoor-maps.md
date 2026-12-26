@@ -1515,7 +1515,8 @@ code and data load with the second choice only.
 so the exterior can be prepared again without touching the materials. A new colour in `prepare-exterior.py` counts as
 a wall or a roof until it is listed there. `materialPatterns.ts` draws the patterns on the graphics card from each
 face's metres. No photograph or picture is used, and each pattern fades out before it is as fine as the screen's
-pixels, so nothing shimmers from far away. PGMaps Field stays as it is.
+pixels, so nothing shimmers from far away. PGMaps Field keeps its plain blocks and gives each roof the flat colour of
+its material (`roofMaterial`).
 
 An indoor surface can use the same palette. Nothing in the patterns assumes daylight or the ground: `pattern(tint,
 place, look)` takes a colour, a place on the face in metres and a row of the table. Add the material to `materials`
@@ -1551,7 +1552,7 @@ could measure stand up in it. `indoorMaterials.ts` and what it imports load only
 
 `dressFloor` takes the scene of the simple drawing, reads each face's material from its colour, and returns another
 scene with a `look` (`FloorLook` in `floorMesh.ts`): shaders, a material for each vertex and the halls. A scene without
-a `look` draws exactly as before, which is what the simple choice and PGMaps Field do. The simple drawing raises a room
+a `look` draws exactly as before, which is what the simple choice does. PGMaps Field draws both from the same scene. The simple drawing raises a room
 as a block of its use's colour. Here the block's sides go, and its top, name and outline come down to 2.5 cm over the
 slab, so a room is a floor between its walls. The legend takes the same colours from `legendColour`.
 
@@ -3391,7 +3392,7 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   have none. Outlines are good to about 0.2 m.
 - **Roads and walks the basemap does not have** are in `campus-roads.json`, each as the shape of its pavement, with a
   `kind`: `grass`, `woods`, `gravel`, `road`, `parking`, `walk`, `plaza` or `crossing`, or `garden`, `bed`, `water`, `track` or `plot`. `CampusRoads.tsx` draws
-  them over the basemap's roads and dashed paths and under its names, in quiet tints for Simple and natural colours for Real materials, each light
+  them, with the layers and colours of `groundLook.ts`, which PGMaps Field draws them by too, over the basemap's roads and dashed paths and under its names, in quiet tints for Simple and natural colours for Real materials, each light
   and dark. They are left out over satellite images.
   - **Textures** In Real materials the ground has textures, all made in code (`groundTextures.ts`). One picture covers 5.63 m of
     ground, so a paver keeps its size at every zoom. Its mean is the flat colour below it, and it fades into that colour

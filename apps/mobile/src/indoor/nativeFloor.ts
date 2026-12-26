@@ -3,6 +3,7 @@ import { gunzipSync } from 'fflate'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { simplifyPath } from '@/lib/library/geometry'
 import { fitCampus, original } from '@/pages/dev-indoor-maps/alignment'
+import { roofMaterial } from '@/pages/dev-indoor-maps/buildingMaterials'
 import type { Campus, Outline } from '@/pages/dev-indoor-maps/campus'
 import {
   facilityFloorScene,
@@ -167,25 +168,29 @@ function outline(next: Surface['edges'], point: (i: number) => XY, holes: boolea
 /** The signed visitor outline already has the main building's roof
  * terraces. Use their actual outlines and elevations, including courtyards. */
 export function campusRoofs({ positions, indices, colors }: Outline): GeoJSON.Feature[] {
-  const groups = new Map<number, Surface>()
+  const groups = new Map<string, Surface & { real: string; realDark: string }>()
   for (let i = 0; i < indices.length; i += 3) {
     const a = indices[i] * 3,
       b = indices[i + 1] * 3,
       c = indices[i + 2] * 3
     const height = positions[a + 1]
     if (height <= 0 || positions[b + 1] !== height || positions[c + 1] !== height) continue
-    let group = groups.get(height)
+    // The model has its buildings in one piece, so each face says whose roof it is.
+    const middle = (k: number) => (positions[a + k] + positions[b + k] + positions[c + k]) / 3
+    const { light, dark } = roofMaterial(middle(0), middle(2))
+    const id = height + light
+    let group = groups.get(id)
     if (!group) {
       const colour = '#' + ((colors[a] << 16) + (colors[a + 1] << 8) + colors[a + 2]).toString(16).padStart(6, '0')
-      group = { colour, height, edges: new Map() }
-      groups.set(height, group)
+      group = { colour, height, edges: new Map(), real: light, realDark: dark }
+      groups.set(id, group)
     }
     triangle(group.edges, a, b, c)
   }
   const frame = frameOf('1')
-  return [...groups.values()].map(({ height, colour, edges }) => ({
+  return [...groups.values()].map(({ height, colour, edges, real, realDark }) => ({
     type: 'Feature',
-    properties: { kind: 'roof', height, colour, dark: drawnColour(colour, true) },
+    properties: { kind: 'roof', height, colour, dark: drawnColour(colour, true), real, realDark },
     geometry: {
       type: 'MultiPolygon',
       coordinates: outline(edges, (i) => frame.at(positions[i], positions[i + 2]), true),

@@ -51,6 +51,9 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
   const [mark, setMark] = useState<FieldMark>()
   /** The safety points and the reserved parking, which the map leaves out until they are asked for. */
   const [safety, setSafety] = useState(false)
+  const [grounds, setGrounds] = useState<string>()
+  /** The walking paths outdoors, which stay off the map until they are asked for, as on the web. */
+  const [outdoorPaths, showOutdoorPaths] = useState(false)
   /** What the rooms are coloured by, in place of what they are for. */
   const [tinted, tint] = useState<'study' | FigureTarget>()
   const [avoids, setAvoids] = useState(false)
@@ -291,6 +294,9 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
           open('to')
         }
         break
+      case 'grounds':
+        setGrounds(event.source)
+        break
       case 'slopes':
         setGrades(event.lines ?? null)
         break
@@ -456,6 +462,9 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
     chooseMark,
     safety,
     setSafety,
+    grounds,
+    outdoorPaths,
+    showOutdoorPaths,
     tinted: trip ? undefined : tinted,
     clearTint: () => tint(undefined),
     colourRooms,

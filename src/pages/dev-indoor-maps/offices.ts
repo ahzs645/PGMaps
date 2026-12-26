@@ -121,6 +121,16 @@ const floorOf = (place: OfficePlace): string | undefined =>
   'floor' in place ? place.floor : isFacility(place) ? place.level : undefined
 export const placeKey = (place: OfficePlace) => ('floor' in place ? place.floor : '') + '/' + placeNumber(place)
 
+/** The address of a place: its card, or a start there, as a "You are here" sign has it. */
+export function placeParams(place: OfficePlace, start = false) {
+  return new URLSearchParams({
+    // By its number, which outlasts the drawing's own ids: a printed code cannot be corrected.
+    [start && !('number' in place) ? 'from' : 'room']: placeNumber(place),
+    // A number may be on two floors.
+    ...('floor' in place && { floor: place.floor }),
+  })
+}
+
 /** A published room on the map. A bay such as 09-272B that is not drawn is shown at its room, 09-272. */
 export function officePlace(campus: OfficeCampus, number: string): OfficePlace | undefined {
   for (const floor of campus.floors) {

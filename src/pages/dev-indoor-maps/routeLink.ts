@@ -5,7 +5,7 @@ import { sportRoom, sportStop } from './sportCentre'
 import type { Profile } from './campus'
 import { entranceCandidates } from './entrances'
 import type { ModelRoom } from './modelNumbers'
-import { officePlace, placeNumber, type OfficePlace } from './offices'
+import { officePlace, type OfficePlace } from './offices'
 import { readCampusTime } from './openHours'
 
 type SavedTrip = {
@@ -71,16 +71,6 @@ export function readRoute(campus: CampusMapData, search: string): SavedTrip | un
     at: readCampusTime(at) && at,
     index: Number.isSafeInteger(step) && step > 0 ? step - 1 : undefined,
   }
-}
-
-/** The address of a place: its card, or a start there, as a "You are here" sign has it. */
-export function placeParams(place: OfficePlace, start = false) {
-  return new URLSearchParams({
-    // By its number, which outlasts the drawing's own ids: a printed code cannot be corrected.
-    [start && !('number' in place) ? 'from' : 'room']: placeNumber(place),
-    // A number may be on two floors.
-    ...(('number' in place || indoors(place)) && { floor: place.floor }),
-  })
 }
 
 /** Where a link leads when it does not give a whole route: a room's card, or a start with no end yet. */

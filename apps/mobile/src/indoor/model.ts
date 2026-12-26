@@ -119,6 +119,8 @@ export type Command =
 export type FoundRoom = ModelRoom & { way?: Destination }
 export type SceneEvent =
   | { type: 'ready'; data: CampusData }
+  /** The drawing of the grounds, as GeoJSON text. It follows `ready`, which does not wait for it. */
+  | { type: 'grounds'; source: string }
   | { type: 'slopes'; lines?: NetworkSlopes['lines'] }
   | { type: 'native'; level: Level; floor?: NativeFloor }
   | { type: 'status'; status: Status }

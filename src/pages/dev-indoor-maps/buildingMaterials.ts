@@ -94,6 +94,7 @@ const prepared = buildings.map((building) => {
   const run = Math.hypot(b[0] - a[0], b[1] - a[1])
   return {
     ...building,
+    roof: building.faces.roof!,
     /** The way its first side runs. */
     along: [(b[0] - a[0]) / run, (b[1] - a[1]) / run] as XY,
     middle: ring && ([0, 1].map((k) => ring.reduce((sum, p) => sum + p[k], 0) / ring.length) as XY),
@@ -232,6 +233,10 @@ export function dressShell(shell: Shell, model: Venue): DressedShell {
     light: new Float32Array(light),
   }
 }
+
+/** What the flat roof over a point of the main campus is made of, from its middle in the drawing's metres. */
+export const roofMaterial = (x: number, z: number): Material =>
+  materials[prepared.find(({ model, outline }) => model === 'main' && (!outline || holds(outline, x, z)))!.roof]
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 /** A material's red, green and blue, 0 to 1, without any light on it. */

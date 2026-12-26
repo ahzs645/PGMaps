@@ -30,7 +30,7 @@ const strips: readonly [end: number, painted: boolean][] = [
 
 type Tones = readonly [asphalt: RGB, paint: RGB]
 const tones = (asphalt: RGB, paint: RGB): Tones => [keptColour(asphalt), keptColour(paint)]
-/** As the roads under them (`CampusRoads.tsx`). */
+/** As the roads under them (`groundLook.ts`). */
 const palette: Record<CurbLook, Record<'light' | 'dark', Tones>> = {
   simple: { light: tones([214, 219, 224], [240, 214, 140]), dark: tones([57, 65, 75], [140, 122, 70]) },
   real: { light: tones([171, 174, 177], [228, 176, 62]), dark: tones([54, 56, 60], [160, 124, 46]) },

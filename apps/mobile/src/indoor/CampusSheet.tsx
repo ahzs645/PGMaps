@@ -1,12 +1,18 @@
 import { FieldGroup, ListItem, Picker, Switch, Text } from '@expo/ui'
 import { useRef, useState } from 'react'
 import { Alert, Share } from 'react-native'
+import type { SymbolViewProps } from 'expo-symbols'
 import { facilityName, accessNote } from '@/pages/dev-indoor-maps/facilityRoutes'
 import { placeDescription } from '@/pages/dev-indoor-maps/modelNumbers'
 import { floorName } from '@/pages/dev-indoor-maps/campus'
+import { labelGroups, type LabelGroup } from '@/pages/dev-indoor-maps/campusMarks'
+import { placeParams } from '@/pages/dev-indoor-maps/offices'
+import { buildingLooks, quickSearches, type BuildingLook, type QuickSearch } from '@/pages/dev-indoor-maps/presentation'
 import { withBase } from '../maps/source'
 import { BareRow } from '../components/native/BareRow'
+import { ChoiceChips } from '../components/ChoiceChips'
 import { FilterSearch } from '../components/native/FilterSearch'
+import { SegmentedPicker } from '../components/native/SegmentedPicker'
 import { Sheet } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
@@ -23,6 +29,7 @@ import {
 } from './model'
 import { LeavingSection, StudyPanel, StudyRoomPanel, visit, WalksPanel } from './CampusPanels'
 import { MARK_ICONS } from './MarkLayer'
+import type { CampusChoices } from './catalogue'
 import type { CampusController } from './useCampus'
 import type { StudyTimes } from './useStudyTimes'
 import { studyRooms } from '@/pages/dev-indoor-maps/studyRooms.ts'
@@ -33,6 +40,18 @@ export function detail(place: Destination) {
   if (!level) return 'Campus path'
   if ('key' in place) return [floorName(place.floor), placeDescription(place)].filter(Boolean).join(' · ')
   return facilityName(level.startsWith('14') ? '14' : '11') + ' · ' + levelTitle(level)
+}
+const quickIcons: Record<QuickSearch, SymbolViewProps['name']> = {
+  Library: MARK_ICONS.collection,
+  Food: { ios: 'fork.knife', android: 'restaurant' },
+  Coffee: MARK_ICONS.food,
+  Bookstore: { ios: 'bag', android: 'shopping_bag' },
+  'Lecture halls': { ios: 'person.wave.2', android: 'co_present' },
+  Washrooms: MARK_ICONS.washroom,
+  Lockers: MARK_ICONS.lockers,
+  Parking: MARK_ICONS['visitor-parking'],
+  Bus: MARK_ICONS['bus-stop'],
+  Bikes: MARK_ICONS['bike-rack'],
 }
 const titles = {
   search: 'Find a place',
@@ -55,6 +74,8 @@ export function CampusSheet({
   showAttribution,
   home,
   makeDefault,
+  choices,
+  choose,
 }: {
   c: CampusController
   study: StudyTimes
@@ -62,6 +83,8 @@ export function CampusSheet({
   /** Whether Field opens on this map; the information sheet offers the choice, as a mini map's does. */
   home: boolean
   makeDefault(home: boolean): void
+  choices?: CampusChoices
+  choose(next: { look?: BuildingLook; labelsOff?: LabelGroup[] }): void
 }) {
   // MapLibre presents its own dialog from the map's information button.
   // Give that presentation back to the map only once the sheet is gone.
@@ -69,7 +92,12 @@ export function CampusSheet({
   const { data, from, to, panel, trip, profile, outside, lift, routing } = c
   const finding = panel === 'search' || panel === 'from' || panel === 'to'
   const sport = [from, to].some((p) => p && 'id' in p && p.id.startsWith('14-'))
-  const link = withBase('/dev/indoor-maps/') + (trip ? instructionLink(trip, c.index) : '')
+  const place = c.location ?? (to && levelOf(to) ? to : undefined)
+  const link =
+    withBase('/dev/indoor-maps/') +
+    (trip ? instructionLink(trip, c.index) : panel === 'here' && place ? '?' + placeParams(place) : '')
+  const look = choices?.look ?? 'simple'
+  const labelsOff = choices?.labelsOff ?? []
   const chart = panel === 'steps' && trip?.slope ? slopeChart(trip.slope) : undefined
   const room = studyRooms.find(({ id }) => id === c.studyId)
   const shown = c.mark?.name ?? c.to?.name ?? c.location?.number
@@ -97,7 +125,7 @@ export function CampusSheet({
             ? { label: 'Directions', onPress: () => c.open('directions') }
             : panel === 'room'
               ? { label: 'All rooms', onPress: () => c.open('study') }
-              : panel === 'steps' || panel === 'about'
+              : panel === 'steps' || panel === 'about' || (panel === 'here' && place)
                 ? { label: 'Share', onPress: share }
                 : undefined
       }
@@ -118,6 +146,21 @@ export function CampusSheet({
               />
             </BareRow>
           </FieldGroup.Section>
+          {!c.query.trim() ? (
+            <FieldGroup.Section>
+              <BareRow>
+                <ChoiceChips
+                  testID="indoor-quick"
+                  options={quickSearches.map(({ label }) => ({ label, icon: quickIcons[label] }))}
+                  onPress={(label) => {
+                    const { query } = quickSearches.find((item) => item.label === label)!
+                    c.field.set(query)
+                    c.search(query)
+                  }}
+                />
+              </BareRow>
+            </FieldGroup.Section>
+          ) : null}
           {panel === 'search' && !c.query.trim() ? (
             <FieldGroup.Section>
               <ListItem
@@ -423,12 +466,23 @@ export function CampusSheet({
               {home ? 'Use Explorer as default' : 'Make default'}
             </ListItem>
           </FieldGroup.Section>
+          <FieldGroup.Section title="Buildings and floors">
+            <BareRow inCard>
+              <SegmentedPicker
+                testID="indoor-look"
+                label="Buildings and floors"
+                options={buildingLooks}
+                value={look}
+                onChange={(look: BuildingLook) => choose({ look })}
+              />
+            </BareRow>
+          </FieldGroup.Section>
           <FieldGroup.Section title="Floor display">
             {!c.drawing ? <Switch label="Show theatre steps" value={c.theatre} onValueChange={c.setTheatre} /> : null}
-            {!c.drawing ? (
+            {!c.drawing && look === 'simple' ? (
               <Switch label="Use WebGL for 3D floors" value={c.webMesh} onValueChange={c.setWebMesh} />
             ) : null}
-            {c.mode === '3d' && !c.drawing && !c.loading ? (
+            {c.mode === '3d' && look === 'simple' && !c.drawing && !c.loading ? (
               <Text>
                 {c.webMesh && c.rendered === c.level
                   ? 'Local WebGL floor model active'
@@ -450,6 +504,19 @@ export function CampusSheet({
                 {c.drawing ? 'Use campus map' : 'Use separate floor drawing'}
               </ListItem>
             )}
+          </FieldGroup.Section>
+          <FieldGroup.Section title="Labels on the map">
+            {(Object.entries(labelGroups) as [LabelGroup, string][]).map(([group, label]) => (
+              <Switch
+                key={group}
+                testID={'indoor-labels-' + group}
+                label={label}
+                value={!labelsOff.includes(group)}
+                onValueChange={(on) =>
+                  choose({ labelsOff: on ? labelsOff.filter((other) => other !== group) : [...labelsOff, group] })
+                }
+              />
+            ))}
           </FieldGroup.Section>
           <FieldGroup.Section title="Marks">
             <Switch
@@ -530,6 +597,12 @@ function Office({ row, onPress }: { row: OfficeRow; onPress?(): void }) {
 function SlopeControl({ c }: { c: CampusController }) {
   return (
     <FieldGroup.Section title="Campus outdoors">
+      <Switch
+        testID="indoor-paths"
+        label="Show outdoor paths"
+        value={c.outdoorPaths}
+        onValueChange={c.showOutdoorPaths}
+      />
       <Switch testID="indoor-slopes" label="Colour paths by slope" value={c.slopes} onValueChange={c.setSlopes} />
       {c.slopes ? (
         <FieldGroup.SectionFooter>

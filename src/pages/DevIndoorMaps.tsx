@@ -81,6 +81,7 @@ import {
   Trees,
   Users,
   Utensils,
+  type LucideIcon,
 } from 'lucide-react'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { ActionMenu, type ActionMenuItem } from '@/components/ui/action-menu'
@@ -152,7 +153,7 @@ import { distanceText, type XY } from './dev-indoor-maps/walking'
 import { joinProfiles, walkingMinutes, walkProfile } from './dev-indoor-maps/campusGround'
 import { WalkSlope } from './dev-indoor-maps/WalkSlope'
 import { TrailPanel, useTrailPlanner } from './dev-indoor-maps/TrailPlanner'
-import { indoorMap, indoorViews, pathTypes } from './dev-indoor-maps/presentation'
+import { indoorMap, indoorViews, pathTypes, quickSearches, type QuickSearch } from './dev-indoor-maps/presentation'
 import type { Aim, Seen } from './dev-indoor-maps/CityMap'
 import { fifthBuilding, fifthCentres, type FifthBuilding } from './dev-indoor-maps/fifthFloor'
 import type { Storeys } from './dev-indoor-maps/FloorLayers'
@@ -267,19 +268,18 @@ function VisitorMap() {
   )
 }
 
-/** What people most often look for, each a search that has results in the directory. */
-const quickSearches = [
-  { label: 'Library', query: 'library', icon: Library },
-  { label: 'Food', query: 'dining', icon: Utensils },
-  { label: 'Coffee', query: 'coffee', icon: Coffee },
-  { label: 'Bookstore', query: 'bookstore', icon: ShoppingBag },
-  { label: 'Lecture halls', query: 'lecture', icon: Presentation },
-  { label: 'Washrooms', query: 'washroom', icon: Toilet },
-  { label: 'Lockers', query: 'lockers', icon: LockKeyhole },
-  { label: 'Parking', query: 'parking', icon: Car },
-  { label: 'Bus', query: 'bus shelter', icon: Bus },
-  { label: 'Bikes', query: 'bike', icon: Bike },
-]
+const quickIcons: Record<QuickSearch, LucideIcon> = {
+  Library,
+  Food: Utensils,
+  Coffee,
+  Bookstore: ShoppingBag,
+  'Lecture halls': Presentation,
+  Washrooms: Toilet,
+  Lockers: LockKeyhole,
+  Parking: Car,
+  Bus,
+  Bikes: Bike,
+}
 
 type WebCampus = CampusMapData & { modelRooms: ModelRoom[] }
 
@@ -466,11 +466,14 @@ function PlaceInput({
       />
       {quick && !query && (
         <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Common searches">
-          {quickSearches.map(({ label, query, icon: Icon }) => (
-            <Button key={label} size="xs" variant="outline" onClick={() => setQuery(query)}>
-              <Icon /> {label}
-            </Button>
-          ))}
+          {quickSearches.map(({ label, query }) => {
+            const Icon = quickIcons[label]
+            return (
+              <Button key={label} size="xs" variant="outline" onClick={() => setQuery(query)}>
+                <Icon /> {label}
+              </Button>
+            )
+          })}
         </div>
       )}
       {!roomFirst && peopleRows}

@@ -8,48 +8,22 @@
 import ground from './campus-ground.json'
 import data from './indoor-materials.json'
 import hallData from './indoor-halls.json'
-import { materials as outside, tableOf, type Material } from './buildingMaterials'
 import { floorVertex, type FloorLook } from './floorMesh'
 import { toHall, within, type Hall } from './hallFrames'
 import { hallMesh, planOf, type Upright } from './hallMesh'
+import { indoorColour, indoorRow, indoorTable, materialOf, type Rgb } from './indoorPalette'
 import { storeyElevation, venueOf, type DisplayFloor, type Frame } from './mapFloors'
 import { patternShader } from './materialPatterns'
 import { drawnRgb } from './presentation'
 import type { RoomAreas } from './roomAreas'
 
-type Rgb = [number, number, number]
+export { legendColour } from './indoorPalette'
 
-/** The inside can use everything that the outside is built of. */
-export const palette: Record<string, Material> = { ...outside, ...(data.materials as Record<string, Material>) }
-const names = Object.keys(palette)
-/** A material's row in `indoorTable`. Row 0 is for what keeps the drawing's own colour, such as lockers. */
-export const indoorRow = (name: string) => names.indexOf(name) + 1
-export const indoorTable = tableOf(Object.values(palette))
-export const indoorColour = (name: string, dark: boolean): Rgb => {
-  const value = parseInt(palette[name][dark ? 'dark' : 'light'].slice(1), 16)
-  return [value >> 16, (value >> 8) & 255, value & 255]
-}
-
-const surfaces = new Map(
-  Object.entries(data.surfaces).flatMap(([name, colours]) => colours.map((hex) => [parseInt(hex, 16), name] as const)),
-)
-/** The material that stands for a colour of the simple drawing. */
-export const materialOf = (colour: number) => surfaces.get(colour)
 const blockSides = new Set(data.blockSides.map((hex) => parseInt(hex, 16)))
-const isRoomFloor = (colour: number) => data.roomFloors.includes(surfaces.get(colour) ?? '')
+const isRoomFloor = (colour: number) => data.roomFloors.includes(materialOf(colour) ?? '')
 
 export const halls = hallData.halls as unknown as Hall[]
 const WALL_SIDE = 0xa3a3a0
-
-/** What a legend shows for one of the simple drawing's own light colours. */
-export function legendColour(hex: string, dark: boolean) {
-  const colour = parseInt(hex.slice(1), 16)
-  const name = materialOf(colour)
-  const rgb = name
-    ? indoorColour(name, dark)
-    : drawnRgb([colour >> 16, (colour >> 8) & 255, colour & 255], dark).map(Math.round)
-  return '#' + rgb.map((c) => c.toString(16).padStart(2, '0')).join('')
-}
 
 /** How far a room's block stands above its floor. What is left keeps the tint clear of the slab. */
 const RISE = 0.575

@@ -1,5 +1,7 @@
 import { createElement } from 'react'
-import { createLucideIcon, type IconNode, type LucideIcon } from 'lucide-react'
+import type { IconNode, LucideIcon } from 'lucide-react'
+// From its own file: PGMaps Field's bundler would take the whole library with it from the package's index.
+import createLucideIcon from 'lucide-react/dist/esm/createLucideIcon.js'
 import Artwork, { __iconNode as artwork } from 'lucide-react/dist/esm/icons/palette.js'
 import Banknote, { __iconNode as banknote } from 'lucide-react/dist/esm/icons/banknote.js'
 import Bell, { __iconNode as bell } from 'lucide-react/dist/esm/icons/bell-ring.js'

@@ -1175,6 +1175,22 @@ rooms by the walk to a washroom or a way out. A button above **Directions** goes
 clock, or when a link carries a time. The editors for places, paths and rooms stay on the web: they write to the
 project's files through its local server.
 
+**Map information → Buildings and floors** has the web page's two looks. **Simple** draws the floors natively, or with
+the web's mesh in 3D when that is chosen. **Real materials** always uses the web's own drawing (`floorCanvas.ts`,
+`dressFloor`), from above too, with the marks and labels in it; the native floor waits under it and answers when the
+graphics fail. The tall halls rise as the map's middle comes to them, so the canvas gives the drawing the map's middle and zoom.
+Outdoors the roofs and the grounds take their material's flat colour. The phone has no ground textures, modelled fronts, trees or lamps.
+**Labels on the map** has the web's switches, and **Show outdoor paths** the walking network, which stays off until
+then, as on the web. The look and the labels are kept in the phone's state (`campus`, `CampusChoices`). **Find a place**
+starts with the web's common searches (`quickSearches`), and the card of a place shares the web page's link to it.
+The web's **campus through the years** and its QR codes are not on the phone.
+
+The grounds (`grounds.ts`) are the web's drawing of the roads, walks, lawns and stalls, by `groundLook.ts`. They go
+over the basemap's roads and under its street names (`useRoadLabelAnchor`), and are left out over a photograph.
+
+A move of the campus camera that also tilts the map passes its zoom through `tiltZoom`: the iOS binding works out the camera's height
+from the old tilt, so the map landed 0.43 of a zoom level too close when 3D became 2D.
+
 Names, campus colours, the legend and the drawings' dark appearance come from the web
 page's `src/pages/dev-indoor-maps/presentation.ts`, so the page and the phone match. The campus
 layers take every colour from `campusPalette`; the floor drawings follow the map appearance (Maps →
