@@ -8,6 +8,16 @@ const sample = '3333 University Way, Prince George, BC'
 const other = 'Quesnel, BC'
 const fortStJohn = '9820 120 Avenue, Fort St. John, BC'
 const fortStJohnResult = '9820 120 Ave, Fort St. John, BC'
+const nationLogos = {
+  notice: 'Each logo belongs to the Nation that published it. Ask the Nation before using it.',
+  nations: {
+    'lheidli-tenneh': {
+      label: 'Lheidli T’enneh logo',
+      file: 'first-nations/logos/lheidli-tenneh.svg',
+      ground: 'light',
+    },
+  },
+}
 async function prepare(page: Page) {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
@@ -66,6 +76,14 @@ async function prepare(page: Page) {
       },
     }),
   )
+  await page.route('https://projects.ahmadjalil.com/PofBC/**', (route) => {
+    const { pathname } = new URL(route.request().url())
+    if (pathname.endsWith('/first-nations/logos.json')) return route.fulfill({ json: nationLogos })
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="4"/>',
+    })
+  })
   await page.goto('/dev/acknowledgement')
 }
 async function addAddress(page: Page, address = sample) {
@@ -120,6 +138,32 @@ test('mobile address-to-draft flow enables evidence after confirmation and keeps
     await page.setViewportSize({ width, height: 900 })
     expect(await page.locator('main').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
   }
+})
+
+test('a Nation’s sources show its logo from PofBC, and do without it when PofBC is out of reach', async ({ page }) => {
+  const asked: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/PofBC/')) asked.push(request.url())
+  })
+  await prepare(page)
+  await addAddress(page)
+  const sources = page.getByRole('button', { name: 'Sources: Lheidli T’enneh First Nation', exact: true })
+  const logo = page.getByRole('img', { name: 'Lheidli T’enneh logo', exact: true })
+  await expect(sources).toBeVisible()
+  expect(asked).toEqual([])
+  await sources.click()
+  await expect(logo).toBeVisible()
+  await expect(page.getByText('Ask the Nation before using it.')).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Where it comes from/ })).toHaveAttribute(
+    'href',
+    'https://projects.ahmadjalil.com/PofBC/?view=first-nations&nation=lheidli-tenneh',
+  )
+
+  await page.reload()
+  await page.route('https://projects.ahmadjalil.com/PofBC/**', (route) => route.abort())
+  await sources.click()
+  await expect(page.getByRole('link', { name: /Lheidli T’enneh First Nation website/ }).first()).toBeVisible()
+  await expect(logo).toHaveCount(0)
 })
 
 test('an organization’s own words can be copied, and a draft started in its voice', async ({ page }) => {
