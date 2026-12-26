@@ -3,8 +3,7 @@ import { useCallback, useMemo } from 'react'
 import { useMapTimeline } from '@/hooks/useMapTimeline'
 import { countTimeline, dayOf, inSpan, timelineRange } from '@/lib/mapApps/mapTimelines'
 import { DEFAULT_LOCALE } from '@/lib/format'
-import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
-import { point } from '@turf/helpers'
+import { areaLookup } from '@/lib/geo/areaLookup'
 import { useJsonManifest } from '../shared'
 import type { MapTableSource } from '@/components/map/useMapTable'
 import {
@@ -559,6 +558,14 @@ export function useWaterData(active: boolean, opensWith: URLSearchParams | null 
     [boundaryConfig, boundaryJson.data],
   )
 
+  const areasAt = useMemo(() => areaLookup(boundaries.features), [boundaries])
+  const boundaryFacilities = useMemo(() => {
+    const inside: WaterFacility[][] = boundaries.features.map(() => [])
+    for (const facility of mappedFacilities)
+      for (const area of areasAt(facility.longitude as number, facility.latitude as number)) inside[area].push(facility)
+    return inside
+  }, [areasAt, boundaries, mappedFacilities])
+
   const boundaryData = useMemo<
     GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, WaterBoundaryAggregateProperties>
   >(
@@ -567,9 +574,7 @@ export function useWaterData(active: boolean, opensWith: URLSearchParams | null 
       features: boundaries.features.map((feature, index) => {
         const boundaryId = String(feature.properties?.boundaryId ?? feature.id ?? index)
         const boundaryName = String(feature.properties?.boundaryName ?? 'Boundary')
-        const containedFacilities = mappedFacilities.filter((facility) =>
-          booleanPointInPolygon(point([facility.longitude as number, facility.latitude as number]), feature),
-        )
+        const containedFacilities = boundaryFacilities[index]
         const properties: WaterBoundaryAggregateProperties = {
           ...feature.properties,
           boundaryId,
@@ -594,7 +599,7 @@ export function useWaterData(active: boolean, opensWith: URLSearchParams | null 
         }
       }),
     }),
-    [boundaries, boundaryMetric, facilityFilteredSampleCounts, mappedFacilities],
+    [boundaries, boundaryFacilities, boundaryMetric, facilityFilteredSampleCounts],
   )
 
   const boundaryMaxValue = useMemo(
