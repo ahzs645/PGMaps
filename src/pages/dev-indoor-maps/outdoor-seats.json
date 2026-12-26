@@ -16,5 +16,10 @@
   {"id": "seat-older-garden-south", "kind": "wooden", "at": [-122.810436, 53.892544], "toward": 305, "from": ["street", "aerial"]},
   {"id": "seat-older-garden-pond", "kind": "wooden", "at": [-122.811446, 53.892577], "toward": 88, "from": ["aerial"]},
   {"id": "seat-older-garden-walk", "kind": "wooden", "at": [-122.811829, 53.892648], "toward": 190, "from": ["aerial"]},
-  {"id": "seat-older-garden-entry", "kind": "wooden", "at": [-122.811906, 53.892595], "toward": 150, "from": ["aerial"]}
+  {"id": "seat-older-garden-entry", "kind": "wooden", "at": [-122.811906, 53.892595], "toward": 150, "from": ["aerial"]},
+  {"id": "seat-older-garden-bridge", "kind": "wooden", "at": [-122.8116761, 53.8928303], "toward": 340, "since": 2014, "from": ["campus", "aerial"]},
+  {"id": "seat-older-garden-bridge-west", "kind": "wooden", "at": [-122.8117637, 53.892829], "toward": 208, "since": 2014, "from": ["campus", "aerial"]},
+  {"id": "seat-older-garden-pond-west", "kind": "wooden", "at": [-122.8116509, 53.8926636], "toward": 117, "since": 2014, "from": ["campus", "aerial"]},
+  {"id": "seat-older-garden-landing", "kind": "wooden", "at": [-122.8116273, 53.8929692], "toward": 287, "since": 2014, "from": ["campus", "aerial"]},
+  {"id": "seat-rotary-pavilion", "kind": "slatted", "at": [-122.809234, 53.893056], "toward": 132, "since": 2009, "from": ["campus", "aerial"]}
 ]

@@ -1,0 +1,80 @@
+/** The closed buildings: their shells out of the drawings, with their ways in and what `outside/` adds. No DOM, no map. */
+import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
+import { gunzipSync } from 'fflate'
+import type { DressedShell } from './buildingMaterials'
+import buried from './buried-walls.json'
+import exteriorUrl from './campus-exterior.bin?url&inline'
+import { withTerrace } from './diningTerrace'
+import { doorGroup } from './doorShapes'
+import exteriorPiers from './exterior-walls.json?raw'
+import { wallDoors, type WallDoor } from './exteriorDoors'
+import { hideWalls, plainShell, rootedWalls, storeyWalls } from './exteriorShell'
+import { leavesOnGround } from './groundDoors'
+import labUrl from './lab-exterior.bin?url&inline'
+import { withLawn } from './labLawn'
+import { withLoadingBay } from './loadingBay'
+import type { Venue } from './mapFloors'
+import { withOutside } from './outside'
+import { outsideOf } from './outsideGroups'
+import raisedWalls from './raised-walls.json'
+import type { ClosedFaces } from './floorOutside'
+import type { Shell } from './shellFaces'
+import sportUrl from './sport-exterior.bin?url&inline'
+import storeys from './wall-storeys.json'
+import type { Walking } from './walking'
+
+// The Revit and CAD shells use the same compact drawing.
+// Decode once with the map chunk to avoid a second request when zooming out.
+const decodeShell = (url: string) =>
+  decodeOpenIndoorDrawing(gunzipSync(Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))))
+const exterior = withLawn(hideWalls(plainShell(decodeShell(exteriorUrl), JSON.parse(exteriorPiers)), buried))
+/** The closed buildings. The floors keep the walls as drawn, which end at their own slabs. */
+const coloured = rootedWalls(leavesOnGround(withTerrace(withLoadingBay(storeyWalls(exterior, storeys)))))
+const sport = decodeShell(sportUrl)
+const forestry = decodeShell(labUrl)
+export const campusShells = { main: exterior, '11': forestry, '14': sport }
+export type Materials = typeof import('./buildingMaterials')
+interface Closed {
+  doors: string
+  simple: Record<Venue, ReturnType<typeof withOutside>>
+  /** In their real materials, worked out the first time that they are asked for. */
+  real?: Record<Venue | 'raised', DressedShell>
+}
+let latest: Closed | undefined
+/** The closed buildings with their ways in, and with what `outside/` adds to them and takes away. They are kept until
+ * a door changes. */
+export function closedWith(doors: string, materials?: Materials) {
+  const groups = (JSON.parse(doors) as WallDoor[]).map(doorGroup)
+  const all = (look: 'simple' | 'real') => {
+    const dress = (venue: Venue, shell: Shell) =>
+      withOutside(shell, [...outsideOf(venue), ...groups.filter(({ on }) => on === venue)], look)
+    return { main: dress('main', coloured), '11': dress('11', forestry), '14': dress('14', sport) }
+  }
+  if (latest?.doors !== doors) latest = { doors, simple: all('simple') }
+  if (materials && !latest.real) {
+    const { dressShell, raisedOutline } = materials
+    const { main, '11': lab, '14': centre } = all('real')
+    latest.real = {
+      main: dressShell(main, 'main'),
+      '11': dressShell(lab, '11'),
+      '14': dressShell(centre, '14'),
+      raised: dressShell(raisedOutline(raisedWalls), 'main'),
+    }
+  }
+  return latest
+}
+
+/** The doors in the outside walls, as `closedWith` takes them: the same text for as long as none of them changes. */
+const known = new WeakMap<Walking, string>()
+export function closedDoors(network: Walking) {
+  const own = known.get(network) ?? JSON.stringify(wallDoors(network, campusShells).doors)
+  known.set(network, own)
+  return own
+}
+
+/** The main buildings from outside, for an open floor to show those that do not have it (`floorOutside.ts`). */
+export function closedFaces(doors: string, materials?: Materials): ClosedFaces {
+  const { simple, real } = closedWith(doors, materials)
+  if (!materials || !real) return simple.main
+  return { ...real.main, material: (corner) => materials.materialAt(real.main, corner) }
+}

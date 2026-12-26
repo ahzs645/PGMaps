@@ -149,6 +149,27 @@ describe('a window of ground', () => {
     expect(() => parseScenePackage(scene)).not.toThrow()
   })
 
+  it('names the ground where no plant may grow as cuts of the package', () => {
+    const ring: Array<[number, number]> = [
+      [0, 0],
+      [10, 0],
+      [10, 5],
+      [0, 5],
+    ]
+    const input = {
+      origin: { lng: -121, lat: 40 },
+      shape: { near: { spacing: 2, half: 400 } },
+      groundAt: () => 0,
+      trees: [],
+      treeSource: 'measured' as const,
+      camera,
+    }
+    expect(buildLiveScene(input).roadScars).toEqual([])
+    const scene = buildLiveScene({ ...input, bareGround: [ring] })
+    expect(scene.roadScars).toEqual([{ kind: 'cut', ring }])
+    expect(() => parseScenePackage(scene)).not.toThrow()
+  })
+
   it('keeps only the trees inside it, standing on its ground unless their foot is given', () => {
     const scene = buildLiveScene({
       origin: { lng: 0, lat: 0 },

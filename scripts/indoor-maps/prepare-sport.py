@@ -94,11 +94,19 @@ for cell in room_cells(plans['14-1'])['cells']:
         continue
     outer, *holes = [np.reshape(r, (-1, 2)) / 1000 for r in cell['rings']]
     surface = sh.Polygon(outer, holes).intersection(slab)
-    lines = sh.linestrings(np.reshape(cell['markings'], (-1, 2, 3))[:, :, [0, 2]])
-    paint = sh.union_all(sh.buffer(lines, .11, cap_style='square'), grid_size=.001).simplify(.025)
-    assert surface.covers(paint)
-    mesh.horizontal(surface.difference(paint), -.12, 0x8eb9ad if cell['use'] == 'field' else 0xcdbd9b)
+
+    def painted(name):
+        lines = sh.linestrings(np.reshape(cell.get(name, []), (-1, 2, 3))[:, :, [0, 2]])
+        return sh.union_all(sh.buffer(lines, .11, cap_style='square'), grid_size=.001).simplify(.025)
+
+    paint = painted('markings')
+    yellow = sh.difference(painted('yellowMarkings'), paint, grid_size=.001)
+    lines = sh.union_all([paint, yellow], grid_size=.001)
+    assert surface.covers(lines)
+    mesh.horizontal(surface.difference(lines), -.12, 0x8eb9ad if cell['use'] == 'field' else 0xcdbd9b)
     mesh.horizontal(paint, -.12, 0xeaf2f1)
+    if not yellow.is_empty:
+        mesh.horizontal(yellow, -.12, 0xe0b868)
     slab = slab.difference(surface)
 mesh.horizontal(slab, -0.12, 0xadc4ce)
 mesh.horizontal(lobby, entry - 0.12, 0xbdd1d8)

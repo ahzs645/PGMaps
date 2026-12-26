@@ -396,7 +396,6 @@ function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buri
 }
 
 const BOARDS: RGB = [84, 88, 90]
-const SIDING: RGB = [128, 78, 58]
 const DARK_ROOF: RGB = [92, 97, 100]
 const DECK: RGB = [150, 122, 92]
 const GAZEBO: RGB = [70, 92, 80]
@@ -446,7 +445,18 @@ function pavilion(add: Piece, { toward, length, width, corners }: Roofed, buried
     [at(-far, -out, backLeft), at(-far, out, backRight), at(far, out, frontRight), at(far, -out, frontLeft)],
     DARK_ROOF,
   )
-  cabin(add, at, [-far - 1.3, -far + 0.2, -out, out - 0.3], [3, 3, 3.2, 3.2], buried, SIDING, DARK_ROOF)
+  cabin(add, at, [-far - 1.3, -far + 0.2, -out, out - 0.3], [3, 3, 3.2, 3.2], buried, BOARDS, DARK_ROOF)
+  // Its roof reaches a little over the walls.
+  const [near, wide] = [-far - 1.6, -out - 0.3]
+  bar(add, at(near, wide, 3.1), at(near, out, 3.1), 0.04, 0.12, DARK_ROOF)
+  for (const up of [0.02, 0.14]) {
+    const [back, ahead] = [2.96 + up, 3.2 + up]
+    slab(
+      add,
+      [at(near, wide, back), at(near, out, back), at(-far + 0.2, out, ahead), at(-far + 0.2, wide, ahead)],
+      DARK_ROOF,
+    )
+  }
   // As high as the five steps up to it.
   const floor = 0.75
   bar(add, at(wall, 0, floor), at(far, 0, floor), width - 0.4, floor + buried, DECK)

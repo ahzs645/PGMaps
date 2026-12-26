@@ -56,6 +56,9 @@ export const { materials, buildings } = data as unknown as {
 const names = Object.keys(materials)
 /** A material's row in `materialTable`, for a drawing that has its own shapes. Row 0 is for what stays plain. */
 export const materialRow = (name: string) => names.indexOf(name) + 1
+/** What the corner of a dressed shell is made of. Empty for what stays plain. */
+export const materialAt = ({ surface }: Pick<DressedShell, 'surface'>, corner: number) =>
+  names[surface[3 * corner + 2] - 1] ?? ''
 
 /** For the shader: each material's pattern, its size and its strength, in order and after a plain row. */
 export const tableOf = (list: Material[]) =>

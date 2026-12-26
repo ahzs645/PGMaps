@@ -70,7 +70,7 @@ describe('Street lights, stairs and ramps', () => {
       expect(Math.max(...heights)).toBeLessThan(
         {
           ...{ bus: 5, bike: 2.6, pavilion: 5.3, shed: 2.7, trailer: 3.6, gazebo: 3.4 },
-          ...{ rotary: 10.3, arbour: 3, sculpture: 3.3 },
+          ...{ rotary: 11.4, arbour: 3, sculpture: 3.3 },
         }[kind],
       )
     }
@@ -110,7 +110,9 @@ describe('Street lights, stairs and ramps', () => {
       const run = groundDistance(piece.foot, piece.head)
       expect(piece.width).toBeGreaterThanOrEqual(1)
       expect(run).toBeGreaterThan(1.2)
-      if ('steps' in piece) expect(run / (piece.steps as number)).toBeLessThan(0.65)
+      // The older garden's are broad paved ones.
+      const most = piece.id.startsWith('older-garden') ? 1 : 0.65
+      if ('steps' in piece) expect(run / (piece.steps as number)).toBeLessThan(most)
     }
     expect(new Set(flights.map(({ id }) => id)).size).toBe(flights.length)
   })

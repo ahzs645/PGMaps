@@ -786,7 +786,7 @@ export function facilityFloorScene<L extends FacilityLevel | '5'>(
   strip(floor.doors, 18, 0.105, 0.045, opening, new Set(floor.roomDoors))
   strip(floor.treads, 6, 0.035, undefined, treads)
   const rooms: RoomAreas = new Map()
-  for (const { rings, number, use, faces, at, markings } of floor.cells ?? []) {
+  for (const { rings, number, use, faces, at, markings, yellowMarkings } of floor.cells ?? []) {
     // The lower playing surfaces and the upper training deck carry walks.
     // Squash courts are enclosed rooms, unlike the two open halls.
     const raised =
@@ -805,6 +805,7 @@ export function facilityFloorScene<L extends FacilityLevel | '5'>(
     })
     if (use === 'walkway') continue
     if (markings) strip(markings, 6, 0.08, 0.035, channels(drawingColours.label))
+    if (yellowMarkings) strip(yellowMarkings, 6, 0.08, 0.033, channels('#e5b04a'))
     const rgb = channels(facilityUses[use][0])
     const vertices = area.rings.flat()
     for (const index of faces) {

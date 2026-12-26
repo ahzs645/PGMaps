@@ -81,10 +81,10 @@
     {"kind": "path", "at": [-122.8160583, 53.8918395], "toward": 100},
     {"kind": "path", "at": [-122.816123, 53.8917404], "toward": 100},
     {"kind": "path", "at": [-122.8159188, 53.8919577], "toward": 101},
-    {"kind": "path", "at": [-122.8171726, 53.8914786], "toward": 108},
-    {"kind": "path", "at": [-122.8171615, 53.8915938], "toward": 108},
-    {"kind": "path", "at": [-122.8170089, 53.8916314], "toward": 108},
-    {"kind": "path", "at": [-122.8175979, 53.8914844], "toward": 108},
+    {"kind": "path", "at": [-122.8171463, 53.8914816], "toward": 108},
+    {"kind": "path", "at": [-122.8171326, 53.8915931], "toward": 108},
+    {"kind": "path", "at": [-122.8169893, 53.891638], "toward": 108},
+    {"kind": "path", "at": [-122.8174253, 53.8914384], "toward": 35},
     {"kind": "path", "at": [-122.8165238, 53.8916122], "toward": 272},
     {"kind": "path", "at": [-122.8162955, 53.8917382], "toward": 242},
     {"kind": "mast", "at": [-122.8113189, 53.8920082], "toward": 75},
@@ -168,7 +168,8 @@
     {"kind": "globe", "at": [-122.8138499, 53.8941412]},
     {"kind": "globe", "at": [-122.8136529, 53.8941652]},
     {"kind": "globe", "at": [-122.8137549, 53.8939762]},
-    {"kind": "globe", "at": [-122.8131969, 53.8943222]}
+    {"kind": "globe", "at": [-122.8131969, 53.8943222]},
+    {"kind": "path", "at": [-122.8172774, 53.8914699], "toward": 215}
   ],
   "stairs": [
     {"id": "keyoh-court", "foot": [-122.8173267, 53.8912031], "head": [-122.8173335, 53.8912337], "width": 1.9, "steps": 12, "rail": "brown"},
@@ -179,6 +180,8 @@
     {"id": "cabin", "foot": [-122.8172722, 53.8903027], "head": [-122.8172451, 53.8903086], "width": 1.2, "steps": 5, "rail": "brown", "since": 2024},
     {"id": "keyoh-bins", "foot": [-122.816955, 53.8916324], "head": [-122.8169681, 53.8916446], "width": 1.2, "steps": 5, "rail": "brown"},
     {"id": "library-east-door", "foot": [-122.812466, 53.8931322], "head": [-122.8125221, 53.8931409], "width": 2.3, "steps": 14, "rail": "brown"},
+    {"id": "older-garden-north", "foot": [-122.8116735, 53.8929629], "head": [-122.8118212, 53.8929495], "width": 2.3, "steps": 10, "since": 2014},
+    {"id": "older-garden-landing", "foot": [-122.8116047, 53.8929295], "head": [-122.8116194, 53.8929444], "width": 1.8, "steps": 2, "since": 2014},
     {"id": "lot-c-maintenance", "foot": [-122.8133133, 53.8949908], "head": [-122.8133412, 53.8949862], "width": 2.2, "steps": 8, "rail": "grey", "since": 2006},
     {"id": "building-03-dock", "foot": [-122.812908, 53.8918331], "head": [-122.8129353, 53.8918281], "width": 1.1, "rise": 1.6, "steps": 8, "rail": "yellow"},
     {"id": "mccaffray-south", "foot": [-122.812939, 53.891258], "head": [-122.8129665, 53.8913155], "width": 2.2, "steps": 19, "landing": {"after": 10, "from": 0.376, "to": 0.647}, "rail": "grey"},
@@ -203,12 +206,12 @@
     {"id": "garden-shed", "kind": "shed", "at": [-122.8175203, 53.8901703], "toward": 162.6, "length": 3.9, "width": 2.7, "corners": [2.6, 2.6, 2.6, 2.6]},
     {"id": "garden-gazebo", "kind": "gazebo", "at": [-122.8174174, 53.8895861], "toward": -7, "length": 6.2, "width": 6.2, "eave": 2.35, "height": 3.3},
     {"id": "compost-garden-office", "kind": "trailer", "at": [-122.8176414, 53.8892571], "toward": 70.9, "length": 12.3, "width": 3.15, "corners": [3.5, 3.5, 3.5, 3.5]},
-    {"id": "rotary-pavilion", "kind": "rotary", "at": [-122.8092253, 53.8931681], "toward": 73.2, "length": 8.7, "width": 9.7},
-    {"id": "display-garden-arbour", "kind": "arbour", "at": [-122.812146, 53.892618], "toward": 90, "length": 1.6, "width": 4},
-    {"id": "display-garden-sculpture", "kind": "sculpture", "at": [-122.8120866, 53.8926189], "toward": 90, "length": 0.8, "width": 0.8}
+    {"id": "rotary-pavilion", "kind": "rotary", "at": [-122.8092464, 53.893178], "toward": 73.2, "length": 8.7, "width": 9.7},
+    {"id": "display-garden-arbour", "kind": "arbour", "at": [-122.812146, 53.892618], "toward": 90, "length": 1.8, "width": 3.75},
+    {"id": "display-garden-sculpture", "kind": "sculpture", "at": [-122.8120866, 53.8926189], "toward": 90, "length": 0.67, "width": 0.67}
   ],
   "bridges": [
     {"id": "barber-bridge", "kind": "long", "from": [-122.8115424, 53.8928517], "to": [-122.8114037, 53.8926962], "width": 1.9, "rise": 1.05},
-    {"id": "waterfall-bridge", "kind": "short", "from": [-122.8116811, 53.8927879], "to": [-122.8116735, 53.8927645], "width": 1.2, "rise": 0.25}
+    {"id": "waterfall-bridge", "kind": "short", "from": [-122.8116818, 53.8927903], "to": [-122.811673, 53.8927617], "width": 1.2, "rise": 0.25}
   ]
 }

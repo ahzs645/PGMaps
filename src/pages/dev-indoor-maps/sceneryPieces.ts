@@ -1,11 +1,15 @@
 /**
- * Plain scenery beside the campus: tall wooden poles and low metal boxes, as solids on the ground the map draws. They
+ * Plain scenery on and beside the campus: tall wooden poles, low metal boxes, pipe rails along walks, boulders, low
+ * lights and hedges, as solids on the ground the map draws. They
  * are only there to look right. Nothing names them, the search does not find them, and no editor has them. Measured
  * from the 2024 lidar survey and the aerial photo of 2026 (docs/indoor-maps.md). No DOM.
  */
 import raw from './campus-scenery.json'
 import { BURIED } from './courtyard'
-import { bar, CONCRETE, placed, turned, type RGB, type XY } from './solids'
+import { gardenThings, stoneThing, type Stone } from './gardenThings'
+import { hillBlocksThing } from './hillWall'
+import { walls } from './outdoorPieces'
+import { bar, CONCRETE, placed, slab, turned, upright, type RGB, type XY } from './solids'
 import type { StandingThing } from './standing'
 
 type Look = 'simple' | 'real'
@@ -26,6 +30,19 @@ export const scenery = raw as unknown as {
   polesSince: number
   poles: RowPole[]
   boxes: SceneryBox[]
+  /** The first year of all that follows. */
+  restSince: number
+  rails: PipeRail[]
+  stones: Stone[]
+  /** Longitude, latitude and metres to its top. */
+  bollards: RowPole[]
+  hedges: { height: number; outline: XY[] }[]
+}
+/** Posts with a pipe along their tops and one halfway down. */
+export interface PipeRail {
+  colour: 'brown'
+  height: number
+  line: XY[]
 }
 
 const WOOD: Record<Look, RGB> = { simple: [172, 168, 160], real: [122, 100, 80] }
@@ -84,11 +101,101 @@ export const boxThing = ({ at, size: [across, along, high], turn, colour }: Scen
   },
 })
 
-/** All of it, or what was there in a past year. */
+const METRE_LAT = 111_300
+const eastNorth = (from: XY, to: XY): [number, number] => [
+  (to[0] - from[0]) * METRE_LAT * Math.cos((from[1] * Math.PI) / 180),
+  (to[1] - from[1]) * METRE_LAT,
+]
+const RAIL: Record<Look, RGB> = { simple: [150, 138, 128], real: [84, 62, 50] }
+/** Metres from one post to the next, at most. */
+const POSTS = 1.9
+const PIPE = 0.05
+
+export function railThing({ height, line }: PipeRail, look: Look): StandingThing {
+  const posts = line.flatMap((to, i): XY[] => {
+    if (!i) return [to]
+    const from = line[i - 1]
+    const steps = Math.ceil(Math.hypot(...eastNorth(from, to)) / POSTS)
+    return Array.from({ length: steps }, (_, k) => {
+      const share = (k + 1) / steps
+      return [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share]
+    })
+  })
+  return {
+    places: posts,
+    draw(start, grounds, buried) {
+      posts.forEach((at, i) => {
+        const add = start(at, grounds[i])
+        upright(add, [0, 0, 0], height, PIPE, RAIL[look])
+        if (buried) bar(add, [-PIPE / 2, 0, 0], [PIPE / 2, 0, 0], PIPE, BURIED, RAIL[look])
+        const next = posts[i + 1]
+        if (!next) return
+        const [east, north] = eastNorth(at, next)
+        const rise = grounds[i + 1] - grounds[i]
+        for (const up of [height, height / 2]) bar(add, [0, 0, up], [east, north, rise + up], PIPE, PIPE, RAIL[look])
+      })
+    },
+  }
+}
+
+export const bollardThing = ([lng, lat, height]: RowPole): StandingThing => ({
+  places: [[lng, lat]],
+  draw(start, [ground], buried) {
+    const add = start([lng, lat], ground)
+    const band = (low: number, high: number, colour: RGB) =>
+      turned(
+        add,
+        [
+          [0.09, low],
+          [0.09, high],
+          [0, high],
+        ],
+        colour,
+        10,
+      )
+    band(buried ? -BURIED : 0, height - 0.2, [44, 46, 48])
+    band(height - 0.2, height - 0.07, [226, 224, 210])
+    band(height - 0.07, height, [44, 46, 48])
+  },
+})
+
+const HEDGE: Record<Look, RGB> = { simple: [168, 192, 156], real: [62, 88, 58] }
+/** A clipped block of green, its top in a little from its foot. Each corner stands on its own ground. */
+export const hedgeThing = ({ height, outline }: (typeof scenery.hedges)[number], look: Look): StandingThing => ({
+  places: outline,
+  draw(start, grounds, buried) {
+    const middle: XY = [0, 1].map((axis) => outline.reduce((sum, p) => sum + p[axis], 0) / outline.length) as XY
+    const level = grounds.reduce((sum, ground) => sum + ground, 0) / grounds.length
+    const add = start(middle, level)
+    const corners = outline.map((p, i) => [...eastNorth(middle, p), grounds[i] - level] as const)
+    corners.forEach(([x, y, up], i) => {
+      const [u, v, over] = corners[(i + 1) % corners.length]
+      const foot = buried ? BURIED : 0
+      const [a, b] = [
+        [x * 0.94, y * 0.94, up + height],
+        [u * 0.94, v * 0.94, over + height],
+      ] as const
+      slab(add, [[x, y, up - foot], [u, v, over - foot], b, a], HEDGE[look])
+      slab(add, [[0, 0, height], a, b, b], HEDGE[look])
+    })
+  },
+})
+
+/** All of it and what the gardens hold, or what was there in a past year. */
 export function sceneryThings(look: Look, year = Infinity) {
-  const { polesSince, poles, boxes } = scenery
+  const { polesSince, poles, boxes, restSince, rails, stones, bollards, hedges } = scenery
   return [
     ...(polesSince <= year ? poles.map((pole, i) => rowPoleThing(pole, armBearing(poles, i), look)) : []),
     ...boxes.filter(({ since }) => since <= year).map((box) => boxThing(box, look)),
+    ...(restSince <= year
+      ? [
+          ...rails.map((rail) => railThing(rail, look)),
+          ...stones.map((stone) => stoneThing(stone, look)),
+          ...bollards.map(bollardThing),
+          ...hedges.map((hedge) => hedgeThing(hedge, look)),
+        ]
+      : []),
+    ...gardenThings(look, year),
+    ...(look === 'real' ? walls.map(hillBlocksThing) : []),
   ]
 }

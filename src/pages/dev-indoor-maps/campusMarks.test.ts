@@ -141,7 +141,7 @@ describe('finding a mark', () => {
 
   it('keeps the signs for whoever asks for a sign', () => {
     const signs = marks.filter((mark) => mark.kind === 'sign')
-    expect(signs).toHaveLength(14)
+    expect(signs).toHaveLength(26)
     expect(plainMarks(marks, undefined, true).some((mark) => mark.kind === 'sign')).toBe(false)
     expect(plainMarks(marks, signs[0].id, true)).toContain(signs[0])
     for (const query of ['sign', 'signs', 'signage'])
@@ -235,6 +235,7 @@ describe('finding a mark', () => {
     expect(found('bike').sort()).toEqual([
       'bike-lockers-10',
       'bike-rack-11',
+      'bike-rack-library-stair',
       'bike-repair-09',
       'bike-shelter-08',
       'bike-shelter-bus-loop',
@@ -351,6 +352,7 @@ describe('walking to a mark', () => {
       'parking-lot-c',
       'sign-entrance-west',
       'sign-lot-c-gate',
+      'sign-ring-road-west',
     ])
   })
 

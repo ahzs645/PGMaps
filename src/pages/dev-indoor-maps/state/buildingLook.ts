@@ -43,6 +43,13 @@ export const buildingMaterialsAtom = toolRuntime
   .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:building-materials'))
 export const buildingMaterialsIdle = notAsked<Materials, Error>('indoor-maps:building-materials-idle')
 
+/** The buildings' materials, once "Real materials" is chosen and they are here. */
+export function useBuildingMaterials(): Materials | undefined {
+  const look = useAtomValue(buildingLookAtom)
+  const loaded = useAtomValue(look === 'real' ? buildingMaterialsAtom : buildingMaterialsIdle)
+  return AsyncResult.isSuccess(loaded) ? loaded.value : undefined
+}
+
 type Inside = typeof import('../indoorMaterials')
 /** The materials of the floors, which load with the choice once the map is close enough to see inside. */
 const indoorMaterialsAtom = toolRuntime

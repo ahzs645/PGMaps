@@ -1,13 +1,13 @@
 {
   "note": "How each way in looks, by its id in exteriorDoors.ts. Left and right are as seen from outside, sizes in metres. `seen` says how much of the door a photograph shows; the rest is the building's model or its usual style. The docs explain every field.",
   "doors": {
-    "03-1052": { "seen": "no", "leaves": 2, "wide": 0.75, "out": 4.03, "frame": "green-frame" },
+    "03-1052": { "seen": "yes", "leaves": 2, "wide": 0.9, "shift": 0.4, "out": 1.9, "frame": "pale-frame" },
     "03-1101": { "seen": "partly", "leaves": 1, "wide": 1.0, "frame": "green-frame" },
     "04-201": { "seen": "yes", "leaves": 1, "wide": 1.0, "sides": [0.75, 0] },
     "04-238": { "seen": "no", "leaves": 2, "wide": 0.96 },
     "04-260": { "seen": "no", "leaves": 2, "wide": 0.9 },
-    "04-S202": { "seen": "partly", "leaves": 2, "wide": 0.85 },
-    "05-165": { "seen": "partly", "leaves": 1, "wide": 1.0, "meets": 2.4 },
+    "04-S202": { "seen": "yes", "leaves": 2, "wide": 0.95, "over": 0.45, "up": 0.465 },
+    "05-165": { "seen": "yes", "leaves": 2, "wide": 0.68, "meets": 2.4 },
     "05-180": { "seen": "yes", "leaves": 2, "wide": 0.98 },
     "05-185": { "seen": "no", "leaves": 2, "wide": 0.98 },
     "06-201": { "seen": "partly", "leaves": 2, "wide": 0.9 },

@@ -1008,6 +1008,7 @@ export default function CityMap({
           {(seen.near || inside) && !planEditor && (
             <FloorLayers
               ref={floors}
+              entrances={network}
               standing={standing}
               campus={visitor}
               fit={fit}

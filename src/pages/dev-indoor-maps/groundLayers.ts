@@ -5,6 +5,7 @@ import curbs from './campus-curbs.json'
 import paving from './campus-paving.json'
 import { curbGround } from './curbGround'
 import type { CampusCurbs } from './curbPieces'
+import { pavingTones } from './groundTones'
 import { groundLines, type GroundShapes, type Paving } from './groundLines'
 import {
   GROUND_LEVELS,
@@ -54,10 +55,6 @@ const paved = [
   ['old', 'old', kindIs('old')],
   ['stone', 'stone', kindIs('stone')],
 ] as const satisfies readonly (readonly [GroundKind, string, ExpressionSpecification])[]
-const PAVING = {
-  light: { pavers: '#c3bcac', grey: '#bab7ac', old: '#c6c0b3', stone: '#969d97', brick: '#b5aa9c', band: '#aaa499' },
-  dark: { pavers: '#645f55', grey: '#5f5c55', old: '#67635a', stone: '#4b514f', brick: '#5c544b', band: '#524e47' },
-}
 
 const PAVED = 'campus-ground-paving'
 const LINES = 'campus-ground-lines'
@@ -111,7 +108,7 @@ export function addGroundTextures(map: MapGL, source: string, tones: GroundTones
   let stopped = false
   let timer: ReturnType<typeof setTimeout> | undefined
   const own = (name: string) => `${PREFIX}${theme}-${name}`
-  const colours = PAVING[theme]
+  const colours = pavingTones[theme]
   const pictures = new Map<string, () => GroundLevel[]>([
     // The plazas and the walks have the same picture, each in its own colour.
     ...laid.map(([, name, tone]) => [own(tone), () => groundLevels(name, tones[tone])] as const),
@@ -257,6 +254,12 @@ export function addGroundTextures(map: MapGL, source: string, tones: GroundTones
         'line-color': dark,
         'line-width': metres(['coalesce', wide, 0.02], 0.5),
         'line-opacity': grow(17.8, 18.8, 0.5),
+      }),
+      // The yellow line along the middle of Campus Ring Road.
+      line('centre', PAVED, kindIs('centre'), 16.5, {
+        'line-color': colours.centre,
+        'line-width': metres(wide, 0.6),
+        'line-opacity': grow(16.5, 17.5, 0.85),
       }),
     ]
   }

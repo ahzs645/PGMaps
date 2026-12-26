@@ -396,7 +396,7 @@ describe('CAD room cutaways', () => {
     for (const x of [-39, 0, 26]) expect(upper.pick(x, 7)).toBeUndefined()
     for (const level of ['14-1', '14-3'] as const) {
       const { pick, floor } = cut(level)
-      const lines = floor.cells!.flatMap((cell) => cell.markings ?? [])
+      const lines = floor.cells!.flatMap((cell) => [...(cell.markings ?? []), ...(cell.yellowMarkings ?? [])])
       expect(lines.length).toBeGreaterThan(0)
       for (let i = 0; i < lines.length; i += 6) {
         const [x, , z, u, , v] = lines.slice(i, i + 6)

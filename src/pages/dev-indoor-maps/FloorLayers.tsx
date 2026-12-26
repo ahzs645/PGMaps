@@ -27,7 +27,7 @@ import { withOutsideNow } from './floorOutside'
 import { outsideOf } from './outsideGroups'
 import { floorLayer, floorReplaced, type FloorLayer } from './floorLayer'
 import { tapsAt, type Tap } from './editorMapView'
-import { campusShells } from './CampusModel'
+import { campusShells, closedDoors, closedFaces } from './closedBuildings'
 import { markPath } from './campusMarkIcons'
 import type { CampusMark } from './campusMarks'
 import {
@@ -61,7 +61,8 @@ import { belowToolbar } from './mobileToolbar'
 import type { ShutPlace } from './shutPlaces'
 import { fifthFloorScene } from './fifthFloor'
 import { logoOverlayAtom } from './state/logoPictures'
-import { useIndoorMaterials } from './state/buildingLook'
+import { useBuildingMaterials, useIndoorMaterials } from './state/buildingLook'
+import type { Walking } from './walking'
 import { fifthCampusAtom, fifthCampusIdle, floorAtom, interiorAtom } from './state/web'
 
 export type Storeys = Record<Venue, DisplayStorey>
@@ -124,6 +125,7 @@ export function FloorLayers({
   onCover,
   venue,
   onOpen,
+  entrances,
   standing,
   labels,
   without,
@@ -162,6 +164,8 @@ export function FloorLayers({
   venue: Venue
   /** Whether that building shows a floor in place of its roof yet. */
   onOpen: (open: boolean) => void
+  /** The paths whose ways in have a door on the outside walls. */
+  entrances: Walking
   /** What stands in the courtyard, from the campus model. */
   standing: ReadonlyRef<Float32Array | undefined>
   /** False leaves the rooms' names out. */
@@ -185,9 +189,21 @@ export function FloorLayers({
   // The materials are found by the drawing's light colours, and have dark ones of their own.
   const night = dark && !materials
   const outside = materials ? 'real' : 'simple'
+  const closedLook = useBuildingMaterials()
+  const walls = useMemo(() => closedDoors(entrances), [entrances])
   const plan = useMemo(
-    () => main.data && withOutsideNow(main.data, level, campusShells.main, outsideOf('main'), outside),
-    [main.data, level, outside],
+    () =>
+      main.data &&
+      withOutsideNow(
+        main.data,
+        level,
+        campusShells.main,
+        outsideOf('main'),
+        outside,
+        // The floor's own materials can be here first.
+        outside === 'real' && !closedLook ? undefined : closedFaces(walls, outside === 'real' ? closedLook : undefined),
+      ),
+    [main.data, level, outside, walls, closedLook],
   )
   const drawing = useMemo(
     () =>

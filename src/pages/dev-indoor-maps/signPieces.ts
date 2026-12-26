@@ -5,6 +5,7 @@
  */
 import type { CampusMark, SignShape } from './campusMarks'
 import { BURIED } from './courtyard'
+import { written } from './signLetters'
 import { bar, CONCRETE, placed, slab, STEEL, type Piece, type RGB, type Vector } from './solids'
 import type { StandingThing } from './standing'
 
@@ -17,7 +18,6 @@ const INK: RGB = [70, 80, 82]
 const RED: RGB = [178, 44, 36]
 const ORANGE: RGB = [206, 98, 40]
 const BRICK: RGB = [190, 78, 42]
-const STONE: RGB = [186, 178, 162]
 const DARK: RGB = [58, 62, 64]
 const BLACK: RGB = [28, 30, 32]
 const SIGNAL: RGB = [196, 30, 36]
@@ -26,6 +26,16 @@ const BLUE: RGB = [36, 84, 160]
 /** Bare metal, as the posts and backs of road signs are. */
 const METAL: RGB = [142, 148, 150]
 const LIME: RGB = [122, 184, 72]
+const WOOD: RGB = [176, 134, 88]
+const BROWN: RGB = [96, 58, 42]
+const RUSTY: RGB = [128, 58, 44]
+const TEAL: RGB = [38, 104, 122]
+const PINE: RGB = [18, 78, 70]
+const EDGE: RGB = [30, 134, 128]
+const LAKE: RGB = [32, 122, 134]
+const PEBBLE: RGB = [160, 150, 136]
+const ROCK: RGB = [158, 154, 152]
+const ROCK_TOO: RGB = [172, 168, 164]
 
 /** Letters on a grid three wide and five high, from the top left. */
 const letters = {
@@ -74,6 +84,28 @@ function write(add: Piece, on: Face, words: Letter[], left: number, top: number,
   })
 }
 
+/** Words in strokes, from `left` and standing on `low`, or ending at `left`. */
+function letter(
+  add: Piece,
+  on: Face,
+  words: string,
+  left: number,
+  low: number,
+  size: number,
+  c: RGB,
+  out = 0.012,
+  ends = false,
+) {
+  const { strips, wide } = written(words, size)
+  const from = ends ? left - wide : left
+  for (const strip of strips)
+    slab(
+      add,
+      strip.map(([right, up]) => on(from + right, low + up, out)),
+      c,
+    )
+}
+
 /** A block `wide` across its front, from `low` to `high`. */
 const block = (
   add: Piece,
@@ -84,6 +116,20 @@ const block = (
   high: number,
   c: RGB,
 ) => bar(add, at(0, -wide / 2, high), at(0, wide / 2, high), thick, high - low, c)
+
+/** One post at each end, so many metres out from the middle. */
+function posts(
+  add: Piece,
+  at: ReturnType<typeof placed>,
+  out: number,
+  wide: number,
+  foot: number,
+  top: number,
+  c: RGB,
+) {
+  for (const side of [-out, out])
+    block(add, (ahead, right, up) => at(ahead, side + right, up), wide, wide, foot, top, c)
+}
 
 /** A map in outline: grounds, the ring road and a few buildings. */
 function plan(add: Piece, on: Face, [l, r]: [number, number], [low, high]: [number, number]) {
@@ -204,7 +250,11 @@ function walker(add: Piece, on: Face, low: number) {
   part([0.13, 0.22], [0.16, 0.25], [0.05, 0.43], [0.04, 0.37])
 }
 
-type Draw = (add: Piece, at: ReturnType<typeof placed>, sign: { both: boolean; map: boolean; foot: number }) => void
+type Draw = (
+  add: Piece,
+  at: ReturnType<typeof placed>,
+  sign: { both: boolean; map: boolean; foot: number; words: string[] },
+) => void
 const shapes: Record<SignShape, Draw> = {
   /** The green ones along the roads, and the Library's with a map on it. */
   upright(add, at, { both, map, foot }) {
@@ -222,13 +272,40 @@ const shapes: Record<SignShape, Draw> = {
       })
     }
   },
-  /** The two at the way in from University Way. */
+  /** By a building or a road: a dark green panel with a bright edge and back, on a foot of pebbled concrete. */
+  slim(add, at, { both, foot, words }) {
+    block(add, at, 0.72, 0.2, foot, 0.4, PEBBLE)
+    block(add, at, 0.7, 0.12, 0.4, 2.2, EDGE)
+    for (const on of sides(at, 0.12, both)) {
+      patch(add, on, [-0.34, 0.34], [0.41, 2.19], PINE)
+      patch(add, on, [-0.34, 0.34], [1.85, 1.86], PALE, 0.012)
+      letter(add, on, 'unbc', 0.29, 1.98, 0.12, WHITE, 0.012, true)
+      if (!words.length) lines(add, on, [-0.29, 0.25], 1.54, 0.12, [0.7, 1], WHITE)
+      words.forEach((line, i) => {
+        const size = Math.min(0.08, 0.58 / written(line, 1).wide)
+        letter(add, on, line, -0.29, 1.56 - i * 0.14, size, WHITE)
+      })
+    }
+  },
+  /** The two at the way in from University Way: stained boards under a thin metal cap, on two courses of rough rock. */
   entrance(add, at, { both, foot }) {
-    block(add, at, 5.3, 0.6, foot, 0.7, STONE)
-    block(add, at, 5, 0.3, 0.7, 1.85, ORANGE)
+    const part = (wide: number, thick: number, low: number, high: number, c: RGB) =>
+      block(add, at, wide, thick, low, high, c)
+    part(5.3, 0.66, foot, 0.12, CONCRETE)
+    // Its ends lean in a little.
+    for (const [long, low, high, c] of [
+      [5.3, 0.12, 0.4, ROCK],
+      [5.2, 0.4, 0.67, ROCK_TOO],
+    ] as const)
+      part(long, 0.6, low, high, c)
+    for (const side of [-1.8, 0, 1.8])
+      block(add, (ahead, right, up) => at(ahead, side + right, up), 0.12, 0.12, 0.67, 0.74, DARK)
+    part(5, 0.3, 0.74, 1.76, ORANGE)
+    part(5.06, 0.36, 1.76, 1.8, STEEL)
     for (const on of sides(at, 0.3, both)) {
-      write(add, on, ['u', 'n', 'b', 'c'], -2.2, 1.72, 0.75, DEEP)
-      patch(add, on, [0.2, 2.2], [1.02, 1.12], WHITE)
+      letter(add, on, 'UNBC', -1.95, 1.08, 0.31, LAKE)
+      letter(add, on, 'UNIVERSITY OF', -0.7, 1.29, 0.14, INK)
+      letter(add, on, 'NORTHERN BRITISH COLUMBIA', -0.7, 1.06, 0.14, INK)
     }
   },
   /** A campus map in a black frame under a green band. */
@@ -277,6 +354,34 @@ const shapes: Record<SignShape, Draw> = {
     for (const on of sides(at, 0.05, both)) {
       patch(add, on, [-0.5, 0.5], [1.15, 1.5], WHITE)
       patch(add, on, [-0.4, 0.4], [1.28, 1.38], RED, 0.012)
+    }
+  },
+  /** Its place is on the wall. */
+  'wall-map'(add, at) {
+    block(add, at, 1, 0.06, 1.15, 2.35, METAL)
+    for (const on of sides(at, 0.06, false)) plan(add, on, [-0.44, 0.44], [1.21, 2.29])
+  },
+  /** Pay parking: a green band over a white board with a green half. Its small print is plain lines. */
+  'wall-board'(add, at) {
+    block(add, at, 0.98, 0.04, 1, 1.72, METAL)
+    block(add, at, 0.84, 0.04, 1.78, 2.02, METAL)
+    for (const on of sides(at, 0.04, false)) {
+      patch(add, on, [-0.42, 0.42], [1.78, 2.02], PINE)
+      letter(add, on, 'Pay Station', -0.22, 1.85, 0.1, WHITE)
+      patch(add, on, [-0.49, 0.49], [1, 1.72], WHITE)
+      letter(add, on, 'PAY PARKING', -0.27, 1.5, 0.08, INK)
+      patch(add, on, [-0.49, 0], [1, 1.42], PINE, 0.012)
+      lines(add, on, [-0.43, -0.06], 1.34, 0.1, [0.9, 1, 0.7], WHITE)
+    }
+  },
+  /** The campus rules, tied to a deck's railing. Its place is on the deck, half a metre behind the railing. */
+  'rail-board'(add, at) {
+    const board: typeof at = (ahead, right, up) => at(0.5 + ahead, right, up)
+    block(add, board, 1.35, 0.03, 0.34, 0.95, DEEP)
+    for (const on of sides(board, 0.03, false)) {
+      patch(add, on, [-0.67, 0.67], [0.35, 0.94], GREEN)
+      lines(add, on, [-0.55, 0.55], 0.76, 0.1, [0.95, 0.5, 0.9, 0.7], WHITE)
+      write(add, on, ['u', 'n', 'b', 'c'], -0.11, 0.91, 0.08, WHITE, 0.012)
     }
   },
   /** A square brick-red pillar with a plaque on its sloping top. */
@@ -458,6 +563,119 @@ const shapes: Record<SignShape, Draw> = {
         paint: (add, on) => patch(add, on, [-0.4, 0.4], [2.77, 2.85], WHITE, 0.012),
       },
     ]),
+  /** The new garden's: its round emblem on the left, a heading and small print on the right. */
+  welcome(add, at, { both, foot }) {
+    posts(add, at, 0.5, 0.09, foot, 1, WOOD)
+    block(add, at, 1.35, 0.05, 1, 1.97, WHITE)
+    for (const on of sides(at, 0.05, both)) {
+      const emblem = (reach: number, colour: RGB, out: number) =>
+        flat(add, on, octagon(reach, 1.5).map(([right, up]) => [right - 0.3, up]) as Corners, colour, out)
+      emblem(0.3, INK, 0)
+      emblem(0.285, WHITE, 0.008)
+      emblem(0.11, GREEN, 0.016)
+      lines(add, on, [0.1, 0.58], 1.66, 0.12, [1], INK)
+      lines(add, on, [0.1, 0.58], 1.48, 0.07, [0.9, 1, 0.8, 0.95], INK)
+    }
+  },
+  /** The older garden's, by a bed: a pale disc in a dark green frame on one post. */
+  round(add, at, { both, foot }) {
+    block(add, at, 0.07, 0.07, foot, 1.38, DEEP)
+    for (const side of [-0.305, 0.305]) {
+      const edge: typeof at = (ahead, right, up) => at(ahead, side + right, up)
+      block(add, edge, 0.04, 0.04, 1.38, 2.03, DEEP)
+    }
+    for (const low of [1.38, 1.99]) block(add, at, 0.57, 0.04, low, low + 0.04, DEEP)
+    for (const on of [...sides(at, 0, true)]) flat(add, on, octagon(0.28, 1.705), PALE, -0.015)
+    for (const on of sides(at, 0, both)) {
+      flat(add, on, octagon(0.225, 1.705), DEEP, -0.005)
+      flat(add, on, octagon(0.215, 1.705), PALE, 0.003)
+      for (const [half, top] of [
+        [0.12, 1.79],
+        [0.13, 1.7],
+      ])
+        patch(add, on, [-half, half], [top - 0.05, top], INK, 0.011)
+    }
+  },
+  /** The garden society's, on two posts of its yard's fence. */
+  society(add, at, { both, foot }) {
+    posts(add, at, 1.42, 0.07, foot, 1.85, BLACK)
+    bar(add, at(0, -1.42, 1.8), at(0, 1.42, 1.8), 0.05, 0.05, BLACK)
+    block(add, at, 2.4, 0.03, 0.55, 1.75, PALE)
+    for (const on of sides(at, 0.03, both)) {
+      const tree: Corners = [
+        [-1.05, 0.75],
+        [-0.72, 0.75],
+        [-0.885, 1.7],
+      ]
+      flat(add, on, tree, BLACK, 0)
+      flat(add, on, octagon(0.2, 0.9).map(([right, up]) => [right - 0.7, up]) as Corners, WHITE, 0.012)
+      for (const [half, top, tall] of [
+        [0.63, 1.64, 0.11],
+        [0.76, 1.46, 0.11],
+        [0.32, 1.28, 0.11],
+        [0.68, 0.97, 0.06],
+        [0.72, 0.8, 0.06],
+        [0.48, 0.67, 0.05],
+      ])
+        patch(add, on, [0.36 - half, 0.36 + half], [top - tall, top], BLACK, 0)
+    }
+  },
+  /** Beside it: a heading over two rows of white sheets. */
+  donors(add, at, { both, foot }) {
+    posts(add, at, 1.2, 0.18, foot, 2.25, BROWN)
+    block(add, at, 2.25, 0.08, 0.95, 2.1, BROWN)
+    for (const on of sides(at, 0.08, both)) {
+      for (const [half, top] of [
+        [0.45, 2.02],
+        [0.6, 1.88],
+      ])
+        patch(add, on, [-half, half], [top - 0.08, top], WHITE)
+      for (let i = 0; i < 6; i++)
+        for (const low of [1.05, 1.4]) patch(add, on, [-1 + i * 0.34, -0.72 + i * 0.34], [low, low + 0.3], WHITE)
+    }
+  },
+  /** The Forestry Laboratory's: a red-brown gable under a green metal edge, with a blue-green panel. */
+  gabled(add, at, { both, foot }) {
+    block(add, at, 2.4, 0.3, foot, 0.35, CONCRETE)
+    block(add, at, 2.4, 0.3, 0.35, 1.55, RUSTY)
+    for (const on of sides(at, 0.3 - 2 * PAINT, true)) {
+      const gable: Corners = [
+        [-1.2, 1.55],
+        [1.2, 1.55],
+        [0, 2.2],
+      ]
+      flat(add, on, gable, RUSTY)
+    }
+    for (const side of [-1, 1]) bar(add, at(0, 0, 2.28), at(0, side * 1.32, 1.565), 0.4, 0.08, DEEP)
+    for (const on of sides(at, 0.3, both)) {
+      patch(add, on, [-0.45, 0.45], [1.6, 1.72], WHITE)
+      patch(add, on, [-0.98, 0.98], [0.6, 1.4], TEAL)
+      lines(add, on, [-0.8, 0.8], 1.25, 0.28, [1, 0.6], WHITE)
+    }
+  },
+  /** The Rotary Pavilion's: a dark box that leans towards who reads it, with a plaque on its top. Its words cannot be read in the photos. */
+  stand(add, at, { foot }) {
+    block(add, at, 0.75, 0.7, foot, 0.12, CONCRETE)
+    const corner = (right: number, [ahead, up]: [number, number]) => at(ahead, right * 0.3, up)
+    const outline: [number, number][] = [
+      [-0.05, 0.12],
+      [0.45, 1.05],
+      [-0.1, 1.3],
+      [-0.6, 0.12],
+    ]
+    outline.forEach((from, i) => {
+      const to = outline[(i + 1) % outline.length]
+      slab(add, [corner(-1, from), corner(1, from), corner(1, to), corner(-1, to)], DARK)
+    })
+    for (const right of [-1, 1])
+      slab(
+        add,
+        outline.map((point) => corner(right, point)),
+        DARK,
+      )
+    const on = (right: number, share: number) => at(0.45 - 0.55 * share, right, 1.05 + 0.25 * share + PAINT)
+    slab(add, [on(-0.24, 0.1), on(0.24, 0.1), on(0.24, 0.9), on(-0.24, 0.9)], METAL)
+  },
 }
 function notice(add: Piece, at: ReturnType<typeof placed>, thick: number, both: boolean) {
   for (const on of sides(at, thick, both)) {
@@ -472,10 +690,11 @@ export type StandingSign = CampusMark & { shape: SignShape; faces: number }
 export const stands = (mark: CampusMark): mark is StandingSign =>
   mark.floor === 'outdoors' && mark.shape !== undefined && mark.faces !== undefined
 
-export const signThing = ({ kind, at, shape, faces, bothSides }: StandingSign): StandingThing => ({
+export const signThing = ({ kind, at, shape, faces, bothSides, says }: StandingSign): StandingThing => ({
   places: [at],
   draw(start, [ground], buried) {
     const foot = buried ? -BURIED : 0
-    shapes[shape](start(at, ground), placed(faces), { both: !!bothSides, map: kind === 'directory', foot })
+    const words = says?.split('\n') ?? []
+    shapes[shape](start(at, ground), placed(faces), { both: !!bothSides, map: kind === 'directory', foot, words })
   },
 })

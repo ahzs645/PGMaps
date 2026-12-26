@@ -1,6 +1,16 @@
 import { expect, it } from 'vitest'
 import { BURIED } from './courtyard'
-import { armBearing, boxThing, rowPoleThing, scenery, sceneryThings } from './sceneryPieces'
+import { gardenThings } from './gardenThings'
+import {
+  armBearing,
+  bollardThing,
+  boxThing,
+  hedgeThing,
+  railThing,
+  rowPoleThing,
+  scenery,
+  sceneryThings,
+} from './sceneryPieces'
 import type { Piece } from './solids'
 import type { StandingThing } from './standing'
 
@@ -40,15 +50,44 @@ it('stands each box on a slab, clear of the ground around it', () => {
   }
 })
 
+it('runs a rail post by post over the ground, and stands hedges and low lights on it', () => {
+  for (const rail of scenery.rails) {
+    const { places } = railThing(rail, 'real')
+    places.slice(1).forEach((at, i) => expect(far(at, places[i])).toBeLessThan(2))
+    const points: number[] = []
+    // On a slope that falls half a metre from post to post.
+    railThing(rail, 'real').draw(
+      (_, ground) => (_x, _y, up) => void points.push(ground + up),
+      places.map((_, i) => -i / 2),
+      0,
+    )
+    expect(Math.max(...points)).toBeCloseTo(rail.height)
+    expect(Math.min(...points)).toBeCloseTo(-(places.length - 1) / 2)
+  }
+  for (const hedge of scenery.hedges) {
+    const ups: number[] = []
+    const grounds = hedge.outline.map(() => 700)
+    hedgeThing(hedge, 'simple').draw((_, ground) => (_x, _y, up) => void ups.push(ground + up), grounds, BURIED)
+    expect([Math.min(...ups), Math.max(...ups)]).toEqual([700 - BURIED, 700 + hedge.height])
+  }
+  for (const bollard of scenery.bollards)
+    expect(Math.max(...drawn(bollardThing(bollard)).map((p) => p[2]))).toBeCloseTo(bollard[2])
+})
+
 it('says nothing about what they are', () => {
   for (const box of scenery.boxes) expect(Object.keys(box)).toEqual(['at', 'size', 'turn', 'colour', 'since'])
-  expect(Object.keys(scenery)).toEqual(['format', 'polesSince', 'poles', 'boxes'])
+  expect(Object.keys(scenery)).toEqual([
+    ...['format', 'polesSince', 'poles', 'boxes'],
+    ...['restSince', 'rails', 'stones', 'bollards', 'hedges'],
+  ])
 })
 
 it('leaves out in a past year what was not there yet', () => {
   const all = sceneryThings('simple')
-  expect(all).toHaveLength(scenery.poles.length + scenery.boxes.length)
-  expect(sceneryThings('simple', 2024)).toHaveLength(all.length)
+  const { poles, boxes, rails, stones, bollards, hedges } = scenery
+  expect(all).toHaveLength([poles, boxes, rails, stones, bollards, hedges, gardenThings('simple')].flat().length)
+  // Only the log frame came later.
+  expect(sceneryThings('simple', 2024)).toHaveLength(all.length - 1)
   expect(sceneryThings('simple', 2005)).toHaveLength(2)
   expect(sceneryThings('simple', 1994)).toHaveLength(0)
 })

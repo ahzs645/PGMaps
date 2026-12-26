@@ -23,6 +23,7 @@ export type DrawingCell = {
   use: FacilityUse | 'walkway'
   /** Painted segment endpoints in local metres, like the floor treads. */
   markings?: number[]
+  yellowMarkings?: number[]
   /** Local millimetres. Triangle indices address the concatenated rings. */
   rings: number[][]
   faces: number[]

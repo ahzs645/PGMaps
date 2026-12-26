@@ -6,12 +6,14 @@ import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
 import type { Campus, Floor } from './campus'
 import ground from './campus-ground.json'
-import { withOutsideNow } from './floorOutside'
+import { withOutsideNow, withoutFloor } from './floorOutside'
 import { dressFloor, indoorRow } from './indoorMaterials'
 import { mainFloorScene, venueFrame } from './mapFloors'
 import { modelRooms } from './modelNumbers'
+import { withOutside } from './outside'
 import { outsideOf } from './outsideGroups'
 import { readDetails } from './roomAreas'
+import { holds } from './shellSurfaces'
 import visitor from './visitor.json'
 
 const read = (name: string) => readFileSync(new URL('./' + name, import.meta.url))
@@ -111,4 +113,31 @@ it('gives what it added its own materials', () => {
   const height = plain.positions[3 * (own!.first + k) + 2] / frame.metre - ground.floor1
   expect(height).toBeGreaterThan(7.39)
   expect(height).toBeLessThan(12)
+})
+
+describe.each(['3', '4'] as const)('a building without Floor %s', (floor) => {
+  const areas = withoutFloor[floor]!.map((area) => area.map((p) => [...p]))
+
+  it('has no room of that floor', () => {
+    const rooms = numbers.filter((room) => room.floor === floor)
+    expect(rooms.length).toBeGreaterThan(30)
+    const wrong = rooms.filter(({ at: [x, z] }) => areas.some((ring) => holds(ring, x, z)))
+    expect(wrong.map(({ number }) => number)).toEqual([])
+  })
+
+  it('keeps its roof where that is over the cut', () => {
+    const closed = withOutside(exterior, outsideOf('main'), 'simple')
+    const { drawing, own } = withOutsideNow(load(floor), floor, exterior, outsideOf('main'), 'simple', closed)
+    const outsideOnly = { details: { mesh: closed } } as unknown as Drawing
+    // The ridge of the Agora, and on Floor 3 the middle of the Teaching and Learning Building's roof too.
+    const places = [[-10, 71], ...(floor === '3' ? [[57, -87]] : [])]
+    for (const [x, z] of places) {
+      const top = topAt(outsideOnly, x, z)
+      expect(top).toBeGreaterThan({ '3': 7.4, '4': 10.4 }[floor])
+      expect(topAt(drawing, x, z)).toBeCloseTo(top, 3)
+    }
+    expect(own!.first + own!.materials.length).toBe(
+      (load(floor).positions.length + drawing.details.mesh!.positions.length) / 3,
+    )
+  })
 })

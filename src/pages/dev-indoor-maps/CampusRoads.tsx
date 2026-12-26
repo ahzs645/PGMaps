@@ -2,59 +2,11 @@ import { useEffect } from 'react'
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl'
 import { useMap } from '@/components/ui/map'
 import roadsUrl from './campus-roads.json?url'
+import { groundTones, type GroundTones as Tones } from './groundTones'
 
 const SOURCE = 'campus-roads'
 /** The basemap's first layer over its roads. The ground here lies over its roads and dashed paths, and under its names. */
 const OVER_ROADS = 'building'
-
-interface Tones {
-  grass: string
-  woods: string
-  garden: string
-  bed: string
-  water: string
-  track: string
-  plot: string
-  gravel: string
-  /** Roads and lots. */
-  asphalt: string
-  /** The line round roads and lots. */
-  edge: string
-  /** Concrete sidewalks and paved paths. */
-  walk: string
-  plaza: string
-  /** The line round walks and plazas. */
-  kerb: string
-  /** A crosswalk's painted bars. */
-  bar: string
-}
-
-/** Pale, as the rest of the map. */
-const SIMPLE: { light: Tones; dark: Tones } = {
-  light: {
-    ...{ grass: '#e4eed9', woods: '#cfe0c3', garden: '#dbe8cc', bed: '#c5d9b2', water: '#b5d2de', track: '#e6dcc4' },
-    ...{ plot: '#c9bfa8', gravel: '#e8dab9', asphalt: '#d6dbe0', edge: '#b8bfc7' },
-    ...{ walk: '#fbf7ee', plaza: '#f1e8d8', kerb: '#c2b9a7', bar: '#ffffff' },
-  },
-  dark: {
-    ...{ grass: '#24332c', woods: '#1b2923', garden: '#293b31', bed: '#32493b', water: '#1c3a4c', track: '#453f34' },
-    ...{ plot: '#5a5547', gravel: '#4a4335', asphalt: '#39414b', edge: '#535d69' },
-    ...{ walk: '#6a675f', plaza: '#57524a', kerb: '#837e73', bar: '#aeb6c4' },
-  },
-}
-/** The colours of what the ground is made of. Its textures (`groundTextures.ts`) have the same ones in the middle. */
-const REAL: { light: Tones; dark: Tones } = {
-  light: {
-    ...{ grass: '#b9cc94', woods: '#94ae78', garden: '#adc389', bed: '#93aa6c', water: '#86abb5', track: '#c9b48e' },
-    ...{ plot: '#8f7a5c', gravel: '#cdb88e', asphalt: '#a5a29e', edge: '#85827e' },
-    ...{ walk: '#ccc6b9', plaza: '#cbc5b7', kerb: '#a19b8e', bar: '#f6f6f2' },
-  },
-  dark: {
-    ...{ grass: '#33452b', woods: '#22321e', garden: '#3b4e31', bed: '#465a37', water: '#24434e', track: '#574b38' },
-    ...{ plot: '#4d402f', gravel: '#5c513d', asphalt: '#424140', edge: '#5a5854' },
-    ...{ walk: '#6b675f', plaza: '#69655c', kerb: '#7f7b71', bar: '#b9b9b2' },
-  },
-}
 
 const only = (...kinds: string[]): ExpressionSpecification => ['in', ['get', 'kind'], ['literal', kinds]]
 const fades: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15, 1]
@@ -111,7 +63,7 @@ export function CampusRoads({ dark, real }: { dark: boolean; real: boolean }) {
   useEffect(() => {
     if (!map || !isLoaded || map.getSource(SOURCE)) return
     map.addSource(SOURCE, { type: 'geojson', data: roadsUrl, tolerance: 0 })
-    const added = layers(SIMPLE[dark ? 'dark' : 'light'])
+    const added = layers(groundTones.simple[dark ? 'dark' : 'light'])
     const before = map.getLayer(OVER_ROADS) ? OVER_ROADS : undefined
     for (const layer of added) map.addLayer(layer, before)
     return () => {
@@ -123,7 +75,7 @@ export function CampusRoads({ dark, real }: { dark: boolean; real: boolean }) {
   // A change of look only paints: the shapes stay, so nothing blinks.
   useEffect(() => {
     if (!map || !isLoaded) return
-    for (const layer of layers((real ? REAL : SIMPLE)[dark ? 'dark' : 'light'])) {
+    for (const layer of layers(groundTones[real ? 'real' : 'simple'][dark ? 'dark' : 'light'])) {
       if (!map.getLayer(layer.id)) continue
       if (layer.type === 'fill') map.setPaintProperty(layer.id, 'fill-color', layer.paint?.['fill-color'])
       if (layer.type === 'line') map.setPaintProperty(layer.id, 'line-color', layer.paint?.['line-color'])
@@ -137,7 +89,7 @@ export function CampusRoads({ dark, real }: { dark: boolean; real: boolean }) {
     let left = false
     void import('./groundLayers').then(
       ({ addGroundTextures }) => {
-        if (!left) done = addGroundTextures(map, SOURCE, REAL[theme], theme)
+        if (!left) done = addGroundTextures(map, SOURCE, groundTones.real[theme], theme)
       },
       () => undefined,
     )

@@ -10,7 +10,7 @@ import data from './indoor-materials.json'
 import hallData from './indoor-halls.json'
 import { materials as outside, tableOf, type Material } from './buildingMaterials'
 import { floorVertex, type FloorLook } from './floorMesh'
-import { toHall, within, type Hall } from './hallFrames'
+import { awayFrom, toHall, within, type Hall } from './hallFrames'
 import { hallMesh, planOf, type Upright } from './hallMesh'
 import { storeyElevation, venueOf, type DisplayFloor, type Frame } from './mapFloors'
 import { patternShader } from './materialPatterns'
@@ -56,7 +56,7 @@ const RISE = 0.575
 /** Over anything the drawing puts at the same height, under a hall's own floor. */
 const ROOM_ORDER = 6
 /** The way the campus's buildings run in the drawing's own plan, so that tiles and joints follow the walls. */
-const GRID = (73.68 * Math.PI) / 180
+export const GRID = (73.68 * Math.PI) / 180
 
 /** From the map's own square to metres along and across the buildings. */
 export function planMetres(frame: Frame, turn: number): [number, number, number, number] {
@@ -137,6 +137,42 @@ function lowerRooms(rooms: RoomAreas, by: number): RoomAreas {
   )
 }
 
+const picketRow = indoorRow('steel-rail')
+/** Which triangles are those parts of the drawing's railings that `glassRails` takes away. */
+function picketsOf(own: Hall[], storey: string, positions: Float32Array, frame: Frame) {
+  const rails = own.flatMap((hall) =>
+    (hall.glassRails ?? []).filter(({ floors }) => floors.includes(storey)).map((rail) => ({ hall, ...rail })),
+  )
+  if (!rails.length) return undefined
+  const inPlan = planOf(frame)
+  const topRail = Math.max(ground.floor1, storeyElevation(storey as DisplayFloor['storey'])) + 1
+  return (...corners: number[]) => {
+    const places = corners.map((v) => inPlan(positions[3 * v], positions[3 * v + 1]))
+    const upright =
+      Math.min(...corners.map((v) => positions[3 * v + 2])) < topRail * frame.metre &&
+      places.every(([x, z]) => Math.hypot(x - places[0][0], z - places[0][1]) < 0.1)
+    return rails.some(({ hall, line, posts }) => {
+      if (posts && !upright) return false
+      const spots = places.map((place) => toHall(hall, ...place))
+      if (spots.some((at) => awayFrom(line, at) > 0.1)) return false
+      return !posts?.some(([t, u]) => Math.hypot(spots[0][0] - t, spots[0][1] - u) < 0.09)
+    })
+  }
+}
+
+/** Moves the steps of the drawing that a hall has at other heights. */
+function raiseSteps(own: Hall[], positions: Float32Array, frame: Frame) {
+  const inPlan = planOf(frame)
+  for (const hall of own)
+    for (const { area, heights } of hall.steps ?? [])
+      for (let i = 0; i < positions.length; i += 3) {
+        const h = positions[i + 2] / frame.metre - ground.floor1
+        const step = heights.find(([drawn]) => Math.abs(h - drawn) < 0.01)
+        if (step && within(area, toHall(hall, ...inPlan(positions[i], positions[i + 1]))))
+          positions[i + 2] = (ground.floor1 + step[1]) * frame.metre
+      }
+}
+
 /** `scene` in its light colours, which say what each face is. */
 export function dressFloor<Scene extends DisplayFloor>(scene: Scene, dark: boolean): Scene {
   const { frame, colours: drawn, indices, depth = 0, rooms } = scene
@@ -176,6 +212,12 @@ export function dressFloor<Scene extends DisplayFloor>(scene: Scene, dark: boole
     colours.set(indoorColour(name, dark), 3 * i)
   })
 
+  const main = venueOf(scene.storey) === 'main'
+  const inPlan = planOf(frame)
+  const own = halls.filter((hall) => scene.storey in hall.floors)
+  raiseSteps(own, positions, frame)
+  const picket = picketsOf(own, scene.storey, positions, frame)
+
   const lowered = new Uint8Array(count)
   const kept = new Uint32Array(indices.length)
   let write = 0
@@ -189,6 +231,7 @@ export function dressFloor<Scene extends DisplayFloor>(scene: Scene, dark: boole
       if (high - low < near) {
         if (isRoomFloor(keys[a]) && onTop(high)) lowered[a] = lowered[b] = lowered[c] = 1
       } else if (blockSides.has(keys[a]) && high - low < 0.63 * frame.metre && onTop(high)) continue
+      if (picket && kinds[a] === picketRow && picket(a, b, c)) continue
     }
     kept.set([a, b, c], write)
     write += 3
@@ -203,9 +246,6 @@ export function dressFloor<Scene extends DisplayFloor>(scene: Scene, dark: boole
       depthOrder[i] = ROOM_ORDER
     }
 
-  const main = venueOf(scene.storey) === 'main'
-  const inPlan = planOf(frame)
-  const own = main ? halls.filter((hall) => scene.storey in hall.floors) : []
   // Some of what the drawing has already is in a hall's own materials: its stair and its railings.
   for (const hall of own)
     for (const { area, materials } of hall.swaps ?? []) {

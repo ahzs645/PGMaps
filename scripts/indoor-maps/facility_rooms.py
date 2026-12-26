@@ -223,6 +223,8 @@ def room_cells(plan):
             cell['number'] = number
         if markings := sport_markings(level, use):
             cell['markings'] = markings
+        if yellow := sport_markings(level, use, yellow=True):
+            cell['yellowMarkings'] = yellow
         cells.append(cell)
 
     if level == '11-1':

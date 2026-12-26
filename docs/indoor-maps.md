@@ -71,7 +71,7 @@ surfaces stay at slab level so routes and court lines remain visible.
 
 Run `python3 scripts/indoor-maps/prepare-sport.py` after
 `facility_rooms.py` to keep the markings on the lower slab in sync.
-`sport_markings.py` supplies the schematic field, court and track lines.
+`sport_markings.py` supplies the field, court and track lines (see below for which are measured).
 The muted courts visible through the Main and Upper openings stay on
 the lower slab. They do not add walkable space or selectable rooms above it.
 
@@ -250,6 +250,15 @@ control, public data, deployment artifacts and the OpenIndoorMaps build.
 The optional endpoint checks the bound and remote addresses, host and
 same-origin browser request and disables caching. It will be unavailable
 on a LAN-bound development server. The exterior and directions still work.
+
+### Lines on the floors
+
+The lines of the field house come from two photographs (`sport_markings.py`): two white pitches side by side, z -22.1 to 6.2 and
+8.1 to 35, and one wide yellow pitch across both. `markings` are the white lines of a cell and `yellowMarkings` the yellow
+ones. The west end was out of view and mirrors the east. The south side line (z 35) mirrors the north. The gym's lines are still
+schematic. The track has four white lines for three lanes, spaced by eye. Turf and track have drawing colours of their own
+(`facilityPalette.ts`), which become `turf` and `track-rubber`. After a change run `facility_rooms.py` and then
+`prepare-sport.py`, which paints the same lines on the slab that shows through the upper floors.
 
 ## Walk between rooms and outdoor stops
 
@@ -1065,15 +1074,16 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
   the aerial photo, its middle 1.05 m over its ends by the survey. The posts, rails and beams follow photographs and are
   judged by eye. The short bridge by the waterfall pond has its place and length from the aerial photo; its rise (0.25 m)
   and rail (0.85 m) are estimates.
-- The Rotary Pavilion's roof is 8.7 by 9.7 m from the aerial photo, set where the survey has it, as a roof leans in an
+- The Rotary Pavilion's roof is 8.7 by 9.7 m from the aerial photo of 2026, set where the survey has it, as a roof leans in an
   aerial photo. From the survey the roof is 5.4 m up on the west, 5.2 m where it is lowest and 6.4 m on the east, and the
   two columns go through it to 10.2 m. The columns are good to about 0.5 m; the braces, beams and rods are by eye.
 - The arbour over the brick walk is 2.9 m high by the survey, the rest of it by eye. The sculpture behind it is about
   3.2 m, judged from its shadow, and only its rough shape is drawn.
-- `outdoor-seats.json` has ten benches and eight tables, and `benches.ts` builds them. One bench carries advertising
-  by the bus shelter. The other, of dark slats, is at the east end of the terrace by the Dining Hall with its back to
-  Campus Ring Road. Eight wooden ones are in the older botanical garden: three were also seen from the street, and the
-  way the other five face is judged from the walk beside them. Three tables are concrete with a bench on each long side, and five are round metal ones with
+- `campus-gardens.json` has the low things of the gardens: see "What the gardens hold".
+- `outdoor-seats.json` has fourteen benches and eight tables, and `benches.ts` builds them. One bench carries advertising
+  by the bus shelter. Another, of dark slats, is at the east end of the terrace by the Dining Hall with its back to
+  Campus Ring Road. Most of the wooden ones are in the older botanical garden. The way those not seen in a photograph face is judged
+  from the walk beside them. Three tables are concrete with a bench on each long side, and five are round metal ones with
   four seats fixed to them. Places and directions are from the aerial photo, good to about 0.3 m, and the kinds from
   photos taken nearby. No photo is kept. Sizes belong to the kind and are judged by eye, to about 0.1 m.
 - Three of those tables are less sure. The ones on the terrace by the Dining Hall and on the lawn north of the Sport Centre
@@ -1108,6 +1118,29 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
   of July 2024. Their length and make are a guess. Rooms of Floor 1 lie under these steps, so an open floor does not draw them (`overRooms`).
 
 None of this enters directions. A ramp here does not show that a way in is step-free.
+
+#### Names and fronts
+
+The names on the canopies of the residences are `face` parts made of strokes. The round front of Building 06 has its own
+ground floor windows, and its cuts take the drawing's out. Its door is still the plan's: one pair in the middle, where
+photographs show two pairs.
+
+#### What the gardens hold
+`campus-gardens.json` has the low things that stand in the two botanical gardens and the community garden, and
+`gardenThings.ts` draws them on the map's own ground: walls of blocks, boulders, the timber edge of the Thyme Garden's
+bed, the garden society's shed and raised bed, the log frame, and the terrace of the Rotary Pavilion. `sceneryThings` adds
+them, so the map and the walk both have them. Each has the first year it is drawn (`since`).
+
+- Places are from the aerial photo of 2026 and the lidar survey of 2024. Photos gave only colours and counts.
+- A wall is a list of runs: both ends, and metres from the ground **that the map draws** at the run's middle to its level
+  top. The map's ground is smoothed there, so about two thirds of a real wall shows.
+- "Simple" has plain walls. "Real materials" has courses of blocks, the boulders, the boards in the Thyme Garden's bed
+  and the river stones by the Rotary Pavilion.
+- A boulder's place and size across are measured. Its shape is a drawing.
+- The terrace takes its level from the path west of it. Two round steps of 0.15 m go down on the east side.
+- The older garden's north steps are ten treads almost 1 m deep, and two more below the landing.
+- The signs are marks of kind `sign` with their own shapes: `welcome`, `round`, `society`, `donors`, `gabled`, `stand`.
+  Small print is drawn as lines.
 
 #### The loading bay of Distribution Services
 
@@ -1264,18 +1297,18 @@ Directions mark their own end, and the colour campus map has its arrows.
 An entrance without a line gets plain glass doors, and `exteriorDoors.test.ts` asks for its line. What the
 photographs show:
 
-- **Seen** (`yes`): 04-201, 05-180, 06-215, 06-388, 07-100, 07-201, both doors of 07-217, 07-302, 08-156, 10-1300,
-  10-1314, 10-B500 and 11-1. All are glass in a pale frame with a rail across the middle, but for two: 10-B500 has two
+- **Seen** (`yes`): 03-1052, 04-201, 04-S202, 05-165, 05-180, 06-215, 06-388, 07-100, 07-201, both doors of 07-217, 07-302, 08-156, 10-1300,
+  10-1314, 10-B500 and 11-1. All are glass in a pale frame, most with a rail across the middle, but for two: 10-B500 has two
   white doors with a small window each, and 11-1 one tan door with a window. 06-215, 06-388 and 10-B500 were seen
   from one place only, far away, and 07-100 in an older photograph from above.
 - **Seen in part** (`partly`): 03-1101 (a dark, narrow door between the windows, far away: its frame's colour is a
-  guess), 04-S202 and 06-201 (the canopy, hardly the door), 05-165 (only the recess round it), 09-260 (glass under a
+  guess), 06-201 (the canopy, hardly the door), 09-260 (glass under a
   small porch, half behind a tree), 09-270 (dark glass with a band over it) and 14-2 (pale-framed glass behind a
   pillar). The number of leaves is a guess at each.
-- **Not seen** (`no`): 03-1052, 04-238, 04-260, 05-185, 07-276, 08-217, 08-267 and 09-201. They have plain glass doors
-  as wide as the model's opening, or up to 1.9 m where it has none, in the frame of their building. 03-1052 is drawn
-  on the west wall of the low wing by the greenhouse, 4 m in front of the drawing's door, which the wing hides. Which
-  wall of the wing it really goes through was not seen.
+- **Not seen** (`no`): 04-238, 04-260, 05-185, 07-276, 08-217, 08-267 and 09-201. They have plain glass doors
+  as wide as the model's opening, or up to 1.9 m where it has none, in the frame of their building.
+- 03-1052 is in the porch's glass wall, 1.9 m in front of the drawing's door (`out`). 04-S202 has its sill 0.465 m over the
+  drawing's floor (`up`), as the drawing has no steps there.
 
 #### Buildings from outside
 
@@ -1325,7 +1358,7 @@ in street photos. The heights are in metres above Floor 1.
 - Winter Garden: ridge 11.2, eave 8.4, skylight 11.6, flues 14.2. Glazed walk to the Library: 6.95 at its west eave, rising to about 9.5.
 - Library: east wing's eave 2.95 and ridge 5.65; the arch over the court entrance 20.6.
 - The court's deck is really at 4.6. It stays at the drawing's 4.4 so that the two meet.
-- Only the survey shows the west side of the glazed walk and of the Winter Garden. Still missing: two of the patio's eight or so small trees, hanging baskets and bollard lights.
+- Only the survey shows the west side of the glazed walk and of the Winter Garden. Still missing: two of the patio's eight or so small trees, the baskets under the Winter Garden's canopy, the lights in the stairs' risers, and loose tables and chairs.
 
 **The lower court and the north court** (`outside/courts.json`), from the same survey and photographs:
 
@@ -1340,6 +1373,44 @@ in street photos. The heights are in metres above Floor 1.
 - The drawing's railings round the north court followed room walls. Only three sides have one; the rest is roof.
 - Not sure: the handrails on the north stair and the round steps, the planter on the terrace, the wall materials of the low
   building by the north court, and the stair beside it.
+
+**What photographs of July 2024 and later added**
+
+- Round stair of the Agora (`07-great-stair`): 34 risers up to the deck, each a `round` with an `arc` (`[from, to]`, part of a turn). The arcades' bays, the west doors and the terrace front follow photographs.
+- `05-deck-lawns`: the lawn and two grass mounds on the upper court. The mounds' outlines come from the survey; the model's deck is about 0.17 m lower than the survey's, so they are as high over the deck as measured.
+- `05-north-garden`: 94 paving stones, cobbles, a stone bench and a drain in the north court. Its beds and patio are `north-court-beds` and `north-court-patio` in `campus-roads.json`. The far sides of the beds are under trees in every photograph and are closed plainly.
+- `04-south-east-entrance`: landing, three risers, ramp, rails and planting bed at 04-S202. The drawing has no steps there, so `door-looks.json` has `up` (metres over the drawing's floor) for that door.
+- `07-lawn-beds`: three round beds on the lawn. `05-patio`: square concrete planters and a litter bin; its trees are in `campus-trees.json` only.
+- South tip of the glazed walk: an open timber lattice, finer in Real materials.
+- Only in Real materials: baskets, lamps on the piers, bollard lights, litter bins, paving stones, cobbles, the row of boulders on the north stair, the strips of block and the letters on the Library's front.
+- Three sign shapes: `wall-map`, `wall-board`, `rail-board`.
+- `groundGradeBuild.ts` lowers the ground under the round stair and under the Library's low roofs (`lower`), where it stood through them.
+- Doubt: the terrace by the Dining Hall is level with the plaza in the model (4.4 m). Really it is about 0.80 m lower, with five or more risers.
+
+**Weller Library.** The west front has its own group (`05-west`): block end walls, the recessed glass between them, the
+porch roof and the round roof edge. The long roof strips follow the curve (`05-vault`).
+
+**Dining Hall.** `dining-glass` is the glass hall: white posts, panes and bars, sloping stone piers and the stepped roofs
+with timber edges. `dining-tower` is the round tower with its glass room, balcony and rail. `dining-hall-wall` is the low
+wing: a white-framed window wall with few piers on the north and east. The blue door beside the glass is a plain door
+without a label.
+
+**Building 03.** The upright glass of the atrium starts at 13.0 m and stands between two plain block walls. The porch
+at 03-1052 has a glass wall with two pairs of doors; the way in is the pair nearest the plaza, 1.9 m in front of the
+drawing's wall. The north end of the low west wing stands 1.8 m further west than on the floor plan. Two louvres and two
+wall lamps are by the loading bay.
+
+**Building 04.** On the court side the round tower has tall windows and windows above them. North of it are a high
+concrete wall and two glass bays that hang over the doors. Two round dark red columns with a curved timber cap stand
+in front of 04-260. The south end is a sharp glass corner over the full height.
+
+**Building 09.** The north wing (`health-north`) has, on each floor, a narrow strip of windows over the windows, with
+thin ledges between, and a plain band of boards between the floors. The foot is concrete, with timber slats on the east.
+The tile block on the north ends under the upper windows. The tall east window has bars and two thin shades.
+
+**Entrance 05-165.** A pair of glazed doors; the wall round it is block.
+
+Bars, slats, lamps and shades are drawn in *Real materials* only.
 
 **Buildings 03, 04 and 06** (`outside/teaching.json`), from the survey of 2023 and street photos, in metres above Floor 1:
 
@@ -1411,7 +1482,7 @@ the exteriors back by its change of depth over a pixel.
 radius for each tree, from the LiDAR survey, and whether it is a conifer where its shape tells. `treePieces.ts` draws a simple tree of that
 size. The list loads when it is asked for. The years before the survey have no trees, and a floor on show paints over them.
 
-There are 2,504 crowns from LidarBC tile 093G086 4.4.4, flown 13 July 2024 (open data of the Province of British Columbia). They are those within
+There are 2,447 crowns from LidarBC tile 093G086 4.4.4, flown 13 July 2024 (open data of the Province of British Columbia). They are those within
 48 m of a building, road, walk or lot, or 12 m of a path, and the outer row of the closed forest. Anything under 2.5 m is left out, and so
 are wires, posts and walls. Beside single trees counted in an aerial photo the list agreed (9 of 9 in the oval at the main entrance, 7 of 7
 along Lot A). In a dense clump one crown can be two trees. What a tree is comes from its crown's shape only: against its colour in the photo a
@@ -1433,6 +1504,9 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   were measured in the street photos and checked against the lidar, whose highest points on the signs are 2.1 to 2.5 m up.
   Words that could not be read are plain lines. The splats are too coarse to measure a sign's face from, and
   nothing of them or of the photos is in the repo.
+  `slim` is the tall narrow green panel on a foot of pebbled concrete that stands by a building or a road. Only this shape
+  can have `says`: its words, one line of the sign to a line. `signLetters.ts` draws them as strokes, and the two signs at
+  the way in from University Way use the same letters. A test fails if a sign needs a character that is not in its table.
 - **Road signs** are marks of the kind `road-sign`, 112 of them: 23 stop signs, 3 yield signs, 14 pedestrian crossing signs, 5 speed
   limits of 30 km/h, the board that shows a driver's speed, and the parking, notice and direction signs on lamp posts and
   posts of their own. Their panels are the usual sizes (a stop sign is 60 cm) at the usual heights, not measured ones. One on a
@@ -1467,6 +1541,9 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   boxes, there only to look right. They have no names, the search and the editors do not have them, and they stay that way.
   Positions and heights are from the lidar survey of 13 July 2024 and the aerial photo of 2026, to about half a metre. The
   poles are in the 2006 aerial photo and not in the one of 2003.
+  The same file has `rails` (posts and two pipes that follow the ground), `stones` (longitude, latitude, metres across and
+  high), `bollards` (longitude, latitude, height) and `hedges` (an outline and a height). They show from the year in
+  `restSince`. The rails, stones and hedges were placed by the lidar survey of 2024, the bollards by a photograph.
 - **Fences** (`fencePieces.ts`) come from the areas in `closed-areas.json` that have a `fence`: a `kind` (`mesh`, `rails` or
   `boards`), a `height` in metres, and `gates`, each with the place `at` its middle and its `width`. A gate stays on the
   closest side when a corner moves, and goes along when the whole area does. The wires of a mesh are drawn 45 cm apart,
@@ -1546,7 +1623,7 @@ approximate. The web had few facts about materials: open photographs of 04 and t
 
 #### Real materials inside
 
-With **Real materials**, every floor but Floor 5 is drawn in floor and wall materials, and the four tall halls that we
+With **Real materials**, every floor but Floor 5 is drawn in floor and wall materials, and the tall halls that we
 could measure stand up in it. `indoorMaterials.ts` and what it imports load only then.
 
 `dressFloor` takes the scene of the simple drawing, reads each face's material from its colour, and returns another
@@ -1575,10 +1652,15 @@ Floor 1. Each part has a `shape`:
 | `face` | A flat shape by its corners |
 | `floor` | A covering over the drawing's floor |
 | `raise` | The drawing's own cut walls round an area, carried up to a height, openings and all |
+| `figure` | A simple figure on its own axes: metres ahead, to its left and up from `place`, with `facing` the way it looks. A limb is a line of points, each with its width and depth. `pairs` are repeated on its right side |
 
 `clear`, from 0 to 1, makes a wall or a face see-through and says how much it covers. `mirror` repeats a part on the other side of the hall and `at` along it, `floors` names the floors that show it, and
 `source` and `sure` say what it rests on. `swaps` gives a material of the drawing another one inside an area, such as
 the Winter Garden's stair. `hallFrames.ts` makes the faces and `hallMesh.ts` draws them in the floor's own depth.
+`steps` moves steps of the drawing to the heights they were measured at: inside `area`, what the drawing has at the first
+height goes to the second. `glassRails` lists railings of the drawing that are glass between posts. Along each `line` the
+drawing's top rail stays, and its pickets only at `posts`. Without `posts` the whole railing goes, because the hall has its
+own. Only Real materials does either. A hall can stand on a floor of Building 14 too: its floor is then `14-1`.
 
 A hall must not hide the floor. Its near side is cut as low as the drawing's walls, and so is all of it below zoom 19, in
 Plan, and when the middle of the map is more than 4 m outside it. It rises between zoom 18.9 and 19.35; a room that is
@@ -1587,13 +1669,24 @@ Only the solid parts of the far side, such as the ground storey's wood panels, c
 
 | Hall | From | Guesses |
 | --- | --- | --- |
-| Canfor Winter Garden (07-216) | One photograph with a camera good to about 5 cm, for the columns, struts, galleries, beams, windows and stair. The outlines are the floor drawing's; the roof's slope is the prepared exterior's | Thickness of the upper posts, the number of bars and rafters, tile size. The strut ends at the roof are read to about 0.5 m |
-| Building 03 atrium | Two photographs good to a few tenths of a metre, for the columns, beams, wood panels, skylight and colours. The storeys are `wall-storeys.json`'s | Distance between the trusses, heights of the wood and glass bands on the upper fronts, the slate band at every pair of columns |
+| Canfor Winter Garden (07-216) | One photograph with a camera good to about 5 cm, for the columns, struts, galleries, beams, windows and stair. The outlines are the floor drawing's; the roof's slope is the prepared exterior's Two more photographs, for the board ceiling, fans, bar counter, stair railings and the glass over the east end | Thickness of the upper posts, the number of bars and rafters, tile size. The strut ends at the roof are read to about 0.5 m. The lamps by the skylight, and which beams carry the fans |
+| Building 03 atrium | Five photographs good to a few tenths of a metre, for the columns, their bases, beams, wood panels, footbridges, end wall, banners, skylight and colours. The storeys are `wall-storeys.json`'s | Distance between the trusses, heights of the wood and glass bands on the upper fronts, rods of the banners |
 | Building 09 Student Commons | One photograph with a camera good to about 0.1 m, for the struts, seats, concrete wall, timber wall, windows, railing and glass end. The roof is the measured one | Thickness of the posts, the last third of the windows in the timber wall, the high windows of the south side, how far the carpet goes |
 | Building 07, Floor 1 (`courtyard-hall-07`, `courtyard-walk-07`) | Photographs joined into a picture of the floor, good to about 0.3 m: slate bands, stone piers, round columns | Piers at the east end and the first three by the courtyard are placed from the older drawing; slate by the theatre door and the shop to about 1 m |
 | 07-217 (`lounge-07-217`) | Photographs of the room: patterned carpet and three piers | None |
 | Building 06, Floors 2 and 3 (`hallways-06`) | Photographs laid on the drawing: carpets, linoleum of the lobbies, blue wall | The border and far end of the lobby by the outer doors; the strip where the carpets of Floor 3 meet |
-| Building 10 atrium | Two photographs, one good to about 0.1 m and one to a few tenths, for the columns, gallery beams, railings, west wall and lift tower | Columns by the south glass and its crossed braces (one view against the light), colour of the top painted band, size of the braces |
+| Building 10 atrium | Seven photographs, for the columns, beams, braces, gallery railings, all four sides, lift towers, coffee shop, lamps and the animals | Braces by the south glass. The moose calf and the tops of the upper frames are read to about 0.3 m |
+| Building 08, link hall at the north end (`link-hall-08`) | One photograph, good to about 0.7 m along the hall, for the columns, struts, glass wall, curb and railing | Upper ends of the struts (0.5 m), the beams under the roof, the white casing |
+| Sport Centre field house (`field-house`) | Two photographs, good to about 0.3 m, for the birch wall, its windows and bays, the north wall and its pads | Height of the mats on the north wall |
+| Student Street (07-141) | Six photographs with cameras fitted to the drawing, for the stone piers, arches, high windows, struts, board roof, skylight strip, fronts, band wall, lamps and slate bands | The west side stands 0.36 m further west than the photographs say, on the drawing's own piers. The shape of the plywood between the skylights, the number and spacing of the cloths, two posts of the west fronts, both ends to about 0.8 m |
+| Ceilings of the Building 07 hallways (07-203) | One photograph each, for the plywood panels, joints and round lamps | Height 3.3 m to about 0.15 m, from panels 1.22 m wide. The panels furthest from the camera follow the ones in sight |
+
+The animals in Building 10 are plain figures of our own with few faces. The wall picture there is a panel of four plain
+colours in its place, the banners in Building 03 are plain white cloths, and the cloths in Student Street are plain
+colours, not flags: none copies the artwork. Sign boards are blank.
+
+In photographs the upper storeys of Building 03 stand 0.4 to 0.9 m lower than `wall-storeys.json` puts them. That has not
+been changed and should be measured.
 
 The atrium's floors are 4.233 m apart but their drawings stand 3 m apart. `floors` moves the hall down to the drawing
 on show, so what is over that floor has its true height above it. Fronts are left out where that floor's own drawing
@@ -1615,9 +1708,8 @@ and 3.4 m or 3 m apart, so `floors` puts the hall on the drawing on show, as in 
 - **Building 10 atrium.** The first photograph looks from the north gallery of Floor 2 to the south-west, the second
   from the ground floor to the north. Both are from UNBC's page on the opening
   (<https://www2.unbc.ca/node/6801>). Windows on three floors of the west wall come out the same size to 0.05 m, which
-  supports the height of the floors. The columns of the two rows were placed by both. The east wall is in neither. The
-  raised glass roof in the middle was seen but not measured, so the steel stops at the roof beams. The tall lamps were
-  seen in 2007 only and are not drawn.
+  supports the height of the floors. The columns of the two rows were placed by both. Later photographs have the east wall and the lamps. The
+  raised glass roof in the middle was seen but not measured, so the steel stops at the roof beams.
 
 Solid parts over the floor on show are thin. Walls, windows and railings over it are see-through. The floors of the
 upper galleries are left out for the same reason. `hallFrames.test.ts` checks this.
@@ -1632,10 +1724,14 @@ Places where photographs and the indoor drawings differ, not corrected here:
 | Stair 07-236 | 29 steps, give or take one | 33 |
 | Stair 06-309 | 25 steps, give or take one | 27 |
 | Building 07, Floor 1 hall | Timber and glass shop fronts; two or three more round columns by Enrolment Services | Plain walls; those columns are missing |
-| Winter Garden | Timber board ceiling and lamps | Left out, as before |
+| Winter Garden seats | 6 rises of 0.5 m | 7 in the simple look, 6 in Real materials |
 
-Not drawn, because no photograph lets us measure them: the vault, struts and stone piers of the Student Street, the
-inside of the Agora, and furniture. The board roofs of the halls are left out because the map never looks up at them.
+Not drawn, because no photograph lets us measure them: the inside of the Agora, the lounge 07-178, the library atrium,
+and furniture. The Winter Garden, Student Street and the hallways 07-203 have their ceilings, which show only from below.
+The other halls leave theirs out.
+
+`room-names.json` calls 07-141 "Student Services Street", from the letters over its south counter. "Student Street"
+still finds it.
 
 #### Exterior and cutaway geometry
 
@@ -1698,6 +1794,15 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    says so with `whole`, which also keeps it whole above an open floor.
    `feet` is an area where the floor's own walls and plates of Floor 2 or
    higher go too. Give both to any new group that redraws such a copy.
+
+   A building that does not have the open floor is not cut. It stands
+   closed, with its own roof and materials: Building 07 and the
+   Conference Centre while Floor 4 is open, for example. `withoutFloor` in
+   `floorOutside.ts` lists those places for Floors 3 and 4 as plan
+   outlines. There, `withOutsideNow` drops the floor's own faces above
+   the cut and puts in those of the closed building
+   (`closedBuildings.ts`). When a storey is added to a building, take its
+   place out of that list.
 
 3. The Revit Floor 2 slab includes outdoor paving. Use the occupied plan
    below it and the slab returns around the Agora stairs to keep the
@@ -2995,6 +3100,61 @@ away sources, limits and the entrance review. A trip leads with its time and has
 compared in OpenIndoorMaps (`docs/feature-matrix.md` there); no code or artwork
 from them is used.
 
+## Campus on foot
+
+"Walk around campus" in the sidebar opens `?view=walk`: campus at eye
+level. `at=lng,lat,bearing` is where, and follows the walker, so the
+address can be shared. Drag to look, W, A, S and D or the arrow keys to
+walk, Shift to run. A phone has a stick for the thumb.
+
+It draws the same things as the map in Real materials, from the same
+files, so a change to a building, a mark or a path needs no second edit.
+A worker builds them once (`walk/world.ts`):
+
+| File | What it does |
+| --- | --- |
+| `walk/outdoors.ts` | the closed buildings, the ground and all that stands on it, as triangles in one frame |
+| `walk/cutGround.ts` | cuts the surveyed ground along the edges of roads, walks, pavers and paint, so nothing flickers up close |
+| `walk/groundPaint.ts` | which stall lines, pavers, bands and sidewalk joints there are to cut |
+| `walk/footing.ts` | what holds a walker up and what stops them, from the same triangles |
+| `walk/walker.ts`, `walk/controls.ts` | the steps, and the keys, mouse and thumb |
+| `walk/stage.ts` | the view's own picture, in three.js |
+| `walk/engineStage.ts` | the same world given to a shared engine |
+
+SmartImposter, the engine of the ski ride, draws it where the browser has
+WebGPU (`docs/engine-live-scenes.md`). Until its first picture, and
+wherever it cannot run, the view's own picture shows, and "View" says
+why. The engine traces shadows and grows the woods' floor. It takes
+meshes with one colour a corner, so stone, brick and pavers have their
+patterns only in the own picture. "View" also has the time of day and the
+weather.
+
+Next to a door, "Go in" opens the main building on that floor
+(`walk/indoors.ts`, made by `walk/indoor.worker.ts`), and next to stairs
+or a lift there are buttons to the other floors. Enter does the first of
+them. The floors are the visitor's own drawings, with their cut walls
+carried up to the slab over them, a ceiling, the measured halls and the
+closed buildings' windows. The outdoors goes down by `outdoorsDrop`, as a
+drawing has its own height, and its ground is left out wherever a room is
+(`walk/footprint.ts`). `at` then ends with the floor: `lng,lat,bearing,1`.
+An engine has one world for as long as it runs, so rooms are always in
+the own picture, and the engine goes on outdoors.
+
+Stairs come from the drawn steps (`walk/stairWells.ts`), not from the
+directions' network, which has only some of them, or from the stairwells'
+numbers, which differ from floor to floor in Buildings 03 and 09. Both
+ends stand where someone fits and can walk on. A hall with boards or a
+skylight of its own keeps that roof and gets no plain ceiling
+(`walk/indoorRoofs.ts`). Known faults: no floor along the light well of
+the Rotunda (04), no risers under the seats of the Building 06 theatre,
+a slit in the outside wall by the 08–09 link, and flights between Floors
+2 and 4 that rise the drawings' 3 m. Buildings 11 and 14 have no rooms
+here yet.
+
+The ground there is the survey shaped to the buildings
+(`campus-grade.bin`), not the map's terrain. Colours of lawns are a
+little deeper than on the map, where names must be read on them.
+
 ## Offices and people
 
 **Find a place** also finds offices, services, research centres, student groups
@@ -3400,6 +3560,8 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   - Sidewalk joints (`groundLines.ts`) run straight across each walk, every 1.5 m, by eye from photographs.
   - `campus-paving.json` says what the paving is made of: pavers and their direction, border bands, old concrete, slab joints,
     wheel tracks, patches and cracks. `shapes` holds facts about whole shapes, by name. Only Real materials loads it.
+  - Its kind `centre` is the yellow line along the middle of Campus Ring Road, from zoom 16.5. It was traced on the aerial
+    photo and breaks where trees, shade or a crossing hide the paint.
   - Cracks are traced from the 2026 aerial photo, compared with 2023 and picked by eye. They are not complete. Where none was
     seen, none is drawn.
   - The aerial and the map differ by about 0.65 m east and 0.7 m north (0.8 and 1.0 m round the Agora court). The paving is
