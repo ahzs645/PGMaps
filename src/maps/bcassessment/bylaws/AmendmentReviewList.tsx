@@ -77,11 +77,11 @@ export function AmendmentReviewList({ year }: { year: string }) {
             City GIS baseline checked December 9, 2026 · November 30, 2026 zoning consolidation.{' '}
             <a
               className="text-primary underline"
-              href="https://github.com/ahzs645/PGMaps/actions/workflows/checks.yml?query=event%3Aschedule"
+              href="https://github.com/ahzs645/PGMaps/actions/workflows/checks.yml"
               target="_blank"
               rel="noreferrer"
             >
-              Scheduled source checks
+              Source check runs
             </a>
           </p>
           <label className="flex flex-wrap items-center gap-2">

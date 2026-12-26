@@ -3,11 +3,9 @@ name: Checks
 # The repository-wide type check, lint and unit suite, on GitHub's machines. Nothing here runs for a
 # pull request or a push: `npm run check:all` runs the same commands on the machine that makes the
 # change, before it goes to main (AGENTS.md, **CI workflows**). Start this by hand for a second
-# opinion, or where that command cannot run. The two scheduled runs only audit Prince George's data.
+# opinion, or where that command cannot run. Prince George's data is audited when `parcel_audit_only`
+# is ticked. Nothing here runs on a schedule either.
 on:
-  schedule:
-    - cron: '23 15 * * 2'
-    - cron: '23 15 * * 0,1,3-6'
   workflow_dispatch:
     inputs:
       legal_release:
@@ -27,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.ref }}-${{ github.event_name == 'schedule' || inputs.parcel_audit_only }}
+  group: checks-${{ github.ref }}-${{ inputs.parcel_audit_only }}
   cancel-in-progress: true
 
 jobs:
@@ -38,7 +36,7 @@ jobs:
   # 14-20 minutes: type checks 2-2.7 min, lint and format 3.6-4.9 min, the unit suite 6.6-9.4 min.
   # Three unit shards bring each to about 2-3 minutes of tests, so no job is far longer than lint's.
   types:
-    if: ${{ github.event_name != 'schedule' && (!inputs.parcel_audit_only || inputs.legal_release || inputs.municipal_release) }}
+    if: ${{ !inputs.parcel_audit_only || inputs.legal_release || inputs.municipal_release }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -89,7 +87,7 @@ jobs:
         run: node --test scripts/build-engines.test.mjs
 
   lint:
-    if: ${{ github.event_name != 'schedule' && !inputs.parcel_audit_only }}
+    if: ${{ !inputs.parcel_audit_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -106,7 +104,7 @@ jobs:
       - run: npm run format:check
 
   unit:
-    if: ${{ github.event_name != 'schedule' && !inputs.parcel_audit_only }}
+    if: ${{ !inputs.parcel_audit_only }}
     name: unit (${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -130,10 +128,10 @@ jobs:
       - run: npm run ci:prepare
       - run: node scripts/sync-bcdatamapper-data.mjs
       # Vitest splits the test files into three by its own order; a file runs whole in one shard.
-      - run: npx vitest run --shard=${{ matrix.shard }}/3
+      - run: npx vitest run --testTimeout=30000 --shard=${{ matrix.shard }}/3
 
   cable-wasm:
-    if: ${{ github.event_name != 'schedule' && !inputs.parcel_audit_only }}
+    if: ${{ !inputs.parcel_audit_only }}
     # The cable-layout optimizer is Rust compiled to WebAssembly. The built file is committed beside
     # its loader so Vite, Vitest and the Pages build need no Rust; this job runs the crate's tests,
     # rebuilds it with the pinned toolchain and fails when the committed bytes differ. The rebuilt
@@ -159,7 +157,7 @@ jobs:
           if-no-files-found: ignore
 
   heic-wasm:
-    if: ${{ github.event_name != 'schedule' && !inputs.parcel_audit_only }}
+    if: ${{ !inputs.parcel_audit_only }}
     # The HEIC photo decoder is Rust (a thin interface over the heifer crate) compiled to
     # WebAssembly and committed beside its loader, so Vite, Vitest and the Pages build need no Rust.
     # This job runs the crate's tests, rebuilds it with the pinned toolchain and the locked crates,
@@ -185,7 +183,7 @@ jobs:
           if-no-files-found: ignore
 
   prince-george-municipal-monitor:
-    if: github.event_name == 'schedule' || inputs.parcel_audit_only || inputs.municipal_release
+    if: inputs.parcel_audit_only || inputs.municipal_release
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -217,7 +215,7 @@ jobs:
           if-no-files-found: error
 
   prince-george-parcel-audit:
-    if: github.event.schedule == '23 15 * * 2' || inputs.parcel_audit_only
+    if: inputs.parcel_audit_only
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

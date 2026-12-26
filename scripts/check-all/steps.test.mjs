@@ -34,7 +34,7 @@ test('the wasm files are rebuilt only when something they come from changed', ()
   assert.ok(names(['src/lib/heic/heic_decode.wasm']).includes(WASM[1].name))
 })
 
-test('nothing but the site build starts on its own for a push or a pull request', () => {
+test('the checks start only by hand', () => {
   const triggers = workflow.split(/^on:$/m)[1].split(/^\w/m)[0]
-  assert.doesNotMatch(triggers, /push|pull_request/)
+  assert.doesNotMatch(triggers, /push|pull_request|schedule/)
 })

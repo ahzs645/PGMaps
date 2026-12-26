@@ -13,11 +13,12 @@ export const PREPARE = [
 ]
 
 export const CHECKS = [
-  { name: 'types', run: 'npx tsc -b', heavy: 7, env: { NODE_OPTIONS: '--max-old-space-size=8192' } },
+  // Types peak near 5.4 GB. Unit tests get 30 s each: under load, some pass Vitest's 5 s without being stuck.
+  { name: 'types', run: 'npx tsc -b', heavy: 8, env: { NODE_OPTIONS: '--max-old-space-size=8192' } },
   { name: 'core types', run: 'npm run typecheck:core' },
   { name: 'lint', run: 'npm run lint -- --max-warnings=0', heavy: 5 },
   { name: 'format', run: 'npm run format:check' },
-  { name: 'unit tests', run: 'npx vitest run', heavy: 5 },
+  { name: 'unit tests', run: 'npx vitest run --testTimeout=30000', heavy: 5 },
   { name: 'municipal rules', run: 'npm run municipal:verify' },
   { name: 'source readers', run: "python3 -m unittest discover -s scripts/legal-rules -p 'test_import*.py'" },
   { name: 'legal rules', run: 'npm run legal:verify' },

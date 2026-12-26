@@ -42,11 +42,11 @@ export function TransitEligibilityPanel({
           Checked {audit.checkedOn} · BC Transit feed {audit.publishedFeedVersion}.{' '}
           <a
             className="text-primary underline"
-            href="https://github.com/ahzs645/PGMaps/actions/workflows/checks.yml?query=event%3Aschedule"
+            href="https://github.com/ahzs645/PGMaps/actions/workflows/checks.yml"
             target="_blank"
             rel="noreferrer"
           >
-            Scheduled source checks
+            Source check runs
           </a>
         </p>
         <p>
