@@ -140,6 +140,22 @@ describe('createNationResolver', () => {
   })
 })
 
+describe('the shared registry', () => {
+  it('gives every entry one id, the graph’s where it has one', () => {
+    expect(new Set(nationRegistry.map(({ id }) => id)).size).toBe(nationRegistry.length)
+    for (const { id, graphNationId } of nationRegistry) if (graphNationId) expect(id).toBe(graphNationId)
+  })
+
+  it('keeps the two First Nations the provincial layer calls Liard apart, by band number', () => {
+    const numbers = new Map(nationRegistry.map(({ id, bandNumber }) => [id, bandNumber]))
+    expect(numbers.get('liard')).toBe('502')
+    expect(numbers.get('daylu-dena-council')).toBe('1059')
+    const layer = communities.features.map(({ properties }) => String(properties?.FIRST_NATION_FEDERAL_ID ?? ''))
+    const known = new Set(numbers.values())
+    expect(layer.filter((number) => !known.has(number))).toEqual([])
+  })
+})
+
 describe('findNationProfile', () => {
   it('finds a Nation by graph id or by any spelling', () => {
     expect(findNationProfile({ id: 'syilx-okanagan-nation', names: [] })?.guidance?.length).toBeGreaterThan(0)
