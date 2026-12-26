@@ -38,13 +38,15 @@ describe('the campus drawing', () => {
       'A',
       'B',
       'C',
+      'Childcare',
       'Lab',
       'Library',
       'Residence',
+      'Residences',
       'South',
       'West',
     ])
-    for (const { id, lines } of site.lots) expect(lines.length, id).toBeGreaterThanOrEqual(10)
+    for (const { id, lines } of site.lots) expect(lines.length, id).toBeGreaterThanOrEqual(9)
   })
 
   it('stands where the rest of the map has the same places', () => {
@@ -119,7 +121,8 @@ describe('the campus drawing', () => {
     const nearest = (from: Point[], to: Point[]) =>
       Math.min(...from.flatMap(([x, y]) => to.map(([u, v]) => Math.hypot(x - u, y - v))))
     const bars = rings('health-crossing')
-    expect(nearest(rings('health-path')[0], bars[0])).toBeLessThan(1.5)
+    // The path ends at the kerb, two metres before the first bar.
+    expect(nearest(rings('health-path')[0], bars[0])).toBeLessThan(2.5)
     expect(nearest(rings('lot-b-path')[0], bars.at(-1)!)).toBeLessThan(3)
   })
   it('joins each walk to the walks and roads it meets, with no strip of ground between them', () => {
@@ -150,16 +153,7 @@ describe('the campus drawing', () => {
       ...['display-garden-beds', 'display-garden-ponds', 'display-garden-plots'],
     ])
     // The photos show a kerb or a strip of grass between these, or they meet at another part.
-    const strips = new Set([
-      ...[
-        'ring-road and ring-islands',
-        'ring-road and lot-a-walks',
-        'ring-walk and lot-a',
-        'ring-walk and lot-a-walks',
-      ],
-      ...['display-garden-ground and lot-a-walks', 'lot-03 and agora-east-walk', 'lot-sport-south and sport-walks'],
-      ...['power-yard and west-bridge', 'agora-west-path and teaching-lab-path'],
-    ])
+    const strips = new Set(['power-yard and west-bridge', 'agora-west-path and teaching-lab-path'])
     const apart = paved.flatMap((a, i) =>
       paved.slice(i + 1).flatMap((b) => {
         if ((!a.walk && !b.walk) || a.id === b.id) return []

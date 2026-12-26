@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMap } from '@/components/ui/map'
 import { MapLineLayer } from '@/components/ui/map-layers'
 import { useRead } from '@/lib/state/web/hooks'
-import { siteToMap, type CampusSite } from './campusSite'
+import { hatchLines, siteToMap, type CampusSite } from './campusSite'
 import { keepOnGround } from './floorLayer'
 import { campusSiteAtom } from './state/web'
 
@@ -10,7 +10,7 @@ import { campusSiteAtom } from './state/web'
 const STALL_ZOOM = 16.5
 const SOURCE = 'parking-stalls'
 
-/** Every lot's painted lines and planted islands, once the map is close enough to tell them apart. */
+/** Every lot's painted lines, stripes and planted islands, once the map is close enough to tell them apart. */
 export function ParkingStalls({ colour, without }: { colour: string; without?: ReadonlySet<string> }) {
   const { map, isLoaded } = useMap()
   // Once near, the drawing stays: the layer has its own smallest zoom.
@@ -39,13 +39,15 @@ export const stallLines = (
   type: 'FeatureCollection',
   features: site.lots
     .filter(({ id }) => !without?.has(id))
-    .map(({ id, name, lines, kerbs }) => ({
+    .map(({ id, name, lines, kerbs, hatched }) => ({
       type: 'Feature',
       id,
       properties: { lot: name },
       geometry: {
         type: 'MultiLineString',
-        coordinates: [...lines, ...kerbs].map((line) => line.map((point) => siteToMap(site, point))),
+        coordinates: [...lines, ...kerbs, ...hatched.flatMap(hatchLines)].map((line) =>
+          line.map((point) => siteToMap(site, point)),
+        ),
       },
     })),
 })

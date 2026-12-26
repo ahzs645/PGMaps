@@ -19,7 +19,8 @@ export interface CampusSitePacket {
   /** Each building's parts, and each part's outline before its holes. */
   buildings: { id: string; rings: Flat[][] }[]
   edges: Flat[]
-  stalls: { lot: string; lines: Flat[]; area: Flat; kerbs: Flat[] }[]
+  /** `hatched` is ground between the stalls painted with stripes, where nobody parks. */
+  stalls: { lot: string; lines: Flat[]; area: Flat; kerbs: Flat[]; hatched?: Flat[] }[]
   woods: Flat[]
   /** Painted on the roads. */
   arrows: Flat[]
@@ -31,7 +32,7 @@ export interface CampusSite {
   metres: Point
   buildings: { id: string; parts: Point[][][] }[]
   edges: Point[][]
-  lots: { id: string; name: string; lines: Point[][]; area: Point[]; kerbs: Point[][] }[]
+  lots: { id: string; name: string; lines: Point[][]; area: Point[]; kerbs: Point[][]; hatched: Point[][] }[]
   woods: Point[][]
   arrows: Point[][]
   /** `angle` is counter-clockwise on a page with north to the right, as UNBC prints its map. */
@@ -43,10 +44,12 @@ export const lotNames: Record<string, string> = {
   A: 'Parking Lot A',
   B: 'Parking Lot B',
   C: 'Parking Lot C',
+  Childcare: 'Childcare Centre parking',
   '03': 'Parking by McCaffray Hall',
   Lab: 'Lab Parking',
   Library: 'Parking by the library',
   Residence: 'Residence Parking Lot',
+  Residences: 'Residence Court parking',
   South: 'Sport Centre south parking',
   West: 'Sport Centre west parking',
 }
@@ -61,12 +64,13 @@ export function readCampusSite(packet: unknown): CampusSite {
     metres: site.metres,
     buildings: site.buildings.map(({ id, rings }) => ({ id, parts: rings.map((part) => part.map(points)) })),
     edges: site.edges.map(points),
-    lots: site.stalls.map(({ lot, lines, area, kerbs }) => ({
+    lots: site.stalls.map(({ lot, lines, area, kerbs, hatched = [] }) => ({
       id: lot,
       name: lotNames[lot] ?? 'Parking ' + lot,
       lines: lines.map(points),
       area: points(area),
       kerbs: kerbs.map(points),
+      hatched: hatched.map(points),
     })),
     woods: site.woods.map(points),
     arrows: site.arrows.map(points),
@@ -83,3 +87,27 @@ export const mapToSite = ({ origin, metres }: Pick<CampusSite, 'origin' | 'metre
   (lng - origin[0]) * metres[0],
   (lat - origin[1]) * metres[1],
 ]
+
+/** Metres between two painted stripes. */
+const STRIPE = 0.9
+/** The outline and the slanting stripes of ground where nobody parks, its corners in order round it. */
+export function hatchLines(ring: readonly Point[]): Point[][] {
+  const [[ax, ay], [bx, by]] = ring
+  const length = Math.hypot(bx - ax, by - ay)
+  const [ux, uy] = [(bx - ax) / length, (by - ay) / length]
+  // Halfway between the first side and straight across it.
+  const across = ([x, y]: Point) => ((x - ax) * (ux + uy) + (y - ay) * (uy - ux)) / Math.SQRT2
+  const reach = ring.map(across)
+  const stripes: Point[][] = []
+  for (let at = Math.min(...reach) + STRIPE; at < Math.max(...reach) - STRIPE / 3; at += STRIPE) {
+    const ends = ring.flatMap((from, i): Point[] => {
+      const to = ring[(i + 1) % ring.length]
+      const [d, e] = [reach[i] - at, reach[(i + 1) % ring.length] - at]
+      return d < 0 === e < 0
+        ? []
+        : [[from[0] + ((to[0] - from[0]) * d) / (d - e), from[1] + ((to[1] - from[1]) * d) / (d - e)]]
+    })
+    if (ends.length === 2) stripes.push(ends)
+  }
+  return [[...ring, ring[0]], ...stripes]
+}

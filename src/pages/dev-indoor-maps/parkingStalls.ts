@@ -51,7 +51,11 @@ function beside(line: Line, side: 1 | -1, lines: readonly Line[], { apart, turn 
 }
 
 /** The middle of every stall in a lot, row by row, so that its place in the list is its number. */
-export function stallsOf({ lines, kerbs }: Pick<CampusSite['lots'][number], 'lines' | 'kerbs'>): Point[] {
+export function stallsOf({
+  lines,
+  kerbs,
+  hatched = [],
+}: Pick<CampusSite['lots'][number], 'lines' | 'kerbs'> & { hatched?: Point[][] }): Point[] {
   const measured = lines.flatMap((line) => measure(line) ?? [])
   const stalls: Stall[] = []
   for (const kind of kinds) {
@@ -62,7 +66,8 @@ export function stallsOf({ lines, kerbs }: Pick<CampusSite['lots'][number], 'lin
         if (!other) continue
         const at: Point = [(line.mid[0] + other.mid[0]) / 2, (line.mid[1] + other.mid[1]) / 2]
         if (stalls.some((stall) => Math.hypot(stall.at[0] - at[0], stall.at[1] - at[1]) < SAME)) continue
-        if (!kerbs.some((kerb) => containsPoint([kerb], ...at))) stalls.push({ at, between: [line, other] })
+        if (![...kerbs, ...hatched].some((ring) => containsPoint([ring], ...at)))
+          stalls.push({ at, between: [line, other] })
       }
   }
   return inRows(stalls)

@@ -3145,7 +3145,7 @@ not show the marks yet.
 in tenths of a metre east and north of a point on campus. `campusSite.ts` reads it. It was traced from
 UNBC's overhead map of March 2026 and its parking maps, and set on the ground by the
 corners of the buildings and by aerial photos. No imagery is in the repo. The Maintenance Building was moved to where the
-photos show it. The stalls by the residences are not drawn.
+photos show it.
 In December 2026 every row of stalls was set on the painted lines of the aerial photos again. UNBC's overhead map
 draws a row of stalls as a box, and those boxes had been taken for kerbs, which doubled many rows. Each half of a row
 was then fitted by itself, as its two ends are not always painted at the same angle, and the line round the outside
@@ -3155,10 +3155,15 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   `keepOnGround` keeps them before the floors and buildings.
 - **How many there are** `stallsOf` in `parkingStalls.ts` counts the stalls of a lot from its lines, so the count follows
   the drawing. A stall is the space between two lines side by side, or between two short ticks along a kerb. In December
-  2026 there were 1,540: Lot A 471, Lot B 416, Lot C 187, Sport Centre south 185, Residence 150, Sport Centre west 90, by
-  McCaffray Hall 21, Lab Parking 11 and by the library 9. The stalls that are not drawn are not counted. A search for
+  2026 there were 1,554: Lot A 471, Lot B 416, Lot C 187, Sport Centre south 185, Residence 150, Sport Centre west 90, by
+  McCaffray Hall 21, Lab Parking 11, by the library 9, Residence Court 8 and the Childcare Centre 6. A search for
   `parking` gives each lot's number, and a lot that is chosen has a number in every stall from zoom 18
   (`StallNumbers.tsx`), to count on the map. They are not numbers painted on the ground.
+- **Residence Court and the Childcare Centre** have a row each, two of its stalls accessible. Their lines come from the
+  City's aerial photos of 2018, 2023 and 2026, moved about a metre so that the photos' stalls in the Residence Parking Lot
+  lie on ours. They are good to about 0.2 m. The Residence Court row was there in 2003, the other by 2006.
+- **Striped ground where nobody parks** is `hatched`, four corners in order. `hatchLines` paints it, and it is not
+  counted as a stall. Only these two rows have it so far.
 - **Roads and walks the basemap does not have** are in `campus-roads.json`, each as the shape of its pavement, with a
   `kind`: `grass`, `woods`, `gravel`, `road`, `parking`, `walk`, `plaza` or `crossing`, or `garden`, `bed`, `water`, `track` or `plot`. `CampusRoads.tsx` draws
   them over the basemap's roads and dashed paths and under its names, in quiet tints for Simple and natural colours for Real materials, each light

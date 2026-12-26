@@ -679,6 +679,22 @@
       "source": "UNBC campus and parking maps, March 2026, and aerial photos"
     },
     {
+      "id": "parking-lot-residences",
+      "kind": "parking-lot",
+      "name": "Residence Court parking",
+      "floor": "outdoors",
+      "at": [-122.817056, 53.891324],
+      "source": "City of Prince George aerial photos, 2018 to 2026 (positions only)"
+    },
+    {
+      "id": "parking-lot-childcare",
+      "kind": "parking-lot",
+      "name": "Childcare Centre parking",
+      "floor": "outdoors",
+      "at": [-122.817205, 53.891082],
+      "source": "City of Prince George aerial photos, 2018 to 2026 (positions only)"
+    },
+    {
       "id": "accessible-parking-library",
       "kind": "accessible-parking",
       "name": "Accessible parking, by the library",

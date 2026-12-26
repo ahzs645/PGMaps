@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Point } from '@/lib/mapSheet/drawOps'
 import { readMarks } from './campusMarks'
-import { readCampusSite } from './campusSite'
+import { hatchLines, readCampusSite } from './campusSite'
 import { lotAt, stallsOf } from './parkingStalls'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'))
@@ -33,6 +33,26 @@ describe('the parking stalls', () => {
       [0, 6],
     ]
     expect(stallsOf({ lines: row, kerbs: [island] })).toHaveLength(3)
+    expect(stallsOf({ lines: row, kerbs: [], hatched: [island] })).toHaveLength(3)
+  })
+
+  it('stripe the ground where nobody parks, from side to side', () => {
+    const [outline, ...stripes] = hatchLines([
+      [0, 0],
+      [6, 0],
+      [6, 2],
+      [0, 2],
+    ])
+    expect(outline).toHaveLength(5)
+    expect(stripes.length).toBeGreaterThan(4)
+    for (const [[ax, ay], [bx, by]] of stripes) {
+      expect(Math.abs(bx - ax)).toBeCloseTo(Math.abs(by - ay))
+      for (const [x, y] of [
+        [ax, ay],
+        [bx, by],
+      ])
+        expect(x > -0.01 && x < 6.01 && y > -0.01 && y < 2.01).toBe(true)
+    }
   })
 
   it('count the ones along a kerb, between short ticks', () => {
@@ -58,6 +78,9 @@ describe('the parking stalls', () => {
       Lab: 11,
       Library: 9,
       Residence: 150,
+      // Two of each are accessible, with the striped ground between them.
+      Residences: 8,
+      Childcare: 6,
       South: 185,
       West: 90,
     })

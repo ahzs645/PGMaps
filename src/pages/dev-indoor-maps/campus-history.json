@@ -214,6 +214,18 @@
       ]
     },
     {
+      "id": "lot-residences",
+      "name": "Residence Court parking",
+      "year": 2003,
+      "note": "By 2003.",
+      "lots": [
+        "Residences"
+      ],
+      "marks": [
+        "parking-lot-residences"
+      ]
+    },
+    {
       "id": "lot-admin",
       "name": "Parking by McCaffray Hall",
       "year": 2003,
@@ -266,6 +278,18 @@
       },
       "marks": [
         "parking-lot-c"
+      ]
+    },
+    {
+      "id": "lot-childcare",
+      "name": "Childcare Centre parking",
+      "year": 2006,
+      "note": "By 2006.",
+      "lots": [
+        "Childcare"
+      ],
+      "marks": [
+        "parking-lot-childcare"
       ]
     },
     {
