@@ -99,6 +99,8 @@ export function groundEdge(shapes: GroundShapes, grass: RGB, woods: RGB): Ground
   const { from, gap } = nearest(inside, width, height)
   const data = new Uint8ClampedArray(4 * width * height)
   const reach = Math.ceil(MIX / POINT)
+  /** Well inside, where the ground's own shapes are. Clear, so that it never shows in place of them. */
+  const deep = (i: number) => [1, 2, width, 2 * width].every((n) => inside[i - n] && inside[i + n])
   // The last points inside show a little outside too.
   const rim = (i: number) => !(inside[i - 1] && inside[i + 1] && inside[i - width] && inside[i + width])
   for (let i = 0; i < inside.length; i++) {
@@ -123,7 +125,7 @@ export function groundEdge(shapes: GroundShapes, grass: RGB, woods: RGB): Ground
       share /= near
     }
     for (let c = 0; c < 3; c++) data[4 * i + c] = Math.round(grass[c] + share * (woods[c] - grass[c]))
-    data[4 * i + 3] = Math.round(255 * left * left * (3 - 2 * left))
+    data[4 * i + 3] = deep(i) ? 0 : Math.round(255 * left * left * (3 - 2 * left))
   }
   const place = (x: number, y: number) => onMap([west + x * POINT, south + y * POINT])
   return {

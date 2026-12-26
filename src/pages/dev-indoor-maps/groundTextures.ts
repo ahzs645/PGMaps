@@ -123,21 +123,27 @@ class Sheet {
   }
 }
 
-/** Pavers of 10 by 20 cm, laid herringbone: every one meets the side of the next. */
-function pavers(sheet: Sheet) {
+/**
+ * Pavers of about 10 by 20 cm, laid herringbone: every one meets the side of the next. `turn` is which way they lie,
+ * as paver widths east and north. Both even, and 4 apart or a multiple of it, so that the bond joins at the edges.
+ */
+function pavers(sheet: Sheet, [east, north]: readonly [number, number]) {
   const { size, rgb, roll } = sheet
-  /** Paver widths across the picture. The bond comes round every 4. */
-  const across = 4 * Math.round(GROUND_PERIOD / 0.4)
-  const shades = Float32Array.from({ length: across * across }, () => (roll() - 0.5) * 0.09)
+  const square = east * east + north * north
+  // One for each paver, by where it starts. The bond repeats with the picture, so a start is moved into the first one.
+  const span = east + Math.abs(north) + 4
+  const shades = Float32Array.from({ length: 4 * span * span }, () => (roll() - 0.5) * 0.09)
   const joint = 0.075
-  const fade = across / size
+  const fade = Math.sqrt(square) / size
   const deep = 0.34 * Math.min(1, (2 * joint) / fade)
   for (let y = 0, k = 0; y < size; y++) {
-    const v = (y + 0.5) * fade
-    const j = Math.floor(v)
+    const down = (y + 0.5) / size
     for (let x = 0; x < size; x++, k += 3) {
-      const u = (x + 0.5) * fade
+      const right = (x + 0.5) / size
+      const u = right * east - down * north
+      const v = right * north + down * east
       const i = Math.floor(u)
+      const j = Math.floor(v)
       const step = wrap(i - j, 4)
       // Steps 0 and 1 are the halves of a paver that lies across, 2 and 3 of one that lies up.
       const level = step < 2
@@ -145,7 +151,10 @@ function pavers(sheet: Sheet) {
       const top = level ? j : j - (3 - step)
       const edge = Math.min(u - left, v - top, left + (level ? 2 : 1) - u, top + (level ? 1 : 2) - v)
       const gap = Math.min(1, Math.max(0, (joint - edge) / fade + 0.5)) * deep
-      const tone = shades[wrap(top, across) * across + wrap(left, across)] - gap
+      const m = Math.floor((left * east + top * north) / square)
+      const n = Math.floor((top * east - left * north) / square)
+      const start = (top - m * north - n * east + span) * 2 * span + left - m * east + n * north + span
+      const tone = shades[start] - gap
       rgb[k] += tone
       rgb[k + 1] += tone
       rgb[k + 2] += 0.9 * tone
@@ -153,20 +162,56 @@ function pavers(sheet: Sheet) {
   }
   return sheet
 }
+const paved = (roll: () => number, east: number, north: number) =>
+  pavers(new Sheet(fine, roll), [east, north]).clouds(7, [0.02, 0.02, 0.025]).grain(0.03)
 
 const fine = 256
 const plain = 128
 /** Shares of the kind's own colour. What is painted with them moves its middle, which `finished` puts back. */
 const drawings = {
+  // Worn, with its stones showing.
   asphalt: (roll) =>
     new Sheet(fine, roll)
       .clouds(6, [0.018, 0.018, 0.018])
       .clouds(60, [0.035, 0.035, 0.035])
-      .grain(0.075, 40, 0.13)
-      .strew(500, [0.012, 0.02], [0.01, 0.014], [[0.78, 0.78, 0.78]], 0.6),
+      .grain(0.07, 40, 0.1)
+      .strew(
+        900,
+        [0.012, 0.022],
+        [0.01, 0.016],
+        [
+          [0.78, 0.78, 0.78],
+          [1.14, 1.13, 1.12],
+          [1.06, 1, 0.93],
+        ],
+        0.6,
+      ),
   concrete: (roll) =>
     new Sheet(plain, roll).clouds(5, [0.012, 0.012, 0.014]).clouds(40, [0.012, 0.012, 0.012]).grain(0.022),
-  plaza: (roll) => pavers(new Sheet(fine, roll)).clouds(7, [0.02, 0.02, 0.025]).grain(0.03),
+  // Old concrete: fine stones showing, and stains.
+  old: (roll) =>
+    new Sheet(fine, roll)
+      .clouds(4, [0.02, 0.02, 0.022])
+      .clouds(11, [0.022, 0.022, 0.024])
+      .clouds(50, [0.02, 0.02, 0.02])
+      .grain(0.045)
+      .strew(
+        1100,
+        [0.01, 0.02],
+        [0.009, 0.014],
+        [
+          [0.82, 0.81, 0.79],
+          [1.1, 1.09, 1.07],
+          [0.96, 0.9, 0.82],
+        ],
+        0.55,
+      ),
+  // The same pavers three ways round: as the Agora court, as the mall and as the Sport Centre's front.
+  pavers16: (roll) => paved(roll, 56, 16),
+  'pavers-15': (roll) => paved(roll, 56, -16),
+  pavers0: (roll) => paved(roll, 56, 0),
+  stone: (roll) =>
+    new Sheet(plain, roll).clouds(9, [0.03, 0.03, 0.03]).clouds(48, [0.07, 0.07, 0.07]).grain(0.07, 30, 0.12),
   gravel: (roll) =>
     new Sheet(fine, roll)
       .clouds(9, [0.04, 0.04, 0.04])
@@ -317,10 +362,11 @@ function finished({ size, rgb }: Sheet, colour: RGB): GroundImage {
 }
 
 /** Half as large, each point the middle of four. */
-export function halved({ width, data }: GroundImage): GroundImage {
+export function halved({ width, height, data }: GroundImage): GroundImage {
   const size = width / 2
-  const out = new Uint8ClampedArray(4 * size * size)
-  for (let y = 0, k = 0; y < size; y++)
+  const high = height / 2
+  const out = new Uint8ClampedArray(4 * size * high)
+  for (let y = 0, k = 0; y < high; y++)
     for (let x = 0; x < size; x++, k += 4) {
       const i = 8 * (y * width + x)
       for (let c = 0; c < 4; c++) {
@@ -329,7 +375,7 @@ export function halved({ width, data }: GroundImage): GroundImage {
         out[k + c] = (sum + 1 + ((x + y) & 1)) >> 2
       }
     }
-  return { width: size, height: size, data: out }
+  return { width: size, height: high, data: out }
 }
 
 /** The picture of a kind of ground, `GROUND_PERIOD` metres square. */
@@ -375,4 +421,52 @@ export function patches(): GroundLevel[] {
     data[k + 3] = cover
   }
   return levels({ width: size, height: size, data }, PATCHES * GROUND_PERIOD)
+}
+
+/** Metres across a strip, half of it on each side of the line it follows. */
+export const STRIP_WIDE = GROUND_PERIOD / 8
+/**
+ * What lies along a line, as a picture that repeats along it: `dirt` is a dark joint of uneven strength with dirt and
+ * a little gravel beside it, `verge` is grass that creeps over the edge of a walk. Clear where there is none of it.
+ */
+export function strip(kind: 'dirt' | 'verge', colour: string): GroundLevel[] {
+  const [width, height] = [256, 32]
+  const roll = dice(kind === 'dirt' ? 5 : 11)
+  const cover = new Float32Array(width * height)
+  /** A round spot. Along the strip it goes round, across it stops. */
+  const spot = (x: number, y: number, r: number, most: number) => {
+    for (let py = Math.max(0, Math.ceil(y - r)); py <= Math.min(height - 1, y + r); py++)
+      for (let px = Math.ceil(x - r); px <= x + r; px++) {
+        const at = py * width + wrap(px, width)
+        const near = 1 - Math.hypot(px - x, py - y) / (r + 0.5)
+        cover[at] = Math.max(cover[at], most * Math.min(1, 2 * near))
+      }
+  }
+  const middle = height / 2 - 0.5
+  /** How much there is along the strip, from 0 to 1. */
+  const waves = Array.from({ length: 5 }, (_, i) => [i + 1 + Math.floor(4 * roll()), TAU * roll()])
+  const much = (x: number) =>
+    Math.max(0, 0.5 + 0.28 * waves.reduce((sum, [n, from]) => sum + Math.sin((n * TAU * x) / width + from), 0))
+  if (kind === 'dirt') {
+    for (let x = 0; x < width; x++) spot(x, middle + (roll() - 0.5) * 0.7, 0.8, 0.25 + 0.4 * Math.min(1, much(x)))
+    for (let i = 0; i < 520; i++) {
+      const x = roll() * width
+      const off = (roll() + roll() - 1) * 7 * Math.min(1.2, much(x))
+      spot(x, middle + off, 0.4 + 0.9 * roll() * roll(), (0.14 + 0.3 * roll()) * Math.min(1, 2 * much(x)))
+    }
+  } else
+    for (let i = 0; i < 620; i++) {
+      const x = roll() * width
+      const off = (roll() + roll() - 1) * (1.5 + 4.5 * Math.min(1, much(x)))
+      spot(x, middle + off, 0.5 + 0.8 * roll(), 0.45 + 0.5 * roll())
+    }
+  const [red, green, blue] = rgbOf(colour)
+  const data = new Uint8ClampedArray(4 * width * height)
+  for (let i = 0, k = 0; i < cover.length; i++, k += 4) {
+    data[k] = red
+    data[k + 1] = green
+    data[k + 2] = blue
+    data[k + 3] = 255 * cover[i]
+  }
+  return levels({ width, height, data }, GROUND_PERIOD).filter(({ zoom }) => zoom > 18)
 }

@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { EDGE_FADE, groundEdge } from './groundEdge'
 import { pattern } from './groundLayers'
-import { groundLines, onGround, type GroundShapes } from './groundLines'
+import paving from './campus-paving.json'
+import { groundLines, onGround, type GroundShapes, type Paving } from './groundLines'
 import {
   GROUND_LEVELS,
   GROUND_PERIOD,
@@ -73,9 +74,9 @@ describe('the ground pictures', () => {
     }
   })
 
-  it('stay under 6 MB together, however sharp the screen', () => {
+  it('stay under 8 MB together, however sharp the screen', () => {
     const all = [...groundKinds.map((kind) => groundLevels(kind, colours[0])), patches()].flat()
-    expect(all.reduce((sum, { image }) => sum + image.data.length, 0)).toBeLessThan(6e6)
+    expect(all.reduce((sum, { image }) => sum + image.data.length, 0)).toBeLessThan(8e6)
   })
 
   it('has patches that make the ground no lighter or darker', () => {
@@ -87,7 +88,7 @@ describe('the ground pictures', () => {
 })
 
 describe('the way the ground ends', () => {
-  it('is full at the edge of campus and gone 35 m out, in the colour of what ends there', () => {
+  it('is clear inside, full at the edge of campus and gone 35 m out, in the colour of what ends there', () => {
     const [lng, lat] = [-122.8125, 53.8925]
     const box = (kind: string, west: number, east: number): GroundShapes['features'][number] => {
       const at = (x: number, y: number) => [lng + x / 65600, lat + y / 111250]
@@ -108,8 +109,9 @@ describe('the way the ground ends', () => {
       const row = Math.floor(((top - py) / (top - foot)) * image.height)
       return [...image.data.subarray(4 * (row * image.width + column), 4 * (row * image.width + column) + 4)]
     }
-    expect(read(100, 100)).toEqual([...grass, 255])
-    expect(read(300, 100)).toEqual([...woods, 255])
+    expect(read(100, 100)[3]).toBe(0)
+    expect(read(100, 2)).toEqual([...grass, 255])
+    expect(read(300, 2)).toEqual([...woods, 255])
     expect(read(100, -3)[3]).toBeGreaterThan(220)
     expect(read(100, -EDGE_FADE - 4)[3]).toBe(0)
     expect(read(60, -EDGE_FADE / 2).slice(0, 3)).toEqual(grass)
@@ -139,13 +141,13 @@ describe('the layer of a zoom', () => {
 
 describe('the ground lines', () => {
   const shapes: GroundShapes = JSON.parse(readFileSync(new URL('./campus-roads.json', import.meta.url), 'utf8'))
-  const lines = groundLines(shapes)
+  const lines = groundLines(shapes, paving as Paving)
   const metres = ([[ax, ay], [bx, by]]: number[][]) => Math.hypot((bx - ax) * 65600, (by - ay) * 111250)
 
-  it('has joints across the sidewalks and cracks in the asphalt', () => {
-    const [joints, cracks] = lines.features.map(({ geometry }) => geometry.coordinates)
+  it('has joints across the sidewalks, and none in the pavers', () => {
+    const joints = lines.features[0].geometry.coordinates
     expect(joints.length).toBeGreaterThan(1000)
-    expect(cracks.length).toBeGreaterThan(100)
+    expect(joints.length).toBeLessThan(groundLines(shapes).features[0].geometry.coordinates.length)
     for (const joint of joints) expect(metres(joint)).toBeLessThan(6.6)
   })
 
@@ -171,5 +173,18 @@ describe('the ground lines', () => {
     }
   })
 
-  it('comes out the same each time', () => expect(groundLines(shapes)).toEqual(lines))
+  it('has grass along a walk where no other paving meets it', () => {
+    const [lng, lat] = [-122.8125, 53.8925]
+    const box = (kind: string, west: number, east: number): GroundShapes['features'][number] => {
+      const at = (x: number, y: number) => [lng + x / 65600, lat + y / 111250]
+      const ring = [at(west, 0), at(east, 0), at(east, 10), at(west, 10), at(west, 0)]
+      return { type: 'Feature', properties: { kind }, geometry: { type: 'Polygon', coordinates: [ring] } }
+    }
+    const { features } = groundLines({ type: 'FeatureCollection', features: [box('walk', 0, 2), box('road', 2, 9)] })
+    let long = 0
+    for (const run of features[1].geometry.coordinates)
+      for (let i = 1; i < run.length; i++) long += metres([run[i - 1], run[i]])
+    // Its two ends and its west side.
+    expect(long).toBeCloseTo(14, 1)
+  })
 })

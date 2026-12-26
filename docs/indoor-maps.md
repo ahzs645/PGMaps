@@ -3216,9 +3216,21 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
     ground, so a paver keeps its size at every zoom. Its mean is the flat colour below it, and it fades into that colour
     between zoom 17.6 and 17. Each zoom has its own layers, and each layer names its own picture at every whole zoom:
     MapLibre draws a picture that a tile lacks as the last one it used, which once put the court's pavers on Parking Lot A.
-  - Sidewalk joints (`groundLines.ts`) run straight across each walk, every 1.5 m, by eye from photographs. The cracks in the
-    asphalt are made up. All plazas have the Agora court's 10 × 20 cm herringbone; its darker bands and circle are not drawn.
-  - Past the edge of campus the ground fades out over 35 m (`groundEdge.ts`), in Real materials only. The paint of the stalls
+  - Sidewalk joints (`groundLines.ts`) run straight across each walk, every 1.5 m, by eye from photographs.
+  - `campus-paving.json` says what the paving is made of: pavers and their direction, border bands, old concrete, slab joints,
+    wheel tracks, patches and cracks. `shapes` holds facts about whole shapes, by name. Only Real materials loads it.
+  - Cracks are traced from the 2026 aerial photo, compared with 2023 and picked by eye. They are not complete. Where none was
+    seen, none is drawn.
+  - The aerial and the map differ by about 0.65 m east and 0.7 m north (0.8 and 1.0 m round the Agora court). The paving is
+    moved to fit the map.
+  - Border bands are 0.42 m wide. The herringbone is sure at the Agora court and the Sport Centre's front, and likely
+    elsewhere. The rotunda terrace, `lab-court` and `health-plaza` were seen from the air only.
+  - Colours come from photographs, with white paint as the reference. In street photos asphalt has 0.80 to 0.92 of the walk's
+    lightness. The map uses about 0.82, so that a road and a walk are easy to tell apart.
+  - Paver pictures repeat every 5.633 m. A direction must be two even numbers of paver widths, 4 apart or a multiple of 4, or
+    the bond breaks at the edges.
+  - Past the edge of campus the ground fades out over 35 m (`groundEdge.ts`), in Real materials only. The picture
+    is clear inside campus and waits for the flat ground, so roads and walks show from the first paint. The paint of the stalls
     is white and 10 cm wide there, except in a past year.
   - The ground of campus: one shape of grass under everything, woods where it is forest, then gravel, roads, lots with their planted islands,
     walks and plazas. Positions were read from the aerial photo and the kerb lines. Edges are good to about half a metre in the open and

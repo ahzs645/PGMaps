@@ -46,13 +46,13 @@ const SIMPLE: { light: Tones; dark: Tones } = {
 const REAL: { light: Tones; dark: Tones } = {
   light: {
     ...{ grass: '#b9cc94', woods: '#94ae78', garden: '#adc389', bed: '#93aa6c', water: '#86abb5', track: '#c9b48e' },
-    ...{ plot: '#8f7a5c', gravel: '#cdb88e', asphalt: '#abaeb1', edge: '#8a8d91' },
-    ...{ walk: '#e2ded4', plaza: '#d8cab6', kerb: '#a8a294', bar: '#f6f6f2' },
+    ...{ plot: '#8f7a5c', gravel: '#cdb88e', asphalt: '#a5a29e', edge: '#85827e' },
+    ...{ walk: '#ccc6b9', plaza: '#cbc5b7', kerb: '#a19b8e', bar: '#f6f6f2' },
   },
   dark: {
     ...{ grass: '#33452b', woods: '#22321e', garden: '#3b4e31', bed: '#465a37', water: '#24434e', track: '#574b38' },
-    ...{ plot: '#4d402f', gravel: '#5c513d', asphalt: '#36383c', edge: '#505358' },
-    ...{ walk: '#77746c', plaza: '#655a4a', kerb: '#8f8b80', bar: '#b9b9b2' },
+    ...{ plot: '#4d402f', gravel: '#5c513d', asphalt: '#424140', edge: '#5a5854' },
+    ...{ walk: '#6b675f', plaza: '#69655c', kerb: '#7f7b71', bar: '#b9b9b2' },
   },
 }
 
