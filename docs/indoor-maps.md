@@ -1234,8 +1234,18 @@ in street photos. The heights are in metres above Floor 1.
 - Winter Garden: ridge 11.2, eave 8.4, skylight 11.6, flues 14.2. Glazed walk to the Library: 6.95 at its west eave, rising to about 9.5.
 - Library: east wing's eave 2.95 and ridge 5.65; the arch over the court entrance 20.6.
 - The court's deck is really at 4.6. It stays at the drawing's 4.4 so that the two meet.
-- Only the survey shows the west side of the glazed walk and of the Winter Garden. Still missing: a low building with a stone chimney in the
-  north court, seen in one photo, two of the patio's eight or so small trees, hanging baskets and bollard lights.
+- Only the survey shows the west side of the glazed walk and of the Winter Garden. Still missing: two of the patio's eight or so small trees, hanging baskets and bollard lights.
+
+**The lower court and the north court** (`outside/courts.json`), from the same survey and photographs:
+
+- The deck round the lower court ends in a kerb, and the railing stands on it. Outside the kerb are sloping slats and an outer
+  concrete beam, about 1.4 m in all. The deck is drawn at 4.40 m and the survey has it at 4.57, so a height over the deck is
+  the survey's less 0.17.
+- The north stair, the stair by the Library, the walls of the round steps and the stair beside the low building by the north
+  court replace the drawing's own. Floor 1 still shows the drawing's stairs.
+- The drawing's railings round the north court followed room walls. Only three sides have one; the rest is roof.
+- Not sure: the handrails on the north stair and the round steps, the planter on the terrace, the wall materials of the low
+  building by the north court, and the stair beside it.
 
 **Buildings 03, 04 and 06** (`outside/teaching.json`), from the survey of 2023 and street photos, in metres above Floor 1:
 
