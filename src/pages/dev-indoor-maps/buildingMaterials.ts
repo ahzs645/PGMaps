@@ -54,7 +54,7 @@ export const { materials, buildings } = data as unknown as {
 }
 
 const names = Object.keys(materials)
-/** A material's row in `materialTable`, for a drawing that has its own shapes. Row 0 is for what stays plain: doors. */
+/** A material's row in `materialTable`, for a drawing that has its own shapes. Row 0 is for what stays plain. */
 export const materialRow = (name: string) => names.indexOf(name) + 1
 
 /** For the shader: each material's pattern, its size and its strength, in order and after a plain row. */
@@ -106,12 +106,21 @@ export type DressedShell = Outline & {
   common: number
   solidEnd: number
   hidden?: number
+  rooted?: number
   /** For each vertex: metres across and up the face for the pattern, then its place in `materialTable`. */
   surface: Float32Array
   /** For each vertex: how much light its face gets. */
   light: Float32Array
 }
-type Shell = Outline & { common: number; solidEnd: number; hidden?: number; own?: OwnFaces }
+type Shell = Outline & {
+  common: number
+  solidEnd: number
+  hidden?: number
+  rooted?: number
+  own?: OwnFaces
+  /** Pieces of a cut wall, by their first corner. */
+  walls?: ReadonlySet<number>
+}
 
 /** How much light a face gets, by the way it looks. */
 const lightOf = (nx: number, ny: number, nz: number) =>
@@ -125,8 +134,8 @@ export function dressShell(shell: Shell, model: Venue): DressedShell {
   const tints: number[] = []
   const surface: number[] = []
   const light: number[] = []
-  const ends = [shell.common, shell.solidEnd, shell.hidden ?? 0]
-  const moved = [0, 0, 0]
+  const ends = [shell.common, shell.solidEnd, shell.hidden ?? 0, shell.rooted ?? 0]
+  const moved = [0, 0, 0, 0]
   for (let i = 0; i < indices.length; i += 3) {
     const [a, b, c] = [0, 1, 2].map((k): Point => {
       const v = 3 * indices[i + k]
@@ -161,7 +170,8 @@ export function dressShell(shell: Shell, model: Venue): DressedShell {
     const [x, z] = [(a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3]
     const heights = [a[1], b[1], c[1]]
     const low = Math.min(...heights)
-    const kind = kindOf((rgb[0] << 16) | (rgb[1] << 8) | rgb[2], ny, Math.max(...heights) - low, low)
+    const height = shell.walls?.has(indices[i]) ? Infinity : Math.max(...heights) - low
+    const kind = kindOf((rgb[0] << 16) | (rgb[1] << 8) | rgb[2], ny, height, low)
     const building = own.find(({ outline }) => !outline || holds(outline, x, z))!
     const level = Math.hypot(nx, nz)
     // A wall's pattern runs along it. A slope's runs down it, and a flat roof's as its building does.
@@ -217,6 +227,7 @@ export function dressShell(shell: Shell, model: Venue): DressedShell {
     common: moved[0],
     solidEnd: moved[1],
     ...(shell.hidden === undefined ? {} : { hidden: moved[2] }),
+    ...(shell.rooted === undefined ? {} : { rooted: moved[3] }),
     surface: new Float32Array(surface),
     light: new Float32Array(light),
   }
@@ -228,7 +239,7 @@ export const materialColour = (name: string, dark: boolean) => channels(material
 
 /**
  * Gives `shellVertices` of a dressed shell their materials' colours, and returns what the shader takes. `drop` is how
- * far the bases of the walls were lowered into the ground. The vertices after the shell's, its doors, stay plain.
+ * far the bases of the walls were lowered into the ground.
  */
 export function paintMaterials(
   vertices: Float32Array,
@@ -236,8 +247,7 @@ export function paintMaterials(
   dark: boolean,
   drop: number,
 ): SurfacePattern {
-  const values = new Float32Array(vertices.length / 2)
-  values.set(surface)
+  const values = surface.slice()
   const colours = names.map((name) => materialColour(name, dark))
   for (let i = 0; i < light.length; i++) {
     const colour = colours[surface[3 * i + 2] - 1]

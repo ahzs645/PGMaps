@@ -114,9 +114,11 @@ const eastNorth = (from: XY, to: XY): [number, number] => [
 
 /** How many places along a flight are read from the ground: its foot, its head and between. */
 const SAMPLES = 5
-const along = ({ foot, head }: Flight): XY[] =>
+const BEYOND = 0.35
+const along = ({ foot, head, steps }: Flight & { steps?: number }): XY[] =>
   Array.from({ length: SAMPLES }, (_, i) => {
-    const t = i / (SAMPLES - 1)
+    // The head of a flight of steps is read just past it, where the ground is level with its top step.
+    const t = i / (SAMPLES - 1) + (steps && i === SAMPLES - 1 ? BEYOND / Math.hypot(...eastNorth(foot, head)) : 0)
     return [foot[0] + (head[0] - foot[0]) * t, foot[1] + (head[1] - foot[1]) * t]
   })
 const flights = [...stairs, ...ramps]
@@ -243,8 +245,8 @@ function flight(
   // The map's ground is too smooth to hold a few steps, and runs under the buildings beside a ramp.
   const climb = grounds[SAMPLES - 1] - grounds[0]
   const steps = STEP * (piece.steps ?? 0)
-  // Where the ground climbs nearly as much as the steps, the top one is at most a step over it.
-  const rise = piece.rise ?? Math.max(climb, climb > 0.6 * steps ? Math.min(steps, climb + 0.15) : steps)
+  // Where the ground climbs nearly as much as the steps, the top one is level with it.
+  const rise = piece.rise ?? (climb > 0.6 * steps ? climb : steps)
   /** The ground over the foot. Beside a ramp it is level with the foot. */
   const land = (t: number) => {
     if (piece.rise) return 0

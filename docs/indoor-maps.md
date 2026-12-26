@@ -560,7 +560,8 @@ has the same choice under **Directions**, and shows it too for a link that carri
 
 ### Blocked areas
 
-`closed-areas.json` blocks off part of a floor or of the outdoors. It has one item, the fenced yard at Parking Lot C.
+`closed-areas.json` blocks off part of a floor or of the outdoors. It has three items: the fenced yard at
+Parking Lot C and the two yards of the Childcare Centre.
 
 ```json
 {
@@ -1165,8 +1166,8 @@ The building's model goes on with the paving of Floor 2 over the lawn, the walk 
 `prepare-exterior.py` means to leave this lawn out, but this part stayed. The ground was also pushed down to 5 cm under it.
 
 `labLawn.ts` takes the paving and its edge off when the exterior is read, and closes the building's walls beside it down to Floor 1.
-The ground covers the foot of those walls. The walk goes down to the drawing's sill in its last metres
-at the door of 08-267: the survey has the ground there about 0.6 m over that sill, so on site the way is probably level.
+The ground covers the foot of those walls. The survey has the walk to the door of 08-267 level, about
+0.6 m over the drawing's sill, and it is drawn so.
 
 - The walk's paving on Floor 2 south of there, by the walk between 04 and 08, is real and stays at 4.4 m. The survey has it at about 4.9 m.
 - The court between 04 and 08 has nothing of the model over it. The glazed walk between the two stands in front of it from the south.
@@ -1183,24 +1184,45 @@ the map's ground follow it. If the file does not load, the plain ground is drawn
 `groundGradeBuild.ts` works the limits out from the exterior, the entrances, the outdoor flights and
 `campus-ground.bin`:
 
+- the roads and walks as they were measured (see below);
 - level with each door's sill for 1.5 m, and with the foot and head of each outdoor flight;
 - 5 cm under the terraces, the steps and the windows;
-- flush with Floor 1 along the outside walls, where the ground is at most 0.8 m under it;
+- over the foot of the outside walls;
 - under a walk or a roof, the height of the open ground in front, and the same in the loading bay (`yard` in
   `loading-bay.json`);
-- from there a slope of 1:4 up or 1:2.5 down until it meets the survey.
+- from there a slope of 1:4 up or 1:2.5 down until it meets the survey. Beside a real bank that is steeper, as west of 10, it climbs with it.
 
 The model's other ground-floor doors (the dark green ones) get the same level pad, but not those that open on a
 terrace. The court between 04, 05, 08 and 09 is levelled right up to its walls, where the survey has a bank. The corner
 of 10 by the terrace is left as surveyed, because the ground really climbs there.
 
-A drop of more than 1.7 m is taken for a retaining wall or another storey and left alone, but the ground is raised up
-to 3 m to a door. That is most at 09-260, where the survey is about 2.5 m under the sill: the plan has steps behind
-those doors, so the sill is probably drawn too high. The yard of Building
-03's loading bay is level from the car park to its docks, which stay over it with their steps and ramp. Floor 1
-of the main model stands about 0.55 m over the surveyed ground at nine doors, and the ground is raised to it there.
+A drop of more than 1.7 m is taken for a retaining wall or another storey and left alone. The yard of Building
+03's loading bay is level from the car park to its docks, which stay over it with their steps and ramp.
+
+**Roads and walks.** The survey's ground points of July 2024 show the paving as even: half of them are within 0.8 cm of a smooth
+surface, 90 % within 3.3 cm. The map's own ground has steps of 6 cm in it, and the limits for doors, terraces and walls used to
+pull walks up and down by 0.6 m and more. So `scripts/indoor-maps/prepare-paving.py` fits one smooth surface to the points on
+all roads, parking, walks, plazas, crossings and gravel (`campus-paved.bin`, for the build and the tests only, not for the page). It keeps
+real slopes and smooths away what is shorter than about 8 m, on gravel about 5 m. The ground there is exactly that, and the lawn beside
+it joins over 1.5 m. A curb's step is spread over a metre or two, as before. Points under a roof or a bridge are missing, so there the
+surface goes on from beside them: under the walks round the Agora, and at University Way's bridge, which keeps the map's own ground.
+Walks that were traced with a small zigzag of up to 12 cm along a straight edge have that edge straight (39 edges, 552 m); points shared with
+a road, a curb or another walk stayed.
+
+**Doors at the ground's height.** The model has Floor 1 about 0.5 m over the measured ground at its doors, and Floor 2 on the
+west side about 0.6 m under it. The walk is right, so the closed buildings' doors are drawn on it: `door-heights.json`
+has how far each is moved (`lift` in `exteriorDoors.ts`), and the model's own dark green doors that reach down to the ground
+(`groundDoors.ts`). A door moves by at most 0.8 m, but for two that are level with the ground in street photos: 09-260 is
+2.5 m under the model's sill and 10-B500 1.5 m. A door on a terrace of the model stays with the terrace. The floors, the routes and the step-free answers keep
+the drawing's heights. 06-215 and 09-270 are also moved along their wall, by 1.7 m and 0.9 m, to where street photos show them.
+
+The closed buildings' windows, decks and roofs are drawn over the ground, because the map's ground can run through them. Their walls and
+the rooms' slabs are not (`rootedWalls` in `exteriorShell.ts`): where the ground is higher than a storey's floor, as at the doors of Floor 2 and
+3 on the west side, it hides the wall under the door. While a floor is open, they are drawn over the ground too.
+
 This is for looks only: slopes, climbs and step-free answers still come from
-`campus-ground.bin`. Write the files again after changing the exterior, `labLawn.ts`, an entrance, an outdoor flight or `dining-terrace.json`:
+`campus-ground.bin`. Write the files again after changing the exterior, `labLawn.ts`, an entrance, an outdoor flight or `dining-terrace.json`.
+Run it twice if a door moved. After changing `campus-roads.json`, run `prepare-paving.py` first:
 
 ```bash
 GRADE=write npx vitest run src/pages/dev-indoor-maps/groundGrade.test.ts --update
@@ -1209,13 +1231,49 @@ GRADE=write npx vitest run src/pages/dev-indoor-maps/groundGrade.test.ts --updat
 #### Doors on the closed buildings
 
 The closed buildings have a door at each of the 29 entrances that directions use. `exteriorDoors.ts` finds the
-outside wall nearest the entrance's sill, takes the model's own door opening where there is one, and adds the door to
-the exterior, so it fades and is cut with it. The sill of 08-267 is at a stair behind the outside wall, so `outerDoors`
+outside wall nearest the entrance's sill and takes the model's own door opening where there is one. The sill of 08-267 is at a stair behind the outside wall, so `outerDoors`
 has the place of its door: the model's own, at the end of the walk from the steps. An entrance added to the network gets its door without another step;
 `exteriorDoors.test.ts` fails if there is no wall for it. The colour campus map marks the same entrances with green
 arrows, and "Campus, with its entrances" names them, the Sport Centre's and the Forestry Laboratory's too. The
 Forestry Laboratory's door follows its floor plan, on the west side. Directions end on the east side, so check which
 is right on site.
+
+`doorShapes.ts` draws each door as a group of `outside.ts`, so it is cut, coloured and faded with its building. It
+takes the model's own door out and puts leaves, a frame and handles there, with the glass beside and over them. In
+the drawing's colours they lie flat on the wall, in the same colours as the model's other doors. In real materials
+they stand 16 cm in the wall, with a thin sill. 09-260 and 10-B500 lie flat there too, as the drawing has no real wall
+that far down. There is no roof, step or sign: canopies, porches and steps that are really there are in `outside/`.
+Directions mark their own end, and the colour campus map has its arrows.
+
+`door-looks.json` has one line for each entrance:
+
+- `leaves` and `wide`: how many leaves, and the width of one.
+- `shift`: how far the middle of the leaves is to the right of where directions go in, as seen from outside.
+- `sides` and `over`: glass to the left, to the right and above that the model has not got.
+- `meets`: the height over the model's floor where the glass above starts. The door stands on the real ground
+  (`door-heights.json`), and glass fills what is between.
+- `out`: how far in front of the drawing's wall the door is, where `outside/` puts another wall there. It lies flat on
+  that wall.
+- `solid`: the material of leaves that are not glass. They get a window in the upper half.
+- `frame` and `glass`: their materials, if not the pale frame and the green glass.
+- `handle`: the side of a single leaf's handle, if not the right.
+- `seen`: whether a photograph shows the door.
+
+An entrance without a line gets plain glass doors, and `exteriorDoors.test.ts` asks for its line. What the
+photographs show:
+
+- **Seen** (`yes`): 04-201, 05-180, 06-215, 06-388, 07-100, 07-201, both doors of 07-217, 07-302, 08-156, 10-1300,
+  10-1314, 10-B500 and 11-1. All are glass in a pale frame with a rail across the middle, but for two: 10-B500 has two
+  white doors with a small window each, and 11-1 one tan door with a window. 06-215, 06-388 and 10-B500 were seen
+  from one place only, far away, and 07-100 in an older photograph from above.
+- **Seen in part** (`partly`): 03-1101 (a dark, narrow door between the windows, far away: its frame's colour is a
+  guess), 04-S202 and 06-201 (the canopy, hardly the door), 05-165 (only the recess round it), 09-260 (glass under a
+  small porch, half behind a tree), 09-270 (dark glass with a band over it) and 14-2 (pale-framed glass behind a
+  pillar). The number of leaves is a guess at each.
+- **Not seen** (`no`): 03-1052, 04-238, 04-260, 05-185, 07-276, 08-217, 08-267 and 09-201. They have plain glass doors
+  as wide as the model's opening, or up to 1.9 m where it has none, in the frame of their building. 03-1052 is drawn
+  on the west wall of the low wing by the greenhouse, 4 m in front of the drawing's door, which the wing hides. Which
+  wall of the wing it really goes through was not seen.
 
 #### Buildings from outside
 
@@ -1405,6 +1463,13 @@ idle, a height more than 3 m from the survey's under the closest light is not be
 - **Parking Lot C's yard** was measured on aerial photos to about 0.5 m, and its gate from two street photos as well, which
   agree to 0.1 m. The height of 2.4 m is from the photos. A second, fainter line goes on north of the yard on the
   aerial photos. Nobody has looked at whether that is a fence.
+- **The Childcare Centre's two yards** have a grey wire mesh 1.2 m high, with a fence between them. The south yard, that
+  fence and the bends round the garden beds are from the lidar of July 2024 and the aerial photos of 2023 and 2026, which agree
+  to about 0.5 m. The east side of the north yard and its gate by the steps are from street photos. Trees hide the corner by
+  the front steps, so that part is good to about 1 m. Where a yard ends at the building, its ring runs just inside the
+  wall, so no fence shows there. Beside the shed at the south end, drawn as a
+  roof on posts, the fence stands where the shed's wall is. Left out: the
+  higher fence west of the building, whose kind no photo shows. No path goes into either yard, and `open` keeps them out of directions.
 
 #### Real materials
 
@@ -1418,6 +1483,9 @@ code and data load with the second choice only.
 - `materials` is the palette. Each has a `name`, a `light` and a `dark` colour, and a `pattern`: `plain`, `block`,
   `ribs`, `corrugated`, `panels`, `boards`, `boards-up`, `seams`, `stone`, `gravel`, `concrete`, `stucco`, `tiles` or `glazing`.
   `size` is one block, board or sheet in metres, across and up. `strength` is 1 unless it says otherwise.
+  `glazing` paints its own bars. Glass whose bars are modelled in `outside/` takes the `-pane` colour of the same glass,
+  or there are two sets of bars that do not meet. A beam on glass has to lie on the glass too: divide a bent sheet at
+  its beams (the glazed walk is six triangles round the middle of each bay).
 - `buildings` says what goes where. `outline` is a rough shape round the building in the drawing's metres; the first
   building that holds a face takes it, and the last one, without an outline, takes the rest. The outline's first side
   is the way the sheets of a flat roof run. `faces` gives a material to each kind of face: `wall`, `edge` (the rim of a
@@ -1434,7 +1502,7 @@ code and data load with the second choice only.
 so the exterior can be prepared again without touching the materials. A new colour in `prepare-exterior.py` counts as
 a wall or a roof until it is listed there. `materialPatterns.ts` draws the patterns on the graphics card from each
 face's metres. No photograph or picture is used, and each pattern fades out before it is as fine as the screen's
-pixels, so nothing shimmers from far away. The doors of the closed buildings and PGMaps Field stay as they are.
+pixels, so nothing shimmers from far away. PGMaps Field stays as it is.
 
 An indoor surface can use the same palette. Nothing in the patterns assumes daylight or the ground: `pattern(tint,
 place, look)` takes a colour, a place on the face in metres and a row of the table. Add the material to `materials`
@@ -1611,6 +1679,12 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    The compiler copies those faces, at their original heights, into the
    shared pass of each applicable floor. This avoids a separate request
    and keeps the roof visible in either theatre mode.
+   Those copies are the drawing's own shapes. Where `outside/` has a
+   newer one, `floorOutside.ts` takes the copy out as the floor loads and
+   puts the newer one in, so the two never stand in one place. A group
+   says so with `whole`, which also keeps it whole above an open floor.
+   `feet` is an area where the floor's own walls and plates of Floor 2 or
+   higher go too. Give both to any new group that redraws such a copy.
 
 3. The Revit Floor 2 slab includes outdoor paving. Use the occupied plan
    below it and the slab returns around the Agora stairs to keep the

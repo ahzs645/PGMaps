@@ -161,8 +161,15 @@ export interface DisplayFloor {
   labels: FloorLabel[]
   rooms: RoomAreas
   lifts: FloorLift[]
+  /** What of it says itself what it is made of. */
+  own?: OwnMaterials
   /** Its real materials, in place of plain colours. */
   look?: FloorLook
+}
+/** The materials of the vertices from `first` on, by name. An empty name is for one that its colour stands for. */
+export interface OwnMaterials {
+  first: number
+  materials: string[]
 }
 
 export function floorColours(colours: Uint8Array, dark: boolean) {
@@ -500,6 +507,7 @@ export function mainFloorScene(
   dark: boolean,
   doors?: DoorDisplay,
   vestibuleMode: VestibuleMode = 'plan',
+  own?: OwnMaterials,
 ): FloorScene {
   const base = storeyElevation(floor)
   const { positions: source, colors } = drawing
@@ -652,6 +660,7 @@ export function mainFloorScene(
     rooms,
     labels: names,
     lifts: cars.lifts,
+    own,
   }
 }
 

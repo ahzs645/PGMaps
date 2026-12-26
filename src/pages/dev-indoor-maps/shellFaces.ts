@@ -1,7 +1,13 @@
 /** Adds what the building's model has not got to its closed shell: the loading bay and the Dining Hall's terrace. */
 import type { Outline } from './campus'
 
-export type Shell = Outline & { common: number; solidEnd: number; hidden?: number }
+export type Shell = Outline & {
+  common: number
+  solidEnd: number
+  hidden?: number
+  /** The end of what the ground hides while the building is closed (`rootedWalls`). */
+  rooted?: number
+}
 /** Metres in the drawing: across, up from Floor 1, and to the south. */
 export type Spot = [x: number, y: number, z: number]
 /** A flat face of four corners in order. The last two may be the same place. */

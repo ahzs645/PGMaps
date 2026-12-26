@@ -1,0 +1,49 @@
+{
+  "note": "How each way in looks, by its id in exteriorDoors.ts. Left and right are as seen from outside, sizes in metres. `seen` says how much of the door a photograph shows; the rest is the building's model or its usual style. The docs explain every field.",
+  "doors": {
+    "03-1052": { "seen": "no", "leaves": 2, "wide": 0.75, "out": 4.03, "frame": "green-frame" },
+    "03-1101": { "seen": "partly", "leaves": 1, "wide": 1.0, "frame": "green-frame" },
+    "04-201": { "seen": "yes", "leaves": 1, "wide": 1.0, "sides": [0.75, 0] },
+    "04-238": { "seen": "no", "leaves": 2, "wide": 0.96 },
+    "04-260": { "seen": "no", "leaves": 2, "wide": 0.9 },
+    "04-S202": { "seen": "partly", "leaves": 2, "wide": 0.85 },
+    "05-165": { "seen": "partly", "leaves": 1, "wide": 1.0, "meets": 2.4 },
+    "05-180": { "seen": "yes", "leaves": 2, "wide": 0.98 },
+    "05-185": { "seen": "no", "leaves": 2, "wide": 0.98 },
+    "06-201": { "seen": "partly", "leaves": 2, "wide": 0.9 },
+    "06-215": { "seen": "yes", "leaves": 2, "wide": 0.9 },
+    "06-388": { "seen": "yes", "leaves": 2, "wide": 0.9, "over": 0.7 },
+    "07-100": { "seen": "yes", "leaves": 2, "wide": 0.98, "over": 0.7 },
+    "07-201": { "seen": "yes", "leaves": 6, "wide": 0.84, "meets": 2.4 },
+    "07-217 north": { "seen": "yes", "leaves": 2, "wide": 0.92, "out": 0.05 },
+    "07-217 south": { "seen": "yes", "leaves": 2, "wide": 0.92, "out": 0.14 },
+    "07-276": { "seen": "no", "leaves": 1, "wide": 1.06, "out": 0.52 },
+    "07-302": { "seen": "yes", "leaves": 4, "wide": 0.82, "shift": 0.84, "out": 0.01 },
+    "08-156": { "seen": "yes", "leaves": 4, "wide": 0.96, "meets": 2.4, "shift": 1.07 },
+    "08-217": { "seen": "no", "leaves": 2, "wide": 0.65 },
+    "08-267": { "seen": "no", "leaves": 1, "wide": 1.0 },
+    "09-201": { "seen": "no", "leaves": 2, "wide": 0.85, "meets": 2.4 },
+    "09-260": { "seen": "partly", "leaves": 2, "wide": 0.9 },
+    "09-270": { "seen": "partly", "leaves": 1, "wide": 1.0, "sides": [0, 0.7], "over": 0.5 },
+    "10-1300": { "seen": "yes", "leaves": 2, "wide": 0.84, "meets": 2.4, "glass": "blue-glass" },
+    "10-1314": { "seen": "yes", "leaves": 2, "wide": 0.98, "meets": 3.2, "glass": "blue-glass" },
+    "10-B500": {
+      "seen": "yes",
+      "leaves": 2,
+      "wide": 0.9,
+      "solid": "white-trim",
+      "frame": "white-trim",
+      "glass": "blue-glass"
+    },
+    "11-1": {
+      "seen": "yes",
+      "leaves": 1,
+      "wide": 1.0,
+      "solid": "tan-paint",
+      "frame": "tan-paint",
+      "glass": "blue-glass",
+      "handle": "left"
+    },
+    "14-2": { "seen": "partly", "leaves": 2, "wide": 0.92, "over": 0.36, "glass": "blue-glass" }
+  }
+}

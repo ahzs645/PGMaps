@@ -23,6 +23,8 @@ import type { StatPoint } from './campusStatsTypes'
 import { mainOpenings } from './doorOpenings'
 import { openingOf } from './doorPlaces'
 import type { FacilityLevel } from './facilityRoutes'
+import { withOutsideNow } from './floorOutside'
+import { outsideOf } from './outsideGroups'
 import { floorLayer, floorReplaced, type FloorLayer } from './floorLayer'
 import { tapsAt, type Tap } from './editorMapView'
 import { campusShells } from './CampusModel'
@@ -182,10 +184,16 @@ export function FloorLayers({
   const materials = useIndoorMaterials(!reviewFifth)
   // The materials are found by the drawing's light colours, and have dark ones of their own.
   const night = dark && !materials
+  const outside = materials ? 'real' : 'simple'
+  const plan = useMemo(
+    () => main.data && withOutsideNow(main.data, level, campusShells.main, outsideOf('main'), outside),
+    [main.data, level, outside],
+  )
   const drawing = useMemo(
     () =>
-      main.data && mainFloorScene(level, main.data, campus.directory, frames.get('main')!, night, doors, vestibuleMode),
-    [main.data, level, campus, frames, night, doors, vestibuleMode],
+      plan &&
+      mainFloorScene(level, plan.drawing, campus.directory, frames.get('main')!, night, doors, vestibuleMode, plan.own),
+    [plan, level, campus, frames, night, doors, vestibuleMode],
   )
   const regular = useMemo(
     () => (drawing && materials ? materials.dressFloor(drawing, dark) : drawing),

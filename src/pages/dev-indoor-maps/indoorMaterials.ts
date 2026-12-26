@@ -73,12 +73,15 @@ export function planMetres(frame: Frame, turn: number): [number, number, number,
 
 /** How much light a face gets by the way it looks. The halls have theirs in their colours. */
 const lightShader = `
-  float lightOn(vec3 n){ return abs(n.z)>.7 ? 1. : .86+.1*n.x*n.x-.08*n.y*n.y; }`
+  float lightOn(vec3 n){ return abs(n.z)>.75 ? 1. : .86+.1*n.x*n.x-.08*n.y*n.y; }`
 
 const vertex = floorVertex(
   `in float kind; uniform mat2 plan; uniform float metre; out vec3 at; flat out int row;`,
   `at = vec3(plan * position.xy, position.z / metre); row = int(kind + .5);`,
 )
+/** Five degrees, for the way that a wall runs. Hardly any wall runs 1.5 degrees off one of them, where a step ends. */
+const STEP = (Math.PI / 36).toFixed(6)
+
 const fragment = `#version 300 es
 precision highp float; in vec3 tint; in vec3 at; flat in int row;
 uniform float alpha; uniform vec4 looks[${indoorTable.length / 4}]; out vec4 result;
@@ -90,8 +93,12 @@ void main(){
   vec3 n = cross(dFdx(at), dFdy(at));
   float size = length(n);
   n = size > 0. ? n / size : vec3(0., 0., 1.);
-  bool level = abs(n.z) > .7;
-  vec2 along = normalize(vec2(-n.y, n.x) + vec2(1e-6, 0.));
+  // Clear of 45 degrees, which is how steep the glazed walk is.
+  bool level = abs(n.z) > .75;
+  // That way is not quite the same at every pixel, and the drawing's middle can be 200 m off: a line would break up
+  // into dots. In steps, one face has one way.
+  float turn = (floor(atan(n.x, -n.y) / ${STEP} - .3) + .8) * ${STEP};
+  vec2 along = vec2(cos(turn), sin(turn));
   vec2 place = level ? at.xy : vec2(dot(at.xy, along), at.z);
   vec3 drawn = pattern(tint, place, looks[row]);
   if (row > 0) colour = drawn * lightOn(n);
@@ -159,6 +166,15 @@ export function dressFloor<Scene extends DisplayFloor>(scene: Scene, dark: boole
     kinds[i] = look.row
     colours.set(look.rgb, 3 * i)
   }
+
+  // Its colour can mean something else indoors, and the parts of rooms are found by theirs.
+  scene.own?.materials.forEach((name, k) => {
+    if (!name) return
+    const i = scene.own!.first + k
+    keys[i] = 0
+    kinds[i] = indoorRow(name)
+    colours.set(indoorColour(name, dark), 3 * i)
+  })
 
   const lowered = new Uint8Array(count)
   const kept = new Uint32Array(indices.length)

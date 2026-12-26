@@ -14,7 +14,7 @@ interface ColoredVertexLayerOptions {
   /** Translation in Mercator units without rebuilding the vertex buffer. */
   offsetZ?: () => number
   /** Half-open vertex range where the model supplies a more precise surface than the terrain. */
-  replaceTerrain?: readonly [number, number]
+  replaceTerrain?: readonly [number, number] | (() => readonly [number, number])
   /** The first vertices to draw without colour, so the terrain shows there and hides what is behind. */
   hidden?: number
   /** Keep the mesh below this local Z opaque during a fade. Requires a ceiling shader uniform. */
@@ -146,7 +146,8 @@ export function coloredVertexLayer({
           // Replace coarse terrain depth only at pixels covered by these faces.
           // The normal draw still resolves the nearest face of the entire mesh.
           gl.depthFunc(gl.ALWAYS)
-          gl.drawArrays(mode, replaceTerrain[0], replaceTerrain[1] - replaceTerrain[0])
+          const [first, end] = typeof replaceTerrain === 'function' ? replaceTerrain() : replaceTerrain
+          gl.drawArrays(mode, first, end - first)
           gl.depthFunc(gl.LEQUAL)
         }
         if (hidden) gl.drawArrays(mode, 0, hidden)

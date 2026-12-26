@@ -229,6 +229,12 @@
       "pattern": "glazing",
       "size": [1.5, 1.2]
     },
+    "curtain-pane": {
+      "name": "Curtain-wall glass between modelled bars",
+      "light": "#7fa3a8",
+      "dark": "#527982",
+      "pattern": "plain"
+    },
     "skylight-glass": {
       "name": "Skylight glass",
       "light": "#6d9f95",
@@ -236,12 +242,24 @@
       "pattern": "glazing",
       "size": [1.2, 1.8]
     },
+    "skylight-pane": {
+      "name": "Skylight glass between modelled bars",
+      "light": "#6d9f95",
+      "dark": "#4b7a75",
+      "pattern": "plain"
+    },
     "greenhouse-glass": {
       "name": "Greenhouse glass",
       "light": "#b9d2cf",
       "dark": "#76928f",
       "pattern": "glazing",
       "size": [0.9, 2.4]
+    },
+    "greenhouse-pane": {
+      "name": "Greenhouse glass between modelled bars",
+      "light": "#b9d2cf",
+      "dark": "#76928f",
+      "pattern": "plain"
     },
     "green-frame": {
       "name": "Dark green frame",

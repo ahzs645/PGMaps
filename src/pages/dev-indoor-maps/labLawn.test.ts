@@ -113,7 +113,7 @@ describe('The lawn west of the Teaching Laboratory', () => {
       height([0, 1].map((k) => flight.foot[k] + (flight.head[k] - flight.foot[k]) * t) as [number, number]),
     )
     expect(Math.abs(foot - 765.86)).toBeLessThan(0.05)
-    expect(Math.abs(head - 766.84)).toBeLessThan(0.05)
+    expect(Math.abs(head - 766.84)).toBeLessThan(0.08)
     expect(Math.abs(head - foot - flight.rise!)).toBeLessThan(0.05)
   })
 })

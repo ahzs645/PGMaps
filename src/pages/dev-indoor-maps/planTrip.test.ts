@@ -53,8 +53,12 @@ describe('the files that are shipped', () => {
   it('are good, and no door hours or blocked areas are made up', () => {
     expect(shipped.problems).toEqual({ links: [], doors: [], areas: [], outages: [] })
     expect(doors.doors).toEqual([])
-    // The fence is really there, and no path goes in: it only shows as a fence.
-    expect(areas.areas.map(({ id, fence }) => [id, !!fence])).toEqual([['lot-c-yard', true]])
+    // The fences are really there, and no path goes in: they only show as fences.
+    expect(areas.areas.map(({ id, fence }) => [id, !!fence])).toEqual([
+      ['lot-c-yard', true],
+      ['childcare-yard-north', true],
+      ['childcare-yard-south', true],
+    ])
     expect(linksThatDoNotFit(worker, shipped.rules)).toEqual([])
   })
 })

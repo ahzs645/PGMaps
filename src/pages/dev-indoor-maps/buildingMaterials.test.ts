@@ -131,16 +131,13 @@ describe('the real materials', () => {
     expect(seen([46, 56, 75, 86], [0, 14.5]).fieldstone).toBeGreaterThan(100)
   })
 
-  it('colours the vertices that the map draws, by day and by night, and not the doors after them', () => {
+  it('colours the vertices that the map draws, by day and by night', () => {
     const frame = venueFrame('main', fitCampus(original))
     const plain = shellVertices(dressed, frame, false)
-    const day = new Float32Array(plain.length + 12)
-    day.set(plain)
-    const night = day.slice()
+    const [day, night] = [plain.slice(), plain.slice()]
     const drawn = paintMaterials(day, dressed, false, -5)
     paintMaterials(night, dressed, true, -5)
     expect(drawn.values).toHaveLength(day.length / 2)
-    expect([...day.slice(-12), ...drawn.values.slice(-6)].every((value) => value === 0)).toBe(true)
     const mean = (vertices: Float32Array) => vertices.reduce((sum, v, i) => (i % 6 > 2 ? sum + v : sum), 0)
     expect(mean(night)).toBeLessThan(0.75 * mean(day))
     for (let i = 0; i < plain.length; i += 6)

@@ -29,6 +29,8 @@ export const plainLooks = {
   rail: 0x406576,
   stone: 0x9aa9b0,
   door: 0x4e8794,
+  'door-frame': 0x305465,
+  'door-handle': 0xdeeae8,
   plant: 0xa8c4a4,
 } as const
 
@@ -108,6 +110,10 @@ export interface OutsideGroup {
   /** The basemap's own shapes that it stands in for. */
   footprints?: number[]
   cuts?: OutsideCut[]
+  /** An open floor shows it whole, in place of its own older copy of what the cuts take out (`floorOutside.ts`). */
+  whole?: boolean
+  /** That copy also has a foot among the floor's own walls and plates: whatever Floor 2 or higher draws in here goes. */
+  feet?: number[][]
   parts: OutsidePart[]
 }
 /** The vertices from `first` on, with their material and their place on the face in metres. */
@@ -397,61 +403,85 @@ const cutOf = (group: OutsideGroup, { area, from = -Infinity, to = Infinity, of 
   }
 }
 
-/** The drawing without what the cuts take out of it. */
-function cutShell<T extends Shell>(shell: T, cuts: Cut[]): T {
+/** What the cuts leave of the triangle whose corners start at `i`, or nothing where none of them touches it. */
+function cutTriangle({ positions: p, colors, indices }: Shell, cuts: Cut[], i: number) {
+  const three = indices.subarray(i, i + 3)
+  const spots = [...three].map((k): Spot => [p[3 * k], p[3 * k + 1], p[3 * k + 2]])
+  const [xs, ys, zs] = [0, 1, 2].map((k) => spots.map((q) => q[k]))
+  const range = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), Math.min(...ys), Math.max(...ys)]
+  const near = cuts.filter(
+    ({ box }) =>
+      range[0] < box[1] &&
+      range[1] > box[0] &&
+      range[2] < box[3] &&
+      range[3] > box[2] &&
+      range[4] <= box[5] &&
+      range[5] >= box[4],
+  )
+  if (!near.length) return
+  const [a, b, c] = spots
+  const [u, v] = [b, c].map((q) => q.map((value, k) => value - a[k]))
+  const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+  const rgb = (colors[3 * three[0]] << 16) | (colors[3 * three[0] + 1] << 8) | colors[3 * three[0] + 2]
+  const kind = kindOf(rgb, Math.abs(cross[1]) / (Math.hypot(...cross) || 1), range[5] - range[4], range[4])
+  let rest = [spots]
+  let changed = false
+  for (const { planes, of } of near) {
+    if (of && !of.includes(kind)) continue
+    rest = rest.flatMap((shape) => {
+      const outer: Spot[][] = []
+      let inner = shape
+      for (const plane of planes) {
+        const [keep, far] = split(inner, plane)
+        if (far.length > 2) outer.push(far)
+        inner = keep
+        if (inner.length < 3) return [shape]
+      }
+      changed = true
+      return outer
+    })
+  }
+  return changed ? { rest, wall: kind === 'wall' } : undefined
+}
+
+const cutsOf = (groups: readonly OutsideGroup[], look: Look) =>
+  groups.flatMap((group) =>
+    (group.cuts ?? []).filter(({ only }) => !only || only === look).map((cut) => cutOf(group, cut)),
+  )
+
+/** What the groups' cuts leave of each triangle that they touch, by where its corners start in `indices`. */
+export function cutTriangles(shell: Shell, groups: readonly OutsideGroup[], look: Look): Map<number, Spot[][]> {
+  const cuts = cutsOf(groups, look)
+  const found = new Map<number, Spot[][]>()
+  for (let i = 0; i < shell.indices.length; i += 3) {
+    const cut = cutTriangle(shell, cuts, i)
+    if (cut) found.set(i, cut.rest)
+  }
+  return found
+}
+
+/** The drawing without what the cuts take out of it. `walls` has the first corner of each piece of a wall, which can be
+ * as low as an edge. */
+function cutShell<T extends Shell>(shell: T, cuts: Cut[]): T & { walls?: ReadonlySet<number> } {
   if (!cuts.length) return shell
   const { positions: p, colors, indices } = shell
   const points: number[] = []
   const tints: number[] = []
   const next: number[] = []
-  const ends = [shell.common, shell.solidEnd, shell.hidden ?? 0]
-  const moved = [0, 0, 0]
+  const walls = new Set<number>()
+  const ends = [shell.common, shell.solidEnd, shell.hidden ?? 0, shell.rooted ?? 0]
+  const moved = [0, 0, 0, 0]
   const first = p.length / 3
   for (let i = 0; i < indices.length; i += 3) {
-    const three = indices.subarray(i, i + 3)
-    const spots = [...three].map((k): Spot => [p[3 * k], p[3 * k + 1], p[3 * k + 2]])
-    const [xs, ys, zs] = [0, 1, 2].map((k) => spots.map((q) => q[k]))
-    const range = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), Math.min(...ys), Math.max(...ys)]
-    const near = cuts.filter(
-      ({ box }) =>
-        range[0] < box[1] &&
-        range[1] > box[0] &&
-        range[2] < box[3] &&
-        range[3] > box[2] &&
-        range[4] <= box[5] &&
-        range[5] >= box[4],
-    )
-    let rest = [spots]
-    let changed = false
-    if (near.length) {
-      const [a, b, c] = spots
-      const [u, v] = [b, c].map((q) => q.map((value, k) => value - a[k]))
-      const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
-      const rgb = (colors[3 * three[0]] << 16) | (colors[3 * three[0] + 1] << 8) | colors[3 * three[0] + 2]
-      const kind = kindOf(rgb, Math.abs(cross[1]) / (Math.hypot(...cross) || 1), range[5] - range[4], range[4])
-      for (const { planes, of } of near) {
-        if (of && !of.includes(kind)) continue
-        rest = rest.flatMap((shape) => {
-          const outer: Spot[][] = []
-          let inner = shape
-          for (const plane of planes) {
-            const [keep, far] = split(inner, plane)
-            if (far.length > 2) outer.push(far)
-            inner = keep
-            if (inner.length < 3) return [shape]
-          }
-          changed = true
-          return outer
-        })
-      }
-    }
-    if (!changed) next.push(...three)
+    const cut = cutTriangle(shell, cuts, i)
+    if (!cut) next.push(indices[i], indices[i + 1], indices[i + 2])
     else
-      for (const shape of rest) {
+      for (const shape of cut.rest) {
         const start = first + points.length / 3
+        if (cut.wall) walls.add(start)
         for (const spot of shape) {
           points.push(...spot)
-          tints.push(...colors.subarray(3 * three[0], 3 * three[0] + 3))
+          tints.push(...colors.subarray(3 * indices[i], 3 * indices[i] + 3))
         }
         for (let k = 1; k + 1 < shape.length; k++) next.push(start, start + k, start + k + 1)
       }
@@ -461,15 +491,17 @@ function cutShell<T extends Shell>(shell: T, cuts: Cut[]): T {
   }
   return {
     ...shell,
+    walls,
     positions: join(p, points),
     colors: join(colors, tints),
     indices: Uint32Array.from(next),
     common: moved[0],
     solidEnd: moved[1],
     ...(shell.hidden === undefined ? {} : { hidden: moved[2] }),
+    ...(shell.rooted === undefined ? {} : { rooted: moved[3] }),
   }
 }
-function join<T extends Float32Array | Uint8Array>(before: T, after: number[]): T {
+export function join<T extends Float32Array | Uint8Array>(before: T, after: number[]): T {
   const out = new (before.constructor as new (length: number) => T)(before.length + after.length)
   out.set(before)
   out.set(after, before.length)
@@ -490,11 +522,8 @@ export function withOutside<T extends Shell>(
   shell: T,
   groups: readonly OutsideGroup[],
   look: Look,
-): T & { own: OwnFaces } {
-  const cuts = groups.flatMap((group) =>
-    (group.cuts ?? []).filter(({ only }) => !only || only === look).map((cut) => cutOf(group, cut)),
-  )
-  const base = cutShell(shell, cuts)
+): T & { own: OwnFaces; walls?: ReadonlySet<number> } {
+  const base = cutShell(shell, cutsOf(groups, look))
   const first = base.positions.length / 3
   const points: number[] = []
   const tints: number[] = []
@@ -542,6 +571,7 @@ export function withOutside<T extends Shell>(
     ]),
     common: common + standing.length,
     solidEnd: solidEnd + standing.length + clear.length,
+    ...(base.rooted === undefined ? {} : { rooted: base.rooted + standing.length }),
     own: { first, materials, places },
   }
 }

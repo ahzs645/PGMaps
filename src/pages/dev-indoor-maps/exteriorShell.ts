@@ -233,6 +233,26 @@ export function storeyWalls<T extends Drawing & { hidden?: number }>(shell: T, b
   }
 }
 
+/** The walls, and the rooms' slabs and seats, which only show from outside where the ground is wrongly drawn over them. */
+const rootedColours = new Set([...upperWalls, 0x758c9c, 0x7895a5, 0x8c9faa, 0xaac3ce, 0xa9c3ce])
+
+/** Puts the walls and the rooms first among what is drawn over the ground, up to `rooted`. Where the real ground is
+ * higher than a storey's floor, it has to hide them on the closed building. An open one keeps them in view. */
+export function rootedWalls<T extends Drawing & { hidden?: number }>(shell: T): T & { rooted: number } {
+  const { colors, indices, common, solidEnd } = shell
+  const rooted: number[] = []
+  const rest: number[] = []
+  for (let i = common; i < solidEnd; i += 3) {
+    const at = 3 * indices[i]
+    const colour = (colors[at] << 16) | (colors[at + 1] << 8) | colors[at + 2]
+    ;(rootedColours.has(colour) ? rooted : rest).push(indices[i], indices[i + 1], indices[i + 2])
+  }
+  const next = indices.slice()
+  next.set(rooted, common)
+  next.set(rest, common + rooted.length)
+  return { ...shell, indices: next, rooted: common + rooted.length }
+}
+
 /** The part of a flat shape above (1) or below (-1) a height. */
 function clip(points: number[][], height: number, side: 1 | -1) {
   if (!Number.isFinite(height)) return side < 0 ? points : []

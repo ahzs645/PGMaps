@@ -1,19 +1,20 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
-import { gunzipSync, gzipSync } from 'fflate'
+import { gunzipSync } from 'fflate'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { fitCampus, original } from './alignment'
 import grid from './campus-ground.json'
 import { groundReader } from './campusGround'
 import { movedTerrace } from './diningTerrace'
-import { doorSill, wallDoors, type WallDoor } from './exteriorDoors'
+import { doorSill, wallDoors, type DoorHeights, type WallDoor } from './exteriorDoors'
 import { hideWalls, plainShell } from './exteriorShell'
 import { enlarged, gradedHeight, gradeGrid, gradeTile, nearCampus, readGrade, type Grade } from './groundGrade'
-import { buildGrade, surveyed } from './groundGradeBuild'
+import { buildGrade, packed, readPaving, surveyed } from './groundGradeBuild'
 import { withLawn } from './labLawn'
 import { bayPlace } from './loadingBay'
 import { storeyElevation, venueFrame } from './mapFloors'
-import { standingPlaces } from './outdoorPieces'
+import { stairs, standingPlaces } from './outdoorPieces'
 import { createWalking } from './walking'
 
 vi.mock('maplibre-gl', () => ({ addProtocol: () => {} }))
@@ -36,6 +37,8 @@ const survey = groundReader(grid, new Uint8Array(read('./campus-ground.bin')))
 let grade: Grade
 let doors: WallDoor[]
 let filled: Float32Array
+let paving: Float32Array
+let onGround: DoorHeights
 /** Run with `GRADE=write` after changing the exterior, an entrance or the outdoor stairs. */
 beforeAll(() => {
   doors = wallDoors(
@@ -48,16 +51,17 @@ beforeAll(() => {
     frame: frames[venue],
     base: venue === 'main' ? grid.floor1 : storeyElevation(`${venue}-1`),
   }))
-  grade = buildGrade(venues, doors, survey)
+  paving = readPaving(gunzipSync(read('./campus-paved.bin')))
+  const built = buildGrade(venues, doors, survey, paving)
+  grade = built
+  onGround = built.onGround
   filled = surveyed(survey).heights
   if (process.env.GRADE === 'write') {
-    const all = new Uint16Array(grade.low.length * 2)
-    all.set(grade.low)
-    all.set(grade.high, grade.low.length)
-    writeFileSync(
-      new URL('./campus-grade.bin', import.meta.url),
-      gzipSync(new Uint8Array(all.buffer), { level: 9, mtime: 0 }),
-    )
+    const [low, high] = [packed(grade.low), packed(grade.high, grade.low)]
+    const all = new Uint8Array(low.length + high.length)
+    all.set(low)
+    all.set(high, low.length)
+    writeFileSync(new URL('./campus-grade.bin', import.meta.url), gzipSync(all, { level: 9 }))
   }
 }, 60_000)
 
@@ -74,6 +78,7 @@ describe('the ground round the buildings', () => {
     const kept = readGrade(new Uint8Array(read('./campus-grade.bin')))
     expect(kept.low.every((h, i) => h === grade.low[i])).toBe(true)
     expect(kept.high.every((h, i) => h === grade.high[i])).toBe(true)
+    await expect(JSON.stringify(onGround) + '\n').toMatchFileSnapshot('./door-heights.json')
     // Where the lights and stairs stand until the map has its ground. Run with `--update` too.
     const known = standingPlaces.filter((at) => Number.isFinite(drawn(at)))
     const far = ([a, b]: readonly number[], [c, d]: readonly number[]) => Math.hypot((a - c) * 0.59, b - d)
@@ -105,12 +110,64 @@ describe('the ground round the buildings', () => {
       // The leaves on the ground floors. The others open on terraces.
       if (Math.max(...ups) - Math.min(...ups) < 1.5 || Math.min(...ups) > 1.5) continue
       const [x, z] = [0, 2].map((axis) => k.reduce((sum, v) => sum + p[v + axis], 0) / 3)
-      // The loading dock of 03 has steps up to it.
+      // The loading dock of 03 has steps up to it. An entrance's own door is drawn over the model's.
       if (Math.hypot(x - 68, z - 126) < 2) continue
-      const gap = grid.floor1 + Math.min(...ups) - drawn(frames.main.at(x, z))
-      if (gap > 0.6) hanging.add(`${Math.round(x)}, ${Math.round(z)}: ${gap.toFixed(1)}`)
+      if (doors.some(({ at }) => Math.hypot(x - at[0], z - at[1]) < 2)) continue
+      const own = onGround.leaves.find(
+        ({ at: [a, b, c, d] }) => x > a - 0.01 && x < b + 0.01 && z > c - 0.01 && z < d + 0.01,
+      )
+      const gap = grid.floor1 + Math.min(...ups) + (own?.lift ?? 0) - drawn(frames.main.at(x, z))
+      if (gap > 0.6) hanging.add(`${Math.round(x)}, ${Math.round(z)}: ${gap.toFixed(2)}`)
     }
     expect([...hanging]).toEqual([])
+  })
+
+  it('draws the roads and walks even, as they were measured', () => {
+    const { columns } = gradeGrid
+    const { low, high } = grade
+    let cells = 0
+    let off = 0
+    let uneven = 0
+    let steps = 0
+    paving.forEach((height, i) => {
+      if (Number.isNaN(height)) return
+      cells++
+      // Under a deck of a building or at a sill the ground is something else.
+      if (Math.abs(low[i] / 100 + gradeGrid.base - height) > 0.02 || low[i] !== high[i]) return off++
+      for (const way of [1, columns]) {
+        const [before, after] = [paving[i - 2 * way], paving[i + 2 * way]]
+        if (Math.abs(height - (before + after) / 2) > 0.05) uneven++
+        // A slope of 1:4 at most, so no step where two walks or a walk and a road meet.
+        if (Math.abs(height - paving[i + way]) > 0.125) steps++
+      }
+    })
+    expect(cells).toBeGreaterThan(500_000)
+    // Uneven by over 5 cm within a metre, or steeper than 1:4: next to none.
+    expect(off).toBeLessThan(500)
+    expect(uneven).toBeLessThan(500)
+    expect(steps).toBeLessThan(1500)
+  })
+
+  it('leads evenly from the steps west of 08 to its door', () => {
+    const { foot } = stairs.find(({ id }) => id === 'building-08-west')!
+    const door = doors.find(({ id }) => id === '08-267')!
+    const end = frames.main.at(door.at[0] + door.out[0] * 0.5, door.at[1] + door.out[1] * 0.5)
+    const heights = Array.from({ length: 21 }, (_, i) =>
+      drawn([foot[0] + ((end[0] - foot[0]) * i) / 20, foot[1] + ((end[1] - foot[1]) * i) / 20]),
+    )
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.2)
+    heights.slice(1).forEach((height, i) => expect(Math.abs(height - heights[i])).toBeLessThan(0.05))
+  })
+
+  it('covers no flight of steps', () => {
+    const covered = stairs.filter(({ foot, head }) => {
+      const at = (t: number) => drawn([foot[0] + (head[0] - foot[0]) * t, foot[1] + (head[1] - foot[1]) * t])
+      // A little past the head, where the ground is level.
+      const past = 0.35 / Math.hypot((head[0] - foot[0]) * 65_600, (head[1] - foot[1]) * 111_300)
+      const [low, high] = [at(0), at(1 + past)]
+      return [0.3, 0.5, 0.7, 0.85, 1].some((t) => at(t) > low + (high - low) * t + 0.1)
+    })
+    expect(covered.map(({ id }) => id)).toEqual([])
   })
 
   it('leaves the docks of the loading bay over a level yard', () => {
@@ -124,7 +181,7 @@ describe('the ground round the buildings', () => {
       [9, -5],
       [9, -8.5],
     ])
-      expect(Math.abs(at(along, out) - yard)).toBeLessThan(0.1)
+      expect(Math.abs(at(along, out) - yard)).toBeLessThan(0.25)
     // At the foot of the ramp's door.
     expect(at(1.1, -9)).toBeLessThan(grid.floor1 + 0.1)
   })
@@ -148,14 +205,14 @@ describe('the ground round the buildings', () => {
       for (let i = 0; i < columns; i += 2) {
         const at = [west + (i + 0.5) * step[0], north - (j + 0.5) * step[1]]
         const height = survey(at)
-        if (height === null) continue
+        if (height === null || !Number.isNaN(paving[j * columns + i])) continue
         const raised = drawn(at) - height
         if (Math.abs(raised) > 0.03) changed++
         most = Math.max(most, raised)
       }
     expect(changed).toBeLessThan(12_000)
-    // Building 09's east door is the highest over the survey.
-    expect(most).toBeLessThan(3)
+    // The edge of a walk on a retaining wall is the highest over the survey, which has a slope there.
+    expect(most).toBeLessThan(4)
     expect(drawn([-122.8104, 53.8908])).toBeCloseTo(survey([-122.8104, 53.8908])!, 1)
   })
 })

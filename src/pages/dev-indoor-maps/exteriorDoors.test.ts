@@ -2,12 +2,15 @@ import { readFileSync } from 'node:fs'
 import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import { fitCampus, original } from './alignment'
-import { doorSill, doorVertices, stepFoot, wallDoors, type WallDoor } from './exteriorDoors'
+import doorLooks from './door-looks.json'
+import buildingMaterials from './building-materials.json'
+import { doorGroup, lookOf, opening } from './doorShapes'
+import { doorSill, wallDoors, type WallDoor } from './exteriorDoors'
 import { withLawn } from './labLawn'
 import { hideWalls, plainShell, storeyWalls } from './exteriorShell'
 import { planExits } from './floorPlanSource'
-import { storeyElevation, venueFrame, venues } from './mapFloors'
+import { storeyElevation, venues } from './mapFloors'
+import { emptyShell, toPlan, withOutside } from './outside'
 import { createWalking } from './walking'
 
 const file = (name: string) => new Uint8Array(readFileSync(new URL(name, import.meta.url)))
@@ -87,36 +90,70 @@ describe('the doors on the closed buildings', () => {
 
   it('has its sill on its own floor', () => {
     for (const door of doors) {
-      const above = doorSill(door) - storeyElevation(door.storey)
+      const above = doorSill({ ...door, lift: 0 }) - storeyElevation(door.storey)
       // Building 08, 09 and 10 have split levels.
       expect(Math.abs(above), door.id).toBeLessThan(2.3)
       expect(door.width >= 1.5 && door.width <= 2.4, door.id).toBe(true)
     }
   })
 
-  it('goes down to ground that is near, and no further than its step otherwise', () => {
-    expect(stepFoot(760, 759)).toBeCloseTo(758.7)
-    for (const terrain of [undefined, null, 0, 761, 750]) expect(stepFoot(760, terrain)).toBeCloseTo(759.85)
+  it('has a look for every way in, and none for another', () => {
+    expect(Object.keys(doorLooks.doors).sort()).toEqual(doors.map(({ id }) => id).sort())
+    for (const door of doors) {
+      const { solid, frame, glass, leaves, seen } = lookOf(door)
+      for (const material of [solid, frame, glass])
+        if (material) expect(buildingMaterials.materials, door.id).toHaveProperty([material])
+      expect(leaves, door.id).toBeGreaterThan(0)
+      expect(['yes', 'partly', 'no'], door.id).toContain(seen)
+      const { from, to } = opening(lookOf(door))
+      // Directions end at its middle.
+      expect(from < 0 && to > 0, door.id).toBe(true)
+    }
   })
 
-  it('draws outside its wall, and only its step under the sill', () => {
-    const frame = venueFrame('main', fitCampus(original))
-    const door: WallDoor = { id: '', venue: 'main', storey: '1', at: [10, 20], out: [0, -1], sill: 1, width: 2 }
-    const sill = doorSill(door, 700)
-    expect(sill).toBe(701)
-    const [wall, before] = [frame.put(10, 20, 0), frame.put(10, 19, 0)]
-    const way = [before[0] - wall[0], before[1] - wall[1]]
-    const { panels, steps } = doorVertices(frame, [door], false, 700, () => 700)
-    const read = (values: Float32Array) =>
-      Array.from({ length: values.length / 6 }, (_, i) => {
-        const [x, y] = [values[6 * i] - wall[0], values[6 * i + 1] - wall[1]]
-        return {
-          out: (x * way[0] + y * way[1]) / (way[0] ** 2 + way[1] ** 2),
-          up: values[6 * i + 2] / frame.metre - sill,
+  it('gives a new way in plain glass doors of its own width', () => {
+    expect(lookOf({ id: 'new', width: 1.9, lift: 0 })).toMatchObject({ seen: 'no', leaves: 2 })
+    const { from, to } = opening(lookOf({ id: 'new', width: 1.9, lift: 0 }))
+    expect(to - from).toBeCloseTo(1.9)
+    expect(lookOf({ id: 'new', width: 1.5, lift: 0 }).leaves).toBe(1)
+  })
+
+  it('is not set into a wall that is only drawn down into the ground', () => {
+    const front = (id: string) => {
+      const door = doors.find((found) => found.id === id)!
+      const { positions: p } = withOutside(emptyShell(), [doorGroup(door)], 'real')
+      const { at, out } = door
+      return Array.from(
+        { length: p.length / 3 },
+        (_, i) => (p[3 * i] - at[0]) * out[0] + (p[3 * i + 2] - at[1]) * out[1],
+      )
+    }
+    expect(Math.min(...front('08-156'))).toBeCloseTo(-0.16)
+    for (const id of ['10-B500', '09-260']) expect(Math.min(...front(id)), id).toBeGreaterThan(-0.05)
+  })
+
+  it('stands on its wall in the drawing colours and in it in real materials, from its sill up', () => {
+    for (const door of doors) {
+      const group = doorGroup(door)
+      const [ox, oz] = door.out
+      // The way out is on the right of the group's line, and its right is a viewer's right.
+      const [x, z] = toPlan(group, [0, -1])
+      expect([x - door.at[0], z - door.at[1]].map((v, k) => v - door.out[k]).every((v) => Math.abs(v) < 1e-9)).toBe(
+        true,
+      )
+      const base = door.venue === 'main' ? undefined : storeyElevation(`${door.venue}-1`)
+      const sill = doorSill(door) - (base ?? doorSill({ ...door, sill: 0, lift: 0 }))
+      for (const look of ['simple', 'real'] as const) {
+        const { positions: p, indices } = withOutside(emptyShell(), [group], look)
+        expect(indices.length / 3, door.id).toBeLessThan(look === 'simple' ? 60 : 90)
+        for (let i = 0; i < p.length; i += 3) {
+          const front = (p[i] - door.at[0]) * ox + (p[i + 2] - door.at[1]) * oz
+          expect(front > (look === 'simple' ? 0 : -0.2) && front < 0.12 + (lookOf(door).out ?? 0), door.id).toBe(true)
+          expect(p[i + 1] > sill - 0.1 && p[i + 1] < sill + opening(lookOf(door)).top + 0.02, door.id).toBe(true)
+          // At exactly 0 it would go down into the ground.
+          expect(p[i + 1], door.id).not.toBe(0)
         }
-      })
-    for (const { up } of read(panels)) expect(up > -0.01 && up < 3).toBe(true)
-    for (const { up } of read(steps)) expect(up > -1.35 && up < 0).toBe(true)
-    for (const { out } of [...read(panels), ...read(steps)]) expect(out > -0.01 && out < 1.2).toBe(true)
+      }
+    }
   })
 })

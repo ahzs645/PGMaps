@@ -29,7 +29,7 @@ export function sceneLayer(
   }: {
     opacity?: () => number
     offsetMetres?: () => number
-    replaceTerrain?: readonly [number, number]
+    replaceTerrain?: readonly [number, number] | (() => readonly [number, number])
     hidden?: number
     opaqueBelowMetres?: () => number | undefined
     /** Mercator units per metre when a model uses a distinct altitude scale. */
