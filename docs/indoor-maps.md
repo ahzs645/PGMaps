@@ -1433,6 +1433,9 @@ Only the solid parts of the far side, such as the ground storey's wood panels, c
 | Canfor Winter Garden (07-216) | One photograph with a camera good to about 5 cm, for the columns, struts, galleries, beams, windows and stair. The outlines are the floor drawing's; the roof's slope is the prepared exterior's | Thickness of the upper posts, the number of bars and rafters, tile size. The strut ends at the roof are read to about 0.5 m |
 | Building 03 atrium | Two photographs good to a few tenths of a metre, for the columns, beams, wood panels, skylight and colours. The storeys are `wall-storeys.json`'s | Distance between the trusses, heights of the wood and glass bands on the upper fronts, the slate band at every pair of columns |
 | Building 09 Student Commons | One photograph with a camera good to about 0.1 m, for the struts, seats, concrete wall, timber wall, windows, railing and glass end. The roof is the measured one | Thickness of the posts, the last third of the windows in the timber wall, the high windows of the south side, how far the carpet goes |
+| Building 07, Floor 1 (`courtyard-hall-07`, `courtyard-walk-07`) | Photographs joined into a picture of the floor, good to about 0.3 m: slate bands, stone piers, round columns | Piers at the east end and the first three by the courtyard are placed from the older drawing; slate by the theatre door and the shop to about 1 m |
+| 07-217 (`lounge-07-217`) | Photographs of the room: patterned carpet and three piers | None |
+| Building 06, Floors 2 and 3 (`hallways-06`) | Photographs laid on the drawing: carpets, linoleum of the lobbies, blue wall | The border and far end of the lobby by the outer doors; the strip where the carpets of Floor 3 meet |
 | Building 10 atrium | Two photographs, one good to about 0.1 m and one to a few tenths, for the columns, gallery beams, railings, west wall and lift tower | Columns by the south glass and its crossed braces (one view against the light), colour of the top painted band, size of the braces |
 
 The atrium's floors are 4.233 m apart but their drawings stand 3 m apart. `floors` moves the hall down to the drawing
@@ -1450,6 +1453,8 @@ and 3.4 m or 3 m apart, so `floors` puts the hall on the drawing on show, as in 
   sight. A fifth fan could stand behind the camera. The west bridge and the wall behind it were not seen. The roof
   beams stand 0.56 m apart all along the hall; only the twelve over the struts are drawn, so that the roof does not
   hide the floor.
+- **Student Commons, Floor 2.** Three slots along the concrete wall, with glass guards and dark handrails. The photograph
+  does not show the openings themselves; the far slot's ends are good to about 1.5 m.
 - **Building 10 atrium.** The first photograph looks from the north gallery of Floor 2 to the south-west, the second
   from the ground floor to the north. Both are from UNBC's page on the opening
   (<https://www2.unbc.ca/node/6801>). Windows on three floors of the west wall come out the same size to 0.05 m, which
@@ -1467,12 +1472,9 @@ Places where photographs and the indoor drawings differ, not corrected here:
 
 | Place | In the photographs | On the map |
 | --- | --- | --- |
-| Building 09, Floor 2 walkway | Slots along the concrete wall let light down, behind three glass guards | A whole floor |
-| Building 06, Floors 2 and 3 | Corridors have carpet; the outer end of Floor 3 has a blue wall with timber windows | Polished concrete, as every hallway |
 | Stair 07-236 | 29 steps, give or take one | 33 |
 | Stair 06-309 | 25 steps, give or take one | 27 |
-| Building 07, Floor 1 hall | Several round concrete columns, stone piers, bands of slate tiles across the floor, timber and glass shop fronts | One round column, bare hallway floor and plain walls |
-| Building 07, 07-217 | Patterned carpet, stone piers between the windows | Plain finish by use |
+| Building 07, Floor 1 hall | Timber and glass shop fronts; two or three more round columns by Enrolment Services | Plain walls; those columns are missing |
 | Winter Garden | Timber board ceiling and lamps | Left out, as before |
 
 Not drawn, because no photograph lets us measure them: the vault, struts and stone piers of the Student Street, the
@@ -3179,6 +3181,14 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   `kind`: `grass`, `woods`, `gravel`, `road`, `parking`, `walk`, `plaza` or `crossing`, or `garden`, `bed`, `water`, `track` or `plot`. `CampusRoads.tsx` draws
   them over the basemap's roads and dashed paths and under its names, in quiet tints for Simple and natural colours for Real materials, each light
   and dark. They are left out over satellite images.
+  - **Textures** In Real materials the ground has textures, all made in code (`groundTextures.ts`). One picture covers 5.63 m of
+    ground, so a paver keeps its size at every zoom. Its mean is the flat colour below it, and it fades into that colour
+    between zoom 17.6 and 17. Each zoom has its own layers, and each layer names its own picture at every whole zoom:
+    MapLibre draws a picture that a tile lacks as the last one it used, which once put the court's pavers on Parking Lot A.
+  - Sidewalk joints (`groundLines.ts`) run straight across each walk, every 1.5 m, by eye from photographs. The cracks in the
+    asphalt are made up. All plazas have the Agora court's 10 × 20 cm herringbone; its darker bands and circle are not drawn.
+  - Past the edge of campus the ground fades out over 35 m (`groundEdge.ts`), in Real materials only. The paint of the stalls
+    is white and 10 cm wide there, except in a past year.
   - The ground of campus: one shape of grass under everything, woods where it is forest, then gravel, roads, lots with their planted islands,
     walks and plazas. Positions were read from the aerial photo and the kerb lines. Edges are good to about half a metre in the open and
     less sure under trees and in shade; the woods' edge is rough on purpose. Roads and trails outside campus stay the basemap's. The ground

@@ -472,6 +472,99 @@
       "dark": "#c25b55",
       "pattern": "plain",
       "source": "Photographs of stair 07-236 and 06-309, railings."
+    },
+    "rubble-stone": {
+      "name": "Pale rubble stone",
+      "light": "#b1aca1",
+      "dark": "#646059",
+      "pattern": "stone",
+      "size": [0.45, 0.3],
+      "strength": 1,
+      "source": "Photographs of the piers in Building 07, Floor 1."
+    },
+    "entrance-carpet": {
+      "name": "Dark entrance carpet",
+      "light": "#96918a",
+      "dark": "#494643",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.5,
+      "source": "Photographs of the east entrance of Building 07. Lighter than they show, so that names stay easy to read."
+    },
+    "lounge-carpet": {
+      "name": "Patterned brown carpet",
+      "light": "#b8a48d",
+      "dark": "#5f5144",
+      "pattern": "stone",
+      "size": [0.4, 0.25],
+      "strength": 0.18,
+      "source": "Photographs of room 07-217."
+    },
+    "corridor-carpet": {
+      "name": "Dark green-grey carpet",
+      "light": "#8f9086",
+      "dark": "#474941",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.25,
+      "source": "Photographs of the hallway of Building 06, Floor 2. Lighter than they show, so that names stay easy to read."
+    },
+    "grey-carpet": {
+      "name": "Grey carpet",
+      "light": "#9d9c94",
+      "dark": "#4f4e4a",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.5,
+      "source": "Photographs of the hallway of Building 06, Floor 3."
+    },
+    "brown-carpet": {
+      "name": "Brown-grey carpet",
+      "light": "#a89a84",
+      "dark": "#554c40",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.5,
+      "source": "Photographs of the hallway of Building 06, Floor 3."
+    },
+    "carpet-strip": {
+      "name": "Dark carpet strip",
+      "light": "#6e7072",
+      "dark": "#393b3d",
+      "pattern": "plain",
+      "source": "Photographs of the bend of the hallway of Building 06, Floor 3."
+    },
+    "lobby-lino": {
+      "name": "Orange-pink linoleum",
+      "light": "#cda28d",
+      "dark": "#704f42",
+      "pattern": "concrete",
+      "size": [2, 2],
+      "strength": 0.4,
+      "source": "Photographs of the lobby 06-202."
+    },
+    "lobby-border": {
+      "name": "Grey-blue linoleum",
+      "light": "#9ba5ae",
+      "dark": "#4c545b",
+      "pattern": "concrete",
+      "size": [2, 2],
+      "strength": 0.4,
+      "source": "Photographs of the lobby 06-202."
+    },
+    "blue-wall": {
+      "name": "Bright blue wall",
+      "light": "#2f6bb8",
+      "dark": "#2d5a98",
+      "pattern": "plain",
+      "source": "Photographs of the hallway of Building 06, Floor 3."
+    },
+    "light-slot": {
+      "name": "Slot in the floor",
+      "light": "#6f7670",
+      "dark": "#2f3431",
+      "pattern": "plain",
+      "source": "Photograph of the Student Commons in Building 09, walkway of Floor 2."
     }
   },
   "surfaces": {

@@ -42,7 +42,7 @@ const SIMPLE: { light: Tones; dark: Tones } = {
     ...{ walk: '#6a675f', plaza: '#57524a', kerb: '#837e73', bar: '#aeb6c4' },
   },
 }
-/** What the ground is made of, still flat. */
+/** The colours of what the ground is made of. Its textures (`groundTextures.ts`) have the same ones in the middle. */
 const REAL: { light: Tones; dark: Tones } = {
   light: {
     ...{ grass: '#b9cc94', woods: '#94ae78', garden: '#adc389', bed: '#93aa6c', water: '#86abb5', track: '#c9b48e' },
@@ -115,7 +115,8 @@ export function CampusRoads({ dark, real }: { dark: boolean; real: boolean }) {
     const before = map.getLayer(OVER_ROADS) ? OVER_ROADS : undefined
     for (const layer of added) map.addLayer(layer, before)
     return () => {
-      for (const { id } of added) if (map.getLayer(id)) map.removeLayer(id)
+      // The textures' layers draw the same shapes.
+      for (const id of map.getLayersOrder()) if (map.getLayer(id)?.source === SOURCE) map.removeLayer(id)
       if (map.getSource(SOURCE)) map.removeSource(SOURCE)
     }
   }, [map, isLoaded, dark])
@@ -126,6 +127,23 @@ export function CampusRoads({ dark, real }: { dark: boolean; real: boolean }) {
       if (!map.getLayer(layer.id)) continue
       if (layer.type === 'fill') map.setPaintProperty(layer.id, 'fill-color', layer.paint?.['fill-color'])
       if (layer.type === 'line') map.setPaintProperty(layer.id, 'line-color', layer.paint?.['line-color'])
+    }
+  }, [map, isLoaded, dark, real])
+  // What the ground is made of goes over the flat colours, which stay and show further out. It loads with the look.
+  useEffect(() => {
+    if (!map || !isLoaded || !real) return
+    const theme = dark ? 'dark' : 'light'
+    let done = () => {}
+    let left = false
+    void import('./groundLayers').then(
+      ({ addGroundTextures }) => {
+        if (!left) done = addGroundTextures(map, SOURCE, REAL[theme], theme)
+      },
+      () => undefined,
+    )
+    return () => {
+      left = true
+      done()
     }
   }, [map, isLoaded, dark, real])
   return null
