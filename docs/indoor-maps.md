@@ -1031,7 +1031,7 @@ not have these pieces.
 
 #### Street lights, stairs, ramps and shelters
 
-`outdoor-pieces.json` has 159 lights, 18 flights of outdoor steps, two ramps, three shelters, four buildings of the
+`outdoor-pieces.json` has 159 lights, 19 flights of outdoor steps, two ramps, three shelters, four buildings of the
 new botanical garden, and the pavilion, arbour, sculpture and two bridges of the older one. `outdoorPieces.ts` builds
 them, with those of the older garden in `gardenPieces.ts`. They were found and placed by eye from street-level and campus photographs taken from several spots, then
 moved 0.6 m east and 0.8 m north, which is how far those photographs sit from this map. No photograph is kept.
@@ -1101,7 +1101,10 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
 - Loose chairs and tables are not drawn. Only about half of the street-level places were looked through, and an aerial
   photo shows nothing under trees or roofs, so a bench may be missing.
 - Left off because their place or shape was too uncertain: a low flight on the plaza
-  south-west of the Library. The steps west of Building 08 are left off because its model covers the lawn there.
+  south-west of the Library.
+- The six steps west of Building 08 (`building-08-west`) are from the aerial photo of 2026, and their heights (0.98 m) from the
+  survey. The photo of 2023 shows a rail at both sides of the top. The brown rails on both sides are drawn from that and one street-level photograph
+  of July 2024. Their length and make are a guess. Rooms of Floor 1 lie under these steps, so an open floor does not draw them (`overRooms`).
 
 None of this enters directions. A ramp here does not show that a way in is step-free.
 
@@ -1154,6 +1157,20 @@ shows from Campus Ring Road. The wall of blocks beside the hill and its railing 
 - The planters are 0.65 m over the walk by the survey. The shrubs, the skylight on the northern planter and the timber
   frames over the Dining Hall's windows are not drawn.
 
+#### The lawn west of the Teaching Laboratory
+
+The building's model goes on with the paving of Floor 2 over the lawn, the walk and the steps west of 08: about 323 m², flat, at
+4.4 m over Floor 1, with walls down to Floor 1 at its edge. Nothing of it stands there. The survey of July 2024 has open ground at 4.95 m to
+6.0 m, and the aerial photos of 2023 and 2026 and street-level photographs of July 2024 show lawn, walks and the steps.
+`prepare-exterior.py` means to leave this lawn out, but this part stayed. The ground was also pushed down to 5 cm under it.
+
+`labLawn.ts` takes the paving and its edge off when the exterior is read, and closes the building's walls beside it down to Floor 1.
+The ground covers the foot of those walls. The walk goes down to the drawing's sill in its last metres
+at the door of 08-267: the survey has the ground there about 0.6 m over that sill, so on site the way is probably level.
+
+- The walk's paving on Floor 2 south of there, by the walk between 04 and 08, is real and stays at 4.4 m. The survey has it at about 4.9 m.
+- The court between 04 and 08 has nothing of the model over it. The glazed walk between the two stands in front of it from the south.
+
 #### Ground shaped to the buildings
 
 The map's 3D ground is a smooth surface that knows nothing of the buildings. It ran up to 0.8 m over or under the
@@ -1183,7 +1200,7 @@ those doors, so the sill is probably drawn too high. The yard of Building
 03's loading bay is level from the car park to its docks, which stay over it with their steps and ramp. Floor 1
 of the main model stands about 0.55 m over the surveyed ground at nine doors, and the ground is raised to it there.
 This is for looks only: slopes, climbs and step-free answers still come from
-`campus-ground.bin`. Write the files again after changing the exterior, an entrance, an outdoor flight or `dining-terrace.json`:
+`campus-ground.bin`. Write the files again after changing the exterior, `labLawn.ts`, an entrance, an outdoor flight or `dining-terrace.json`:
 
 ```bash
 GRADE=write npx vitest run src/pages/dev-indoor-maps/groundGrade.test.ts --update
@@ -1193,7 +1210,8 @@ GRADE=write npx vitest run src/pages/dev-indoor-maps/groundGrade.test.ts --updat
 
 The closed buildings have a door at each of the 29 entrances that directions use. `exteriorDoors.ts` finds the
 outside wall nearest the entrance's sill, takes the model's own door opening where there is one, and adds the door to
-the exterior, so it fades and is cut with it. An entrance added to the network gets its door without another step;
+the exterior, so it fades and is cut with it. The sill of 08-267 is at a stair behind the outside wall, so `outerDoors`
+has the place of its door: the model's own, at the end of the walk from the steps. An entrance added to the network gets its door without another step;
 `exteriorDoors.test.ts` fails if there is no wall for it. The colour campus map marks the same entrances with green
 arrows, and "Campus, with its entrances" names them, the Sport Centre's and the Forestry Laboratory's too. The
 Forestry Laboratory's door follows its floor plan, on the west side. Directions end on the east side, so check which
@@ -2483,10 +2501,10 @@ needs a browser, and `state/logos.ts` the draft.
 
 The revision in [campus-paths.json](../src/pages/dev-indoor-maps/campus-paths.json)
 is tied to the SHA-256 of the trail source. Applying it preserves the
-original packet. The revised graph has 66 added paths. Interior bends were
+original packet. The revised graph has 93 added paths. Interior bends were
 straightened on 14 of the existing traces. Road crossings and the deck
 keep their original placement.
-The 727 routing segments form 212 continuous lines before splitting
+The 921 routing segments form 262 continuous lines before splitting
 by floor. The web map, Field and the slope overlay use the
 same curves through the revised vertices.
 
@@ -2504,8 +2522,8 @@ Each cubic uses 12 subdivisions with a 2 cm simplification tolerance.
 Each control handle spans at most one third of the shorter adjoining
 segment and extends at most 80 cm sideways. That keeps the line within
 60 cm of its original segment in the campus projection. Turns over 120
-degrees stay sharp. Preserve the 35 road intersections as straight
-segments (`roadEdges`). Two of them (e0166 and e0167) only touch the line
+degrees stay sharp. Preserve the road intersections as straight
+segments (`roadEdges`), and the paths that run on a road (W33 and W94). Two of them (e0166 and e0167) only touch the line
 of University Way, which runs along the inside of the curve beside L08.
 The terrace still uses the deck drawing. A tap on a curve projects to
 the original segment fraction for links and routing. The route highlight
@@ -2567,8 +2585,8 @@ to n0204), which had wandered up to 12 m. The corrections:
   L04 and L15 keep to the middle of `ring-walk` in `campus-roads.json`.
 - W05 leaves W06 (n1601) along the gravel track. W27 starts at n3601 on the
   sidewalk. W46 ends at n0003, where its gravel path meets L01.
-- W33 runs 0.8 m inside the edge of Campus Ring Road, where there is no
-  sidewalk. No walk is visible on the south branch of L07 (n0111), so it
+- W33 runs 0.7 m inside the edge of Campus Ring Road, where there is no
+  sidewalk. It starts from the walk west of Building 08 by the short path to Lab Parking. No walk is visible on the south branch of L07 (n0111), so it
   keeps its first trace.
 
 A node can slide along its path when a line is corrected. The stops, doors,
@@ -2590,11 +2608,26 @@ W48 to W53 follow the middle of its gravel paths, with W52 into the middle of th
 that garden and the two fenced ones west of it, so W54 goes round by the edge of the gravel road and the gravel lot to the
 Rotary Community Garden, and W55 on to the compost garden. Both have gates that may be locked.
 
+W83 to W101 came with the sidewalks of December 2026, from aerial photos of 2020, 2023 and 2026. W83 and W84 go to the
+two stair towers of Building 10, W85 to a west door of Building 08, W86 to the accessible stalls of Lab Parking, W87 into the
+court north of Building 04, W88 to Lot B's north entrance. W89 to W92 are the trails east of the pond and along the
+creek, with their ways to University Way. W93 is the walk east of Neyoh, W94 the lane behind Keyoh, on a road, and W95 its
+back door. W100 is Neyoh's east door and W101 the bench by the pond. W96, W97 and W98 go to doors of the Sport Centre, the Conference Centre and the Library, and W99 to the steps of
+the Bioenergy Plant. The edges on W94 are road, so directions warn of vehicles. Nobody has walked them.
+
+- The last edge of W27 (e3705) has six steps down to the west door of Building 08. The lidar of July 2024 has the walk at
+  766.84 m and the foot at 765.86 m, over 1.5 m. They are drawn as `building-08-west`.
+- Not in directions, though drawn: the trail to the creek, which goes on under the road bridge and out of our map; the lane between Keyoh
+  and the Childcare Centre, and the Childcare Centre's service gate; the garden road to the south-west and the garden
+  track; the gravel roads west and north of the Bioenergy Plant, where there is a gate, and the trail through the woods (`north-woods-trail`)
+  between them; the north-east door of Building 14, which no walk was seen to reach from the rest of campus.
+- Not seen: the doors at the ends of W84, W95 and W96. The paving up to them was.
+
 Every path is in one connected network apart from L16, which goes through
 Building 04. The remaining loose ends are doors, parking lots (n0204, n0267,
-n1803, n1902, n2005, n2302, n5102, n5202, n5301, n6906, n8120, n8316), the bus shelter
-(n0337), the older garden's rock garden (n8366) and pavilion (n8368), the kerb of Campus Ring Road (n0008) and
-the edge of the mapped area (n2504, n5503).
+n1803, n1902, n2005, n2302, n5102, n5202, n5301, n6906, n8120, n8316, n8740, n8757), the bus shelter
+(n0337), the older garden's rock garden (n8366) and pavilion (n8368), the kerb of Campus Ring Road (n0008), the
+steps of the Bioenergy Plant (n8810), the court north of Building 04 (n8755) and the edge of the mapped area (n8811).
 
 Before W39 to W46 were added, the walking preview was swept with the
 default alignment and no exclusions. It found all 3,306 directed trips between different outdoor stops. Of these, 114
@@ -3016,6 +3049,23 @@ counters. These sources disagree:
 - **IT Service Desk** is 08-265 on its own page and 08-264 on others.
 - **Continuing Studies** still lists 10-1024 on its registration page, now a physical therapy room.
 - **Enhanced Forestry Laboratory** is building 12 on UNBC's page and 11 on this map.
+- **NBC-NIRS** at 10-3540 is reported. The drawing says "Research Office" and no page gives a room.
+- **Robotics Lab** is 10-2054 on Computer Science's page. The drawing's "TEXK Robotics Lab" at 08-459 is kept too.
+- **Research Data Centre** at 05-135C is reported. The drawing says "Project Room". Search results quote its analyst's
+  library page as "Room 5-135", which the drawing calls the vestibule beside it.
+- **Health Research Institute** is "TAL 1506" on its contact page, which is 10-1506. An older copy said 1586.
+- **Northern FIRE** at 04-250 is its mailing address.
+
+[SparkLab's research directory](https://sparklab.unbc.ca/researchers/?directory=labs) lists 41 labs, centres and
+programs and gives no rooms. It was read on 2026-12-26. Those with a room on this map link to their entry there:
+**SparkLab directory** on their card. No public page gives a room for the others on campus:
+
+- Bartels, Hydro-Climate Informatics, INFORM, NORREL, the Plant Lab, WEB, MOSH, NWEC, LEAPH, Lifespan Development,
+  Social Robotics, the Terahertz Innovation Hub, rock mechanics, the aquatic facilities and the wildlife tissue
+  biobank. The drawing names 04-304 and 04-308 "Soils Research Lab" and 04-319 "Wildlife Biology", which may be
+  some of these, but nothing says so. Add one when its room is known.
+- Off campus: Wood Innovation Research Laboratory and the vibration and acoustics lab in it, SparkLab, the
+  Northern Centre for Clinical Research (University Hospital) and the research forests.
 
 Where the vectors came from. Replace any of them with the owner's file if one turns up:
 
@@ -3312,6 +3362,22 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
     checked against the City's trail layer. W82 is the gap in the trees between the trail and the clearing. Neither has
     been walked.
 
+  - The sidewalks were gone over again in December 2026, all over campus, on the aerial photos of 2020, 2023 and 2026 and
+    street photos. 34 shapes are new, 40 changed. The ones that matter most: the walk from Campus Ring Road's crosswalk past the front
+    of Building 10 (`teaching-ring-walk`), the walks round Building 08, the walk along University Way and the trails from it, and
+    those behind the residences. The edges of the road were put right with their curbs at the round drive by Building 08, the square corner of Lab Parking, the
+    east side of Lot A (it was 2 m too far east) and the end of the road to the Bioenergy Plant.
+  - `lab-court`, `lab-east-walk`, `lab-lot-walk`, `teaching-lab-east-walk` and `teaching-north` go a little under the building's
+    drawing, whose outline is larger than the building there.
+  - The places that trees, roofs or shade hide in the photos were checked again on street photos and on how bright the ground is
+    in the lidar of July 2024, where paving and grass differ. Still not seen in any source: 2 to 3 m of `lab-court` under the bridge; the last
+    3 m to the Agora's north door; where Lot A's asphalt stops at its north-east corner, under gravel and leaves; the south-east door of
+    Building 14; the part of `sport-delivery-pad` under the roof. They are drawn straight on from what is seen beside them.
+  - `agora-west-path` was bare ground on its south side by the new `conference-ramp` in 2026, so only its paved half is drawn. Look
+    again when that work has ended. The joints of `teaching-ring-walk` are 1.6 m apart there and 1.5 m here.
+    `university-way-walk-south` is beside a road that is not drawn here, so its road side has no curb. The Power Plant's grey
+    wing in the photos is not in our outline of that building.
+
   Their edges were traced from an aerial photo, to about 0.3 m. Shapes that meet share their edge, or overlap: a strip
   of ground between two walks shows as a break in the path, and `campusPage.test.ts` looks for one.
   `campus-site.json` has both gardens' outlines too, for the printed map, and the tree lines there were cut back to the
@@ -3348,11 +3414,17 @@ back to the campus of today, and so does opening a building, a place or directio
   `until` for the first year it was gone. In this view they replace the basemap's roads inside the `area` polygon, as
   the basemap only has those of today. They were traced from the City's air photos of 1993 to 2026, to about a metre.
   A trail under trees has the line of today from the year it is recorded.
+  A `walk`, and most `gravel` and `paved` polygons, are shapes of `campus-roads.json`, `walk-lab-court-3` a part of `lab-court`. A shape
+  whose parts are not of one age is cut, each part from the first photo that shows it: 1993, 1997, 2003, 2006, 2010, 2014, 2018, 2020,
+  2023 or 2026, or the year of the building it was made with. After a change to a walk in `campus-roads.json`, change it here too.
+  Not sure: small walks "from 2003", as the photo of 1997 is too coarse to show them; those by the Childcare Centre, which opened in 1996;
+  `keyoh-back-walk`, seen in 2020 only; `keyoh-lane`; the gravel along Neyoh; `pond-bench-spur`, dated by its bench; the south
+  plaza of the garden, still being built in 2014. `east-trail` is first seen in 2014 and may be from 2011.
 - The buildings from 03 to 10 are one drawing. `shellOwners.ts` gives each of its triangles to the building it stands
   in, and folds up those of buildings that were not there yet. A shared wall stays with the older one. The links that
   the drawing has as part of Building 07 but came with 08, 09 and 10 are outlined in `areas`.
 - **Lights, outdoor stairs and ramps** have no dates of their own. `notStanding` gives each the year of the oldest road,
-  path or lot of today beside it. Marks show only when an entry in `campus-history.json` names them in `marks`.
+  path or lot of today beside it, or its own `since` if that is later. Marks show only when an entry in `campus-history.json` names them in `marks`.
 - The last step adds the proposed sites of `campus-plan.json` as flat areas. They have no height, as no design exists.
 
 ### Maps of the campus plan

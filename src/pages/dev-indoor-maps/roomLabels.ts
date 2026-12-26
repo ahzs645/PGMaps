@@ -30,6 +30,10 @@ export function selectedRoomLabel(id: string, label?: RoomLabel) {
     : label.text.replace('\n', ' · ')
 }
 
+/** The words on a chosen room's pin: the name of who is there when it comes with the number, or the room's own. */
+export const pinLabel = (id: string, own?: RoomLabel, named?: RoomLabel) =>
+  selectedRoomLabel(id, named?.text.includes(id) ? named : own)
+
 // Passages and plant. Their numbers are for the search, not for the map.
 const never =
   /corridor|circulation|hallway|stair|ves[t]?ibule|janitor|utilidor|alcove|\bcomm\b|comm closet|elevator|unnamed|^open |native ramp|catwalk|bridge|^link$|elect\b|electrical|mech\b|\bmech\b|mech room|sprinkler|fire |server|closet|entrance$|hopper/i

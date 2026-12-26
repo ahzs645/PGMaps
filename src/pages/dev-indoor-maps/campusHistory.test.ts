@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { bridges } from './bridgeDecks'
 import ground from './campus-history-ground.json'
@@ -54,6 +55,24 @@ describe('campus history', () => {
     expect(notStanding(1998)).toContain('keyoh-court')
     expect(notStanding(2004)).not.toContain('keyoh-court')
     expect(campusThen(history, 1998, notStanding(1998)).pieces).toContain('keyoh-court')
+    // These two are newer than the ground beside them.
+    expect(notStanding(2023)).toContain('cabin')
+    expect(notStanding(2006)).toContain('building-10-west-upper')
+  })
+  it("draws today's walks, each from its own year", () => {
+    const today: { id: string }[] = JSON.parse(
+      readFileSync(new URL('./campus-roads.json', import.meta.url), 'utf8'),
+    ).features
+    const walks = ground.features.filter(({ properties }) => properties.kind === 'walk')
+    expect(walks.length).toBeGreaterThan(50)
+    // `walk-lab-court-3` is a part of `lab-court`.
+    for (const { properties } of walks)
+      expect(
+        today.some(({ id }) => ('walk-' + properties.id.slice(5) + '-').startsWith(`walk-${id}-`)),
+        properties.id,
+      ).toBe(true)
+    const from = (id: string) => walks.find(({ properties }) => properties.id === id)?.properties.from
+    expect(from('walk-conference-ramp')).toBeGreaterThan(2024)
   })
   it('opens on the first campus and ends on the one of today', () => {
     expect(standing(FIRST_YEAR)).toEqual(['02', '03', '04', '05', '06', '07'])

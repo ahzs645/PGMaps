@@ -17,6 +17,7 @@ import {
 import { hideWalls, plainShell, storeyWalls } from './exteriorShell'
 import { withLoadingBay } from './loadingBay'
 import { shellVertices, venueFrame } from './mapFloors'
+import { withLawn } from './labLawn'
 import { materialPatterns } from './materialPatterns'
 
 const file = (name: string) => new Uint8Array(readFileSync(new URL(name, import.meta.url)))
@@ -24,7 +25,9 @@ const json = (name: string) => JSON.parse(new TextDecoder().decode(file(name)))
 const shell = (name: string) => decodeOpenIndoorDrawing(gunzipSync(file(name)))
 const main = withLoadingBay(
   storeyWalls(
-    hideWalls(plainShell(shell('campus-exterior.bin'), json('exterior-walls.json')), json('buried-walls.json')),
+    withLawn(
+      hideWalls(plainShell(shell('campus-exterior.bin'), json('exterior-walls.json')), json('buried-walls.json')),
+    ),
     json('wall-storeys.json'),
   ),
 )

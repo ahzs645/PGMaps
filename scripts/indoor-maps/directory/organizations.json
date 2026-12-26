@@ -842,7 +842,13 @@
         "soil testing",
         "electron microscope"
       ],
-      "logo": "nals"
+      "logo": "nals",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/nals/"
+        }
+      ]
     },
     {
       "id": "community-development-institute",
@@ -857,15 +863,34 @@
         }
       ],
       "short": "CDI",
-      "logo": "cdi"
+      "logo": "cdi",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/community-development-institute/"
+        }
+      ]
     },
     {
       "id": "health-research-institute",
       "name": "Health Research Institute",
       "kind": "research",
       "url": "https://www.unbc.ca/health-research-institute",
+      "rooms": [
+        {
+          "room": "10-1506",
+          "source": "https://www.unbc.ca/health-research-institute/contact",
+          "says": "TAL 1506"
+        }
+      ],
       "short": "HRI",
-      "logo": "hri"
+      "logo": "hri",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/health-research-institute/"
+        }
+      ]
     },
     {
       "id": "national-collaborating-centre-indigenous-health",
@@ -883,7 +908,13 @@
       "aka": [
         "nccah"
       ],
-      "logo": "nccih"
+      "logo": "nccih",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/nccih/"
+        }
+      ]
     },
     {
       "id": "institute-social-research",
@@ -903,7 +934,13 @@
       "url": "https://www.unbc.ca/nres-institute",
       "short": "NRESi",
       "logo": "nresi",
-      "place": "No office listed. Write to nresi@unbc.ca"
+      "place": "No office listed. Write to nresi@unbc.ca",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/nresi/"
+        }
+      ]
     },
     {
       "id": "enhanced-forestry-lab",
@@ -921,9 +958,16 @@
       "aka": [
         "greenhouse",
         "tree ring lab",
-        "dendro lab"
+        "dendro lab",
+        "dendrochronology"
       ],
-      "note": "UNBC’s page numbers this building 12."
+      "note": "UNBC’s page numbers this building 12.",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/tree-ring-lab/"
+        }
+      ]
     },
     {
       "id": "herbarium",
@@ -961,6 +1005,12 @@
       "aka": [
         "geography lab",
         "arcgis"
+      ],
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/gis-remote-sensing-lab/"
+        }
       ]
     },
     {
@@ -977,6 +1027,12 @@
       "short": "HPC",
       "aka": [
         "supercomputer"
+      ],
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/high-performance-computing-centre/"
+        }
       ]
     },
     {
@@ -1032,6 +1088,16 @@
           "room": "04-404",
           "source": "drawing"
         }
+      ],
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/molecular-population-genetics-lab/"
+        }
+      ],
+      "aka": [
+        "molecular and population genetics lab",
+        "dna sequencing"
       ]
     },
     {
@@ -1081,6 +1147,177 @@
           "source": "drawing"
         }
       ]
+    },
+    {
+      "id": "nirs-lab",
+      "name": "Northern BC Near-Infrared Spectroscopy Research Lab",
+      "kind": "research",
+      "url": "https://sparklab.unbc.ca/research-team/nbc-nirs/",
+      "rooms": [
+        {
+          "room": "10-3540",
+          "source": "reported"
+        }
+      ],
+      "short": "NBC-NIRS",
+      "aka": [
+        "nirs lab",
+        "near infrared",
+        "brain imaging"
+      ],
+      "note": "Led by Dr. Luke Harris and Dr. William Tippett.",
+      "show": "name"
+    },
+    {
+      "id": "computer-science-labs",
+      "name": "Computer Science Labs",
+      "kind": "research",
+      "url": "https://www.unbc.ca/computer-science/labs",
+      "rooms": [
+        {
+          "room": "08-361",
+          "what": "General use lab 1",
+          "source": "https://www.unbc.ca/computer-science/labs",
+          "says": "8-361"
+        },
+        {
+          "room": "08-456",
+          "what": "General use lab 2",
+          "source": "https://www.unbc.ca/computer-science/labs",
+          "says": "8-456"
+        },
+        {
+          "room": "08-457",
+          "what": "General use lab 3",
+          "source": "https://www.unbc.ca/computer-science/labs",
+          "says": "8-457"
+        },
+        {
+          "room": "08-455",
+          "what": "Graphics lab",
+          "source": "https://www.unbc.ca/computer-science/labs",
+          "says": "8-455"
+        },
+        {
+          "room": "08-454",
+          "what": "Networking lab",
+          "source": "https://www.unbc.ca/computer-science/labs",
+          "says": "8-454"
+        }
+      ],
+      "aka": [
+        "graphics lab",
+        "networking lab",
+        "cpsc labs"
+      ],
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/computer-science-robotics-labs/"
+        }
+      ]
+    },
+    {
+      "id": "computer-science-robotics-lab",
+      "name": "Computer Science Robotics Lab",
+      "kind": "research",
+      "url": "https://www.unbc.ca/computer-science/labs",
+      "rooms": [
+        {
+          "room": "10-2054",
+          "source": "https://www.unbc.ca/computer-science/labs",
+          "says": "10-2054"
+        }
+      ],
+      "short": "Robotics Lab",
+      "aka": [
+        "robots"
+      ],
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/computer-science-robotics-labs/"
+        }
+      ],
+      "show": "name"
+    },
+    {
+      "id": "seawise-lab",
+      "name": "Seawise Biopolymer Processing Lab",
+      "kind": "research",
+      "url": "https://matter.unbc.ca/",
+      "rooms": [
+        {
+          "room": "04-106",
+          "source": "https://www.unbc.ca/our-stories/story/unbc-names-laboratory-recognition-industry-partners-support-sustainable-innovations",
+          "says": "Room 106"
+        }
+      ],
+      "short": "Seawise Lab",
+      "aka": [
+        "matter team",
+        "materials technology",
+        "bioplastics",
+        "packaging"
+      ],
+      "note": "Run by Dr. Hossein Kazemian’s MATTER team.",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/matter-team/"
+        }
+      ],
+      "show": "name"
+    },
+    {
+      "id": "research-data-centre",
+      "name": "Research Data Centre",
+      "kind": "research",
+      "url": "https://www.unbc.ca/library/unbc-research-data-centre",
+      "short": "RDC",
+      "aka": [
+        "statistics canada",
+        "microdata"
+      ],
+      "note": "For approved researchers. In the library.",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/research-data-centre/"
+        }
+      ],
+      "rooms": [
+        {
+          "room": "05-135C",
+          "source": "reported"
+        }
+      ],
+      "show": "name"
+    },
+    {
+      "id": "northern-fire",
+      "name": "Northern Feminist Institute for Research and Evaluation",
+      "kind": "research",
+      "url": "https://www.unbc.ca/northern-fire",
+      "rooms": [
+        {
+          "room": "04-250",
+          "what": "Mailing address",
+          "source": "https://www.unbc.ca/northern-fire/contact",
+          "says": "4-250"
+        }
+      ],
+      "short": "Northern FIRE",
+      "aka": [
+        "women north network"
+      ],
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/northern-fire/"
+        }
+      ],
+      "show": "name"
     },
     {
       "id": "mace",

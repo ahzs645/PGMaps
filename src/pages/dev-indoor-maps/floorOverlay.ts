@@ -17,7 +17,7 @@ import {
 import { campusPalette, drawingColours, drawnColour, pathTypes, selectedRoomOpacity } from './presentation'
 import {
   chooseLabels,
-  selectedRoomLabel,
+  pinLabel,
   distanceTo,
   LIFTS_FROM,
   NEAR_ROUTE,
@@ -576,7 +576,7 @@ function drawFloor(
     const text = scene.labels.find((l) => l.id === chosen.id)
     const at = on(mark?.at ?? text?.at ?? frame.put(chosen.x, chosen.z, storeyElevation(storey) + 0.1))
     if (at && visible(at)) {
-      const shown = chosen.name ?? selectedRoomLabel(chosen.id, text)
+      const shown = chosen.name ?? pinLabel(chosen.id, text, state.named?.get(chosen.id))
       if (mark) {
         badge(mark.mark, at, 28)
         hits.push({ box: around(at, 28, 28), hit: { mark: mark.mark, storey: storey as Storey }, drawn: true })

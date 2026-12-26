@@ -168,7 +168,12 @@ describe('the campus drawing', () => {
       ...['display-garden-beds', 'display-garden-ponds', 'display-garden-plots'],
     ])
     // The photos show a kerb or a strip of grass between these, or they meet at another part.
-    const strips = new Set(['power-yard and west-bridge', 'agora-west-path and teaching-lab-path'])
+    const strips = new Set([
+      ...['power-yard and west-bridge', 'agora-west-path and teaching-lab-path', 'ring-road and lot-c-walk'],
+      ...['ring-road and health-lot-corner', 'ring-walk and sport-path', 'ring-walk and lot-a-corner-gravel'],
+      ...['lot-residence and ring-south-walk', 'ceremonial-road and university-way-walk-south'],
+      'sport-north-walk and sport-plaza',
+    ])
     const apart = paved.flatMap((a, i) =>
       paved.slice(i + 1).flatMap((b) => {
         if ((!a.walk && !b.walk) || a.id === b.id) return []
