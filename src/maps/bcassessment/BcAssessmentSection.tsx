@@ -10,7 +10,9 @@ import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { MapLegendPanel, MapSteppedLegend } from '@/components/ui/map-panels'
-import { Timeline } from '@/components/ui/timeline'
+import { MapRecordTimeline } from '@/components/map/MapRecordTimeline'
+import { useMapTimeline } from '@/hooks/useMapTimeline'
+import { timelineParams } from '@/lib/mapApps/mapTimelines'
 import { toggleArrayItem } from '@/hooks/useToggleArray'
 import { BcAssessmentMap } from './components/BcAssessmentMap'
 import { BcAssessmentSidebar, PropertyDetails } from './components/BcAssessmentSidebar'
@@ -129,8 +131,6 @@ function BcAssessmentPage() {
     return isAssessmentBoundaryLevel(boundary) ? SOURCE_BY_LEVEL[boundary] : 'census'
   })
   const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(() => searchParams.get('region'))
-  const initialYear = searchParams.get('assessmentYear')
-  const [showTimeline, setShowTimeline] = useState(() => !!initialYear && /^\d{4}$/.test(initialYear))
   const [showTransitStops, setShowTransitStops] = useState(() => searchParams.get('sixUnitTransit') === '1')
   const [showScheduleJ, setShowScheduleJ] = useState(() => searchParams.get('scheduleJ') === '1')
   const [showAmendments, setShowAmendments] = useState(() => searchParams.get('amendments') === '1')
@@ -168,10 +168,14 @@ function BcAssessmentPage() {
     if (maxHistoryLength === 0) return [new Date().getFullYear()]
     return assessmentYears(maxHistoryLength)
   }, [properties])
-  const [timelineYearState, setTimelineYear] = useState(() => Number(initialYear) || new Date().getFullYear())
-  const timelineYear = timelineYearOptions.includes(timelineYearState)
-    ? timelineYearState
-    : (timelineYearOptions[timelineYearOptions.length - 1] ?? timelineYearState)
+  const lastYear = timelineYearOptions[timelineYearOptions.length - 1]
+  const timeline = useMapTimeline(
+    'assessment',
+    properties.length ? { from: `${timelineYearOptions[0]}-01-01`, to: `${lastYear}-12-31` } : undefined,
+    searchParams,
+  )
+  const showTimeline = timeline.open
+  const timelineYear = timeline.view ? Number(timeline.view.date) : lastYear
 
   const filteredBaseProperties = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
@@ -281,7 +285,7 @@ function BcAssessmentPage() {
       ? null
       : {
           q: searchQuery.trim(),
-          assessmentYear: showTimeline ? String(timelineYear) : null,
+          ...timelineParams('assessment', timeline.link),
           metric: colorMetric === 'totalAssessed' ? null : colorMetric,
           boundary: boundaryLevel === 'none' ? null : boundaryLevel,
           source: boundarySource === 'census' ? null : boundarySource,
@@ -307,14 +311,6 @@ function BcAssessmentPage() {
         ),
       ),
     [filteredBaseProperties],
-  )
-
-  const timelineDateRange = useMemo(
-    () => ({
-      start: new Date(timelineYearOptions[0] ?? timelineYear, 0, 1),
-      end: new Date(timelineYearOptions[timelineYearOptions.length - 1] ?? timelineYear, 0, 1),
-    }),
-    [timelineYear, timelineYearOptions],
   )
 
   const boundaryAggregates = useBoundaryAggregates(filteredProperties, boundaryLevel)
@@ -459,8 +455,8 @@ function BcAssessmentPage() {
           }}
           onPropertyClick={handlePropertyClick}
           onClearSelection={handleClearSelection}
-          onToggleTimeline={() => setShowTimeline((current) => !current)}
-          onTimelineYearChange={setTimelineYear}
+          onToggleTimeline={timeline.toggle}
+          onTimelineYearChange={(year) => timeline.setDate(String(year))}
         />
       }
     >
@@ -514,18 +510,11 @@ function BcAssessmentPage() {
         )}
 
         {showTimeline && timelineYearOptions.length > 1 && (
-          <Timeline
-            startDate={timelineDateRange.start}
-            endDate={timelineDateRange.end}
-            currentDate={new Date(timelineYear, 0, 1)}
-            onDateChange={(date) => setTimelineYear(date.getFullYear())}
-            onClose={() => setShowTimeline(false)}
-            granularity="year"
-            bucketCounts={timelineBucketValues}
-            bucketValueFormatter={formatCompactCurrency}
-            bucketValueLabel="avg assessed"
-            percentChangeMode={{ enabled: true, label: 'YoY' }}
-            statsLabel={`${formatCompactCurrency(timelineBucketValues.get(String(timelineYear)) ?? 0)} avg assessed`}
+          <MapRecordTimeline
+            timeline={timeline}
+            counts={timelineBucketValues}
+            formatValue={formatCompactCurrency}
+            summary={`${formatCompactCurrency(timelineBucketValues.get(String(timelineYear)) ?? 0)} average assessed`}
           />
         )}
       </div>

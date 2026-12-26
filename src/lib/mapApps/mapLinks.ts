@@ -10,7 +10,7 @@ import {
   serializeWarsHeatmapSettings,
   type WarsHeatmapSettings,
 } from '../../maps/pgdata/warsDensity'
-import { foodView } from './foodView'
+import { readTimelineLink, TO_DATE, writeTimelineLink } from './mapTimelines'
 import { validRange, type Range } from './reportRange'
 
 /**
@@ -39,27 +39,15 @@ export function readExplorerLink(params: Reader): ExplorerLink {
   }
 }
 
+/** `months` is the violation window, 0 for every inspection up to the date. */
 export type FoodLink = { date: string; months: number; hazard: boolean }
 export function readFoodLink(params: Reader): FoodLink {
-  const raw = params.get('months')?.trim()
-  const months = Number(raw)
-  const date = params.get('date') ?? ''
-  return {
-    date: /^\d{4}-\d{2}(?:-\d{2})?$/.test(date) ? date : '',
-    // Older shared links spelled "all time" as violationTimeline=cumulative.
-    months:
-      params.get('violationTimeline') === 'cumulative'
-        ? 0
-        : raw && Number.isInteger(months) && months >= 0
-          ? months
-          : foodView.months,
-    hazard: params.get('mode') === 'hazard',
-  }
+  const { date, window } = readTimelineLink('food', params)
+  return { date, months: window === TO_DATE ? 0 : window, hazard: params.get('mode') === 'hazard' }
 }
-export function writeFoodLink(params: Writer, link: FoodLink) {
-  put(params, 'date', link.date)
-  put(params, 'months', link.months !== foodView.months && String(link.months))
-  put(params, 'mode', link.hazard && 'hazard')
+export function writeFoodLink(params: Writer, { date, months, hazard }: FoodLink) {
+  writeTimelineLink('food', params, { date, window: months || TO_DATE })
+  put(params, 'mode', hazard && 'hazard')
 }
 
 export type IcbcLink = { dataset: string; points: boolean; heat: boolean }
@@ -156,7 +144,7 @@ export type AssessmentLink = {
 export function readAssessmentLink(params: Reader): AssessmentLink {
   return {
     metric: ASSESSMENT_METRICS.find((metric) => metric === params.get('metric')) ?? 'totalAssessed',
-    year: year(params.get('assessmentYear')),
+    year: Number(readTimelineLink('assessment', params).date.slice(0, 4)) || undefined,
     property: params.get('property') || undefined,
     amendments: params.get('amendments') === '1',
     amendmentAddresses: params.get('amendmentAddresses') === '1',
@@ -175,5 +163,5 @@ export function writeWaterLink(params: Writer, link?: { view: 'facilities' | 'sa
 }
 export function writeAssessmentLink(params: Writer, { metric, year }: { metric: ColorMetric; year?: number }) {
   put(params, 'metric', metric !== 'totalAssessed' && metric)
-  put(params, 'assessmentYear', year !== undefined && String(year))
+  writeTimelineLink('assessment', params, year === undefined ? undefined : { date: String(year), window: 1 })
 }

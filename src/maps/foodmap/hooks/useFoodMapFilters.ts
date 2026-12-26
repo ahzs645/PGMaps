@@ -1,14 +1,9 @@
 import { HAZARD_RATINGS } from '@/lib/mapApps/foodBands'
-import { foodView } from '@/lib/mapApps/foodView'
+import { readFoodLink } from '@/lib/mapApps/mapLinks'
+import { timelineParams, TO_DATE } from '@/lib/mapApps/mapTimelines'
+import { useSearchParams } from 'react-router-dom'
 import { useMemo } from 'react'
-import {
-  numberCodec,
-  stringArrayCodec,
-  stringCodec,
-  stringUnionCodec,
-  useSetUrlParams,
-  useUrlState,
-} from '@/hooks/useUrlState'
+import { stringArrayCodec, stringCodec, stringUnionCodec, useSetUrlParams, useUrlState } from '@/hooks/useUrlState'
 import type { FoodSortOrder, HazardRating, MarkerStyle, VisualizationMode } from '../types'
 
 export const HAZARD_RATING_OPTIONS: readonly HazardRating[] = HAZARD_RATINGS
@@ -61,10 +56,6 @@ const markerStyleCodec = stringUnionCodec(
   MARKER_STYLE_OPTIONS.map((opt) => opt.value),
   'cluster',
 )
-const monthsCodec = numberCodec(foodView.months)
-// Older shared links spelled "all time" as violationTimeline=cumulative.
-const LEGACY_CUMULATIVE_PARAM = 'violationTimeline'
-const legacyTimelineCodec = stringCodec('')
 const sortCodec = stringUnionCodec(
   SORT_OPTIONS.map((opt) => opt.value),
   'name',
@@ -104,9 +95,8 @@ export function useFoodMapFilters(): { filters: FoodMapFilters; actions: FoodMap
   const [searchQuery, setSearchQuery] = useUrlState('q', searchCodec)
   const [visualizationMode, setVisualizationMode] = useUrlState('mode', modeCodec)
   const [markerStyle, setMarkerStyle] = useUrlState('dots', markerStyleCodec)
-  const [storedMonths] = useUrlState('months', monthsCodec)
-  const [legacyTimeline] = useUrlState(LEGACY_CUMULATIVE_PARAM, legacyTimelineCodec)
-  const timelineMonths = legacyTimeline === 'cumulative' ? 0 : storedMonths
+  const [searchParams] = useSearchParams()
+  const timelineMonths = readFoodLink(searchParams).months
   const [sortOrder, setSortOrder] = useUrlState('sort', sortCodec)
 
   const filters = useMemo<FoodMapFilters>(
@@ -131,8 +121,9 @@ export function useFoodMapFilters(): { filters: FoodMapFilters; actions: FoodMap
       if (patch.visualizationMode !== undefined) updates.mode = modeCodec.encode(patch.visualizationMode)
       if (patch.markerStyle !== undefined) updates.dots = markerStyleCodec.encode(patch.markerStyle)
       if (patch.timelineMonths !== undefined) {
-        updates.months = monthsCodec.encode(patch.timelineMonths)
-        updates[LEGACY_CUMULATIVE_PARAM] = null
+        const written = timelineParams('food', { date: '', window: patch.timelineMonths || TO_DATE })
+        delete written.date // It has a setter of its own.
+        Object.assign(updates, written)
       }
       if (patch.sortOrder !== undefined) updates.sort = sortCodec.encode(patch.sortOrder)
       setUrlParams(updates)

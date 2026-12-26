@@ -1,11 +1,5 @@
 import { HEATMAP_COLOR_RAMPS } from '@pgmaps/geo-toolkit/map/map-styles'
-
-export const ICBC_TIMELINE_WINDOW_OPTIONS = [
-  { value: 1, label: '1 yr' },
-  { value: 2, label: '2 yr' },
-  { value: 5, label: '5 yr' },
-  { value: -1, label: 'Cumul.' },
-]
+import { yearInSpan, type Span } from '../../lib/mapApps/mapTimelines'
 
 export interface IcbcManifestDataset {
   id: string
@@ -92,24 +86,9 @@ export function getIcbcLocationKey(feature: GeoJSON.Feature<GeoJSON.Point, IcbcC
   return `${feature.properties.dataset}:${feature.properties.location}`
 }
 
-export function aggregateIcbcCrashFeatures(
-  features: Array<GeoJSON.Feature<GeoJSON.Point, IcbcCrashProperties>>,
-  timelineEnabled: boolean,
-  timelineDate: Date | null,
-  timelineWindowSize: number,
-  yearStart: number | null,
-) {
-  let filtered = features
-  if (timelineEnabled && timelineDate) {
-    const currentYear = timelineDate.getFullYear()
-    const isCumulative = timelineWindowSize === -1
-    const rangeStart = isCumulative ? (yearStart ?? currentYear) : currentYear
-    const rangeEnd = isCumulative ? currentYear : currentYear + timelineWindowSize - 1
-    filtered = features.filter((feature) => {
-      const year = feature.properties.year
-      return year >= rangeStart && year <= rangeEnd
-    })
-  }
+/** One feature a location, with the crashes of the timeline's window added up, or of every year without one. */
+export function aggregateIcbcCrashFeatures(features: readonly IcbcCrashFeature[], span?: Span) {
+  const filtered = span ? features.filter((feature) => yearInSpan(feature.properties.year, span)) : features
 
   const byLocation = new Map<string, (typeof features)[number]>()
   for (const feature of filtered) {

@@ -6,12 +6,14 @@ import {
   type TimelineGranularity,
   type TimelineWindowSize,
 } from '@pgmaps/geo-toolkit/calculations/timeline'
+import { TIMELINE_ANCHOR } from '@/lib/mapApps/mapTimelines'
 import { MapTimeline, type MapTimelineWindow } from '@pgmaps/geo-toolkit/ui/map-timeline'
 
 /**
  * PG Maps adapter for the toolkit's `MapTimeline`: pages keep passing dates and
  * a `-1` cumulative window, and the toolkit draws the timeline from bucket
- * indices. New pages can use `MapTimeline` directly.
+ * indices. A window always ends at the current date. The maps PGMaps Field also has are described in
+ * `mapTimelines.ts` and drawn by `MapRecordTimeline`; other pages can use `MapTimeline` directly.
  */
 
 export type { TimelineGranularity }
@@ -25,8 +27,7 @@ export interface TimelineWindowOption {
 export interface TimelineWindowMode {
   size: number
   onSizeChange: (size: number) => void
-  options?: TimelineWindowOption[]
-  anchor?: 'start' | 'end'
+  options: readonly TimelineWindowOption[]
 }
 
 export interface TimelinePercentChangeMode {
@@ -57,13 +58,6 @@ interface TimelineProps {
   /** Room per axis label before the axis thins out. */
   minLabelPx?: number
 }
-
-const DEFAULT_WINDOW_OPTIONS: TimelineWindowOption[] = [
-  { value: 1, label: '1 mo' },
-  { value: 3, label: '3 mo' },
-  { value: 6, label: '6 mo' },
-  { value: -1, label: 'Cumul.' },
-]
 
 const toSize = (size: number): TimelineWindowSize => (size === -1 ? 'cumulative' : size)
 const fromSize = (size: TimelineWindowSize): number => (size === 'cumulative' ? -1 : size)
@@ -116,8 +110,8 @@ export function Timeline({
     if (!windowMode) return undefined
     return {
       size: toSize(windowMode.size),
-      anchor: windowMode.anchor,
-      options: (windowMode.options ?? DEFAULT_WINDOW_OPTIONS).map((option) => ({
+      anchor: TIMELINE_ANCHOR,
+      options: windowMode.options.map((option) => ({
         value: toSize(option.value),
         label: option.label,
       })),

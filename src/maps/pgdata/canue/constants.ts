@@ -657,10 +657,3 @@ export const CANUE_V2_DATASET_LABELS: Record<string, string> = {
 }
 
 export const CANUE_V2_PREFERRED_MEASURE_KEYS = ['aqfpm_01__pm25', 'aqsmk_01__aqsmk_01', 'pm25dale_a__pm25dal_01']
-
-export const CANUE_TIMELINE_WINDOW_OPTIONS = [
-  { value: 1, label: '1' },
-  { value: 3, label: '3' },
-  { value: 5, label: '5' },
-  { value: -1, label: 'Cumul.' },
-]

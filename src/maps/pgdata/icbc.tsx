@@ -1,7 +1,7 @@
 import { LegendSections } from '@/components/ui/legend-sections'
 import { crashSizes, crashTypes, densityScale } from '@/lib/mapApps/thematicLegends'
 import { useCallback, useMemo, useState } from 'react'
-import { useTimelineState } from '@/hooks/useTimelineState'
+import { useMapTimeline } from '@/hooks/useMapTimeline'
 import { ShieldAlert } from 'lucide-react'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource } from '@/components/map/useMapTable'
@@ -25,7 +25,6 @@ import { cn } from '@/lib/utils'
 import { formatDate, useJsonManifest } from './shared'
 
 import {
-  ICBC_TIMELINE_WINDOW_OPTIONS,
   ICBC_DATASET_HELP,
   getIcbcDatasetLabel,
   getIcbcDatasetLabelById,
@@ -41,7 +40,7 @@ import {
   icbcWeightStops,
   icbcYearCounts,
 } from './icbcData'
-export { ICBC_TIMELINE_WINDOW_OPTIONS, type IcbcManifest }
+export { type IcbcManifest }
 
 const ICBC_LOCATION_COLUMNS = [
   textColumn<IcbcCrashFeature>('location', 'Location', (feature) => feature.properties.location, { width: 260 }),
@@ -63,20 +62,12 @@ export function useIcbcData(
   initialDatasetId: string | null,
   initialShowPoints: string | null = null,
   initialShowHeatmap: string | null = null,
+  opensWith: URLSearchParams | null = null,
 ) {
   const [selectedDatasetId, setSelectedDatasetIdState] = useState<string | null>(initialDatasetId)
   const [showPoints, setShowPoints] = useState<boolean>(initialShowPoints === '1')
   const [showHeatmap, setShowHeatmap] = useState<boolean>(initialShowHeatmap !== '0')
   const [selectedLocation, setSelectedLocation] = useState<string | null>(null)
-  const {
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    disableTimeline,
-  } = useTimelineState(1)
   const manifest = useJsonManifest<IcbcManifest>(active ? '/data/icbc/manifest.json' : null)
   const datasets = useMemo(() => manifest.data?.datasets ?? [], [manifest.data])
   const selectedDataset = useMemo(() => {
@@ -114,77 +105,28 @@ export function useIcbcData(
   const yearStart = manifest.data?.yearStart ?? selectedDataset?.yearStart ?? null
   const yearEnd = manifest.data?.yearEnd ?? selectedDataset?.yearEnd ?? null
 
-  const crashDateRange = useMemo(() => {
-    if (yearStart != null && yearEnd != null) {
-      return {
-        start: new Date(yearStart, 0, 1),
-        end: new Date(yearEnd, 0, 1),
-      }
-    }
-    const now = new Date()
-    return { start: new Date(now.getFullYear(), 0, 1), end: new Date(now.getFullYear(), 0, 1) }
-  }, [yearStart, yearEnd])
+  const timeline = useMapTimeline(
+    'icbc',
+    yearStart != null && yearEnd != null ? { from: `${yearStart}-01-01`, to: `${yearEnd}-12-31` } : undefined,
+    opensWith,
+  )
+  const { span } = timeline
 
-  // The scrub defaults to the most recent available year until the user picks
-  // one explicitly; deriving it avoids a state write when the timeline opens.
-  const effectiveTimelineDate = useMemo(() => {
-    if (timelineDate) return timelineDate
-    return yearEnd != null ? new Date(yearEnd, 0, 1) : null
-  }, [timelineDate, yearEnd])
-
-  const crashFeatures = useMemo(() => {
-    return aggregateIcbcCrashFeatures(
-      rawCrashFeatures,
-      timelineEnabled,
-      effectiveTimelineDate,
-      timelineWindowSize,
-      yearStart,
-    )
-  }, [rawCrashFeatures, timelineEnabled, effectiveTimelineDate, timelineWindowSize, yearStart])
+  const crashFeatures = useMemo(() => aggregateIcbcCrashFeatures(rawCrashFeatures, span), [rawCrashFeatures, span])
 
   const typedCrashFeatures = useMemo(() => {
     if (selectedDataset?.id !== 'all_crashes') return crashFeatures
-    return [
-      ...aggregateIcbcCrashFeatures(
-        carCrashes.data?.features ?? [],
-        timelineEnabled,
-        effectiveTimelineDate,
-        timelineWindowSize,
-        yearStart,
-      ),
-      ...aggregateIcbcCrashFeatures(
-        pedestrianCrashes.data?.features ?? [],
-        timelineEnabled,
-        effectiveTimelineDate,
-        timelineWindowSize,
-        yearStart,
-      ),
-      ...aggregateIcbcCrashFeatures(
-        cyclistCrashes.data?.features ?? [],
-        timelineEnabled,
-        effectiveTimelineDate,
-        timelineWindowSize,
-        yearStart,
-      ),
-      ...aggregateIcbcCrashFeatures(
-        motorcycleCrashes.data?.features ?? [],
-        timelineEnabled,
-        effectiveTimelineDate,
-        timelineWindowSize,
-        yearStart,
-      ),
-    ]
+    return [carCrashes.data, pedestrianCrashes.data, cyclistCrashes.data, motorcycleCrashes.data].flatMap((data) =>
+      aggregateIcbcCrashFeatures(data?.features ?? [], span),
+    )
   }, [
-    carCrashes.data?.features,
+    carCrashes.data,
     crashFeatures,
-    cyclistCrashes.data?.features,
-    motorcycleCrashes.data?.features,
-    pedestrianCrashes.data?.features,
+    cyclistCrashes.data,
+    motorcycleCrashes.data,
+    pedestrianCrashes.data,
     selectedDataset?.id,
-    effectiveTimelineDate,
-    timelineEnabled,
-    timelineWindowSize,
-    yearStart,
+    span,
   ])
 
   // Per-year totals across the dataset (regardless of current scrub) — used to render the histogram.
@@ -260,15 +202,8 @@ export function useIcbcData(
     selectTableRow,
     maxCrashCount,
     totalCrashes,
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate: effectiveTimelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    crashDateRange,
+    timeline,
     yearCounts,
-    disableTimeline,
   }
 }
 
@@ -283,7 +218,7 @@ export function IcbcLayerControls({ icbc }: { icbc: IcbcState }) {
       <ToggleChip active={icbc.showHeatmap} onClick={() => icbc.setShowHeatmap(!icbc.showHeatmap)} tone="orange">
         Heatmap
       </ToggleChip>
-      <ToggleChip active={icbc.timelineEnabled} onClick={() => icbc.setTimelineEnabled(!icbc.timelineEnabled)}>
+      <ToggleChip active={icbc.timeline.open} onClick={icbc.timeline.toggle}>
         Timeline
       </ToggleChip>
     </div>

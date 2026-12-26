@@ -3,7 +3,9 @@ import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { getSpeciesColor, SPECIES_FALLBACK_COLORS } from '@/lib/mapApps/wildlifeLegend'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useTimelineState } from '@/hooks/useTimelineState'
+import { useMapTimeline } from '@/hooks/useMapTimeline'
+import { countTimeline, inSpan, timelineRange } from '@/lib/mapApps/mapTimelines'
+import { reportDay } from '@/lib/mapApps/reportRange'
 import { LoaderCircle, PawPrint } from 'lucide-react'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource } from '@/components/map/useMapTable'
@@ -23,7 +25,6 @@ import {
   ToggleChip,
 } from '@/components/ui/map-panels'
 import { AppSelect } from '@/components/ui/select'
-import type { TimelineWindowOption } from '@/components/ui/timeline'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { formatDate, useJsonManifest } from './shared'
@@ -52,13 +53,6 @@ import {
   type WarsManifest,
 } from './warsData'
 export type { WarsManifest }
-
-export const WARS_TIMELINE_WINDOW_OPTIONS: TimelineWindowOption[] = [
-  { value: 1, label: '1 yr' },
-  { value: 2, label: '2 yr' },
-  { value: 5, label: '5 yr' },
-  { value: -1, label: 'Cumul.' },
-]
 
 type WarsCrashFeature = GeoJSON.Feature<GeoJSON.Point, WarsCrashProperties>
 const monthOf = (feature: WarsCrashFeature) => getAccidentMonth(feature.properties)
@@ -117,20 +111,10 @@ function getWarsFeatureKey(feature: WarsCrashFeature): string {
   return `${feature.properties.sourceFile}-${feature.properties.id}-${feature.properties.accidentDate}`
 }
 
-function parseAccidentDate(properties: WarsCrashProperties): Date | null {
-  if (properties.accidentDate) {
-    // Keep a January 1 report in its recorded year in BC, west of UTC.
-    const parsed = new Date(
-      properties.accidentDate.length === 10 ? properties.accidentDate + 'T00:00:00' : properties.accidentDate,
-    )
-    if (!Number.isNaN(parsed.getTime())) return parsed
-  }
-  if (Number.isFinite(properties.year) && properties.year > 0) {
-    return new Date(properties.year, 0, 1)
-  }
-  return null
+/** The day a collision was recorded, or the start of its year when only that is known. */
+function accidentDay({ properties }: { properties: WarsCrashProperties }) {
+  return reportDay(properties.accidentDate) ?? (properties.year > 0 ? `${properties.year}-01-01` : undefined)
 }
-
 /** Placeholders the source spreadsheets use where no town was recorded. */
 const UNKNOWN_TOWN_VALUES = new Set(['', 'NA', 'N A', 'NONE', 'UNKNOWN'])
 
@@ -195,6 +179,7 @@ export function useWarsData(
   initialShowWinterRange: string | null = null,
   initialWinterRangeMode: string | null = null,
   initialHeatmapSettings: string | null = null,
+  opensWith: URLSearchParams | null = null,
 ) {
   const [selectedSpecies, setSelectedSpeciesState] = useState<string>(initialSpecies || ALL_SPECIES)
   const [hiddenSpecies, setHiddenSpecies] = useState<string[]>([])
@@ -208,15 +193,6 @@ export function useWarsData(
   const [selectedMonths, setSelectedMonths] = useState<number[]>([])
   const [yearMode, setYearModeState] = useState<string>(ALL_YEARS)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const {
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    disableTimeline,
-  } = useTimelineState(1)
   const winterRangeMode = parseWinterRangeMode(initialWinterRangeMode)
   const [winterRangeSelection, setWinterRangeSelection] = useState<{
     mode: WarsWinterRangeMode
@@ -284,57 +260,19 @@ export function useWarsData(
     return speciesFilteredFeatures.filter((feature) => feature.properties.year >= recentYearStart)
   }, [speciesFilteredFeatures, recentYearStart, yearMode])
 
-  const accidentDateRange = useMemo(() => {
-    if (features.length === 0) {
-      const now = new Date()
-      return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now }
-    }
-    let min: Date | null = null
-    let max: Date | null = null
-    for (const feature of features) {
-      const date = parseAccidentDate(feature.properties)
-      if (!date) continue
-      if (!min || date < min) min = date
-      if (!max || date > max) max = date
-    }
-    if (!min || !max) {
-      const now = new Date()
-      return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now }
-    }
-    return { start: min, end: max }
-  }, [features])
-
-  // The scrub defaults to the most recent accident year until the user picks
-  // one explicitly; deriving it avoids a state write when the timeline opens.
-  const effectiveTimelineDate = useMemo(() => {
-    if (timelineDate) return timelineDate
-    return features.length > 0 ? new Date(accidentDateRange.end.getFullYear(), 0, 1) : null
-  }, [timelineDate, features.length, accidentDateRange.end])
-
-  const timelineFilterRange = useMemo(() => {
-    if (!timelineEnabled || !effectiveTimelineDate) return null
-    const timelineDate = effectiveTimelineDate
-    const isCumulative = timelineWindowSize === -1
-    const startYear = isCumulative ? accidentDateRange.start.getFullYear() : timelineDate.getFullYear()
-    const endYear = isCumulative ? timelineDate.getFullYear() : timelineDate.getFullYear() + timelineWindowSize - 1
-    return {
-      start: new Date(startYear, 0, 1).getTime(),
-      end: new Date(endYear, 11, 31, 23, 59, 59, 999).getTime(),
-    }
-  }, [timelineEnabled, effectiveTimelineDate, timelineWindowSize, accidentDateRange.start])
+  const timeline = useMapTimeline(
+    'wars',
+    useMemo(() => timelineRange(features.map(accidentDay)), [features]),
+    opensWith,
+  )
+  const { span } = timeline
 
   // Timeline-filtered but month-agnostic, so the monthly chart keeps showing
   // the full seasonal distribution while a month filter is active.
   const timelineFilteredFeatures = useMemo(() => {
-    if (!timelineFilterRange) return baseFilteredFeatures
-    const { start, end } = timelineFilterRange
-    return baseFilteredFeatures.filter((feature) => {
-      const date = parseAccidentDate(feature.properties)
-      if (!date) return false
-      const t = date.getTime()
-      return t >= start && t <= end
-    })
-  }, [baseFilteredFeatures, timelineFilterRange])
+    if (!span) return baseFilteredFeatures
+    return baseFilteredFeatures.filter((feature) => inSpan(accidentDay(feature), span))
+  }, [baseFilteredFeatures, span])
 
   const filteredFeatures = useMemo(
     () => warsInMonths(timelineFilteredFeatures, selectedMonths, monthOf),
@@ -350,15 +288,15 @@ export function useWarsData(
   const activeYearRange = useMemo(() => {
     let start = yearMode === RECENT_YEARS && recentYearStart != null ? recentYearStart : null
     let end: number | null = null
-    if (timelineFilterRange) {
-      const timelineStart = new Date(timelineFilterRange.start).getFullYear()
-      const timelineEnd = new Date(timelineFilterRange.end).getFullYear()
-      start = start == null ? timelineStart : Math.max(start, timelineStart)
-      end = timelineEnd
+    if (span) {
+      // Every year up to the date: the year filter's own start stands.
+      const from = Number(span.from.slice(0, 4))
+      if (from) start = Math.max(start ?? from, from)
+      end = Number(span.to.slice(0, 4))
     }
     if (start == null && end == null) return null
     return { start, end }
-  }, [recentYearStart, timelineFilterRange, yearMode])
+  }, [recentYearStart, span, yearMode])
 
   const speciesLegendFeatures = useMemo(() => {
     const yearFiltered = features.filter((feature) => {
@@ -372,15 +310,8 @@ export function useWarsData(
             const month = getAccidentMonth(feature.properties)
             return month != null && selectedMonths.includes(month)
           })
-    if (!timelineFilterRange) return monthFiltered
-    const { start, end } = timelineFilterRange
-    return monthFiltered.filter((feature) => {
-      const date = parseAccidentDate(feature.properties)
-      if (!date) return false
-      const t = date.getTime()
-      return t >= start && t <= end
-    })
-  }, [features, recentYearStart, selectedMonths, timelineFilterRange, yearMode])
+    return span ? monthFiltered.filter((feature) => inSpan(accidentDay(feature), span)) : monthFiltered
+  }, [features, recentYearStart, selectedMonths, span, yearMode])
 
   const toggleSpeciesVisibility = useCallback((species: string) => {
     setHiddenSpecies((current) =>
@@ -420,16 +351,7 @@ export function useWarsData(
       .sort((a, b) => b.count - a.count)
   }, [speciesLegendFeatures])
 
-  const bucketCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const feature of baseFilteredFeatures) {
-      const date = parseAccidentDate(feature.properties)
-      if (!date) continue
-      const key = String(date.getFullYear())
-      counts.set(key, (counts.get(key) ?? 0) + 1)
-    }
-    return counts
-  }, [baseFilteredFeatures])
+  const bucketCounts = useMemo(() => countTimeline('year', baseFilteredFeatures, accidentDay), [baseFilteredFeatures])
 
   // Recurrent-strike sites: ~1 km cells with records from several distinct
   // years. Sorted ascending so the most recurrent sites render on top.
@@ -620,14 +542,7 @@ export function useWarsData(
     speciesLegendBreakdown,
     bucketCounts,
     recentYearStart,
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate: effectiveTimelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    accidentDateRange,
-    disableTimeline,
+    timeline,
   }
 }
 
@@ -889,7 +804,7 @@ export function WarsSidebar({ wars, showSelectedRecord = true }: { wars: WarsSta
         icon={PawPrint}
         iconClassName="text-amber-700"
         actions={
-          <ToggleChip active={wars.timelineEnabled} onClick={() => wars.setTimelineEnabled(!wars.timelineEnabled)}>
+          <ToggleChip active={wars.timeline.open} onClick={wars.timeline.toggle}>
             Timeline
           </ToggleChip>
         }

@@ -1,4 +1,3 @@
-import type { TimelineWindowOption } from '@/components/ui/timeline'
 import {
   BOUNDARY_SOURCE_OPTIONS as ALL_BOUNDARY_SOURCE_OPTIONS,
   createStudyAreaLevelOptions,
@@ -6,13 +5,6 @@ import {
   type StudyAreaSourceOption,
 } from '@/lib/studyArea'
 import type { BoundaryLevelConfig, WaterBoundaryLevel, WaterBoundarySource, WaterPointCategory } from './types'
-
-export const WATER_TIMELINE_WINDOW_OPTIONS: TimelineWindowOption[] = [
-  { value: 1, label: '1 mo' },
-  { value: 12, label: '1 yr' },
-  { value: 60, label: '5 yr' },
-  { value: -1, label: 'Cumul.' },
-]
 
 export const WATER_POINT_COLORS: Record<WaterPointCategory, string> = {
   facility: '#2563eb',

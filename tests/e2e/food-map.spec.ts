@@ -119,7 +119,7 @@ test.describe('Food Map', () => {
     await expect(dialog.getByText('1 available', { exact: true })).toBeVisible()
     await safetyFilters.click()
     await expect(dialog.getByText('1 available', { exact: true })).toBeVisible()
-    await dining.getByRole('button', { name: 'All', exact: true }).click()
+    await dining.getByRole('button', { name: 'To date', exact: true }).click()
     await expect(dialog.getByText('4 available', { exact: true })).toBeVisible()
 
     // Closing the panel keeps its choices.
@@ -315,8 +315,8 @@ test.describe('Food Map', () => {
       await expect(timeline(page)).toContainText('1 inspection · 3 critical')
       await expect(page).not.toHaveURL(/date=/)
 
-      await timeline(page).getByRole('group', { name: 'Window' }).getByRole('button', { name: 'All', exact: true }).click()
-      await expect(page).toHaveURL(/months=0/)
+      await timeline(page).getByRole('group', { name: 'Window' }).getByRole('button', { name: 'To date', exact: true }).click()
+      await expect(page).toHaveURL(/window=all/)
       await expect(scrubber(page)).toHaveAttribute('aria-valuetext', 'Through Apr 2025')
       await expect(timeline(page)).toContainText('4 inspections · 9 critical')
     })
@@ -340,6 +340,9 @@ test.describe('Food Map', () => {
     })
 
     test('older all-time links keep working', async ({ page }) => {
+      await page.goto('/foodmap?months=0', { waitUntil: 'domcontentloaded' })
+      await page.getByRole('button', { name: 'Timeline', exact: true }).click()
+      await expect(scrubber(page)).toHaveAttribute('aria-valuetext', 'Through Apr 2025')
       await page.goto('/foodmap?violationTimeline=cumulative', { waitUntil: 'domcontentloaded' })
       await page.getByRole('button', { name: 'Timeline', exact: true }).click()
       await expect(scrubber(page)).toHaveAttribute('aria-valuetext', 'Through Apr 2025')
@@ -378,8 +381,8 @@ test.describe('Food Map', () => {
     const periodDonuts = await donutPaths.evaluateAll((paths) => paths.map((path) => path.outerHTML).join(''))
 
     await page.getByRole('button', { name: 'Timeline', exact: true }).click()
-    await page.getByRole('group', { name: 'Window' }).getByRole('button', { name: 'All', exact: true }).click()
-    await expect(page).toHaveURL(/months=0/)
+    await page.getByRole('group', { name: 'Window' }).getByRole('button', { name: 'To date', exact: true }).click()
+    await expect(page).toHaveURL(/window=all/)
     await expect.poll(
       () => donutPaths.evaluateAll((paths) => paths.map((path) => path.outerHTML).join('')),
       { timeout: 15_000 },

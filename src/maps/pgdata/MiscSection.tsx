@@ -20,6 +20,9 @@ export default function MiscSection() {
     // An open table belongs to the tab it was opened on.
     params.delete('table')
     params.delete('row')
+    // So does an open timeline, whose date every map keeps under the same name.
+    params.delete('date')
+    params.delete('window')
     setSearchParams(params)
   }
 

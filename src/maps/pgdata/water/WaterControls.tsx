@@ -17,12 +17,8 @@ export function WaterLayerControls({ water }: { water: WaterState }) {
       <ToggleChip active={water.showHeatmap} onClick={() => water.setShowHeatmap((current) => !current)} tone="cyan">
         {water.showHeatmap ? 'Hide heatmap' : 'Show heatmap'}
       </ToggleChip>
-      <ToggleChip
-        active={water.timelineEnabled}
-        onClick={() => water.setTimelineEnabled((current) => !current)}
-        tone="violet"
-      >
-        {water.timelineEnabled ? 'Hide timeline' : 'Show timeline'}
+      <ToggleChip active={water.timeline.open} onClick={water.timeline.toggle} tone="violet">
+        {water.timeline.open ? 'Hide timeline' : 'Show timeline'}
       </ToggleChip>
     </div>
   )

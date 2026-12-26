@@ -2,15 +2,8 @@ import { timelineBucketKey } from '@pgmaps/geo-toolkit/calculations/timeline'
 import type { HazardRating, Inspection, Restaurant } from './types'
 
 import { parseInspectionDate, startOfMonth } from '@/lib/mapApps/foodView'
+import { dateOf, dayOf, encodeTimelineDate, resolveTimelineDay } from '@/lib/mapApps/mapTimelines'
 export { parseInspectionDate, startOfMonth, endOfMonth } from '@/lib/mapApps/foodView'
-
-export const WINDOW_OPTIONS = [
-  { value: 3, label: '3 mo' },
-  { value: 6, label: '6 mo' },
-  { value: 12, label: '1 yr' },
-  { value: 24, label: '2 yr' },
-  { value: -1, label: 'All' },
-]
 
 /** Worst-last, so a rise in rank is a worse rating. Unknown is not a rating. */
 const RATING_RANK: Partial<Record<HazardRating, number>> = { Low: 0, Moderate: 1, High: 2 }
@@ -67,7 +60,7 @@ export function inspectionMonthRange(restaurants: readonly TimelineRestaurant[])
 
 /** The `date` URL param for a month, e.g. "2024-03". */
 export function encodeTimelineMonth(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+  return encodeTimelineDate('month', dayOf(date))
 }
 
 /**
@@ -75,12 +68,7 @@ export function encodeTimelineMonth(date: Date): string {
  * unreadable param means the latest month with inspections.
  */
 export function resolveTimelineMonth(raw: string, range: InspectionMonthRange): Date {
-  const match = raw.match(/^(\d{4})-(\d{2})(?:-\d{2})?$/)
-  const month = match ? Number(match[2]) : 0
-  if (!match || month < 1 || month > 12) return range.end
-  const date = new Date(Number(match[1]), month - 1, 1)
-  if (date < range.start) return range.start
-  return date > range.end ? range.end : date
+  return dateOf(resolveTimelineDay('month', raw, { from: dayOf(range.start), to: dayOf(range.end) }))
 }
 
 /**

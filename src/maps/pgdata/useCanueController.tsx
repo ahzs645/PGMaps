@@ -1,4 +1,5 @@
 import { readCanueGrid } from './canue/grid'
+import { readCanuePeriod } from './canue/variables'
 import { useCallback, useMemo, useState } from 'react'
 import { PG_CENTER } from '@/components/ui/map-styles'
 import { useJsonManifest } from './shared'
@@ -33,6 +34,7 @@ import {
   type CanueV2MetadataLookup,
 } from './canueCore'
 
+const NO_PARAMS = new URLSearchParams()
 interface UseCanueControllerArgs {
   activeTab: string
   searchParams: URLSearchParams
@@ -135,13 +137,12 @@ export function useCanueController({ activeTab, searchParams }: UseCanueControll
     renderLabel: renderCanueDisplayLabel,
     catalog: canueV2Catalog.data,
     metadata: canueV2Metadata.data,
-    searchParams,
+    // Another map's date is not a CANUE year.
+    searchParams: activeTab === 'canue' ? searchParams : NO_PARAMS,
   })
   const {
     canueTimelineEnabled,
     setCanueTimelineEnabled,
-    canueTimelineWindowSize,
-    setCanueTimelineWindowSize,
     canueTimelineIsMonthly,
     canueTimelineSelections,
     canueTimelineBucketKeys,
@@ -156,6 +157,7 @@ export function useCanueController({ activeTab, searchParams }: UseCanueControll
     canueTimelineGridScale,
   } = useCanueTimeline({
     activeTab,
+    opensDated: activeTab === 'canue' && readCanuePeriod(searchParams).open,
     canueBoundaryLevel,
     canueBoundarySource,
     selectedCanueV2FamilyEntry,
@@ -323,8 +325,6 @@ export function useCanueController({ activeTab, searchParams }: UseCanueControll
     setShowCanueGraphs,
     canueTimelineEnabled,
     setCanueTimelineEnabled,
-    canueTimelineWindowSize,
-    setCanueTimelineWindowSize,
     selectedCanueGraphKeys,
     canueManifest,
     canueV2Catalog,

@@ -1,6 +1,7 @@
 import { useAtom, useAtomInitialValues } from '@effect/atom-react'
 import { useCallback, useMemo } from 'react'
-import { useTimelineState } from '@/hooks/useTimelineState'
+import { useMapTimeline } from '@/hooks/useMapTimeline'
+import { countTimeline, dayOf, inSpan, timelineRange } from '@/lib/mapApps/mapTimelines'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { point } from '@turf/helpers'
@@ -95,7 +96,9 @@ export function useWaterLink(params: URLSearchParams) {
   ])
 }
 
-export function useWaterData(active: boolean) {
+const sampleDay = ({ date }: { date: Date | null }) => date && dayOf(date)
+
+export function useWaterData(active: boolean, opensWith: URLSearchParams | null = null) {
   // The tab's choices are atoms of the page's registry (`state/water.ts`).
   const [boundarySource, setBoundarySource] = useAtom(waterBoundarySourceAtom)
   const [boundaryLevel, setBoundaryLevel] = useAtom(waterBoundaryLevelAtom)
@@ -113,15 +116,6 @@ export function useWaterData(active: boolean) {
   const [showHeatmap, setShowHeatmap] = useAtom(waterShowHeatmapAtom)
   const [selectedFacilityId, setSelectedFacilityId] = useAtom(waterSelectedFacilityAtom)
   const [showSelectedFacilityReport, setShowSelectedFacilityReport] = useAtom(waterShowReportAtom)
-  const {
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    disableTimeline,
-  } = useTimelineState(12)
 
   const manifest = useWaterJson<WaterManifest>(active, 'water_download_manifest.json')
   const facilitiesJson = useWaterJson<unknown>(active, waterFiles.facilities)
@@ -338,46 +332,12 @@ export function useWaterData(active: boolean) {
       ? sampleParameterFilter
       : 'all'
 
-  const sampleDateRange = useMemo(() => {
-    let min: Date | null = null
-    let max: Date | null = null
-    for (const sample of samples) {
-      if (!sample.date) continue
-      if (!min || sample.date < min) min = sample.date
-      if (!max || sample.date > max) max = sample.date
-    }
-    const now = new Date()
-    return {
-      start: min ?? new Date(now.getFullYear(), 0, 1),
-      end: max ?? new Date(now.getFullYear(), now.getMonth(), 1),
-    }
-  }, [samples])
-
-  // The scrub defaults to the most recent sample month until the user picks
-  // one explicitly; deriving it avoids a state write when the timeline opens.
-  const effectiveTimelineDate = useMemo(() => {
-    if (timelineDate) return timelineDate
-    return samples.length > 0 ? new Date(sampleDateRange.end.getFullYear(), sampleDateRange.end.getMonth(), 1) : null
-  }, [timelineDate, samples.length, sampleDateRange.end])
-
-  const timelineFilterRange = useMemo(() => {
-    if (!timelineEnabled || !effectiveTimelineDate) return null
-    const timelineDate = effectiveTimelineDate
-    const isCumulative = timelineWindowSize === -1
-    const start = isCumulative
-      ? new Date(sampleDateRange.start.getFullYear(), sampleDateRange.start.getMonth(), 1)
-      : new Date(timelineDate.getFullYear(), timelineDate.getMonth(), 1)
-    const end = new Date(
-      timelineDate.getFullYear(),
-      timelineDate.getMonth() + (isCumulative ? 1 : timelineWindowSize),
-      0,
-      23,
-      59,
-      59,
-      999,
-    )
-    return { start: start.getTime(), end: end.getTime() }
-  }, [sampleDateRange.start, effectiveTimelineDate, timelineEnabled, timelineWindowSize])
+  const timeline = useMapTimeline(
+    'water',
+    useMemo(() => timelineRange(samples.map(sampleDay)), [samples]),
+    opensWith,
+  )
+  const { span } = timeline
 
   const filteredSamples = useMemo(() => {
     return samples.filter((sample) => {
@@ -386,12 +346,9 @@ export function useWaterData(active: boolean) {
         const parameter = sample.parameter || (sample.kind === 'bacteriological' ? 'Bacteriological' : 'Unknown')
         if (parameter !== effectiveSampleParameterFilter) return false
       }
-      if (!timelineFilterRange) return true
-      if (!sample.date) return false
-      const time = sample.date.getTime()
-      return time >= timelineFilterRange.start && time <= timelineFilterRange.end
+      return !span || inSpan(sampleDay(sample), span)
     })
-  }, [sampleKindFilter, effectiveSampleParameterFilter, samples, timelineFilterRange])
+  }, [sampleKindFilter, effectiveSampleParameterFilter, samples, span])
 
   const facilityLookup = useMemo(
     () => ({
@@ -402,8 +359,7 @@ export function useWaterData(active: boolean) {
   )
 
   const activeFacilityIds = useMemo(() => {
-    const sampleFilterActive =
-      timelineFilterRange != null || sampleKindFilter !== 'all' || effectiveSampleParameterFilter !== 'all'
+    const sampleFilterActive = span != null || sampleKindFilter !== 'all' || effectiveSampleParameterFilter !== 'all'
     if (!sampleFilterActive) return null
     const ids = new Set<string>()
     for (const sample of filteredSamples) {
@@ -413,7 +369,7 @@ export function useWaterData(active: boolean) {
       if (facility) ids.add(facility.id)
     }
     return ids
-  }, [facilityLookup, filteredSamples, sampleKindFilter, effectiveSampleParameterFilter, timelineFilterRange])
+  }, [facilityLookup, filteredSamples, sampleKindFilter, effectiveSampleParameterFilter, span])
 
   const facilityFilteredSampleCounts = useMemo(() => {
     const counts = new Map<string, number>()
@@ -518,15 +474,7 @@ export function useWaterData(active: boolean) {
     [selectedFacility],
   )
 
-  const bucketCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const sample of samples) {
-      if (!sample.date) continue
-      const key = `${sample.date.getFullYear()}-${String(sample.date.getMonth()).padStart(2, '0')}`
-      counts.set(key, (counts.get(key) ?? 0) + 1)
-    }
-    return counts
-  }, [samples])
+  const bucketCounts = useMemo(() => countTimeline('month', samples, sampleDay), [samples])
 
   const heatmapData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(
     () => ({
@@ -768,15 +716,8 @@ export function useWaterData(active: boolean) {
     selectTableRow,
     showSelectedFacilityReport,
     setShowSelectedFacilityReport,
-    sampleDateRange,
     bucketCounts,
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate: effectiveTimelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    disableTimeline,
+    timeline,
     heatmapData,
     facilityPointData,
     boundaries,

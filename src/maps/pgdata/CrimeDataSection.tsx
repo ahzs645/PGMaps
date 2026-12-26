@@ -1,6 +1,8 @@
 import { pointDensityKeys } from '@/lib/mapApps/densityLegend'
 import { useCallback, useMemo, useState } from 'react'
-import { useTimelineState } from '@/hooks/useTimelineState'
+import { useMapTimeline } from '@/hooks/useMapTimeline'
+import { countTimeline, inSpan, timelineParams, timelineRange } from '@/lib/mapApps/mapTimelines'
+import { reportDay } from '@/lib/mapApps/reportRange'
 import { useSearchParams } from 'react-router-dom'
 import { useUrlParamSync } from '@/hooks/useUrlState'
 import { formatNumber } from '@/lib/format'
@@ -10,7 +12,7 @@ import { LegendItem, MapGradientLegendItem, MapLegendPanel, MapLegendSection } f
 import { CrimeMap } from './components/CrimeMap'
 import { CrimeSidebar } from './components/CrimeSidebar'
 import { CRIME_TABLE_COLUMNS } from './components/CrimeTable'
-import { Timeline } from '@/components/ui/timeline'
+import { MapRecordTimeline } from '@/components/map/MapRecordTimeline'
 import { getCrimeCategory, CRIME_CATEGORY_COLORS } from './constants'
 import { useCrimeData } from './hooks/useCrimeData'
 import type { CrimeIncident, CrimeCategory } from './types'
@@ -34,15 +36,6 @@ export default function CrimeDataSection() {
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') || '')
   const [showHeatmap, setShowHeatmap] = useState(() => searchParams.get('heatmap') === '1')
   const [selectedIncident, setSelectedIncident] = useState<CrimeIncident | null>(null)
-  const {
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    disableTimeline,
-  } = useTimelineState(1)
 
   const allYears = useMemo(() => {
     const years = new Set(incidents.map((inc) => inc.date.getUTCFullYear()))
@@ -71,51 +64,23 @@ export default function CrimeDataSection() {
     })
   }, [incidents, selectedCategories, selectedYears, selectedCommunity, searchQuery])
 
-  const incidentDateRange = useMemo(() => {
-    if (incidents.length === 0) {
-      const now = new Date()
-      return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now }
-    }
-    let min = incidents[0].date
-    let max = incidents[0].date
-    for (const inc of incidents) {
-      if (inc.date < min) min = inc.date
-      if (inc.date > max) max = inc.date
-    }
-    return { start: min, end: max }
-  }, [incidents])
+  // The day the source recorded, not the reader's: its dates are midnight in British Columbia.
+  const days = useMemo(() => new Map(incidents.map((inc) => [inc, reportDay(inc.date)])), [incidents])
+  const timeline = useMapTimeline(
+    'crime',
+    useMemo(() => timelineRange(days.values()), [days]),
+    searchParams,
+  )
+  const { span } = timeline
+  const monthCounts = useMemo(
+    () => countTimeline('month', baseFilteredIncidents, (inc) => days.get(inc)),
+    [baseFilteredIncidents, days],
+  )
 
-  // The scrub defaults to the most recent incident month until the user picks
-  // one explicitly; deriving it avoids a state write when the timeline opens.
-  const effectiveTimelineDate = useMemo(() => {
-    if (timelineDate) return timelineDate
-    return incidents.length > 0
-      ? new Date(incidentDateRange.end.getFullYear(), incidentDateRange.end.getMonth(), 1)
-      : null
-  }, [timelineDate, incidents.length, incidentDateRange.end])
-
-  const filteredIncidents = useMemo(() => {
-    if (!timelineEnabled || !effectiveTimelineDate) return baseFilteredIncidents
-    const timelineDate = effectiveTimelineDate
-    const isCumulative = timelineWindowSize === -1
-    const startMs = isCumulative
-      ? new Date(incidentDateRange.start.getFullYear(), incidentDateRange.start.getMonth(), 1).getTime()
-      : new Date(timelineDate.getFullYear(), timelineDate.getMonth(), 1).getTime()
-    const monthsForward = isCumulative ? 1 : timelineWindowSize
-    const endMs = new Date(
-      timelineDate.getFullYear(),
-      timelineDate.getMonth() + monthsForward,
-      0,
-      23,
-      59,
-      59,
-      999,
-    ).getTime()
-    return baseFilteredIncidents.filter((inc) => {
-      const t = inc.date.getTime()
-      return t >= startMs && t <= endMs
-    })
-  }, [baseFilteredIncidents, timelineEnabled, effectiveTimelineDate, timelineWindowSize, incidentDateRange.start])
+  const filteredIncidents = useMemo(
+    () => (span ? baseFilteredIncidents.filter((inc) => inSpan(days.get(inc), span)) : baseFilteredIncidents),
+    [baseFilteredIncidents, days, span],
+  )
 
   // Sync filters to URL for shareable links. This used to build from an empty
   // URLSearchParams, which silently dropped every param this section does not
@@ -125,6 +90,7 @@ export default function CrimeDataSection() {
     q: searchQuery,
     community: selectedCommunity,
     heatmap: showHeatmap ? '1' : null,
+    ...timelineParams('crime', timeline.link),
   })
 
   const toggleCategory = useCallback((category: CrimeCategory) => {
@@ -213,7 +179,7 @@ export default function CrimeDataSection() {
           selectedCommunity={selectedCommunity}
           searchQuery={searchQuery}
           showHeatmap={showHeatmap}
-          timelineEnabled={timelineEnabled}
+          timelineEnabled={timeline.open}
           loading={loading}
           error={error}
           allYears={allYears}
@@ -226,7 +192,7 @@ export default function CrimeDataSection() {
           onCommunityChange={setSelectedCommunity}
           onSearchChange={setSearchQuery}
           onToggleHeatmap={() => setShowHeatmap((h) => !h)}
-          onToggleTimeline={() => setTimelineEnabled((t) => !t)}
+          onToggleTimeline={timeline.toggle}
           onIncidentClick={setSelectedIncident}
           onClearSelection={() => setSelectedIncident(null)}
           // Layers
@@ -248,17 +214,11 @@ export default function CrimeDataSection() {
         />
 
         {/* Timeline */}
-        {timelineEnabled && !loading && effectiveTimelineDate && (
-          <Timeline
-            startDate={incidentDateRange.start}
-            endDate={incidentDateRange.end}
-            currentDate={effectiveTimelineDate}
-            onDateChange={setTimelineDate}
-            onClose={disableTimeline}
-            windowMode={{
-              size: timelineWindowSize,
-              onSizeChange: setTimelineWindowSize,
-            }}
+        {!loading && (
+          <MapRecordTimeline
+            timeline={timeline}
+            counts={monthCounts}
+            summary={`${formatNumber(filteredIncidents.length)} incidents`}
           />
         )}
 

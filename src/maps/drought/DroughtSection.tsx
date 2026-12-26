@@ -1,13 +1,14 @@
 import { reportWindow, type Range } from '@/lib/mapApps/reportRange'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useTimelineState } from '@/hooks/useTimelineState'
+import { useMapTimeline } from '@/hooks/useMapTimeline'
+import { MapRecordTimeline } from '@/components/map/MapRecordTimeline'
+import { countTimeline, dateOf, readTimelineLink, writeTimelineLink } from '@/lib/mapApps/mapTimelines'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useSearchParams } from 'react-router-dom'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { dateColumn, numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
-import { Timeline } from '@/components/ui/timeline'
 import { featureCenter, featuresBounds } from '@/lib/featureBounds'
 import { formatDate, formatNumber } from '@/lib/format'
 import { DroughtBasinDetails } from './components/DroughtBasinDetails'
@@ -34,13 +35,6 @@ const EMPTY_COLLECTION: DroughtFeatureCollection = {
   features: [],
 }
 
-const DROUGHT_TIMELINE_WINDOW_OPTIONS = [
-  { value: 1, label: '1 wk' },
-  { value: 2, label: '2 wk' },
-  { value: 4, label: '4 wk' },
-  { value: -1, label: 'Cumul.' },
-]
-
 /**
  * A source date at local noon. A plain date parses as UTC midnight, which is the
  * day before west of Greenwich, and the column shows local dates but exports UTC.
@@ -66,31 +60,6 @@ const BASIN_COLUMNS = [
   }),
 ]
 
-function dateFromIso(value: string | null) {
-  if (!value) return null
-  const date = new Date(`${value}T00:00:00`)
-  return Number.isNaN(date.getTime()) ? null : date
-}
-
-function startOfWeekKey(date: Date) {
-  const week = new Date(date.getFullYear(), date.getMonth(), date.getDate())
-  week.setDate(week.getDate() - week.getDay())
-  return week.toISOString().slice(0, 10)
-}
-
-function getTimelineWindow(dateRange: { start: Date; end: Date }, currentDate: Date, windowSize: number) {
-  const start = windowSize === -1 ? new Date(dateRange.start) : new Date(currentDate)
-  const end = new Date(currentDate)
-  if (windowSize !== -1) {
-    end.setDate(end.getDate() + windowSize * 7 - 1)
-  }
-  end.setHours(23, 59, 59, 999)
-  return {
-    startMs: start.getTime(),
-    endMs: Math.min(end.getTime(), dateRange.end.getTime()),
-  }
-}
-
 interface DroughtSectionProps {
   yearParam?: string
 }
@@ -98,16 +67,10 @@ interface DroughtSectionProps {
 export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const isMobileViewport = useIsMobile()
-  const initialYear = Number(searchParams.get(yearParam)) || DEFAULT_YEAR
-  const [selectedYear, setSelectedYear] = useState(initialYear)
-  const {
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-  } = useTimelineState(1)
+  const [selectedYear, setSelectedYear] = useState(
+    () =>
+      Number(readTimelineLink('drought', searchParams).date.slice(0, 4) || searchParams.get(yearParam)) || DEFAULT_YEAR,
+  )
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const {
     manifest,
@@ -120,6 +83,16 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
   } = useDroughtData(selectedYear)
   const range = useMemo(() => droughtRange(searchParams), [searchParams])
   const period = range ? droughtRangeLabel(range) : String(selectedYear)
+  // The bars and the scrub cover the selected year, whose reports are the ones read.
+  const timeline = useMapTimeline(
+    'drought',
+    {
+      from: yearInfo?.startDate ?? `${selectedYear}-01-01`,
+      to: yearInfo?.endDate ?? `${selectedYear}-12-31`,
+    },
+    searchParams,
+  )
+  const { span, close: closeTimeline, setDate: setTimelineDate } = timeline
   const records = useMemo(() => {
     if (!range || !timeseries) return annualRecords
     const { startMs, endMs } = reportWindow(range)
@@ -127,8 +100,7 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
   }, [range, timeseries, annualRecords])
   const setRange = useCallback(
     (dates?: Range) => {
-      setTimelineEnabled(false)
-      setTimelineDate(null)
+      closeTimeline()
       setSearchParams(
         (current) => {
           const params = new URLSearchParams(current)
@@ -138,7 +110,7 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
         { replace: true },
       )
     },
-    [setTimelineDate, setTimelineEnabled, setSearchParams],
+    [closeTimeline, setSearchParams],
   )
 
   const availableYears = useMemo(() => {
@@ -146,46 +118,24 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
     return years?.length ? years : FALLBACK_YEARS
   }, [manifest])
 
-  const dateRange = useMemo(() => {
-    const start = dateFromIso(yearInfo?.startDate ?? null) ?? new Date(selectedYear, 0, 1)
-    const end = dateFromIso(yearInfo?.endDate ?? null) ?? new Date(selectedYear, 11, 31)
-    return { start, end }
-  }, [selectedYear, yearInfo])
-
-  // The scrub follows the end of the selected year's range until the user
-  // picks a date; switching years clears the override in handleYearChange.
-  const effectiveTimelineDate = timelineDate ?? dateRange.end
-
   useEffect(() => {
     const params = new URLSearchParams(searchParams)
     params.set(yearParam, String(selectedYear))
+    writeTimelineLink('drought', params, timeline.link)
     if (params.toString() !== searchParams.toString()) {
       setSearchParams(params, { replace: true })
     }
-  }, [searchParams, selectedYear, setSearchParams, yearParam])
+  }, [searchParams, selectedYear, setSearchParams, timeline.link, yearParam])
 
-  const bucketCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const record of records) {
-      const startDate = dateFromIso(record.startDate)
-      if (!startDate) continue
-      const key = startOfWeekKey(startDate)
-      counts.set(key, (counts.get(key) ?? 0) + 1)
-    }
-    return counts
-  }, [records])
+  const bucketCounts = useMemo(() => countTimeline('week', records, (record) => record.startDate), [records])
 
   const activeCollection = useMemo<DroughtFeatureCollection>(() => {
     if (!collection) return EMPTY_COLLECTION
     const recordsByBasin = new Map<string, DroughtTimeSeriesRecord[]>()
-    const window =
-      timelineEnabled && effectiveTimelineDate
-        ? getTimelineWindow(dateRange, effectiveTimelineDate, timelineWindowSize)
-        : null
-    const candidateRecords =
-      !timelineEnabled || !effectiveTimelineDate
-        ? records
-        : records.filter((record) => window && recordOverlapsWindow(record, window.startMs, window.endMs))
+    const window = span && reportWindow(span)
+    const candidateRecords = window
+      ? records.filter((record) => recordOverlapsWindow(record, window.startMs, window.endMs))
+      : records
 
     for (const record of candidateRecords) {
       const basinRecords = recordsByBasin.get(record.basinId) ?? []
@@ -219,7 +169,7 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
         }
       }),
     }
-  }, [collection, dateRange, records, effectiveTimelineDate, timelineEnabled, timelineWindowSize])
+  }, [collection, records, span])
 
   const filledBasinCount = useMemo(
     () => activeCollection.features.filter((feature) => feature.properties.activeRecordId).length,
@@ -266,7 +216,7 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
     (year: number) => {
       if (range) setRange()
       setSelectedYear(year)
-      setTimelineDate(null)
+      setTimelineDate('')
       setSelectedId(null)
     },
     [setTimelineDate, range, setRange],
@@ -291,12 +241,12 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
           error={error}
           selectedFeature={selectedFeature}
           showSelectedFeature={!isMobileViewport}
-          timelineEnabled={timelineEnabled}
+          timelineEnabled={timeline.open}
           onYearChange={handleYearChange}
           onClearSelection={() => setSelectedId(null)}
           onToggleTimeline={() => {
             if (range) setRange()
-            setTimelineEnabled((current) => !current)
+            timeline.toggle()
           }}
         />
       }
@@ -311,11 +261,13 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
         />
 
         {/* The open timeline reads out the date itself. */}
-        {!timelineEnabled && (
+        {!timeline.open && (
           <div className="absolute right-14 top-16 z-10 rounded-md border border-border bg-background/95 px-2 py-1.5 text-xs shadow-lg backdrop-blur sm:right-16 sm:rounded-lg sm:px-3 sm:py-2 sm:text-xs md:right-16 md:top-4">
             <div className="font-semibold leading-tight text-foreground">{period}</div>
             <div className="leading-tight text-muted-foreground">
-              {range ? 'Highest reported level' : formatDate(effectiveTimelineDate, { fallback: '' })}
+              {range
+                ? 'Highest reported level'
+                : formatDate(dateOf(yearInfo?.endDate ?? `${selectedYear}-12-31`), { fallback: '' })}
             </div>
           </div>
         )}
@@ -324,23 +276,11 @@ export function DroughtSection({ yearParam = 'year' }: DroughtSectionProps) {
           <MobileDroughtFeatureCard feature={selectedFeature} onClose={() => setSelectedId(null)} />
         )}
 
-        {timelineEnabled && effectiveTimelineDate && (
-          <Timeline
-            startDate={dateRange.start}
-            endDate={dateRange.end}
-            currentDate={effectiveTimelineDate}
-            onDateChange={setTimelineDate}
-            onClose={() => setTimelineEnabled(false)}
-            bucketCounts={bucketCounts}
-            statsLabel={`${formatNumber(filledBasinCount)} filled basins`}
-            granularity="week"
-            windowMode={{
-              size: timelineWindowSize,
-              onSizeChange: setTimelineWindowSize,
-              options: DROUGHT_TIMELINE_WINDOW_OPTIONS,
-            }}
-          />
-        )}
+        <MapRecordTimeline
+          timeline={timeline}
+          counts={bucketCounts}
+          summary={`${formatNumber(filledBasinCount)} filled basins`}
+        />
 
         <DroughtLegend />
       </div>

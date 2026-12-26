@@ -21,6 +21,8 @@ interface UseCanueTimelineArgs {
   setSelectedCanueV2Property: (property: string | null) => void
   setSelectedCanueV2Year: (year: number | null) => void
   showCanueBoundaries: boolean
+  /** The address asks for a date, so the timeline starts open. */
+  opensDated: boolean
 }
 
 export function useCanueTimeline({
@@ -34,9 +36,9 @@ export function useCanueTimeline({
   setSelectedCanueV2Property,
   setSelectedCanueV2Year,
   showCanueBoundaries,
+  opensDated,
 }: UseCanueTimelineArgs) {
-  const [canueTimelineEnabled, setCanueTimelineEnabled] = useState(false)
-  const [canueTimelineWindowSize, setCanueTimelineWindowSize] = useState(1)
+  const [canueTimelineEnabled, setCanueTimelineEnabled] = useState(opensDated)
   const canueTimelineIsMonthly = selectedCanueV2MeasureSelections.some((selection) =>
     getCanueV2MonthKey(selection.variable),
   )
@@ -118,8 +120,6 @@ export function useCanueTimeline({
   return {
     canueTimelineEnabled,
     setCanueTimelineEnabled,
-    canueTimelineWindowSize,
-    setCanueTimelineWindowSize,
     canueTimelineIsMonthly,
     canueTimelineSelections,
     canueTimelineBucketKeys,

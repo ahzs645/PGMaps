@@ -53,7 +53,8 @@ describe('a link opens the same view on the web and in Field', () => {
     const params = new URLSearchParams()
     writeFoodLink(params, link)
     expect(readFoodLink(carried('food', params))).toEqual(link)
-    expect(readFoodLink(new URLSearchParams('violationTimeline=cumulative')).months).toBe(0)
+    // The violation window ends at a month whether or not the timeline is open, so it stands alone.
+    expect(readFoodLink(new URLSearchParams('window=all'))).toEqual({ date: '', months: 0, hazard: false })
   })
   it('keeps the water view and the assessment metric, year and property', () => {
     const water = new URLSearchParams()

@@ -7,6 +7,7 @@ import { RestaurantMap } from './components/RestaurantMap'
 import { Sidebar } from './components/Sidebar'
 import { InspectionPanel } from './components/InspectionPanel'
 import { Timeline } from '@/components/ui/timeline'
+import { MAP_TIMELINES, TO_DATE } from '@/lib/mapApps/mapTimelines'
 import { LegendItem, MapLegendPanel, MapSizeLegend } from '@/components/ui/map-panels'
 import { SelectAllActions } from '@/components/ui/text-button'
 import { DEFAULT_LOCALE } from '@/lib/format'
@@ -34,7 +35,6 @@ import {
   sameMonth,
   startOfMonth,
   VIOLATION_RATE_SHIFT,
-  WINDOW_OPTIONS,
   type RatingChange,
 } from './inspectionTimeline'
 import { formatFullAddress } from './address'
@@ -554,15 +554,14 @@ function FoodMapPage() {
               onDateChange={setTimelineDate}
               onClose={() => setShowTimeline(false)}
               bucketCounts={timelineBars}
-              bucketValueLabel={visualizationMode === 'violations' ? 'critical violations' : 'rating changes'}
+              bucketValueLabel={visualizationMode === 'violations' ? MAP_TIMELINES.food.counts : 'rating changes'}
               statsLabel={timelineSummary}
               windowMode={
                 visualizationMode === 'violations'
                   ? {
-                      size: timelineMonths === 0 ? -1 : timelineMonths,
-                      onSizeChange: (size) => actions.setTimelineMonths(size === -1 ? 0 : size),
-                      options: WINDOW_OPTIONS,
-                      anchor: 'end',
+                      size: timelineMonths || TO_DATE,
+                      onSizeChange: (size) => actions.setTimelineMonths(size === TO_DATE ? 0 : size),
+                      options: MAP_TIMELINES.food.windows,
                     }
                   : undefined
               }

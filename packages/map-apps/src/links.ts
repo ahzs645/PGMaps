@@ -79,21 +79,31 @@ function projectSlug(id: MapAppId, slug?: string) {
 /** The settings of each map that a link carries between the website and Field, by the names in its
  * address (`src/lib/mapApps/mapLinks.ts` reads and writes them). Forward only public map controls:
  * never a search text, an archive URL, a local id, or a name that is not listed here. */
+/** Every map with a timeline keeps its place under these names (`mapTimelines.ts`). */
+const TIMELINE = ['date', 'window'] as const
 export const LINK_CONTROLS: Partial<Record<MapAppId, readonly string[]>> = {
   projects: ['datasets'],
   explorer: ['datasets', 'from', 'to', 'heatmap'],
-  food: ['date', 'months', 'mode', 'violationTimeline', 'hazard'],
+  food: [...TIMELINE, 'months', 'mode', 'violationTimeline', 'hazard'],
   air: ['heatmap', 'model'],
   census: ['level', 'metric', 'category', 'variable'],
-  drought: ['droughtYear', 'droughtFrom', 'droughtTo', 'droughtAll'],
-  assessment: ['metric', 'assessmentYear', 'property', 'amendments', 'amendmentAddresses', 'amendmentYear'],
-  crime: ['heatmap'],
-  water: ['waterView', 'waterHeatmap'],
-  icbc: ['icbcDataset', 'icbcPoints', 'icbcHeatmap'],
-  wars: ['warsSpecies', 'warsPoints', 'warsHeatmap', 'warsHeatmapOptions', 'warsWinterRange'],
-  openLitterMap: ['litterCategory', 'litterObject', 'litterPoints', 'litterHeatmap', 'litterHexes'],
+  drought: [...TIMELINE, 'droughtYear', 'droughtFrom', 'droughtTo', 'droughtAll'],
+  assessment: [
+    ...TIMELINE,
+    'metric',
+    'assessmentYear',
+    'property',
+    'amendments',
+    'amendmentAddresses',
+    'amendmentYear',
+  ],
+  crime: [...TIMELINE, 'heatmap'],
+  water: [...TIMELINE, 'waterView', 'waterHeatmap'],
+  icbc: [...TIMELINE, 'icbcDataset', 'icbcPoints', 'icbcHeatmap'],
+  wars: [...TIMELINE, 'warsSpecies', 'warsPoints', 'warsHeatmap', 'warsHeatmapOptions', 'warsWinterRange'],
+  openLitterMap: [...TIMELINE, 'litterCategory', 'litterObject', 'litterPoints', 'litterHeatmap', 'litterHexes'],
   ev: ['evBoundaries', 'evSrc', 'evLevel'],
-  canue: ['boundary', 'family', 'gridYear', 'measure', 'property', 'gridMonth', 'cadence', 'canueView'],
+  canue: [...TIMELINE, 'boundary', 'family', 'gridYear', 'measure', 'property', 'gridMonth', 'cadence', 'canueView'],
   walkability: ['walkability', 'walkabilityMode', 'walkabilityHeatmap', 'walkabilityModel'],
   index: ['src', 'level', 'w', 'ds', 'recipes', 'cw', 'norm', 'agg', 'missing', 'map', 'cfdr'],
   density: ['src', 'level', 'dm', 'map', 'cfdr'],

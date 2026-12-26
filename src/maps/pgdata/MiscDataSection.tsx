@@ -76,7 +76,6 @@ import { CanueSidebar } from './CanueSidebar'
 import { useCanueController } from './useCanueController'
 import { MISC_LEGEND_TITLES, type MiscDataTab } from './miscDataTabs'
 import {
-  CANUE_TIMELINE_WINDOW_OPTIONS,
   MISC_LAYERS,
   CANUE_BOUNDARY_FILL_OPACITY,
   CANUE_SCALE_COLORS,
@@ -97,7 +96,6 @@ import {
   useWalkabilityData,
 } from './walkability'
 import {
-  ICBC_TIMELINE_WINDOW_OPTIONS,
   IcbcLayer,
   IcbcLayerControls,
   IcbcLegend,
@@ -112,7 +110,6 @@ import { writeLitterLink, writeWarsLink, writeWaterLink } from '@/lib/mapApps/ma
 import { useWaterLink } from './water/useWaterData'
 import { walkabilityGridName } from './walkabilityPresets'
 import {
-  WARS_TIMELINE_WINDOW_OPTIONS,
   WarsLayer,
   WarsLayerControls,
   WarsLegend,
@@ -122,7 +119,6 @@ import {
   useWarsData,
 } from './wars'
 import {
-  OPEN_LITTER_TIMELINE_WINDOW_OPTIONS,
   formatLitterName,
   MobileOpenLitterMapFeatureCard,
   OpenLitterMapLayer,
@@ -133,15 +129,7 @@ import {
   OpenLitterMapSourceNotes,
   useOpenLitterMapData,
 } from './openLitterMap'
-import {
-  WATER_TIMELINE_WINDOW_OPTIONS,
-  WaterLayer,
-  WaterLayerControls,
-  WaterLegend,
-  WaterSidebar,
-  WaterSourceNotes,
-  useWaterData,
-} from './water'
+import { WaterLayer, WaterLayerControls, WaterLegend, WaterSidebar, WaterSourceNotes, useWaterData } from './water'
 import { FloodLayer, FloodLayerControls, FloodLegend, FloodSidebar, FloodSourceNotes, useFloodData } from './flood'
 import {
   BCER_CENTER,
@@ -156,6 +144,8 @@ import {
   useBcerData,
 } from './bcer'
 import { Timeline } from '@/components/ui/timeline'
+import { MapRecordTimeline } from '@/components/map/MapRecordTimeline'
+import { dayOf, encodeTimelineDate, writeTimelineLink, type TimelineMapId } from '@/lib/mapApps/mapTimelines'
 import { DroughtSection } from '@/maps/drought'
 import { RemediationSection } from '@/maps/remediation/RemediationSection'
 import { ParcelMapSection } from '@/maps/parcelmap/ParcelMapSection'
@@ -365,8 +355,6 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
     showCanueGraphs,
     setShowCanueGraphs,
     setCanueTimelineEnabled,
-    canueTimelineWindowSize,
-    setCanueTimelineWindowSize,
     selectedCanueGraphKeys,
     canueManifest,
     canueV2Catalog,
@@ -456,6 +444,7 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
     searchParams.get('icbcDataset'),
     searchParams.get('icbcPoints'),
     searchParams.get('icbcHeatmap'),
+    activeTab === 'icbc' ? searchParams : null,
   )
   const wars = useWarsData(
     activeTab === 'wars',
@@ -466,6 +455,7 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
     searchParams.get('warsWinterRange'),
     searchParams.get('warsWinterRangeMode'),
     searchParams.get('warsHeatmapOptions'),
+    activeTab === 'wars' ? searchParams : null,
   )
   const openLitterMap = useOpenLitterMapData(
     activeTab === 'openLitterMap',
@@ -474,6 +464,7 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
     searchParams.get('litterHeatmap'),
     searchParams.get('litterHexes'),
     searchParams.get('litterObject'),
+    activeTab === 'openLitterMap' ? searchParams : null,
   )
   const walkability = useWalkabilityData(
     activeTab === 'walkability',
@@ -483,9 +474,21 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
     readWalkabilityLink(searchParams).tuning,
   )
   useWaterLink(searchParams)
-  const water = useWaterData(activeTab === 'water')
+  const water = useWaterData(activeTab === 'water', activeTab === 'water' ? searchParams : null)
   const flood = useFloodData(activeTab === 'flood')
   const bcer = useBcerData(activeTab === 'bcer')
+  const recordTimelines = { icbc, wars, openLitterMap, water }
+  const recordTimeline = recordTimelines[activeTab as keyof typeof recordTimelines]?.timeline
+  const canueDate = activeTab === 'canue' && canueTimelineActive ? canueTimelineDate : null
+  const canueLink = useMemo(
+    () =>
+      canueDate
+        ? { date: encodeTimelineDate(canueTimelineIsMonthly ? 'month' : 'year', dayOf(canueDate)), window: 1 }
+        : undefined,
+    [canueDate, canueTimelineIsMonthly],
+  )
+  const timelineId: TimelineMapId = recordTimeline?.id ?? 'canue'
+  const timelineLink = recordTimeline?.link ?? canueLink
 
   useEffect(() => {
     // A dataset can finish loading after a tab click but before the router renders the new tab.
@@ -607,7 +610,9 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
       params.delete('evSrc')
       params.delete('evLevel')
     }
+    // Drought is a page of its own inside this one and writes its own timeline.
     if (activeTab !== 'drought') {
+      writeTimelineLink(timelineId, params, timelineLink)
       params.delete('droughtYear')
       writeDroughtRange(params)
     }
@@ -620,6 +625,8 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
     showCanueBoundaries,
     canueYearMode,
     searchParams,
+    timelineId,
+    timelineLink,
     selectedCanueDatasetId,
     selectedCanueMonth,
     selectedCanueV2Cadence,
@@ -1518,82 +1525,29 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
               )}
             </PgMap>
 
-            {activeTab === 'wars' && wars.timelineEnabled && wars.timelineDate && (
-              <Timeline
-                startDate={wars.accidentDateRange.start}
-                endDate={wars.accidentDateRange.end}
-                currentDate={wars.timelineDate}
-                onDateChange={wars.setTimelineDate}
-                onClose={wars.disableTimeline}
-                granularity="year"
-                bucketCounts={wars.bucketCounts}
-                compactBars
-                overflowBuckets
-                percentChangeMode={{ enabled: true, label: 'YoY' }}
-                windowMode={{
-                  size: wars.timelineWindowSize,
-                  onSizeChange: wars.setTimelineWindowSize,
-                  options: WARS_TIMELINE_WINDOW_OPTIONS,
-                }}
+            {activeTab === 'wars' && <MapRecordTimeline timeline={wars.timeline} counts={wars.bucketCounts} />}
+
+            {activeTab === 'openLitterMap' && (
+              <MapRecordTimeline
+                timeline={openLitterMap.timeline}
+                counts={openLitterMap.bucketCounts}
+                summary={`${openLitterMap.filteredFeatures.length.toLocaleString(DEFAULT_LOCALE)} records`}
               />
             )}
 
-            {activeTab === 'openLitterMap' && openLitterMap.timelineEnabled && openLitterMap.timelineDate && (
-              <Timeline
-                startDate={openLitterMap.dateRange.start}
-                endDate={openLitterMap.dateRange.end}
-                currentDate={openLitterMap.timelineDate}
-                onDateChange={openLitterMap.setTimelineDate}
-                onClose={openLitterMap.disableTimeline}
-                bucketCounts={openLitterMap.bucketCounts}
-                compactBars
-                overflowBuckets
-                windowMode={{
-                  size: openLitterMap.timelineWindowSize,
-                  onSizeChange: openLitterMap.setTimelineWindowSize,
-                  options: OPEN_LITTER_TIMELINE_WINDOW_OPTIONS,
-                }}
-                statsLabel={`${openLitterMap.filteredFeatures.length.toLocaleString(DEFAULT_LOCALE)} records`}
+            {activeTab === 'icbc' && (
+              <MapRecordTimeline
+                timeline={icbc.timeline}
+                counts={icbc.yearCounts}
+                summary={`${icbc.totalCrashes.toLocaleString()} crashes`}
               />
             )}
 
-            {activeTab === 'icbc' && icbc.timelineEnabled && icbc.timelineDate && (
-              <Timeline
-                startDate={icbc.crashDateRange.start}
-                endDate={icbc.crashDateRange.end}
-                currentDate={icbc.timelineDate}
-                onDateChange={icbc.setTimelineDate}
-                onClose={icbc.disableTimeline}
-                granularity="year"
-                bucketCounts={icbc.yearCounts}
-                compactBars
-                overflowBuckets
-                percentChangeMode={{ enabled: true, label: 'YoY' }}
-                statsLabel={`${icbc.totalCrashes.toLocaleString()} crashes`}
-                windowMode={{
-                  size: icbc.timelineWindowSize,
-                  onSizeChange: icbc.setTimelineWindowSize,
-                  options: ICBC_TIMELINE_WINDOW_OPTIONS,
-                }}
-              />
-            )}
-
-            {activeTab === 'water' && water.timelineEnabled && water.timelineDate && (
-              <Timeline
-                startDate={water.sampleDateRange.start}
-                endDate={water.sampleDateRange.end}
-                currentDate={water.timelineDate}
-                onDateChange={water.setTimelineDate}
-                onClose={water.disableTimeline}
-                bucketCounts={water.bucketCounts}
-                compactBars
-                overflowBuckets
-                windowMode={{
-                  size: water.timelineWindowSize,
-                  onSizeChange: water.setTimelineWindowSize,
-                  options: WATER_TIMELINE_WINDOW_OPTIONS,
-                }}
-                statsLabel={`${water.filteredSamples.length.toLocaleString(DEFAULT_LOCALE)} sample rows`}
+            {activeTab === 'water' && (
+              <MapRecordTimeline
+                timeline={water.timeline}
+                counts={water.bucketCounts}
+                summary={`${water.filteredSamples.length.toLocaleString(DEFAULT_LOCALE)} sample rows`}
               />
             )}
 
@@ -1606,17 +1560,6 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
                 onClose={handleCanueTimelineDisable}
                 granularity={canueTimelineIsMonthly ? 'month' : 'year'}
                 bucketCounts={canueTimelineBucketCounts}
-                compactBars
-                overflowBuckets
-                windowMode={{
-                  size: canueTimelineWindowSize,
-                  onSizeChange: setCanueTimelineWindowSize,
-                  options: CANUE_TIMELINE_WINDOW_OPTIONS.map((option) => ({
-                    ...option,
-                    label:
-                      option.value === -1 ? option.label : `${option.value} ${canueTimelineIsMonthly ? 'mo' : 'yr'}`,
-                  })),
-                }}
                 statsLabel={
                   !showCanueBoundaries
                     ? `${(selectedCanueV2Layer?.features ?? 0).toLocaleString(DEFAULT_LOCALE)} grid cells`

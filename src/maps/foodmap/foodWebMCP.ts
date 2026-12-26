@@ -1,3 +1,4 @@
+import { MAP_TIMELINES, TO_DATE } from '@/lib/mapApps/mapTimelines'
 import { useMemo } from 'react'
 
 import { useWebMCPTools, type WebMCPInput, type WebMCPTool } from '@/lib/webmcp'
@@ -13,7 +14,9 @@ import { FOOD_VIOLATION_BUCKETS, type FoodViolationBucket } from './violationBuc
 
 export { FOOD_VIOLATION_BUCKETS, type FoodViolationBucket }
 
-const TIMELINE_MONTH_OPTIONS = [0, 3, 6, 12, 24] as const
+const TIMELINE_MONTH_OPTIONS: readonly number[] = MAP_TIMELINES.food.windows
+  .map(({ value }) => (value === TO_DATE ? 0 : value))
+  .sort((a, b) => a - b)
 const CRIME_RADIUS_OPTIONS = [250, 500, 1000, 2000] as const
 const CRIME_LOOKBACK_OPTIONS = [12, 24, 36, 60] as const
 const VISUALIZATION_MODES: VisualizationMode[] = ['violations', 'hazard']
@@ -357,8 +360,7 @@ export function useFoodMapWebMCP(data: FoodMapWebMCPData) {
           const timelineMonths = record.timelineMonths
           if (
             timelineMonths !== undefined &&
-            (!Number.isInteger(timelineMonths) ||
-              !TIMELINE_MONTH_OPTIONS.includes(timelineMonths as (typeof TIMELINE_MONTH_OPTIONS)[number]))
+            (!Number.isInteger(timelineMonths) || !TIMELINE_MONTH_OPTIONS.includes(timelineMonths as number))
           ) {
             throw new Error(`timelineMonths must be one of: ${TIMELINE_MONTH_OPTIONS.join(', ')}.`)
           }

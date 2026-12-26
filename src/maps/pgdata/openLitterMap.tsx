@@ -2,7 +2,9 @@ import { litterClusters } from '@/lib/mapApps/clusters'
 import { litterHexKey, pointDensityKeys } from '@/lib/mapApps/densityLegend'
 import { useObserveMapViewport } from '@/components/ui/map-viewport'
 import { useCallback, useMemo, useState } from 'react'
-import { useTimelineState } from '@/hooks/useTimelineState'
+import { useMapTimeline } from '@/hooks/useMapTimeline'
+import { countTimeline, inSpan, timelineRange } from '@/lib/mapApps/mapTimelines'
+import { reportDay } from '@/lib/mapApps/reportRange'
 import { Trash2 } from 'lucide-react'
 import { dateColumn, numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource } from '@/components/map/useMapTable'
@@ -35,7 +37,6 @@ import { ListHeader } from '@/components/ui/result-list'
 import { AppSelect } from '@/components/ui/select'
 import { StatGroup } from '@/components/ui/stat-group'
 import { TextButton } from '@/components/ui/text-button'
-import type { TimelineWindowOption } from '@/components/ui/timeline'
 import { useFetchData } from '@/hooks/useFetchData'
 import { formatDate, useJsonManifest } from './shared'
 import {
@@ -57,14 +58,6 @@ export function buildLitterBands(features: OpenLitterPointFeature[]) {
   return litterBands(features)
 }
 import { formatBytes, formatNumber } from '@/lib/format'
-
-export const OPEN_LITTER_TIMELINE_WINDOW_OPTIONS: TimelineWindowOption[] = [
-  { value: 1, label: '1 mo' },
-  { value: 3, label: '3 mo' },
-  { value: 6, label: '6 mo' },
-  { value: 12, label: '12 mo' },
-  { value: -1, label: 'Cumul.' },
-]
 
 interface LitterSummaryEntry {
   name: string
@@ -147,12 +140,7 @@ const MAX_LEGEND_CATEGORIES = 16
 // These lists sit inside a padded block, so the header takes no bar of its own.
 const INLINE_LIST_HEADER_CLASS = 'mb-1 border-0 bg-transparent p-0 backdrop-blur-none'
 
-function parseLitterDate(feature: OpenLitterPointFeature): Date | null {
-  const value = feature.properties.datetime
-  if (!value) return null
-  const parsed = new Date(value)
-  return Number.isNaN(parsed.getTime()) ? null : parsed
-}
+const litterDay = (feature: OpenLitterPointFeature) => reportDay(feature.properties.datetime)
 
 /** An unparseable source date is shown as given rather than hidden behind "Unknown". */
 function formatLitterDate(value: string | null): string {
@@ -224,6 +212,7 @@ export function useOpenLitterMapData(
   initialShowHeatmap: string | null = null,
   initialShowHexes: string | null = null,
   initialObject: string | null = null,
+  opensWith: URLSearchParams | null = null,
 ) {
   const [selectedCategory, setSelectedCategoryState] = useState(initialCategory || ALL_CATEGORIES)
   const [selectedObject, setSelectedObjectState] = useState(initialObject || ALL_OBJECTS)
@@ -231,15 +220,6 @@ export function useOpenLitterMapData(
   const [showHeatmap, setShowHeatmap] = useState(initialShowHeatmap === '1')
   const [showHexes, setShowHexes] = useState(initialShowHexes === '1')
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const {
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    disableTimeline,
-  } = useTimelineState(3)
 
   const manifest = useJsonManifest<OpenLitterMapManifest>(active ? '/data/open-litter-map/manifest.json' : null)
   const points = useFetchData<OpenLitterPointCollection>(
@@ -285,71 +265,19 @@ export function useOpenLitterMapData(
     return categoryFilteredFeatures.filter((feature) => litterIncludes(feature, ALL_CATEGORIES, selectedObject))
   }, [categoryFilteredFeatures, selectedObject])
 
-  const dateRange = useMemo(() => {
-    if (features.length === 0) {
-      const now = new Date()
-      return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now }
-    }
-    let min: Date | null = null
-    let max: Date | null = null
-    for (const feature of features) {
-      const date = parseLitterDate(feature)
-      if (!date) continue
-      if (!min || date < min) min = date
-      if (!max || date > max) max = date
-    }
-    if (!min || !max) {
-      const now = new Date()
-      return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now }
-    }
-    return { start: min, end: max }
-  }, [features])
+  const timeline = useMapTimeline(
+    'openLitterMap',
+    useMemo(() => timelineRange(features.map(litterDay)), [features]),
+    opensWith,
+  )
+  const { span } = timeline
 
-  const effectiveTimelineDate = useMemo(() => {
-    if (timelineDate) return timelineDate
-    return features.length > 0 ? new Date(dateRange.end.getFullYear(), dateRange.end.getMonth(), 1) : null
-  }, [dateRange.end, features.length, timelineDate])
+  const filteredFeatures = useMemo(
+    () => (span ? scopedFeatures.filter((feature) => inSpan(litterDay(feature), span)) : scopedFeatures),
+    [scopedFeatures, span],
+  )
 
-  const timelineFilterRange = useMemo(() => {
-    if (!timelineEnabled || !effectiveTimelineDate) return null
-    const isCumulative = timelineWindowSize === -1
-    const start = isCumulative
-      ? new Date(dateRange.start.getFullYear(), dateRange.start.getMonth(), 1)
-      : new Date(effectiveTimelineDate.getFullYear(), effectiveTimelineDate.getMonth(), 1)
-    const end = isCumulative
-      ? new Date(effectiveTimelineDate.getFullYear(), effectiveTimelineDate.getMonth() + 1, 0, 23, 59, 59, 999)
-      : new Date(
-          effectiveTimelineDate.getFullYear(),
-          effectiveTimelineDate.getMonth() + timelineWindowSize,
-          0,
-          23,
-          59,
-          59,
-          999,
-        )
-    return { start: start.getTime(), end: end.getTime() }
-  }, [dateRange.start, effectiveTimelineDate, timelineEnabled, timelineWindowSize])
-
-  const filteredFeatures = useMemo(() => {
-    if (!timelineFilterRange) return scopedFeatures
-    return scopedFeatures.filter((feature) => {
-      const date = parseLitterDate(feature)
-      if (!date) return false
-      const time = date.getTime()
-      return time >= timelineFilterRange.start && time <= timelineFilterRange.end
-    })
-  }, [scopedFeatures, timelineFilterRange])
-
-  const bucketCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const feature of scopedFeatures) {
-      const date = parseLitterDate(feature)
-      if (!date) continue
-      const key = `${date.getFullYear()}-${String(date.getMonth()).padStart(2, '0')}`
-      counts.set(key, (counts.get(key) ?? 0) + 1)
-    }
-    return counts
-  }, [scopedFeatures])
+  const bucketCounts = useMemo(() => countTimeline('month', scopedFeatures, litterDay), [scopedFeatures])
 
   const categoryBreakdown = useMemo(() => {
     const counts = new Map<string, { name: string; count: number; litter: number; color: string }>()
@@ -437,14 +365,7 @@ export function useOpenLitterMapData(
     totalLitter,
     categoryBreakdown,
     bucketCounts,
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate: effectiveTimelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    dateRange,
-    disableTimeline,
+    timeline,
   }
 }
 
@@ -493,10 +414,7 @@ export function OpenLitterMapSidebar({
         icon={Trash2}
         iconClassName="text-rose-600"
         actions={
-          <ToggleChip
-            active={litter.timelineEnabled}
-            onClick={() => litter.setTimelineEnabled(!litter.timelineEnabled)}
-          >
+          <ToggleChip active={litter.timeline.open} onClick={litter.timeline.toggle}>
             Timeline
           </ToggleChip>
         }

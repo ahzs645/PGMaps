@@ -17,6 +17,7 @@ import {
   getCanueV2VariableLabel,
   getCanueV2VariableOptionLabel,
 } from './canue/names'
+import { readCanuePeriod } from './canue/variables'
 import type { CanueV2Cadence, CanueV2MetadataLookup } from './canue/types'
 const plain = (label: string) => label
 
@@ -28,19 +29,16 @@ interface UseCanueV2SelectionArgs {
 }
 
 export function useCanueV2Selection({ catalog, metadata, searchParams, renderLabel = plain }: UseCanueV2SelectionArgs) {
+  const [opening] = useState(() => readCanuePeriod(searchParams))
   const [requestedCanueV2Family, setSelectedCanueV2Family] = useState<string | null>(() => searchParams.get('family'))
-  const [requestedCanueV2Year, setSelectedCanueV2Year] = useState<number | null>(() => {
-    if (!searchParams.has('gridYear')) return null
-    const year = Number(searchParams.get('gridYear'))
-    return Number.isFinite(year) && year > 0 ? year : null
-  })
+  const [requestedCanueV2Year, setSelectedCanueV2Year] = useState<number | null>(opening.year)
   const [requestedCanueV2Measure, setSelectedCanueV2Measure] = useState<string | null>(() =>
     searchParams.get('measure'),
   )
   const [requestedCanueV2Cadence, setSelectedCanueV2Cadence] = useState<CanueV2Cadence>(() =>
-    searchParams.get('cadence') === 'monthly' || searchParams.has('gridMonth') ? 'monthly' : openingViews.canue.cadence,
+    searchParams.get('cadence') === 'monthly' || opening.month ? 'monthly' : openingViews.canue.cadence,
   )
-  const [requestedCanueV2Month, setSelectedCanueV2Month] = useState<string | null>(() => searchParams.get('gridMonth'))
+  const [requestedCanueV2Month, setSelectedCanueV2Month] = useState<string | null>(opening.month)
   const [requestedCanueV2Property, setSelectedCanueV2Property] = useState<string | null>(() =>
     searchParams.get('property'),
   )
