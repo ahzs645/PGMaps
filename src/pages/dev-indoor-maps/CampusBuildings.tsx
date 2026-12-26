@@ -3,10 +3,13 @@ import { useMap } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { useRead } from '@/lib/state/web/hooks'
 import { siteToMap, type CampusSite } from './campusSite'
+import { outsideOf } from './outsideGroups'
 import { campusSiteAtom } from './state/web'
 
 /** The building of campus the basemap does not have: Facilities Management. */
 const missing = ['20']
+/** Those that `CampusModel` stands up. */
+const standing = new Set(outsideOf('site').map(({ building }) => building))
 
 export const missingBuildings = (
   site: CampusSite,
@@ -30,7 +33,10 @@ export const missingBuildings = (
 export function CampusBuildings({ dark, without }: { dark: boolean; without?: ReadonlySet<string> }) {
   const { map, isLoaded } = useMap()
   const { data: site } = useRead(campusSiteAtom)
-  const data = useMemo(() => site && missingBuildings(site, without), [site, without])
+  const data = useMemo(
+    () => site && missingBuildings(site, new Set([...standing, ...(without ?? [])])),
+    [site, without],
+  )
   const own = isLoaded && map?.getLayer('building') ? map.getPaintProperty('building', 'fill-color') : undefined
   return (
     data && (

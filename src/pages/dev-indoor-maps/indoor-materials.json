@@ -352,6 +352,219 @@
       "dark": "#b9bebd",
       "pattern": "plain",
       "source": "Photos 08 and 14, roof trusses."
+    },
+    "cedar-boards": {
+      "name": "Timber boards",
+      "light": "#cda677",
+      "dark": "#8d6c48",
+      "pattern": "boards",
+      "size": [3.6, 0.14],
+      "strength": 0.7,
+      "source": "Photograph of the Student Commons in Building 09, north wall."
+    },
+    "light-fir": {
+      "name": "Pale timber",
+      "light": "#dcb98a",
+      "dark": "#a3835c",
+      "pattern": "boards",
+      "size": [6, 0.3],
+      "strength": 0.35,
+      "source": "Photograph of the Student Commons in Building 09, struts, posts and beams."
+    },
+    "steel-shoe": {
+      "name": "Dark steel shoe",
+      "light": "#3c342e",
+      "dark": "#6d6259",
+      "pattern": "plain",
+      "source": "Photograph of the Student Commons in Building 09, ends of the struts."
+    },
+    "dark-wood-rail": {
+      "name": "Dark timber handrail",
+      "light": "#6b3527",
+      "dark": "#a2604a",
+      "pattern": "plain",
+      "source": "Photograph of the Student Commons in Building 09, railings of the walkway."
+    },
+    "hall-carpet": {
+      "name": "Dark carpet",
+      "light": "#8b857c",
+      "dark": "#45413d",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.5,
+      "source": "Photograph of the Student Commons in Building 09, ground floor. Lighter than the photograph, so that names stay easy to read."
+    },
+    "grey-stone": {
+      "name": "Dark grey stone",
+      "light": "#7d766c",
+      "dark": "#4e4a45",
+      "pattern": "panels",
+      "size": [0.9, 0.45],
+      "strength": 0.7,
+      "source": "Photograph of the Student Commons in Building 09, pier beside the east door."
+    },
+    "oxide-steel": {
+      "name": "Dark red steel",
+      "light": "#8c4239",
+      "dark": "#8a4a41",
+      "pattern": "plain",
+      "source": "Photograph A of the Building 10 atrium, columns and beams."
+    },
+    "grey-steel": {
+      "name": "Grey steel",
+      "light": "#6f716c",
+      "dark": "#8f938f",
+      "pattern": "plain",
+      "source": "Photograph A of the Building 10 atrium, railings and floor edges."
+    },
+    "cream-wall": {
+      "name": "Cream painted wall",
+      "light": "#e6e5cc",
+      "dark": "#83836f",
+      "pattern": "plain",
+      "source": "Photograph A of the Building 10 atrium, west wall."
+    },
+    "pale-green-wall": {
+      "name": "Pale green painted band",
+      "light": "#b3c2b6",
+      "dark": "#667a70",
+      "pattern": "plain",
+      "source": "Photograph A of the Building 10 atrium, west wall."
+    },
+    "sand-wall": {
+      "name": "Sand painted band",
+      "light": "#d3cfab",
+      "dark": "#7a775f",
+      "pattern": "plain",
+      "source": "Photograph A of the Building 10 atrium, west wall."
+    },
+    "rubber-tread": {
+      "name": "Dark grey stair covering",
+      "light": "#74787a",
+      "dark": "#4a4e50",
+      "pattern": "plain",
+      "source": "Photographs of stair 07-236."
+    },
+    "rubber-riser": {
+      "name": "Dark grey risers",
+      "light": "#575b5d",
+      "dark": "#34383a",
+      "pattern": "plain",
+      "source": "Photographs of stair 07-236."
+    },
+    "carpet-tread": {
+      "name": "Grey-green stair carpet",
+      "light": "#8d9189",
+      "dark": "#53574f",
+      "pattern": "plain",
+      "source": "Photographs of stair 06-309."
+    },
+    "timber-riser": {
+      "name": "Timber risers",
+      "light": "#b88f5c",
+      "dark": "#7f6240",
+      "pattern": "plain",
+      "source": "Photographs of stair 06-309."
+    },
+    "red-rail": {
+      "name": "Red steel",
+      "light": "#b03c38",
+      "dark": "#c25b55",
+      "pattern": "plain",
+      "source": "Photographs of stair 07-236 and 06-309, railings."
+    },
+    "rubble-stone": {
+      "name": "Pale rubble stone",
+      "light": "#b1aca1",
+      "dark": "#646059",
+      "pattern": "stone",
+      "size": [0.45, 0.3],
+      "strength": 1,
+      "source": "Photographs of the piers in Building 07, Floor 1."
+    },
+    "entrance-carpet": {
+      "name": "Dark entrance carpet",
+      "light": "#96918a",
+      "dark": "#494643",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.5,
+      "source": "Photographs of the east entrance of Building 07. Lighter than they show, so that names stay easy to read."
+    },
+    "lounge-carpet": {
+      "name": "Patterned brown carpet",
+      "light": "#b8a48d",
+      "dark": "#5f5144",
+      "pattern": "stone",
+      "size": [0.4, 0.25],
+      "strength": 0.18,
+      "source": "Photographs of room 07-217."
+    },
+    "corridor-carpet": {
+      "name": "Dark green-grey carpet",
+      "light": "#8f9086",
+      "dark": "#474941",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.25,
+      "source": "Photographs of the hallway of Building 06, Floor 2. Lighter than they show, so that names stay easy to read."
+    },
+    "grey-carpet": {
+      "name": "Grey carpet",
+      "light": "#9d9c94",
+      "dark": "#4f4e4a",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.5,
+      "source": "Photographs of the hallway of Building 06, Floor 3."
+    },
+    "brown-carpet": {
+      "name": "Brown-grey carpet",
+      "light": "#a89a84",
+      "dark": "#554c40",
+      "pattern": "tiles",
+      "size": [0.6, 0.6],
+      "strength": 0.5,
+      "source": "Photographs of the hallway of Building 06, Floor 3."
+    },
+    "carpet-strip": {
+      "name": "Dark carpet strip",
+      "light": "#6e7072",
+      "dark": "#393b3d",
+      "pattern": "plain",
+      "source": "Photographs of the bend of the hallway of Building 06, Floor 3."
+    },
+    "lobby-lino": {
+      "name": "Orange-pink linoleum",
+      "light": "#cda28d",
+      "dark": "#704f42",
+      "pattern": "concrete",
+      "size": [2, 2],
+      "strength": 0.4,
+      "source": "Photographs of the lobby 06-202."
+    },
+    "lobby-border": {
+      "name": "Grey-blue linoleum",
+      "light": "#9ba5ae",
+      "dark": "#4c545b",
+      "pattern": "concrete",
+      "size": [2, 2],
+      "strength": 0.4,
+      "source": "Photographs of the lobby 06-202."
+    },
+    "blue-wall": {
+      "name": "Bright blue wall",
+      "light": "#2f6bb8",
+      "dark": "#2d5a98",
+      "pattern": "plain",
+      "source": "Photographs of the hallway of Building 06, Floor 3."
+    },
+    "light-slot": {
+      "name": "Slot in the floor",
+      "light": "#6f7670",
+      "dark": "#2f3431",
+      "pattern": "plain",
+      "source": "Photograph of the Student Commons in Building 09, walkway of Floor 2."
     }
   },
   "surfaces": {

@@ -214,6 +214,18 @@
       ]
     },
     {
+      "id": "lot-residences",
+      "name": "Residence Court parking",
+      "year": 2003,
+      "note": "By 2003.",
+      "lots": [
+        "Residences"
+      ],
+      "marks": [
+        "parking-lot-residences"
+      ]
+    },
+    {
       "id": "lot-admin",
       "name": "Parking by McCaffray Hall",
       "year": 2003,
@@ -269,6 +281,18 @@
       ]
     },
     {
+      "id": "lot-childcare",
+      "name": "Childcare Centre parking",
+      "year": 2006,
+      "note": "By 2006.",
+      "lots": [
+        "Childcare"
+      ],
+      "marks": [
+        "parking-lot-childcare"
+      ]
+    },
+    {
       "id": "lot-library",
       "name": "Parking by the library",
       "year": 2006,
@@ -278,6 +302,15 @@
       ],
       "marks": [
         "parking-lot-library"
+      ]
+    },
+    {
+      "id": "lot-plant",
+      "name": "Parking by the Power Plant",
+      "year": 2006,
+      "note": "By 2006.",
+      "lots": [
+        "Plant"
       ]
     },
     {
@@ -364,6 +397,15 @@
       ]
     },
     {
+      "id": "lot-10",
+      "name": "Parking at the Building 10 loop",
+      "year": 2010,
+      "note": "By 2010.",
+      "lots": [
+        "10"
+      ]
+    },
+    {
       "id": "19",
       "name": "Bioenergy Plant",
       "year": 2011,
@@ -431,6 +473,22 @@
       ],
       "marks": [
         "bike-shelter-08"
+      ]
+    },
+    {
+      "id": "dome-greenhouse",
+      "name": "Dome Greenhouse",
+      "year": 2014,
+      "note": "Opened on September 12. Students for a Green University built it to grow food.",
+      "pieces": [
+        "dome"
+      ],
+      "source": {
+        "title": "Over the Edge, 2014: Dome Greenhouse opens",
+        "url": "https://unbc.arcabc.ca/_flysystem/repo-service/2025-03/28980-Extracted%20Text.txt"
+      },
+      "marks": [
+        "dome-greenhouse"
       ]
     },
     {

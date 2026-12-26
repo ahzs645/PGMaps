@@ -17,6 +17,14 @@ const stairEdges = new Map([
   ['e2402', 'by the Maintenance Building'],
   ['e0035', 'south of McCaffray Hall'],
   ['e8104', 'by the pond'],
+  ['e3003', "at the library's north door"],
+  ['e0086', 'at Residence 1'],
+  ['e0109', 'at Residence 2'],
+  ['e0282', 'by the greenhouse'],
+  ['e0283', 'by the greenhouse'],
+  ['e0287', 'west of the Research Laboratory'],
+  ['e0288', 'west of the Research Laboratory'],
+  ['e0319', 'by Building 20'],
 ])
 
 /** Where a stretch of path has outdoor steps, for a sentence. Nothing where it has none. */

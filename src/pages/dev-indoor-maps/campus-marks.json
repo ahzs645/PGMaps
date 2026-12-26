@@ -679,6 +679,22 @@
       "source": "UNBC campus and parking maps, March 2026, and aerial photos"
     },
     {
+      "id": "parking-lot-residences",
+      "kind": "parking-lot",
+      "name": "Residence Court parking",
+      "floor": "outdoors",
+      "at": [-122.817056, 53.891324],
+      "source": "City of Prince George aerial photos, 2018 to 2026 (positions only)"
+    },
+    {
+      "id": "parking-lot-childcare",
+      "kind": "parking-lot",
+      "name": "Childcare Centre parking",
+      "floor": "outdoors",
+      "at": [-122.817205, 53.891082],
+      "source": "City of Prince George aerial photos, 2018 to 2026 (positions only)"
+    },
+    {
       "id": "accessible-parking-library",
       "kind": "accessible-parking",
       "name": "Accessible parking, by the library",
@@ -1051,6 +1067,15 @@
       "floor": "outdoors",
       "at": [-122.81646, 53.8894297],
       "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
+    },
+    {
+      "id": "dome-greenhouse",
+      "kind": "garden",
+      "name": "Dome Greenhouse",
+      "floor": "outdoors",
+      "at": [-122.813834, 53.895924],
+      "note": "Built by Students for a Green University to grow food.",
+      "source": "Photos, December 2026; name from Over the Edge"
     },
     {
       "id": "garden-community",
@@ -1875,6 +1900,39 @@
       "source": "Street photos, July 2024"
     },
     {
+      "id": "road-pay-parking-lot-c",
+      "kind": "road-sign",
+      "name": "Pay parking sign, Lot C",
+      "floor": "outdoors",
+      "at": [-122.8135789, 53.8957472],
+      "note": "PayByPhone, location 3883. On the lamp post.",
+      "faces": 225,
+      "shape": "words",
+      "source": "Photos, December 2026"
+    },
+    {
+      "id": "road-yard-waste",
+      "kind": "road-sign",
+      "name": "Yard waste sign, north of Lot C",
+      "floor": "outdoors",
+      "at": [-122.81417, 53.89602],
+      "note": "Yard waste only, and no parking.",
+      "faces": 150,
+      "shape": "no-parking-words",
+      "source": "Photos, December 2026"
+    },
+    {
+      "id": "road-no-parking-12",
+      "kind": "road-sign",
+      "name": "No parking sign, yard north of Lot C",
+      "floor": "outdoors",
+      "at": [-122.81419, 53.89607],
+      "note": "With two small signs under it.",
+      "faces": 150,
+      "shape": "no-parking",
+      "source": "Photos, December 2026"
+    },
+    {
       "id": "road-no-parking-4",
       "kind": "road-sign",
       "name": "No parking sign, road north of Lot C",
@@ -2391,6 +2449,338 @@
       "faces": 279,
       "shape": "symbol",
       "source": "Street photos, July 2024"
+    },
+    {
+      "id": "flagpole-loop-1",
+      "kind": "flagpole",
+      "name": "Flagpole 1, bus loop",
+      "floor": "outdoors",
+      "at": [-122.8140764, 53.8913882],
+      "note": "Flies the Canadian flag.",
+      "flag": "canada",
+      "source": "Street photos and lidar survey, July 2024"
+    },
+    {
+      "id": "flagpole-loop-2",
+      "kind": "flagpole",
+      "name": "Flagpole 2, bus loop",
+      "floor": "outdoors",
+      "at": [-122.8140044, 53.8913734],
+      "flag": "blue",
+      "source": "Street photos and lidar survey, July 2024"
+    },
+    {
+      "id": "flagpole-loop-3",
+      "kind": "flagpole",
+      "name": "Flagpole 3, bus loop",
+      "floor": "outdoors",
+      "at": [-122.813932, 53.8913612],
+      "flag": "red",
+      "source": "Street photos and lidar survey, July 2024"
+    },
+    {
+      "id": "flagpole-loop-4",
+      "kind": "flagpole",
+      "name": "Flagpole 4, bus loop",
+      "floor": "outdoors",
+      "at": [-122.8138604, 53.8913513],
+      "flag": "green",
+      "source": "Street photos and lidar survey, July 2024"
+    },
+    {
+      "id": "flagpole-lot-a",
+      "kind": "flagpole",
+      "name": "Flagpole, Parking Lot A",
+      "floor": "outdoors",
+      "at": [-122.81216, 53.8924075],
+      "flag": "blue",
+      "source": "Street photos and lidar survey, July 2024"
+    },
+    {
+      "id": "hydrant-forestry-lab",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road by the Forestry Laboratory",
+      "floor": "outdoors",
+      "at": [-122.8153301, 53.8936255],
+      "faces": 95,
+      "height": 0.7,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-ring-north-west",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road north of Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.8146875, 53.8945184],
+      "faces": 310,
+      "height": 0.85,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-building-10",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road by Building 10",
+      "floor": "outdoors",
+      "at": [-122.8133114, 53.8947951],
+      "faces": 350,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-teaching-road",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road north of Building 09",
+      "floor": "outdoors",
+      "at": [-122.8125052, 53.8942848],
+      "faces": 42,
+      "height": 0.7,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-lab-parking",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.8144769, 53.8939025],
+      "faces": 283,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-building-09",
+      "kind": "hydrant",
+      "name": "Fire hydrant, west of Building 09",
+      "floor": "outdoors",
+      "at": [-122.8135288, 53.8940462],
+      "faces": 75,
+      "height": 1.05,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-library",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road by the library",
+      "floor": "outdoors",
+      "at": [-122.8123318, 53.8932005],
+      "faces": 75,
+      "height": 0.8,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-residence-court",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Residence Court",
+      "floor": "outdoors",
+      "at": [-122.8172515, 53.8907329],
+      "faces": 75,
+      "paint": "yellow",
+      "height": 0.85,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-neyoh",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Neyoh Residence",
+      "floor": "outdoors",
+      "at": [-122.8164918, 53.8916657],
+      "faces": 240,
+      "height": 0.8,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-agora",
+      "kind": "hydrant",
+      "name": "Fire hydrant, lawn east of the Agora",
+      "floor": "outdoors",
+      "at": [-122.8128361, 53.8924383],
+      "faces": 83,
+      "height": 0.8,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-ring-south",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road south of the bus loop",
+      "floor": "outdoors",
+      "at": [-122.8130585, 53.8903546],
+      "faces": 170,
+      "height": 0.7,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-bus-loop-north",
+      "kind": "hydrant",
+      "name": "Fire hydrant, bus loop, north side",
+      "floor": "outdoors",
+      "at": [-122.8137401, 53.8915513],
+      "faces": 204,
+      "height": 1,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-bus-loop-south",
+      "kind": "hydrant",
+      "name": "Fire hydrant, bus loop, south side",
+      "floor": "outdoors",
+      "at": [-122.8139416, 53.8910873],
+      "faces": 100,
+      "height": 0.92,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-sport-centre",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Sport Centre",
+      "floor": "outdoors",
+      "at": [-122.8133311, 53.8891287],
+      "faces": 250,
+      "height": 1,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-mccaffray-hall",
+      "kind": "hydrant",
+      "name": "Fire hydrant, parking by McCaffray Hall",
+      "floor": "outdoors",
+      "at": [-122.8121247, 53.8916244],
+      "faces": 62,
+      "height": 0.67,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-residence-lot",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Residence Parking Lot",
+      "floor": "outdoors",
+      "at": [-122.8163731, 53.8906157],
+      "faces": 345,
+      "height": 0.65,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-power-plant",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road by the Power Plant",
+      "floor": "outdoors",
+      "at": [-122.8154506, 53.8925525],
+      "faces": 262,
+      "height": 0.61,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-ring-west",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road by the residences",
+      "floor": "outdoors",
+      "at": [-122.8157386, 53.891587],
+      "faces": 281,
+      "height": 0.77,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-ceremonial-road",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ceremonial Road",
+      "floor": "outdoors",
+      "at": [-122.8145914, 53.8905568],
+      "faces": 202,
+      "height": 0.85,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-ring-south-east",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Ring Road south of Parking Lot A",
+      "floor": "outdoors",
+      "at": [-122.8120268, 53.8907784],
+      "faces": 130,
+      "height": 0.68,
+      "source": "Street photos of July 2024 and an aerial photo"
+    },
+    {
+      "id": "hydrant-bioenergy-plant",
+      "kind": "hydrant",
+      "name": "Fire hydrant, Bioenergy Plant",
+      "floor": "outdoors",
+      "at": [-122.8172178, 53.8928302],
+      "faces": 88,
+      "source": "City of Prince George, Water Hydrant layer"
+    },
+    {
+      "id": "hydrant-keyoh",
+      "kind": "hydrant",
+      "name": "Fire hydrant, behind Keyoh Residence",
+      "floor": "outdoors",
+      "at": [-122.81796, 53.8917249],
+      "faces": 112,
+      "source": "City of Prince George, Water Hydrant layer"
+    },
+    {
+      "id": "hydrant-forestry-road",
+      "kind": "hydrant",
+      "name": "Fire hydrant, road to the Forestry Laboratory",
+      "floor": "outdoors",
+      "at": [-122.8161049, 53.8936778],
+      "faces": 100,
+      "source": "City of Prince George, Water Hydrant layer"
+    },
+    {
+      "id": "speed-bump-neyoh",
+      "kind": "speed-bump",
+      "name": "Speed bump, Ring Road by the residences",
+      "floor": "outdoors",
+      "at": [-122.8157094, 53.8920048],
+      "faces": 9,
+      "width": 10.4,
+      "source": "Street photos and lidar survey of July 2024"
+    },
+    {
+      "id": "speed-bump-ring-north-west",
+      "kind": "speed-bump",
+      "name": "Speed bump, Ring Road north of Lab Parking",
+      "floor": "outdoors",
+      "at": [-122.8148576, 53.8944891],
+      "faces": 28,
+      "width": 6.9,
+      "source": "Street photos and lidar survey of July 2024"
+    },
+    {
+      "id": "speed-bump-building-10",
+      "kind": "speed-bump",
+      "name": "Speed bump, Ring Road by Building 10",
+      "floor": "outdoors",
+      "at": [-122.8136547, 53.894896],
+      "faces": 91,
+      "width": 7.1,
+      "source": "Street photos and lidar survey of July 2024"
+    },
+    {
+      "id": "speed-bump-ring-north-east",
+      "kind": "speed-bump",
+      "name": "Speed bump, Ring Road south of Parking Lot C",
+      "floor": "outdoors",
+      "at": [-122.8125102, 53.8945187],
+      "faces": 146,
+      "width": 8.8,
+      "source": "Street photos and lidar survey of July 2024"
+    },
+    {
+      "id": "speed-bump-library",
+      "kind": "speed-bump",
+      "name": "Speed bump, Ring Road by the library",
+      "floor": "outdoors",
+      "at": [-122.8122125, 53.8931315],
+      "faces": 13,
+      "width": 10.8,
+      "source": "Street photos and lidar survey of July 2024"
+    },
+    {
+      "id": "speed-bump-lot-a",
+      "kind": "speed-bump",
+      "name": "Speed bump, Ring Road by Parking Lot A",
+      "floor": "outdoors",
+      "at": [-122.8119167, 53.8914788],
+      "faces": 165,
+      "width": 8.9,
+      "source": "Street photos and lidar survey of July 2024"
     }
   ]
 }

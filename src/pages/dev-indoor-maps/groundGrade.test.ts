@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { fitCampus, original } from './alignment'
 import grid from './campus-ground.json'
 import { groundReader } from './campusGround'
+import { movedTerrace } from './diningTerrace'
 import { doorSill, wallDoors, type WallDoor } from './exteriorDoors'
 import { hideWalls, plainShell } from './exteriorShell'
 import { enlarged, gradedHeight, gradeGrid, gradeTile, nearCampus, readGrade, type Grade } from './groundGrade'
@@ -20,7 +21,7 @@ const read = (name: string) => readFileSync(new URL(name, import.meta.url))
 const json = (name: string) => JSON.parse(read(name).toString())
 const decode = (name: string) => decodeOpenIndoorDrawing(gunzipSync(read(name)))
 const exterior = hideWalls(
-  plainShell(decode('./campus-exterior.bin'), json('./exterior-walls.json')),
+  plainShell(movedTerrace(decode('./campus-exterior.bin')), json('./exterior-walls.json')),
   json('./buried-walls.json'),
 )
 const shells = { main: exterior, '14': decode('./sport-exterior.bin'), '11': decode('./lab-exterior.bin') }

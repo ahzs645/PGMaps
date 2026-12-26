@@ -227,7 +227,10 @@ function flight(
 ) {
   const end = eastNorth(piece.foot, piece.head)
   // The map's ground is too smooth to hold a few steps, and runs under the buildings beside a ramp.
-  const rise = piece.rise ?? Math.max(grounds[SAMPLES - 1] - grounds[0], STEP * (piece.steps ?? 0))
+  const climb = grounds[SAMPLES - 1] - grounds[0]
+  const steps = STEP * (piece.steps ?? 0)
+  // Where the ground climbs nearly as much as the steps, the top one is at most a step over it.
+  const rise = piece.rise ?? Math.max(climb, climb > 0.6 * steps ? Math.min(steps, climb + 0.15) : steps)
   /** The ground over the foot. Beside a ramp it is level with the foot. */
   const land = (t: number) => {
     if (piece.rise) return 0

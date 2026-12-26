@@ -8,29 +8,13 @@
 import type { SurfacePattern } from '@/lib/geo/sceneLayers'
 import type { Outline } from './campus'
 import data from './building-materials.json'
-import { bayColours } from './loadingBay'
 import { RAISED_FLOOR, type Venue } from './mapFloors'
+import type { OwnFaces } from './outside'
+import { holds, kindOf, split, turned, type Point, type SurfaceKind } from './shellSurfaces'
 import { materialPatterns, patternShader, type MaterialPattern } from './materialPatterns'
 
 type XY = [number, number]
-/** What a face of the exterior is. `edge` is the rim of a roof or a slab, and `inside` what shows of the
- * rooms. The last three are the loading bay's: its roll-up doors, the metal
- * round it and what is painted yellow. */
-export type SurfaceKind =
-  | 'wall'
-  | 'edge'
-  | 'roof'
-  | 'slope'
-  | 'deck'
-  | 'glass'
-  | 'skylight'
-  | 'frame'
-  | 'rail'
-  | 'stair'
-  | 'inside'
-  | 'gate'
-  | 'cladding'
-  | 'guard'
+export type { SurfaceKind } from './shellSurfaces'
 export type Side = 'north' | 'east' | 'south' | 'west'
 
 export interface Material {
@@ -87,61 +71,6 @@ export const tableOf = (list: Material[]) =>
   ])
 export const materialTable = tableOf(Object.values(materials))
 
-// The drawing's colours, from `prepare-exterior.py`.
-const frames = new Set([0x305465, 0x617e91, 0x526c79, 0x527f8d, 0x355968, 0xc3dcdf])
-const panes = new Set([0x4e8794, 0x83b4bf, 0x9ccbd2, 0xb5d7de, 0x60959e, 0x89b6bb])
-const rails = new Set([0x274654, 0x406576])
-const treads = new Set([0x92abb8, 0xd2e0e3])
-const rooms = new Set([0x8c9faa, 0xaac3ce, 0xa9c3ce])
-const DECK = 0xd5dedf
-/** A skylight's panes are this, a little lighter or darker by their slope. */
-const SKYLIGHT = [0x8f, 0xb8, 0xc0]
-/** Lower than this, an upright face is an edge. */
-const EDGE = 0.6
-
-function kindOf(colour: number, up: number, height: number, low: number): SurfaceKind {
-  if (frames.has(colour)) return 'frame'
-  if (panes.has(colour)) return up > 0.2 ? 'skylight' : 'glass'
-  if (rails.has(colour)) return 'rail'
-  if (treads.has(colour)) return 'stair'
-  if (rooms.has(colour)) return 'inside'
-  if (colour === bayColours.gate) return 'gate'
-  if (colour === bayColours.cladding) return 'cladding'
-  if (colour === bayColours.guard) return 'guard'
-  if (up < 0.2) return height < EDGE ? 'edge' : 'wall'
-  // The Sport Centre's courts.
-  if (low < 0.1) return 'inside'
-  const [r, g, b] = [colour >> 16, (colour >> 8) & 255, colour & 255].map((c, i) => c - SKYLIGHT[i])
-  if (r === g && g === b && Math.abs(r) < 24) return 'skylight'
-  return colour === DECK ? 'deck' : up > 0.985 ? 'roof' : 'slope'
-}
-
-type Point = [x: number, y: number, z: number]
-
-/** Cuts a flat shape in two by a plane: `off` is the distance from it, and the first part is where that is not negative. */
-function split(shape: Point[], off: (p: Point) => number): [Point[], Point[]] {
-  const far = shape.map(off)
-  if (far.every((d) => d >= -1e-4)) return [shape, []]
-  if (far.every((d) => d <= 1e-4)) return [[], shape]
-  const parts: [Point[], Point[]] = [[], []]
-  shape.forEach((p, i) => {
-    const j = (i + 1) % shape.length
-    if (far[i] >= 0) parts[0].push(p)
-    if (far[i] <= 0) parts[1].push(p)
-    if (far[i] * far[j] >= 0) return
-    const t = far[i] / (far[i] - far[j])
-    const cross = p.map((v, k) => v + (shape[j][k] - v) * t) as Point
-    parts[0].push(cross)
-    parts[1].push(cross)
-  })
-  return parts
-}
-
-const turned = (ring: number[][]) =>
-  Math.sign(
-    ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0),
-  )
-
 /** The planes that bound a part, each positive inside it. */
 function planes({ from, to, area }: Part): ((p: Point) => number)[] {
   const way = area ? turned(area) : 0
@@ -154,15 +83,6 @@ function planes({ from, to, area }: Part): ((p: Point) => number)[] {
       return ([x, , z]: Point) => (way * ((bx - ax) * (z - az) - (bz - az) * (x - ax))) / run
     }),
   ]
-}
-
-function holds(ring: number[][], x: number, z: number) {
-  let odd = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [[ax, az], [bx, bz]] = [ring[i], ring[j]]
-    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) odd = !odd
-  }
-  return odd
 }
 
 const prepared = buildings.map((building) => {
@@ -191,7 +111,11 @@ export type DressedShell = Outline & {
   /** For each vertex: how much light its face gets. */
   light: Float32Array
 }
-type Shell = Outline & { common: number; solidEnd: number; hidden?: number }
+type Shell = Outline & { common: number; solidEnd: number; hidden?: number; own?: OwnFaces }
+
+/** How much light a face gets, by the way it looks. */
+const lightOf = (nx: number, ny: number, nz: number) =>
+  ny < 0.2 ? 0.93 + 0.05 * (nz * nz - nx * nx) : 0.92 + 0.08 * ny + 0.05 * (nz - nx)
 
 /** The exterior cut where one material meets another, in the drawing's own order. Its `indices` only count up. */
 export function dressShell(shell: Shell, model: Venue): DressedShell {
@@ -210,12 +134,30 @@ export function dressShell(shell: Shell, model: Venue): DressedShell {
     })
     const v = 3 * indices[i]
     const rgb = [colors[v], colors[v + 1], colors[v + 2]]
+    // What `outside.ts` added says itself what it is made of.
+    const mine = shell.own && indices[i] - shell.own.first
     const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
     const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
     const cross = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
     const size = Math.hypot(...cross) || 1
     const sign = cross[1] < 0 ? -1 : 1
     const [nx, ny, nz] = cross.map((q) => (sign * q) / size)
+    const close = () =>
+      ends.forEach((end, k) => {
+        if (i + 3 <= end) moved[k] = at.length / 3
+      })
+    if (mine !== undefined && mine >= 0) {
+      const material = materialRow(shell.own!.materials[mine])
+      ;[a, b, c].forEach((corner, k) => {
+        const from = 2 * (indices[i + k] - shell.own!.first)
+        at.push(...corner)
+        tints.push(...rgb)
+        surface.push(shell.own!.places[from], shell.own!.places[from + 1], material)
+        light.push(lightOf(nx, ny, nz))
+      })
+      close()
+      continue
+    }
     const [x, z] = [(a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3]
     const heights = [a[1], b[1], c[1]]
     const low = Math.min(...heights)
@@ -230,8 +172,7 @@ export function dressShell(shell: Shell, model: Venue): DressedShell {
       ny < 0.2 ? py : level > 0.05 ? py / level : pz * tx - px * tz,
     ]
     // The surveyed roof of the Dining Hall's tower is a crumple of tiny faces, which would each have a shade.
-    const lit =
-      size < 0.1 && ny > 0.2 ? 0.98 : ny < 0.2 ? 0.93 + 0.05 * (nz * nz - nx * nx) : 0.92 + 0.08 * ny + 0.05 * (nz - nx)
+    const lit = size < 0.1 && ny > 0.2 ? 0.98 : lightOf(nx, ny, nz)
     const put = (shape: Point[], material: number) => {
       for (let k = 1; k + 1 < shape.length; k++)
         for (const corner of [shape[0], shape[k], shape[k + 1]]) {
@@ -266,9 +207,7 @@ export function dressShell(shell: Shell, model: Venue): DressedShell {
       })
     }
     for (const shape of rest) put(shape, building.faces[kind] ?? 0)
-    ends.forEach((end, k) => {
-      if (i + 3 <= end) moved[k] = at.length / 3
-    })
+    close()
   }
   return {
     positions: new Float32Array(at),

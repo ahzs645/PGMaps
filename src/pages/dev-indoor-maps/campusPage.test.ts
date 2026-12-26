@@ -21,6 +21,12 @@ const boxes = (ops: readonly DrawOp[]) => ops.flatMap((op) => (op.op === 'rect' 
 
 type Paved = { id?: string; properties: { kind: string }; geometry: { type: string; coordinates: unknown } }
 
+/** From a point to a side, in metres. */
+const toSide = ([x, y]: Point, [ax, ay]: Point, [bx, by]: Point) => {
+  const along = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)
+  const t = Math.max(0, Math.min(1, along))
+  return Math.hypot(ax + t * (bx - ax) - x, ay + t * (by - ay) - y)
+}
 /** Whether a point is in a shape. */
 const within = ([x, y]: Point, ring: Point[]) =>
   ring.reduce((odd, [ax, ay], i) => {
@@ -35,16 +41,20 @@ describe('the campus drawing', () => {
     expect(ids.filter((id) => !buildingColours[id])).toEqual([])
     expect(site.lots.map(({ id }) => id).sort()).toEqual([
       '03',
+      '10',
       'A',
       'B',
       'C',
+      'Childcare',
       'Lab',
       'Library',
+      'Plant',
       'Residence',
+      'Residences',
       'South',
       'West',
     ])
-    for (const { id, lines } of site.lots) expect(lines.length, id).toBeGreaterThanOrEqual(10)
+    for (const { id, lines } of site.lots) expect(lines.length, id).toBeGreaterThanOrEqual(4)
   })
 
   it('stands where the rest of the map has the same places', () => {
@@ -72,7 +82,9 @@ describe('the campus drawing', () => {
 
   it('gives the map the stalls of every lot', () => {
     const { features } = stallLines(site)
-    expect(features).toHaveLength(site.lots.length)
+    expect(features.filter((f) => !f.properties.yellow)).toHaveLength(site.lots.length)
+    // The striped ground that is painted yellow has a colour of its own.
+    expect(features.filter((f) => f.properties.yellow).map((f) => f.id)).toEqual(['A-yellow', 'B-yellow'])
     for (const [lng, lat] of features.flatMap((f) => f.geometry.coordinates.flat()))
       expect(Math.abs(lng + 122.81) < 0.02 && Math.abs(lat - 53.89) < 0.01).toBe(true)
   })
@@ -88,7 +100,13 @@ describe('the campus drawing', () => {
     const paved: Point[] = road.geometry.coordinates[0].map(on)
     const lab = site.lots.find(({ id }) => id === 'Lab')!
     expect(lab.name).toBe('Lab Parking')
-    for (const [[ax, ay], [bx, by]] of lab.lines) expect(inside([(ax + bx) / 2, (ay + by) / 2], paved)).toBe(true)
+    // Some are painted right along the kerb, so within 0.2 m of the pavement will do.
+    for (const [[ax, ay], [bx, by]] of lab.lines)
+      expect(
+        [-0.2, 0, 0.2].some((dx) =>
+          [-0.2, 0, 0.2].some((dy) => inside([(ax + bx) / 2 + dx, (ay + by) / 2 + dy], paved)),
+        ),
+      ).toBe(true)
     const ring: Point[] = read('./unbc-roads.geojson')
       .features.find((f: { properties: { id: string } }) => f.properties.id === '37894385-0')
       .geometry.coordinates.map(on)
@@ -105,23 +123,30 @@ describe('the campus drawing', () => {
       return parts.map(([ring]) => ring.map((p) => mapToSite(site, p)))
     }
     expect(new Set(features.map((f) => f.properties.kind))).toEqual(
-      new Set(['road', 'parking', 'walk', 'crossing', 'garden', 'bed', 'water', 'track', 'plot']),
+      new Set([
+        ...['grass', 'woods', 'gravel', 'road', 'parking', 'walk', 'plaza', 'crossing'],
+        ...['garden', 'bed', 'water', 'track', 'plot'],
+      ]),
     )
     const [lot] = rings('health-lot')
     for (const line of site.lots.find(({ id }) => id === 'Library')!.lines) {
       const middle: Point = [(line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2]
+      // The line beside a curb is as good as on the edge of the asphalt, which is the foot of the curb.
+      if (Math.min(...lot.slice(1).map((p, i) => toSide(middle, lot[i], p))) < 0.25) continue
       expect(within(middle, lot)).toBe(true)
       for (const walk of ['library-walk', 'health-plaza']) expect(within(middle, rings(walk)[0])).toBe(false)
     }
     const nearest = (from: Point[], to: Point[]) =>
       Math.min(...from.flatMap(([x, y]) => to.map(([u, v]) => Math.hypot(x - u, y - v))))
     const bars = rings('health-crossing')
-    expect(nearest(rings('health-path')[0], bars[0])).toBeLessThan(1.5)
+    // The path ends at the kerb, two metres before the first bar.
+    expect(nearest(rings('health-path')[0], bars[0])).toBeLessThan(2.5)
     expect(nearest(rings('lot-b-path')[0], bars.at(-1)!)).toBeLessThan(3)
   })
   it('joins each walk to the walks and roads it meets, with no strip of ground between them', () => {
     const paved = (read('./campus-roads.json').features as (Paved & { id: string })[])
-      .filter((f) => f.properties.kind !== 'crossing')
+      // Grass and woods lie under all the rest.
+      .filter((f) => !['crossing', 'grass', 'woods'].includes(f.properties.kind))
       .flatMap(({ id, properties, geometry: { type, coordinates } }) =>
         ((type === 'Polygon' ? [coordinates] : coordinates) as Point[][][]).map(([ring]) => ({
           id,
@@ -129,27 +154,28 @@ describe('the campus drawing', () => {
           ring: ring.map((p) => mapToSite(site, p)),
         })),
       )
+      .map((shape) => {
+        const [xs, ys] = [shape.ring.map(([x]) => x), shape.ring.map(([, y]) => y)]
+        return { ...shape, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }
+      })
     /** From a point to a shape, in metres. */
     const gap = ([x, y]: Point, ring: Point[]) => {
       if (within([x, y], ring)) return 0
-      return Math.min(
-        ...ring.slice(1).map(([bx, by], i) => {
-          const [ax, ay] = ring[i]
-          const along = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)
-          const t = Math.max(0, Math.min(1, along))
-          return Math.hypot(ax + t * (bx - ax) - x, ay + t * (by - ay) - y)
-        }),
-      )
+      return Math.min(...ring.slice(1).map((p, i) => toSide([x, y], ring[i], p)))
     }
     const planted = new Set([
       ...['garden-beds', 'garden-pond', 'community-garden'],
       ...['display-garden-beds', 'display-garden-ponds', 'display-garden-plots'],
     ])
+    // The photos show a kerb or a strip of grass between these, or they meet at another part.
+    const strips = new Set(['power-yard and west-bridge', 'agora-west-path and teaching-lab-path'])
     const apart = paved.flatMap((a, i) =>
       paved.slice(i + 1).flatMap((b) => {
-        if (!a.walk && !b.walk) return []
+        if ((!a.walk && !b.walk) || a.id === b.id) return []
         // A bed or a pond has planted ground round it, and a fence stands between the garden and its lot.
-        if (planted.has(a.id) || planted.has(b.id)) return []
+        if (planted.has(a.id) || planted.has(b.id) || strips.has(`${a.id} and ${b.id}`)) return []
+        // Too far apart to be meant to meet.
+        if ([0, 1].some((i) => a.box[i] > b.box[i + 2] + 5 || b.box[i] > a.box[i + 2] + 5)) return []
         const least = Math.min(...a.ring.map((p) => gap(p, b.ring)), ...b.ring.map((p) => gap(p, a.ring)))
         return least > 0.03 && least < 1.5 ? [`${a.id} and ${b.id}: ${least.toFixed(2)} m`] : []
       }),

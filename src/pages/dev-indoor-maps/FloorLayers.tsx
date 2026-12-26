@@ -124,6 +124,7 @@ export function FloorLayers({
   onOpen,
   standing,
   labels,
+  without,
   strength = 1,
   onSeveral,
   ref,
@@ -163,6 +164,8 @@ export function FloorLayers({
   standing: ReadonlyRef<Float32Array | undefined>
   /** False leaves the rooms' names out. */
   labels?: boolean
+  /** Labels of these ranks are left out. */
+  without?: OverlayState['without']
   /** How solid the floors are, from 0 to 1. */
   strength?: number
   /** Several things were under one tap. False leaves it to the first of them. */
@@ -282,6 +285,7 @@ export function FloorLayers({
           : undefined,
       tint: scene.storey === '5' ? undefined : tint?.get(scene.storey),
       labels,
+      without,
       named,
       marks: marks && {
         all: held.current ? marks.map((mark) => (mark.id === held.current!.id ? held.current! : mark)) : marks,
@@ -451,7 +455,7 @@ export function FloorLayers({
   useEffect(() => {
     if (selected || route) inspected.current = undefined
     map?.triggerRepaint()
-  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, labels, named, marks, areas, shut])
+  }, [map, route, selected, shown, dark, indoorPaths, storeys, tint, labels, without, named, marks, areas, shut])
 
   const needsMain = !reviewFifth || compareFourth
   const problem = shown && (fifth.error ? fifth : needsMain && main.error ? main : others.error ? others : undefined)

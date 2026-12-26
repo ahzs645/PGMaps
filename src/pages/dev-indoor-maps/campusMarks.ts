@@ -23,12 +23,21 @@ export interface CampusMark {
   /** The room it is in or serves, such as 07-204. Directions end there when they can. */
   room?: string
   note?: string
-  /** Which way the front of a sign or board outdoors looks, in whole degrees clockwise from north. */
+  /** Which way the front of a sign, a board or a fire hydrant outdoors looks, in whole degrees clockwise from north. For
+   * a speed bump, the way along the road. */
   faces?: number
   /** The back of it can be read too. */
   bothSides?: true
   /** What it looks like, so that the campus model can stand it there. It has to face a way too. */
   shape?: SignShape
+  /** What flies from a flagpole outdoors. */
+  flag?: Flag
+  /** The colours of a fire hydrant outdoors. Without them it has those of all the campus's own. */
+  paint?: HydrantPaint
+  /** Metres to the top of a fire hydrant outdoors, where it was measured. */
+  height?: number
+  /** Metres from one side of the road to the other, of a speed bump outdoors. */
+  width?: number
   /** A picture in `logos/`, which stands for it in place of its kind's icon. */
   logo?: string
   /** Where the position comes from. */
@@ -63,6 +72,8 @@ interface KindInfo {
   quiet?: true
   /** It has a front to read, so outdoors it can say which way that looks. */
   front?: true
+  /** It has a front that can look any way outdoors, with nothing to read on it. */
+  turns?: true
 }
 const kinds = {
   'emergency-exit': { label: 'Emergency exit', group: 'safety', words: 'fire door', avoid: true },
@@ -76,6 +87,7 @@ const kinds = {
   'refuge-area': { label: 'Refuge area', group: 'safety', words: 'rescue wait evacuation', noWalk: true },
   'evacuation-chair': { label: 'Evacuation chair', group: 'safety', words: 'stairs' },
   'bleeding-control': { label: 'Bleeding control kit', group: 'safety', words: 'tourniquet' },
+  hydrant: { label: 'Fire hydrant', group: 'safety', words: 'hydrants', noWalk: true, quiet: true, turns: true },
   eyewash: { label: 'Eyewash station', group: 'safety', words: 'eye wash shower' },
   information: { label: 'Information desk', group: 'service', words: 'help reception' },
   'bank-machine': { label: 'Bank machine', group: 'service', words: 'ATM ABM cash' },
@@ -127,19 +139,64 @@ const kinds = {
   recycling: { label: 'Recycling', group: 'service', words: 'bin garbage waste' },
   'notice-board': { label: 'Notice board', group: 'feature', words: 'bulletin posters', front: true },
   fireplace: { label: 'Fireplace', group: 'feature' },
+  flagpole: { label: 'Flagpole', group: 'feature', words: 'flagpoles flags poles', noWalk: true, quiet: true },
+  'speed-bump': {
+    label: 'Speed bump',
+    group: 'feature',
+    words: 'speed bumps humps',
+    noWalk: true,
+    quiet: true,
+    turns: true,
+  },
   artwork: { label: 'Artwork', group: 'feature', words: 'sculpture painting' },
 } satisfies Record<string, KindInfo>
 export type MarkKind = keyof typeof kinds
 export const markKinds: Readonly<Record<MarkKind, KindInfo>> = kinds
 /** Whether directions never end at this kind of mark. */
 export const noDirections = (kind: MarkKind) => !!(markKinds[kind].avoid || markKinds[kind].noWalk)
+
+/** What a visitor can leave the labels of off the map (`state/mapLabels.ts`). */
+export type LabelGroup = 'buildings' | 'rooms' | 'washrooms' | 'parking' | 'places'
+const labelled: Partial<Record<MarkKind, LabelGroup>> = {
+  'campus-building': 'buildings',
+  washroom: 'washrooms',
+  shower: 'washrooms',
+  'parking-lot': 'parking',
+  'accessible-parking': 'parking',
+  'pregnancy-parking': 'parking',
+  'visitor-parking': 'parking',
+  'pay-station': 'parking',
+  'car-charger': 'parking',
+  'bus-stop': 'parking',
+  'bike-rack': 'parking',
+  'bike-shelter': 'parking',
+  'bike-lockers': 'parking',
+  'bike-repair': 'parking',
+}
+export const labelGroupOf = (kind: MarkKind): LabelGroup => labelled[kind] ?? 'places'
 const isSign = (kind: MarkKind) => kind === 'sign' || kind === 'road-sign'
+/** The campus model always shows these, so they need no symbol on the map. */
+export const isModelled = (kind: MarkKind) => kind === 'flagpole' || kind === 'hydrant' || kind === 'speed-bump'
+/** Whether a mark of this kind can say which way its front looks. */
+export const canFace = (kind: MarkKind) => !!(markKinds[kind].front || markKinds[kind].turns)
 /**
  * The marks a map shows by itself. The one that is chosen shows whatever its kind. `safety` adds the safety
- * points and the reserved parking, which leaves only the signs out.
+ * points and the reserved parking, which leaves out only the signs and what the model shows. The visitor
+ * turned those in `off` off.
  */
-export const plainMarks = (marks: readonly CampusMark[], chosen?: string, safety = false) =>
-  marks.filter(({ id, kind }) => id === chosen || !markKinds[kind].quiet || (safety && !isSign(kind)))
+export const plainMarks = (
+  marks: readonly CampusMark[],
+  chosen?: string,
+  safety = false,
+  off?: ReadonlySet<LabelGroup>,
+) =>
+  marks.filter(({ id, kind }) => {
+    if (id === chosen) return true
+    const { quiet, group } = markKinds[kind]
+    // Safety points that were asked for are not among the other places that can be off.
+    if (quiet) return safety && !isSign(kind) && !isModelled(kind)
+    return !off?.has(labelGroupOf(kind)) || (safety && group === 'safety')
+  })
 export const isMarkKind = (value: unknown): value is MarkKind =>
   typeof value === 'string' && Object.keys(kinds).includes(value)
 export const markColour = (mark: CampusMark) => markGroups[markKinds[mark.kind].group].colour
@@ -183,6 +240,30 @@ export type SignShape = keyof typeof signShapes
 export const isSignShape = (value: unknown): value is SignShape =>
   typeof value === 'string' && Object.keys(signShapes).includes(value)
 
+/** What can fly from a flagpole (`flagPieces.ts`). One whose design is not known is plain cloth. */
+export const flags = {
+  canada: 'Canadian flag',
+  blue: 'Plain blue',
+  red: 'Plain dark red',
+  green: 'Plain green',
+} as const
+export type Flag = keyof typeof flags
+export const isFlag = (value: unknown): value is Flag => typeof value === 'string' && Object.keys(flags).includes(value)
+
+/** The colours of a fire hydrant (`hydrantPieces.ts`). */
+export const hydrantPaints = {
+  cream: 'Cream with red caps',
+  red: 'Red',
+  yellow: 'Yellow',
+} as const
+export type HydrantPaint = keyof typeof hydrantPaints
+export const isHydrantPaint = (value: unknown): value is HydrantPaint =>
+  typeof value === 'string' && Object.keys(hydrantPaints).includes(value)
+/** Metres that a fire hydrant can be tall. */
+export const hydrantHeights = [0.4, 1.5] as const
+/** Metres that a speed bump can be, across the road. */
+export const bumpWidths = [2, 20] as const
+
 /** The number a muster point is told by, which its symbol shows. */
 export const markNumber = ({ kind, name }: Pick<CampusMark, 'kind' | 'name'>) =>
   kind === 'assembly-point' ? /\d+$/.exec(name)?.[0] : undefined
@@ -212,6 +293,10 @@ const fields = [
   'faces',
   'bothSides',
   'shape',
+  'flag',
+  'paint',
+  'height',
+  'width',
   'logo',
   'source',
   'checked',
@@ -227,7 +312,24 @@ const onCampus = ([lng, lat]: number[]) => Math.abs(lng + 122.81) < 0.05 && Math
 /** What is wrong with one mark, in words for the person who made it. */
 export function markProblems(value: unknown): string[] {
   if (!record(value)) return ['It is not a mark.']
-  const { id, kind, name, floor, building, at, room, faces, bothSides, shape, logo, checked } = value
+  const {
+    id,
+    kind,
+    name,
+    floor,
+    building,
+    at,
+    room,
+    faces,
+    bothSides,
+    shape,
+    flag,
+    paint,
+    height,
+    width,
+    logo,
+    checked,
+  } = value
   const outdoors = floor === 'outdoors'
   const problems: string[] = []
   if (typeof id !== 'string' || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(id))
@@ -253,15 +355,38 @@ export function markProblems(value: unknown): string[] {
   if (faces !== undefined) {
     if (!Number.isInteger(faces) || Number(faces) < 0 || Number(faces) > 359)
       problems.push('The way it faces must be whole degrees from north, 0 to 359.')
-    if (!outdoors || (isMarkKind(kind) && !markKinds[kind].front))
-      problems.push('Only a sign or a board outdoors faces a way.')
+    if (!outdoors || (isMarkKind(kind) && !canFace(kind)))
+      problems.push('Only a sign, a board, a fire hydrant or a speed bump outdoors faces a way.')
   }
-  if (bothSides !== undefined && (bothSides !== true || faces === undefined))
+  if (
+    bothSides !== undefined &&
+    (bothSides !== true || faces === undefined || (isMarkKind(kind) && !markKinds[kind].front))
+  )
     problems.push('Both sides can only be true, for a sign that faces a way.')
   if (shape !== undefined) {
     if (!isSignShape(shape)) problems.push(`There is no 3D sign "${String(shape)}".`)
     if (!outdoors || (isMarkKind(kind) && !markKinds[kind].front))
       problems.push('Only a sign or a board outdoors is shown in 3D.')
+  }
+  if (flag !== undefined) {
+    if (!isFlag(flag)) problems.push(`There is no flag "${String(flag)}".`)
+    if (!outdoors || (isMarkKind(kind) && kind !== 'flagpole')) problems.push('Only a flagpole outdoors has a flag.')
+  }
+  if (paint !== undefined || height !== undefined) {
+    if (paint !== undefined && !isHydrantPaint(paint)) problems.push(`There is no hydrant "${String(paint)}".`)
+    if (
+      height !== undefined &&
+      !(typeof height === 'number' && height >= hydrantHeights[0] && height <= hydrantHeights[1])
+    )
+      problems.push(`The height must be ${hydrantHeights.join(' to ')} metres.`)
+    if (!outdoors || (isMarkKind(kind) && kind !== 'hydrant'))
+      problems.push('Only a fire hydrant outdoors has colours and a height.')
+  }
+  if (width !== undefined) {
+    if (!(typeof width === 'number' && width >= bumpWidths[0] && width <= bumpWidths[1]))
+      problems.push(`The width must be ${bumpWidths.join(' to ')} metres.`)
+    if (!outdoors || (isMarkKind(kind) && kind !== 'speed-bump'))
+      problems.push('Only a speed bump outdoors has a width.')
   }
   for (const key of ['note', 'source'])
     if (value[key] !== undefined && !filled(value[key])) problems.push(`The ${key} is empty.`)
@@ -328,9 +453,9 @@ export function searchMarks(marks: readonly CampusMark[], query: string): Campus
     // "Exit" alone asks for a way out, which this is not.
     if (avoid && !asked.some((word) => word.length > 2 && ['emergency', 'fire'].some((w) => w.startsWith(word))))
       return false
-    // Nor does a lot's name ask for the sign that points to it.
+    // Nor does a lot's name ask for the sign that points to it, or for a flagpole, a hydrant or a speed bump beside it.
     const forSign = (word: string) => word.length > 2 && words(more).some((w) => w.startsWith(word))
-    if (isSign(kind) && !asked.some(forSign)) return false
+    if ((isSign(kind) || isModelled(kind)) && !asked.some(forSign)) return false
     // There are so many on the roads that "sign" alone does not ask for them.
     if (kind === 'road-sign' && asked.every((word) => 'signs'.startsWith(word))) return false
     return asked.every((word) => own.some((w) => w.startsWith(word)))

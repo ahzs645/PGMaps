@@ -86,6 +86,30 @@ describe('changing the places', () => {
     expect('faces' in moveMark(turned, sign.id, { floor: '1', building: '07', at: [1, 2] })[0]).toBe(false)
   })
 
+  it('keeps the colours, the height and the front of a fire hydrant on one outdoors only', () => {
+    const plain: CampusMark = { ...rack, id: 'hydrant-outdoors', kind: 'hydrant' }
+    const looks = { paint: 'yellow', height: 0.9, faces: 90 } as const
+    const own = editMark([plain], plain.id, looks)
+    expect(own[0]).toMatchObject(looks)
+    expect(markChanges([plain], own)[0].parts).toBe('way it faces, colours and height')
+    for (const next of [
+      editMark(own, plain.id, { kind: 'bike-rack' }),
+      moveMark(own, plain.id, { floor: '1', building: '07', at: [1, 2] }),
+    ])
+      for (const key of Object.keys(looks)) expect(key in next[0], key).toBe(false)
+    const sign = editMark(own, plain.id, { kind: 'sign' })[0]
+    expect([sign.faces, sign.paint, sign.height]).toEqual([90, undefined, undefined])
+  })
+
+  it('keeps a flag on a flagpole outdoors only', () => {
+    const pole: CampusMark = { ...rack, id: 'flagpole-outdoors', kind: 'flagpole' }
+    const flown = editMark([pole], pole.id, { flag: 'canada' })
+    expect(markChanges([pole], flown)[0].parts).toBe('flag')
+    expect(editMark(flown, pole.id, { flag: undefined })).toEqual([pole])
+    expect('flag' in editMark(flown, pole.id, { kind: 'sign' })[0]).toBe(false)
+    expect('flag' in moveMark(flown, pole.id, { floor: '1', building: '07', at: [1, 2] })[0]).toBe(false)
+  })
+
   it('moves between floors without the room, and outdoors without the building', () => {
     expect(moveMark(file, atm.id, { floor: '1', building: '07', at: [11, 20] })[0]).toEqual({ ...atm, at: [11, 20] })
     const [up] = moveMark(file, atm.id, { floor: '2', building: '06', at: [10, 20] })

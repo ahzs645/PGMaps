@@ -2,11 +2,11 @@
   "walls": [
     {
       "id": "dining-hill-wall",
-      "at": [-122.8126907, 53.8920734],
+      "at": [-122.8127034, 53.8920613],
       "toward": 72.9,
       "back": 1.9,
       "thick": 0.7,
-      "tops": [[0, 4.65], [2, 4.16], [4, 3.56], [6, 2.96], [8, 2.33], [10, 1.72], [12.6, 0.84]]
+      "tops": [[0, 4.61], [2, 4.1], [4, 3.54], [6, 2.95], [8, 2.36], [10, 1.77], [12.6, 0.93]]
     }
   ],
   "lights": [
@@ -171,20 +171,27 @@
     {"kind": "globe", "at": [-122.8131969, 53.8943222]}
   ],
   "stairs": [
-    {"id": "keyoh-court", "foot": [-122.8173818, 53.8912045], "head": [-122.8173833, 53.8912333], "width": 1.8, "steps": 8, "rail": "brown"},
-    {"id": "childcare-front", "foot": [-122.8173269, 53.8909763], "head": [-122.8173528, 53.8909844], "width": 2.2, "steps": 7, "rail": "blue"},
-    {"id": "childcare-garden-gate", "foot": [-122.8171958, 53.8908236], "head": [-122.8172308, 53.8908173], "width": 1.2, "steps": 9, "rail": "brown"},
-    {"id": "greenhouse", "foot": [-122.8154686, 53.893182], "head": [-122.8156043, 53.8932], "width": 1.8, "steps": 24, "rail": "brown"},
-    {"id": "bioenergy-yard", "foot": [-122.8164031, 53.8932485], "head": [-122.8164946, 53.8932719], "width": 1.5, "steps": 22, "rail": "grey"},
-    {"id": "cabin", "foot": [-122.8172721, 53.8903021], "head": [-122.8172436, 53.8903084], "width": 1.2, "steps": 5, "rail": "brown"},
-    {"id": "keyoh-bins", "foot": [-122.8170098, 53.8916394], "head": [-122.8170281, 53.8916466], "width": 1.2, "steps": 4, "rail": "brown"},
-    {"id": "library-east-door", "foot": [-122.8124683, 53.8931288], "head": [-122.8125223, 53.8931398], "width": 2.3, "steps": 8, "rail": "brown"},
-    {"id": "lot-c-maintenance", "foot": [-122.8133169, 53.8949902], "head": [-122.8133419, 53.8949862], "width": 2.2, "steps": 8, "rail": "grey"},
+    {"id": "keyoh-court", "foot": [-122.8173267, 53.8912031], "head": [-122.8173335, 53.8912337], "width": 1.9, "steps": 12, "rail": "brown"},
+    {"id": "childcare-front", "foot": [-122.8172966, 53.8909817], "head": [-122.8173241, 53.8909914], "width": 2.3, "steps": 8, "rail": "blue"},
+    {"id": "childcare-garden-gate", "foot": [-122.8171715, 53.8908307], "head": [-122.8172035, 53.8908252], "width": 1.5, "steps": 9, "rail": "brown"},
+    {"id": "greenhouse", "foot": [-122.8154494, 53.893187], "head": [-122.8155744, 53.8932055], "width": 1.8, "steps": 24, "landing": {"after": 12, "from": 0.456, "to": 0.562}, "rail": "brown"},
+    {"id": "bioenergy-yard", "foot": [-122.8163747, 53.8932523], "head": [-122.8165093, 53.8932787], "width": 1.9, "steps": 23, "landing": {"after": 12, "from": 0.478, "to": 0.559}, "rail": "grey"},
+    {"id": "cabin", "foot": [-122.8172722, 53.8903027], "head": [-122.8172451, 53.8903086], "width": 1.2, "steps": 5, "rail": "brown"},
+    {"id": "keyoh-bins", "foot": [-122.816955, 53.8916324], "head": [-122.8169681, 53.8916446], "width": 1.2, "steps": 5, "rail": "brown"},
+    {"id": "library-east-door", "foot": [-122.812466, 53.8931322], "head": [-122.8125221, 53.8931409], "width": 2.3, "steps": 14, "rail": "brown"},
+    {"id": "lot-c-maintenance", "foot": [-122.8133133, 53.8949908], "head": [-122.8133412, 53.8949862], "width": 2.2, "steps": 8, "rail": "grey"},
     {"id": "building-03-dock", "foot": [-122.812908, 53.8918331], "head": [-122.8129353, 53.8918281], "width": 1.1, "rise": 1.6, "steps": 8, "rail": "yellow"},
-    {"id": "mccaffray-south", "foot": [-122.812938, 53.891258], "head": [-122.8129649, 53.89132], "width": 2.2, "steps": 19, "landing": {"after": 10, "from": 0.39, "to": 0.62}, "rail": "grey"}
+    {"id": "mccaffray-south", "foot": [-122.812939, 53.891258], "head": [-122.8129665, 53.8913155], "width": 2.2, "steps": 19, "landing": {"after": 10, "from": 0.376, "to": 0.647}, "rail": "grey"},
+    {"id": "neyoh-passage", "foot": [-122.8164738, 53.8916337], "head": [-122.8164959, 53.8916315], "width": 3.4, "steps": 6, "rail": "teal"},
+    {"id": "west-bridge-lower", "foot": [-122.8148442, 53.893122], "head": [-122.8148899, 53.8931276], "width": 1.6, "steps": 7, "rail": "grey"},
+    {"id": "west-bridge-upper", "foot": [-122.8149158, 53.8931303], "head": [-122.8150447, 53.8931443], "width": 1.6, "steps": 27, "landing": {"after": 12, "from": 0.366, "to": 0.605}, "rail": "grey"},
+    {"id": "building-20-corner", "foot": [-122.8146575, 53.8922804], "head": [-122.8146948, 53.892284], "width": 1.7, "steps": 8, "rail": "brown"},
+    {"id": "library-north", "foot": [-122.8127032, 53.8933173], "head": [-122.8127261, 53.8933173], "width": 1.9, "steps": 7, "rail": "brown", "sides": ["left"]},
+    {"id": "building-10-west-upper", "foot": [-122.8146079, 53.8942683], "head": [-122.8145835, 53.8942171], "width": 1.6, "steps": 19},
+    {"id": "building-10-west-lower", "foot": [-122.8145585, 53.8942836], "head": [-122.8146018, 53.8942746], "width": 1.4, "steps": 13}
   ],
   "ramps": [
-    {"id": "neyoh-entrance-ramp", "foot": [-122.8165586, 53.891598], "head": [-122.8164107, 53.8916115], "width": 2.0, "rise": 0.4, "rail": "teal"},
+    {"id": "neyoh-entrance-ramp", "foot": [-122.8165027, 53.8916049], "head": [-122.816348, 53.8916252], "width": 1.9, "rise": 0.3, "rail": "teal"},
     {"id": "building-03-dock-ramp", "foot": [-122.8128445, 53.8918915], "head": [-122.8129566, 53.891871], "width": 2.4, "rise": 1.6}
   ],
   "shelters": [

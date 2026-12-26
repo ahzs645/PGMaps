@@ -1,4 +1,4 @@
-/** What stands outdoors and can change while the page is open: signs and fences, from what the editor holds. */
+/** What stands outdoors and can change while the page is open: signs, fences and flagpoles, from what the editor holds. */
 import type { Frame } from './mapFloors'
 import { pieceVertices, type Start, type XY } from './solids'
 

@@ -25,6 +25,7 @@ export function sceneLayer(
     opaqueBelowMetres,
     verticalUnit,
     surface,
+    slopeBias,
   }: {
     opacity?: () => number
     offsetMetres?: () => number
@@ -34,11 +35,14 @@ export function sceneLayer(
     /** Mercator units per metre when a model uses a distinct altitude scale. */
     verticalUnit?: number
     surface?: SurfacePattern
+    /** Puts each face back by its own change of depth over a pixel. Without it, a thin beam under a roof speckles the
+     * roof where the camera looks along the beam's side. */
+    slopeBias?: boolean
   } = {},
 ) {
   const { origin, unit: horizontalUnit } = localFrame(centre)
   const unit = verticalUnit ?? horizontalUnit
-  return coloredVertexLayer({
+  const layer = coloredVertexLayer({
     id,
     origin: [origin.x, origin.y, 0],
     vertices: values,
@@ -78,6 +82,16 @@ export function sceneLayer(
         result=vec4(${surface ? 'pattern(tint,place,look)' : 'tint'},1.);
       }`,
   })
+  if (!slopeBias) return layer
+  const draw = layer.render.bind(layer)
+  layer.render = (gl, args) => {
+    gl.enable(gl.POLYGON_OFFSET_FILL)
+    gl.polygonOffset(1, 0)
+    draw(gl, args)
+    gl.polygonOffset(0, 0)
+    gl.disable(gl.POLYGON_OFFSET_FILL)
+  }
+  return layer
 }
 
 /** Round off projection depth at the far plane. In plan, keep height only for occlusion. */

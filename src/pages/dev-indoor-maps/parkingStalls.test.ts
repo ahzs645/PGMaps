@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Point } from '@/lib/mapSheet/drawOps'
 import { readMarks } from './campusMarks'
-import { readCampusSite } from './campusSite'
+import { hatchLines, readCampusSite } from './campusSite'
 import { lotAt, stallsOf } from './parkingStalls'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'))
@@ -33,6 +33,29 @@ describe('the parking stalls', () => {
       [0, 6],
     ]
     expect(stallsOf({ lines: row, kerbs: [island] })).toHaveLength(3)
+    expect(stallsOf({ lines: row, kerbs: [], hatched: [island] })).toHaveLength(3)
+    // Too narrow for a line of the row to be on each side of it.
+    const narrow = island.map(([x, y]): Point => [x / 2.7, y])
+    expect(stallsOf({ lines: row, kerbs: [], hatched: [narrow] })).toHaveLength(3)
+  })
+
+  it('stripe the ground where nobody parks, from side to side', () => {
+    const [outline, ...stripes] = hatchLines([
+      [0, 0],
+      [6, 0],
+      [6, 2],
+      [0, 2],
+    ])
+    expect(outline).toHaveLength(5)
+    expect(stripes.length).toBeGreaterThan(4)
+    for (const [[ax, ay], [bx, by]] of stripes) {
+      expect(Math.abs(bx - ax)).toBeCloseTo(Math.abs(by - ay))
+      for (const [x, y] of [
+        [ax, ay],
+        [bx, by],
+      ])
+        expect(x > -0.01 && x < 6.01 && y > -0.01 && y < 2.01).toBe(true)
+    }
   })
 
   it('count the ones along a kerb, between short ticks', () => {
@@ -52,15 +75,24 @@ describe('the parking stalls', () => {
     // Counted one by one on a drawing of every lot.
     expect(Object.fromEntries(counts)).toEqual({
       A: 471,
-      B: 416,
+      B: 414,
       C: 187,
-      '03': 21,
-      Lab: 11,
-      Library: 9,
-      Residence: 150,
-      South: 185,
-      West: 90,
+      '03': 33,
+      Lab: 9,
+      Library: 10,
+      Residence: 154,
+      // Two of each are accessible, with the striped ground between them.
+      Residences: 8,
+      Childcare: 6,
+      South: 182,
+      West: 86,
     })
+    // These have no mark: the first three are accessible stalls, which stay out of sight until they are asked for.
+    const others = site.lots.filter(({ id }) => id === '10' || id === 'Plant')
+    expect(others.map((lot) => [lot.id, stallsOf(lot).length])).toEqual([
+      ['10', 3],
+      ['Plant', 4],
+    ])
     expect(lotAt(site, site.origin)?.id).not.toBe('A')
   })
 })

@@ -119,6 +119,8 @@ import { campusHistoryAtom, campusHistoryIdle } from './dev-indoor-maps/state/hi
 import { FIRST_YEAR } from './dev-indoor-maps/campusHistory'
 import { useAtomValue } from '@effect/atom-react'
 import { placeToolAtom } from './dev-indoor-maps/state/placeTool'
+import { labelsOffAtom } from './dev-indoor-maps/state/mapLabels'
+import { LabelChoice } from './dev-indoor-maps/LabelChoice'
 import { SharePlace } from './dev-indoor-maps/SharePlace'
 import { RoomExtras, StudyRoomsPanel } from './dev-indoor-maps/StudyRooms.tsx'
 import { OfficeDirectory, OfficeRow, OfficesHere, PlaceCard } from './dev-indoor-maps/OfficeDirectory'
@@ -690,6 +692,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     switch (requestedView) {
       case 'agora':
         return { at: 'agora' }
+      case 'outside':
+        return { at: 'outside', building: params.get('building') ?? undefined }
       case 'sport':
         return { at: 'sport' }
       case 'nsc':
@@ -793,7 +797,12 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       : undefined
   // The rest are found by a search, and one that is chosen shows.
   const keptMark = (mark ?? (asked && isMark(asked) ? asked : undefined))?.id
-  const visible = useMemo(() => marks && plainMarks(marks, keptMark, safety), [marks, keptMark, safety])
+  const ownLabelsOff = useAtomValue(labelsOffAtom)
+  const labelsOff = editor ? undefined : ownLabelsOff
+  const visible = useMemo(
+    () => marks && plainMarks(marks, keptMark, safety, labelsOff),
+    [marks, keptMark, safety, labelsOff],
+  )
   const { endOf, waiting: measuringEnd } = useMarkEnds(routing || (!!mark && !placing), walkingCampus)
   const markStop = mark && endOf(mark)
   const askedStop = asked && isMark(asked) && to ? endOf(asked) : undefined
@@ -1163,6 +1172,10 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     goOutside()
   }
   function openBuilding(id: string) {
+    if (seen.outside) {
+      setAim({ at: 'outside', building: id })
+      return snap('collapsed')
+    }
     if (studying && id === '05') return look(studyAim(campus))
     if ((id === '14' || id === '11') && !measuring && !editor) return openFacility(id)
     if (id === '14' || id === '11') return look({ at: 'floor', storey: storeys[id] })
@@ -1366,7 +1379,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     goOutside()
     setPastYear(FIRST_YEAR)
   }
-  const outsideLabel = seen.agora ? 'Agora steps' : 'Campus outdoors'
+  const outsideLabel = seen.agora ? 'Agora steps' : seen.outside ? 'Buildings from outside' : 'Campus outdoors'
   function goOutside() {
     if (pathFloors) setPathFloors('outdoors')
     if (!measuring && !browsing && !studying) switchView('map')
@@ -1477,10 +1490,24 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       id: 'campus',
       label: 'Campus outdoors',
       radio: true,
-      checked: !here && !seen.agora,
+      checked: !here && !seen.agora && !seen.outside,
       onSelect: goOutside,
     },
   ]
+  if (!trip && !routing && !editor)
+    floorItems.push({
+      id: 'outside',
+      label: 'Buildings from outside',
+      description: 'Keep the walls and roofs on when you zoom in',
+      radio: true,
+      checked: !here && !!seen.outside,
+      onSelect: () => {
+        if (!measuring) switchView('map')
+        setFlatModel(false)
+        setAim({ at: 'outside' })
+        snap('collapsed')
+      },
+    })
   if (!trip && !routing)
     floorItems.push({
       id: 'agora',
@@ -2155,6 +2182,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               onClick={() => (pastYear === undefined ? openYears() : setPastYear(undefined))}
             />
           )}
+          {!routing && <LabelChoice />}
         </SidebarSection>
       )}
       {pastYear !== undefined && (
@@ -2223,7 +2251,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           <ul className="space-y-1 text-xs leading-5 text-muted-foreground">
             <li>
               <ExternalLink href={CITY_URL}>
-                Building outlines under the Open Government Licence – City of Prince George
+                Building outlines and fire hydrants under the Open Government Licence – City of Prince George
               </ExternalLink>
             </li>
             <li>
@@ -2685,7 +2713,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                         {here ? storeyBadge(here) : <MapIcon className="size-3.5" aria-hidden="true" />}
                       </span>
                       <span className="truncate">
-                        {here ? storeyName(here) : seen.agora ? 'Agora steps' : 'Campus'}
+                        {here ? storeyName(here) : seen.agora ? 'Agora steps' : seen.outside ? 'Outside' : 'Campus'}
                       </span>
                       <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
                     </>

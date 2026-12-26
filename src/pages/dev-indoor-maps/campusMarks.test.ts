@@ -128,6 +128,17 @@ describe('finding a mark', () => {
     expect(shown.some((mark) => mark.kind === 'aed')).toBe(true)
   })
 
+  it('leaves out the labels that a visitor turned off, but not the place that is chosen', () => {
+    const lots = marks.filter((mark) => mark.kind === 'parking-lot')
+    const shown = plainMarks(marks, lots[0].id, false, new Set(['parking']))
+    expect(shown.filter((mark) => mark.kind === 'parking-lot')).toEqual([lots[0]])
+    expect(shown.some((mark) => mark.kind === 'bike-shelter' || mark.kind === 'bus-stop')).toBe(false)
+    expect(shown.some((mark) => mark.kind === 'garden')).toBe(true)
+    const places = new Set(['places'] as const)
+    expect(plainMarks(marks, undefined, false, places).some((mark) => mark.kind === 'aed')).toBe(false)
+    expect(plainMarks(marks, undefined, true, places).some((mark) => mark.kind === 'aed')).toBe(true)
+  })
+
   it('keeps the signs for whoever asks for a sign', () => {
     const signs = marks.filter((mark) => mark.kind === 'sign')
     expect(signs).toHaveLength(14)
@@ -145,7 +156,7 @@ describe('finding a mark', () => {
 
   it('finds the signs of the road by what they are, and never leads to one', () => {
     const road = marks.filter((mark) => mark.kind === 'road-sign')
-    expect(road).toHaveLength(109)
+    expect(road).toHaveLength(112)
     expect(plainMarks(marks, undefined, true).some((mark) => mark.kind === 'road-sign')).toBe(false)
     expect(found('stop sign')).toHaveLength(23)
     expect(found('stop signs')).toHaveLength(23)
@@ -157,6 +168,35 @@ describe('finding a mark', () => {
         query,
       ).toEqual([])
     expect(noDirections('road-sign')).toBe(true)
+  })
+
+  it('finds a flagpole by a word for it, and puts no symbol on the map for one', () => {
+    const poles = marks.filter((mark) => mark.kind === 'flagpole').map(({ id }) => id)
+    expect(poles).toHaveLength(5)
+    for (const query of ['flag pole', 'flagpole', 'flag poles', 'flags', 'Flagpoles'])
+      expect(found(query), query).toEqual(poles)
+    for (const query of ['bus loop', 'Parking Lot A', 'lot a'])
+      expect(
+        found(query).filter((id) => poles.includes(id)),
+        query,
+      ).toEqual([])
+    expect(plainMarks(marks, undefined, true).some((mark) => mark.kind === 'flagpole')).toBe(false)
+    const pole = { id: 'a', kind: 'flagpole', name: 'A', floor: 'outdoors', at: [-122.81, 53.89], flag: 'canada' }
+    expect(markProblems(pole)).toEqual([])
+    const indoors = { floor: '1', building: '07', at: [1, 2] }
+    for (const change of [{ flag: 'pirate' }, { flag: 'toString' }, { kind: 'aed' }, indoors])
+      expect(markProblems({ ...pole, ...change }), JSON.stringify(change)).toHaveLength(1)
+  })
+
+  it('says how a fire hydrant outdoors looks and which way it faces, and nothing else does', () => {
+    const hydrant = { id: 'a', kind: 'hydrant', name: 'A', floor: 'outdoors', at: [-122.81, 53.89], faces: 90 }
+    expect(markProblems(hydrant)).toEqual([])
+    const looks = { ...hydrant, paint: 'red', height: 0.8 }
+    expect(markProblems(looks)).toEqual([])
+    for (const change of [{ paint: 'green' }, { paint: 'toString' }, { height: 7 }, { height: '1' }, { kind: 'sign' }])
+      expect(markProblems({ ...looks, ...change }), JSON.stringify(change)).toHaveLength(1)
+    for (const more of [{ shape: 'upright' }, { bothSides: true }, { flag: 'canada' }])
+      expect(markProblems({ ...hydrant, ...more }), JSON.stringify(more)).toHaveLength(1)
   })
 
   it('says what a sign or a board outdoors looks like in 3D, and nothing else does', () => {
@@ -202,7 +242,7 @@ describe('finding a mark', () => {
       'shower-08',
     ])
     expect(found('shower')).toHaveLength(2)
-    expect(found('parking lot').filter((id) => id.startsWith('parking-lot-'))).toHaveLength(9)
+    expect(found('parking lot').filter((id) => id.startsWith('parking-lot-'))).toHaveLength(11)
     expect(found('residence')).toEqual(expect.arrayContaining(['residence-1', 'residence-2']))
   })
 
@@ -254,8 +294,11 @@ describe('walking to a mark', () => {
       'emergency-exit',
       'fire-alarm',
       'fire-extinguisher',
+      'flagpole',
+      'hydrant',
       'refuge-area',
       'road-sign',
+      'speed-bump',
     ])
     for (const kind of never)
       expect(markEnd({ ...one('cashier-windows-07'), kind: kind as 'fire-alarm' }, campus, stats), kind).toBeUndefined()
