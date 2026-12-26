@@ -156,7 +156,7 @@ describe('finding a mark', () => {
 
   it('finds the signs of the road by what they are, and never leads to one', () => {
     const road = marks.filter((mark) => mark.kind === 'road-sign')
-    expect(road).toHaveLength(109)
+    expect(road).toHaveLength(112)
     expect(plainMarks(marks, undefined, true).some((mark) => mark.kind === 'road-sign')).toBe(false)
     expect(found('stop sign')).toHaveLength(23)
     expect(found('stop signs')).toHaveLength(23)

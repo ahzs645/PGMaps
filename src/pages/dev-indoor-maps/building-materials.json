@@ -454,6 +454,45 @@
       "light": "#a5cfcd",
       "dark": "#638b8b",
       "pattern": "plain"
+    },
+    "clear-ribs": {
+      "name": "Ribbed clear plastic",
+      "light": "#d3dad9",
+      "dark": "#7a868a",
+      "pattern": "ribs",
+      "size": [0.06, 1]
+    },
+    "clear-smooth": {
+      "name": "Clear plastic",
+      "light": "#c4cecf",
+      "dark": "#6f7c81",
+      "pattern": "plain"
+    },
+    "grey-battens": {
+      "name": "Grey wooden battens",
+      "light": "#a5a199",
+      "dark": "#5c5a55",
+      "pattern": "plain"
+    },
+    "dark-red-boards": {
+      "name": "Dark red boards",
+      "light": "#72352c",
+      "dark": "#582d28",
+      "pattern": "panels",
+      "size": [1.4, 3]
+    },
+    "black-cap": {
+      "name": "Black metal",
+      "light": "#34383b",
+      "dark": "#2b2f32",
+      "pattern": "plain"
+    },
+    "solar-cells": {
+      "name": "Solar cells",
+      "light": "#2c3546",
+      "dark": "#2a3140",
+      "pattern": "panels",
+      "size": [0.16, 0.16]
     }
   },
   "buildings": [

@@ -19,7 +19,7 @@ const reach = (points: Vector[], axis: 0 | 1 | 2) => {
 }
 
 it('builds every sign that is on the map, on the ground', () => {
-  expect(signs).toHaveLength(126)
+  expect(signs).toHaveLength(129)
   for (const mark of signs) {
     const points = drawn(mark)
     expect(points.length % 3, mark.id).toBe(0)

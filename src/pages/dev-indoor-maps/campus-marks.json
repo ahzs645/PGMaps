@@ -1069,6 +1069,15 @@
       "source": "Aerial photo, 2026; name from ddbotgarden.bc.ca"
     },
     {
+      "id": "dome-greenhouse",
+      "kind": "garden",
+      "name": "Dome Greenhouse",
+      "floor": "outdoors",
+      "at": [-122.813834, 53.895924],
+      "note": "Built by Students for a Green University to grow food.",
+      "source": "Photos, December 2026; name from Over the Edge"
+    },
+    {
       "id": "garden-community",
       "kind": "garden",
       "name": "Rotary Community Garden",
@@ -1889,6 +1898,39 @@
       "faces": 287,
       "shape": "no-parking",
       "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-pay-parking-lot-c",
+      "kind": "road-sign",
+      "name": "Pay parking sign, Lot C",
+      "floor": "outdoors",
+      "at": [-122.8135789, 53.8957472],
+      "note": "PayByPhone, location 3883. On the lamp post.",
+      "faces": 225,
+      "shape": "words",
+      "source": "Photos, December 2026"
+    },
+    {
+      "id": "road-yard-waste",
+      "kind": "road-sign",
+      "name": "Yard waste sign, north of Lot C",
+      "floor": "outdoors",
+      "at": [-122.81417, 53.89602],
+      "note": "Yard waste only, and no parking.",
+      "faces": 150,
+      "shape": "no-parking-words",
+      "source": "Photos, December 2026"
+    },
+    {
+      "id": "road-no-parking-12",
+      "kind": "road-sign",
+      "name": "No parking sign, yard north of Lot C",
+      "floor": "outdoors",
+      "at": [-122.81419, 53.89607],
+      "note": "With two small signs under it.",
+      "faces": 150,
+      "shape": "no-parking",
+      "source": "Photos, December 2026"
     },
     {
       "id": "road-no-parking-4",

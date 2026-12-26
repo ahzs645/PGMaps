@@ -34,7 +34,7 @@ describe('campus history', () => {
     expect(on(({ building }) => (building ? [building] : []))).toEqual(site.buildings.map(({ id }) => id).sort())
     expect(on(({ lots }) => lots ?? [])).toEqual(site.lots.map(({ id }) => id).sort())
     expect(on(({ pieces }) => pieces ?? [])).toEqual(
-      [...shelters, ...bridges, { id: 'fire-circle' }].map(({ id }) => id).sort(),
+      [...shelters, ...bridges, { id: 'fire-circle' }, { id: 'dome' }].map(({ id }) => id).sort(),
     )
   })
   it('shows each building and lot by its mark once it is there', () => {

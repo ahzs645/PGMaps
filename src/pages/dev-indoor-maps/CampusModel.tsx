@@ -185,11 +185,13 @@ function useOthers(
   strength: ReadonlyRef<number>,
   materials?: Materials,
   left?: ReadonlySet<string>,
+  /** The small ones that were not there yet, by id. */
+  pieces?: ReadonlySet<string>,
 ) {
   const { map, isLoaded } = useMap()
   useEffect(() => {
     if (!map || !isLoaded) return
-    const groups = outsideOf('site').filter(({ building }) => !left?.has(building))
+    const groups = outsideOf('site').filter(({ id, building }) => !left?.has(building) && !pieces?.has(id))
     if (!groups.length) return
     const plain = withOutside(emptyShell(), groups, materials ? 'real' : 'simple')
     const real = materials?.dressShell(plain, 'main')
@@ -206,7 +208,7 @@ function useOthers(
     return () => {
       if (map.getLayer(OTHERS)) map.removeLayer(OTHERS)
     }
-  }, [map, isLoaded, frame, dark, strength, materials, left])
+  }, [map, isLoaded, frame, dark, strength, materials, left, pieces])
 }
 
 const SIGNS_AND_FENCES = 'unbc-signs-and-fences'
@@ -544,7 +546,7 @@ export function CampusModel({
   useExterior('unbc-building-187676', 'main', main, floors, walkShown, solid)
   useExterior('unbc-building-187629', '11', lab, floors, undefined, solid, !left?.has('11'))
   useExterior('unbc-sport-roof', '14', centre, floors, undefined, solid, !left?.has('14'))
-  useOthers(frame, dark, solid, materials, left)
+  useOthers(frame, dark, solid, materials, left, pieces)
   useCourtyard(frame, dark, onStanding, pieces)
   useThings(SIGNS_AND_FENCES, frame, dark, things, onStanding)
   useThings(TREES, frame, dark, trees)

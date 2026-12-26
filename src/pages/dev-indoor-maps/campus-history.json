@@ -458,6 +458,22 @@
       ]
     },
     {
+      "id": "dome-greenhouse",
+      "name": "Dome Greenhouse",
+      "year": 2014,
+      "note": "Opened on September 12. Students for a Green University built it to grow food.",
+      "pieces": [
+        "dome"
+      ],
+      "source": {
+        "title": "Over the Edge, 2014: Dome Greenhouse opens",
+        "url": "https://unbc.arcabc.ca/_flysystem/repo-service/2025-03/28980-Extracted%20Text.txt"
+      },
+      "marks": [
+        "dome-greenhouse"
+      ]
+    },
+    {
       "id": "solar-roof",
       "name": "Solar panels on Building 06",
       "year": 2015,

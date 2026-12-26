@@ -1259,7 +1259,14 @@ for 14 and 775.45 m for 11:
 - 19 Bioenergy: board box 32.3 by 9.5 m from 21.8 to 28.1, boiler hall 32.1, chimneys 35.7 and 35.1, silo to 30.8. The chip shed is an arched
   fabric shed, 18.4 by 11 m, with its ridge at 29.9.
 - 12 Maintenance: roof 5.1 to 6.4, and the retaining wall behind it with its top at -0.8.
-- The Lab Parking shed has its ridge at 19.45 and the dome by Lot C its top at 1.9.
+- The Lab Parking shed has its ridge at 19.45.
+- The **Dome Greenhouse** by Lot C is geodesic, 6.7 m wide, its top at 1.86 and the top of its red foot wall at -0.93. Its
+  middle is at plan (16.1, -331.6), good to 0.4 m. It comes from seven photos of December 2026 solved together with four
+  lamps of Lot C, and from lidar for the height. The photos are not in the project. Its door on the east side is from
+  street photos of July 2024 only, so its size is rough. Students for a Green University built it and it opened on
+  12 September 2014, by the student paper and an air photo of 2014 that shows the bare frame. Two UNBC pages say 2012, which is
+  when it was funded. `campus-history.json` names its group, `dome`, among the `pieces`, so it is not there before 2014.
+- No corner in `outside/*.json` may lie at exactly h 0: the map draws such a corner down into the ground. Move it 1 cm.
 - No photo shows the east and north walls of 02 or the east and south walls of 20, so they are plain. Less sure: the windows in the foot of 19,
   the south-west end of the chip shed and the fence east of 02's yard. Containers and small garden sheds are left out.
 - Against the model the 1 m survey lies 1.5 m too far east and 0.5 m too far south; these pieces are moved for it.
@@ -1307,7 +1314,7 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   were measured in the street photos and checked against the lidar, whose highest points on the signs are 2.1 to 2.5 m up.
   Words that could not be read are plain lines. The splats are too coarse to measure a sign's face from, and
   nothing of them or of the photos is in the repo.
-- **Road signs** are marks of the kind `road-sign`, 109 of them: 23 stop signs, 3 yield signs, 14 pedestrian crossing signs, 5 speed
+- **Road signs** are marks of the kind `road-sign`, 112 of them: 23 stop signs, 3 yield signs, 14 pedestrian crossing signs, 5 speed
   limits of 30 km/h, the board that shows a driver's speed, and the parking, notice and direction signs on lamp posts and
   posts of their own. Their panels are the usual sizes (a stop sign is 60 cm) at the usual heights, not measured ones. One on a
   lamp post is `at` the middle of the lamp post, so its own post is inside it, and every panel is 10 cm out from the middle.
