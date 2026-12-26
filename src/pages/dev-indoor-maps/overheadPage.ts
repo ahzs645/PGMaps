@@ -99,7 +99,7 @@ const notes: { rows: string[]; at: Point; angle: number }[] = [
   { rows: ['University Way', 'To Downtown Prince George', '& Highway 97'], at: [97.6, 482.2], angle: 87.5 },
   { rows: ['To Cranbrook Hill Greenway', 'and Forests for the World'], at: [359.4, 64.4], angle: -48.6 },
 ]
-const directory = { x: 114.6, y: 120.5, numbers: 123.4, names: 144.2, first: 171.3, step: 11.77 }
+const directory = { x: 114, y: 120.5, numbers: 122.8, names: 143.6, first: 171.3, step: 11.77 }
 const title = { x: 928.6, y: 553 }
 /** Under the Sport Centre, for the legend: its first row, its columns and its rows. */
 const legend = { x: 246, y: 520, w: 98, h: 11, rows: 7 }

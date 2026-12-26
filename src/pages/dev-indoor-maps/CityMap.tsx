@@ -61,6 +61,7 @@ import { fenceThing, type FencedArea } from './fencePieces'
 import { isPole, poleThing } from './flagPieces'
 import { isBump } from './bumpPieces'
 import { hydrantThing, isHydrant } from './hydrantPieces'
+import { sceneryThings } from './sceneryPieces'
 import { signThing, stands } from './signPieces'
 import { STANDING_SINCE } from './standing'
 import { treeThing } from './treePieces'
@@ -684,19 +685,20 @@ export default function CityMap({
     [labelsOff],
   )
   const early = !!past && past.year < STANDING_SINCE
+  const look = useAtomValue(buildingLookAtom)
   const things = useMemo(
     () => [
       // These always show, from the year that the lights beside them do.
       ...signs
         .filter((mark) => (isPole(mark) || isHydrant(mark)) && !(past && past.read.groundSince(mark.at) > past.year))
         .map((mark) => (isPole(mark) ? poleThing(mark) : hydrantThing(mark))),
+      ...sceneryThings(look, past?.year),
       ...(signsShown && !early ? signs.filter(stands).map(signThing) : []),
       ...(fencesShown && !early ? fences.map(fenceThing) : []),
     ],
-    [signs, fences, signsShown, fencesShown, early, past],
+    [signs, fences, signsShown, fencesShown, early, past, look],
   )
   const treeList = useTrees(useAtomValue(treesShownAtom) && !early)
-  const look = useAtomValue(buildingLookAtom)
   const trees = useMemo(() => treeList?.map((tree) => treeThing(tree, look)), [treeList, look])
   const bumps = useMemo(() => signs.filter(isBump), [signs])
   // An aerial photo shows its own curbs and speed bumps.

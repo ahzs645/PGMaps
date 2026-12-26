@@ -305,6 +305,15 @@
       ]
     },
     {
+      "id": "lot-plant",
+      "name": "Parking by the Power Plant",
+      "year": 2006,
+      "note": "By 2006.",
+      "lots": [
+        "Plant"
+      ]
+    },
+    {
       "id": "10",
       "name": "Teaching and Learning Centre",
       "year": 2007,
@@ -385,6 +394,15 @@
       },
       "marks": [
         "garden-david-douglas"
+      ]
+    },
+    {
+      "id": "lot-10",
+      "name": "Parking at the Building 10 loop",
+      "year": 2010,
+      "note": "By 2010.",
+      "lots": [
+        "10"
       ]
     },
     {

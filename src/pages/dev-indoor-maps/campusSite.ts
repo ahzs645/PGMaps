@@ -19,8 +19,21 @@ export interface CampusSitePacket {
   /** Each building's parts, and each part's outline before its holes. */
   buildings: { id: string; rings: Flat[][] }[]
   edges: Flat[]
-  /** `hatched` is ground between the stalls painted with stripes, where nobody parks, four corners or more. */
-  stalls: { lot: string; lines: Flat[]; area: Flat; kerbs: Flat[]; hatched?: Flat[] }[]
+  /**
+   * `hatched` is ground between the stalls painted with stripes, where nobody parks, four corners or more, and
+   * `yellow` which of them are painted yellow. `notStalls` are gaps between two lines that are no stall (a ramp in
+   * the kerb), `alsoStalls` stalls with a line on one side only, each by its middle.
+   */
+  stalls: {
+    lot: string
+    lines: Flat[]
+    area: Flat
+    kerbs: Flat[]
+    hatched?: Flat[]
+    yellow?: number[]
+    notStalls?: Flat
+    alsoStalls?: Flat
+  }[]
   woods: Flat[]
   /** Painted on the roads. */
   arrows: Flat[]
@@ -32,7 +45,17 @@ export interface CampusSite {
   metres: Point
   buildings: { id: string; parts: Point[][][] }[]
   edges: Point[][]
-  lots: { id: string; name: string; lines: Point[][]; area: Point[]; kerbs: Point[][]; hatched: Point[][] }[]
+  lots: {
+    id: string
+    name: string
+    lines: Point[][]
+    area: Point[]
+    kerbs: Point[][]
+    hatched: Point[][]
+    yellow: number[]
+    notStalls: Point[]
+    alsoStalls: Point[]
+  }[]
   woods: Point[][]
   arrows: Point[][]
   /** `angle` is counter-clockwise on a page with north to the right, as UNBC prints its map. */
@@ -46,8 +69,10 @@ export const lotNames: Record<string, string> = {
   C: 'Parking Lot C',
   Childcare: 'Childcare Centre parking',
   '03': 'Parking by McCaffray Hall',
+  '10': 'Parking at the Building 10 loop',
   Lab: 'Lab Parking',
   Library: 'Parking by the library',
+  Plant: 'Parking by the Power Plant',
   Residence: 'Residence Parking Lot',
   Residences: 'Residence Court parking',
   South: 'Sport Centre south parking',
@@ -64,14 +89,19 @@ export function readCampusSite(packet: unknown): CampusSite {
     metres: site.metres,
     buildings: site.buildings.map(({ id, rings }) => ({ id, parts: rings.map((part) => part.map(points)) })),
     edges: site.edges.map(points),
-    lots: site.stalls.map(({ lot, lines, area, kerbs, hatched = [] }) => ({
-      id: lot,
-      name: lotNames[lot] ?? 'Parking ' + lot,
-      lines: lines.map(points),
-      area: points(area),
-      kerbs: kerbs.map(points),
-      hatched: hatched.map(points),
-    })),
+    lots: site.stalls.map(
+      ({ lot, lines, area, kerbs, hatched = [], yellow = [], notStalls = [], alsoStalls = [] }) => ({
+        id: lot,
+        name: lotNames[lot] ?? 'Parking ' + lot,
+        lines: lines.map(points),
+        area: points(area),
+        kerbs: kerbs.map(points),
+        hatched: hatched.map(points),
+        yellow,
+        notStalls: points(notStalls),
+        alsoStalls: points(alsoStalls),
+      }),
+    ),
     woods: site.woods.map(points),
     arrows: site.arrows.map(points),
     labels: site.labels.map((label) => ({ ...label, at: points(label.at)[0] })),

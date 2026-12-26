@@ -1335,6 +1335,10 @@ idle, a height more than 3 m from the survey's under the closest light is not be
 - **Speed bumps** (`bumpPieces.ts`) are marks of the kind `speed-bump`, six on Campus Ring Road, from the lidar survey of 13 July
   2024 and street photos. All are drawn 1.5 m long and 4 cm high; measured heights are 2.4 to 4.3 cm. `faces` is the way along
   the road and `width` is metres across it.
+- **Plain scenery** (`sceneryPieces.ts`, `campus-scenery.json`): a row of tall wooden poles west of the campus and four metal
+  boxes, there only to look right. They have no names, the search and the editors do not have them, and they stay that way.
+  Positions and heights are from the lidar survey of 13 July 2024 and the aerial photo of 2026, to about half a metre. The
+  poles are in the 2006 aerial photo and not in the one of 2003.
 - **Fences** (`fencePieces.ts`) come from the areas in `closed-areas.json` that have a `fence`: a `kind` (`mesh`, `rails` or
   `boards`), a `height` in metres, and `gates`, each with the place `at` its middle and its `width`. A gate stays on the
   closest side when a corner moves, and goes along when the whole area does. The wires of a mesh are drawn 45 cm apart,
@@ -3179,13 +3183,20 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   `keepOnGround` keeps them before the floors and buildings.
 - **How many there are** `stallsOf` in `parkingStalls.ts` counts the stalls of a lot from its lines, so the count follows
   the drawing. A stall is the space between two lines side by side, or between two short ticks along a kerb. In December
-  2026 there were 1,543: Lot A 472, Lot B 414, Lot C 187, Sport Centre south 180, Residence 149, Sport Centre west 88, by
-  McCaffray Hall 21, Lab Parking 9, by the library 9, Residence Court 8 and the Childcare Centre 6. A search for
+  2026 there were 1,567: Lot A 471, Lot B 414, Lot C 187, Sport Centre south 182, Residence 154, Sport Centre west 86, by
+  McCaffray Hall 33, by the library 10, Lab Parking 9, Residence Court 8, the Childcare Centre 6, by the Power Plant 4 and at
+  the Building 10 loop 3. The last two have no mark on the map: the loop's are accessible stalls, which visitors see only when
+  they ask. A search for
   `parking` gives each lot's number, and a lot that is chosen has a number in every stall from zoom 18
   (`StallNumbers.tsx`), to count on the map. They are not numbers painted on the ground.
 - **Residence Court and the Childcare Centre** have a row each, two of its stalls accessible. Their lines come from the
   City's aerial photos of 2018, 2023 and 2026, moved about a metre so that the photos' stalls in the Residence Parking Lot
   lie on ours. They are good to about 0.2 m. The Residence Court row was there in 2003, the other by 2006.
+- **Each line against the paint** In December 2026 every stall line was compared with the City's photo of 2026, with 2018,
+  2020 and 2023 where a car or shade hid it. Lines are good to about 0.3 m. A line with no paint stays only along a kerb that
+  closes a row. `notStalls` marks a gap that is no stall (the ramp in Lot A's north kerb), `alsoStalls` a stall with a line on
+  one side only (the two ends of the Power Plant row), and `yellow` the striped patches painted yellow, which Real materials
+  shows in yellow. The Power Plant row was there by 2006, the Building 10 loop's by 2010.
 - **Striped ground where nobody parks** is `hatched`, its corners in order round it, four or more. `hatchLines` paints it,
   its stripes 45 degrees anticlockwise from the first side, so the first side is the one that gives the painted lean. Neither
   it nor the room across it counts as a stall. In December 2026 every lot was gone over on the City's photo of 2026, with

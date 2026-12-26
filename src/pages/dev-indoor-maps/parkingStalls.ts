@@ -43,8 +43,8 @@ function beside(line: Line, side: 1 | -1, lines: readonly Line[], { apart, turn 
     const dy = other.mid[1] - line.mid[1]
     const width = side * (dy * ux - dx * uy)
     if (width < apart[0] || width > apart[1] || (best && width >= best.width)) continue
-    // Side by side, not one after the other.
-    if (Math.abs(dx * ux + dy * uy) < Math.max(2, Math.abs(line.length - other.length) / 2 + 1.5))
+    // Side by side, not one after the other. Slanted stalls along a kerb step by up to 3.4 m.
+    if (Math.abs(dx * ux + dy * uy) < Math.max(3.4, Math.abs(line.length - other.length) / 2 + 1.5))
       best = { line: other, width }
   }
   return best?.line
@@ -55,7 +55,13 @@ export function stallsOf({
   lines,
   kerbs,
   hatched = [],
-}: Pick<CampusSite['lots'][number], 'lines' | 'kerbs'> & { hatched?: Point[][] }): Point[] {
+  notStalls = [],
+  alsoStalls = [],
+}: Pick<CampusSite['lots'][number], 'lines' | 'kerbs'> & {
+  hatched?: Point[][]
+  notStalls?: Point[]
+  alsoStalls?: Point[]
+}): Point[] {
   const measured = lines.flatMap((line) => measure(line) ?? [])
   const stalls: Stall[] = []
   for (const kind of kinds) {
@@ -67,6 +73,7 @@ export function stallsOf({
         const at: Point = [(line.mid[0] + other.mid[0]) / 2, (line.mid[1] + other.mid[1]) / 2]
         if (stalls.some((stall) => Math.hypot(stall.at[0] - at[0], stall.at[1] - at[1]) < SAME)) continue
         if (kerbs.some((ring) => containsPoint([ring], ...at))) continue
+        if (notStalls.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < SAME)) continue
         // A narrow striped patch may lie to one side of the middle.
         const striped = [0.25, 0.5, 0.75].some((t) => {
           const x = line.mid[0] + (other.mid[0] - line.mid[0]) * t
@@ -76,7 +83,7 @@ export function stallsOf({
         if (!striped) stalls.push({ at, between: [line, other] })
       }
   }
-  return inRows(stalls)
+  return [...inRows(stalls), ...alsoStalls]
 }
 
 /** The lot a place on the map is in, by its longitude and latitude. */

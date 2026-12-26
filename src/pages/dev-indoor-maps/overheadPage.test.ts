@@ -64,7 +64,7 @@ describe('the overhead campus map', () => {
     const lot = site.lots.find(({ id }) => id === 'Residence')!
     const edge = Math.min(...lot.lines.flat().map(([, north]) => 657.43 + north * 0.91306))
     for (const op of texts(overheadPage(site, { paper: 'legal', date }).ops))
-      if (op.x > 144 && op.x < 145) expect(op.x + fonts.open.bold!.width(op.text) * op.size).toBeLessThan(edge)
+      if (op.x > 143 && op.x < 145) expect(op.x + fonts.open.bold!.width(op.text) * op.size).toBeLessThan(edge)
   })
 
   it('points out a place, and shows entrances and places outdoors with a legend', () => {

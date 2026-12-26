@@ -35,18 +35,20 @@ describe('the campus drawing', () => {
     expect(ids.filter((id) => !buildingColours[id])).toEqual([])
     expect(site.lots.map(({ id }) => id).sort()).toEqual([
       '03',
+      '10',
       'A',
       'B',
       'C',
       'Childcare',
       'Lab',
       'Library',
+      'Plant',
       'Residence',
       'Residences',
       'South',
       'West',
     ])
-    for (const { id, lines } of site.lots) expect(lines.length, id).toBeGreaterThanOrEqual(9)
+    for (const { id, lines } of site.lots) expect(lines.length, id).toBeGreaterThanOrEqual(4)
   })
 
   it('stands where the rest of the map has the same places', () => {
@@ -74,7 +76,9 @@ describe('the campus drawing', () => {
 
   it('gives the map the stalls of every lot', () => {
     const { features } = stallLines(site)
-    expect(features).toHaveLength(site.lots.length)
+    expect(features.filter((f) => !f.properties.yellow)).toHaveLength(site.lots.length)
+    // The striped ground that is painted yellow has a colour of its own.
+    expect(features.filter((f) => f.properties.yellow).map((f) => f.id)).toEqual(['A-yellow', 'B-yellow'])
     for (const [lng, lat] of features.flatMap((f) => f.geometry.coordinates.flat()))
       expect(Math.abs(lng + 122.81) < 0.02 && Math.abs(lat - 53.89) < 0.01).toBe(true)
   })

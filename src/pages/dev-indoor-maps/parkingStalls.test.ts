@@ -74,19 +74,25 @@ describe('the parking stalls', () => {
     })
     // Counted one by one on a drawing of every lot.
     expect(Object.fromEntries(counts)).toEqual({
-      A: 472,
+      A: 471,
       B: 414,
       C: 187,
-      '03': 21,
+      '03': 33,
       Lab: 9,
-      Library: 9,
-      Residence: 149,
+      Library: 10,
+      Residence: 154,
       // Two of each are accessible, with the striped ground between them.
       Residences: 8,
       Childcare: 6,
-      South: 180,
-      West: 88,
+      South: 182,
+      West: 86,
     })
+    // These have no mark: the first three are accessible stalls, which stay out of sight until they are asked for.
+    const others = site.lots.filter(({ id }) => id === '10' || id === 'Plant')
+    expect(others.map((lot) => [lot.id, stallsOf(lot).length])).toEqual([
+      ['10', 3],
+      ['Plant', 4],
+    ])
     expect(lotAt(site, site.origin)?.id).not.toBe('A')
   })
 })
