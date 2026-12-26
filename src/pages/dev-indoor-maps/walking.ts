@@ -216,7 +216,7 @@ export function createWalking(
     if (links.length) for (const crossing of nodes[start.node]?.assumptionIds ?? []) assumptions.add(crossing)
     const contacts = Array.from(assumptions, (id) => decisions.get(id)!)
     const warnings: string[] = []
-    if (steps.some(({ id }) => ['W30', 'W31', 'W32', 'W33'].includes(id) || kindOf(id) === 'road'))
+    if (steps.some(({ id }) => ['W30', 'W31', 'W32', 'W33', 'W94'].includes(id) || kindOf(id) === 'road'))
       warnings.push(
         'Watch for vehicles near Campus Ring Road and the service drives. Check the shoulder and crossing before continuing.',
       )

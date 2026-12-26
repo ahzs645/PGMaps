@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { EDGE_FADE, groundEdge } from './groundEdge'
 import { pattern } from './groundLayers'
+import { curbGround } from './curbGround'
+import type { CampusCurbs } from './curbPieces'
+import curbs from './campus-curbs.json'
 import paving from './campus-paving.json'
 import { groundLines, onGround, type GroundShapes, type Paving } from './groundLines'
 import {
@@ -171,6 +174,31 @@ describe('the ground lines', () => {
       expect(joints).toHaveLength(10)
       for (const joint of joints) expect(metres(joint)).toBeCloseTo(2, 1)
     }
+  })
+
+  it('leaves the slabs out that slope down to the road', () => {
+    const slabs = curbGround((curbs as unknown as CampusCurbs).curbs)
+    const rings = slabs.features
+      .flatMap(({ properties, geometry }) =>
+        properties.kind === 'ramp' ? (geometry.coordinates as number[][][][]) : [],
+      )
+      .map(([ring]) => ring.map(onGround))
+    const inside = (at: number[]) => {
+      const [x, y] = onGround(at)
+      return rings.some((ring) => {
+        let odd = false
+        for (let i = 1; i < ring.length; i++) {
+          const [[ax, ay], [bx, by]] = [ring[i - 1], ring[i]]
+          if (ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) odd = !odd
+        }
+        return odd
+      })
+    }
+    const crossed = (of: typeof lines) =>
+      of.features[0].geometry.coordinates.filter(([a, b]) => inside([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])).length
+    expect(rings.length).toBeGreaterThan(20)
+    expect(crossed(lines)).toBeGreaterThan(20)
+    expect(crossed(groundLines(shapes, paving as Paving, slabs))).toBe(0)
   })
 
   it('has grass along a walk where no other paving meets it', () => {

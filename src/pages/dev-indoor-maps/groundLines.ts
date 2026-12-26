@@ -13,6 +13,7 @@ export type Paving = GeoJSON.FeatureCollection<
   GeoJSON.Polygon | GeoJSON.MultiPolygon | GeoJSON.LineString | GeoJSON.MultiLineString,
   { kind: string }
 > & { shapes: Record<string, { surface?: string }> }
+export type Slabs = GeoJSON.FeatureCollection<GeoJSON.MultiPolygon | GeoJSON.MultiLineString, { kind: string }>
 export type GroundLines = GeoJSON.FeatureCollection<GeoJSON.MultiLineString, { kind: 'joint' | 'verge' }>
 
 /** Metres from one joint to the next, as measured by eye in street photos. */
@@ -132,7 +133,7 @@ function verges(shapes: GroundShapes, holdsPaving: (x: number, y: number) => boo
 }
 
 /** Tells quickly whether a place is in any of the shapes. */
-function finder(shapes: GroundShapes | Paving, wanted: (kind: string) => boolean) {
+function finder(shapes: GroundShapes | Paving | Slabs, wanted: (kind: string) => boolean) {
   const parts = [...shapes.features]
     .flatMap(({ properties, geometry }) => {
       if (!wanted(properties.kind)) return []
@@ -148,8 +149,27 @@ function finder(shapes: GroundShapes | Paving, wanted: (kind: string) => boolean
     parts.some(({ rings, box: [w, s, e, n] }) => x > w && x < e && y > s && y < n && holds(rings, x, y))
 }
 
-/** `paving` is what is known of the ground's material (`campus-paving.json`). Its pavers have no joints of concrete. */
-export function groundLines(shapes: GroundShapes, paving?: Paving): GroundLines {
+/** What is left of a joint where a sloped slab, which has joints of its own, lies over a part of it. */
+function besides([a, b]: XY[], covers: (x: number, y: number) => boolean): XY[][] {
+  const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.1)
+  const at = (k: number): XY => [a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps]
+  const out: XY[][] = []
+  let from = -1
+  for (let k = 0; k <= steps; k++) {
+    const free = k < steps && !covers(...at(k + 0.5))
+    if (free && from < 0) from = k
+    // What is shorter than this is a speck.
+    if (!free && from >= 0 && k - from > 2) out.push([at(from), at(k)])
+    if (!free) from = -1
+  }
+  return out
+}
+
+/**
+ * `paving` is what is known of the ground's material (`campus-paving.json`). Its pavers have no joints of concrete.
+ * `slabs` are the pieces of walk that slope down to the road (`curbGround.ts`).
+ */
+export function groundLines(shapes: GroundShapes, paving?: Paving, slabs?: Slabs): GroundLines {
   const lines: Record<'joint' | 'verge', XY[][]> = { joint: [], verge: [] }
   const laid = paving && finder(paving, (kind) => ['pavers', 'old', 'stone'].includes(kind))
   for (const { id, properties, geometry } of shapes.features) {
@@ -159,6 +179,10 @@ export function groundLines(shapes: GroundShapes, paving?: Paving): GroundLines 
       lines.joint.push(...joints(part.map((ring) => ring.map(onGround))))
   }
   if (laid) lines.joint = lines.joint.filter(([[ax, ay], [bx, by]]) => !laid((ax + bx) / 2, (ay + by) / 2))
+  if (slabs) {
+    const covers = finder(slabs, (kind) => kind === 'ramp')
+    lines.joint = lines.joint.flatMap((joint) => besides(joint, covers))
+  }
   lines.verge = verges(
     shapes,
     finder(shapes, (kind) => ['road', 'parking', 'walk', 'plaza', 'gravel', 'track'].includes(kind)),

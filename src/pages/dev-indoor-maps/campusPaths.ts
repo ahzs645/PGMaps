@@ -25,6 +25,8 @@ const stairEdges = new Map([
   ['e0287', 'west of the Research Laboratory'],
   ['e0288', 'west of the Research Laboratory'],
   ['e0319', 'by Building 20'],
+  ['e3705', "at the Teaching Laboratory's west door"],
+  ['e8810', 'by the Bioenergy Plant'],
 ])
 
 /** Where a stretch of path has outdoor steps, for a sentence. Nothing where it has none. */
@@ -132,6 +134,7 @@ export function revisePaths(original: TrailPacket, patch: CampusPaths) {
 
 // Preserve the road intersections. L08 runs beside the line of University Way
 // at e0166 and e0167, so rounding it there would draw extra crossings.
+// W33 keeps to the edge of Campus Ring Road, and W94 is a lane for cars.
 const roadEdges = new Set([
   'e0013',
   'e0027',
@@ -157,6 +160,17 @@ const roadEdges = new Set([
   'e2602',
   'e4001',
   'e4101',
+  'e4302',
+  'e4303',
+  'e4304',
+  'e4305',
+  'e4306',
+  'e4307',
+  'e4308',
+  'e4309',
+  'e4310',
+  'e4311',
+  'e4399',
   'e4999',
   'e5099',
   'e5499',
@@ -168,6 +182,32 @@ const roadEdges = new Set([
   'e8701',
   'e8703',
   'e8706',
+  'e8741',
+  'e8742',
+  'e8743',
+  'e8744',
+  'e8745',
+  'e8746',
+  'e8747',
+  'e8748',
+  'e8749',
+  'e8750',
+  'e8780',
+  'e8781',
+  'e8782',
+  'e8783',
+  'e8784',
+  'e8785',
+  'e8786',
+  'e8787',
+  'e8788',
+  'e8789',
+  'e8790',
+  'e8791',
+  'e8792',
+  'e8793',
+  'e8794',
+  'e8795',
 ])
 
 /** A cubic through the original vertices. The two handles at a bend share

@@ -1,7 +1,10 @@
 import type { ExpressionSpecification, GeoJSONSource, LayerSpecification, Map as MapGL } from 'maplibre-gl'
 import { addSymbolImage } from '@/lib/mapSheet/mapSymbols'
 import { groundEdge } from './groundEdge'
+import curbs from './campus-curbs.json'
 import paving from './campus-paving.json'
+import { curbGround } from './curbGround'
+import type { CampusCurbs } from './curbPieces'
 import { groundLines, type GroundShapes, type Paving } from './groundLines'
 import {
   GROUND_LEVELS,
@@ -280,7 +283,8 @@ export function addGroundTextures(map: MapGL, source: string, tones: GroundTones
     )
   }
   const drawLines = (shapes: GroundShapes) => {
-    map.addSource(LINES, { type: 'geojson', data: groundLines(shapes, paving as Paving), tolerance: 0 })
+    const slabs = curbGround((curbs as unknown as CampusCurbs).curbs)
+    map.addSource(LINES, { type: 'geojson', data: groundLines(shapes, paving as Paving, slabs), tolerance: 0 })
     const joint = line('joint', LINES, kindIs('joint'), 17.8, {
       'line-color': dark,
       'line-width': metres(0.02, 0.5),

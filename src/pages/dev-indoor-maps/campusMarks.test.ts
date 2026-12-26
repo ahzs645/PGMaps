@@ -346,7 +346,6 @@ describe('walking to a mark', () => {
       .map((mark) => mark.id)
     // The walking paths do not go there yet. The places still show on the map.
     expect(far.sort()).toEqual([
-      'bike-rack-11',
       'help-phone-lot-a-east',
       'help-phone-lot-a-south',
       'parking-lot-c',

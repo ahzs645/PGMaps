@@ -2483,10 +2483,10 @@ needs a browser, and `state/logos.ts` the draft.
 
 The revision in [campus-paths.json](../src/pages/dev-indoor-maps/campus-paths.json)
 is tied to the SHA-256 of the trail source. Applying it preserves the
-original packet. The revised graph has 66 added paths. Interior bends were
+original packet. The revised graph has 91 added paths. Interior bends were
 straightened on 14 of the existing traces. Road crossings and the deck
 keep their original placement.
-The 727 routing segments form 212 continuous lines before splitting
+The 917 routing segments form 262 continuous lines before splitting
 by floor. The web map, Field and the slope overlay use the
 same curves through the revised vertices.
 
@@ -2504,8 +2504,8 @@ Each cubic uses 12 subdivisions with a 2 cm simplification tolerance.
 Each control handle spans at most one third of the shorter adjoining
 segment and extends at most 80 cm sideways. That keeps the line within
 60 cm of its original segment in the campus projection. Turns over 120
-degrees stay sharp. Preserve the 35 road intersections as straight
-segments (`roadEdges`). Two of them (e0166 and e0167) only touch the line
+degrees stay sharp. Preserve the road intersections as straight
+segments (`roadEdges`), and the paths that run on a road (W33 and W94). Two of them (e0166 and e0167) only touch the line
 of University Way, which runs along the inside of the curve beside L08.
 The terrace still uses the deck drawing. A tap on a curve projects to
 the original segment fraction for links and routing. The route highlight
@@ -2567,8 +2567,8 @@ to n0204), which had wandered up to 12 m. The corrections:
   L04 and L15 keep to the middle of `ring-walk` in `campus-roads.json`.
 - W05 leaves W06 (n1601) along the gravel track. W27 starts at n3601 on the
   sidewalk. W46 ends at n0003, where its gravel path meets L01.
-- W33 runs 0.8 m inside the edge of Campus Ring Road, where there is no
-  sidewalk. No walk is visible on the south branch of L07 (n0111), so it
+- W33 runs 0.7 m inside the edge of Campus Ring Road, where there is no
+  sidewalk. It starts from the walk west of Building 08 by the short path to Lab Parking. No walk is visible on the south branch of L07 (n0111), so it
   keeps its first trace.
 
 A node can slide along its path when a line is corrected. The stops, doors,
@@ -2590,11 +2590,26 @@ W48 to W53 follow the middle of its gravel paths, with W52 into the middle of th
 that garden and the two fenced ones west of it, so W54 goes round by the edge of the gravel road and the gravel lot to the
 Rotary Community Garden, and W55 on to the compost garden. Both have gates that may be locked.
 
+W83 to W99 came with the sidewalks of December 2026, from aerial photos of 2020, 2023 and 2026. W83 and W84 go to the
+two stair towers of Building 10, W85 to a west door of Building 08, W86 to the accessible stalls of Lab Parking, W87 into the
+court north of Building 04, W88 to Lot B's north entrance. W89 to W92 are the trails east of the pond and along the
+creek, with their ways to University Way. W93 is the walk east of Neyoh, W94 the lane behind Keyoh, on a road, and W95 its
+back door. W96, W97 and W98 go to doors of the Sport Centre, the Conference Centre and the Library, and W99 to the steps of
+the Bioenergy Plant. The edges on W94 are road, so directions warn of vehicles. Nobody has walked them.
+
+- The last edge of W27 (e3705) has six steps down to the west door of Building 08. The lidar of July 2024 has the walk at
+  766.84 m and the foot at 765.86 m, over 1.5 m. They are not drawn: the building's drawing has a terrace over that place.
+- Not in directions, though drawn or seen: the trail to the creek under the road bridge, whose end was not seen; the lane between Keyoh
+  and the Childcare Centre, and the Childcare Centre's service gate; the garden road to the south-west and the garden
+  track; the gravel roads west and north of the Bioenergy Plant, where there is a gate; a bare trail through the woods north-west of there,
+  its last 10 m a guess; the north-east door of Building 14, which no walk was seen to reach from the rest of campus.
+- Not seen well: the end of W84 at the east stair tower, and the door on W96, both in shade.
+
 Every path is in one connected network apart from L16, which goes through
 Building 04. The remaining loose ends are doors, parking lots (n0204, n0267,
-n1803, n1902, n2005, n2302, n5102, n5202, n5301, n6906, n8120, n8316), the bus shelter
-(n0337), the older garden's rock garden (n8366) and pavilion (n8368), the kerb of Campus Ring Road (n0008) and
-the edge of the mapped area (n2504, n5503).
+n1803, n1902, n2005, n2302, n5102, n5202, n5301, n6906, n8120, n8316, n8740, n8757), the bus shelter
+(n0337), the older garden's rock garden (n8366) and pavilion (n8368), the kerb of Campus Ring Road (n0008), the
+steps of the Bioenergy Plant (n8810), the court north of Building 04 (n8755) and the edge of the mapped area (n8811).
 
 Before W39 to W46 were added, the walking preview was swept with the
 default alignment and no exclusions. It found all 3,306 directed trips between different outdoor stops. Of these, 114
@@ -3328,6 +3343,19 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
     W81 goes there from the ring road, by the lane west of Lot C, a path through the trees and the trail, whose line was
     checked against the City's trail layer. W82 is the gap in the trees between the trail and the clearing. Neither has
     been walked.
+
+  - The sidewalks were gone over again in December 2026, all over campus, on the aerial photos of 2020, 2023 and 2026 and
+    street photos. 34 shapes are new, 40 changed. The ones that matter most: the walk from Campus Ring Road's crosswalk past the front
+    of Building 10 (`teaching-ring-walk`), the walks round Building 08, the walk along University Way and the trails from it, and
+    those behind the residences. The edges of the road were put right with their curbs at the round drive by Building 08, the square corner of Lab Parking, the
+    east side of Lot A (it was 2 m too far east) and the end of the road to the Bioenergy Plant.
+  - `lab-court`, `lab-east-walk`, `lab-lot-walk`, `teaching-lab-east-walk` and `teaching-north` go a little under the building's
+    drawing, whose outline is larger than the building there.
+  - Not seen, or not sure: 3 m of `lab-court` under the bridge; Lot A's corner at its north-east and its edge along the south-east; the joints of
+    `teaching-ring-walk`; the far end of `creek-trail`. `university-way-walk-south` is beside a road that is not drawn here, so its
+    road side has no curb. Seen in one year only: the south part of `garden-track` and the north end of
+    `conference-ramp` (2026). The Power Plant's grey wing in the photos is not in our outline of that building. The view
+    through the years does not have these walks in its older years.
 
   Their edges were traced from an aerial photo, to about 0.3 m. Shapes that meet share their edge, or overlap: a strip
   of ground between two walks shows as a break in the path, and `campusPage.test.ts` looks for one.

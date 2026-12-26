@@ -99,6 +99,9 @@ export function outdoorLevels(network: Walking) {
   // Connectors without a door follow the approaches they serve.
   branches.set('W23', branches.get('W16') ?? 1)
   branches.set('W33', branches.get('W27') ?? 2)
+  for (const id of ['W85', 'W86']) branches.set(id, branches.get('W27') ?? 2)
+  branches.set('W87', branches.get('W26') ?? 2)
+  for (const id of ['W83', 'W84']) branches.set(id, 1)
   branches.set('W38', branches.get('W34') ?? 1)
   for (const id of outdoorStairs.keys()) branches.set(id, 2)
   const deck = new Set([...northDeck, ...southDeck])
