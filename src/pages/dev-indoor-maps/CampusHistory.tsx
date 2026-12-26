@@ -124,6 +124,7 @@ const groundLayers: readonly [id: string, kinds: readonly string[], look: (tones
   ['lot-edge', ['lot', 'paved'], (t) => line(t.edge, 1.5)],
   ['lot', ['lot', 'paved'], (t) => area(t.road)],
   ['path', ['path'], (t) => line(t.path, across(0.6))],
+  ['walk', ['walk'], (t) => area(t.path)],
   [
     'trail',
     ['trail'],

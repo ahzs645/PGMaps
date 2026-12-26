@@ -60,8 +60,20 @@ type Rail = keyof typeof rails
 /** `toward` is the compass bearing of a light's arm. */
 export const lights = pieces.lights as { kind: LightKind; at: XY; toward?: number }[]
 
-/** `rise` in metres where the ground does not show it. `sides` is for a rail on one side only, going up. */
-type Flight = { id: string; foot: XY; head: XY; width: number; rise?: number; rail?: Rail; sides?: 'left' | 'right' }
+/**
+ * `rise` in metres where the ground does not show it. `sides` is for a rail on one side only, going up. `since` is the
+ * year of one that is newer than the ground beside it.
+ */
+type Flight = {
+  id: string
+  foot: XY
+  head: XY
+  width: number
+  rise?: number
+  rail?: Rail
+  sides?: 'left' | 'right'
+  since?: number
+}
 /** A landing comes `after` so many steps. `from` and `to` are shares of the way along. */
 type Landing = { after: number; from: number; to: number }
 export const stairs = pieces.stairs as (Flight & { steps: number; landing?: Landing })[]
@@ -110,7 +122,7 @@ const flights = [...stairs, ...ramps]
 /** Each light, flight of stairs, ramp and bench by its id, with where it stands. */
 export const standingPieces: readonly { id: string; at: XY; since?: number }[] = [
   ...lights.map(({ at }, i) => ({ id: 'light-' + i, at })),
-  ...flights.map(({ id, foot }) => ({ id, at: foot })),
+  ...flights.map(({ id, foot, since }) => ({ id, at: foot, since })),
   ...seats,
 ]
 

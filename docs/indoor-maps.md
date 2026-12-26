@@ -2483,10 +2483,10 @@ needs a browser, and `state/logos.ts` the draft.
 
 The revision in [campus-paths.json](../src/pages/dev-indoor-maps/campus-paths.json)
 is tied to the SHA-256 of the trail source. Applying it preserves the
-original packet. The revised graph has 91 added paths. Interior bends were
+original packet. The revised graph has 93 added paths. Interior bends were
 straightened on 14 of the existing traces. Road crossings and the deck
 keep their original placement.
-The 917 routing segments form 262 continuous lines before splitting
+The 921 routing segments form 262 continuous lines before splitting
 by floor. The web map, Field and the slope overlay use the
 same curves through the revised vertices.
 
@@ -2590,20 +2590,20 @@ W48 to W53 follow the middle of its gravel paths, with W52 into the middle of th
 that garden and the two fenced ones west of it, so W54 goes round by the edge of the gravel road and the gravel lot to the
 Rotary Community Garden, and W55 on to the compost garden. Both have gates that may be locked.
 
-W83 to W99 came with the sidewalks of December 2026, from aerial photos of 2020, 2023 and 2026. W83 and W84 go to the
+W83 to W101 came with the sidewalks of December 2026, from aerial photos of 2020, 2023 and 2026. W83 and W84 go to the
 two stair towers of Building 10, W85 to a west door of Building 08, W86 to the accessible stalls of Lab Parking, W87 into the
 court north of Building 04, W88 to Lot B's north entrance. W89 to W92 are the trails east of the pond and along the
 creek, with their ways to University Way. W93 is the walk east of Neyoh, W94 the lane behind Keyoh, on a road, and W95 its
-back door. W96, W97 and W98 go to doors of the Sport Centre, the Conference Centre and the Library, and W99 to the steps of
+back door. W100 is Neyoh's east door and W101 the bench by the pond. W96, W97 and W98 go to doors of the Sport Centre, the Conference Centre and the Library, and W99 to the steps of
 the Bioenergy Plant. The edges on W94 are road, so directions warn of vehicles. Nobody has walked them.
 
 - The last edge of W27 (e3705) has six steps down to the west door of Building 08. The lidar of July 2024 has the walk at
   766.84 m and the foot at 765.86 m, over 1.5 m. They are not drawn: the building's drawing has a terrace over that place.
-- Not in directions, though drawn or seen: the trail to the creek under the road bridge, whose end was not seen; the lane between Keyoh
+- Not in directions, though drawn: the trail to the creek, which goes on under the road bridge and out of our map; the lane between Keyoh
   and the Childcare Centre, and the Childcare Centre's service gate; the garden road to the south-west and the garden
-  track; the gravel roads west and north of the Bioenergy Plant, where there is a gate; a bare trail through the woods north-west of there,
-  its last 10 m a guess; the north-east door of Building 14, which no walk was seen to reach from the rest of campus.
-- Not seen well: the end of W84 at the east stair tower, and the door on W96, both in shade.
+  track; the gravel roads west and north of the Bioenergy Plant, where there is a gate, and the trail through the woods (`north-woods-trail`)
+  between them; the north-east door of Building 14, which no walk was seen to reach from the rest of campus.
+- Not seen: the doors at the ends of W84, W95 and W96. The paving up to them was.
 
 Every path is in one connected network apart from L16, which goes through
 Building 04. The remaining loose ends are doors, parking lots (n0204, n0267,
@@ -3351,11 +3351,14 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
     east side of Lot A (it was 2 m too far east) and the end of the road to the Bioenergy Plant.
   - `lab-court`, `lab-east-walk`, `lab-lot-walk`, `teaching-lab-east-walk` and `teaching-north` go a little under the building's
     drawing, whose outline is larger than the building there.
-  - Not seen, or not sure: 3 m of `lab-court` under the bridge; Lot A's corner at its north-east and its edge along the south-east; the joints of
-    `teaching-ring-walk`; the far end of `creek-trail`. `university-way-walk-south` is beside a road that is not drawn here, so its
-    road side has no curb. Seen in one year only: the south part of `garden-track` and the north end of
-    `conference-ramp` (2026). The Power Plant's grey wing in the photos is not in our outline of that building. The view
-    through the years does not have these walks in its older years.
+  - The places that trees, roofs or shade hide in the photos were checked again on street photos and on how bright the ground is
+    in the lidar of July 2024, where paving and grass differ. Still not seen in any source: 2 to 3 m of `lab-court` under the bridge; the last
+    3 m to the Agora's north door; where Lot A's asphalt stops at its north-east corner, under gravel and leaves; the south-east door of
+    Building 14; the part of `sport-delivery-pad` under the roof. They are drawn straight on from what is seen beside them.
+  - `agora-west-path` was bare ground on its south side by the new `conference-ramp` in 2026, so only its paved half is drawn. Look
+    again when that work has ended. The joints of `teaching-ring-walk` are 1.6 m apart there and 1.5 m here.
+    `university-way-walk-south` is beside a road that is not drawn here, so its road side has no curb. The Power Plant's grey
+    wing in the photos is not in our outline of that building.
 
   Their edges were traced from an aerial photo, to about 0.3 m. Shapes that meet share their edge, or overlap: a strip
   of ground between two walks shows as a break in the path, and `campusPage.test.ts` looks for one.
@@ -3393,11 +3396,17 @@ back to the campus of today, and so does opening a building, a place or directio
   `until` for the first year it was gone. In this view they replace the basemap's roads inside the `area` polygon, as
   the basemap only has those of today. They were traced from the City's air photos of 1993 to 2026, to about a metre.
   A trail under trees has the line of today from the year it is recorded.
+  A `walk`, and most `gravel` and `paved` polygons, are shapes of `campus-roads.json`, `walk-lab-court-3` a part of `lab-court`. A shape
+  whose parts are not of one age is cut, each part from the first photo that shows it: 1993, 1997, 2003, 2006, 2010, 2014, 2018, 2020,
+  2023 or 2026, or the year of the building it was made with. After a change to a walk in `campus-roads.json`, change it here too.
+  Not sure: small walks "from 2003", as the photo of 1997 is too coarse to show them; those by the Childcare Centre, which opened in 1996;
+  `keyoh-back-walk`, seen in 2020 only; `keyoh-lane`; the gravel along Neyoh; `pond-bench-spur`, dated by its bench; the south
+  plaza of the garden, still being built in 2014. `east-trail` is first seen in 2014 and may be from 2011.
 - The buildings from 03 to 10 are one drawing. `shellOwners.ts` gives each of its triangles to the building it stands
   in, and folds up those of buildings that were not there yet. A shared wall stays with the older one. The links that
   the drawing has as part of Building 07 but came with 08, 09 and 10 are outlined in `areas`.
 - **Lights, outdoor stairs and ramps** have no dates of their own. `notStanding` gives each the year of the oldest road,
-  path or lot of today beside it. Marks show only when an entry in `campus-history.json` names them in `marks`.
+  path or lot of today beside it, or its own `since` if that is later. Marks show only when an entry in `campus-history.json` names them in `marks`.
 - The last step adds the proposed sites of `campus-plan.json` as flat areas. They have no height, as no design exists.
 
 ### Maps of the campus plan
