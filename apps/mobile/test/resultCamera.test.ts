@@ -56,6 +56,15 @@ describe('result camera', () => {
     expect(resultTarget([line], 14)).toEqual({ bounds: [-123, 53, -121, 54] })
     expect(resultTarget([basin, line, place()], 14)).toEqual({ bounds: [-127, 50, -121, 57] })
   })
+  it('opens a large map on its records, not on one stray far away, and still fits them all on request', () => {
+    const city = Array.from({ length: 1200 }, (_, i) =>
+      place({ type: 'Point', coordinates: [-122.8 + (i % 40) / 200, 53.85 + Math.floor(i / 40) / 200] }),
+    )
+    const all = [...city, place({ type: 'Point', coordinates: [-120.6, 50.7] })]
+    const opened = resultTarget(all, 4, [-140, 48, -114, 60])
+    expect(opened && 'bounds' in opened && opened.bounds[1]).toBeGreaterThan(53.8)
+    expect(resultTarget(all, 4)).toMatchObject({ bounds: [-122.8, 50.7, -120.6, expect.any(Number)] })
+  })
   it('preserves a useful opening view and reframes a blank one or a single basin in a regional layer', () => {
     const other = place({ type: 'Point', coordinates: [-129, 55] })
     expect(resultTarget([site, other], 10, [-123, 53, -122, 54])).toBeUndefined()

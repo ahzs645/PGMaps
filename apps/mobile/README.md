@@ -558,6 +558,12 @@ forecast layers and their requests pause when another map covers them.
 **Show on map** in the library also displays saved points, lines and areas
 over the current mini map.
 
+Nine maps have a **timeline**: Food Safety, ICBC, WARS, Litter, Water, Crime, Drought, CANUE and BC
+Assessment. Open it with the calendar button or in **Map layers**. Drag along the bars to choose a date, play
+it, or choose how long a window ends there; **⋯** changes the scrubber (bars, dial or years) and the speed.
+A shared link opens on the same date and window on the website and the phone ([Timelines](../../docs/timelines.md)).
+Water reads 18 MB of samples the first time its timeline opens.
+
 **Explorer** starts with five layers. Open the legend or **Map layers** to
 add any of eleven more, filter supported records by date or turn on the point
 density heatmap. Only the five starting layers are available for downloads.
@@ -1067,7 +1073,8 @@ and layer selection before tool filters, and `results` for the actual map rows. 
 selection, navigation, favourites and filters. Keep optional data in `Place.facts` so offline
 snapshots can retain it without parsing display labels. Put portable calculations under
 `src/lib/mapApps` at the repository root. Use `controls.tsx` for pickers and cancellable reads,
-and `widgets/SeriesChart.tsx` for two series on one scale. Use the native slider for timelines and
+and `widgets/SeriesChart.tsx` for two series on one scale. Give a map's dates to the shared timeline
+(`maps/useTimeline.ts`), never to a picker of its own, and
 set `categorical` for discrete bars.
 Pass the selected measure or date through `colourChoice` and `setMapChoice`. The shared
 `src/lib/mapApps/colours.ts` classifies the filtered rows for both legend counts and native

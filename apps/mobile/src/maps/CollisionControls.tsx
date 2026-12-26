@@ -1,9 +1,10 @@
 import { FieldGroup, ListItem, Picker, Switch, Text } from '@expo/ui'
-import { getIcbcDatasetLabel, ICBC_DATASET_HELP, ICBC_TIMELINE_WINDOW_OPTIONS } from '@/maps/pgdata/icbcData'
+import { getIcbcDatasetLabel, ICBC_DATASET_HELP } from '@/maps/pgdata/icbcData'
 import { MONTH_NAMES } from '@/maps/pgdata/warsData'
 import { WARS_HEATMAP_PALETTES, type WarsHeatmapSettings } from '@/maps/pgdata/warsDensity'
 import { SeriesChart } from '../widgets/SeriesChart'
 import type { useIcbc, useWars } from './useCollisions'
+import type { TimelineControl } from './useTimeline'
 
 type Crashes = NonNullable<ReturnType<typeof useIcbc>>
 type Wildlife = NonNullable<ReturnType<typeof useWars>>
@@ -26,8 +27,14 @@ function Display({ state: s }: { state: Crashes | Wildlife }) {
   )
 }
 
-export function IcbcControls({ state: c }: { state: Crashes }) {
-  const years = c.years.slice().reverse()
+/** The bar of the year an open timeline stands on. */
+const shownYear = (timeline: TimelineControl | undefined, s: Crashes | Wildlife, years: number[]) => {
+  const at = timeline?.open ? years.indexOf(Number(s.timeline.view?.date)) : -1
+  return at < 0 ? undefined : at
+}
+
+export function IcbcControls({ state: c, timeline }: { state: Crashes; timeline?: TimelineControl }) {
+  const { years } = c
   return (
     <>
       <FieldGroup.Section title="ICBC crash locations">
@@ -45,24 +52,6 @@ export function IcbcControls({ state: c }: { state: Crashes }) {
           <Text>{(c.loading ? 'Loading… ' : 'Unavailable. ') + 'Showing ' + c.shown + '.'}</Text>
         ) : null}
         {c.failed ? <ListItem onPress={() => c.choose(c.choice.id)}>Retry dataset</ListItem> : null}
-        <Picker testID="icbc-year" accessibilityLabel="Year" selectedValue={c.year} onValueChange={c.setYear}>
-          <Picker.Item value={0} label="All years" />
-          {c.years.map((y) => (
-            <Picker.Item key={y} value={y} label={String(y)} />
-          ))}
-        </Picker>
-        {c.year ? (
-          <Picker
-            testID="icbc-window"
-            accessibilityLabel="Year window"
-            selectedValue={c.size}
-            onValueChange={c.setSize}
-          >
-            {ICBC_TIMELINE_WINDOW_OPTIONS.map((o) => (
-              <Picker.Item key={o.value} value={o.value} label={o.value === -1 ? 'Through selected year' : o.label} />
-            ))}
-          </Picker>
-        ) : null}
         <Display state={c} />
         {c.loadingTypes ? <Text>Loading crash types. Showing all locations.</Text> : null}
         {c.failedTypes ? <ListItem onPress={c.retryTypes}>Showing all locations · Retry crash types</ListItem> : null}
@@ -88,9 +77,9 @@ export function IcbcControls({ state: c }: { state: Crashes }) {
         first={years.map((y) => c.annual.get(String(y)) ?? 0)}
         names={[c.shown]}
         unit="crashes"
-        index={c.year ? years.indexOf(c.year) : undefined}
-        onSelect={(i) => c.setYear(years[i])}
-        caption="Tap a year to start the selected time window."
+        index={shownYear(timeline, c, years)}
+        onSelect={(i) => timeline?.show(String(years[i]))}
+        caption="Tap a year to open the timeline there."
       />
     </>
   )
@@ -156,10 +145,10 @@ function Settings({ state: { change, settings } }: { state: Wildlife }) {
   )
 }
 
-export function WarsControls({ state: w }: { state: Wildlife }) {
+export function WarsControls({ state: w, timeline }: { state: Wildlife; timeline?: TimelineControl }) {
   const { selection: s, set, winter } = w
   const name = s.species === 'all' ? 'All species' : s.species
-  const year = w.annual.findIndex((row) => String(row.year) === s.year)
+  const years = w.annual.map((row) => row.year)
   const months = s.months.map((i) => MONTH_NAMES[i]).join(', ')
   return (
     <>
@@ -175,18 +164,17 @@ export function WarsControls({ state: w }: { state: Wildlife }) {
             <Picker.Item key={id} value={id} label={id + ' · ' + n.toLocaleString()} />
           ))}
         </Picker>
-        <Picker
-          testID="wars-year"
-          accessibilityLabel="Year"
-          selectedValue={s.year}
-          onValueChange={(year: string) => set({ ...s, year })}
-        >
-          <Picker.Item value="all" label="All years" />
-          <Picker.Item value="recent" label="Latest ten years" />
-          {w.years.map((y) => (
-            <Picker.Item key={y} value={String(y)} label={String(y)} />
-          ))}
-        </Picker>
+        {timeline?.open ? null : (
+          <Picker
+            testID="wars-year"
+            accessibilityLabel="Years"
+            selectedValue={s.year}
+            onValueChange={(year: string) => set({ ...s, year })}
+          >
+            <Picker.Item value="all" label="All years" />
+            <Picker.Item value="recent" label="Latest ten years" />
+          </Picker>
+        )}
         <Text>{w.filtered.length.toLocaleString() + ' reports · ' + w.animals.toLocaleString() + ' animals'}</Text>
         <Display state={w} />
         {w.heat ? <Settings state={w} /> : null}
@@ -231,7 +219,7 @@ export function WarsControls({ state: w }: { state: Wildlife }) {
         first={w.monthly}
         unit="reports"
         names={[name]}
-        caption="Tap a month to add or remove it. Counts follow your species and year."
+        caption="Tap a month to add or remove it. Counts follow your species and years."
         onSelect={(month) =>
           set({
             ...s,
@@ -248,13 +236,13 @@ export function WarsControls({ state: w }: { state: Wildlife }) {
       />
       <SeriesChart
         title="Annual reports"
-        dates={w.annual.map((row) => String(row.year))}
+        dates={years.map(String)}
         first={w.annual.map((row) => row.count)}
         unit="reports"
         names={[name]}
-        index={year === -1 ? undefined : year}
-        onSelect={(i) => set({ ...s, year: String(w.annual[i].year) })}
-        caption="Tap a year to filter the map. The chart includes all years with reports for the selected species and months."
+        index={shownYear(timeline, w, years)}
+        onSelect={(i) => timeline?.show(String(years[i]))}
+        caption="Tap a year to open the timeline there. The chart includes all years with reports for the selected species and months."
       />
     </>
   )

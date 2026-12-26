@@ -25,10 +25,10 @@ export function AssessmentHistory({ w, parcel = false }: { w: Workspace; parcel?
           title={title}
           unit="CAD"
           index={i}
-          onSelect={(index) => w.setMapChoice({ kind: 'assessment', year: dates[index] })}
+          onSelect={(index) => w.timeline?.show(String(dates[index]))}
           caption={
             (parcel ? '' : rows[i].count.toLocaleString() + ' parcels with values in ' + dates[i] + '. ') +
-            'Tap a year to colour the map. Parcels without history keep the current value.'
+            'Tap a year to open the timeline there. Parcels without history keep the current value.'
           }
         />
       ) : parcel ? (
@@ -38,7 +38,7 @@ export function AssessmentHistory({ w, parcel = false }: { w: Workspace; parcel?
       ) : null}
       {year !== undefined && (
         <FieldGroup.Section>
-          <ListItem onPress={() => w.setMapChoice(undefined)}>Show current assessments</ListItem>
+          <ListItem onPress={() => w.timeline?.close()}>Show current assessments</ListItem>
         </FieldGroup.Section>
       )}
     </>

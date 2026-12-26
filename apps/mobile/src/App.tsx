@@ -100,6 +100,7 @@ import { withObservation, withoutObservation, withoutPack, type FieldPreferences
 import { useMapMotion, useReduceMotion } from './components/useMapMotion'
 import { MapNavigation } from './components/native/MapNavigation'
 import { MapCreditSession } from './components/MapCredits'
+import { MapTimeline } from './components/MapTimeline'
 import { useMapWorkspace } from './maps/useMapWorkspace'
 import { areaStyle } from './offline/files'
 import { ProjectComparison } from './projects/ProjectComparison'
@@ -930,6 +931,9 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           {!inField && !placing && !draft && workspace.browseExamples ? (
             <RoundButton symbol="examples" label="Browse examples" onPress={workspace.browseExamples} />
           ) : null}
+          {!inField && !placing && !draft && workspace.timeline && !workspace.timeline.open ? (
+            <RoundButton symbol="timeline" label="Show timeline" onPress={workspace.timeline.toggle} />
+          ) : null}
           {!inField && !placing && !draft && workspace.canOpenTable ? (
             <RoundButton symbol="table" label="Map table" onPress={() => workspace.setPanel('table')} />
           ) : null}
@@ -1057,7 +1061,23 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
                 />
               </View>
             </Animated.View>
-          ) : null}
+          ) : (
+            <Animated.View
+              style={[
+                { opacity: controlsOpacity },
+                // On its side a phone has no height to stack it: beside the round buttons, clear of the legend.
+                landscape && {
+                  position: 'absolute',
+                  right: 2 * (mapControlSize + 10),
+                  bottom: tabHeight + 8,
+                  width: 360,
+                },
+              ]}
+              pointerEvents="box-none"
+            >
+              <MapTimeline w={workspace} active={!controlsHidden} short={landscape} />
+            </Animated.View>
+          )}
           {!placing && !draft ? <View style={{ height: tabHeight }} /> : null}
         </SafeAreaView>
       </SafeAreaView>

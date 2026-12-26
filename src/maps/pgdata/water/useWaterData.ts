@@ -98,6 +98,16 @@ export function useWaterLink(params: URLSearchParams) {
 
 const sampleDay = ({ date }: { date: Date | null }) => date && dayOf(date)
 
+function countHazards(facilities: readonly WaterFacility[]) {
+  const counts: Record<string, number> = {}
+  for (const facility of facilities) {
+    if (facility.noticeOnly) continue
+    const rating = facility.hazardRating || 'Unknown'
+    counts[rating] = (counts[rating] ?? 0) + 1
+  }
+  return counts
+}
+
 export function useWaterData(active: boolean, opensWith: URLSearchParams | null = null) {
   // The tab's choices are atoms of the page's registry (`state/water.ts`).
   const [boundarySource, setBoundarySource] = useAtom(waterBoundarySourceAtom)
@@ -209,15 +219,7 @@ export function useWaterData(active: boolean, opensWith: URLSearchParams | null 
     )
   }, [activeNotices, facilitiesJson.data, geocodedLocations.data, samples])
 
-  const hazardCounts = useMemo(() => {
-    const counts: Record<string, number> = {}
-    for (const facility of facilities) {
-      if (facility.noticeOnly) continue
-      const rating = facility.hazardRating || 'Unknown'
-      counts[rating] = (counts[rating] ?? 0) + 1
-    }
-    return counts
-  }, [facilities])
+  const hazardCounts = useMemo(() => countHazards(facilities), [facilities])
 
   const hazardOptions = useMemo(() => orderHazardRatings(Object.keys(hazardCounts)), [hazardCounts])
 
@@ -411,6 +413,9 @@ export function useWaterData(active: boolean, opensWith: URLSearchParams | null 
     if (!activeFacilityIds) return facetFiltered
     return facetFiltered.filter((facility) => activeFacilityIds.has(facility.id))
   }, [activeFacilityIds, facilities, layerMode, noticeKindFilter, selectedFacilityTypes, selectedHazardRatings])
+
+  /** What the map's legend counts: the facilities the filters and the timeline leave on it. */
+  const shownHazardCounts = useMemo(() => countHazards(visibleFacilities), [visibleFacilities])
 
   const mappedFacilities = useMemo(
     () => visibleFacilities.filter((facility) => facility.latitude != null && facility.longitude != null),
@@ -669,6 +674,7 @@ export function useWaterData(active: boolean, opensWith: URLSearchParams | null 
     setLayerMode,
     hazardOptions,
     hazardCounts,
+    shownHazardCounts,
     selectedHazardRatings,
     toggleHazardRating,
     facilityTypeOptions,

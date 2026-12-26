@@ -127,6 +127,8 @@ describe('shared map controls', () => {
     expect(
       mapPreferences({ baseLayer: 'custom-url', appAppearance: 'broken', accent: 'red', mapAppearance: 'dark' }),
     ).toEqual({ mapAppearance: 'dark' })
+    expect(mapPreferences({ timelineStyle: 'dial' })).toEqual({ timelineStyle: 'dial' })
+    expect(mapPreferences({ timelineStyle: 'lens' })).toEqual({})
     expect(mapPreferences(null)).toEqual({})
   })
   it('shares the imagery source, and adds the reference overlay only for Hybrid', () => {

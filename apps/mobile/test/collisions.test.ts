@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { featuresFor } from '@/lib/mapApps/places'
 import { resultTable, tableSelection } from '@/lib/mapApps/resultTable'
+import { timelineSpan, TO_DATE } from '@/lib/mapApps/mapTimelines'
 import { aggregateIcbcCrashFeatures, icbcWeightStops, icbcParams, getIcbcMarkerSize } from '@/maps/pgdata/icbcData'
 import type { WarsCrashProperties } from '@/maps/pgdata/warsData'
 import { DEFAULT_WARS_HEATMAP, warsDensity } from '@/maps/pgdata/warsDensity'
@@ -32,6 +33,8 @@ function serve(manifest: object, features: ReturnType<typeof point>[]) {
   vi.stubGlobal('fetch', fetch)
   return fetch
 }
+const span = (year: number, size: number) => timelineSpan('year', year + '-06-01', size)
+
 describe('ICBC locations', () => {
   it('shares the same point and density defaults as the web', () => {
     const params = new URLSearchParams('tab=icbc')
@@ -67,11 +70,14 @@ describe('ICBC locations', () => {
     applyCollisionWeights(data, places)
     expect(data.features.map((f) => f.properties?.weight)).toEqual([13, 2])
     expect(data.features[0].properties?.locationRadius).toBe(getIcbcMarkerSize(13, 13) / 2)
-    expect(icbcView(icbc!, 2023, 2).annual.get('2023')).toBe(10)
-    expect(icbcView(icbc!, 2023, 2).crashes).toBe(12)
-    expect(icbcView(icbc!, 2023, -1).crashes).toBe(13)
-    expect(icbcView(icbc!, 2020, 1).crashes).toBe(3)
-    expect(icbcView(icbc!, 2021, 1).places).toHaveLength(0)
+    expect(icbcView(icbc!, span(2024, 2)).annual.get('2023')).toBe(10)
+    // A window ends at its year.
+    expect(icbcView(icbc!, span(2024, 2)).crashes).toBe(12)
+    expect(icbcView(icbc!, span(2023, 2)).crashes).toBe(10)
+    expect(icbcView(icbc!, span(2023, TO_DATE)).crashes).toBe(13)
+    expect(icbcView(icbc!, span(2023, TO_DATE)).note).toContain('2020–2023')
+    expect(icbcView(icbc!, span(2020, 1)).crashes).toBe(3)
+    expect(icbcView(icbc!, span(2021, 1)).places).toHaveLength(0)
     expect(icbcWeightStops(1)).toEqual([1, 0.15, 2, 1])
     await readIcbc(reader(signal), icbc!.manifest, icbc!.manifest.datasets[1])
     expect(fetch.mock.calls[2][0]).toMatch(/bike.geojson$/)
@@ -107,7 +113,9 @@ describe('WARS season and species filters', () => {
     const data = featuresFor(selected.filtered)
     applyCollisionWeights(data, selected.filtered)
     expect(data.features[0].properties?.weight).toBe(4)
-    expect(warsView(places, { ...allWildlife, months: [0, 1], year: '2020' }, 2020).animals).toBe(8)
+    expect(warsView(places, { ...allWildlife, months: [0, 1] }, 2020, span(2020, 1)).animals).toBe(8)
+    // The open timeline stands in for the chosen years.
+    expect(warsView(places, { ...allWildlife, year: 'recent' }, 2020, span(2000, 1)).animals).toBe(2)
     expect(warsDensity({ ...DEFAULT_WARS_HEATMAP, scale: 'fixed' }).opacity).toBe(0.65)
   })
 })
@@ -123,30 +131,30 @@ it.skipIf(process.env.PGMAPS_COLLISION_SNAPSHOTS !== '1')(
     const { icbc } = await readDataset('icbc', signal)
     const { manifest } = icbc!
     const types = await readCrashTypes(reader(signal), manifest)
-    const typed = icbcView(icbc!, 0, 1, types)
+    const typed = icbcView(icbc!, undefined, types)
     const markers = featuresFor(typed.places)
     applyCollisionWeights(markers, typed.places)
     expect(markers.features).toHaveLength(typed.places.length)
     expect(markers.features.reduce((n, f) => n + Number(f.properties?.weight ?? 0), 0)).toBe(typed.crashes)
     expect(markers.features.some((f) => Number(f.properties?.cyclist_crashes) > 0)).toBe(true)
     for (const source of types) {
-      for (const year of [0, manifest.yearEnd!]) {
-        const sum = icbcView(icbc!, year, 1, types).places.reduce(
+      for (const period of [undefined, span(manifest.yearEnd!, 1)]) {
+        const sum = icbcView(icbc!, period, types).places.reduce(
           (n, p) => n + (p.facts?.icbc?.byType?.[source.dataset.id] ?? 0),
           0,
         )
-        expect(sum).toBe(icbcView(source, year, 1).crashes)
+        expect(sum).toBe(icbcView(source, period).crashes)
       }
     }
     for (const dataset of manifest.datasets) {
       const data = await readIcbc(reader(signal), manifest, dataset)
-      const view = icbcView(data, 0, 1)
+      const view = icbcView(data)
       expect(data.features).toHaveLength(dataset.geocodedRows)
       expect(view.crashes).toBe(data.features.reduce((n, f) => n + f.properties.crashCount, 0))
       console.log(dataset.id, view.crashes, 'crashes at', view.places.length, 'locations')
       for (let year = manifest.yearStart!; year <= manifest.yearEnd!; year++) {
-        const expected = aggregateIcbcCrashFeatures(data.features, true, new Date(year, 0, 1), 1, manifest.yearStart!)
-        expect(icbcView(data, year, 1).places.map((p) => p.facts?.icbc?.count)).toEqual(
+        const expected = aggregateIcbcCrashFeatures(data.features, span(year, 1))
+        expect(icbcView(data, span(year, 1)).places.map((p) => p.facts?.icbc?.count)).toEqual(
           expected.map((f) => f.properties.crashCount),
         )
       }

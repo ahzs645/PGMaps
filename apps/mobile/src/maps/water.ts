@@ -24,6 +24,7 @@ import {
 } from '@/maps/pgdata/water/records'
 import type { WaterFacility, WaterNoticeRow, WaterSampleRow } from '@/maps/pgdata/water/types'
 import { findArray, firstString, isRecord, normalizeFacility } from '@/maps/pgdata/water/utils'
+import { countTimeline, dayOf, inSpan, timelineRange, type Span } from '@/lib/mapApps/mapTimelines'
 import type { Reader } from './source'
 
 type Site = NonNullable<ToolData['water']>
@@ -211,6 +212,40 @@ export async function readWaterRecords(r: Pick<Reader, 'json' | 'signal'>, { sit
   const date = latestScrapedAt(stamps)
   return { kind, rows, dates: date ? ['HealthSpace · ' + formatDate(date)] : [] }
 }
+
+/** The day of every sample in the province, by facility. The rows themselves are let go: each file holds
+ * tens of thousands. A sample belongs to the facility it names by id, or else by name, as on the web. */
+export async function readSampleDays(r: Pick<Reader, 'json' | 'signal'>, places: readonly Place[]) {
+  const sites = places.flatMap((p) => p.facts?.water ?? [])
+  const byId = new Set(sites.map((site) => site.id))
+  const byName = new Map(sites.map((site) => [site.name.toLowerCase(), site.id]))
+  const facilities = new Map<string, string[]>()
+  const days: string[] = []
+  // The calendar day of a `Date` is as slow to ask for on iOS as the date is to make.
+  const read = new Map<number, string>()
+  for (const kind of ['bacteriological', 'chemical'] as const) {
+    const payload = await r.json(path(waterFiles[kind]))
+    if (r.signal.aborted) throw Error('Cancelled')
+    for (const sample of waterSamples(payload, kind)) {
+      if (!sample.date) continue
+      const time = sample.date.getTime()
+      let day = read.get(time)
+      if (!day) read.set(time, (day = dayOf(sample.date)))
+      days.push(day)
+      const id = byId.has(sample.facilityId) ? sample.facilityId : byName.get(sample.facilityName.toLowerCase())
+      if (!id) continue
+      const known = facilities.get(id)
+      if (known) known.push(day)
+      else facilities.set(id, [day])
+    }
+  }
+  const counts = countTimeline('month', days, (day) => day)
+  return { facilities, counts, range: timelineRange(days), days }
+}
+export type SampleDays = Awaited<ReturnType<typeof readSampleDays>>
+/** Facilities with a sample in the window. */
+export const sampledIn = (places: Place[], { facilities }: SampleDays, span: Span) =>
+  places.filter((p) => facilities.get(p.facts?.water?.id ?? '')?.some((day) => inSpan(day, span)))
 
 export function sampleText(sample: WaterSampleRow) {
   const { result, details } = waterSampleDetails(sample)

@@ -56,7 +56,7 @@ export function WaterLegend({ water }: { water: WaterState }) {
               key={rating}
               color={WATER_HAZARD_DOT_COLORS[rating] ?? WATER_HAZARD_DOT_COLORS.Unknown}
               label={rating}
-              value={(water.hazardCounts[rating] ?? 0).toLocaleString(DEFAULT_LOCALE)}
+              value={(water.shownHazardCounts[rating] ?? 0).toLocaleString(DEFAULT_LOCALE)}
               className="text-xs"
             />
           ))}

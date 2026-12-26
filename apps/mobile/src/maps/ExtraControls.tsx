@@ -15,7 +15,8 @@ import { DensityToggle } from './DensityToggle'
 import { FoodTimelineControls } from '../features/explore/food-safety/FoodTimelineControls'
 import { AirControls } from './AirControls'
 import { TransitFilters } from './TransitControls'
-import { FieldGroup, ListItem, Text, Picker } from '@expo/ui'
+import { FieldGroup, ListItem, Text, Picker, Switch } from '@expo/ui'
+import { mapTimeline } from '@/lib/mapApps/mapTimelines'
 import { useState } from 'react'
 import { ReportDates } from '../tools/ReportDates'
 import { coverageSwatches, networkLabels, siteSwatches } from '@/maps/networks/networkLegend'
@@ -27,8 +28,31 @@ import type { Workspace } from './useMapWorkspace'
 
 const checked = (active: boolean) => (active ? <RowIcon name={ROW_ICONS.selected} /> : undefined)
 
-/** The full catalogue stays in Layers so the five starting rows do not bury search results. */
+/** The map's timeline, which then stands above the tab bar. */
+function TimelineSwitch({ w }: { w: Workspace }) {
+  const { timeline } = w
+  if (!timeline) return null
+  return (
+    <FieldGroup.Section title="Timeline">
+      <Switch testID="map-timeline" label="Show timeline" value={timeline.open} onValueChange={timeline.toggle} />
+      <FieldGroup.SectionFooter>
+        <Text>{mapTimeline(timeline.id).shows}</Text>
+      </FieldGroup.SectionFooter>
+    </FieldGroup.Section>
+  )
+}
+
 export function ExtraControls({ w }: { w: Workspace }) {
+  return (
+    <>
+      <TimelineSwitch w={w} />
+      <MapOptions w={w} />
+    </>
+  )
+}
+
+/** The full catalogue stays in Layers so the five starting rows do not bury search results. */
+function MapOptions({ w }: { w: Workspace }) {
   const { network, overlay, explorer, heat } = w.extras
   const [dates, showDates] = useState(false)
   const visits = w.extras.monitoring
@@ -61,8 +85,8 @@ export function ExtraControls({ w }: { w: Workspace }) {
         </FieldGroup.SectionFooter>
       </FieldGroup.Section>
     )
-  if (w.extras.icbc) return <IcbcControls state={w.extras.icbc} />
-  if (w.extras.wars) return <WarsControls state={w.extras.wars} />
+  if (w.extras.icbc) return <IcbcControls state={w.extras.icbc} timeline={w.timeline} />
+  if (w.extras.wars) return <WarsControls state={w.extras.wars} timeline={w.timeline} />
   if (w.extras.water) return <WaterControls state={w.extras.water} />
   if (w.extras.flood) return <FloodControls state={w.extras.flood} />
   if (w.extras.walkability) return <WalkabilityControls state={w.extras.walkability} />

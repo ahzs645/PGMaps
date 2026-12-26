@@ -41,6 +41,7 @@ const SYMBOLS = {
   info: { ios: 'info.circle', android: 'info' },
   loop: { ios: 'point.topleft.down.to.point.bottomright.curvepath', android: 'route' },
   table: { ios: 'tablecells', android: 'table_chart' },
+  timeline: { ios: 'calendar', android: 'calendar_month' },
   layers: { ios: 'square.3.layers.3d', android: 'layers' },
   retry: { ios: 'arrow.clockwise', android: 'refresh' },
   measure: { ios: 'ruler', android: 'straighten' },

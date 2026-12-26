@@ -6,6 +6,15 @@ export type CameraTarget = MapCamera | { bounds: ViewportBounds }
 
 // Fit the actual geometry in MapLibre so rotation, screen shape and the current
 // sheet are accounted for. Coincident points have no extent to fit.
+// One parcel of Prince George's 30,634 is recorded near Kamloops, and opened the map halfway there.
+const STRAY = 0.001
+/** The edges of nearly every box: a map opens on its records, not on a stray one. */
+function mostly(boxes: readonly ViewportBounds[]): ViewportBounds {
+  const drop = Math.ceil(boxes.length * STRAY)
+  const edge = (side: 0 | 1 | 2 | 3) => boxes.map((box) => box[side]).sort((a, b) => a - b)
+  return [edge(0)[drop], edge(1)[drop], edge(2).at(-1 - drop)!, edge(3).at(-1 - drop)!]
+}
+
 export function resultTarget(
   places: readonly Place[],
   zoom: number,
@@ -15,6 +24,7 @@ export function resultTarget(
   let hasPoint = false
   let hasNearbyShape = false
   let shapes = 0
+  const boxes: ViewportBounds[] = []
   for (const { geometry } of places) {
     if (!geometry) continue
     const box = featuresBounds([{ geometry }])
@@ -32,6 +42,7 @@ export function resultTarget(
           hasNearbyShape = true
       }
     }
+    if (opening) boxes.push([west, south, east, north])
     if (!extent) extent = box
     else {
       extent[0] = Math.min(extent[0], west)
@@ -41,6 +52,7 @@ export function resultTarget(
     }
   }
   if (!extent) return
+  if (boxes.length >= 1000) extent = mostly(boxes)
   const [west, south, east, north] = extent
   if (opening && (hasPoint || (shapes > 1 && hasNearbyShape))) {
     // When returning from a regional map, a whole city's results can

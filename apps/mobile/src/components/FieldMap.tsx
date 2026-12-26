@@ -390,10 +390,6 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   }, [followed, followFix, followHeading, reduced])
   const pack = useMemo(() => packFeatures(props.issues, props.activeIssueId), [props.issues, props.activeIssueId])
   const counts = useMemo(() => countStyle(props.mapStyle, dark), [props.mapStyle, dark])
-  const rendered = useCallback(
-    async (layers: string[]) => (await native.current?.queryRenderedFeatures({ layers })) ?? [],
-    [],
-  )
   if (ski) return null
   const fieldLayers = special ? null : (
     <>
@@ -401,7 +397,6 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         transitView={transitView}
         counts={counts}
         styleRevision={styleRevision}
-        rendered={rendered}
         workspace={props.workspace}
         labels={props.labels}
         drawing={props.drawing}

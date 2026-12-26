@@ -83,13 +83,23 @@ function exactDate(year: number, month: number, day: number): Date | null {
   return date
 }
 
+const readDates = new Map<string, Date | null>()
+/** The samples hold 92,000 dates but few different ones, and making a `Date` of each held iOS up for 11 s. */
 function parseWaterDate(value: unknown): Date | null {
   if (value instanceof Date) return isExpectedWaterDate(value) ? value : null
   if (value == null || value === '') return null
 
   const text = String(value).trim()
   if (!text) return null
+  let date = readDates.get(text)
+  if (date === undefined) {
+    if (readDates.size >= 20_000) readDates.clear()
+    readDates.set(text, (date = parseDateText(text)))
+  }
+  return date
+}
 
+function parseDateText(text: string): Date | null {
   const dayMonthYear = text.match(/^(\d{1,2})[-\s/]([A-Za-z]{3,9})[-\s/](\d{4})$/)
   if (dayMonthYear) {
     const month = WATER_MONTH_INDEX[dayMonthYear[2].toLowerCase()]

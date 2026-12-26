@@ -1,7 +1,8 @@
-import { buildTimelineBuckets } from '@pgmaps/geo-toolkit/calculations/timeline'
+import { TIMELINE_MONTH_LABELS } from '@pgmaps/geo-toolkit/calculations/timeline'
 import { foodView, violationWindow, type TimelinePlace } from '@/lib/mapApps/foodView'
 import { HAZARD_RATINGS } from '@/lib/mapApps/foodBands'
 import { writeFoodLink } from '@/lib/mapApps/mapLinks'
+import { dayOf, TO_DATE } from '@/lib/mapApps/mapTimelines'
 import type { Place } from '@/lib/mapApps/places'
 import { withParams } from '../../../maps/mapLink'
 import {
@@ -17,8 +18,9 @@ import {
 } from '@/maps/foodmap/inspectionTimeline'
 
 export type ChangeDirection = 'all' | 'changed' | 'better' | 'worse'
-export type FoodSelection = { date: string; months: number; direction: ChangeDirection }
-export const latestFood: FoodSelection = { date: '', months: foodView.months, direction: 'all' }
+/** `date` is '' for the latest month. The window is read closed or open, as on the web. */
+export type FoodSelection = { date: string; window: number; direction: ChangeDirection }
+export const latestFood: FoodSelection = { date: '', window: foodView.months, direction: 'all' }
 
 /** Adapt Field's compact inspection rows once. Each subsequent month uses the same
  * rating changes, bounds, bucket keys and month-end rule as the web timeline. */
@@ -37,23 +39,25 @@ export function inspectionHistory(places: Place[]) {
   const range = inspectionMonthRange(records)
   if (!range) return
   const changes = findRatingChanges(records)
-  const critical = criticalViolationsByMonth(records)
-  const counts = ratingChangesByMonth(changes)
-  const buckets = buildTimelineBuckets({ ...range, granularity: 'month' }).map((bucket) => ({
-    label: bucket.label,
-    value: encodeTimelineMonth(bucket.start),
-    critical: critical.get(bucket.key) ?? 0,
-    changes: counts.get(bucket.key) ?? 0,
-  }))
-  return { records, changes, buckets, places, range }
+  return {
+    records,
+    changes,
+    places,
+    range,
+    days: { from: dayOf(range.start), to: dayOf(range.end) },
+    critical: criticalViolationsByMonth(records),
+    changesByMonth: ratingChangesByMonth(changes),
+  }
 }
 
+const monthLabel = (month: Date) => TIMELINE_MONTH_LABELS[month.getMonth()] + ' ' + month.getFullYear()
+
 export function foodAt(history: NonNullable<ReturnType<typeof inspectionHistory>>, selection: FoodSelection) {
-  const { records, changes, buckets, places: source, range } = history
+  const { records, changes, places: source, range } = history
   const month = resolveTimelineMonth(selection.date, range)
   const date = encodeTimelineMonth(month)
-  const index = buckets.findIndex((bucket) => bucket.value === date)
-  const { start: requested, end } = violationWindow(month, selection.months)
+  const months = selection.window === TO_DATE ? 0 : selection.window
+  const { start: requested, end } = violationWindow(month, months)
   const start = requested && requested > range.start ? requested : range.start
   const earlier = !sameMonth(month, range.end)
   const current = changes.filter((change) => sameMonth(change.date, month))
@@ -67,11 +71,11 @@ export function foodAt(history: NonNullable<ReturnType<typeof inspectionHistory>
   // A user can choose a historical view, then download the same facilities.
   // Keep the full reports, with the original present-day rating for the wheel.
   const places =
-    !earlier && selection.months === foodView.months
+    !earlier && selection.window === foodView.months
       ? source
       : source.map((place, i) => {
           const rating = hazardRatingAt(records[i], end)
-          const period = { start, end, rating, label: buckets[index].label }
+          const period = { start, end, rating, label: monthLabel(month) }
           const row: TimelinePlace = {
             ...place,
             inspectionPeriod: period,
@@ -88,13 +92,11 @@ export function foodAt(history: NonNullable<ReturnType<typeof inspectionHistory>
     downloadable: (rows: Place[]) => (original.size ? rows.map((p) => original.get(p) ?? p) : rows),
     earlier,
     date,
-    index,
+    month: monthLabel(month),
     better,
     worse: current.length - better,
     rateShift: start < VIOLATION_RATE_SHIFT,
     webLink: (url: string, hazard: boolean) =>
-      withParams(url, (params) =>
-        writeFoodLink(params, { date: earlier ? date : '', months: selection.months, hazard }),
-      ),
+      withParams(url, (params) => writeFoodLink(params, { date: earlier ? date : '', months, hazard })),
   }
 }

@@ -49,6 +49,10 @@
     },
     { "id": "@pgmaps/geo-toolkit/calculations/geo", "file": "packages/geo-toolkit/src/calculations/geo.ts" },
     { "id": "@pgmaps/geo-toolkit/calculations/timeline", "file": "packages/geo-toolkit/src/calculations/timeline.ts" },
+    {
+      "id": "@pgmaps/geo-toolkit/calculations/timelineChange",
+      "file": "packages/geo-toolkit/src/calculations/timelineChange.ts"
+    },
     { "id": "@pgmaps/geo-toolkit/calculations/bearings", "file": "packages/geo-toolkit/src/calculations/bearings.ts" },
     {
       "id": "@pgmaps/geo-toolkit/calculations/geomagnetism",

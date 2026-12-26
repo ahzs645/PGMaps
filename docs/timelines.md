@@ -1,4 +1,48 @@
-# Timelines page
+# Timelines
+
+## The maps' timelines
+
+Nine maps have one: Food Safety, ICBC, WARS, Litter, Water, Crime, Drought, CANUE and BC Assessment. The
+website and PGMaps Field read the same description, so a date and a window mean the same on either.
+
+- `src/lib/mapApps/mapTimelines.ts` (`MAP_TIMELINES`) holds each map's step, its window choices, the window it
+  opens with, what its bars count and what the map shows. A map opens on its latest date with records.
+- **Every window ends at the chosen date.** "3 mo" at March is January to March. **To date** is everything up
+  to it. CANUE and BC Assessment show one date at a time and have no windows.
+- Days are compared as `YYYY-MM-DD` text, so a time zone never moves a record into another month.
+- A link holds `date` (`2023`, `2023-06`, or the first day of a week) and `window` (steps, or `all`). A window
+  the map opens with is left out. Links with the names used before (`months`, `violationTimeline`,
+  `assessmentYear`) still open.
+- A week is named by its first day, so **Jul 2–9** is the two weeks from 2 to 15 July. The legend gives the days.
+
+| | Website | PGMaps Field |
+| --- | --- | --- |
+| State | `useMapTimeline` (`src/hooks`) | `useTimelineControl` (`apps/mobile/src/maps/useTimeline.ts`) |
+| Position and days covered | `useTimelineView` (`src/lib/mapApps`), shared | the same |
+| Control | the toolkit's `MapTimeline` | `apps/mobile/src/components/MapTimeline.tsx`, above the tab bar |
+| Records | with the map | with the map; Water's 18 MB of samples and CANUE's years when the timeline opens |
+
+To give another map a timeline, describe it in `MAP_TIMELINES`, filter its records by the span on both
+clients, and write its link through `writeTimelineLink`.
+
+### On the phone
+
+Three of the scrubbers below suit a phone panel, and the options button on it chooses between them:
+
+- **Bars**, the default: the whole record at once. Drag anywhere to move the date, or the window's start to
+  resize it.
+- **Dial**: the record slides under a fixed mark, and a flick glides. It is the default where bars would be
+  narrower than four points, and is offered from thirteen dates up.
+- **Years**: a year a row and a month a column, for monthly records of two years or more.
+
+The choice is kept on the phone (`timelineStyle`). The rest of the seventeen need a pointer, a lens or more
+height than the panel has.
+
+`Date` is slow in the iPhone's JavaScript engine: reading the 92,000 water samples held the app up for 11
+seconds until each different date was read only once. Remember dates by their text in anything that reads a
+whole dataset.
+
+## The timelines page
 
 `/dev/timelines` holds seventeen ways to scrub through time, so they can be tried against each other before
 one goes into a map. Every one drives the same live map. `?timeline=` opens one by ID.
@@ -17,7 +61,7 @@ unseen native switch over the scrubber and has the finger flip it. That relies o
 switch, starts about a quarter second into a drag, and cannot tick once the finger is off, so a glide after a
 flick is silent there. Check it on a real iPhone after any change: no desktop browser has it.
 
-## What each one shows
+### What each one shows
 
 | Records | Scrubbers | On the map |
 | --- | --- | --- |
@@ -32,9 +76,9 @@ flick is silent there. Check it on a real iPhone after any change: no desktop br
 Only the corridor day is simulated.
 
 "PGMaps today" copies the behaviour of the shared `MapTimeline` for comparison. It is not that component, and
-nothing here changes it.
+nothing on this page changes it.
 
-## How it is built
+### How it is built
 
 Everything is in `src/pages/dev-timelines/`:
 
@@ -51,7 +95,7 @@ To add one: write its class, add it to `variants/index.ts` and to the catalogue.
 Moving the mark changes paint, feature state or the canvas picture, never a source. The imagery uses the
 shared hand-off (`docs/map-layer-loading.md`).
 
-## Local data
+### Local data
 
 The food inspection files come from `npm run data:sync-from-bcdatamapper`, which `npm run dev` runs first.
 Without them those eleven scrubbers say the records could not be loaded.

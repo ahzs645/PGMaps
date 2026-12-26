@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { readWaterLink, writeWaterLink } from '@/lib/mapApps/mapLinks'
+import { inSpan, TO_DATE, writeTimelineLink } from '@/lib/mapApps/mapTimelines'
+import { useTimelineView } from '@/lib/mapApps/useTimelineView'
 import type { Place } from '@/lib/mapApps/places'
 import { WATER_NOTICE_KINDS, type WaterNoticeKind } from '@/maps/pgdata/water/noticeKinds'
 import { orderHazardRatings } from '@/maps/pgdata/water/utils'
 import { useMapLink, withParams, type MapLink } from './mapLink'
 import { reader } from './source'
-import { noticePlaces, readNoticeSites } from './water'
+import { noticePlaces, readNoticeSites, readSampleDays, sampledIn, type SampleDays } from './water'
+import { openSpan, timelineLink, type TimelineControl, type TimelineModel } from './useTimeline'
 
 export type WaterView = 'facilities' | 'notices'
 type Notices = Awaited<ReturnType<typeof readNoticeSites>>
@@ -17,8 +20,15 @@ function tally<T extends string>(values: readonly T[]) {
 }
 
 /** The web's facilities and notices views. Its samples view reads 18 MB for the whole province, so
- * a phone opens the samples of one facility instead (`WaterDetails`). */
-export function useWater(active: boolean, visible: boolean, base: Place[], link?: MapLink) {
+ * a phone opens the samples of one facility instead (`WaterDetails`), and reads the days of them all
+ * only when the timeline opens. */
+export function useWater(
+  active: boolean,
+  visible: boolean,
+  base: Place[],
+  timeline: TimelineControl | undefined,
+  link?: MapLink,
+) {
   const [view, choose] = useState<WaterView>('facilities')
   const [heat, setHeat] = useState(false)
   const [hiddenRatings, hideRatings] = useState<string[]>([])
@@ -48,6 +58,25 @@ export function useWater(active: boolean, visible: boolean, base: Place[], link?
     )
     return () => stop.abort()
   }, [loading, visible])
+  const [samples, keepSamples] = useState<SampleDays>()
+  const [samplesFailed, failSamples] = useState(false)
+  const dated = active && !!timeline?.open
+  const loadingSamples = dated && !samples && !samplesFailed
+  useEffect(() => {
+    if (!loadingSamples || !visible) return
+    const stop = new AbortController()
+    void readSampleDays(reader(stop.signal), base).then(
+      (next) => {
+        if (!stop.signal.aborted) keepSamples(next)
+      },
+      () => {
+        if (!stop.signal.aborted) failSamples(true)
+      },
+    )
+    return () => stop.abort()
+  }, [loadingSamples, visible, base])
+  const period = useTimelineView('month', samples?.range, timeline?.date ?? '', timeline?.window ?? TO_DATE)
+  const span = dated ? openSpan(timeline, period) : undefined
   const options = useMemo(() => {
     if (!active) return
     const ratings = tally(base.map((p) => p.legendLabel ?? 'Unknown'))
@@ -69,7 +98,7 @@ export function useWater(active: boolean, visible: boolean, base: Place[], link?
     () => (shown === 'notices' && notices ? noticePlaces(notices.sites) : base),
     [shown, notices, base],
   )
-  const filtered = useMemo(() => {
+  const chosen = useMemo(() => {
     if (shown === 'notices' && notices) return hiddenKinds.length ? noticePlaces(notices.sites, hiddenKinds) : places
     if (!hiddenRatings.length && !hiddenTypes.length) return places
     return places.filter(
@@ -77,8 +106,21 @@ export function useWater(active: boolean, visible: boolean, base: Place[], link?
         !hiddenRatings.includes(p.legendLabel ?? 'Unknown') && !hiddenTypes.includes(p.facts?.water?.type ?? 'Unknown'),
     )
   }, [shown, notices, hiddenKinds, hiddenRatings, hiddenTypes, places])
+  const filtered = useMemo(() => (samples && span ? sampledIn(chosen, samples, span) : chosen), [chosen, samples, span])
+  const count = useMemo(
+    () => (samples && span ? samples.days.reduce((n, day) => n + (inSpan(day, span) ? 1 : 0), 0) : 0),
+    [samples, span],
+  )
   if (!options) return
   return {
+    timeline: {
+      view: period,
+      counts: samples?.counts,
+      summary: count.toLocaleString() + ' samples · ' + filtered.length.toLocaleString() + ' facilities',
+      loading: 'Reading 18 MB of samples…',
+      failed: samplesFailed,
+      retry: () => failSamples(false),
+    } satisfies TimelineModel,
     view,
     shown,
     choose,
@@ -108,6 +150,10 @@ export function useWater(active: boolean, visible: boolean, base: Place[], link?
             .filter(Boolean)
             .join(' · ') + '.'
         : undefined,
-    webLink: (url: string) => withParams(url, (params) => writeWaterLink(params, { view, heat })),
+    webLink: (url: string) =>
+      withParams(url, (params) => {
+        writeWaterLink(params, { view, heat })
+        writeTimelineLink('water', params, timelineLink(timeline, period))
+      }),
   }
 }

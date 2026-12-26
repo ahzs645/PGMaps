@@ -2,14 +2,13 @@ import { useCallback, useMemo, useState } from 'react'
 import {
   mapTimeline,
   readTimelineLink,
-  timelineBuckets,
-  timelineView,
   type Span,
   type TimelineLink,
   type TimelineMapId,
   type TimelineStep,
   type TimelineView,
 } from '@/lib/mapApps/mapTimelines'
+import { useTimelineView } from '@/lib/mapApps/useTimelineView'
 
 export interface MapTimelineState {
   id: TimelineMapId
@@ -44,13 +43,7 @@ export function useMapTimeline(
     const link = opensWith ? readTimelineLink(id, opensWith) : undefined
     return { open: !!link?.date, date: link?.date ?? '', window: link?.window ?? mapTimeline(id).opening }
   })
-  // Callers may pass a new object every render.
-  const { from, to } = range ?? { from: '', to: '' }
-  const buckets = useMemo(() => (from ? timelineBuckets(step, { from, to }) : undefined), [from, to, step])
-  const view = useMemo(
-    () => (buckets ? timelineView(step, buckets, { from, to }, { date, window }) : undefined),
-    [buckets, step, from, to, date, window],
-  )
+  const view = useTimelineView(step, range, date, window)
   const setDate = useCallback((next: string) => set((old) => ({ ...old, date: next })), [])
   const setWindow = useCallback((size: number) => set((old) => ({ ...old, window: size })), [])
   const toggle = useCallback(() => set((old) => ({ ...old, open: !old.open })), [])

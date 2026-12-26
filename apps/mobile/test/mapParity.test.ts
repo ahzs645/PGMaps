@@ -27,6 +27,7 @@ import {
   networkChoices,
   siteMetadata,
 } from '../src/maps/networkSites'
+import { TO_DATE } from '@/lib/mapApps/mapTimelines'
 import { foodAt, inspectionHistory, latestFood } from '../src/features/explore/food-safety/foodTimeline'
 import { allTransit, transitFilters } from '../src/maps/transitFilters'
 import { fieldTransit } from '../src/maps/transitDiagram'
@@ -165,11 +166,12 @@ describe('Food Safety timeline', () => {
   const later: Place = { ...cafe, title: 'New cafe', facts: { inspections: [inspection('1-Apr-2024', 'Low', 1)] } }
   const history = inspectionHistory([cafe, later])!
   it('uses the shared month-end ratings, inclusive window and visit counts in the map, detail and table', () => {
-    const view = foodAt(history, { date: '2024-03', months: 3, direction: 'worse' })
+    const view = foodAt(history, { date: '2024-03', window: 3, direction: 'worse' })
     expect(view.filtered.map((p) => p.title)).toEqual(['Cafe'])
     expect(view.places.map(foodRating)).toEqual(['High', 'Unknown'])
     expect(view).toMatchObject({ better: 0, worse: 1 })
-    expect(history.buckets[view.index]).toMatchObject({ changes: 1, critical: 2 })
+    expect([history.changesByMonth, history.critical].map((counts) => counts.get('2024-02'))).toEqual([1, 2])
+    expect(history.days).toEqual({ from: '2023-10-01', to: '2024-06-01' })
     const colours = mapColours('food', view.filtered, undefined, view.places)
     expect(colours.subtitle).toBe('Jan 2024 – Mar 2024')
     const table = resultTable(view.filtered, view.places, colours)
@@ -178,13 +180,13 @@ describe('Food Safety timeline', () => {
     expect(hazard.describe(view.filtered[0])).toBe('High')
     expect(featureDetails('food', view.filtered[0]).primary[0]).toContain('High')
     expect(view.webLink('https://example.test/foodmap?z=10', true)).toBe(
-      'https://example.test/foodmap?z=10&date=2024-03&months=3&mode=hazard',
+      'https://example.test/foodmap?z=10&date=2024-03&window=3&mode=hazard',
     )
     expect(view.downloadable(view.filtered)[0]).toBe(cafe)
     expect(view.filtered[0].dining?.rating).toBe('Low')
   })
   it('supports cumulative windows, empty months, older snapshots and resetting to the latest reports', () => {
-    const year = foodAt(history, { date: '2024-03', months: 0, direction: 'all' })
+    const year = foodAt(history, { date: '2024-03', window: TO_DATE, direction: 'all' })
     expect(foodStats(year.places[0], foodPeriod(year.places)!).total).toBe(5)
     expect(foodAt(history, { ...latestFood, date: '2024-02', direction: 'changed' }).filtered).toEqual([])
     expect(foodAt(history, { ...latestFood, direction: 'better' }).filtered).toEqual([cafe])

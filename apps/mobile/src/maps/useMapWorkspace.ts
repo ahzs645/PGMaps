@@ -30,10 +30,12 @@ import { useLabEditor, type LabLink } from './useLabEditor'
 import { useParcelLayers } from './ParcelLayers'
 import { applyCollisionWeights } from './collisions'
 import { applyWaterWeights } from './water'
+import { useMapDates } from './useMapDates'
 import { useMapExtras } from './useMapExtras'
+import { useTimelineControl, type TimelineModel } from './useTimeline'
 import { getHazardBandIndex } from '@/lib/mapApps/foodBands'
 import { defaultScale, type ScaleSettings } from '@/lib/mapApps/scale'
-import { cityView, type LegendMode } from '@/lib/mapApps/controls'
+import { cityView, type LegendMode, type TimelineStyle } from '@/lib/mapApps/controls'
 import type { WheelSound } from '@/lib/mapApps/wheel'
 import { useTheme } from '../components/theme'
 import { exampleLayer, orderProjects } from './projects'
@@ -46,6 +48,7 @@ import { areaLevels, regions, referenceLevels, type AreaLevel } from '@/lib/mapA
 import { useCallback, useEffectEvent, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Alert } from 'react-native'
 import { mapApp, type MapAppId } from '@/lib/mapApps/catalogue'
+import { timelineParams } from '@/lib/mapApps/mapTimelines'
 import { resultTarget, clusterZoom, type CameraTarget } from '@/lib/mapApps/resultCamera'
 import { useMapPresentation } from './useMapPresentation'
 import { fieldSite, hitPlaces, samePosition } from '@/lib/mapApps/interaction'
@@ -209,6 +212,7 @@ export function useMapWorkspace({
   const [canueLink, setCanueLink] = useState<URLSearchParams>()
   // The settings of the link that opened a map. `linked` waits for that map's own records.
   const [mapLink, setMapLink] = useState<MapLink>()
+  const timelineControl = useTimelineControl(active, mapLink)
   const [linked, setLinked] = useState<MapLink>()
   const [selected, setSelected] = useState<Place & ProjectStart>()
   const [bookmark, setBookmark] = useState<Bookmark>()
@@ -548,9 +552,8 @@ export function useMapWorkspace({
         else if (year) setMapChoice({ kind: 'drought', date: year + '-01-01', annual: true })
       }
       if (id === 'assessment') {
-        const { metric, year, property } = readAssessmentLink(params)
+        const { metric, property } = readAssessmentLink(params)
         if (metric !== 'totalAssessed') setMapChoice({ kind: 'assessment', metric })
-        else if (year) setMapChoice({ kind: 'assessment', year })
         if (property) setLinked(link)
       }
       if (id === 'census') {
@@ -660,6 +663,7 @@ export function useMapWorkspace({
     !offline,
     walkLink,
     mapLink,
+    timelineControl,
   )
   const canueReady =
     active === 'canue' &&
@@ -798,10 +802,50 @@ export function useMapWorkspace({
     selected,
     mapLink,
   )
-  const colourChoice = useMemo(
+  const ownChoice = useMemo(
     () => (current ? (mapChoice ?? defaultChoice(active, places)) : undefined),
     [current, mapChoice, active, places],
   )
+  const onMap = current && !inField && !special && !visibleMiniMap && !error && !localFile
+  const mapDates = useMapDates(
+    onMap && (active !== 'canue' || !offline) ? active : undefined,
+    timelineControl,
+    places,
+    results,
+    ownChoice,
+    level,
+  )
+  const colourChoice = mapDates?.choice ?? ownChoice
+  // The timeline sets these maps' colours while it is open, so another choice closes it.
+  const closeDates = mapDates?.choice ? timelineControl?.close : undefined
+  const chooseColours = useCallback(
+    (next?: ColourChoice) => {
+      closeDates?.()
+      setMapChoice(next)
+    },
+    [closeDates],
+  )
+  const recordDates = onMap ? extras.timeline : undefined
+  const dates: TimelineModel | undefined =
+    mapDates?.model ??
+    (recordDates?.rating && colourChoice?.kind === 'hazard' ? { ...recordDates, ...recordDates.rating } : recordDates)
+  const timeline =
+    timelineControl && dates && (dates.view ? dates.view.buckets.length > 1 : !!dates.loading)
+      ? {
+          ...timelineControl,
+          ...dates,
+          close: () => {
+            // CANUE keeps the period on the map, as the web does.
+            if (colourChoice?.kind === 'canueData' && mapDates?.choice) setMapChoice(colourChoice)
+            timelineControl.close()
+          },
+          setDate: (date: string) => {
+            // A colour made for one month does not survive the next.
+            if (mapChoice?.kind === 'food') setMapChoice(undefined)
+            timelineControl.setDate(date)
+          },
+        }
+      : undefined
   // Months in one archive only repaint. For a new archive, retain the previous year and
   // its tap details and legend until the replacement tiles have rendered.
   const grid =
@@ -1027,6 +1071,11 @@ export function useMapWorkspace({
     return visibleMiniMap && miniView.current?.uri === visibleMiniMap.uri ? miniView.current.camera : camera.current
   }
   const { href: baseHref, isSaved, save, remove } = favourites(app, camera, saved, update, () => setPanel('saved'))
+  const writeDates = (params: URLSearchParams) => {
+    if (!timeline?.open || !timeline.view) return
+    const link = timelineParams(timeline.id, { date: timeline.view.date, window: timeline.window })
+    for (const [name, value] of Object.entries(link)) if (value) params.set(name, value)
+  }
   const href = (place?: Place) => {
     const link = extras.webLink(baseHref(place), hidden, colourChoice)
     if (lab) return lab.link(link)
@@ -1035,6 +1084,7 @@ export function useMapWorkspace({
     if (active === 'canue' && colourChoice?.kind === 'canueData') {
       const page = new URL(link)
       canueParams(colourChoice).forEach((value, key) => page.searchParams.set(key, value))
+      writeDates(page.searchParams)
       return page.toString()
     }
     if (!['census', 'air', 'drought', 'assessment'].includes(active)) return link
@@ -1059,7 +1109,10 @@ export function useMapWorkspace({
       } else if (colourChoice?.kind === 'census' && !colourChoice.ages && CENSUS_LINK_METRICS[colourChoice.index])
         page.searchParams.set('metric', CENSUS_LINK_METRICS[colourChoice.index])
     }
-    if (active === 'drought' && colourChoice?.kind === 'drought') {
+    if (active === 'drought' && mapDates?.choice) {
+      writeDates(page.searchParams)
+      page.searchParams.set('droughtYear', mapDates.model.parts!.value)
+    } else if (active === 'drought' && colourChoice?.kind === 'drought') {
       writeDroughtRange(
         page.searchParams,
         colourChoice.range ?? (colourChoice.annual ? undefined : { from: colourChoice.date, to: colourChoice.date }),
@@ -1125,6 +1178,12 @@ export function useMapWorkspace({
       if (legendMode === state?.legendMode) return
       void update((s) => ({ ...s, legendMode })).catch((error) =>
         Alert.alert('Could not save legend display', String(error)),
+      )
+    },
+    timelineStyle: state?.timelineStyle,
+    setTimelineStyle: (timelineStyle: TimelineStyle) => {
+      void update((s) => ({ ...s, timelineStyle })).catch((error) =>
+        Alert.alert('Could not save timeline style', String(error)),
       )
     },
     app,
@@ -1196,7 +1255,8 @@ export function useMapWorkspace({
     colourChoice,
     canueGrid,
     canReset: !!mapChoice,
-    setMapChoice,
+    setMapChoice: chooseColours,
+    timeline,
     projectFrame: !inField && active === 'projects' ? (panel === 'tool' ? projectFrame : offlineFrame) : undefined,
     toolInputs: {
       crime: active === 'crime' ? data?.crime : undefined,
@@ -1223,7 +1283,7 @@ export function useMapWorkspace({
         return { ...image, project: active === 'projects' ? projectFrame : undefined }
       },
       colourChoice,
-      setMapChoice,
+      setMapChoice: chooseColours,
       places,
       available,
       selected,

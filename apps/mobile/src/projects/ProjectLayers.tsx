@@ -19,7 +19,7 @@ import { indexMonitorStyle } from '@/maps/scorebuilder/lib/indexMonitors'
 import { above } from '../maps/layerOrder'
 import type { countStyle } from '../basemap/styles'
 import { Alert, Linking } from 'react-native'
-import { ringName } from '../maps/ClusterImages'
+import { ringLayers } from '../maps/clusterRing'
 import type { Workspace } from '../maps/useMapWorkspace'
 import { memo, useEffect, useRef } from 'react'
 import { reader, withBase } from '../maps/source'
@@ -33,10 +33,6 @@ const layerId = (entry: Frame['layers'][number], i: number) =>
   i +
   (entry.raster ? '-imagery-' : entry.source ? '' : '-vector-') +
   (entry.source ? '' : entry.tiles ? 'observations' : entry.style.layer.id)
-/** The circles under a project's rings. */
-export const ringCircles = (frame: Frame) =>
-  frame.layers.flatMap((entry, i) => (entry.recordColors ? [layerId(entry, i) + '-points'] : []))
-
 type ClusterProps = { expandCluster?: Workspace['expandCluster']; icons: number; interactive?: boolean }
 
 // Native combines individual monitors and clusters into one circle layer.
@@ -189,20 +185,22 @@ function FeatureLayer({
             }
           />,
           ...(rings
-            ? [
+            ? ringLayers('record', rings).map((ring) => (
                 <Layer
-                  key={'rings-' + icons}
-                  id={id + '-rings'}
+                  key={ring.key + '-' + icons}
+                  id={id + '-' + ring.key}
                   beforeId={above.points}
                   type="symbol"
+                  filter={ring.filter}
                   layout={{
-                    'icon-image': ringName('record', rings),
+                    'icon-image': ring.image,
                     'icon-size': ['step', ['get', 'count'], 0.325, 10, 0.4, 100, 0.475, 1000, 0.55],
                     'icon-allow-overlap': true,
                     'icon-ignore-placement': true,
                   }}
-                />,
-              ]
+                  paint={{ 'icon-color': ring.color }}
+                />
+              ))
             : []),
           ...(sized && labels
             ? [

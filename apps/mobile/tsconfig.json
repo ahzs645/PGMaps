@@ -62,6 +62,9 @@
       "@pgmaps/geo-toolkit/scales/colorRamps": ["../../packages/geo-toolkit/src/scales/colorRamps.ts"],
       "@pgmaps/geo-toolkit/calculations/geo": ["../../packages/geo-toolkit/src/calculations/geo.ts"],
       "@pgmaps/geo-toolkit/calculations/timeline": ["../../packages/geo-toolkit/src/calculations/timeline.ts"],
+      "@pgmaps/geo-toolkit/calculations/timelineChange": [
+        "../../packages/geo-toolkit/src/calculations/timelineChange.ts"
+      ],
       "@pgmaps/geo-toolkit/calculations/bearings": ["../../packages/geo-toolkit/src/calculations/bearings.ts"],
       "@pgmaps/geo-toolkit/calculations/geomagnetism": ["../../packages/geo-toolkit/src/calculations/geomagnetism.ts"],
       "@pgmaps/geo-toolkit/calculations/travel-time": ["../../packages/geo-toolkit/src/calculations/travel-time.ts"],

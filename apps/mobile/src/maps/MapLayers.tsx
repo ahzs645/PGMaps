@@ -33,15 +33,8 @@ import { droughtPaint } from '@/maps/drought/constants'
 import { explorerPaint } from '@/lib/mapApps/explorer'
 import { memo, useMemo, useRef, useState } from 'react'
 import { useLiveAction } from '../components/useLiveAction'
-import {
-  ClusterImages,
-  categoryBands,
-  categoryRingName,
-  clusterBands,
-  carrierBands,
-  ringKey,
-  ringNames,
-} from './ClusterImages'
+import { ClusterImages, categoryBands, clusterBands, carrierBands, ringPalettes } from './ClusterImages'
+import { ringLayers } from './clusterRing'
 import { pressCluster } from './pressCluster'
 import { foodView } from '@/lib/mapApps/foodView'
 import {
@@ -52,7 +45,7 @@ import {
   type GeoJSONSourceRef,
 } from '@maplibre/maplibre-react-native'
 import type { countStyle } from '../basemap/styles'
-import { ProjectLayers, ringCircles } from '../projects/ProjectLayers'
+import { ProjectLayers } from '../projects/ProjectLayers'
 import type { Workspace } from './useMapWorkspace'
 
 const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
@@ -99,7 +92,6 @@ type Props = Pick<MapLayerProps, 'counts' | 'labels' | 'drawing' | 'transitView'
   workspace: Workspace
   styleRevision: number
   /** What the map shows of these layers. */
-  rendered(layers: string[]): Promise<GeoJSON.Feature[]>
 }
 
 // Forward only the inputs which affect native rendering. A new workspace is built
@@ -148,48 +140,22 @@ export function MapLayers({ workspace: w, ...props }: Props) {
 const NativeLayers = memo(function NativeLayers({
   styleRevision,
   overlay,
-  rendered,
   ...props
 }: MapLayerProps & {
   styleRevision: number
-  rendered: Props['rendered']
   overlay: Workspace['boundary']['reference']['overlay']
 }) {
   const [icons, setIcons] = useState(0)
   const chargers = props.shown === 'ev' && overlay && 'stats' in overlay ? overlay : undefined
   const categories = props.features.palette
-  const records = props.projectFrame?.layers.find((l) => l.recordColors)?.recordColors
-  // A Field sheet can temporarily replace the street style. Keep the generated
-  // images while the Food source is hidden, even if the PDF has no labels.
+  const records = props.projectFrame?.layers.some((l) => l.recordColors)
+  // Once a map has drawn rings, their shapes stay for the next one: Android is slow to add them again.
+  const ringed = !!props.foodRings || !!records || !!categories.length || props.shown === 'network'
+  const [shapes, keepShapes] = useState(ringed)
+  if (ringed && !shapes) keepShapes(true)
   return (
     <>
-      {props.foodRings || records || categories.length || props.shown === 'network' ? (
-        <ClusterImages
-          key={
-            records?.join(',') ??
-            (props.shown === 'network' ? 'network' : categories.length ? categories.join(',') : 'food')
-          }
-          records={records}
-          categories={categories}
-          mode={
-            records
-              ? 'record'
-              : props.shown === 'network'
-                ? 'carrier'
-                : (props.foodRings ?? (categories.length ? 'category' : 'violations'))
-          }
-          clusters={() =>
-            rendered(
-              records
-                ? ringCircles(props.projectFrame!)
-                : props.features.groups.map((group) => 'result-clusters-' + group.id),
-            )
-          }
-          data={records ? props.projectFrame : props.features}
-          revision={styleRevision}
-          refresh={setIcons}
-        />
-      ) : null}
+      {shapes ? <ClusterImages revision={styleRevision} refresh={setIcons} /> : null}
       <GeoJSONSource id="map-order" data={empty}>
         {Object.values(above).map((id) => (
           <Layer key={id} type="circle" id={id} />
@@ -316,6 +282,13 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
   const { palette } = w.features
   const ringMode = carrier ? 'carrier' : (w.foodRings ?? (palette.length ? 'category' : undefined))
   const rings = clusters && !!ringMode
+  const variant = !rings
+    ? clusters
+      ? 'clusters'
+      : 'points'
+    : ringMode === 'category'
+      ? 'category-' + palette.join('')
+      : (carrier ? 'network' : 'food') + '-clusters'
   const countColor = rings ? counts.ring.text : '#ffffff'
   const stroke = rings ? counts.ring.center : '#ffffff'
   // Field shares the native map. Suppress drawing and hit testing together
@@ -511,22 +484,16 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
         />
       </GeoJSONSource>
       {/* MapLibre freezes layer IDs. Rebuild the point source when its cluster and label support
-          or its ring colours change; two maps can have the same number of colours.
+          or its ring colours change; two maps can have the same number of colours. Its id and its
+          layers' change with it: Android gives a new source the old one still on the map under its id,
+          which counts none of the new colours, so the circles stay white.
           Its layers carry keys, because the library drops empty children and the rest would shift. */}
       {sourcesByGroup.map((group) => {
         const heat = w.heat && explorer ? explorerLayerHeat(group.id) : undefined
+        const name = group.id + '-' + variant
         return (
           <GeoJSONSource
-            key={
-              group.id +
-              (rings
-                ? ringMode === 'category'
-                  ? ringKey('category', palette)
-                  : (carrier ? 'network' : 'food') + '-clusters'
-                : clusters
-                  ? 'clusters'
-                  : 'points')
-            }
+            key={name}
             ref={(source) => {
               if (source) sources.current.set(group.id, source)
               else sources.current.delete(group.id)
@@ -540,7 +507,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
                     ? carrierBands
                     : clusterBands
             }
-            id={'map-point-' + group.id}
+            id={'map-point-' + name}
             data={group.data}
             cluster={clusters}
             clusterRadius={litter ? litterClusters.clusterRadius : clusterRadius}
@@ -566,7 +533,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
             {heat ? (
               <DensityLayer
                 key="heat"
-                id={'explorer-heat-' + group.id}
+                id={'explorer-heat-' + name}
                 data={group.places}
                 density={heat}
                 weight={1}
@@ -576,7 +543,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
             ) : null}
             <Layer
               key="clusters"
-              id={'result-clusters-' + group.id}
+              id={'result-clusters-' + name}
               layout={{ visibility }}
               beforeId={above.points}
               type="circle"
@@ -592,7 +559,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
             />
             <Layer
               key="points"
-              id={'map-points-' + group.id}
+              id={'map-points-' + name}
               layout={{
                 visibility:
                   w.hidePoints || w.icbcPoints || (w.collisions && !w.collisions.points) ? 'none' : visibility,
@@ -648,26 +615,29 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
                   />
                 ))
               : null}
-            {rings && ringMode ? (
-              <Layer
-                key={ringMode + '-' + icons}
-                type="symbol"
-                id="result-rings"
-                beforeId={above.points}
-                filter={['has', 'point_count']}
-                layout={{
-                  visibility,
-                  'icon-image': ringMode === 'category' ? categoryRingName(palette) : ringNames[ringMode],
-                  'icon-size': ['step', ['get', 'point_count'], 0.375, 10, 0.45, 25, 0.525, 50, 0.6],
-                  'icon-allow-overlap': true,
-                  'icon-ignore-placement': true,
-                }}
-              />
-            ) : null}
+            {rings && ringMode
+              ? ringLayers(ringMode, ringMode === 'category' ? palette : ringPalettes[ringMode]).map((ring) => (
+                  <Layer
+                    key={ringMode + '-' + ring.key + '-' + icons}
+                    type="symbol"
+                    id={'result-' + ring.key + '-' + name}
+                    beforeId={above.points}
+                    filter={['all', ['has', 'point_count'], ring.filter]}
+                    layout={{
+                      visibility,
+                      'icon-image': ring.image,
+                      'icon-size': ['step', ['get', 'point_count'], 0.375, 10, 0.45, 25, 0.525, 50, 0.6],
+                      'icon-allow-overlap': true,
+                      'icon-ignore-placement': true,
+                    }}
+                    paint={{ 'icon-color': ring.color }}
+                  />
+                ))
+              : null}
             {clusters ? (
               <Layer
                 key="counts"
-                id={'result-counts-' + group.id}
+                id={'result-counts-' + name}
                 beforeId={above.points}
                 type="symbol"
                 filter={['has', 'point_count']}

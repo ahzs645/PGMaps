@@ -20,6 +20,14 @@ export const legendModes = [
 ] as const
 export type LegendMode = (typeof legendModes)[number]['value']
 
+/** How the phone's timeline is scrubbed. The web has the bars. */
+export const timelineStyles = [
+  { value: 'bars', label: 'Bars' },
+  { value: 'dial', label: 'Dial' },
+  { value: 'years', label: 'Years' },
+] as const
+export type TimelineStyle = (typeof timelineStyles)[number]['value']
+
 export const accents = [
   { value: 'blue', label: 'Blue', light: '#1f5fbf', dark: '#8fb4ff' },
   { value: 'pine', label: 'Pine', light: '#006b58', dark: '#76debf' },
@@ -41,6 +49,7 @@ export interface MapPreferences {
   appAppearance?: MapAppearance
   accent?: Accent
   baseLayer?: Basemap
+  timelineStyle?: TimelineStyle
 }
 
 export function mapPreferences(raw: unknown): MapPreferences {
@@ -59,6 +68,8 @@ export function mapPreferences(raw: unknown): MapPreferences {
   const layer = basemaps.find((item) => item.value === values.baseLayer)
   if (accent) prefs.accent = accent.value
   if (layer) prefs.baseLayer = layer.value
+  const style = timelineStyles.find((item) => item.value === values.timelineStyle)
+  if (style) prefs.timelineStyle = style.value
   return prefs
 }
 

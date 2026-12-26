@@ -119,7 +119,7 @@ test.describe('Food Map', () => {
     await expect(dialog.getByText('1 available', { exact: true })).toBeVisible()
     await safetyFilters.click()
     await expect(dialog.getByText('1 available', { exact: true })).toBeVisible()
-    await dining.getByRole('button', { name: 'To date', exact: true }).click()
+    await dining.getByRole('button', { name: 'All', exact: true }).click()
     await expect(dialog.getByText('4 available', { exact: true })).toBeVisible()
 
     // Closing the panel keeps its choices.

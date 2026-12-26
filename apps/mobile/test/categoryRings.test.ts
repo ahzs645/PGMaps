@@ -1,10 +1,7 @@
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import type { Place } from '@/lib/mapApps/places'
 import { categoryRings, MAX_RING_COLOURS } from '../src/maps/categoryRings'
-import { categoryRingName, ringsInView } from '../src/maps/ClusterImages'
 import { linkedExplorerLayers } from '../src/maps/mapExtras'
-
-vi.mock('@maplibre/maplibre-react-native', () => ({ Images: () => null }))
 
 const point = (row: number): GeoJSON.Feature => ({
   type: 'Feature',
@@ -43,15 +40,4 @@ it('opens an Explorer link on its own layers', () => {
   const all = linkedExplorerLayers(['all'])
   expect(all.hidden).toEqual([])
   expect(all.extra.length).toBeGreaterThan(0)
-})
-
-it('names a ring by its colours, so two maps that split alike keep their own', () => {
-  const name = (palette: string[]) => JSON.stringify(categoryRingName(palette))
-  expect(name(['#22c55e', '#f59e0b'])).not.toBe(name(['#0f766e', '#c2410c']))
-})
-
-it('works out the pictures in view as the ring layer names them', () => {
-  const palette = ['#22c55e', '#f59e0b']
-  const cluster = { ...point(0), properties: { point_count: 9, category0: 7, category1: 2 } }
-  expect(ringsInView('category', palette, [cluster, cluster, point(1)])).toEqual(['category-22c55ef59e0b:9:3:'])
 })

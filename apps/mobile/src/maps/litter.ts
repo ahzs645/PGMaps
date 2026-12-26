@@ -12,6 +12,7 @@ import {
   type LitterTags,
 } from '@/maps/pgdata/litterStyle'
 import { writeLitterLink } from '@/lib/mapApps/mapLinks'
+import { reportDay } from '@/lib/mapApps/reportRange'
 import { withParams } from './mapLink'
 import type { Reader } from './source'
 
@@ -37,6 +38,7 @@ export async function litterReports(r: Reader) {
         litter,
         title: formatLitterNames(properties.categoryNames, 'Untagged report'),
         layer: 'Reports',
+        facts: { day: reportDay(typeof p.datetime === 'string' ? p.datetime : null) },
         legendLabel: formatLitterName(main),
         color: getCategoryColor(main),
         detail: [

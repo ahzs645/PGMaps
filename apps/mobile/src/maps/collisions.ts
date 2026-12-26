@@ -11,6 +11,7 @@ import {
   type IcbcCrashFeatureCollection,
 } from '@/maps/pgdata/icbcData'
 import { warsInMonths, warsMonthly, warsRecentStart, warsYearly } from '@/maps/pgdata/warsData'
+import { inSpan, type Span } from '@/lib/mapApps/mapTimelines'
 import type { Reader } from './source'
 
 export type IcbcSource = {
@@ -26,7 +27,7 @@ export async function readIcbc(r: Reader, manifest: IcbcManifest, dataset: IcbcM
 export async function icbcMap(r: Reader) {
   const manifest = await r.json<IcbcManifest>('/data/icbc/manifest.json')
   const icbc = await readIcbc(r, manifest, manifest.datasets[0])
-  return { icbc, ...icbcView(icbc, 0, 1) }
+  return { icbc, ...icbcView(icbc) }
 }
 
 export async function readCrashTypes(r: Reader, manifest: IcbcManifest) {
@@ -41,20 +42,14 @@ export async function readCrashTypes(r: Reader, manifest: IcbcManifest) {
 
 /** Aggregate the selected file by location. The all-crashes file already includes
  * the other modes, so never append typed rows to it or sum them into its density. */
-export function icbcView(
-  { manifest, dataset, features }: IcbcSource,
-  year: number,
-  windowSize: number,
-  types?: IcbcSource[],
-) {
+export function icbcView({ manifest, dataset, features }: IcbcSource, span?: Span, types?: IcbcSource[]) {
   const start = dataset.yearStart ?? manifest.yearStart ?? null
   const end = dataset.yearEnd ?? manifest.yearEnd ?? null
-  const from = year && windowSize !== -1 ? year : start
-  const to = year ? Math.min(end ?? Infinity, year + Math.max(1, windowSize) - 1) : end
+  const from = Math.max(start ?? 0, Number(span?.from.slice(0, 4)) || 0) || null
+  const to = span ? Math.min(end ?? Infinity, Number(span.to.slice(0, 4))) : end
   const period = from === to ? String(from ?? '') : [from, to].filter(Boolean).join('–')
   const label = getIcbcDatasetLabel(dataset)
-  const aggregate = (rows: IcbcSource['features']) =>
-    aggregateIcbcCrashFeatures(rows, !!year, year ? new Date(year, 0, 1) : null, windowSize, start)
+  const aggregate = (rows: IcbcSource['features']) => aggregateIcbcCrashFeatures(rows, span)
   const locations = aggregate(features)
   const breakdown = new Map<string, Record<string, number>>()
   if (types && dataset.id === 'all_crashes')
@@ -112,18 +107,23 @@ export function warsOptions(rows: Place[]) {
 }
 const monthOf = (p: Place) => p.facts?.wars?.month ?? null
 const yearOf = (p: Place) => p.facts?.wars?.year ?? 0
-export function warsView(rows: Place[], { species, months, year }: typeof allWildlife, latest: number) {
+/** The day a collision was recorded, or the start of its year when only that is known. */
+export const dayOfReport = (p: Place) => p.facts?.day ?? (yearOf(p) > 0 ? yearOf(p) + '-01-01' : undefined)
+/** The open timeline's days take the place of the chosen years. */
+export function warsView(rows: Place[], { species, months, year }: typeof allWildlife, latest: number, span?: Span) {
   const selected = species === 'all' ? rows : rows.filter((p) => p.title === species)
   const recent = warsRecentStart(latest)
-  const period =
-    year === 'all'
+  const period = span
+    ? selected.filter((p) => inSpan(dayOfReport(p), span))
+    : year === 'all'
       ? selected
       : selected.filter((p) => (year === 'recent' && recent != null ? yearOf(p) >= recent : yearOf(p) === Number(year)))
   const filtered = warsInMonths(period, months, monthOf)
-  const annual = warsYearly(warsInMonths(selected, months, monthOf), yearOf)
+  const scoped = warsInMonths(selected, months, monthOf)
+  const annual = warsYearly(scoped, yearOf)
   const monthly = warsMonthly(period, monthOf)
   const animals = filtered.reduce((n, p) => n + (p.facts?.wars?.quantity ?? 0), 0)
-  return { filtered, monthly, annual, animals }
+  return { filtered, monthly, annual, animals, scoped }
 }
 export function applyCollisionWeights(data: GeoJSON.FeatureCollection, rows: readonly Place[]) {
   const maximum = rows[0]?.facts?.icbc ? rows.reduce((n, p) => Math.max(n, p.facts?.icbc?.count ?? 0), 0) : 0

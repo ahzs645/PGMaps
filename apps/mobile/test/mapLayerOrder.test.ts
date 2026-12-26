@@ -16,6 +16,14 @@ const layers = vi.hoisted(() => new Map<string, string | undefined>())
 const visibility = vi.hoisted(() => new Map<string, string | undefined>())
 const zoomRange = vi.hoisted(() => new Map<string, (number | undefined)[]>())
 const interactive = vi.hoisted(() => new Set<string>())
+const nativeIds = vi.hoisted(() => new Set<string>())
+/** A dataset's ids end in how its source clusters; the order below is the same for each. */
+const plain = vi.hoisted(
+  () => (id: string) =>
+    /^(map-point|explorer-heat|result)/.test(id)
+      ? id.replace(/-(points|(network-|food-)?clusters|category-[#\w]+)$/, '')
+      : id,
+)
 vi.mock('@expo/ui', () => ({}))
 vi.mock('../src/components/native/RowIcon', () => ({ RowIcon: () => null, ROW_ICONS: {} }))
 vi.mock('../src/maps/Legend', () => ({ Swatch: () => null }))
@@ -30,7 +38,8 @@ vi.mock('react-native', () => ({
 }))
 vi.mock('@maplibre/maplibre-react-native', () => {
   const source = ({ children, id, onPress }: { children: ReactNode; id: string; onPress?: unknown }) => {
-    if (onPress) interactive.add(id)
+    nativeIds.add(id)
+    if (onPress) interactive.add(plain(id))
     return children
   }
   return {
@@ -40,7 +49,7 @@ vi.mock('@maplibre/maplibre-react-native', () => {
     VectorSource: source,
     RasterSource: source,
     Layer({
-      id,
+      id: nativeId,
       beforeId,
       layout,
       minzoom,
@@ -54,6 +63,8 @@ vi.mock('@maplibre/maplibre-react-native', () => {
       maxzoom?: number
       paint?: unknown
     }) {
+      nativeIds.add(nativeId)
+      const id = plain(nativeId)
       // MapLibre React Native rejects null in BridgeValue arrays, including expressions.
       if (paint)
         expect(
@@ -79,7 +90,9 @@ function mount(
   transit?: FieldTransit,
   extras?: Partial<Workspace['extras']>,
   canueGrid?: Workspace['canueGrid'],
+  palette: string[] = [],
 ) {
+  nativeIds.clear()
   zoomRange.clear()
   visibility.clear()
   interactive.clear()
@@ -93,7 +106,7 @@ function mount(
     features: {
       transit,
       explorer: shown === 'explorer',
-      palette: [],
+      palette,
       shapes: data,
       groups: [{ id: shown === 'explorer' ? 'Food' : 'stops', data }],
     },
@@ -115,7 +128,6 @@ function mount(
       counts: countStyle({}, false),
       labels,
       drawing,
-      rendered: async () => [],
       styleRevision: 1,
       transitView: transitCamera(12.6),
     }),
@@ -254,8 +266,11 @@ it('places LTE and 5G behind cell sites and disables hidden technologies and dra
   }
   const order = mount(false, true, false, 'network', false, undefined, { overlay })
   expect(order).toContain('crtc-LTE')
-  expect(order).toContain('result-rings')
-  expect(order.indexOf('result-rings')).toBeLessThan(order.indexOf('result-counts-stops'))
+  const rings = order.filter((id) => id.startsWith('result-ring-'))
+  expect(rings.length).toBeGreaterThan(1)
+  // The first colour goes on last, over the longer wedges of the colours after it.
+  expect(rings.at(-1)).toBe('result-ring-0-stops')
+  expect(order.indexOf('result-ring-0-stops')).toBeLessThan(order.indexOf('result-counts-stops'))
   expect(order.indexOf('crtc-LTE')).toBeLessThan(order.indexOf('crtc-5G'))
   expect(order.indexOf('crtc-5G')).toBeLessThan(order.indexOf('map-points-stops'))
   expect(visibility.get('crtc-LTE')).toBe('none')
@@ -264,6 +279,23 @@ it('places LTE and 5G behind cell sites and disables hidden technologies and dra
   mount(false, true, false, 'network', true, undefined, { overlay })
   expect(interactive.has('crtc-coverage')).toBe(false)
   expect(mount(false, true, true, 'network', false, undefined, { overlay })).not.toContain('crtc-LTE')
+})
+
+it('gives a source that counts other colours ids of its own, as Android keeps the old source under a shared one', () => {
+  const ids = [
+    [], // plain circles
+    ['#111111', '#222222'],
+    ['#111111', '#333333'],
+  ].map((palette) => {
+    mount(false, true, false, 'openLitterMap', false, undefined, undefined, undefined, palette)
+    return [...nativeIds].filter((id) => plain(id).endsWith('-stops') && plain(id) !== 'transit-stops')
+  })
+  mount(false, true, false, 'network')
+  ids.push([...nativeIds].filter((id) => plain(id).endsWith('-stops') && plain(id) !== 'transit-stops'))
+  for (const list of ids)
+    expect(list.map(plain)).toEqual(expect.arrayContaining(['map-point-stops', 'result-clusters-stops']))
+  const all = ids.flat()
+  expect(new Set(all).size).toBe(all.length)
 })
 
 it('uses unclustered Explorer points for density and restores normal clusters when toggled off', () => {
