@@ -1361,7 +1361,16 @@ for 14 and 775.45 m for 11:
 **Buildings 02, 12, 19, 20, the sheds and the dome** (`outside/north-east.json`), above 760.9 m:
 
 - 02 Power Plant: north roof 13.05, south roof 15.22, chimney tower 14.65 to 28.3. Its yard wall steps up from 13.1 to 13.7.
-- 20 Facilities Management: roof 14.2, parapet 14.8.
+- 20 Facilities Management: roof 14.2, parapet 14.8. Its long side is the east one, 22.4 m: the box also covers the link to 02, whose roof is
+  lower (13.66) behind the same edge, so the link belongs to 20's group. The box hangs 2.9 m over a porch along that whole side, from a ledge
+  at 9.7 over a timber band down to 8.9. The porch floor is 6.4. The south side has two openings over each other, 6.66 to 8.65 and 10.05 to
+  12.03, and the east side a strip window from 10.88 to 11.97.
+  - The south and east sides come from five photos from the user, not in the project, solved together with the roof edge and two lengths from
+    LiDAR. They fit to about 4 pixels in 1,000. Widths on the two sides are good to 0.2 m and heights to 0.1 m.
+  - Still a guess: what is behind the porch between the two buildings (drawn as a dark wall), where the
+    glass doors open and the size of the sign. All glass is drawn on the wall, and is set back about 0.3 m in reality.
+  - The photos also show a second bank of pale rocks north of the steps and two thin posts on round bases before the porch. The
+    air photo of 2023 has them and the one of 2026 does not, so they are not drawn. The rocks south of the steps are in both.
 - 19 Bioenergy: board box 32.3 by 9.5 m from 21.8 to 28.1, boiler hall 32.1, chimneys 35.7 and 35.1, silo to 30.8. The chip shed is an arched
   fabric shed, 18.4 by 11 m, with its ridge at 29.9.
 - 12 Maintenance: roof 5.1 to 6.4, and the retaining wall behind it with its top at -0.8.

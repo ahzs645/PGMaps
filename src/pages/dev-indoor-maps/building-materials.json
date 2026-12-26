@@ -111,6 +111,29 @@
       "pattern": "boards",
       "size": [4.0, 0.18]
     },
+    "pale-timber": {
+      "name": "Pale timber boards",
+      "light": "#dccab2",
+      "dark": "#8f7f6a",
+      "pattern": "boards",
+      "size": [4.0, 0.14],
+      "strength": 0.6
+    },
+    "pale-timber-upright": {
+      "name": "Pale upright timber boards",
+      "light": "#dccab2",
+      "dark": "#8f7f6a",
+      "pattern": "ribs",
+      "size": [0.14, 1],
+      "strength": 0.5
+    },
+    "pale-rock": {
+      "name": "Pale broken rock",
+      "light": "#cbc9c4",
+      "dark": "#74726e",
+      "pattern": "stone",
+      "size": [0.45, 0.35]
+    },
     "charcoal-metal": {
       "name": "Charcoal metal",
       "light": "#565b5f",
