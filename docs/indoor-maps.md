@@ -1031,7 +1031,7 @@ not have these pieces.
 
 #### Street lights, stairs, ramps and shelters
 
-`outdoor-pieces.json` has 159 lights, 18 flights of outdoor steps, two ramps, three shelters, four buildings of the
+`outdoor-pieces.json` has 159 lights, 19 flights of outdoor steps, two ramps, three shelters, four buildings of the
 new botanical garden, and the pavilion, arbour, sculpture and two bridges of the older one. `outdoorPieces.ts` builds
 them, with those of the older garden in `gardenPieces.ts`. They were found and placed by eye from street-level and campus photographs taken from several spots, then
 moved 0.6 m east and 0.8 m north, which is how far those photographs sit from this map. No photograph is kept.
@@ -1101,7 +1101,10 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
 - Loose chairs and tables are not drawn. Only about half of the street-level places were looked through, and an aerial
   photo shows nothing under trees or roofs, so a bench may be missing.
 - Left off because their place or shape was too uncertain: a low flight on the plaza
-  south-west of the Library. The steps west of Building 08 are left off because its model covers the lawn there.
+  south-west of the Library.
+- The six steps west of Building 08 (`building-08-west`) are from the aerial photo of 2026, and their heights (0.98 m) from the
+  survey. The photo of 2023 shows a rail at both sides of the top. The brown rails on both sides are drawn from that and one street-level photograph
+  of July 2024. Their length and make are a guess. Rooms of Floor 1 lie under these steps, so an open floor does not draw them (`overRooms`).
 
 None of this enters directions. A ramp here does not show that a way in is step-free.
 
@@ -1154,6 +1157,20 @@ shows from Campus Ring Road. The wall of blocks beside the hill and its railing 
 - The planters are 0.65 m over the walk by the survey. The shrubs, the skylight on the northern planter and the timber
   frames over the Dining Hall's windows are not drawn.
 
+#### The lawn west of the Teaching Laboratory
+
+The building's model goes on with the paving of Floor 2 over the lawn, the walk and the steps west of 08: about 323 m², flat, at
+4.4 m over Floor 1, with walls down to Floor 1 at its edge. Nothing of it stands there. The survey of July 2024 has open ground at 4.95 m to
+6.0 m, and the aerial photos of 2023 and 2026 and street-level photographs of July 2024 show lawn, walks and the steps.
+`prepare-exterior.py` means to leave this lawn out, but this part stayed. The ground was also pushed down to 5 cm under it.
+
+`labLawn.ts` takes the paving and its edge off when the exterior is read, and closes the building's walls beside it down to Floor 1.
+The ground covers the foot of those walls. The walk goes down to the drawing's sill in its last metres
+at the door of 08-267: the survey has the ground there about 0.6 m over that sill, so on site the way is probably level.
+
+- The walk's paving on Floor 2 south of there, by the walk between 04 and 08, is real and stays at 4.4 m. The survey has it at about 4.9 m.
+- The court between 04 and 08 has nothing of the model over it. The glazed walk between the two stands in front of it from the south.
+
 #### Ground shaped to the buildings
 
 The map's 3D ground is a smooth surface that knows nothing of the buildings. It ran up to 0.8 m over or under the
@@ -1183,7 +1200,7 @@ those doors, so the sill is probably drawn too high. The yard of Building
 03's loading bay is level from the car park to its docks, which stay over it with their steps and ramp. Floor 1
 of the main model stands about 0.55 m over the surveyed ground at nine doors, and the ground is raised to it there.
 This is for looks only: slopes, climbs and step-free answers still come from
-`campus-ground.bin`. Write the files again after changing the exterior, an entrance, an outdoor flight or `dining-terrace.json`:
+`campus-ground.bin`. Write the files again after changing the exterior, `labLawn.ts`, an entrance, an outdoor flight or `dining-terrace.json`:
 
 ```bash
 GRADE=write npx vitest run src/pages/dev-indoor-maps/groundGrade.test.ts --update
@@ -1193,7 +1210,8 @@ GRADE=write npx vitest run src/pages/dev-indoor-maps/groundGrade.test.ts --updat
 
 The closed buildings have a door at each of the 29 entrances that directions use. `exteriorDoors.ts` finds the
 outside wall nearest the entrance's sill, takes the model's own door opening where there is one, and adds the door to
-the exterior, so it fades and is cut with it. An entrance added to the network gets its door without another step;
+the exterior, so it fades and is cut with it. The sill of 08-267 is at a stair behind the outside wall, so `outerDoors`
+has the place of its door: the model's own, at the end of the walk from the steps. An entrance added to the network gets its door without another step;
 `exteriorDoors.test.ts` fails if there is no wall for it. The colour campus map marks the same entrances with green
 arrows, and "Campus, with its entrances" names them, the Sport Centre's and the Forestry Laboratory's too. The
 Forestry Laboratory's door follows its floor plan, on the west side. Directions end on the east side, so check which
@@ -2598,7 +2616,7 @@ back door. W100 is Neyoh's east door and W101 the bench by the pond. W96, W97 an
 the Bioenergy Plant. The edges on W94 are road, so directions warn of vehicles. Nobody has walked them.
 
 - The last edge of W27 (e3705) has six steps down to the west door of Building 08. The lidar of July 2024 has the walk at
-  766.84 m and the foot at 765.86 m, over 1.5 m. They are not drawn: the building's drawing has a terrace over that place.
+  766.84 m and the foot at 765.86 m, over 1.5 m. They are drawn as `building-08-west`.
 - Not in directions, though drawn: the trail to the creek, which goes on under the road bridge and out of our map; the lane between Keyoh
   and the Childcare Centre, and the Childcare Centre's service gate; the garden road to the south-west and the garden
   track; the gravel roads west and north of the Bioenergy Plant, where there is a gate, and the trail through the woods (`north-woods-trail`)

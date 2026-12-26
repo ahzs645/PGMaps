@@ -398,6 +398,18 @@ export function buildGrade(shells: readonly Shell[], doors: readonly WallDoor[],
   pads.forEach((h, i) => {
     if (Number.isFinite(h)) low[i] = high[i] = h
   })
+  // From the steps west of 08 to the door the walk is level, and goes down to the drawing's sill at its end.
+  const [below, way] = [stairs.find(({ id }) => id === 'building-08-west'), doors.find(({ id }) => id === '08-267')]
+  if (below && way) {
+    const [foot, end] = [cellAt(below.foot), outOf(way)(1.1)]
+    const level = heights[cellOf(foot.map((v, k) => v + (end[k] - v) * 0.2) as XY)]
+    const down = foot.map((v, k) => v + (end[k] - v) * 0.5) as XY
+    const lay = (cell: number, height: number) => {
+      if (!Number.isFinite(pads[cell])) low[cell] = high[cell] = height
+    }
+    strip(foot, down, below.width / 2, level, level, lay)
+    strip(down, end, below.width / 2, level, doorSill(way), lay)
+  }
   // The hill up to the Dining Hall's terrace is as surveyed, up to the walls on two sides of it.
   const [a, b, c, d] = hillCorners.map(([east, north]) => {
     const place = terracePlace(east, north)

@@ -32,12 +32,21 @@ interface Way {
   height: number
 }
 
+/** Entrances whose sill is at a stair behind the outside wall: a place inside the building's own door, and its middle. */
+const outerDoors: Record<string, [inside: XY, door: XY]> = {
+  '08-267': [
+    [-17.84, -131.06],
+    [-18.12, -132.02],
+  ],
+}
+
 function waysIn(network: Walking): Way[] {
   return [
     ...entranceCandidates(network).flatMap(({ room, floor, x, z, via, sill, height }): Way[] => {
       if (!via || !sill) return []
       const line = [[x, z], ...via] as XY[]
-      return [{ id: room, storey: floor as Storey, inside: line[sill - 1], sill: line[sill], height }]
+      const [inside, door] = outerDoors[room] ?? [line[sill - 1], line[sill]]
+      return [{ id: room, storey: floor as Storey, inside, sill: door, height }]
     }),
     ...facilityPaths()
       .filter((path) => path.kind === 'entrances')

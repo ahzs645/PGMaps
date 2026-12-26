@@ -4,6 +4,7 @@ import { gunzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
 import { doorSill, doorVertices, stepFoot, wallDoors, type WallDoor } from './exteriorDoors'
+import { withLawn } from './labLawn'
 import { hideWalls, plainShell, storeyWalls } from './exteriorShell'
 import { planExits } from './floorPlanSource'
 import { storeyElevation, venueFrame, venues } from './mapFloors'
@@ -14,7 +15,9 @@ const json = (name: string) => JSON.parse(new TextDecoder().decode(file(name)))
 const shell = (name: string) => decodeOpenIndoorDrawing(gunzipSync(file(name)))
 const shells = {
   main: storeyWalls(
-    hideWalls(plainShell(shell('campus-exterior.bin'), json('exterior-walls.json')), json('buried-walls.json')),
+    withLawn(
+      hideWalls(plainShell(shell('campus-exterior.bin'), json('exterior-walls.json')), json('buried-walls.json')),
+    ),
     json('wall-storeys.json'),
   ),
   '11': shell('lab-exterior.bin'),

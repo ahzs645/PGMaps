@@ -52,6 +52,12 @@ describe('Street lights, stairs and ramps', () => {
     expect(landing[0].up).toBeCloseTo(10 / 19)
   })
 
+  it('keeps the steps over the rooms of 08 out of an open floor', () => {
+    const { head, width } = stairs.find(({ id }) => id === 'building-08-west')!
+    expect(Math.max(...near(standingVertices(frame, false, flat, BURIED), head, width / 2 + 0.2))).toBeGreaterThan(1.8)
+    expect(near(standingVertices(frame, false, flat, 0), head, width / 2 + 0.2)).toEqual([])
+  })
+
   it('stands the shelters on their ground', () => {
     const vertices = standingVertices(frame, false, flat, BURIED)
     for (const { at, kind, length, width } of shelters) {

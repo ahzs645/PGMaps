@@ -188,7 +188,8 @@
     {"id": "building-20-corner", "foot": [-122.8146575, 53.8922804], "head": [-122.8146948, 53.892284], "width": 1.7, "steps": 8, "rail": "brown"},
     {"id": "library-north", "foot": [-122.8127032, 53.8933173], "head": [-122.8127261, 53.8933173], "width": 1.9, "steps": 7, "rail": "brown", "sides": ["left"]},
     {"id": "building-10-west-upper", "foot": [-122.8146079, 53.8942683], "head": [-122.8145835, 53.8942171], "width": 1.6, "steps": 19, "since": 2007},
-    {"id": "building-10-west-lower", "foot": [-122.8145585, 53.8942836], "head": [-122.8146018, 53.8942746], "width": 1.4, "steps": 13, "since": 2007}
+    {"id": "building-10-west-lower", "foot": [-122.8145585, 53.8942836], "head": [-122.8146018, 53.8942746], "width": 1.4, "steps": 13, "since": 2007},
+    {"id": "building-08-west", "foot": [-122.8144343, 53.8941147], "head": [-122.8144564, 53.8941114], "width": 1.6, "rise": 0.98, "steps": 6, "rail": "brown", "overRooms": true}
   ],
   "ramps": [
     {"id": "neyoh-entrance-ramp", "foot": [-122.8165027, 53.8916049], "head": [-122.816348, 53.8916252], "width": 1.9, "rise": 0.3, "rail": "teal"},

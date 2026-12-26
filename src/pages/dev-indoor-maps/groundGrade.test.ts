@@ -10,6 +10,7 @@ import { doorSill, wallDoors, type WallDoor } from './exteriorDoors'
 import { hideWalls, plainShell } from './exteriorShell'
 import { enlarged, gradedHeight, gradeGrid, gradeTile, nearCampus, readGrade, type Grade } from './groundGrade'
 import { buildGrade, surveyed } from './groundGradeBuild'
+import { withLawn } from './labLawn'
 import { bayPlace } from './loadingBay'
 import { storeyElevation, venueFrame } from './mapFloors'
 import { standingPlaces } from './outdoorPieces'
@@ -20,9 +21,11 @@ vi.mock('maplibre-gl', () => ({ addProtocol: () => {} }))
 const read = (name: string) => readFileSync(new URL(name, import.meta.url))
 const json = (name: string) => JSON.parse(read(name).toString())
 const decode = (name: string) => decodeOpenIndoorDrawing(gunzipSync(read(name)))
-const exterior = hideWalls(
-  plainShell(movedTerrace(decode('./campus-exterior.bin')), json('./exterior-walls.json')),
-  json('./buried-walls.json'),
+const exterior = withLawn(
+  hideWalls(
+    plainShell(movedTerrace(decode('./campus-exterior.bin')), json('./exterior-walls.json')),
+    json('./buried-walls.json'),
+  ),
 )
 const shells = { main: exterior, '14': decode('./sport-exterior.bin'), '11': decode('./lab-exterior.bin') }
 const frames = Object.fromEntries(
