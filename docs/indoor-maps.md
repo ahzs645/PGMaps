@@ -1028,7 +1028,7 @@ not have these pieces.
 
 #### Street lights, stairs, ramps and shelters
 
-`outdoor-pieces.json` has 159 lights, eleven flights of outdoor steps, two ramps, three shelters, four buildings of the
+`outdoor-pieces.json` has 159 lights, 18 flights of outdoor steps, two ramps, three shelters, four buildings of the
 new botanical garden, and the pavilion, arbour, sculpture and two bridges of the older one. `outdoorPieces.ts` builds
 them, with those of the older garden in `gardenPieces.ts`. They were found and placed by eye from street-level and campus photographs taken from several spots, then
 moved 0.6 m east and 0.8 m north, which is how far those photographs sit from this map. No photograph is kept.
@@ -1036,7 +1036,11 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
 - A light is good to about 1 to 2 m. Each has a kind, and sizes belong to the kind: 10 to 11 m on the roads and in
   the lots, 18 m for the masts over Lots A and B, 3.6 m on the residence paths, 5.6 m for the courtyard's lantern.
 - The number of steps in a flight was counted, and 0.15 m a step is assumed. A step's width and depth were not
-  measured. The Library's east steps are lined up with door 05-180.
+  measured. The Library's east steps are lined up with door 05-180; the real ones are about 1.3 m further south.
+- Every flight lies in its walk, and its foot and head touch pavement or a building; `outdoorSteps.test.ts` checks it.
+  Where the ground climbs nearly as much as the steps do, the top step is at most 0.15 m over it. West of Building 10 the
+  drawn ground is lower than the survey, so the upper flight has 19 steps there, not the 23 or so of the photo. Those by
+  the garden's pavilion are 5, as its deck is drawn low.
 - The steps south of Building 03 have a `landing` between two flights. Their place, their 2.9 m climb and the landing
   were read off the survey's points: 1.55 m up over 2.7 m, 1.7 m level, then 1.35 m up. The 19 steps are that climb at
   0.15 m each and were not counted.
@@ -1093,8 +1097,8 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
 - A bench dates from the oldest path or lot beside it, as a light does. `since` is for one whose shelter or lot opened later.
 - Loose chairs and tables are not drawn. Only about half of the street-level places were looked through, and an aerial
   photo shows nothing under trees or roofs, so a bench may be missing.
-- Left off because their place or shape was too uncertain: the steps at the Library's north door, a low flight on the
-  plaza south-west of the Library and the covered passage at Neyoh. Dropped kerbs are not drawn.
+- Left off because their place or shape was too uncertain: a low flight on the plaza
+  south-west of the Library. The steps west of Building 08 are left off because its model covers the lawn there.
 
 None of this enters directions. A ramp here does not show that a way in is step-free.
 
@@ -2511,7 +2515,8 @@ trees. L03 was traced as one straight line south of Building 03, where there are
 walk to the south door, takes the outdoor steps down (e0035) and goes on along the lower path to
 Campus Ring Road. W47 is the lower path from the bus loop, which has no steps.
 The last edges of W21 (e3102) and W14 (e2402) are short flights of
-steps. `stairEdges` in `campusPaths.ts` names them for the stairs warning,
+steps. `stairEdges` in `campusPaths.ts` names them, and every other edge that
+runs through a flight, for the stairs warning,
 and the 3D map draws the flights themselves (**Street lights, stairs, ramps
 and shelters**).
 

@@ -146,6 +146,10 @@ describe('the campus drawing', () => {
           ring: ring.map((p) => mapToSite(site, p)),
         })),
       )
+      .map((shape) => {
+        const [xs, ys] = [shape.ring.map(([x]) => x), shape.ring.map(([, y]) => y)]
+        return { ...shape, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }
+      })
     /** From a point to a shape, in metres. */
     const gap = ([x, y]: Point, ring: Point[]) => {
       if (within([x, y], ring)) return 0
@@ -169,6 +173,8 @@ describe('the campus drawing', () => {
         if ((!a.walk && !b.walk) || a.id === b.id) return []
         // A bed or a pond has planted ground round it, and a fence stands between the garden and its lot.
         if (planted.has(a.id) || planted.has(b.id) || strips.has(`${a.id} and ${b.id}`)) return []
+        // Too far apart to be meant to meet.
+        if ([0, 1].some((i) => a.box[i] > b.box[i + 2] + 5 || b.box[i] > a.box[i + 2] + 5)) return []
         const least = Math.min(...a.ring.map((p) => gap(p, b.ring)), ...b.ring.map((p) => gap(p, a.ring)))
         return least > 0.03 && least < 1.5 ? [`${a.id} and ${b.id}: ${least.toFixed(2)} m`] : []
       }),
