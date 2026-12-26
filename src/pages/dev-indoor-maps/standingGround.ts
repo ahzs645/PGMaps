@@ -7,7 +7,7 @@ const [EAST, NORTH] = [65600, 111250]
 /** Further from a light than this, its ground says little. */
 const BESIDE = 20
 /** The most that the ground is likely to rise or fall in that. */
-const LIKELY = 3
+const LIKELY = 5
 
 /** The surveyed height under the closest light, step or bench, if one is near. */
 export function groundBeside([lng, lat]: XY): number | undefined {

@@ -1125,19 +1125,29 @@ The steps (`building-03-dock`) and the ramp (`building-03-dock-ramp`) are in `ou
 
 #### The Dining Hall's terrace and the hill beside it
 
-The building's model has the terrace between the Dining Hall and Building 03 as a plain block. `diningTerrace.ts` adds the
-two planters, their edge with the railing on it, the louvres and the wall over the door to the closed building, from the
-sizes in `dining-terrace.json`. The walk between the planters ends at a bench (`outdoor-seats.json`), whose back is what
+The building's model has the terrace between the Dining Hall and Building 03 as a plain block, and about a metre from where
+the survey and the aerial photo have it. `diningTerrace.ts` moves the block's walls, deck and doors (`moved` in
+`dining-terrace.json`) and adds the planters, the wall's top with the railing on it, the louvres and the wall over the door
+to the closed building, from the sizes in the same file. The walk between the planters ends at a bench (`outdoor-seats.json`), whose back is what
 shows from Campus Ring Road. The wall of blocks beside the hill and its railing (`dining-hill-wall` in
 `outdoor-pieces.json`, drawn by `hillWall.ts`) stand on their own, so they stay when a floor is open. The grass is
 `dining-hill` in `campus-roads.json`.
 
 - The planters, the walk, the bench, the block wall's length and the edge of the grass are from the aerial photo, and the
   railings, the louvres and the looks from street-level photographs, all to about 0.5 m. No photo is kept.
-- The hill's shape is from the 1 m survey (LidarBC, credited on the map), at places a metre apart. The model stands about
-  half a metre from the survey here.
-- The model's walk is 4.4 m over Floor 1, as the Dining Hall's doors are. The survey has it at 3.75 m, level with the top of
-  the hill. So the hill is raised by 0.6 m at the terrace, and by less further out, down to nothing at 12 m.
+- The south and east walls moved 0.83 m west and 1.44 m south, the short north wall 0.27 m east and 0.93 m south. The west
+  end meets Building 03 1.2 m further west. Building 03 and the Dining Hall stay. The floors keep the model as it was drawn.
+- `corner` is the terrace's south-east corner. The rest of the file is in metres east of the east wall and north of that corner,
+  but for `moved`, `end`, `vent` and `door`, which are places in the drawing. After moving the corner, measure the planters,
+  `gap` and the hill again. Do not carry them along: the planters were right before the walls were.
+- The planters, the walk and the bench are from the aerial photo and the survey, to about 0.3 m. The louvres, the vent and the
+  door stand on the walls as before.
+- The hill's shape is from the ground points of the survey (LidarBC, credited on the map), a metre apart. Beside the block
+  wall, where the survey has few, it is as it is a metre further in.
+- The wall's top and the railing's foot are 4.45 m over Floor 1, and the railing is 1 m high, both by the survey.
+- The model's walk is 4.4 m over Floor 1, as the Dining Hall's doors are. The survey has it at about 3.75 m, level with the
+  top of the hill. So the walk and the planters are drawn about 0.6 m too high beside the wall, and the hill is raised by
+  0.6 m at the terrace, and by less further out, down to nothing at 12 m.
 - The planters are 0.65 m over the walk by the survey. The shrubs, the skylight on the northern planter and the timber
   frames over the Dining Hall's windows are not drawn.
 
@@ -1170,7 +1180,7 @@ those doors, so the sill is probably drawn too high. The yard of Building
 03's loading bay is level from the car park to its docks, which stay over it with their steps and ramp. Floor 1
 of the main model stands about 0.55 m over the surveyed ground at nine doors, and the ground is raised to it there.
 This is for looks only: slopes, climbs and step-free answers still come from
-`campus-ground.bin`. Write the files again after changing the exterior, an entrance or an outdoor flight:
+`campus-ground.bin`. Write the files again after changing the exterior, an entrance, an outdoor flight or `dining-terrace.json`:
 
 ```bash
 GRADE=write npx vitest run src/pages/dev-indoor-maps/groundGrade.test.ts --update
@@ -1243,6 +1253,9 @@ in street photos. The heights are in metres above Floor 1.
   the survey's less 0.17.
 - The north stair, the stair by the Library, the walls of the round steps and the stair beside the low building by the north
   court replace the drawing's own. Floor 1 still shows the drawing's stairs.
+- The short railing by the Library's wall is real: it guards the open side of that stair. The survey has returns from the
+  railing and from the steps under it. The stairs outside have the colour `wall-pale` in Simple, as the deck's colour hid the steps.
+- The railing on the south side goes on under the slatted frame to the tower of the Dining Hall. Few survey points show it there.
 - The drawing's railings round the north court followed room walls. Only three sides have one; the rest is roof.
 - Not sure: the handrails on the north stair and the round steps, the planter on the terrace, the wall materials of the low
   building by the north court, and the stair beside it.
@@ -1334,12 +1347,21 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   lamp post is `at` the middle of the lamp post, so its own post is inside it, and every panel is 10 cm out from the middle.
   The paint is drawn before the metal and the post, as the model is a little see-through and what is drawn later behind
   something is hidden.
-- **Curbs** (`curbPieces.ts`, `useCurbs.ts`) come from `campus-curbs.json`: each one is the line where its face meets the road,
-  measured from street photos and aerial photos. `high` is the side the curb is on. The kinds are raised, low, wall and block,
-  and heights are good to about 5 cm. Places where no curb was seen, or it was not clear, are left out. The survey was made in
-  two halves that meet at latitude 53.8934, and what both measured is kept once. The loose barrier blocks were placed one by one from the
-  aerial photo; one south of Lot A is in shade and less sure. They show from zoom 16.7, not over satellite images, and in a
-  past year only where the ground beside them was there. Simple has them in one pale colour; the painted ones have their paint in Real materials.
+- **Curbs** (`curbPieces.ts`, `curbGround.ts`, `useCurbs.ts`) come from `campus-curbs.json`. Each is the line where its face
+  meets the road, with the same points as the edge of the asphalt in `campus-roads.json`, and the curb is always on the right.
+  A test checks this: when an edge of the asphalt changes, the curb must change with it. The lines are from the aerial photo
+  of 2026, checked with lidar and street photos: half are within 6 cm of the lidar and 90 % within 17 cm. Edges in deep shade
+  beside buildings and under trees are less sure. The kinds are raised, wall and block, and heights are good to about 5 cm.
+  - `dips` are the places where a curb goes down: start, lip, end of the lip, end, height there, depth of the slope behind, and
+    whether the lip is painted. They are from lidar of July 2024, street photos and the photo of 2026, good to about 2 cm in
+    height. A slope whose depth was not measured is drawn 1.2 m deep or less, and nine have none, as it did not fit on the walk.
+  - Ends that go into the ground take 0.45 m, which is drawn, not measured. `gutter` is the strip of concrete at the curb's
+    foot, 0.3 m, in Real materials only. The loose barrier blocks were placed one by one from the aerial photo; one south of
+    Lot A is in shade and less sure.
+  - Curbs show from zoom 16.7, not over satellite images, and in a past year only where the ground beside them was there.
+    Simple has them in one pale colour; the painted ones have their paint in Real materials.
+  - Neither end of the crosswalk to Lot B (`health-crossing`) has a dip, nor has the north end of `west-crossing`. The blue
+    accessible stalls at Residence Court have no ramp. The crosswalks, 30 in all, are traced from the photos of 2023 and 2026.
 - **Fire hydrants** (`hydrantPieces.ts`) are marks of the kind `hydrant`, 23 of them, always shown in 3D. Twenty were measured from
   street photos and aerial photos. `hydrant-bioenergy-plant` and `hydrant-keyoh` are seen only from above, at the City's
   position, and `hydrant-forestry-road` is from the City's list alone, as bushes cover the place: the colours and height of
@@ -3239,6 +3261,8 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
     lightness. The map uses about 0.82, so that a road and a walk are easy to tell apart.
   - Paver pictures repeat every 5.633 m. A direction must be two even numbers of paver widths, 4 apart or a multiple of 4, or
     the bond breaks at the edges.
+  - `campus-paving.json` is cut to the shapes in `campus-roads.json`. When the edges of walks, plazas or roads move, make it
+    again.
   - Past the edge of campus the ground fades out over 35 m (`groundEdge.ts`), in Real materials only. The picture
     is clear inside campus and waits for the flat ground, so roads and walks show from the first paint. The paint of the stalls
     is white and 10 cm wide there, except in a past year.

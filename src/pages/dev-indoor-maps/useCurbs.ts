@@ -5,6 +5,7 @@ import { AsyncResult, Atom } from 'effect/reactivity'
 import { useMap } from '@/components/ui/map'
 import { notAsked } from '@/lib/state/reads'
 import { toolRuntime } from '@/lib/state/runtime'
+import { addCurbGround } from './curbGround'
 import { curbMiddle, curbThings, type CampusCurbs, type CurbLook } from './curbPieces'
 import { bumpThing } from './bumpPieces'
 import type { CampusMark } from './campusMarks'
@@ -50,11 +51,18 @@ export function useCurbs(there: ((at: XY) => boolean) | undefined, look: CurbLoo
     () => JSON.stringify(curbs && there && curbs.flatMap((curb, i) => (there(curbMiddle(curb)) ? i : []))),
     [curbs, there],
   )
-  const edges = useMemo(() => {
-    if (!curbs || !shown) return nothing
-    const own = (JSON.parse(shown) as number[]).map((i) => curbs[i])
-    return own.flatMap((curb) => curbThings(curb, look, dark, own))
-  }, [curbs, shown, look, dark])
+  const own = useMemo(
+    () => (curbs && shown ? (JSON.parse(shown) as number[]).map((i) => curbs[i]) : []),
+    [curbs, shown],
+  )
+  const edges = useMemo(
+    () => (own.length ? own.flatMap((curb) => curbThings(curb, look, dark)) : nothing),
+    [own, look, dark],
+  )
+  // Flat on the ground, among the map's own layers.
+  useEffect(() => {
+    if (map && isLoaded && own.length) return addCurbGround(map, own, look, dark)
+  }, [map, isLoaded, own, look, dark])
   const humps = useMemo(
     () => (near && there ? bumps.filter(({ at }) => there(at)).map((mark) => bumpThing(mark, look, dark)) : nothing),
     [near, there, bumps, look, dark],

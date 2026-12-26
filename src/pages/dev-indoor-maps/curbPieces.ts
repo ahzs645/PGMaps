@@ -7,25 +7,44 @@
 import type { StandingThing } from './standing'
 import { keptColour, shade, type Piece, type RGB, type XY } from './solids'
 
-export const curbKinds = ['raised', 'low', 'wall', 'block'] as const
+export const curbKinds = ['raised', 'wall', 'block'] as const
 export type CurbKind = (typeof curbKinds)[number]
 export const curbPaints = ['yellow', 'red', 'white', 'blue'] as const
 export type CurbPaint = (typeof curbPaints)[number]
 export interface Curb {
   id: string
-  /**
-   * `low` is where it goes down for a crosswalk or a driveway. `wall` is the edge of a planter. `block` is one
-   * concrete barrier, loose on the ground. */
+  /** `wall` is the edge of a planter. `block` is one concrete barrier, loose on the ground. */
   kind: CurbKind
   paint?: CurbPaint
   /** Metres over the road. */
   height: number
+  /** What it is at its first and its last point instead, half way to a curb of another height that goes on there. */
+  from?: number
+  to?: number
   /** The side of the line, on the way along it, that the curb and the walk behind it are on. A block has it in its middle. */
   high: 'left' | 'right'
   /** Metres across, of a block. */
   width?: number
   line: XY[]
+  /** Where it goes down for a crosswalk or a driveway, and where it ends in the ground. */
+  dips?: CurbDip[]
+  /** Metres across of the strip of pale concrete at its foot, on the road's side. */
+  gutter?: number
 }
+/**
+ * Metres along the line to where the slope begins, the lip begins, the lip ends and the slope ends, then the lip's
+ * height. A dip at a joint is in both curbs, so its places can lie before the first point or past the last.
+ * `behind` is how many metres the walk slopes behind it. The lip has the curb's paint only with `painted`.
+ */
+export type CurbDip = [
+  start: number,
+  lip: number,
+  lipEnd: number,
+  end: number,
+  height: number,
+  behind?: number,
+  painted?: number,
+]
 export interface CampusCurbs {
   format: 'campus-curbs'
   curbs: Curb[]
@@ -40,10 +59,12 @@ export const BLOCK_WIDTH = 0.6
 const BLOCK_TOP = 0.25
 /** The ground is smooth, so a point every so many metres is enough to follow it. */
 export const CURB_STEP = 4
-/** How far a curb comes down beside a low stretch. */
-const SLOPE = 0.7
-/** Two ends as close as this are one curb going on. */
-const MEETS = 0.3
+/** How far it takes to the height of the next one. */
+const BLEND = 1
+/** The edge along the top is taken off this much. */
+const ROUND = 0.025
+/** A slope longer than this has points between its ends, so that it begins and ends softly. */
+const SOFT = 0.4
 /** The foot goes this far into the ground, which is a little higher or lower than what was read at the points. */
 const FOOT = 0.3
 /** Points in one piece. Each waits for its own ground only, and that of a long curb arrives bit by bit. */
@@ -75,6 +96,9 @@ const palette: Record<CurbLook, Record<'light' | 'dark', Tones & Partial<Record<
   },
 }
 
+/** The rounded edge catches light between the face's and the top's. */
+const mixed = ([r, g, b]: RGB, to: RGB): RGB => [(r + 2 * to[0]) / 3, (g + 2 * to[1]) / 3, (b + 2 * to[2]) / 3]
+
 const METRE_LAT = 111_300
 const eastNorth = (from: XY, to: XY): XY => [
   (to[0] - from[0]) * METRE_LAT * Math.cos((from[1] * Math.PI) / 180),
@@ -83,15 +107,26 @@ const eastNorth = (from: XY, to: XY): XY => [
 const metres = (a: XY, b: XY) => Math.hypot(...eastNorth(a, b))
 const between = (a: XY, b: XY, t: number): XY => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 
-/** The heights that the curbs beside a low stretch have at its two ends, where there are any. */
-function heightsBeside(curb: Curb, others: readonly Curb[]) {
-  if (curb.kind !== 'low') return [curb.height, curb.height]
-  return [curb.line[0], curb.line[curb.line.length - 1]].map((end) => {
-    const beside = others.filter(
-      ({ kind, line }) => kind === 'raised' && [line[0], line[line.length - 1]].some((at) => metres(at, end) < MEETS),
-    )
-    return Math.max(curb.height, ...beside.map(({ height }) => height))
-  })
+const soft = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
+/** Its height so many metres along it. */
+export function curbHeight({ height, from = height, to = height, dips = [] }: Curb, along: number, length: number) {
+  const own =
+    height + (from - height) * (1 - soft(along / BLEND)) + (to - height) * (1 - soft((length - along) / BLEND))
+  return dips.reduce((low, [start, lip, lipEnd, end, down]) => {
+    if (along < start || along > end) return low
+    const up = along < lip ? 1 - soft((along - start) / (lip - start)) : along > lipEnd ? soft((along - lipEnd) / (end - lipEnd)) : 0 // prettier-ignore
+    return Math.min(low, down + (Math.max(own, down) - down) * up)
+  }, own)
+}
+/** Where its height begins or ends to change, and places on the way there. */
+function curbMarks({ height, from = height, to = height, dips = [] }: Curb, length: number) {
+  const slope = (a: number, b: number) =>
+    b - a > SOFT ? [a, a + (b - a) * 0.3, a + (b - a) * 0.7, b] : b > a ? [a, b] : [a]
+  return [
+    ...(from === height ? [] : [BLEND]),
+    ...(to === height ? [] : [length - BLEND]),
+    ...dips.flatMap(([start, lip, lipEnd, end]) => [...slope(start, lip), ...slope(lipEnd, end)]),
+  ]
 }
 
 interface Point {
@@ -99,24 +134,31 @@ interface Point {
   /** East and north for each metre from the line to the back of the curb. */
   out: XY
   height: number
+  /** Metres along the curb. */
+  along: number
 }
 /** Its points, close enough to follow the ground, with the way across at each. */
-export function curbPoints(curb: Curb, others: readonly Curb[] = []): Point[] {
-  const { line, height } = curb
+export function curbPoints(curb: Curb): Point[] {
+  const { line } = curb
   const length = line.slice(1).reduce((sum, at, i) => sum + metres(line[i], at), 0)
-  const [first, last] = heightsBeside(curb, others)
-  const slope = Math.min(SLOPE, length / 3)
-  const marks = [...(first > height ? [slope] : []), ...(last > height ? [length - slope] : [])]
+  const marks = curbMarks(curb, length)
   const all: { at: XY; along: number }[] = [{ at: line[0], along: 0 }]
   let done = 0
   for (let i = 1; i < line.length; i++) {
     const long = metres(line[i - 1], line[i])
     if (!long) continue
-    const parts = Math.ceil(long / CURB_STEP - 1e-6)
-    const stops = Array.from({ length: parts }, (_, k) => ((k + 1) * long) / parts)
-    for (const mark of marks) if (mark > done + 0.02 && mark < done + long - 0.02) stops.push(mark - done)
-    for (const stop of stops.sort((a, b) => a - b))
-      all.push({ at: stop === long ? line[i] : between(line[i - 1], line[i], stop / long), along: done + stop })
+    const own = marks.filter((mark) => mark > done + 0.02 && mark < done + long - 0.02).map((mark) => mark - done)
+    let from = 0
+    for (const stop of [...own.sort((a, b) => a - b), long]) {
+      if (stop - from < 0.02) continue
+      const parts = Math.ceil((stop - from) / CURB_STEP - 1e-6)
+      for (let k = 1; k <= parts; k++) {
+        const to = from + ((stop - from) * k) / parts
+        const last = stop === long && k === parts
+        all.push({ at: last ? line[i] : between(line[i - 1], line[i], to / long), along: done + to })
+      }
+      from = stop
+    }
     done += long
   }
   const closed = line.length > 3 && metres(line[0], line[line.length - 1]) < 0.02
@@ -131,21 +173,22 @@ export function curbPoints(curb: Curb, others: readonly Curb[] = []): Point[] {
     const b = ways[i] ?? (closed ? ways[0] : ways[ways.length - 1])
     // Half way round the corner, and longer there, so that the curb keeps its width. Not without end at a sharp one.
     const share = 1 / Math.max(0.5, 1 + a[0] * b[0] + a[1] * b[1])
-    const near = along < slope ? first : length - along < slope ? last : height
-    const down = Math.min(along, length - along) / slope
     return {
       at,
       out: [(a[0] + b[0]) * share, (a[1] + b[1]) * share],
-      height: near > height ? near + (height - near) * Math.min(1, down) : height,
+      height: curbHeight(curb, along, length),
+      along,
     }
   })
 }
 
 /** One curb as pieces that each stand on the ground by themselves. */
-export function curbThings(curb: Curb, look: CurbLook, dark: boolean, others: readonly Curb[] = []): StandingThing[] {
-  const points = curbPoints(curb, others)
+export function curbThings(curb: Curb, look: CurbLook, dark: boolean): StandingThing[] {
+  const points = curbPoints(curb)
   const own = palette[look][dark ? 'dark' : 'light']
-  const { top, face } = (curb.paint && own[curb.paint]) ?? own
+  const coat = (curb.paint && own[curb.paint]) ?? own
+  const bare = (curb.dips ?? []).filter(([, , , , , , painted]) => !painted)
+  const round = curb.kind === 'raised' ? ROUND : 0
   const across = curb.kind === 'wall' ? WALL_WIDTH : CURB_WIDTH
   const wide = curb.width ?? BLOCK_WIDTH
   const narrow = curb.width ?? BLOCK_TOP
@@ -163,27 +206,34 @@ export function curbThings(curb: Curb, look: CurbLook, dark: boolean, others: re
       draw(start, grounds, buried) {
         const foot = -Math.min(FOOT, buried)
         const adds: Piece[] = run.map(({ at }, i) => start(at, grounds[i]))
-        /** A corner by its point, its side and whether it is at the top. */
-        type Corner = readonly [point: number, side: 'front' | 'back', up: boolean]
+        /** A corner by its point, its side and where it is: at the foot, under the round of the edge, or on top. */
+        type Corner = readonly [point: number, side: 'front' | 'back', up: 'foot' | 'edge' | 'top']
         const quad = (corners: readonly [Corner, Corner, Corner, Corner], colour: RGB, light: number) => {
           for (const k of [0, 1, 2, 0, 2, 3]) {
             const [i, side, up] = corners[k]
-            const off = sides[side][up ? 1 : 0]
             const { out, height } = run[i]
-            adds[i](out[0] * off, out[1] * off, up ? height : foot, colour, light)
+            const less = side === 'front' ? Math.min(round, height / 2) : 0
+            const off = sides[side][up === 'foot' ? 0 : 1] + (up === 'top' ? less : 0)
+            const high = up === 'foot' ? foot : up === 'edge' ? height - less : height
+            adds[i](out[0] * off, out[1] * off, high, colour, light)
           }
         }
         for (let i = 1; i < run.length; i++) {
           const j = i - 1
           const [x, y] = run[i].out
           const light = shade(-x, -y)
-          quad([[j, 'front', false], [i, 'front', false], [i, 'front', true], [j, 'front', true]], face, light) // prettier-ignore
-          quad([[j, 'front', true], [i, 'front', true], [i, 'back', true], [j, 'back', true]], top, 1) // prettier-ignore
+          const middle = (run[i].along + run[j].along) / 2
+          const { top, face } = bare.some(([, lip, lipEnd]) => middle > lip && middle < lipEnd) ? own : coat
+          quad([[j, 'front', 'foot'], [i, 'front', 'foot'], [i, 'front', 'edge'], [j, 'front', 'edge']], face, light) // prettier-ignore
+          if (round) quad([[j, 'front', 'edge'], [i, 'front', 'edge'], [i, 'front', 'top'], [j, 'front', 'top']], mixed(face, top), 1) // prettier-ignore
+          quad([[j, 'front', 'top'], [i, 'front', 'top'], [i, 'back', 'top'], [j, 'back', 'top']], top, 1) // prettier-ignore
           // Behind it the map's ground is as low as the road. In the top's colour that is no second line.
-          quad([[j, 'back', true], [i, 'back', true], [i, 'back', false], [j, 'back', false]], curb.kind === 'block' ? face : top, 0.94) // prettier-ignore
+          quad([[j, 'back', 'top'], [i, 'back', 'top'], [i, 'back', 'foot'], [j, 'back', 'foot']], curb.kind === 'block' ? face : top, 0.94) // prettier-ignore
         }
+        // One that ends in the ground has no end to see.
         for (const i of [...(begins ? [0] : []), ...(ends ? [run.length - 1] : [])])
-          quad([[i, 'front', false], [i, 'back', false], [i, 'back', true], [i, 'front', true]], face, 1) // prettier-ignore
+          if (run[i].height > 0.01)
+            quad([[i, 'front', 'foot'], [i, 'back', 'foot'], [i, 'back', 'top'], [i, 'front', 'edge']], coat.face, 1) // prettier-ignore
       },
     })
   }

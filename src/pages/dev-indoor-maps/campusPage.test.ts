@@ -21,6 +21,12 @@ const boxes = (ops: readonly DrawOp[]) => ops.flatMap((op) => (op.op === 'rect' 
 
 type Paved = { id?: string; properties: { kind: string }; geometry: { type: string; coordinates: unknown } }
 
+/** From a point to a side, in metres. */
+const toSide = ([x, y]: Point, [ax, ay]: Point, [bx, by]: Point) => {
+  const along = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)
+  const t = Math.max(0, Math.min(1, along))
+  return Math.hypot(ax + t * (bx - ax) - x, ay + t * (by - ay) - y)
+}
 /** Whether a point is in a shape. */
 const within = ([x, y]: Point, ring: Point[]) =>
   ring.reduce((odd, [ax, ay], i) => {
@@ -125,6 +131,8 @@ describe('the campus drawing', () => {
     const [lot] = rings('health-lot')
     for (const line of site.lots.find(({ id }) => id === 'Library')!.lines) {
       const middle: Point = [(line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2]
+      // The line beside a curb is as good as on the edge of the asphalt, which is the foot of the curb.
+      if (Math.min(...lot.slice(1).map((p, i) => toSide(middle, lot[i], p))) < 0.25) continue
       expect(within(middle, lot)).toBe(true)
       for (const walk of ['library-walk', 'health-plaza']) expect(within(middle, rings(walk)[0])).toBe(false)
     }
@@ -153,14 +161,7 @@ describe('the campus drawing', () => {
     /** From a point to a shape, in metres. */
     const gap = ([x, y]: Point, ring: Point[]) => {
       if (within([x, y], ring)) return 0
-      return Math.min(
-        ...ring.slice(1).map(([bx, by], i) => {
-          const [ax, ay] = ring[i]
-          const along = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)
-          const t = Math.max(0, Math.min(1, along))
-          return Math.hypot(ax + t * (bx - ax) - x, ay + t * (by - ay) - y)
-        }),
-      )
+      return Math.min(...ring.slice(1).map((p, i) => toSide([x, y], ring[i], p)))
     }
     const planted = new Set([
       ...['garden-beds', 'garden-pond', 'community-garden'],

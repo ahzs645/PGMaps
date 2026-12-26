@@ -21,11 +21,32 @@ const places = Array.from({ length: added.length / 3 }, (_, i) => {
 })
 
 describe('The terrace by the Dining Hall', () => {
-  it('leaves the rest of the building as it was', () => {
+  it('moves only the terrace and leaves the rest of the building as it was', () => {
+    const p = shell.positions
+    const place = (x: number, z: number) => {
+      const [east, south] = [x - terrace.corner[0], z - terrace.corner[1]]
+      const [a, b] = terrace.out
+      return [a * east + b * south, b * east - a * south]
+    }
+    let changed = 0
+    for (let i = 0; i < p.length; i += 3) {
+      const [x, y, z] = dressed.positions.subarray(i, i + 3)
+      const far = Math.hypot(x - p[i], z - p[i + 2])
+      if (y === p[i + 1] && far === 0) continue
+      changed++
+      expect(y).toBe(p[i + 1])
+      expect(y).toBeLessThan(4.42)
+      expect(far).toBeLessThan(1.8)
+      const [east, north] = place(x, z)
+      expect(east > -15 && east < 0.3 && north > -0.3 && north < 20.7).toBe(true)
+    }
+    expect(changed).toBeGreaterThan(8)
     const more = dressed.indices.length - shell.indices.length
-    expect(dressed.positions.subarray(0, shell.positions.length)).toEqual(shell.positions)
-    expect(dressed.indices.subarray(0, shell.common)).toEqual(shell.indices.subarray(0, shell.common))
-    expect(dressed.indices.subarray(shell.common + more)).toEqual(shell.indices.subarray(shell.common))
+    const kept = [...dressed.indices.subarray(0, shell.common), ...dressed.indices.subarray(shell.common + more)]
+    // The few that end on the terrace's new corner by Building 03.
+    const other = kept.filter((v, i) => v !== shell.indices[i])
+    expect(other.length).toBeLessThan(9)
+    expect(other.every((v) => v >= p.length / 3 && v < p.length / 3 + 2)).toBe(true)
   })
 
   it('stays on the terrace and leaves the end of the walk open for its bench', () => {
@@ -33,8 +54,8 @@ describe('The terrace by the Dining Hall', () => {
     for (const [east, north, up] of places) {
       expect(east).toBeGreaterThan(-15)
       expect(east).toBeLessThan(0.2)
-      // The railing goes round the corner by Building 03.
-      expect(north).toBeGreaterThan(east < -14 ? -3.3 : -0.2)
+      // The wall goes round the corner to Building 03.
+      expect(north).toBeGreaterThan(east < -13.3 ? -2.2 : -0.2)
       expect(north).toBeLessThan(20)
       expect(up).toBeLessThan(6.2)
       if (east > -1) expect(north < from + 0.25 || north > to - 0.05).toBe(true)
