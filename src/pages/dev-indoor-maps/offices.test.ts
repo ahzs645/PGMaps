@@ -176,6 +176,7 @@ describe('finding an office', () => {
     ['northern fire', '04-250'],
     ['health research institute', '10-1506'],
     ['dna sequencing', '04-404'],
+    ['research data centre', '05-135C'],
   ])('%s is at %s', (query, room) => {
     const [entry] = offices.search(query)
     expect(entry?.group?.rooms?.[0].room).toBe(room)

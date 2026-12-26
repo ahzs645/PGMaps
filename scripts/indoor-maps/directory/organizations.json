@@ -1286,10 +1286,13 @@
           "url": "https://sparklab.unbc.ca/research-team/research-data-centre/"
         }
       ],
-      "floor": {
-        "building": "05",
-        "floor": "1"
-      }
+      "rooms": [
+        {
+          "room": "05-135C",
+          "source": "reported"
+        }
+      ],
+      "show": "name"
     },
     {
       "id": "northern-fire",

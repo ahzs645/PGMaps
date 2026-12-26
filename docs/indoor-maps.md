@@ -3018,9 +3018,8 @@ counters. These sources disagree:
 - **Enhanced Forestry Laboratory** is building 12 on UNBC's page and 11 on this map.
 - **NBC-NIRS** at 10-3540 is reported. The drawing says "Research Office" and no page gives a room.
 - **Robotics Lab** is 10-2054 on Computer Science's page. The drawing's "TEXK Robotics Lab" at 08-459 is kept too.
-- **Research Data Centre** is only given as the library, first floor. Search results quote its analyst's library page
-  as "Room 5-135", but that page now leads to the library's front page, and the drawing calls 05-135 the vestibule by
-  the stairs. The project room 05-135C beside it may be the place. Give it its room once someone has looked.
+- **Research Data Centre** at 05-135C is reported. The drawing says "Project Room". Search results quote its analyst's
+  library page as "Room 5-135", which the drawing calls the vestibule beside it.
 - **Health Research Institute** is "TAL 1506" on its contact page, which is 10-1506. An older copy said 1586.
 - **Northern FIRE** at 04-250 is its mailing address.
 
