@@ -1,4 +1,4 @@
-import type { Range } from '@/lib/mapApps/reportRange'
+import { inReportRange, validRange, type Range } from '@/lib/mapApps/reportRange'
 import { explorerLayers } from '@/lib/mapApps/explorer'
 import { EXPLORER_DATASETS, datasetById, explorerHeatColors } from '@/maps/explorer/constants'
 import type { ExplorerDatasetId } from '@/maps/explorer/types'
@@ -59,22 +59,26 @@ export function explorerHeat(layer: string) {
   return id && id in explorerHeatColors ? explorerHeatColors[id as keyof typeof explorerHeatColors] : undefined
 }
 
-export { validRange, type Range } from '@/lib/mapApps/reportRange'
-export function explorerInRange(rows: Place[], { from, to }: Range) {
-  if (!from && !to) return rows
-  const start = from ? Date.parse(from) : -Infinity
-  const end = to ? Date.parse(to) + 86_400_000 : Infinity
-  const includes = (day?: string) => {
-    if (!day) return false
-    const time = Date.parse(day)
-    return time >= start && time < end
-  }
+export { validRange, type Range }
+export function explorerInRange(rows: Place[], range: Range) {
+  if (!range.from && !range.to) return rows
   return rows.filter((p) => {
     const id = datasetIds.get(p.layer)
-    if (id === 'restaurants') return p.facts?.inspections?.some((i) => includes(i.date))
-    if (id === 'crime' || id === 'wildlifeAccidents') return includes(p.facts?.day)
+    if (id === 'restaurants') return p.facts?.inspections?.some((i) => inReportRange(i.date, range))
+    if (id === 'crime' || id === 'wildlifeAccidents') return inReportRange(p.facts?.day, range)
     return true
   })
+}
+
+/** The layers a link shows: which of the opening layers to hide, and which others to load.
+ * No list is the opening view. Names this app does not have are left out. */
+export function linkedExplorerLayers(datasets?: readonly string[]) {
+  if (!datasets) return { hidden: [], extra: [] }
+  const shown = (id: string) => datasets.includes('all') || datasets.includes(id)
+  return {
+    hidden: Object.entries(explorerLayers).flatMap(([id, { layer }]) => (shown(id) ? [] : [layer])),
+    extra: explorerOptions.flatMap(({ id }) => (shown(id) ? [id] : [])),
+  }
 }
 
 /** Carry public filter choices to /explorer. Never add personal search text or local data. */

@@ -1,5 +1,6 @@
+import { clusterRadius } from '../clusters'
 /** Defaults for the same inspection feed on the web and on the phone. */
-export const foodView = { months: 12, clusterRadius: 46, clusterMaxZoom: 13 } as const
+export const foodView = { months: 12, clusterRadius, clusterMaxZoom: 13 } as const
 
 const SHORT_MONTHS: Record<string, number> = {
   Jan: 0,

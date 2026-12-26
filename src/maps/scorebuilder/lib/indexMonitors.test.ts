@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { circleClusters } from '@/lib/mapApps/clusters'
 import { indexMonitorStyle, monitorPoints, monitorsInNetworks } from './indexMonitors'
 
 it('keeps the same monitor identifiers and coordinates for the chosen networks in either client', () => {
@@ -22,9 +23,8 @@ it('keeps the same monitor identifiers and coordinates for the chosen networks i
     properties: { id: 'id-1', network: 'sensor', name: 'name-1' },
   })
   expect(indexMonitorStyle).toMatchObject({
-    clusterSizes: [20, 30, 40],
+    ...circleClusters,
     clusterThresholds: [40, 180],
-    clusterRadius: 40,
     clusterMaxZoom: 14,
   })
 })

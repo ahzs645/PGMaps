@@ -18,7 +18,7 @@ import { shapeSignature } from '../block-planning/records'
 import { changeParts, rememberPick, updateCheck, type ProjectParts, type Workspace } from '../block-planning/store'
 import { sendBlocks, type PlanBlocksForEditor } from '../dev-cutblock/transfer'
 import { Access } from './Access'
-import Answers, { Headline } from './Answers'
+import Answers, { Headline } from './Answers.tsx'
 import { plansInForce } from '@/lib/legal/ground/fspUnits'
 import { answersText, spoken } from './answers'
 import { factsFor } from './auto/facts'
@@ -51,7 +51,7 @@ import { useAnswersUnder } from './useAnswers'
 import { useFacts } from './useFacts'
 import { planSectionAtom, type PlanSection } from './state/web'
 
-const Law = lazy(() => import('./Law'))
+const Law = lazy(() => import('./Law.tsx'))
 const Sales = lazy(() => import('./sales/Sales'))
 const ha = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' ha'
 const editor = FORESTRY_PLANNERS.blocks.href

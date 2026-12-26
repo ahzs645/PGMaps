@@ -2,6 +2,9 @@ import { WalkabilityControls } from './WalkabilityControls'
 import { SurfaceControls } from './SurfaceControls'
 import { IcbcControls, WarsControls } from './CollisionControls'
 import { FloodControls } from './FloodControls'
+import { WaterControls } from './WaterControls'
+import { CategoryFilter } from './CategoryFilter'
+import { AssessmentControls } from './AssessmentControls'
 import { CarrierControls } from './CarrierCoverage'
 import { AssessmentHistory, Amendments } from '../tools/AssessmentHistory'
 import { OptionalMenu } from '../components/native/Menu'
@@ -32,6 +35,7 @@ export function ExtraControls({ w }: { w: Workspace }) {
   if (w.app.id === 'assessment')
     return (
       <>
+        <AssessmentControls w={w} />
         <Amendments w={w} />
         <AssessmentHistory w={w} />
       </>
@@ -59,6 +63,7 @@ export function ExtraControls({ w }: { w: Workspace }) {
     )
   if (w.extras.icbc) return <IcbcControls state={w.extras.icbc} />
   if (w.extras.wars) return <WarsControls state={w.extras.wars} />
+  if (w.extras.water) return <WaterControls state={w.extras.water} />
   if (w.extras.flood) return <FloodControls state={w.extras.flood} />
   if (w.extras.walkability) return <WalkabilityControls state={w.extras.walkability} />
   if (w.extras.surface) return <SurfaceControls state={w.extras.surface} />
@@ -66,12 +71,22 @@ export function ExtraControls({ w }: { w: Workspace }) {
   if (w.app.id === 'bcer') return <WellControls w={w} />
   if (w.extras.crime)
     return (
-      <FieldGroup.Section title="Property crime">
-        <DensityToggle id="crime-heat" label="Report density heatmap" enabled={heat} toggle={w.extras.crime.toggle} />
-        <FieldGroup.SectionFooter>
-          <Text>{w.note || 'Historical incidents only.'}</Text>
-        </FieldGroup.SectionFooter>
-      </FieldGroup.Section>
+      <>
+        <FieldGroup.Section title="Property crime">
+          <DensityToggle id="crime-heat" label="Report density heatmap" enabled={heat} toggle={w.extras.crime.toggle} />
+          <FieldGroup.SectionFooter>
+            <Text>{w.note || 'Historical incidents only.'}</Text>
+          </FieldGroup.SectionFooter>
+        </FieldGroup.Section>
+        {w.extras.categories ? (
+          <CategoryFilter
+            id="crime"
+            title="Incident category"
+            state={w.extras.categories}
+            footer={w.results.length.toLocaleString() + ' reports match.'}
+          />
+        ) : null}
+      </>
     )
   if (w.app.id === 'air') return <AirControls w={w} />
   if (w.extras.food) return <FoodTimelineControls w={w} />

@@ -5,3 +5,7 @@ declare module 'pgmaps-expo-ui/ListItem/ListItem' {
   import type { ListItemProps } from '@expo/ui'
   export function ListItem(props: ListItemProps): ReactElement
 }
+declare module 'pgmaps-expo-ui/../PresentedContentContext' {
+  import type { Context } from 'react'
+  export const PresentedContentContext: Context<boolean>
+}

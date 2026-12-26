@@ -1,3 +1,4 @@
+import { circleClusters } from '@/lib/mapApps/clusters'
 import { featureCollectionBounds } from '@pgmaps/geo-toolkit/calculations'
 import { Filter, MapPin, RadioTower, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -356,11 +357,10 @@ function FalloutSites({ title, onBack }: { title: string; onBack: () => void }) 
           {showPoints && (
             <MapClusterLayer<FalloutProperties>
               data={pointData}
-              clusterRadius={42}
+              {...circleClusters}
               clusterMaxZoom={9}
               clusterColors={['#f97316', '#dc2626', '#7f1d1d']}
               clusterThresholds={[25, 100]}
-              clusterSizes={[16, 24, 34]}
               pointColor={POINT_COLOR}
               circleOpacity={0.88}
               circleStrokeWidth={1.4}

@@ -224,4 +224,10 @@ it('weights litter by item count, matches secondary tags, and scopes totals to t
   expect(litterWebLink('/misc?tab=openLitterMap', selection, true)).toBe(
     '/misc?tab=openLitterMap&litterCategory=smoking&litterObject=butt&litterHeatmap=1',
   )
+  expect(litterWebLink('/misc?tab=openLitterMap', allLitter, true, false)).toBe(
+    '/misc?tab=openLitterMap&litterPoints=0&litterHeatmap=1',
+  )
+  expect(litterWebLink('/misc?tab=openLitterMap', allLitter, false, false, true)).toBe(
+    '/misc?tab=openLitterMap&litterPoints=0&litterHexes=1',
+  )
 })

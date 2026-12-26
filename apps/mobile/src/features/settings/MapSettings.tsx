@@ -3,6 +3,7 @@ import { FieldGroup } from '@expo/ui'
 import { BareRow } from '../../components/native/BareRow'
 import { SegmentedPicker } from '../../components/native/SegmentedPicker'
 import type { FieldPreferences } from '../../storage/state'
+import { AccentSection } from './AccentSection'
 import { FieldLinks } from './FieldLinks'
 import { MapAppearanceSection } from './MapAppearanceSection'
 
@@ -35,6 +36,7 @@ export function MapSettings({ prefs, change, children }: Props) {
         value={prefs.appAppearance ?? 'system'}
         onChange={(appAppearance) => change({ appAppearance })}
       />
+      <AccentSection value={prefs.accent} onChange={(accent) => change({ accent })} />
       {children}
       <FieldGroup.Section>
         <FieldLinks />

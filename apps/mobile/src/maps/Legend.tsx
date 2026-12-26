@@ -1,5 +1,6 @@
-import { withPointDensity } from '@/lib/mapApps/densityLegend'
+import { litterHexKey, pointDensityKeys, withPointDensity } from '@/lib/mapApps/densityLegend'
 import {
+  crashSizes,
   crashTypes,
   densityScale,
   heatLegend,
@@ -7,23 +8,29 @@ import {
   parcelKey,
   winterRangeKey,
 } from '@/lib/mapApps/thematicLegends'
+import { legendHeading } from '@/lib/legendHeading'
 import { snowBasinKey } from '@/lib/mapApps/floodLegend'
 import { gridLegend } from './canue'
+import { gradientStop } from './gradientStop'
 import { networkLegend } from '@/maps/networks/networkLegend'
 import { BIVARIATE_3X3_PALETTE } from '@/lib/mapApps/defaults'
 import {
   legendSections,
   sectionedLegend,
+  type LegendGradient,
   type LegendSection,
+  type LegendSize,
   type LegendEntry,
   type LegendSymbol,
 } from '@/lib/mapApps/legend'
-import { FieldGroup, ListItem, Text } from '@expo/ui'
+import { FieldGroup, ListItem, RNHostView, Text } from '@expo/ui'
 import { SymbolView } from 'expo-symbols'
 import { legendModes } from '@/lib/mapApps/controls'
+import { RowContent } from '../components/native/RowContent'
 import { BareRow } from '../components/native/BareRow'
 import { SegmentedPicker } from '../components/native/SegmentedPicker'
-import { useLayoutEffect, useState } from 'react'
+import { useId, useLayoutEffect, useState } from 'react'
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { useReduceMotion } from '../components/useMapMotion'
 import {
   LayoutAnimation,
@@ -38,6 +45,77 @@ import { Glass } from '../components/Glass'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import { useMapTheme } from '../components/theme'
 import type { Workspace } from './useMapWorkspace'
+
+/** One continuous scale with its ends named, as the web's legend draws it. */
+function GradientBar({ gradient, compact = false }: { gradient: LegendGradient; compact?: boolean }) {
+  const theme = useMapTheme()
+  const id = useId()
+  const { colors, minLabel, maxLabel } = gradient
+  const label = { color: theme.secondaryLabel, fontSize: 12 }
+  return (
+    <View
+      accessible
+      accessibilityLabel={minLabel + ' to ' + maxLabel}
+      style={compact ? { flex: 1, minWidth: 96 } : { gap: 4, paddingVertical: 4 }}
+    >
+      <Svg width="100%" height={compact ? 7 : 9}>
+        <Defs>
+          <LinearGradient id={id} x1="0%" y1="0%" x2="100%" y2="0%">
+            {colors.map((color, i) => (
+              <Stop key={i} offset={i / Math.max(1, colors.length - 1)} {...gradientStop(color)} />
+            ))}
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" rx={4} fill={'url(#' + id + ')'} />
+      </Svg>
+      {compact ? null : (
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 14 }}>
+          <Label style={label}>{minLabel}</Label>
+          <Label style={label}>{maxLabel}</Label>
+        </View>
+      )}
+    </View>
+  )
+}
+
+/** How big a mark gets, from one end to the other. */
+function SizeKey({ size, divided = false }: { size: LegendSize; divided?: boolean }) {
+  const theme = useMapTheme()
+  const label = { color: theme.secondaryLabel, fontSize: 12 }
+  return (
+    <View
+      accessible
+      accessibilityLabel={'Mark size, ' + size.minLabel + ' to ' + size.maxLabel}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        ...(divided
+          ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.outline, marginTop: 4, paddingTop: 5 }
+          : { paddingVertical: 4 }),
+      }}
+    >
+      <Label style={label}>{size.minLabel}</Label>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        {size.sizes.map((width) => (
+          <View
+            key={width}
+            style={{
+              width,
+              height: width,
+              borderRadius: width / 2,
+              backgroundColor: '#94a3b8',
+              borderWidth: 1,
+              borderColor: '#ffffff',
+            }}
+          />
+        ))}
+      </View>
+      <Label style={label}>{size.maxLabel}</Label>
+    </View>
+  )
+}
 
 export function Swatch({ color, symbol, small = false }: { color: string; symbol?: LegendSymbol; small?: boolean }) {
   const theme = useMapTheme()
@@ -111,29 +189,60 @@ export function Swatch({ color, symbol, small = false }: { color: string; symbol
   )
 }
 
+/** The web's rule: a lone group's name is the legend's title, never a second heading under one. */
 function mapKey(w: Workspace) {
+  const key = groupedKey(w)
+  if (!key || !('sections' in key) || key.sections.length !== 1) return key
+  const [section] = key.sections
+  return {
+    ...key,
+    title: legendHeading(key.title, [section.title]).title,
+    sections: [{ ...section, title: '' }],
+  }
+}
+
+function groupedKey(w: Workspace) {
   if (w.canueGrid?.length) return gridLegend(w.canueGrid[0].value)
   if (w.extras?.walkability?.data) return mobilityKey
+  const { litter } = w.extras
+  if (w.legend && w.shown === 'openLitterMap' && litter && (w.extras.heat || litter.hexesOn))
+    return sectionedLegend('Legend', [
+      ...(w.extras.hidePoints ? [] : [{ title: w.legend.title, entries: w.legend.bins }]),
+      ...(w.extras.heat ? [pointDensityKeys.openLitterMap] : []),
+      ...(litter.hexesOn ? [litterHexKey] : []),
+    ])
   if (w.legend && (w.extras.heat || w.airDensity)) {
     const id = w.shown
-    if (id === 'air' || id === 'bcer' || id === 'crime' || id === 'openLitterMap')
-      return withPointDensity(id, w.legend, id !== 'bcer' || w.extras.wells?.points !== false)
+    if (id === 'air' || id === 'bcer' || id === 'crime' || id === 'water')
+      return withPointDensity(id, w.legend, !w.extras.hidePoints)
   }
   const { surface, flood, icbc, wars } = w.extras
   if (w.legend && (w.shown === 'icbc' || w.shown === 'wars')) {
     const density = icbc?.density ?? wars?.density
     const types = w.shown === 'icbc' && icbc?.typed
     const winter = w.shown === 'wars' && wars?.winter.overlay?.show
-    if (density || types || winter) {
+    if (density || icbc?.points || winter) {
       const metric =
         density && 'weighting' in density ? (density.weighting === 'animals' ? 'animals' : 'reports') : 'crashes'
-      return sectionedLegend(icbc?.shown ?? w.legend.title, [
-        ...(!density || density.points
-          ? [types ? crashTypes : { title: w.shown === 'wars' ? 'Species' : 'Crash locations', entries: w.legend.bins }]
-          : []),
-        ...(density ? [densityScale(metric, density.colorRamp)] : []),
-        ...(winter ? [winterRangeKey] : []),
-      ])
+      const points = !density || density.points
+      return sectionedLegend(
+        icbc ? 'Legend' : w.legend.title,
+        [
+          ...(points
+            ? [
+                {
+                  ...(types ? crashTypes : { entries: w.legend.bins }),
+                  title: icbc?.shown ?? 'Species',
+                  size: icbc && crashSizes,
+                },
+              ]
+            : []),
+          ...(density ? [densityScale(metric, density.colorRamp)] : []),
+          ...(winter ? [winterRangeKey] : []),
+        ],
+        // The scale alone does not say that only some crashes are counted.
+        icbc && !points && icbc.shownId !== 'all_crashes' ? icbc.shown : '',
+      )
     }
   }
   if (w.shown === 'heatShade' && w.legend)
@@ -146,7 +255,13 @@ function mapKey(w: Workspace) {
     return sectionedLegend(
       flood.shownLabel,
       [{ title: w.legend.title, entries: w.legend.bins }, ...(flood.overlay?.visible ? [snowBasinKey] : [])],
-      flood.loading ? 'Loading forecast…' : flood.failed ? 'Forecast unavailable' : '',
+      flood.loading
+        ? 'Loading forecast…'
+        : flood.failed
+          ? 'Forecast unavailable'
+          : flood.overlay?.visible
+            ? ''
+            : flood.shownLabel,
     )
   if (w.shown === 'network' && w.siteCounts) {
     const coverage = w.extras.overlay
@@ -300,9 +415,14 @@ export function LegendRows({
           section.columns === 2 && width >= 365 && fontScale <= 1.12 && !section.entries.some((e) => e.layer)
         return (
           <LegendGroup key={index} title={section.title} divided={index > 0}>
-            <View style={paired ? { flexDirection: 'row', flexWrap: 'wrap' } : undefined}>
-              {section.entries.map((e, i) => row(e, i, paired))}
-            </View>
+            {section.gradient ? (
+              <GradientBar gradient={section.gradient} />
+            ) : (
+              <View style={paired ? { flexDirection: 'row', flexWrap: 'wrap' } : undefined}>
+                {section.entries.map((e, i) => row(e, i, paired))}
+              </View>
+            )}
+            {section.size ? <SizeKey divided size={section.size} /> : null}
           </LegendGroup>
         )
       })}
@@ -352,6 +472,9 @@ export function MapKey({ w }: { w: Workspace }) {
   if (!c || w.inField || !c.bins.length) return null
   const sections = legendSections(c.bins, 'sections' in c ? c.sections : undefined)
   const grouped = sections.some((section) => !!section.title)
+  const groupedWidth = Math.min(260, width - 92)
+  // Alone, a heatmap's collapsed legend is its scale; beside other layers it keeps the colour strip.
+  const scale = sections.length === 1 ? sections[0].gradient : undefined
   const ramp = c.ends
     ? c.bins.filter((b) => !b.noData)
     : c.bins.filter((b) => !('layer' in b && b.layer && w.hidden.includes(b.layer)))
@@ -363,8 +486,9 @@ export function MapKey({ w }: { w: Workspace }) {
     <Glass
       style={{
         alignSelf: 'flex-start',
-        maxWidth: '96%',
-        width: expanded && grouped ? Math.min(260, width - 92) : undefined,
+        maxWidth: expanded && grouped ? groupedWidth : '96%',
+        // Two columns need a width to halve. Any other legend is as wide as its contents.
+        width: expanded && sections.some((section) => section.columns === 2) ? groupedWidth : undefined,
         borderRadius: 16,
       }}
     >
@@ -417,6 +541,8 @@ export function MapKey({ w }: { w: Workspace }) {
                     <Label style={endpointStyle}>{(lab.axis?.x ?? 'Population') + ' →'}</Label>
                   </View>
                 </>
+              ) : scale ? (
+                <GradientBar compact gradient={scale} />
               ) : !c.ends ? (
                 <>
                   {!ramp.length ? <Label style={endpointStyle}>All hidden</Label> : null}
@@ -499,9 +625,16 @@ export function Legend({ w }: { w: Workspace }) {
           <ListItem onPress={() => w.setMapChoice({ kind: 'hazard' })}>Show hazard ratings</ListItem>
         </FieldGroup.Section>
       ) : null}
-      {sections.map(({ title, entries }, index) => (
+      {sections.map(({ title, entries, gradient, size }, index) => (
         <FieldGroup.Section key={index} title={title || heading}>
-          {entries.map(({ label, color, count, symbol, detail, layer }, i) => (
+          {gradient ? (
+            <RowContent>
+              <RNHostView matchContents={{ vertical: true }}>
+                <GradientBar gradient={gradient} />
+              </RNHostView>
+            </RowContent>
+          ) : null}
+          {(gradient ? [] : entries).map(({ label, color, count, symbol, detail, layer }, i) => (
             <ListItem
               key={i}
               onPress={layer ? () => w.toggleLayer(layer) : undefined}
@@ -523,18 +656,28 @@ export function Legend({ w }: { w: Workspace }) {
               {layer && w.hidden.includes(layer) ? label + ' · Hidden' : detail ? label + ' · ' + detail : label}
             </ListItem>
           ))}
+          {size ? (
+            <RowContent>
+              <RNHostView matchContents={{ vertical: true }}>
+                <SizeKey size={size} />
+              </RNHostView>
+            </RowContent>
+          ) : null}
           {note !== '' && index === sections.length - 1 && (
             <FieldGroup.SectionFooter>
               <Text>
                 {note ??
                   w.results.length.toLocaleString() +
                     (w.results.length === 1 ? ' matching record.' : ' matching records across the map.') +
-                    (w.features.points.features.length && !w.individualPoints && (!w.offline || w.downloads.basemap)
-                      ? w.foodRings
-                        ? ' Rings show the proportion of places in each band. The number counts places.'
+                    (w.features.points.features.length &&
+                    !w.individualPoints &&
+                    !w.extras.heat &&
+                    (!w.offline || w.downloads.basemap)
+                      ? w.foodRings || w.features.palette.length > 1
+                        ? ' Rings show the proportion of places in each colour. The number counts places.'
                         : w.features.explorer
                           ? ' Numbered circles group places of the same colour.'
-                          : ' Blue numbered circles group nearby points. Zoom in to see individual colours.'
+                          : ' Numbered circles group nearby points.'
                       : '') +
                     (w.colourChoice?.kind === 'canue' && !w.colourChoice.annual
                       ? w.colourChoice.fixed

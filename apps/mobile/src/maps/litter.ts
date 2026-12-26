@@ -11,9 +11,11 @@ import {
   litterWeight,
   type LitterTags,
 } from '@/maps/pgdata/litterStyle'
+import { writeLitterLink } from '@/lib/mapApps/mapLinks'
+import { withParams } from './mapLink'
 import type { Reader } from './source'
 
-type LitterPlace = Place & { litter?: { properties: LitterTags } }
+export type LitterPlace = Place & { litter?: { properties: LitterTags } }
 export const allLitter = { category: ALL_CATEGORIES, object: ALL_OBJECTS }
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((s) => typeof s === 'string') : [])
 
@@ -49,8 +51,12 @@ export async function litterReports(r: Reader) {
 }
 
 export function litterView(places: LitterPlace[], selection: typeof allLitter) {
-  const { category, object } = selection
   const { categories } = buildLitterBands(places.flatMap((p) => (p.litter ? [p.litter] : [])))
+  // A link may name a tag these reports do not have.
+  const category = categories.includes(selection.category) ? selection.category : ALL_CATEGORIES
+  const object = places.some((p) => p.litter && litterIncludes(p.litter, category, selection.object))
+    ? selection.object
+    : ALL_OBJECTS
   const objects = new Set<string>()
   const filtered: LitterPlace[] = []
   for (const p of places) {
@@ -62,7 +68,7 @@ export function litterView(places: LitterPlace[], selection: typeof allLitter) {
       category === ALL_CATEGORIES ? p : { ...p, legendLabel: formatLitterName(main), color: getCategoryColor(main) },
     )
   }
-  return { categories, objects: [...objects].sort(), filtered }
+  return { categories, objects: [...objects].sort(), filtered, selection: { category, object } }
 }
 
 export function litterInView(places: readonly LitterPlace[], bounds?: MapBounds) {
@@ -85,11 +91,6 @@ export function applyLitterWeights(data: GeoJSON.FeatureCollection, places: read
     f.properties.weight = record ? litterWeight(record) : 1
   }
 }
-export function litterWebLink(url: string, selection: typeof allLitter, heat: boolean) {
-  const params = new URLSearchParams()
-  if (selection.category !== ALL_CATEGORIES) params.set('litterCategory', selection.category)
-  if (selection.object !== ALL_OBJECTS) params.set('litterObject', selection.object)
-  if (heat) params.set('litterHeatmap', '1')
-  const query = params.toString()
-  return query ? url + (url.includes('?') ? '&' : '?') + query : url
+export function litterWebLink(url: string, selection: typeof allLitter, heat: boolean, points = true, hexes = false) {
+  return withParams(url, (params) => writeLitterLink(params, { ...selection, heat, points, hexes }))
 }

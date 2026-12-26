@@ -119,7 +119,7 @@ import { FIRST_YEAR } from './dev-indoor-maps/campusHistory'
 import { useAtomValue } from '@effect/atom-react'
 import { placeToolAtom } from './dev-indoor-maps/state/placeTool'
 import { SharePlace } from './dev-indoor-maps/SharePlace'
-import { RoomExtras, StudyRoomsPanel } from './dev-indoor-maps/StudyRooms'
+import { RoomExtras, StudyRoomsPanel } from './dev-indoor-maps/StudyRooms.tsx'
 import { OfficeDirectory, OfficeRow, OfficesHere, PlaceCard } from './dev-indoor-maps/OfficeDirectory'
 import {
   officeKey,
@@ -195,7 +195,9 @@ const CityMap = lazy(loadCityMap)
 const CampusStatsPanel = lazy(() => import('./dev-indoor-maps/CampusStatsPanel'))
 const EditorLayersMenu = lazy(() => import('./dev-indoor-maps/editor/EditorLayersMenu'))
 const CampusEditor = lazy(() => import('./dev-indoor-maps/editor/CampusEditor'))
-const HistoryPanel = lazy(() => import('./dev-indoor-maps/CampusHistory').then((m) => ({ default: m.HistoryPanel })))
+const HistoryPanel = lazy(() =>
+  import('./dev-indoor-maps/CampusHistory.tsx').then((m) => ({ default: m.HistoryPanel })),
+)
 const AccessEditLayers = lazy(() => import('./dev-indoor-maps/AccessEditLayers'))
 const PlanEditLayers = lazy(() => import('./dev-indoor-maps/PlanEditLayers'))
 const PathEditLayers = lazy(() => import('./dev-indoor-maps/PathEditLayers'))

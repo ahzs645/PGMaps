@@ -1,6 +1,7 @@
+import { CategoryClusterLayer } from '@/components/map/CategoryClusterLayer'
 import { remediationSite } from '@/lib/mapApps/legend'
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { Map, MapClusterLayer, MapPopup, MapScaleBar } from '@/components/ui/map'
+import { Map, MapPopup, MapScaleBar } from '@/components/ui/map'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { MapTableBridge, defineTableSource, useMapTable, type MapTableController } from '@/components/map/useMapTable'
@@ -58,6 +59,15 @@ function SiteDetails({ site }: { site: Site }) {
   )
 }
 
+const siteColors = [SITE_COLOR]
+const siteKey = (site: Site) => String(site.properties.siteId)
+const describeSite = (site: Site) => ({
+  id: siteKey(site),
+  color: SITE_COLOR,
+  title: siteTitle(site),
+  subtitle: site.properties.address ?? undefined,
+})
+
 function SiteMap({
   collection,
   selected,
@@ -76,12 +86,11 @@ function SiteMap({
   return (
     <>
       <MapTableBridge table={table} />
-      <MapClusterLayer
-        data={collection}
-        pointColor={SITE_COLOR}
-        clusterColors={['#b45309', '#92400e', '#78350f']}
-        clusterThresholds={[50, 500]}
-        onPointClick={onSelect}
+      <CategoryClusterLayer
+        data={collection.features}
+        colors={siteColors}
+        describe={describeSite}
+        onPointClick={(id) => onSelect(collection.features.find((site) => siteKey(site) === id) ?? null)}
       />
       <RegionMapToolbar table={table.action} onClear={() => onSelect(null)} cityZoom={11} />
       <MapScaleBar position="bottom-left" />

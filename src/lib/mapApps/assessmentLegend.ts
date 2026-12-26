@@ -57,8 +57,9 @@ export function assessmentLegend(metric: ColorMetric = 'totalAssessed', average 
   }
 }
 
-export function assessmentBand(value: number | null | undefined) {
+export function assessmentBand(value: number | null | undefined, metric: ColorMetric = 'totalAssessed') {
   if (value == null || !Number.isFinite(value)) return -1
-  const color = stopColor(VALUE_STOPS, value)
-  return assessmentBands.findIndex((band) => band.color === color)
+  const built = metric === 'yearBuilt'
+  const color = stopColor(built ? YEAR_STOPS : VALUE_STOPS, value)
+  return (built ? yearScale : valueScale).bands.findIndex((band) => band.color === color)
 }

@@ -61,7 +61,7 @@ export function OnlineProject({ slug, selection, close }: { slug: string; select
   return (
     <FieldGroup.Section>
       <ListItem onPress={close} testID="return-project-guide">
-        Return to Field
+        Close workspace
       </ListItem>
       {failed ? (
         <Text>The project closed. Reload to try again.</Text>

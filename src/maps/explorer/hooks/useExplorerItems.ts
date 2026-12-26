@@ -28,6 +28,7 @@ import {
   type WildlifeAccidentProperties,
 } from '../itemBuilders'
 import type { ExplorerDatasetId, ExplorerItem } from '../types'
+import type { ExplorerDateRange } from './useExplorerFilters'
 import { useExplorerGeoJson } from './useExplorerGeoJson'
 
 const CENSUS_DATASETS: Record<CensusHierarchyLevel, ExplorerDatasetId> = {
@@ -42,11 +43,7 @@ const CENSUS_DATASETS: Record<CensusHierarchyLevel, ExplorerDatasetId> = {
  * Load every explorer dataset (lazily, based on which datasets are active)
  * and convert the raw records into ranked ExplorerItems plus heatmap inputs.
  */
-export function useExplorerItems(
-  activeDatasetIds: ExplorerDatasetId[],
-  dateFrom: number | null,
-  dateTo: number | null,
-) {
+export function useExplorerItems(activeDatasetIds: ExplorerDatasetId[], dateRange: ExplorerDateRange) {
   const activeDatasetSet = useMemo(() => new Set(activeDatasetIds), [activeDatasetIds])
   const parksDataEnabled =
     activeDatasetSet.has('parks') || activeDatasetSet.has('trails') || activeDatasetSet.has('parkAmenities')
@@ -96,11 +93,8 @@ export function useExplorerItems(
   } = useBcAssessmentData(bcAssessmentEnabled)
 
   const monitorItems = useMemo(() => buildMonitorItems(monitors), [monitors])
-  const restaurantItems = useMemo(
-    () => buildRestaurantItems(restaurants, dateFrom, dateTo),
-    [dateFrom, dateTo, restaurants],
-  )
-  const crimeItems = useMemo(() => buildCrimeItems(incidents, dateFrom, dateTo), [dateFrom, dateTo, incidents])
+  const restaurantItems = useMemo(() => buildRestaurantItems(restaurants, dateRange), [dateRange, restaurants])
+  const crimeItems = useMemo(() => buildCrimeItems(incidents, dateRange), [dateRange, incidents])
   const amenityItems = useMemo(() => buildAmenityItems(amenities), [amenities])
   const trailItems = useMemo(() => buildTrailItems(trails), [trails])
   const parkItems = useMemo(() => buildParkItems(parks), [parks])
@@ -116,8 +110,8 @@ export function useExplorerItems(
   )
   const icbcItems = useMemo(() => buildIcbcItems(icbcCrashesState.features), [icbcCrashesState.features])
   const wildlifeItems = useMemo(
-    () => buildWildlifeItems(wildlifeState.features, dateFrom, dateTo),
-    [dateFrom, dateTo, wildlifeState.features],
+    () => buildWildlifeItems(wildlifeState.features, dateRange),
+    [dateRange, wildlifeState.features],
   )
   const bcAssessmentItems = useMemo(() => buildBcAssessmentItems(bcParcels), [bcParcels])
 

@@ -482,7 +482,7 @@ its line and its length do not change, and neither does the visitor's package.
   45° or more are said where paths meet.
 - A leg is left as it was unless its steps lie end to end on the drawn line and are as long
   as they say. A link saved with `instruction=` counts the plain steps.
-- PGMaps Field still shows the visitor's own steps.
+- PGMaps Field shows the same plain steps, so `instruction=` means the same step on both.
 
 ### Lift cars
 
@@ -513,7 +513,9 @@ The walking distances have their own copy of the network. After changing a link,
 OPENINDOORMAPS_DIR=../openindoormaps node scripts/indoor-maps/prepare-stats.mjs --write
 ```
 
-PGMaps Field does not use added links, door hours or blocked areas yet.
+PGMaps Field plans a trip with the same `planTrip` and the same files, so added links, door hours,
+closed entrances and blocked areas count there too. It always plans for now: choosing another time is
+on the web page only.
 
 ### When doors lock
 
@@ -1859,8 +1861,8 @@ place** or Field. Try `locker 270` for the angled bank beside 05-177,
 or `697-754` for the bank along 07-152. A number without the locker
 prefix still searches rooms. The map label and selected marker both
 say **Lockers**. Search results and the details for a tapped row show
-the full range. Locations are approximate. On the web, directions end in the
-hallway in front of the bank (`hall-spots.json`). Field cannot lead to one yet.
+the full range. Locations are approximate. On the web and in Field, directions
+end in the hallway in front of the bank (`hall-spots.json`).
 
 `locker-banks.json` records the 27 orange rows in the 2020 NUGSS Locker
 Map. Page 1 covers 1–696 in the Library (05), page 2 covers 697–848
@@ -2614,7 +2616,11 @@ there. **Explore → Offices and people** browses the same entries by kind. Each
 a link: `?view=offices&group=nugss` or `&person=<profile address>`. Names stay in
 the search and the panel. The map's own labels still show an unknown name as its
 number. The exception is a group whose rooms are one place (`together`), such as
-Over the Edge: the map says its name once, with every number. This is on the web page only. PGMaps Field does not have it.
+Over the Edge: the map says its name once, with every number.
+
+PGMaps Field has the same search, the list by kind and who is at a place
+(`apps/mobile/src/indoor/offices.ts`, over this folder's `offices.ts`). It does not
+draw the names on the map or show live times for the study rooms.
 
 | File | What it holds |
 | --- | --- |

@@ -1,3 +1,4 @@
+import { clusterRadius } from '@/lib/mapApps/clusters'
 import {
   GeoJSONSource,
   ImageSource,
@@ -26,6 +27,15 @@ import { originalPopup } from './arcgis'
 import { featureDetails, type Frame, type PaintedLayer } from './sources'
 import { mapData, selectedProperties } from './pointData'
 import { AreaHatches, AreaLayers, hatchName } from './AreaLayers'
+
+const layerId = (entry: Frame['layers'][number], i: number) =>
+  'story-' +
+  i +
+  (entry.raster ? '-imagery-' : entry.source ? '' : '-vector-') +
+  (entry.source ? '' : entry.tiles ? 'observations' : entry.style.layer.id)
+/** The circles under a project's rings. */
+export const ringCircles = (frame: Frame) =>
+  frame.layers.flatMap((entry, i) => (entry.recordColors ? [layerId(entry, i) + '-points'] : []))
 
 type ClusterProps = { expandCluster?: Workspace['expandCluster']; icons: number; interactive?: boolean }
 
@@ -333,7 +343,7 @@ function FeatureLayer({
         cluster={clusters || !!rings}
         clusterProperties={rings ? sums(rings) : undefined}
         clusterMaxZoom={rings ? 14 : clusters ? indexMonitorStyle.clusterMaxZoom : undefined}
-        clusterRadius={rings ? 52 : clusters ? indexMonitorStyle.clusterRadius : undefined}
+        clusterRadius={rings || clusters ? clusterRadius : undefined}
         onPress={
           interactive
             ? (event) => {
@@ -375,11 +385,7 @@ export const ProjectLayers = memo(function ProjectLayers({
     <>
       {frame.explorer === 'areas' ? <AreaHatches color={frame.layers[0]?.area?.colour.hatch?.color} /> : null}
       {frame.layers.map((entry, i) => {
-        const id =
-          'story-' +
-          i +
-          (entry.raster ? '-imagery-' : entry.source ? '' : '-vector-') +
-          (entry.source ? '' : entry.tiles ? 'observations' : entry.style.layer.id)
+        const id = layerId(entry, i)
         const key = entry.recordColors || entry.style.layer.id === 'air-monitors' ? id + '-monitors-' + !!labels : id
         return (
           <FeatureLayer

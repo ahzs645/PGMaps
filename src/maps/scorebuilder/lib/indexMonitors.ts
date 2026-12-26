@@ -1,4 +1,5 @@
 import type { AirMonitor } from '@/maps/airquality/types'
+import { circleClusters } from '@/lib/mapApps/clusters'
 import type { LegendSection } from '@/lib/mapApps/legend'
 import { getScoreDataSourcesForWeights } from '../constants/presets'
 import type { ScoreMetricWeightMap } from '../types'
@@ -6,10 +7,9 @@ import type { ScoreMetricWeightMap } from '../types'
 /** Keep the same zoom cut-off, count breaks and logical pixels in MapLibre GL and Native. */
 export const indexMonitorStyle = {
   clusterMaxZoom: 14,
-  clusterRadius: 40,
+  ...circleClusters,
   clusterThresholds: [40, 180] as [number, number],
   clusterColors: ['#38bdf8', '#22c55e', '#f59e0b'] as [string, string, string],
-  clusterSizes: [20, 30, 40] as [number, number, number],
   pointColor: '#0ea5e9',
   circleOpacity: 1,
   circleStrokeWidth: 0,

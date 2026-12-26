@@ -93,6 +93,7 @@ function mount(
     features: {
       transit,
       explorer: shown === 'explorer',
+      palette: [],
       shapes: data,
       groups: [{ id: shown === 'explorer' ? 'Food' : 'stops', data }],
     },
@@ -114,6 +115,7 @@ function mount(
       counts: countStyle({}, false),
       labels,
       drawing,
+      rendered: async () => [],
       styleRevision: 1,
       transitView: transitCamera(12.6),
     }),

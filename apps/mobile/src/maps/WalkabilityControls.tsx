@@ -1,4 +1,8 @@
-import { WALKABILITY_MODEL_PRESETS, activeWalkabilityPreset } from '@/maps/pgdata/walkabilityPresets'
+import {
+  WALKABILITY_MODEL_PRESETS,
+  activeWalkabilityPreset,
+  walkabilityGridName,
+} from '@/maps/pgdata/walkabilityPresets'
 import { HEATMAP_DEFAULT_FACTOR_WEIGHTS } from '@/maps/pgdata/walkabilityFactors'
 import { FieldGroup, ListItem, Picker, Switch, Text } from '@expo/ui'
 import { useState } from 'react'
@@ -43,8 +47,8 @@ export function WalkabilityControls({ state: s }: { state: NonNullable<ReturnTyp
                 <Picker.Item key={p.key} label={p.label} value={p.key} />
               ))}
               {!s.preset && !model ? <Picker.Item label="Custom" value="" /> : null}
-              {s.presets.map(({ key, label }) => (
-                <Picker.Item key={key} label={label} value={key} />
+              {s.presets.map((preset) => (
+                <Picker.Item key={preset.key} label={walkabilityGridName(preset)} value={preset.key} />
               ))}
             </Picker>
           ) : s.presets ? (

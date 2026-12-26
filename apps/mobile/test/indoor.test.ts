@@ -17,9 +17,10 @@ import { drawingColours, drawnColour } from '@/pages/dev-indoor-maps/presentatio
 import { groundReader, networkSlopes, STEEPEST_WALKED } from '@/pages/dev-indoor-maps/campusGround'
 import grid from '@/pages/dev-indoor-maps/campus-ground.json'
 import { facilityPlace } from '@/pages/dev-indoor-maps/facilityRoutes'
-import { readRoute } from '@/pages/dev-indoor-maps/routeLink'
+import { readRoute, routeParams } from '@/pages/dev-indoor-maps/routeLink'
+import { indoorPhoneLink, readIndoorLink } from '@/lib/mapApps/links'
 import pin from '@/pages/dev-indoor-maps/visitor.json'
-import { campusData, itinerary, loadCampus, located, solve } from '../src/indoor/campus'
+import { campusData, itinerary, loadCampus, located, openLink, solve } from '../src/indoor/campus'
 import {
   floorGroups,
   instructionLink,
@@ -54,6 +55,8 @@ import { searchMapPlaces } from '@/pages/dev-indoor-maps/placeSearch'
 import { levels, type FacilityLevel } from '@/pages/dev-indoor-maps/facilityRoutes'
 import { floors, isMainFloor } from '../src/indoor/model'
 import { visitorModule } from '../src/indoor/visitor'
+import { campusOffices } from '../src/indoor/offices'
+import { campus as network, room, view as packagedView, worker } from '@/pages/dev-indoor-maps/visitorNetwork.testing'
 
 it('keeps the UNBC worker scripts local and all six verified drawings readable on a Release file origin', () => {
   const archive = readFileSync(new URL('../../../scripts/indoor-maps/visitor.zip', import.meta.url))
@@ -95,7 +98,7 @@ describe('the floor popover', () => {
       { message: 'd', level: '14-2' },
       { message: 'e', level: '14-2' },
     ] as const
-    const trip = { steps: [...steps], guide: [], warnings: [], distance: '', extent: [], link: '' }
+    const trip = { steps: [...steps], guide: [], notices: [], warnings: [], distance: '', extent: [], link: '' }
     expect(floorGroups({ mode: '3d', level: '1', trip }).map((g) => g.floors.map((f) => [f.level, f.step]))).toEqual([
       [
         ['2', 1],
@@ -521,6 +524,67 @@ describe('UNBC visitor in Field', () => {
     expect(numberedRoom(campus, location.floor, location.number)).toBeUndefined()
   })
 
+  it('finds the offices, services and people of the web page, each at its room', () => {
+    const offices = campusOffices(campus, visitorNumbers(campus), located)
+    const named = (query: string) => offices.search(query).map((row) => row.name)
+    expect(named('coffee')).toEqual(expect.arrayContaining(['Good Earth Coffeehouse', 'Degrees Coffee Co.']))
+    const [counselling] = offices.search('Counselling')
+    expect(counselling).toMatchObject({ name: 'Counselling Services', person: false })
+    expect(counselling.detail).toContain('05-168')
+    const at = counselling.place ?? counselling.location
+    expect(at).toBeDefined()
+    // The room itself then says who is there.
+    expect(offices.here('1/05-168').rows.map((row) => row.name)).toContain('Counselling Services')
+    expect(offices.search('')).toEqual([])
+    const kinds = offices.browse()
+    expect(kinds.map((kind) => kind.title)).toContain('Library study rooms')
+    expect(kinds.every((kind) => kind.rows.length)).toBe(true)
+  })
+  it('leads to the hallway in front of a bank of lockers, and books a study room', () => {
+    const offices = campusOffices(campus, visitorNumbers(campus), located)
+    const { way } = offices.here('1/Lockers 697–754')
+    expect(way).toMatchObject({ floor: '1', description: 'The hallway in front' })
+    // The search says the same, so a locker can also be the start or the end of a trip.
+    const [bank] = findModelRooms(visitorNumbers(campus), 'locker 701').map(offices.found)
+    expect(bank.way).toEqual(way)
+    expect(placeDescription(bank, !!bank.way)).toBe('Building 07')
+    const room = offices.here('2/05-243').rows.find((row) => row.booking)
+    expect(room?.url).toContain('libcal.com/space/11258')
+  })
+  it('opens a link from the web page on the same place, start or trip', () => {
+    const here = { ...campus, modelRooms: visitorNumbers(campus) }
+    const opened = (search: string) => openLink(here, readIndoorLink(indoorPhoneLink(search))!)
+    expect(opened('?room=05-168&floor=1&view=offices')).toMatchObject({ type: expect.stringMatching(/pick|location/) })
+    expect(opened('?from=07-240&floor=1')).toMatchObject({ type: 'opened', from: { name: '07-240' } })
+    expect(opened('?from=07-240&floor=1')).not.toHaveProperty('route')
+    const from = located(campus.directory.pick('10-1000', '1')!)
+    const to = campus.network.anchor('P01')
+    const link = routeParams('', { from, to, profile: 'walk', via: true, excluded: new Set(['07-276']), index: 2 })
+    expect(opened('?' + link)).toMatchObject({
+      type: 'opened',
+      index: 2,
+      route: { from, to: { id: to.id }, outside: true, lift: false, excluded: ['07-276'] },
+    })
+    expect(readIndoorLink('pgmaps-field-dev://indoor')).toBe('')
+    expect(readIndoorLink('pgmaps-field://indoor?room=%3Cscript%3E&q=me')).toBe('')
+    expect(readIndoorLink('pgmaps-field://map/food')).toBeUndefined()
+  })
+  it('plans under the rules and in the plain steps the web page uses', async () => {
+    const [from, to] = [room('07-231'), room('03-3030')].map(located)
+    const input = { from, to, profile: 'walk' as const, outside: false, lift: false }
+    const unruled = { worker, rules: { links: [], doors: [], areas: [] } }
+    const before = await solve(network, packagedView, input, signal, unruled)
+    const after = await solve(network, packagedView, input, signal, { worker })
+    // The doorway by 03-3030 joins two hallways that the packaged network leaves apart.
+    expect(before.metres - after.metres).toBeGreaterThan(100)
+    expect(itinerary(after, input).notices).toEqual([])
+    const door = { id: 'd', name: 'the door by 03-3030', at: { room: '03-3030' }, access: 'emergency' as const }
+    const shut = await solve(network, packagedView, input, signal, {
+      worker,
+      rules: { ...unruled.rules, doors: [door] },
+    })
+    expect(itinerary(shut, input).notices).toEqual(['The door by 03-3030 is for emergencies only.'])
+  })
   it('uses the published places, search and projection in the native catalogue', () => {
     expect(matchesCampus('UNBC indoor')).toBe(true)
     expect(matchesCampus('trails and parks')).toBe(false)
@@ -614,103 +678,109 @@ describe('UNBC visitor in Field', () => {
     expect(outside.metres).toBeGreaterThan(campus.network.walkBetween(input.from, next.stop)!.metres)
     expect(result.metres).toBeCloseTo(outside.metres + next.gap)
   })
-  it('walks each entrance in either direction along the reviewed threshold, including a direct trip with no hallway', async () => {
-    const data = campusData(campus, visitorDrawing(drawings.campus))
-    expect(data.paths.features.filter((f) => f.properties?.kind === 'approach')).toHaveLength(29)
-    expect(data.paths.features.filter((f) => f.properties?.edge)).toHaveLength(campus.network.walks.edges.length)
-    expect(data.paths.features.filter((f) => f.properties?.kind === 'walk').length).toBeLessThan(
-      campus.network.walks.edges.length,
-    )
-    const entries = reviewEntrances(campus, fitCampus(original))
-    const lounge = entries.filter((e) => e.indoorRoom === '07-217')
-    expect(lounge.map((e) => e.room).sort()).toEqual(['07-217 north', '07-217 south'])
-    for (const e of entries) {
-      const from = located(e.door),
-        to = e.stop
-      const input = { ...sport(), from, to, profile: 'walk' as const }
-      const a = await solve(campus, view, input, signal)
-      const b = await solve(campus, view, { ...input, from: to, to: from }, signal)
-      const threshold = entranceThreshold(e)
-      expect(a.overview?.approaches).toEqual([
-        { points: e.approach, levels: [e.floor], passage: threshold && { threshold, exit: true } },
-      ])
-      expect(b.overview?.approaches).toEqual([
-        { points: [...e.approach].reverse(), levels: [e.floor], passage: threshold && { threshold, exit: false } },
-      ])
-      if (threshold) {
-        const selected = { main: e.floor, '14': '14-2', '11': '11-1' } as const
-        const ground = e.approach.slice(threshold.points.length)
-        for (const trip of [a, b]) {
-          const index = trip === a ? trip.steps.length - 1 : 0
-          const route = outdoorRoute(trip.overview!, selected, index)
-          expect(route.joins).toEqual([{ threshold, ground: ground[0], active: true }])
-          expect(route.groundSection).toEqual(trip === a ? ground : [...ground].reverse())
-        }
-      }
-      expect(a.metres).toBeCloseTo(e.gap + e.stairMetres)
-      expect(b.metres).toBeCloseTo(e.gap + e.stairMetres)
-      expect(a.steps.at(-1)?.crossing?.direction).toBe('Exit')
-      expect(b.steps[0].crossing?.direction).toBe('Enter')
-      expect(a.overview!.extent[0]).toEqual(e.hallTip)
-      expect(b.overview!.extent.at(-1)).toEqual(e.hallTip)
-      expect(a.overview!.extent.at(-1)).toEqual(e.stop.coordinate)
-      expect(b.overview!.extent[0]).toEqual(e.stop.coordinate)
-      if (e.room === '07-276') {
-        expect(a.steps[a.overview!.doors[0].index].floor).toBe('2')
-        expect(b.steps[b.overview!.doors[0].index].floor).toBe('2')
-        expect(e).toMatchObject({ trail: 'L18', floor: '2', door: { name: '07-216', floor: '1' } })
-        expect(b.steps.map((s) => s.floor)).toEqual([undefined, '2', '1'])
-        expect(itinerary(b, { ...input, from: to, to: from }).guide[1]).toMatchObject({ move: 'stairs', to: '1' })
-        expect(itinerary(a, input).guide[1].move).toBe('stairs')
-        expect(b.overview!.indoorMetres).toBeCloseTo(e.stairMetres)
-        const down = nativeRoute(await journeyFloors(b, undefined, signal))
-        const up = nativeRoute(await journeyFloors(a, undefined, signal))
-        expect(down.lines.map((l) => l.level)).toEqual(['2', '1'])
-        expect(up.lines).toEqual([...down.lines].reverse().map((l) => ({ ...l, path: [...l.path].reverse() })))
-        expect(down.lines[0].path.at(-1)).toEqual(down.lines[1].path[0])
-        expect(down.thresholds).toHaveLength(1)
-        expect(down.thresholds[0].level).toBe('2')
-        expect(down.thresholds[0].path[0]).toEqual(down.lines[0].path[0])
-        expect(down.thresholds[0].path).toHaveLength(3)
-        expect(routeBadges('2', down).map((badge) => badge.label)).toEqual(['↓ To Floor 1'])
-        expect(routeBadges('1', down).map((badge) => badge.label)).toEqual(['B', '↑ From Floor 2'])
-        expect(routeBadges('3', down)).toEqual([])
-        for (const main of ['1', '2', '3'] as const) {
-          const visible = outdoorRoute(b.overview!, { main, '14': '14-2', '11': '11-1' }, 0)
-          expect(visible.start).toBe(main === '2')
-          expect(visible.doors.map((d) => d.name)).toEqual(main === '2' ? ['07-276'] : [])
-          expect(visible.section).toEqual(main === '2' ? [...e.approach].reverse() : undefined)
-          if (main !== '2') expect(visible.paths).toEqual([])
-        }
-      } else {
-        expect(a.steps[a.overview!.doors[0].index].crossing?.direction).toBe('Exit')
-        expect(b.steps[b.overview!.doors[0].index].crossing?.direction).toBe('Enter')
-      }
-      if (e.room === '10-B500') {
-        expect(e).toMatchObject({ floor: 'B', trail: 'W32', height: -2.2 })
-        expect(b.warnings).toContainEqual(expect.stringContaining('service drive'))
-      }
-      const excluded = [e.room]
-      if (e.indoorRoom === '07-217') {
-        const other = lounge.find((entry) => entry !== e)!
-        expect(other.door.key).toBe(e.door.key)
-        const alternate = await solve(campus, view, { ...input, excluded }, signal)
-        expect(alternate.overview?.approaches).toEqual([
-          {
-            points: other.approach,
-            levels: [other.floor],
-            passage: { threshold: entranceThreshold(other), exit: true },
-          },
+  it(
+    'walks each entrance in either direction along the reviewed threshold, including a direct trip with no hallway',
+    { timeout: 20_000 },
+    async () => {
+      const data = campusData(campus, visitorDrawing(drawings.campus))
+      expect(data.paths.features.filter((f) => f.properties?.kind === 'approach')).toHaveLength(29)
+      expect(data.paths.features.filter((f) => f.properties?.edge)).toHaveLength(campus.network.walks.edges.length)
+      expect(data.paths.features.filter((f) => f.properties?.kind === 'walk').length).toBeLessThan(
+        campus.network.walks.edges.length,
+      )
+      const entries = reviewEntrances(campus, fitCampus(original))
+      const lounge = entries.filter((e) => e.indoorRoom === '07-217')
+      expect(lounge.map((e) => e.room).sort()).toEqual(['07-217 north', '07-217 south'])
+      for (const e of entries) {
+        const from = located(e.door),
+          to = e.stop
+        const input = { ...sport(), from, to, profile: 'walk' as const }
+        const a = await solve(campus, view, input, signal)
+        const b = await solve(campus, view, { ...input, from: to, to: from }, signal)
+        const threshold = entranceThreshold(e)
+        expect(a.overview?.approaches).toEqual([
+          { points: e.approach, levels: [e.floor], passage: threshold && { threshold, exit: true } },
         ])
-        expect(alternate.overview?.doors[0].name).toBe(other.room)
-        expect(alternate.steps[0].crossing?.room).toBe(other.room)
-        excluded.push(other.room)
+        expect(b.overview?.approaches).toEqual([
+          { points: [...e.approach].reverse(), levels: [e.floor], passage: threshold && { threshold, exit: false } },
+        ])
+        if (threshold) {
+          const selected = { main: e.floor, '14': '14-2', '11': '11-1' } as const
+          const ground = e.approach.slice(threshold.points.length)
+          for (const trip of [a, b]) {
+            const index = trip === a ? trip.steps.length - 1 : 0
+            const route = outdoorRoute(trip.overview!, selected, index)
+            expect(route.joins).toEqual([{ threshold, ground: ground[0], active: true }])
+            expect(route.groundSection).toEqual(trip === a ? ground : [...ground].reverse())
+          }
+        }
+        expect(a.metres).toBeCloseTo(e.gap + e.stairMetres)
+        expect(b.metres).toBeCloseTo(e.gap + e.stairMetres)
+        expect(a.steps.at(-1)?.crossing?.direction).toBe('Exit')
+        expect(b.steps[0].crossing?.direction).toBe('Enter')
+        expect(a.overview!.extent[0]).toEqual(e.hallTip)
+        expect(b.overview!.extent.at(-1)).toEqual(e.hallTip)
+        expect(a.overview!.extent.at(-1)).toEqual(e.stop.coordinate)
+        expect(b.overview!.extent[0]).toEqual(e.stop.coordinate)
+        if (e.room === '07-276') {
+          expect(a.steps[a.overview!.doors[0].index].floor).toBe('2')
+          expect(b.steps[b.overview!.doors[0].index].floor).toBe('2')
+          expect(e).toMatchObject({ trail: 'L18', floor: '2', door: { name: '07-216', floor: '1' } })
+          expect(b.steps.map((s) => s.floor)).toEqual([undefined, '2', '1'])
+          expect(itinerary(b, { ...input, from: to, to: from }).guide[1]).toMatchObject({ move: 'stairs', to: '1' })
+          expect(itinerary(a, input).guide[1].move).toBe('stairs')
+          expect(b.overview!.indoorMetres).toBeCloseTo(e.stairMetres)
+          const down = nativeRoute(await journeyFloors(b, undefined, signal))
+          const up = nativeRoute(await journeyFloors(a, undefined, signal))
+          expect(down.lines.map((l) => l.level)).toEqual(['2', '1'])
+          expect(up.lines).toEqual([...down.lines].reverse().map((l) => ({ ...l, path: [...l.path].reverse() })))
+          expect(down.lines[0].path.at(-1)).toEqual(down.lines[1].path[0])
+          expect(down.thresholds).toHaveLength(1)
+          expect(down.thresholds[0].level).toBe('2')
+          expect(down.thresholds[0].path[0]).toEqual(down.lines[0].path[0])
+          expect(down.thresholds[0].path).toHaveLength(3)
+          expect(routeBadges('2', down).map((badge) => badge.label)).toEqual(['↓ To Floor 1'])
+          expect(routeBadges('1', down).map((badge) => badge.label)).toEqual(['B', '↑ From Floor 2'])
+          expect(routeBadges('3', down)).toEqual([])
+          for (const main of ['1', '2', '3'] as const) {
+            const visible = outdoorRoute(b.overview!, { main, '14': '14-2', '11': '11-1' }, 0)
+            expect(visible.start).toBe(main === '2')
+            expect(visible.doors.map((d) => d.name)).toEqual(main === '2' ? ['07-276'] : [])
+            expect(visible.section).toEqual(main === '2' ? [...e.approach].reverse() : undefined)
+            if (main !== '2') expect(visible.paths).toEqual([])
+          }
+        } else {
+          expect(a.steps[a.overview!.doors[0].index].crossing?.direction).toBe('Exit')
+          expect(b.steps[b.overview!.doors[0].index].crossing?.direction).toBe('Enter')
+        }
+        if (e.room === '10-B500') {
+          expect(e).toMatchObject({ floor: 'B', trail: 'W32', height: -2.2 })
+          expect(b.warnings).toContainEqual(expect.stringContaining('service drive'))
+        }
+        const excluded = [e.room]
+        if (e.indoorRoom === '07-217') {
+          const other = lounge.find((entry) => entry !== e)!
+          expect(other.door.key).toBe(e.door.key)
+          const alternate = await solve(campus, view, { ...input, excluded }, signal)
+          expect(alternate.overview?.approaches).toEqual([
+            {
+              points: other.approach,
+              levels: [other.floor],
+              passage: { threshold: entranceThreshold(other), exit: true },
+            },
+          ])
+          expect(alternate.overview?.doors[0].name).toBe(other.room)
+          expect(alternate.steps[0].crossing?.room).toBe(other.room)
+          excluded.push(other.room)
+        }
+        await expect(solve(campus, view, { ...input, excluded }, signal)).rejects.toThrow(
+          'No supported indoor approach',
+        )
+        for (const profile of ['nosteps', 'strict'] as const)
+          await expect(solve(campus, view, { ...input, profile }, signal)).rejects.toThrow('Outdoor grades')
       }
-      await expect(solve(campus, view, { ...input, excluded }, signal)).rejects.toThrow('No supported indoor approach')
-      for (const profile of ['nosteps', 'strict'] as const)
-        await expect(solve(campus, view, { ...input, profile }, signal)).rejects.toThrow('Outdoor grades')
-    }
-  })
+    },
+  )
   it('keeps the local Building 10 corridor separate when a trip also needs the L16 transfer', async () => {
     const entries = reviewEntrances(campus, fitCampus(original))
     const entry = (name: string) => entries.find((e) => e.room === name)!

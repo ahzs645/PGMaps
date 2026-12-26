@@ -26,13 +26,13 @@ describe('chart selections on the map', () => {
     expect(residents.describe(rows[6])).toBe('No reading')
     const paint = residents.paint
     if (typeof paint === 'string') throw Error('Expected row-based paint')
-    expect(paint.slice(0, 2)).toEqual(['match', ['get', 'row']])
+    expect(paint.slice(0, 2)).toEqual(['match', ['to-string', ['get', 'row']]])
     for (const { properties } of data.features) {
       const row = properties!.row
       let color = paint.at(-1)
       for (let i = 2; i < paint.length - 1; i += 2) {
         const group = paint[i]
-        if (Array.isArray(group) && (group as number[]).includes(row)) color = paint[i + 1]
+        if (Array.isArray(group) && (group as string[]).includes(String(row))) color = paint[i + 1]
       }
       expect(color).toEqual(residents.keys[row].color)
     }

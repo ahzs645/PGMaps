@@ -6,15 +6,18 @@ import type { Floor, Visitor } from '@/pages/dev-indoor-maps/campus'
 import { lowerHall } from '@/pages/dev-indoor-maps/lowerFloors'
 import { findModelRooms } from '@/pages/dev-indoor-maps/modelNumbers'
 import { searchMapPlaces } from '@/pages/dev-indoor-maps/placeSearch'
-import { indoors, type Journey } from '@/pages/dev-indoor-maps/campusJourney'
+import { indoors } from '@/pages/dev-indoor-maps/campusJourney'
 import { groundReader, networkSlopes, type GroundHeight } from '@/pages/dev-indoor-maps/campusGround'
 import grid from '@/pages/dev-indoor-maps/campus-ground.json'
 import { drawingAppearance } from '@/pages/dev-indoor-maps/presentation'
 import { visitorLabels } from '@/pages/dev-indoor-maps/roomLabels'
-import { campusData, itinerary, loadCampus, located, solve } from './campus'
+import { campusData, itinerary, loadCampus, located, openLink, solve } from './campus'
 import { toByteArray } from 'base64-js'
-import { intoCars } from '@/pages/dev-indoor-maps/liftCars'
-import { journeyFloors } from '@/pages/dev-indoor-maps/tripShape'
+import { readStatsPacket } from '@/pages/dev-indoor-maps/campusStats'
+import type { PlannedTrip } from '@/pages/dev-indoor-maps/planTrip'
+import obstacles from '@/pages/dev-indoor-maps/route-obstacles.json?raw'
+import { stepMap, type StepMap } from '@/pages/dev-indoor-maps/stepMap'
+import { campusOffices } from './offices'
 import { isMainFloor, type SceneEvent, type Command, type Level } from './model'
 import { floorScene, nativeFloor, nativeRoute, numberedRoom, visitorDrawing, visitorNumbers } from './nativeFloor'
 import { useLiveAction } from '../components/useLiveAction'
@@ -33,11 +36,14 @@ type Props = {
   /** Dark appearance draws the whole drawing, paper included, through the shared filter. */
   dark: boolean
   query: string
+  /** The place on show, as `floor/number`, to say who is there. */
+  place?: string
   command?: { id: number; action: Command }
   level: Level
   drawing: boolean
   slopes: boolean
   loadGround(): Promise<string>
+  loadSteps(): Promise<string>
   loadDetails(level: Floor): Promise<string>
   load(): Promise<string>
   report(event: SceneEvent): Promise<void>
@@ -49,11 +55,13 @@ function mount(
   send: (event: SceneEvent) => void,
   surface: ReturnType<typeof floorCanvas>,
   loadGround: Props['loadGround'],
+  loadSteps: Props['loadSteps'],
 ) {
-  const { drawings, routeWorker } = bundle
+  const { drawings, worker } = bundle
   const campus = loadCampus(bundle.campus)
-  send({ type: 'ready', data: campusData(campus, visitorDrawing(drawings.campus)) })
   const locations = visitorNumbers(campus)
+  const offices = campusOffices(campus, locations, located)
+  send({ type: 'ready', data: campusData(campus, visitorDrawing(drawings.campus), offices.browse()) })
   // Keep just the active scene. Switching theatre detail or returning from
   // the optional drawing reuses the decoded triangles without a second read.
   let prepared: ReturnType<typeof floorScene> | undefined
@@ -67,10 +75,20 @@ function mount(
         return undefined
       }))
   }
+  let around: Promise<StepMap | undefined> | undefined
+  // Read with the first directions. Without it a trip keeps the visitor's own steps.
+  function steps() {
+    return (around ??= loadSteps()
+      .then((bytes) => stepMap(readStatsPacket(toByteArray(bytes), campus.manifest), JSON.parse(obstacles)))
+      .catch(() => {
+        around = undefined
+        return undefined
+      }))
+  }
   let view: Visitor | undefined
   let drawing = false
   let rooms = false
-  let route: Journey | undefined
+  let route: PlannedTrip | undefined
   let request: AbortController | undefined
   let level: Floor = '1'
   let plan = false
@@ -154,11 +172,20 @@ function mount(
         type: 'results',
         query,
         places: query.trim() ? searchMapPlaces(campus, query.trim()).slice(0, 35).map(located) : [],
-        locations: findModelRooms(locations, query),
+        locations: findModelRooms(locations, query).map(offices.found),
+        offices: offices.search(query),
       })
+    },
+    here(place: string) {
+      send({ type: 'here', ...offices.here(place) })
     },
     async run({ id, action }: NonNullable<Props['command']>) {
       switch (action.type) {
+        case 'open': {
+          const asked = openLink({ ...campus, modelRooms: locations }, action.query)
+          if (asked) send(asked)
+          break
+        }
         case 'route': {
           clear()
           const controller = new AbortController()
@@ -169,13 +196,12 @@ function mount(
               { directions: (...args) => visitor().directions(...args) },
               action.input,
               controller.signal,
+              { worker, stepMap: await steps() },
             )
             if (controller.signal.aborted) return
             if (!trip.steps.length) throw Error('Choose two different destinations.')
-            const [floors, height] = await Promise.all([
-              journeyFloors(trip, routeWorker, controller.signal).then(intoCars),
-              trip.overview?.walks.length ? ground() : undefined,
-            ])
+            const { floors } = trip
+            const height = trip.overview?.walks.length ? await ground() : undefined
             if (controller.signal.aborted) return
             route = trip
             surface.route(floors)
@@ -235,11 +261,13 @@ export default function IndoorDOM({
   load,
   loadDetails,
   loadGround,
+  loadSteps,
   slopes,
   report,
   plan,
   dark,
   query,
+  place,
   command,
   level,
   drawing,
@@ -286,6 +314,7 @@ export default function IndoorDOM({
   const read = useLiveAction(load)
   const details = useLiveAction(loadDetails)
   const ground = useLiveAction(loadGround)
+  const around = useLiveAction(loadSteps)
   const latest = useLiveAction(report)
   const fail = useLiveAction(
     (error: unknown) =>
@@ -304,7 +333,7 @@ export default function IndoorDOM({
       .then((data) => openVisitor(data, lifetime.signal))
       .then((bundle) => {
         if (lifetime.signal.aborted) return
-        current = mount(host.current!, bundle, send, surface.current!, ground)
+        current = mount(host.current!, bundle, send, surface.current!, ground, around)
         send({ type: 'notices', text: bundle.notices })
         setScene(current)
       })
@@ -315,7 +344,7 @@ export default function IndoorDOM({
       current?.dispose()
       lifetime.abort()
     }
-  }, [latest, read, fail, ground])
+  }, [latest, read, fail, ground, around])
   useEffect(() => {
     if (scene && slopes) void scene.slopes().catch(() => latest({ type: 'slopes' }))
   }, [scene, slopes, latest])
@@ -335,6 +364,9 @@ export default function IndoorDOM({
   }, [scene, level, steps, drawing, details])
   useEffect(() => scene?.mode(plan), [scene, plan])
   useEffect(() => scene?.search(query), [scene, query])
+  useEffect(() => {
+    if (place) scene?.here(place)
+  }, [scene, place])
   const id = command?.id
   const dispatch = useLiveAction((current: ReturnType<typeof mount>) => {
     if (command) void current.run(command).catch(fail)

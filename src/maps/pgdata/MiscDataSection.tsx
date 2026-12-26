@@ -1,3 +1,5 @@
+import { EV_LEVELS, evLevel } from '@/lib/mapApps/evLegend'
+import { CategoryClusterLayer } from '@/components/map/CategoryClusterLayer'
 import { legendHeading } from '@/lib/legendHeading'
 import { readWalkabilityLink, writeWalkabilityModel } from './walkabilityLink'
 import { writeCanueGrid } from './canue/grid'
@@ -21,8 +23,10 @@ import {
   type MapTableOptions,
   type MapTableSource,
 } from '@/components/map/useMapTable'
-import { Map as PgMap, MapClusterLayer, MapMarker, MapPopup, MapScaleBar, MarkerContent } from '@/components/ui/map'
-import { MapFillLayer, MapHeatmapLayer } from '@/components/ui/map-layers'
+import { Map as PgMap, MapMarker, MapPopup, MapScaleBar, MarkerContent } from '@/components/ui/map'
+import { DensityLayer } from '@/components/map/DensityLayer'
+import { evDensity } from '@/lib/mapApps/evDensity'
+import { MapFillLayer } from '@/components/ui/map-layers'
 import { MapPopupCard } from '@/components/ui/map-popup-card'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { PG_CENTER } from '@/components/ui/map-styles'
@@ -104,6 +108,9 @@ import {
   useIcbcData,
 } from './icbc'
 import { icbcParams } from './icbcData'
+import { writeLitterLink, writeWarsLink, writeWaterLink } from '@/lib/mapApps/mapLinks'
+import { useWaterLink } from './water/useWaterData'
+import { walkabilityGridName } from './walkabilityPresets'
 import {
   WARS_TIMELINE_WINDOW_OPTIONS,
   WarsLayer,
@@ -114,7 +121,6 @@ import {
   WarsSourceNotes,
   useWarsData,
 } from './wars'
-import { DEFAULT_WARS_HEATMAP, serializeWarsHeatmapSettings } from './WarsHeatmapControls'
 import {
   OPEN_LITTER_TIMELINE_WINDOW_OPTIONS,
   formatLitterName,
@@ -236,6 +242,14 @@ function MobileEvStationFeatureCard({ station, onClose }: { station: EvChargingF
 const NO_CANUE_SELECTIONS: readonly CanueVariableSelection[] = []
 const NO_CANUE_FEATURE_STATE: Record<string, { value: number | null }> = {}
 
+const evLevelColors = EV_LEVELS.map(({ color }) => color)
+const describeEvStation = ({ properties: station }: EvChargingFeature) => ({
+  id: station.id ?? '',
+  color: EV_LEVELS[evLevel(station.dcFast, station.level2)].color,
+  title: station.name || 'Charging station',
+  subtitle: station.network,
+})
+
 function EvChargingLegend({
   showPoints,
   showHeatmap,
@@ -249,9 +263,9 @@ function EvChargingLegend({
     <div className="w-full space-y-2 text-xs text-muted-foreground">
       {showPoints && (
         <div className="space-y-1">
-          <LegendItem color="#0ea5e9" label="Stations and small clusters" active />
-          <LegendItem color="#22c55e" label="25-124 station clusters" active />
-          <LegendItem color="#f97316" label="125+ station clusters" active />
+          {EV_LEVELS.map(({ label, color }) => (
+            <LegendItem key={label} color={color} label={label} active />
+          ))}
         </div>
       )}
       {showHeatmap && (
@@ -468,6 +482,7 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
     searchParams.get('walkabilityHeatmap'),
     readWalkabilityLink(searchParams).tuning,
   )
+  useWaterLink(searchParams)
   const water = useWaterData(activeTab === 'water')
   const flood = useFloodData(activeTab === 'flood')
   const bcer = useBcerData(activeTab === 'bcer')
@@ -521,44 +536,39 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
       activeTab === 'icbc' && icbc.showPoints,
       activeTab !== 'icbc' || icbc.showHeatmap,
     )
-    if (activeTab === 'wars' && wars.selectedSpecies !== 'all') params.set('warsSpecies', wars.selectedSpecies)
-    else params.delete('warsSpecies')
-    if (activeTab === 'wars' && !wars.showPoints) params.set('warsPoints', '0')
-    else params.delete('warsPoints')
-    if (activeTab === 'wars' && wars.showHeatmap) params.set('warsHeatmap', '1')
-    else params.delete('warsHeatmap')
-    const heatmapOptions = serializeWarsHeatmapSettings(wars.heatmapSettings)
-    if (activeTab === 'wars' && heatmapOptions !== serializeWarsHeatmapSettings(DEFAULT_WARS_HEATMAP)) {
-      params.set('warsHeatmapOptions', heatmapOptions)
-    } else {
-      params.delete('warsHeatmapOptions')
-    }
+    writeWarsLink(
+      params,
+      activeTab === 'wars'
+        ? {
+            species: wars.selectedSpecies,
+            points: wars.showPoints,
+            heat: wars.showHeatmap,
+            settings: wars.heatmapSettings,
+            winterRange: wars.showWinterRange,
+          }
+        : undefined,
+    )
     if (activeTab === 'wars' && wars.showHotspots) params.set('warsHotspots', '1')
     else params.delete('warsHotspots')
-    if (activeTab === 'wars' && wars.showWinterRange) params.set('warsWinterRange', '1')
-    else params.delete('warsWinterRange')
     if (
       activeTab !== 'wars' ||
       (searchParams.get('warsWinterRangeMode') !== 'inline' && searchParams.get('warsWinterRangeMode') !== 'blob')
     ) {
       params.delete('warsWinterRangeMode')
     }
-    if (activeTab === 'openLitterMap' && openLitterMap.selectedCategory !== 'all') {
-      params.set('litterCategory', openLitterMap.selectedCategory)
-    } else {
-      params.delete('litterCategory')
-    }
-    if (activeTab === 'openLitterMap' && openLitterMap.selectedObject !== 'all') {
-      params.set('litterObject', openLitterMap.selectedObject)
-    } else {
-      params.delete('litterObject')
-    }
-    if (activeTab === 'openLitterMap' && !openLitterMap.showPoints) params.set('litterPoints', '0')
-    else params.delete('litterPoints')
-    if (activeTab === 'openLitterMap' && openLitterMap.showHeatmap) params.set('litterHeatmap', '1')
-    else params.delete('litterHeatmap')
-    if (activeTab === 'openLitterMap' && openLitterMap.showHexes) params.set('litterHexes', '1')
-    else params.delete('litterHexes')
+    writeLitterLink(
+      params,
+      activeTab === 'openLitterMap'
+        ? {
+            category: openLitterMap.selectedCategory,
+            object: openLitterMap.selectedObject,
+            points: openLitterMap.showPoints,
+            heat: openLitterMap.showHeatmap,
+            hexes: openLitterMap.showHexes,
+          }
+        : undefined,
+    )
+    writeWaterLink(params, activeTab === 'water' ? { view: water.layerMode, heat: water.showHeatmap } : undefined)
     if (activeTab === 'walkability' && walkability.selectedVariantId !== WALKABILITY_DEFAULT_VARIANT)
       params.set('walkability', walkability.selectedVariantId)
     else params.delete('walkability')
@@ -633,6 +643,8 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
     openLitterMap.showHeatmap,
     openLitterMap.showHexes,
     openLitterMap.showPoints,
+    water.layerMode,
+    water.showHeatmap,
     walkability.displayMode,
     walkability.heatmapOptionState,
     walkability.heatmapFactorWeights,
@@ -967,6 +979,12 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
               ? walkabilityLegendGroups(walkability)
               : []
   const miscLegend = legendHeading(MISC_LEGEND_TITLES[activeTab], legendGroups)
+  // The grids have no yearly files, so their own year stands in for the period.
+  const canueStatus = selectedCanueV2Selection
+    ? `${getCanueV2VariableLabel(selectedCanueV2Selection)} | ${selectedCanueV2Selection.year}`
+    : selectedCanueDataset
+      ? `${selectedCanueDataset.label} | ${canuePeriodLabel}`
+      : 'Canadian urban environment data'
   const canueLegendLabel = selectedCanueV2Selection
     ? getCanueV2VariableLabel(selectedCanueV2Selection)
     : selectedCanueFile
@@ -1294,7 +1312,7 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
               </div>
               <div className="truncate text-xs text-muted-foreground">
                 {activeTab === 'canue'
-                  ? `${selectedCanueDataset?.label || 'Dataset'} | ${canuePeriodLabel}`
+                  ? canueStatus
                   : activeTab === 'ev'
                     ? `${filteredEvStations.features.length.toLocaleString(DEFAULT_LOCALE)} stations | ${evShowPoints ? 'points' : 'points off'}${evShowHeatmap ? ' + heatmap' : ''}`
                     : activeTab === 'icbc'
@@ -1305,7 +1323,9 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
                           ? `${openLitterMap.selectedCategory === 'all' ? 'All categories' : formatLitterName(openLitterMap.selectedCategory)}${openLitterMap.selectedObject === 'all' ? '' : ` › ${formatLitterName(openLitterMap.selectedObject)}`} | ${openLitterMap.filteredFeatures.length.toLocaleString(DEFAULT_LOCALE)} records`
                           : activeTab === 'walkability'
                             ? walkability.displayMode === 'heatmap'
-                              ? `${walkability.selectedHeatmapVariant?.label || 'Citywide MI grid'}`
+                              ? walkability.selectedHeatmapVariant
+                                ? walkabilityGridName(walkability.selectedHeatmapVariant)
+                                : 'Citywide MI grid'
                               : `${walkability.selectedVariant?.label || 'Variant'} | ${walkability.features.length.toLocaleString(DEFAULT_LOCALE)} communities`
                             : activeTab === 'water'
                               ? `${water.facilities.length.toLocaleString(DEFAULT_LOCALE)} facilities | ${water.filteredSamples.length.toLocaleString(DEFAULT_LOCALE)} sample rows`
@@ -1422,41 +1442,23 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
               )}
 
               {activeTab === 'ev' && evShowHeatmap && filteredEvStations.features.length > 0 && (
-                <MapHeatmapLayer
-                  data={filteredEvStations}
-                  intensityStops={[
-                    [0, 0.7],
-                    [5, 1.1],
-                    [10, 1.5],
-                  ]}
-                  radiusStops={[
-                    [0, 6],
-                    [5, 18],
-                    [10, 30],
-                  ]}
-                  opacity={0.78}
-                  colorRamp={[
-                    [0, 'rgba(14, 165, 233, 0)'],
-                    [0.2, '#67e8f9'],
-                    [0.5, '#22c55e'],
-                    [0.8, '#fde047'],
-                    [1, '#f97316'],
-                  ]}
-                />
+                <DensityLayer data={filteredEvStations} density={evDensity} />
               )}
 
               {activeTab === 'ev' && evShowPoints && filteredEvStations.features.length > 0 && (
-                <MapClusterLayer
-                  data={filteredEvStations}
-                  clusterColors={['#0ea5e9', '#22c55e', '#f97316']}
-                  clusterThresholds={[25, 125]}
-                  pointColor="#0ea5e9"
-                  onPointClick={(feature) => {
-                    const station = feature as EvChargingFeature
+                <CategoryClusterLayer
+                  data={filteredEvStations.features}
+                  colors={evLevelColors}
+                  describe={describeEvStation}
+                  onPointClick={(id) =>
                     setSelectedEvStation((current) =>
-                      current?.properties?.id === station.properties?.id ? null : station,
+                      String(current?.properties?.id) === id
+                        ? null
+                        : ((filteredEvStations.features as EvChargingFeature[]).find(
+                            (station) => String(station.properties?.id) === id,
+                          ) ?? null),
                     )
-                  }}
+                  }
                 />
               )}
 

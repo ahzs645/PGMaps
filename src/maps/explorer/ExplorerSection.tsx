@@ -19,7 +19,6 @@ import { ALL_DATASET_IDS, useExplorerFilters } from './hooks/useExplorerFilters'
 import { useExplorerItems } from './hooks/useExplorerItems'
 import { useExplorerMapData } from './hooks/useExplorerMapData'
 import { useExplorerSearch } from './hooks/useExplorerSearch'
-import { useExplorerTimeline } from './hooks/useExplorerTimeline'
 import type { ExplorerDatasetId, ExplorerItem } from './types'
 import { ToolState } from '@/lib/state/web/ToolState'
 import { restaurantBindings } from '@/maps/foodmap/state/web'
@@ -58,8 +57,7 @@ function ExplorerPage() {
     showHeatmap,
     setShowHeatmap,
   } = useExplorerFilters()
-  const { dateFrom, dateTo } = useExplorerTimeline(dateRange)
-  const { allItems, heatmapDatasets, loading, errors } = useExplorerItems(activeDatasetIds, dateFrom, dateTo)
+  const { allItems, heatmapDatasets, loading, errors } = useExplorerItems(activeDatasetIds, dateRange)
   const { filteredItems, datasetStats, selectedItem, geometrySet, datasetSet } = useExplorerSearch({
     allItems,
     geometryFilters,

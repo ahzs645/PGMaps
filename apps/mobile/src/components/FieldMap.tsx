@@ -36,7 +36,16 @@ import {
   type MapRef,
   type CameraRef,
 } from '@maplibre/maplibre-react-native'
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { IndoorMap, type IndoorShell } from '../indoor/IndoorMap'
 import { CampusLayers, campusCamera, type CampusOverlay } from '../indoor/CampusLayers'
 import { useNativeTerrain } from '../maps/useNativeTerrain'
@@ -268,7 +277,10 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       },
       async showAttribution() {
         if (!native.current) throw Error('Wait for the map to open.')
-        await native.current.showAttribution()
+        // MapLibre's own dialog is empty for a map saved on the phone: it reads the credits from the network.
+        const saved = props.workspace.offline ? mapImageCredit(props.mapStyle) : ''
+        if (saved) Alert.alert('Map information', saved)
+        else await native.current.showAttribution()
       },
       async view() {
         if (!native.current) throw Error('Wait for the map to open.')
@@ -378,6 +390,10 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
   }, [followed, followFix, followHeading, reduced])
   const pack = useMemo(() => packFeatures(props.issues, props.activeIssueId), [props.issues, props.activeIssueId])
   const counts = useMemo(() => countStyle(props.mapStyle, dark), [props.mapStyle, dark])
+  const rendered = useCallback(
+    async (layers: string[]) => (await native.current?.queryRenderedFeatures({ layers })) ?? [],
+    [],
+  )
   if (ski) return null
   const fieldLayers = special ? null : (
     <>
@@ -385,6 +401,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         transitView={transitView}
         counts={counts}
         styleRevision={styleRevision}
+        rendered={rendered}
         workspace={props.workspace}
         labels={props.labels}
         drawing={props.drawing}

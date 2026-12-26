@@ -1,3 +1,4 @@
+import { clusterRadius } from '@/lib/mapApps/clusters'
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Map, MapPopup, MapScaleBar } from '@/components/ui/map'
 import { MapPieClusterLayer } from '@/components/ui/map-layers'
@@ -177,6 +178,7 @@ function LocationMap({
       <MapPieClusterLayer
         data={clusterData}
         bandColors={BAND_COLORS}
+        clusterRadius={clusterRadius}
         expandOverlappingPoints
         onPointClick={(properties) => {
           const next = byId.get(String(properties.featureKey ?? ''))

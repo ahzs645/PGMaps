@@ -65,7 +65,7 @@ export function Cloudburst({ close, fix }: Props) {
       <SafeAreaProvider style={{ backgroundColor: theme.tableSurface }}>
         <SafeAreaView style={{ flex: 1 }}>
           <View style={{ ...mapHeader.row, paddingHorizontal: 10, paddingVertical: 4 }}>
-            <RoundButton label="Return to Maps" symbol="cancel" onPress={close} />
+            <RoundButton label="Close Cloudburst" symbol="cancel" onPress={close} />
             <Text numberOfLines={1} style={{ ...text, flex: 1, fontSize: 17, fontWeight: '600' }}>
               {title}
             </Text>

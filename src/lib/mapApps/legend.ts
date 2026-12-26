@@ -28,7 +28,13 @@ export type LegendSection = {
   entries: readonly LegendEntry[]
   /** `given` keeps the entries as listed; otherwise points, lines and areas are each kept together. */
   order?: 'given'
+  /** A continuous scale, drawn as one bar. `entries` still name its two ends. */
+  gradient?: LegendGradient
+  /** What a larger mark means, drawn after the entries. */
+  size?: LegendSize
 }
+export type LegendSize = { minLabel: string; maxLabel: string; sizes: number[] }
+export type LegendGradient = { colors: readonly string[]; minLabel: string; maxLabel: string }
 
 /** The same visible entries drive the expanded sections and the collapsed colour strip. */
 export function sectionedLegend(title: string, groups: LegendSection[], subtitle = '') {

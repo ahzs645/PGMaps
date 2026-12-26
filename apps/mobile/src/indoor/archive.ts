@@ -9,6 +9,7 @@ import second from '@/pages/dev-indoor-maps/floor-details-2.bin'
 import third from '@/pages/dev-indoor-maps/floor-details-3.bin'
 import fourth from '@/pages/dev-indoor-maps/floor-details-4.bin'
 import ground from '@/pages/dev-indoor-maps/campus-ground.bin'
+import statistics from '@/pages/dev-indoor-maps/campus-stats.bin'
 import pin from '@/pages/dev-indoor-maps/visitor.json'
 import archive from '../../../../scripts/indoor-maps/visitor.zip'
 
@@ -28,6 +29,11 @@ export async function loadDetails(floor: Floor) {
 
 export async function loadGround() {
   return fromByteArray(await bundled(ground))
+}
+
+/** What lies round each hallway, for the plain steps. */
+export async function loadSteps() {
+  return fromByteArray(await bundled(statistics))
 }
 
 export async function loadVisitor() {

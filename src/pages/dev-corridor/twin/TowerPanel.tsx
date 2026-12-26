@@ -7,7 +7,7 @@ import { exposureOf } from './exposure'
 import { LineScope } from './LineScope'
 import { Dot, Section, Sources, Stepper } from './parts'
 import { SpanChart } from './SpanChart'
-import { SpanTallTrees } from './TallTrees'
+import { SpanTallTrees } from './TallTrees.tsx'
 import { useTwin } from './store'
 
 const PartsDialog = lazy(() => import('./PartsDialog'))

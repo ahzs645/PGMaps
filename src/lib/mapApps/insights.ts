@@ -30,9 +30,17 @@ export type ToolData = {
   icbc?: { count: number; dataset: string; match: string; municipality: string; byType?: Record<string, number> }
   wars?: { year: number; quantity: number; month: number | null }
   flood?: { mode: import('../../maps/pgdata/floodData').FloodPointMode; score: number; updated: string }
-  water?: { id: string; name: string; city: string; unique: boolean }
+  water?: {
+    id: string
+    name: string
+    city: string
+    unique: boolean
+    type?: string
+    kinds?: import('../../maps/pgdata/water/noticeKinds').WaterNoticeKind[]
+  }
   assessed?: Reading
   assessmentHistory?: number[]
+  parcel?: { land: Reading; building: Reading; category: import('../../maps/bcassessment/types').PropertyCategory }
   pid?: string
   assessmentId?: string
   yearBuilt?: number

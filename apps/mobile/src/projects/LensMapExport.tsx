@@ -1,3 +1,4 @@
+import { gradientStop } from '../maps/gradientStop'
 import { FieldGroup, ListItem, RNHostView } from '@expo/ui'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, PixelRatio, View } from 'react-native'
@@ -88,7 +89,7 @@ function ImageWriter({
                 <Defs key={i}>
                   <LinearGradient id="lab-colors" x1="0%" y1="0%" x2="100%" y2="0%">
                     {mark.colors.map((color, j) => (
-                      <Stop key={j} offset={j / Math.max(1, mark.colors.length - 1)} stopColor={color} />
+                      <Stop key={j} offset={j / Math.max(1, mark.colors.length - 1)} {...gradientStop(color)} />
                     ))}
                   </LinearGradient>
                 </Defs>

@@ -11,7 +11,7 @@ import { Drill, LevelBadge, readingText, Section, Sources } from './parts'
 import { sources } from './sources'
 import { Clearance } from './SpanChart'
 import { useTwin } from './store'
-import { TallTrees } from './TallTrees'
+import { TallTrees } from './TallTrees.tsx'
 
 /** Canadian fire weather index classes, as British Columbia names them. */
 const dangerOf = (fwi: number) => (fwi >= 30 ? 'Extreme' : fwi >= 19 ? 'High' : fwi >= 9 ? 'Moderate' : 'Low')

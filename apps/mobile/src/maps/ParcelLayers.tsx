@@ -2,15 +2,23 @@ import { useState, useMemo, useEffect, memo } from 'react'
 import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native'
 import type { Place } from '@/lib/mapApps/places'
 import { amendmentsStyle, parcelOverlapStyle } from '@/maps/bcassessment/bylaws/amendmentStyle'
+import { readAssessmentLink } from '@/lib/mapApps/mapLinks'
 import { above } from './layerOrder'
+import { useMapLink, type MapLink } from './mapLink'
 
 type ReviewLayer = { place: Place; label: string; id?: string; geometry: GeoJSON.Geometry }
-export function useParcelLayers(active: boolean, rows: Place[], selected?: Place) {
+export function useParcelLayers(active: boolean, rows: Place[], selected?: Place, link?: MapLink) {
   const [inventory, loaded] = useState<typeof import('@/maps/bcassessment/bylaws/amendmentMap') | null>()
   const [shown, toggle] = useState(false)
   const [year, choose] = useState('all')
   const [addresses, include] = useState(false)
   const [review, display] = useState<ReviewLayer>()
+  useMapLink(link, 'assessment', (params) => {
+    const next = readAssessmentLink(params)
+    toggle(next.amendments)
+    choose(next.amendmentYear)
+    include(next.amendmentAddresses)
+  })
   if (review && (!active || selected !== review.place)) display(undefined)
   useEffect(() => {
     if (!active || !shown || inventory !== undefined) return

@@ -14,11 +14,13 @@ export type { Floor, Profile, FacilityLevel, XY }
 export type Destination = CampusPlace & { coordinate: XY }
 export type Mode = 'campus' | '3d' | 'plan'
 export type Level = Floor | FacilityLevel
-export type Panel = 'search' | 'from' | 'to' | 'directions' | 'entrances' | 'steps' | 'about'
+export type Panel = 'search' | 'from' | 'to' | 'directions' | 'entrances' | 'steps' | 'about' | 'offices' | 'here'
 export type Trip = {
   steps: { message: string; level?: Level; facility?: FacilitySection }[]
   /** The same steps as a guide gives them (`tripGuide.ts`). */
   guide: GuideStep[]
+  /** Locked doors, closures and lifts out of service on the way now. */
+  notices: string[]
   warnings: string[]
   distance: string
   floors?: NativeRoute
@@ -27,6 +29,22 @@ export type Trip = {
   extent: XY[]
   link: string
 }
+/** An office, a group or a person as a row: where it is, and its page. */
+export type OfficeRow = {
+  key: string
+  name: string
+  detail: string
+  person: boolean
+  url?: string
+  /** `url` books it. */
+  booking?: boolean
+  /** The room directions lead to. */
+  place?: Destination
+  /** Or a room the map can only point at, with the way to its door or hallway where one is known. */
+  location?: ModelRoom
+  way?: Destination
+}
+export type Occupants = { key: string; rows: OfficeRow[]; way?: Destination }
 export type CampusData = {
   paths: GeoJSON.FeatureCollection
   buildings: { id: string; at: XY; initial?: Floor; floors?: Floor[] }[]
@@ -37,6 +55,7 @@ export type CampusData = {
   suggestions: Destination[]
   facilities: FacilityStop[]
   examples: [Destination, Destination][]
+  offices: { title: string; rows: OfficeRow[] }[]
 }
 export type RouteInput = {
   from: Destination
@@ -46,7 +65,10 @@ export type RouteInput = {
   lift: boolean
   excluded?: string[]
 }
+/** What a link to this map asks for, in the web page's own words. A new object for every link opened. */
+export type IndoorLink = { query: string }
 export type Command =
+  | { type: 'open'; query: string }
   | { type: 'room'; level: Floor; number: string }
   | { type: 'floor'; level: Floor }
   | { type: 'focus'; place: Destination }
@@ -55,6 +77,8 @@ export type Command =
   | { type: 'route'; input: RouteInput }
   | { type: 'show'; index?: number; guide?: StepGuide }
   | { type: 'clear' | 'fit' }
+/** A room the map has only a location for, with the place directions to it lead to where there is one. */
+export type FoundRoom = ModelRoom & { way?: Destination }
 export type SceneEvent =
   | { type: 'ready'; data: CampusData }
   | { type: 'slopes'; lines?: NetworkSlopes['lines'] }
@@ -64,8 +88,11 @@ export type SceneEvent =
   | { type: 'rooms'; drawn: boolean }
   | { type: 'pick'; place: Destination }
   | { type: 'location'; location: ModelRoom }
-  | { type: 'results'; query: string; places: Destination[]; locations: ModelRoom[] }
+  | { type: 'results'; query: string; places: Destination[]; locations: FoundRoom[]; offices: OfficeRow[] }
+  | ({ type: 'here' } & Occupants)
   | { type: 'route'; id: number; trip?: Trip; error?: string }
+  /** What the link of `open` leads to. A place is picked as if tapped. */
+  | { type: 'opened'; from: Destination; route?: RouteInput; index?: number }
   | { type: 'failure'; message: string }
   | { type: 'notices'; text: string }
 

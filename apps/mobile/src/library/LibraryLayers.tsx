@@ -1,3 +1,4 @@
+import { clusterRadius } from '@/lib/mapApps/clusters'
 import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native'
 import { useMemo } from 'react'
 import type { LibraryMapData } from './mapData'
@@ -36,7 +37,7 @@ export function LibraryLayers({ shown }: { shown: LibraryMapData | null }) {
           layout={{ 'line-join': 'round', 'line-cap': 'round' }}
         />
       </GeoJSONSource>
-      <GeoJSONSource id="library-points" data={points} cluster clusterRadius={36} clusterMaxZoom={14}>
+      <GeoJSONSource id="library-points" data={points} cluster clusterRadius={clusterRadius} clusterMaxZoom={14}>
         <Layer
           type="circle"
           id="library-clusters"

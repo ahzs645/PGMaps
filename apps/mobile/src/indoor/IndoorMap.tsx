@@ -39,10 +39,10 @@ import type { FloorHit } from '@/pages/dev-indoor-maps/floorOverlay'
 import { followFloorCamera, type FloorHandle } from './meshCamera'
 import type { CampusCamera, CampusOverlay } from './CampusLayers'
 import { CampusSheet, detail } from './CampusSheet'
-import { loadVisitor, loadDetails, loadGround } from './archive'
+import { loadVisitor, loadDetails, loadGround, loadSteps } from './archive'
 import { ManeuverCard, TripCard } from './TripCards'
 import { useCampus, useFollowing, type CampusController } from './useCampus'
-import { buildingOf, floorGroups, isMainFloor, levelTitle, type XY } from './model'
+import { buildingOf, floorGroups, isMainFloor, levelTitle, type IndoorLink, type XY } from './model'
 import IndoorDOM from './IndoorDOM'
 import FacilityDOM from './FacilityDOM'
 
@@ -50,6 +50,8 @@ export type IndoorInfo = { button(onPress: () => void): ReactNode; showAttributi
 /** What the shell lends the indoor map, which opens over Explorer like a mini map. */
 export type IndoorShell = {
   info: IndoorInfo
+  /** The place or trip a link opened the map for. */
+  link?: IndoorLink
   close(): void
   /** The map's appearance, which the floor drawings follow. */
   dark: boolean
@@ -73,11 +75,17 @@ type Props = IndoorShell & {
 
 export function IndoorMap(props: Props) {
   const [attempt, retry] = useState(0)
+  // Another link is another visit: the map starts again at what it asks for.
+  const [link, follow] = useState(props.link)
+  if (props.link && props.link !== link) {
+    follow(props.link)
+    retry((a) => a + 1)
+  }
   return <Screen key={attempt} {...props} retry={() => retry((a) => a + 1)} />
 }
 
-function Screen({ close, info, publish, retry, map, campusView, ...shell }: Props & { retry(): void }) {
-  const c = useCampus()
+function Screen({ close, info, publish, retry, map, campusView, link, ...shell }: Props & { retry(): void }) {
+  const c = useCampus(link)
   const theme = useMapTheme()
   const { height, width } = useWindowDimensions()
   const small = height < 520 && width > height
@@ -264,6 +272,8 @@ function Screen({ close, info, publish, retry, map, campusView, ...shell }: Prop
           load={loadVisitor}
           loadDetails={loadDetails}
           loadGround={loadGround}
+          loadSteps={loadSteps}
+          place={c.place}
           slopes={c.slopes && c.grades === undefined}
           level={level}
           drawing={c.drawing}
@@ -504,6 +514,9 @@ function Footer({ c }: { c: CampusController }) {
         next={() => (index === trip.steps.length - 1 ? c.end() : c.show(index + 1))}
       />
     )
+  const here = c.here?.rows ?? []
+  const room = to?.name ?? c.location?.number
+  const goal = to ?? c.here?.way
   return trip ? (
     <Glass style={ui.card}>
       <View accessible accessibilityLiveRegion="polite">
@@ -513,6 +526,11 @@ function Footer({ c }: { c: CampusController }) {
         <Text style={{ color: theme.label, fontSize: 17, fontWeight: '600' }} numberOfLines={3}>
           {c.from?.name + ' → ' + to?.name}
         </Text>
+        {trip.notices.map((notice) => (
+          <Text key={notice} style={{ color: theme.label }}>
+            {notice}
+          </Text>
+        ))}
         {trip.warnings.length ? (
           <Text style={{ color: theme.secondaryLabel }} numberOfLines={2}>
             {trip.warnings[0] + ' See Steps for details.'}
@@ -533,14 +551,27 @@ function Footer({ c }: { c: CampusController }) {
     <View pointerEvents="box-none" style={ui.group}>
       {to || c.location ? (
         <Glass style={[ui.row, ui.selected]}>
-          <View style={{ flex: 1 }}>
+          <Pressable
+            testID="indoor-place"
+            style={{ flex: 1 }}
+            disabled={!here.length}
+            accessibilityRole={here.length ? 'button' : 'text'}
+            accessibilityHint={here.length ? 'Shows who is here' : undefined}
+            onPress={() => c.open('here')}
+          >
             <Text style={{ fontWeight: '600', fontSize: 16, color: theme.label }}>
-              {to?.name ?? c.location?.number}
+              {here.length === 1 ? here[0].name : room}
             </Text>
             <Text style={{ fontSize: 14, color: theme.secondaryLabel }} numberOfLines={2}>
-              {to ? detail(to) : placeDescription(c.location!)}
+              {here.length === 1
+                ? here[0].detail
+                : here.length
+                  ? here.map((row) => row.name).join(', ')
+                  : to
+                    ? detail(to)
+                    : placeDescription(c.location!, !!c.here?.way)}
             </Text>
-          </View>
+          </Pressable>
           <RoundButton symbol="cancel" label="Clear place" onPress={c.end} />
         </Glass>
       ) : null}
@@ -549,7 +580,12 @@ function Footer({ c }: { c: CampusController }) {
       ) : null}
       <View style={ui.row}>
         {to ? <ActionButton symbol="place" label="Start here" onPress={c.startHere} /> : null}
-        <ActionButton primary symbol="fit" label="Directions" onPress={() => c.open('directions')} />
+        <ActionButton
+          primary
+          symbol="fit"
+          label="Directions"
+          onPress={() => (goal ? c.walkTo(goal) : c.open('directions'))}
+        />
       </View>
     </View>
   )

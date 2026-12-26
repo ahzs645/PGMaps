@@ -48,7 +48,7 @@ import { areaColour, areaWords } from './closedAreaView'
 import { OutdoorMarks } from './OutdoorMarks'
 import { CampusBuildings } from './CampusBuildings'
 import { CampusRoads } from './CampusRoads'
-import { ParkingStalls } from './ParkingStalls'
+import { ParkingStalls } from './ParkingStalls.tsx'
 import { StallNumbers } from './StallNumbers'
 import { city, cityLines, extent, fitCampus, original, pixel, shellHash } from './alignment'
 import { MatchCorners } from './MatchCorners'
@@ -98,8 +98,8 @@ import { headingOf, stepCamera } from './stepCamera'
 import { useDark } from './useDark'
 
 const PlaceEditLayers = lazy(() => import('./PlaceEditLayers'))
-const HistoryLayers = lazy(() => import('./CampusHistory').then((m) => ({ default: m.HistoryLayers })))
-const HistoryTimeline = lazy(() => import('./CampusHistory').then((m) => ({ default: m.HistoryTimeline })))
+const HistoryLayers = lazy(() => import('./CampusHistory.tsx').then((m) => ({ default: m.HistoryLayers })))
+const HistoryTimeline = lazy(() => import('./CampusHistory.tsx').then((m) => ({ default: m.HistoryTimeline })))
 const EditorMapTools = lazy(() => import('./editor/EditorMapTools'))
 
 const forestry = JSON.parse(rawForestry) as GeoJSON.Feature<GeoJSON.Polygon>

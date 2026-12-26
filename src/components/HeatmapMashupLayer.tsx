@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { MapHeatmapLayer } from '@/components/ui/map-layers'
-import { buildHeatmapRamp } from '@/components/ui/map-styles'
+import { DensityLayer } from '@/components/map/DensityLayer'
+import { explorerDensity } from '@/lib/mapApps/explorerDensity'
 
 export interface HeatmapDataset {
   id: string
@@ -19,7 +19,7 @@ export function HeatmapMashupLayer({ datasets, visible }: HeatmapMashupLayerProp
     () =>
       datasets.map((ds) => ({
         id: ds.id,
-        ramp: buildHeatmapRamp(ds.color),
+        density: explorerDensity(ds.color),
         data: {
           type: 'FeatureCollection' as const,
           features: ds.points.map((p) => ({
@@ -35,21 +35,7 @@ export function HeatmapMashupLayer({ datasets, visible }: HeatmapMashupLayerProp
   return (
     <>
       {layers.map((layer) => (
-        <MapHeatmapLayer
-          key={layer.id}
-          data={layer.data}
-          visible={visible}
-          intensityStops={[
-            [0, 0.3],
-            [9, 1],
-          ]}
-          radiusStops={[
-            [0, 6],
-            [9, 22],
-          ]}
-          opacity={0.6}
-          colorRamp={layer.ramp}
-        />
+        <DensityLayer key={layer.id} data={layer.data} visible={visible} density={layer.density} />
       ))}
     </>
   )

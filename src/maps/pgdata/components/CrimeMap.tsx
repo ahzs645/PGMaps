@@ -1,15 +1,15 @@
 import { crimeWeight, crimeDensity } from '../crimeData'
 import { useMemo } from 'react'
-import { MapClusterLayer, MapMarker, MapPopup, MapScaleBar, MarkerContent } from '@/components/ui/map'
+import { MapMarker, MapPopup, MapScaleBar, MarkerContent } from '@/components/ui/map'
 import { useFlyToSelection } from '@/components/ui/map-fly-to'
-import { MapHeatmapLayer } from '@/components/ui/map-layers'
+import { CategoryClusterLayer } from '@/components/map/CategoryClusterLayer'
+import { DensityLayer } from '@/components/map/DensityLayer'
 import { KeyValueRows } from '@/components/ui/map-panels'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { SharedMap } from '@/components/ui/persistent-map'
 import { formatDate } from '@/lib/format'
 import { getCrimeCategory, getCrimeCategoryColor, CRIME_CATEGORY_COLORS } from '../constants'
-import type { CrimeIncident, CrimeCategory } from '../types'
-import { hexToRgba } from '@/lib/color'
+import type { CrimeIncident } from '../types'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
 import { formatCrimeTime } from './CrimeTable'
 
@@ -24,11 +24,13 @@ interface CrimeMapProps {
   table: MapTableController
 }
 
-type CrimeFeatureProperties = {
-  id: number
-  crimeType: string
-  category: string
-}
+const categoryColors = Object.values(CRIME_CATEGORY_COLORS)
+const describeIncident = ({ properties: incident }: { properties: CrimeIncident }) => ({
+  id: incident.id,
+  color: getCrimeCategoryColor(incident.crimeType),
+  title: incident.crimeType,
+  subtitle: [formatDate(incident.date), incident.address].filter(Boolean).join(' · '),
+})
 
 function CrimeHeatmapLayer({ incidents }: { incidents: CrimeIncident[] }) {
   const heatmapWeight = crimeWeight(incidents.length)
@@ -44,7 +46,7 @@ function CrimeHeatmapLayer({ incidents }: { incidents: CrimeIncident[] }) {
     [incidents, heatmapWeight],
   )
 
-  return <MapHeatmapLayer data={geojson} {...crimeDensity} />
+  return <DensityLayer data={geojson} density={crimeDensity} />
 }
 
 export function CrimeMap({
@@ -63,31 +65,17 @@ export function CrimeMap({
     return map
   }, [incidents])
 
-  const collectionsByCategory = useMemo(() => {
-    if (!showCrimeLayer) return []
-    const grouped = new Map<CrimeCategory, GeoJSON.FeatureCollection<GeoJSON.Point, CrimeFeatureProperties>>()
-
-    incidents.forEach((inc) => {
-      const category = getCrimeCategory(inc.crimeType)
-      if (!grouped.has(category)) {
-        grouped.set(category, { type: 'FeatureCollection', features: [] })
-      }
-      grouped.get(category)!.features.push({
-        type: 'Feature',
-        geometry: {
-          type: 'Point',
-          coordinates: [inc.longitude, inc.latitude],
-        },
-        properties: {
-          id: inc.id,
-          crimeType: inc.crimeType,
-          category,
-        },
-      })
-    })
-
-    return Array.from(grouped.entries()).sort((a, b) => a[0].localeCompare(b[0]))
-  }, [incidents, showCrimeLayer])
+  const points = useMemo(
+    () =>
+      incidents.map(
+        (incident): GeoJSON.Feature<GeoJSON.Point, CrimeIncident> => ({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [incident.longitude, incident.latitude] },
+          properties: incident,
+        }),
+      ),
+    [incidents],
+  )
 
   useFlyToSelection(selectedIncident, { zoom: 15 })
 
@@ -98,31 +86,18 @@ export function CrimeMap({
         <MapScaleBar position="bottom-left" className="max-md:hidden" />
 
         {/* Crime cluster layers */}
-        {showCrimeLayer &&
-          !showHeatmap &&
-          collectionsByCategory.map(([category, collection]) => {
-            const color = CRIME_CATEGORY_COLORS[category]
-            const clusterColors: [string, string, string] = [hexToRgba(color, 0.65), hexToRgba(color, 0.8), color]
-            return (
-              <MapClusterLayer<CrimeFeatureProperties>
-                key={category}
-                data={collection}
-                pointColor={color}
-                clusterColors={clusterColors}
-                clusterThresholds={[50, 200]}
-                onPointClick={(feature) => {
-                  const id = feature.properties?.id
-                  if (id == null) return
-                  const selected = incidentById.get(id)
-                  if (selectedIncident?.id === id) {
-                    onIncidentClear()
-                    return
-                  }
-                  if (selected) onIncidentClick(selected)
-                }}
-              />
-            )
-          })}
+        {showCrimeLayer && !showHeatmap && (
+          <CategoryClusterLayer
+            data={points}
+            colors={categoryColors}
+            describe={describeIncident}
+            onPointClick={(id) => {
+              const incident = incidentById.get(Number(id))
+              if (selectedIncident && String(selectedIncident.id) === id) onIncidentClear()
+              else if (incident) onIncidentClick(incident)
+            }}
+          />
+        )}
 
         {showCrimeLayer && showHeatmap && <CrimeHeatmapLayer incidents={incidents} />}
 

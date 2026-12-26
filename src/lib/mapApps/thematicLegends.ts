@@ -3,7 +3,14 @@ import { WINTER_RANGE_SPECIES, WINTER_RANGE_FALLBACK } from './wildlifeLegend'
 import { WALKABILITY_MI_BANDS } from '../../maps/pgdata/walkabilityMiBands'
 import { SURFACE_SCALE } from '../../maps/pgdata/surfaceTemperature'
 import { heatLayers } from './heatLegend'
-import { parcels, boundaryLabel, sectionedLegend, type LegendEntry, type LegendSection } from './legend'
+import {
+  parcels,
+  boundaryLabel,
+  sectionedLegend,
+  type LegendEntry,
+  type LegendSection,
+  type LegendSize,
+} from './legend'
 
 export const parcelKey = {
   title: 'ParcelMap',
@@ -24,6 +31,9 @@ export const crashTypes: LegendSection = {
   columns: 2,
   entries: ICBC_CRASH_TYPE_LEGEND.map(({ label, color }) => ({ label, color, symbol: 'point' })),
 }
+
+/** A crash location's mark grows with its crashes, from 8 to 28 pixels across (`getIcbcMarkerSize`). */
+export const crashSizes: LegendSize = { minLabel: 'Small', maxLabel: 'High', sizes: [8, 16, 28] }
 
 export { densityScale, type DensityMetric } from './densityLegend'
 
