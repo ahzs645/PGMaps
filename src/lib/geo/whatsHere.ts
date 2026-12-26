@@ -65,6 +65,8 @@ function hostOf(url: string): string {
 
 /** Layers drawn only to show a state (a hover ring, a selection halo): never a feature of their own. */
 const STATE_LAYER = /(^|[-_])(hover|hovered|highlight|highlighted|selected|selection|halo|hit|hitbox|focus)([-_]|$)/i
+/** Whether a layer only shows a state of another one. */
+export const isStateLayer = (layerId: string) => STATE_LAYER.test(layerId)
 /** Endings that name the drawing rather than the data: "parks-fill" and "parks-outline" are both "Parks". */
 const DRAWING_SUFFIX =
   /([-_](fill|line|outline|stroke|circle|circles|symbol|symbols|label|labels|points|point|layer|extrusion|casing|icon|icons))+$/i

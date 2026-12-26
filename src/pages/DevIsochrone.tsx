@@ -7,6 +7,7 @@ import { defineTableSource, MapTableBridge, useMapTable, useMapTableState } from
 import { useWalkCamera } from './dev-isochrone/useWalkCamera'
 import { Button } from '@/components/ui/button'
 import { Map, MapControls, type MapRef } from '@/components/ui/map'
+import { MapSaveHtmlButton } from '@/components/ui/map-save-html'
 import { InlineAlert, MapSidebarShell, SearchInput } from '@/components/ui/map-panels'
 import { ListState, ResultRow } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -317,6 +318,7 @@ function Explorer({ model, setCity }: { model: Model; setCity: (city: CityId) =>
               <button onClick={locate} title="Use my location" aria-label="Use my location">
                 <LocateFixed size={19} />
               </button>
+              <MapSaveHtmlButton />
             </div>
           </MapControls>
         }

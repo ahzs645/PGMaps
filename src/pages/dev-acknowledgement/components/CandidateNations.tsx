@@ -7,6 +7,7 @@ import { sourceMeta } from '../data'
 import { findNationProfile } from '../organizations/nations'
 import { reasonFor } from '../reasons'
 import type { CandidateNation, RelationshipGraph, SourceKey } from '../types'
+import { NationLogo } from './NationLogo'
 
 type Group = 'documented' | 'published' | 'context' | 'consultation'
 const GROUPS: ReadonlyArray<{ id: Group; title: string; note?: string }> = [
@@ -86,6 +87,7 @@ function NationRow({
       </div>
       {open && (
         <div id={`${id}-sources`} className="ml-6 mt-1.5 space-y-1.5 text-xs leading-5">
+          {profile && <NationLogo profile={profile} />}
           {profile?.website && <ExternalLink href={profile.website}>{profile.canonical} website</ExternalLink>}
           {graph?.sources
             .filter((source) => refs.has(source.id))

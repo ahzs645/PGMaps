@@ -61,14 +61,33 @@ export interface Closure {
   from?: string
   to?: string
 }
+/** A fence round an area outdoors, which the campus model builds (`fencePieces.ts`). */
+export interface AreaFence {
+  kind: FenceKind
+  /** Metres to the top. */
+  height: number
+  /** Each by the place at its middle, longitude and latitude, and its metres across. It stays on the closest side. */
+  gates?: { at: XZ; width: number }[]
+}
+export const fenceKinds = { mesh: 'Wire mesh', rails: 'Rails', boards: 'Wooden boards' } as const
+export type FenceKind = keyof typeof fenceKinds
+/** What one that was just drawn starts with. */
+export const newFence: AreaFence = { kind: 'mesh', height: 2 }
+export const FENCE_HEIGHT = { min: 0.5, max: 5 }
+export const GATE_WIDTH = { min: 0.8, max: 15 }
 export interface ClosedArea {
   id: string
   name: string
   floor: CampusFloor | '11-1' | '11-2' | '14-1' | '14-2' | '14-3' | 'outdoors'
   /** The drawing's metres, x and z, indoors. Longitude and latitude outdoors. The first point is not repeated. */
   ring: XZ[]
-  /** Nobody can cross a closed one. Directions go round one to avoid where a way round is not much longer. */
-  mode: 'closed' | 'avoid'
+  /**
+   * Nobody can cross a closed one. Directions go round one to avoid where a way round is not much longer.
+   * An open one is only fenced: people walk in through its gates.
+   */
+  mode: 'closed' | 'avoid' | 'open'
+  /** Outdoors. The fence stands there in place of the red or amber of other areas. */
+  fence?: AreaFence
   reason?: string
   /** Campus dates, or dates with times. A last date counts to the end of that day. */
   from?: string
@@ -243,16 +262,46 @@ function moment(value: string, end: boolean): Date {
   if (value.includes('T')) return readCampusTime(value)!
   return campusTime(Date.parse(value + 'T00:00:00Z') / 86_400_000 + Number(end), 0)
 }
+function fenceOf(value: unknown): AreaFence {
+  check(record(value), 'The fence must be an object.')
+  only(value, ['kind', 'height', 'gates'])
+  const { kind, height, gates } = value
+  check(
+    typeof kind === 'string' && Object.keys(fenceKinds).includes(kind),
+    'The fence must be "mesh", "rails" or "boards".',
+  )
+  const within = (n: unknown, { min, max }: { min: number; max: number }): n is number =>
+    typeof n === 'number' && n >= min && n <= max
+  check(within(height, FENCE_HEIGHT), 'A fence is 0.5 to 5 metres high.')
+  check(gates === undefined || Array.isArray(gates), 'The gates must be a list.')
+  return {
+    kind: kind as FenceKind,
+    height,
+    ...(gates?.length && {
+      gates: gates.map((gate: unknown) => {
+        check(record(gate), 'A gate must be an object.')
+        only(gate, ['at', 'width'])
+        check(within(gate.width, GATE_WIDTH), 'A gate is 0.8 to 15 metres wide.')
+        return { at: point(gate.at, 'The middle of a gate'), width: gate.width }
+      }),
+    }),
+  }
+}
 export const checkAreas = (file: unknown): Checked<ClosedArea> =>
   checkList(file, 'areas', (row) => {
-    only(row, ['id', 'name', 'floor', 'ring', 'mode', 'reason', 'from', 'to', 'hours', 'note'])
+    only(row, ['id', 'name', 'floor', 'ring', 'mode', 'reason', 'from', 'to', 'hours', 'note', 'fence'])
     const { id, name } = identity(row)
     const { floor, mode } = row
     check(
       floors.includes(floor) || facilityFloors.includes(floor) || floor === 'outdoors',
       'The floor must be B, 1, 2, 3, 4 or "outdoors".',
     )
-    check(mode === 'closed' || mode === 'avoid', 'The mode must be "closed" or "avoid".')
+    const fence = row.fence === undefined ? undefined : fenceOf(row.fence)
+    check(!fence || floor === 'outdoors', 'Only an area outdoors can have a fence.')
+    check(
+      mode === 'closed' || mode === 'avoid' || (mode === 'open' && fence),
+      'The mode must be "closed" or "avoid", or "open" with a fence.',
+    )
     check(Array.isArray(row.ring), 'It needs a ring of points.')
     const ring = row.ring.map((p: unknown) => point(p, 'Each corner'))
     const last = ring.at(-1)
@@ -272,7 +321,7 @@ export const checkAreas = (file: unknown): Checked<ClosedArea> =>
       floor: floor as ClosedArea['floor'],
       ring,
       mode,
-      ...given({ reason: text(row, 'reason'), from, to, hours, note: text(row, 'note') }),
+      ...given({ reason: text(row, 'reason'), from, to, hours, note: text(row, 'note'), fence }),
     }
   })
 export function crossesItself(ring: readonly XZ[]) {
@@ -356,7 +405,9 @@ export function areaState({ from, to, hours }: Pick<ClosedArea, 'from' | 'to' | 
 }
 /** A lift or stairs, or a door closed for a while, has the dates of an area and no hours. */
 export const outagesAt = ({ outages = [] }: CampusRules, at: Date) => outages.filter((o) => areaState(o, at).on)
-export const areasAt = (rules: CampusRules, at: Date) => rules.areas.filter((area) => areaState(area, at).on)
+/** The areas that stop or turn people away then. One that is only fenced does neither. */
+export const areasAt = (rules: CampusRules, at: Date) =>
+  rules.areas.filter((area) => area.mode !== 'open' && areaState(area, at).on)
 
 /** "Until 5 January", "From 2 to 5 January at 8:00" and the like, for people looking at one. */
 export function areaDates({ from, to }: Pick<ClosedArea, 'from' | 'to'>): string | undefined {

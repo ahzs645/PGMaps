@@ -25,6 +25,11 @@ const palette: Record<string, string> = {
   UNK: grey,
 }
 export const species = (code: string) => palette[code] ?? (code ? '#613b32' : grey)
+/** The classes the canopy and slope pictures are drawn in. */
+export const surfaceClasses = () => ({
+  canopy: { breaks: canopy, colors: chmColours },
+  slope: { breaks: [10, 20, 30, 40, 60], colors: green },
+})
 function ramp(v: number | null, b: number[], colours: string[]) {
   if (v == null || !Number.isFinite(v)) return grey
   const i = b.findIndex((n) => v <= n)

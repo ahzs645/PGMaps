@@ -41,6 +41,12 @@ export function decodeGrid(layer: RegionalLayer, buffer: ArrayBuffer) {
   return { sample, value }
 }
 
+/** Every cell of a layer, `NaN` where it has none. */
+export async function regionalValues(layer: RegionalLayer, signal: AbortSignal) {
+  const { value } = decodeGrid(layer, await read(layer.file, signal))
+  return Float32Array.from({ length: layer.width * layer.height }, (_, i) => value(i))
+}
+
 export async function regionalGrid(layer: RegionalLayer, signal: AbortSignal) {
   const { sample, value } = decodeGrid(layer, await read(layer.file, signal))
   const canvas = document.createElement('canvas')

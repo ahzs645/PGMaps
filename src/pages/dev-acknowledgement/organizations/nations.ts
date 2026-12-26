@@ -13,8 +13,17 @@ import nationRegistryData from '../../../../vendor/bcdatamapper/datascrapers/man
 export type NationStatus = 'nation' | 'people-group' | 'unlisted'
 
 export type NationRegistryEntry = {
+  /** Permanent, and the same in PofBC, which files the Nations' logos by it. The graph's id where it has one. */
+  id: string
   canonical: string
   kind: 'nation' | 'people-group'
+  /** Absent for peoples and alliances. */
+  government?: 'first-nation' | 'nation-government'
+  /** The federal number. The Province's community layer gives two First Nations one name, so join by this. */
+  bandNumber?: string
+  /** The `id` of the national government a village belongs to. */
+  partOf?: string
+  treaty?: { name: string; effective: string }
   aliases?: string[]
   graphNationId?: string
   /** Reads with "the" in a sentence, as peoples' names do. */

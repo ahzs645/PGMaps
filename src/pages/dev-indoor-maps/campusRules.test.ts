@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { insideMetres } from './areaShape'
-import { areaDates, areaState, checkAreas, checkDoors, checkLinks, doorState } from './campusRules'
+import { areaDates, areasAt, areaState, checkAreas, checkDoors, checkLinks, doorState } from './campusRules'
 import { readCampusTime } from './openHours'
 
 const at = (text: string) => readCampusTime(text)!
@@ -82,6 +82,35 @@ describe('the files', () => {
     [{ ...area, name: ' ' }, /name/],
   ])('refuse the area %j', (row, message) => {
     expect(messages(checkAreas({ version: 1, areas: [row] }))).toEqual([expect.stringMatching(message)])
+  })
+  it('read a fence round an area outdoors, and refuse one that cannot be built', () => {
+    const outdoors = {
+      ...area,
+      floor: 'outdoors',
+      ring: [
+        [-122.81, 53.89],
+        [-122.809, 53.89],
+        [-122.809, 53.891],
+      ],
+    }
+    const fence = { kind: 'mesh', height: 2.4, gates: [{ at: [-122.8095, 53.89], width: 6 }] }
+    const read = (row: object) => checkAreas({ version: 1, areas: [row] })
+    expect(read({ ...outdoors, fence }).items[0].fence).toEqual(fence)
+    expect(read({ ...outdoors, mode: 'open', fence }).problems).toEqual([])
+    for (const [row, message] of [
+      [{ ...outdoors, mode: 'open' }, /"open" with a fence/],
+      [{ ...area, fence }, /Only an area outdoors/],
+      [{ ...outdoors, fence: { ...fence, kind: 'hedge' } }, /"mesh", "rails"/],
+      [{ ...outdoors, fence: { ...fence, height: 20 } }, /metres high/],
+      [{ ...outdoors, fence: { ...fence, gates: [{ at: [1], width: 6 }] } }, /middle of a gate/],
+      [{ ...outdoors, fence: { ...fence, gates: [{ ...fence.gates[0], width: 0 }] } }, /metres wide/],
+      [{ ...outdoors, fence: { ...fence, colour: 'red' } }, /"colour"/],
+    ] as const)
+      expect(messages(read(row)), JSON.stringify(row)).toEqual([expect.stringMatching(message)])
+    // One that is only fenced turns nobody away.
+    const rules = (mode: string) => ({ links: [], doors: [], areas: read({ ...outdoors, mode, fence }).items })
+    expect(areasAt(rules('open'), at('2026-07-01T12:00'))).toEqual([])
+    expect(areasAt(rules('closed'), at('2026-07-01T12:00'))).toHaveLength(1)
   })
   it('drop a repeated first corner', () => {
     const [read] = checkAreas({ version: 1, areas: [{ ...area, ring: [...area.ring, [0, 0]] }] }).items

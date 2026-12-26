@@ -3,6 +3,10 @@ import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { InfoTip } from '@/components/ui/info-tip'
 import { Map, MapControls, MapMarker, MarkerContent, type MapViewport } from '@/components/ui/map'
+import { FileCode2 } from 'lucide-react'
+import { CarriedWithMap } from '@/components/ui/map-carried'
+import { MapControlButton } from '@/components/ui/map-control-button'
+import { useMapSaveHtml } from '@/components/ui/map-save-html'
 import { MapImageLayer } from '@/components/ui/map-layers'
 import { basemapStyles, SatelliteImagery } from '@/components/ui/map-satellite-imagery'
 import { InlineAlert, KeyValueRows, MapSwatch, SidebarSection } from '@/components/ui/map-panels'
@@ -23,6 +27,7 @@ import { cellValue, styleLegend } from '@/lib/rasterSources/style'
 import { crsProjection, windowCellOf, type RasterWindow } from '@/lib/rasterSources/window'
 import { LidarGalleryLayers, LidarLayersControl, LidarLayersPane, LidarTerrain } from '../LidarMap'
 import { LidarToolLayout } from '../LidarToolLayout'
+import { lidarSideGrid, publishedGrids } from '../carried'
 import { useLidarBasemap } from '../lidarFrame'
 import type { AnalysisSummary } from '../types'
 import {
@@ -116,6 +121,19 @@ function differencePicture(grid: LidarGrid, comparison: MapComparison): CornerPi
   }
 }
 
+/** The panels are too small for a status bar, where a map keeps *Save as a web page*. */
+function SavePanel() {
+  const { open, dialog } = useMapSaveHtml()
+  return (
+    <>
+      <MapControlButton label="Save the comparison as a web page" onClick={open}>
+        <FileCode2 className="size-4" aria-hidden="true" />
+      </MapControlButton>
+      {dialog}
+    </>
+  )
+}
+
 function Panel({
   title,
   subtitle,
@@ -188,6 +206,7 @@ function Panel({
               first ? (
                 <MapControls position="top-right" showZoom showCompass comparison>
                   <LidarLayersControl />
+                  <SavePanel />
                 </MapControls>
               ) : null
             }
@@ -452,6 +471,21 @@ export function ChmMapsWorkspace({
               ) : undefined
             }
           >
+            {/* Saved from this panel, the page holds every map of the comparison. */}
+            <CarriedWithMap
+              give={() => ({
+                grids:
+                  grid && style
+                    ? [
+                        lidarSideGrid(grid, style),
+                        ...COMPARED_MAPS.flatMap((id) => {
+                          const read = reads[id]
+                          return read?.state === 'ready' ? publishedGrids(id, read.side, grid, style) : []
+                        }),
+                      ]
+                    : [],
+              })}
+            />
             {lidar.side && (
               <MapImageLayer
                 id="chm-lidar"

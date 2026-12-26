@@ -800,7 +800,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       : undefined
   // The rest are found by a search, and one that is chosen shows.
   const keptMark = (mark ?? (asked && isMark(asked) ? asked : undefined))?.id
-  const visible = useMemo(() => marks && plainMarks(marks, keptMark), [marks, keptMark])
+  const visible = useMemo(() => marks && plainMarks(marks, keptMark, safety), [marks, keptMark, safety])
   const { endOf, waiting: measuringEnd } = useMarkEnds(routing || (!!mark && !placing), walkingCampus)
   const markStop = mark && endOf(mark)
   const askedStop = asked && isMark(asked) && to ? endOf(asked) : undefined
@@ -815,7 +815,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const [viaOutside, setViaOutside] = useState(saved?.via ?? false)
   // Asked about only while something on campus opens, shuts or is blocked off by the clock.
   const [leaving, setLeaving] = useState(saved?.at)
-  const { rules, timed, areas, shut } = useCampusRules({ editing: !!editor, leaving, network: campus.network })
+  const { rules, timed, areas, fences, shut } = useCampusRules({ editing: !!editor, leaving, network: campus.network })
   const tapAccess = useTapAccess()
   const [excludedEntrances, setExcludedEntrances] = useState<ReadonlySet<string>>(saved?.excluded ?? new Set())
   const [review, setReview] = useState<{ rows: Entrance[]; selected: Entrance }>()
@@ -2551,6 +2551,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               outline={outline}
               editing={editing}
               indoorPaths={displayedPaths}
+              signs={marks}
+              fences={fences}
               areas={editor !== 'access' && editor !== 'plan' && inLayers('areas') ? areas : undefined}
               shut={shut}
               accessEditor={
@@ -2617,7 +2619,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               marks={
                 measuring || !inLayers('marks', editor === 'offices' && !inEditor ? 'walk' : editor)
                   ? undefined
-                  : editor || safety
+                  : editor
                     ? marks
                     : visible
               }
