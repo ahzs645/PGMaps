@@ -53,6 +53,15 @@ export function LitterControls({ w }: { w: Workspace }) {
         enabled={w.extras.heat}
         toggle={data.toggleHeat}
       />
+      <DensityToggle
+        id="litter-hexes"
+        label="Hexagons by item count"
+        enabled={data.hexesOn}
+        toggle={data.toggleHexes}
+      />
+      {w.extras.heat || data.hexesOn ? (
+        <DensityToggle id="litter-points" label="Show reports" enabled={data.points} toggle={data.togglePoints} />
+      ) : null}
       <Text>
         {(bounds ? 'In view' : 'All results') +
           ' · ' +
@@ -62,7 +71,10 @@ export function LitterControls({ w }: { w: Workspace }) {
           ' items'}
       </Text>
       <FieldGroup.SectionFooter>
-        <Text>Each point is one report. The heatmap gives more weight to reports with more items.</Text>
+        <Text>
+          Each point is one report. The heatmap gives more weight to reports with more items. Hexagons add up the items
+          inside them and get smaller as you zoom in.
+        </Text>
       </FieldGroup.SectionFooter>
     </FieldGroup.Section>
   )

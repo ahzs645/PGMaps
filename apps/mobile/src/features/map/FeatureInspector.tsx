@@ -9,7 +9,7 @@ import type { RecordTarget } from '../../components/RecordSheet'
 import { Supporting } from '../../components/native/Supporting'
 import { distanceKmToGeometry } from '@/lib/mapApps/proximity'
 import { Directions } from '../../components/Directions'
-import { featureDetails, resultSubtitle } from '@/lib/mapApps/featureDetails'
+import { destinationFor, featureDetails, resultSubtitle } from '@/lib/mapApps/featureDetails'
 import { DownloadAction } from '../../offline/DownloadPanels'
 import type { Workspace } from '../../maps/useMapWorkspace'
 
@@ -102,7 +102,7 @@ export function FeatureInspector({
         {info.primary.map((line) => (
           <Text key={line}>{line}</Text>
         ))}
-        <Directions place={detail} />
+        {destinationFor(detail) ? <Directions place={detail} /> : null}
         {info.note ? (
           <FieldGroup.SectionFooter>
             <Text>{info.note}</Text>

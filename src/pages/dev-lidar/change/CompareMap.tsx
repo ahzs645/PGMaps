@@ -8,7 +8,7 @@ import { scenarioLabel, type ForestScenario } from '@/lib/forestry/forestSimulat
 import type { SmartStatus } from '@/lib/forestry/smartForest'
 import { useClipboardText } from '@/hooks/useClipboardText'
 import { useEffect, useMemo, useState, useRef } from 'react'
-import { Minus, Plus, RotateCcw, Link2, PersonStanding, Mountain, Focus } from 'lucide-react'
+import { FileCode2, Minus, Plus, RotateCcw, Link2, PersonStanding, Mountain, Focus } from 'lucide-react'
 import { MapComparison } from '@/components/ui/map-comparison'
 import { ObservationTimeline } from '@/components/ui/observation-timeline'
 import { EventProgression } from '@/components/ui/event-progression'
@@ -17,6 +17,9 @@ import { encodeCamera, localFrame } from '@/lib/geo/sceneCamera'
 import { observations, observation, imageOf, withImage, type Landscape } from './landscape'
 import type { Destination, Visit } from './useSurveyMaps'
 import { sites, type Site } from './surveys'
+import { useSaveHtmlOf } from '@/components/ui/map-save-html'
+import { carryWithMap } from '@/lib/mapHtml/carried'
+import { surveyData } from '../carried'
 import { MapGradientLegendItem, MapOverlay, MapSwatch, MapToolbarButton } from '@/components/ui/map-panels'
 import { cellCenter, cellHeights, surfaces, viewLabel, type Mode, type Pair, type Tile, type View } from './surveys'
 import {
@@ -342,6 +345,9 @@ export function CompareMap({
       primary.off('moveend', enterSite)
     }
   }, [primary, pair, fireDay, markers, tile.id, changeSite])
+  // The saved page is the left map's, with both surveys in it to compare.
+  const save = useSaveHtmlOf(primary ?? null)
+  useEffect(() => (primary ? carryWithMap(primary, () => surveyData(tile, left)) : undefined), [primary, tile, left])
   const share = async () => {
     if (!primary) return
     const url = new URL(window.location.href)
@@ -379,6 +385,7 @@ export function CompareMap({
   const active = mode === 'single' ? 0 : side
   return (
     <div className="flex size-full flex-col">
+      {save.dialog}
       <div className="relative min-h-0 flex-1">
         <MapComparison
           first={a}
@@ -458,6 +465,13 @@ export function CompareMap({
                 </MapToolbarButton>
                 <MapToolbarButton aria-label="Copy view link" title="Copy view link" onClick={share}>
                   <Link2 size={16} />
+                </MapToolbarButton>
+                <MapToolbarButton
+                  aria-label="Save as a web page"
+                  title="Save both surveys as a web page"
+                  onClick={save.open}
+                >
+                  <FileCode2 size={16} />
                 </MapToolbarButton>
               </MapOverlay>
               <Legend dots={display.dots} inspect={display.inspect} views={shown.map((i) => views[i])} />

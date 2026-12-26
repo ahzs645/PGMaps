@@ -27,6 +27,12 @@ export const waterShowBoundariesAtom = choice('show-boundaries', true)
 export const waterBoundaryMetricAtom = choice<WaterBoundaryMetric>('boundary-metric', 'facilities')
 export const waterSelectedBoundaryAtom = choice<string | null>('selected-boundary', null)
 export const waterLayerModeAtom = choice<WaterLayerMode>('layer-mode', 'facilities')
+/** What the boundaries show in each view, and so what a link that names the view opens on. */
+export const WATER_VIEW_METRIC: Record<WaterLayerMode, WaterBoundaryMetric> = {
+  facilities: 'facilities',
+  samples: 'sampleRows',
+  notices: 'activeNotices',
+}
 /** `null` is every rating: the list is known only once the facilities are read. */
 export const waterHazardRatingsAtom = choice<string[] | null>('hazard-ratings', null)
 export const waterFacilityTypesAtom = choice<string[] | null>('facility-types', null)

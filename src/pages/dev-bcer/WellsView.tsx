@@ -1,3 +1,4 @@
+import { circleClusters } from '@/lib/mapApps/clusters'
 import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { Download, Flame, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { csvRows } from '@pgmaps/geo-toolkit/export'
@@ -12,7 +13,8 @@ import {
   useDashboardLayout,
 } from '@/components/ui/dashboard-workspace'
 import { MapPaneLegend } from '@/components/ui/map-key'
-import { MapHeatmapLayer } from '@/components/ui/map-layers'
+import { DensityLayer } from '@/components/map/DensityLayer'
+import { bcerDensity } from '@/maps/pgdata/bcerData'
 import { InlineAlert, SearchInput, ToggleChip } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { AppSelect, workspaceSelectContentClass } from '@/components/ui/select'
@@ -329,33 +331,12 @@ export function WellsView({
               controls={<MapControls position="top-right" showZoom showCompass={false} />}
             >
               <MapScaleBar position="bottom-left" />
-              {showHeatmap && (
-                <MapHeatmapLayer
-                  data={points}
-                  intensityStops={[
-                    [0, 0.5],
-                    [6, 1.1],
-                    [10, 1.6],
-                  ]}
-                  radiusStops={[
-                    [0, 5],
-                    [6, 16],
-                    [10, 28],
-                  ]}
-                  opacity={0.75}
-                  colorRamp={[
-                    [0, 'rgba(249, 115, 22, 0)'],
-                    [0.2, '#fdba74'],
-                    [0.45, '#fb923c'],
-                    [0.7, '#f97316'],
-                    [1, '#b91c1c'],
-                  ]}
-                />
-              )}
+              {showHeatmap && <DensityLayer data={points} density={bcerDensity} />}
               <MapClusterLayer<WellPoint['properties']>
                 data={points}
                 pointColor={['get', 'color']}
                 clusterColors={['#94a3b899', '#64748bcc', '#334155']}
+                {...circleClusters}
                 clusterThresholds={[100, 750]}
                 onPointClick={(feature) => nav.well(feature.properties.waNum)}
               />

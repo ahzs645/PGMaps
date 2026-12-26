@@ -482,7 +482,7 @@ its line and its length do not change, and neither does the visitor's package.
   45° or more are said where paths meet.
 - A leg is left as it was unless its steps lie end to end on the drawn line and are as long
   as they say. A link saved with `instruction=` counts the plain steps.
-- PGMaps Field still shows the visitor's own steps.
+- PGMaps Field shows the same plain steps, so `instruction=` means the same step on both.
 
 ### Lift cars
 
@@ -513,7 +513,9 @@ The walking distances have their own copy of the network. After changing a link,
 OPENINDOORMAPS_DIR=../openindoormaps node scripts/indoor-maps/prepare-stats.mjs --write
 ```
 
-PGMaps Field does not use added links, door hours or blocked areas yet.
+PGMaps Field plans a trip with the same `planTrip` and the same files, so added links, door hours,
+closed entrances and blocked areas count there too. It always plans for now: choosing another time is
+on the web page only.
 
 ### When doors lock
 
@@ -553,7 +555,8 @@ so they get only the badge.
 
 Directions go round a door that is locked when the trip is walked. When nothing else joins the two places
 they go through it and say so. A door that locks soon gets a note. A trip is walked now, or at the time in
-`?at=2026-07-14T06:30`. The **Leaving** choice shows only while a door or an area goes by the clock.
+`?at=2026-07-14T06:30`. The **Leaving** choice shows only while a door or an area goes by the clock. PGMaps Field
+has the same choice under **Directions**, and shows it too for a link that carries a time.
 
 ### Blocked areas
 
@@ -2120,8 +2123,8 @@ place** or Field. Try `locker 270` for the angled bank beside 05-177,
 or `697-754` for the bank along 07-152. A number without the locker
 prefix still searches rooms. The map label and selected marker both
 say **Lockers**. Search results and the details for a tapped row show
-the full range. Locations are approximate. On the web, directions end in the
-hallway in front of the bank (`hall-spots.json`). Field cannot lead to one yet.
+the full range. Locations are approximate. On the web and in Field, directions
+end in the hallway in front of the bank (`hall-spots.json`).
 
 `locker-banks.json` records the 27 orange rows in the 2020 NUGSS Locker
 Map. Page 1 covers 1–696 in the Library (05), page 2 covers 697–848
@@ -2880,7 +2883,11 @@ there. **Explore → Offices and people** browses the same entries by kind. Each
 a link: `?view=offices&group=nugss` or `&person=<profile address>`. Names stay in
 the search and the panel. The map's own labels still show an unknown name as its
 number. The exception is a group whose rooms are one place (`together`), such as
-Over the Edge: the map says its name once, with every number. This is on the web page only. PGMaps Field does not have it.
+Over the Edge: the map says its name once, with every number.
+
+PGMaps Field has the same search, the list by kind and who is at a place
+(`apps/mobile/src/indoor/offices.ts`, over this folder's `offices.ts`). It does not
+draw the names on the map or show live times for the study rooms.
 
 | File | What it holds |
 | --- | --- |
@@ -3057,7 +3064,8 @@ Two things are live, and `libraryFeed.ts` reads both:
 - **Free times** come through `scripts/library-worker`, because LibCal does not let another site's page read them.
   It is not online yet; its README has the steps.
   `VITE_LIBRARY_URL` is its address. Without one the page links to the library instead. `npm run dev` answers
-  in its place.
+  in its place. PGMaps Field needs no worker: that rule holds for web pages only, so the app asks LibCal itself
+  with the same request (`timesRequest`), and only while its study rooms are on show.
 
 The page asks again every five minutes. LibCal lists half hours, and may leave out the one now running, so a room
 free from the next half hour is shown as "Free within 30 minutes" and no room is called taken.
@@ -3201,8 +3209,12 @@ The lockers on Floor 3 of 06 are a mark, not a bank in
 `locker-banks.json`, because their numbers are not known.
 
 The two emergency doors on Floor 1 of 07 and the solid stone fireplace in
-07-217 are drawn by `plan-fixes.json`. PGMaps Field shares the drawing but does
-not show the marks yet.
+07-217 are drawn by `plan-fixes.json`.
+
+PGMaps Field shows the same marks from the same file (`apps/mobile/src/indoor/marks.ts`, `MarkLayer.tsx`), with
+the same distances, search words, quiet kinds and ends for directions (`markEnds.ts`). There a mark also keeps clear of the
+others, the building numbers and the chosen place's name (`clearBoxes` in `campusLabels.ts`). It does not draw the logos,
+the 3D signs and fences, or the marks in its optional WebGL floors. Marks are edited on the web only.
 
 ## Campus drawing
 

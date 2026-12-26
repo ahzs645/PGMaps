@@ -42,7 +42,7 @@ it('loads only the register on open, keeps the inspector available, and offers n
   const {
     places: [place],
   } = await waterMap(r)
-  expect(place.facts?.water).toEqual(site)
+  expect(place.facts?.water).toEqual({ ...site, type: 'Unknown' })
   expect(place.legendLabel).toBe('Moderate')
   expect(r.calls).toEqual([WATER_ROOT + '/' + waterFiles.facilities])
   const render = (offline: boolean) => renderToStaticMarkup(createElement(WaterDetails, { place, offline }))

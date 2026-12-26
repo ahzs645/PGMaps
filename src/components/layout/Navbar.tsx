@@ -5,7 +5,7 @@ import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useMatch } from 'react-router-dom'
 import { appAtPath, mapApp } from '@/lib/mapApps/catalogue'
-import { phoneLink, readCamera, readStoryLocation, storySelection } from '@/lib/mapApps/links'
+import { indoorPhoneLink, phoneLink, readCamera, readStoryLocation, storySelection } from '@/lib/mapApps/links'
 import { projectCatalogDestination } from '@/lib/projectCollections'
 import {
   PackageOpen,
@@ -152,6 +152,17 @@ export function Navbar() {
   const projectRoute = useMatch('/projects/:projectSlug')
   const projectSlug = projectRoute?.params.projectSlug ?? locationParams.get('project') ?? undefined
   const projectBack = projectCatalogDestination(projectSlug)
+  // The UNBC map is in Field but not in the shared catalogue of maps.
+  const fieldLink = currentMap
+    ? phoneLink({
+        id: currentMap.id,
+        camera: readCamera(location.search),
+        project: projectSlug,
+        selection: projectSlug ? projectSelection() : location.search,
+      })
+    : location.pathname.replace(/\/$/, '') === INDOOR_PATH
+      ? indoorPhoneLink(location.search)
+      : undefined
   const showProjectBackButton = isProjectPage
   const mobileGlassButtonClass =
     'border-white/70 bg-white/90 text-zinc-950 shadow-lg backdrop-blur hover:bg-white hover:text-zinc-950 dark:border-zinc-700/70 dark:bg-zinc-950/90 dark:text-zinc-50 dark:shadow-black/50 dark:hover:bg-zinc-900 dark:hover:text-zinc-50'
@@ -340,14 +351,9 @@ export function Navbar() {
                     </Link>
                   ),
                 )}
-                {currentMap && (
+                {fieldLink && (
                   <a
-                    href={phoneLink({
-                      id: currentMap.id,
-                      camera: readCamera(location.search),
-                      project: projectSlug,
-                      selection: projectSlug ? projectSelection() : location.search,
-                    })}
+                    href={fieldLink}
                     onClick={closeMobileMenu}
                     className="flex items-center gap-3 rounded-md px-4 py-3 text-sm font-medium hover:bg-accent"
                   >

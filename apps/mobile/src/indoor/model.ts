@@ -9,16 +9,34 @@ import type { GuideStep } from '@/pages/dev-indoor-maps/tripGuide'
 import type { NativeFloor, NativeRoute } from './nativeFloor'
 import type { ModelRoom } from '@/pages/dev-indoor-maps/modelNumbers'
 import type { StepGuide } from '@/pages/dev-indoor-maps/campus'
+import type { CampusMark } from '@/pages/dev-indoor-maps/campusMarks'
+import type { FigureTarget } from '@/pages/dev-indoor-maps/campusStatsLink'
+import type { StatProfile, StatTarget } from '@/pages/dev-indoor-maps/campusStatsTypes'
+import type { IndoorLegendEntry } from '@/pages/dev-indoor-maps/presentation'
 
 export type { Floor, Profile, FacilityLevel, XY }
 export type Destination = CampusPlace & { coordinate: XY }
 export type Mode = 'campus' | '3d' | 'plan'
 export type Level = Floor | FacilityLevel
-export type Panel = 'search' | 'from' | 'to' | 'directions' | 'entrances' | 'steps' | 'about'
+export type Panel =
+  | 'search'
+  | 'from'
+  | 'to'
+  | 'directions'
+  | 'entrances'
+  | 'steps'
+  | 'about'
+  | 'offices'
+  | 'here'
+  | 'study'
+  | 'room'
+  | 'walks'
 export type Trip = {
   steps: { message: string; level?: Level; facility?: FacilitySection }[]
   /** The same steps as a guide gives them (`tripGuide.ts`). */
   guide: GuideStep[]
+  /** Locked doors, closures and lifts out of service on the way now. */
+  notices: string[]
   warnings: string[]
   distance: string
   floors?: NativeRoute
@@ -26,6 +44,39 @@ export type Trip = {
   slope?: WalkProfile
   extent: XY[]
   link: string
+}
+/** An office, a group or a person as a row: where it is, and its page. */
+export type OfficeRow = {
+  key: string
+  name: string
+  detail: string
+  person: boolean
+  url?: string
+  /** `url` books it. */
+  booking?: boolean
+  /** The room directions lead to. */
+  place?: Destination
+  /** Or a room the map can only point at, with the way to its door or hallway where one is known. */
+  location?: ModelRoom
+  way?: Destination
+}
+export type Occupants = {
+  key: string
+  rows: OfficeRow[]
+  way?: Destination
+  /** Of a mark: where its directions stop, or why there are none. */
+  note?: string
+}
+/** One of the web page's marks (`campusMarks.ts`), with where it is on the map. */
+export type FieldMark = CampusMark & { place: XY; level?: Level; detail: string }
+export type FoundMark = { id: string; way?: Destination }
+/** What the walking distances are asked: the closest from a place, and the rooms coloured by one kind. */
+export type WalksAsked = { place?: string; profile: StatProfile; colour?: FigureTarget; dark: boolean }
+export type WalkRow = { kind: StatTarget; title: string; detail: string; way?: Destination }
+/** Fills for rooms by their number, in place of the colours of what they are for. */
+export type RoomColours = {
+  rooms: { level: Level; colours: [room: string, fill: string][] }[]
+  legend: IndoorLegendEntry[]
 }
 export type CampusData = {
   paths: GeoJSON.FeatureCollection
@@ -37,6 +88,10 @@ export type CampusData = {
   suggestions: Destination[]
   facilities: FacilityStop[]
   examples: [Destination, Destination][]
+  offices: { title: string; rows: OfficeRow[] }[]
+  marks: FieldMark[]
+  /** Something on campus opens, shuts or is blocked off by the clock, so a trip can be asked for at a time. */
+  timed: boolean
 }
 export type RouteInput = {
   from: Destination
@@ -45,8 +100,13 @@ export type RouteInput = {
   outside: boolean
   lift: boolean
   excluded?: string[]
+  /** When it is walked, in campus time. Now, when left out. */
+  at?: string
 }
+/** What a link to this map asks for, in the web page's own words. A new object for every link opened. */
+export type IndoorLink = { query: string }
 export type Command =
+  | { type: 'open'; query: string }
   | { type: 'room'; level: Floor; number: string }
   | { type: 'floor'; level: Floor }
   | { type: 'focus'; place: Destination }
@@ -55,6 +115,8 @@ export type Command =
   | { type: 'route'; input: RouteInput }
   | { type: 'show'; index?: number; guide?: StepGuide }
   | { type: 'clear' | 'fit' }
+/** A room the map has only a location for, with the place directions to it lead to where there is one. */
+export type FoundRoom = ModelRoom & { way?: Destination }
 export type SceneEvent =
   | { type: 'ready'; data: CampusData }
   | { type: 'slopes'; lines?: NetworkSlopes['lines'] }
@@ -64,8 +126,20 @@ export type SceneEvent =
   | { type: 'rooms'; drawn: boolean }
   | { type: 'pick'; place: Destination }
   | { type: 'location'; location: ModelRoom }
-  | { type: 'results'; query: string; places: Destination[]; locations: ModelRoom[] }
+  | {
+      type: 'results'
+      query: string
+      places: Destination[]
+      locations: FoundRoom[]
+      offices: OfficeRow[]
+      marks: FoundMark[]
+    }
+  /** `asked` is the request, word for word. */
+  | { type: 'walks'; asked: string; closest?: WalkRow[]; colours?: RoomColours; error?: boolean }
+  | ({ type: 'here' } & Occupants)
   | { type: 'route'; id: number; trip?: Trip; error?: string }
+  /** What the link of `open` leads to. A place is picked as if tapped. */
+  | { type: 'opened'; from: Destination; route?: RouteInput; index?: number }
   | { type: 'failure'; message: string }
   | { type: 'notices'; text: string }
 

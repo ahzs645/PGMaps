@@ -1,7 +1,6 @@
 // ISED spectrum-licence sites, scraped by vendor/canadadatamapper
 // (datascrapers/ised/cell-sites) and synced to /data/canada/cell-sites.
 
-export const CELL_SITE_CLUSTER_RADIUS = 52
 export const CELL_SITES_URL = '/data/canada/cell-sites/cell-sites.geojson.gz'
 export const CELL_SITES_MANIFEST_URL = '/data/canada/cell-sites/manifest.json'
 

@@ -41,7 +41,7 @@ export function SpecialistWorkspace({
     <FullScreen onClose={close}>
       <SafeAreaView style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 6, gap: 8 }}>
-          <RoundButton symbol="cancel" label="Return to Field" onPress={close} />
+          <RoundButton symbol="cancel" label="Close workspace" onPress={close} />
           <Text style={{ flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '600', color: theme.label }}>
             {title}
           </Text>

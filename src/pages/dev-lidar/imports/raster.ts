@@ -110,6 +110,9 @@ export const RASTER_RAMP = [
   [253, 231, 37],
 ] as const
 export const RASTER_RAMP_CSS = RASTER_RAMP.map(([r, g, b]) => `rgb(${r}, ${g}, ${b})`)
+export const RASTER_RAMP_HEX = RASTER_RAMP.map(
+  (stop) => `#${stop.map((part) => part.toString(16).padStart(2, '0')).join('')}`,
+)
 export function rasterColour(value: number, min: number, max: number): [number, number, number, number] {
   const t = Math.max(0, Math.min(1, (value - min) / (max - min || 1)))
   const stops = RASTER_RAMP

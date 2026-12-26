@@ -4,6 +4,9 @@ import { useSurface } from './useSurface'
 import { useIcbc, useWars } from './useCollisions'
 import type { IcbcSource } from './collisions'
 import { useFlood } from './useFlood'
+import { useWater } from './useWater'
+import { useLitterHexes } from './useLitterHexes'
+import { useShownCategories } from './useShownCategories'
 import { recencyCutoff, type Recency } from '@/maps/enmods/snapshot'
 import { monitoringSince } from './monitoring'
 import { allWells } from '@/maps/pgdata/bcerData'
@@ -14,12 +17,15 @@ import type { ColourChoice } from '@/lib/mapApps/colours'
 import { allTransit, transitFilters } from './transitFilters'
 import { filterNetworkSites, networkChoices } from './networkSites'
 import type { SiteFilter } from '@/maps/networks/cellSites'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { readExplorerLink, readFoodLink, readLitterLink } from '@/lib/mapApps/mapLinks'
+import { useMapLink, withParams, type MapLink } from './mapLink'
 import type { MapAppId } from '@/lib/mapApps/catalogue'
 import type { Place } from '@/lib/mapApps/places'
 import {
   downloadableExplorer,
   explorerInRange,
+  linkedExplorerLayers,
   explorerOptions,
   explorerWebLink,
   readExplorerLayer,
@@ -45,11 +51,13 @@ export function useMapExtras(
   crashes?: IcbcSource,
   online = true,
   walkLink?: URLSearchParams,
+  link?: MapLink,
 ) {
-  const icbc = useIcbc(mode === 'icbc' ? crashes : undefined, visible)
-  const wars = useWars(mode === 'wars' && !!base[0]?.facts?.wars, visible, base, online)
+  const icbc = useIcbc(mode === 'icbc' ? crashes : undefined, visible, link)
+  const wars = useWars(mode === 'wars' && !!base[0]?.facts?.wars, visible, base, online, link)
   const walkability = useWalkability(mode === 'walkability', visible, walkLink)
   const flood = useFlood(mode === 'flood', visible, base)
+  const water = useWater(mode === 'water', visible, base, link)
   const surface = useSurface(mode === 'heatShade')
   const [recency, setRecency] = useState<Recency>('all')
   // Downloads made before EnMoDS visit fields were kept cannot answer a date filter.
@@ -58,9 +66,14 @@ export function useMapExtras(
   const [wellHeat, setWellHeat] = useState(false)
   const [crimeHeat, setCrimeHeat] = useState(false)
   const [wellPoints, setWellPoints] = useState(true)
+  useMapLink(link, 'crime', (params) => setCrimeHeat(params.get('heatmap') === '1'))
   const areas = useMemo(() => (mode === 'bcer' ? wellChoices(base) : undefined), [mode, base])
   const wells = useMemo(() => wellView(base, areas, wellFilters), [base, areas, wellFilters])
   const [foodSelection, setFood] = useState(latestFood)
+  useMapLink(link, 'food', (params) => {
+    const { date, months } = readFoodLink(params)
+    setFood({ ...latestFood, date, months })
+  })
   const history = useMemo(() => (mode === 'food' ? inspectionHistory(base) : undefined), [mode, base])
   const food = useMemo(() => (history ? foodAt(history, foodSelection) : undefined), [history, foodSelection])
   const [transitSelection, setTransit] = useState(allTransit)
@@ -70,10 +83,20 @@ export function useMapExtras(
   )
   const [selection, setLitter] = useState(allLitter)
   const [litterHeat, setLitterHeat] = useState(false)
+  const [litterPoints, setLitterPoints] = useState(true)
+  const [hexesOn, setHexes] = useState(false)
+  useMapLink(link, 'openLitterMap', (params) => {
+    const { category, object, heat, points, hexes } = readLitterLink(params)
+    setLitter({ category, object })
+    setLitterHeat(heat)
+    setLitterPoints(points)
+    setHexes(hexes)
+  })
   const litter = useMemo(
     () => (mode === 'openLitterMap' ? litterView(base, selection) : undefined),
     [mode, base, selection],
   )
+  const hexes = useLitterHexes(hexesOn && visible ? litter?.filtered : undefined)
   const network = mode === 'network'
   const carriers = useCarrierCoverage(network && visible)
   const explorer = mode === 'explorer'
@@ -107,6 +130,13 @@ export function useMapExtras(
   const [heat, setHeat] = useState(false)
   const [range, setRange] = useState<Range>(allDates)
   const [loads, setLoads] = useState<Loads>({})
+  const [linkedLayers, wantLayers] = useState<ExtraId[]>([])
+  useMapLink(link, 'explorer', (params) => {
+    const next = readExplorerLink(params)
+    setRange(next.range)
+    setHeat(next.heat)
+    wantLayers(linkedExplorerLayers(next.datasets).extra)
+  })
   const requests = useRef(new Map<ExtraId, AbortController>())
   if (!explorer && Object.keys(loads).length) setLoads({})
   else if (!visible && Object.values(loads).some((load) => load && !load.error && !load.places)) {
@@ -143,6 +173,14 @@ export function useMapExtras(
       .catch(() => complete({ error: 'Unable to load. Tap to retry.' }))
   }
 
+  const requestLinked = useEffectEvent((ids: ExtraId[]) => {
+    for (const id of ids) if (!requests.current.has(id) && !loads[id]?.places) request(id)
+    wantLayers([])
+  })
+  useEffect(() => {
+    if (explorer && visible && linkedLayers.length) requestLinked(linkedLayers)
+  }, [explorer, visible, linkedLayers])
+
   const places = useMemo(() => {
     if (!explorer) return food?.places ?? base
     const extra = explorerOptions.flatMap(({ id }) => loads[id]?.places ?? [])
@@ -158,11 +196,23 @@ export function useMapExtras(
     return places
   }, [places, explorer, network, range, hiddenOperators, siteFilter, transit, food, litter, monitoring, recency])
 
+  const categories = useShownCategories(mode, filtered, link)
   return {
     icbc,
     wars,
-    places: icbc?.places ?? flood?.places ?? places,
-    filtered: icbc?.places ?? wars?.filtered ?? flood?.filtered ?? wells?.filtered ?? filtered,
+    water,
+    categories,
+    /** Followed on every map, so the hexagons open at the right size wherever the camera already is. */
+    moveHexes: hexes.move,
+    places: icbc?.places ?? flood?.places ?? water?.places ?? places,
+    filtered:
+      icbc?.places ??
+      wars?.filtered ??
+      flood?.filtered ??
+      water?.filtered ??
+      categories?.filtered ??
+      wells?.filtered ??
+      filtered,
     wells: wells
       ? { ...wells, set: setWells, points: wellPoints, setPoints: setWellPoints, setHeat: setWellHeat }
       : undefined,
@@ -175,8 +225,26 @@ export function useMapExtras(
     heat:
       icbc?.heat ??
       wars?.heat ??
+      water?.heat ??
       (wells ? wellHeat : mode === 'crime' ? crimeHeat : litter ? litterHeat : explorer && heat),
-    litter: litter ? { ...litter, selection, set: setLitter, toggleHeat: () => setLitterHeat((s) => !s) } : undefined,
+    /** Only the heatmap is drawn: crime and Explorer always, as on the web; wells and litter by choice. */
+    hidePoints:
+      (mode === 'crime' && crimeHeat) ||
+      (explorer && heat) ||
+      (!!wells && wellHeat && !wellPoints) ||
+      (!!litter && (litterHeat || hexesOn) && !litterPoints),
+    litter: litter
+      ? {
+          ...litter,
+          set: setLitter,
+          toggleHeat: () => setLitterHeat((s) => !s),
+          points: litterPoints,
+          togglePoints: () => setLitterPoints((s) => !s),
+          hexesOn,
+          toggleHexes: () => setHexes((s) => !s),
+          hexes: hexes.layer,
+        }
+      : undefined,
     food: history && food ? { ...food, buckets: history.buckets, selection: foodSelection, set: setFood } : undefined,
     transit: transit
       ? {
@@ -208,8 +276,14 @@ export function useMapExtras(
     webLink(url: string, hidden: string[], choice?: ColourChoice) {
       if (icbc) return icbc.webLink(url)
       if (wars) return wars.webLink(url)
-      if (litter) return litterWebLink(url, selection, litterHeat)
-      if (food) return food.webLink(url, choice?.kind === 'hazard')
+      if (water) return water.webLink(url)
+      if (litter)
+        return litterWebLink(url, litter.selection, litterHeat, litterPoints || !(litterHeat || hexesOn), hexesOn)
+      if (food) {
+        const page = food.webLink(url, choice?.kind === 'hazard')
+        return categories?.webLink(page) ?? page
+      }
+      if (mode === 'crime') return withParams(url, (params) => crimeHeat && params.set('heatmap', '1'))
       if (!explorer) return url
       const layers = [...new Set(places.map((p) => p.layer))].filter((layer) => !hidden.includes(layer))
       return explorerWebLink(url, layers, range, heat)

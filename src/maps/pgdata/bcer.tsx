@@ -1,3 +1,4 @@
+import { CategoryClusterLayer } from '@/components/map/CategoryClusterLayer'
 import { pointDensityKeys } from '@/lib/mapApps/densityLegend'
 import { BCER_ORIENTATION_BUCKETS } from '@/lib/mapApps/wellLegend'
 import { useAtomValue } from '@effect/atom-react'
@@ -6,8 +7,8 @@ import { ArrowUpRight, Flame } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource } from '@/components/map/useMapTable'
-import { MapClusterLayer, MapPopup } from '@/components/ui/map'
-import { MapHeatmapLayer } from '@/components/ui/map-layers'
+import { MapPopup } from '@/components/ui/map'
+import { DensityLayer } from '@/components/map/DensityLayer'
 import {
   InlineAlert,
   KeyValueRows,
@@ -24,7 +25,6 @@ import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import { StatGroup } from '@/components/ui/stat-group'
 import { formatNumber } from '@/lib/format'
 import {
-  type BcerWellProperties,
   formatGas,
   matchesBcerWell,
   wellAreas,
@@ -264,42 +264,29 @@ function BcerWellDetailRows({ well, className }: { well: BcerWellFeature; classN
   )
 }
 
-export function BcerLayer({ bcer, isMobile = false }: { bcer: BcerState; isMobile?: boolean }) {
-  const pointCollections = useMemo(
-    () =>
-      BCER_ORIENTATION_BUCKETS.map(
-        (bucket) =>
-          [
-            bucket,
-            {
-              type: 'FeatureCollection' as const,
-              features: bcer.filteredCollection.features.filter(
-                (feature) => feature.properties.orientation === bucket.id,
-              ),
-            },
-          ] as const,
-      ).filter(([, collection]) => collection.features.length > 0),
-    [bcer.filteredCollection],
-  )
+const orientationColor = new Map(BCER_ORIENTATION_BUCKETS.map(({ id, color }) => [id, color]))
+const orientationColors = [...orientationColor.values()]
+const describeWell = ({ properties: well }: BcerWellFeature) => ({
+  id: well.waNum,
+  color: orientationColor.get(well.orientation) ?? '',
+  title: well.name,
+  subtitle: well.operator,
+})
 
+export function BcerLayer({ bcer, isMobile = false }: { bcer: BcerState; isMobile?: boolean }) {
   return (
     <>
       {bcer.showHeatmap && bcer.filteredCollection.features.length > 0 && (
-        <MapHeatmapLayer data={bcer.filteredCollection} {...bcerDensity} />
+        <DensityLayer data={bcer.filteredCollection} density={bcerDensity} />
       )}
-      {bcer.showPoints &&
-        pointCollections.map(([bucket, collection]) => (
-          <MapClusterLayer<BcerWellProperties>
-            key={bucket.id}
-            data={collection}
-            pointColor={bucket.color}
-            clusterColors={[`${bucket.color}99`, `${bucket.color}cc`, bucket.color]}
-            clusterThresholds={[100, 750]}
-            onPointClick={(feature) =>
-              bcer.setSelectedWaNum(bcer.selectedWaNum === feature.properties.waNum ? null : feature.properties.waNum)
-            }
-          />
-        ))}
+      {bcer.showPoints && (
+        <CategoryClusterLayer
+          data={bcer.filteredCollection.features}
+          colors={orientationColors}
+          describe={describeWell}
+          onPointClick={(id) => bcer.setSelectedWaNum(bcer.selectedWaNum === Number(id) ? null : Number(id))}
+        />
+      )}
       {bcer.selectedWell && !isMobile && (
         <MapPopup
           longitude={bcer.selectedWell.geometry.coordinates[0]}

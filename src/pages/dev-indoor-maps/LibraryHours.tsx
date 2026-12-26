@@ -4,10 +4,8 @@ import { useRead } from '@/lib/state/web/hooks'
 import { OpenNow } from './HoursLine'
 import { LIBCAL, type PlaceHours } from './libraryFeed'
 import { libraryHoursAtom } from './state/library'
-import { asHours, campusClock, comingDays, dayText } from './studyRooms'
+import { asHours, campusClock, comingDays, dayText, tidyHours } from './studyRooms'
 import { useMinute } from './useMinute'
-
-const tidy = (words: string) => words.replace(/ [-–] /g, ' to ').replace(/, By/, '; by')
 
 function Week({ place, now }: { place: PlaceHours; now: string }) {
   const today = now.slice(0, 10)
@@ -16,7 +14,7 @@ function Week({ place, now }: { place: PlaceHours; now: string }) {
       {comingDays(place, now).map(({ date, words }) => (
         <div key={date} className="flex justify-between gap-3">
           <dt className="shrink-0 first-letter:uppercase">{dayText(date, today)}</dt>
-          <dd className="text-right tabular-nums">{tidy(words)}</dd>
+          <dd className="text-right tabular-nums">{tidyHours(words)}</dd>
         </div>
       ))}
     </dl>
@@ -46,7 +44,7 @@ export function LibraryHours({ only }: { only?: number }) {
                 <OpenNow hours={asHours(place)} />
               ) : (
                 <span className="text-xs text-muted-foreground">
-                  Today: {tidy(comingDays(place, now, 1)[0]?.words ?? 'Not published')}
+                  Today: {tidyHours(comingDays(place, now, 1)[0]?.words ?? 'Not published')}
                 </span>
               )}
             </span>

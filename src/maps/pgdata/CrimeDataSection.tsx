@@ -45,7 +45,7 @@ export default function CrimeDataSection() {
   } = useTimelineState(1)
 
   const allYears = useMemo(() => {
-    const years = new Set(incidents.map((inc) => inc.date.getFullYear()))
+    const years = new Set(incidents.map((inc) => inc.date.getUTCFullYear()))
     return Array.from(years).sort((a, b) => b - a)
   }, [incidents])
 
@@ -61,7 +61,7 @@ export default function CrimeDataSection() {
     return incidents.filter((inc) => {
       const category = getCrimeCategory(inc.crimeType)
       if (!selectedCategories.includes(category)) return false
-      if (selectedYears.length > 0 && !selectedYears.includes(inc.date.getFullYear())) return false
+      if (selectedYears.length > 0 && !selectedYears.includes(inc.date.getUTCFullYear())) return false
       if (selectedCommunity && inc.community !== selectedCommunity) return false
       if (normalizedQuery) {
         const text = [inc.address, inc.fileNumber, inc.community, inc.crimeType].join(' ').toLowerCase()

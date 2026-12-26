@@ -6,6 +6,8 @@ import {
   checkSiteCount,
   type RemediationManifest,
 } from '@/maps/remediation/snapshot'
+import { ALL_CATEGORIES } from '@/maps/bcassessment/constants'
+import { reportDay } from '@/lib/mapApps/reportRange'
 import { litterReports } from './litter'
 import { siteMetadata } from './networkSites'
 import { CELL_SITES_URL } from '@/maps/networks/cellSites'
@@ -160,12 +162,6 @@ const remediation: Read = async (r) => {
   return dataset
 }
 
-function reportDay(value: number | string | null) {
-  if (!value) return
-  const d = new Date(value)
-  if (Number.isFinite(d.getTime())) return d.toISOString().slice(0, 10)
-}
-
 const crime: Read = async (r) => {
   const { incidents, coverage, partial } = await readCrimeHistory(r.json, r.signal)
   return {
@@ -174,7 +170,7 @@ const crime: Read = async (r) => {
       (partial ? '. Missing pages or locations. Retry before comparing dates.' : '. Historical incidents only.'),
     crime: { coverage, partial },
     places: incidents.map((report) => {
-      const day = report.date.toISOString().slice(0, 10)
+      const day = reportDay(report.date)!
       return {
         title: report.crimeType,
         geometry: point(report.longitude, report.latitude),
@@ -249,6 +245,11 @@ const sources: Record<MapAppId, Read> = {
     (attrs) => ({
       facts: {
         assessed: reading(attrs.val),
+        parcel: {
+          land: reading(attrs.land),
+          building: reading(attrs.bldg),
+          category: ALL_CATEGORIES.find((category) => category === attrs.cat) ?? 'other',
+        },
         assessmentHistory: assessmentHistory(attrs.hist),
         pid: text(attrs.pid),
         assessmentId: text(attrs.oid_evbc),

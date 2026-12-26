@@ -147,12 +147,21 @@ export async function buildEngines({
       let buildArgs = []
       if (engine.modelSource) {
         if (optional) {
+          let found
           try {
-            run(process.env.SMARTIMPOSTER_CARGO ?? 'cargo', ['--version'], { cwd: source, stdio: 'ignore' })
+            const cargo = process.env.SMARTIMPOSTER_CARGO ?? 'cargo'
+            found = run(cargo, ['--version'], { cwd: source, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
           } catch {
             log(
               `${engine.label}: Rust is unavailable. Install the toolchain in ${engine.submodule}/toolchain.json. Skipped.`,
             )
+            continue
+          }
+          // Its build accepts one release only. Another one must not stop `npm run dev`.
+          const version = /^cargo (\d+\.\d+\.\d+)/.exec(found)?.[1]
+          const required = readStamp(join(source, 'toolchain.json'))?.rust
+          if (version && required && version !== required) {
+            log(`${engine.label}: Rust ${required} is required; found ${version}. Skipped.`)
             continue
           }
         }

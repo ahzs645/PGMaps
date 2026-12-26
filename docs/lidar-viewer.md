@@ -243,6 +243,10 @@ centre. Switching context preserves the map and LiDAR session. See
 [the research and validation record](research/lidar-basemap-review.md) for sources,
 coverage checks, scientific limits and prioritized follow-on work.
 
+Each of these maps saves as a web page with its grids and returns in it, to read, compare and profile without PGMaps:
+see _Grids and point clouds_ in [saving a map](map-html.md). What each page hands over is in
+`src/pages/dev-lidar/carried.ts`.
+
 The private Sites host uses the same compiled React entrypoint. Its small Worker
 proxies the two private static tile bundles using server-only service credentials.
 The analysis products are partitioned alongside the existing EPT files to stay

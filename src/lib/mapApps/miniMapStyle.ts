@@ -145,8 +145,9 @@ export function miniMapColour(
   if (!groups?.size) return fallback
   // Use the same stable MVT IDs as the selection highlight. A match needs
   // only one branch per colour, even on a map with many recorded tracks.
-  const [[color, ids], ...rest] = [...groups]
-  return ['match', ['id'], ids, color, ...rest.flatMap(([ink, members]) => [members, ink]), fallback]
+  // As text: MapLibre Android rejects a list of numbers as `match` labels.
+  const [[color, ids], ...rest] = [...groups].map(([ink, members]) => [ink, members.map(String)] as const)
+  return ['match', ['to-string', ['id']], ids, color, ...rest.flatMap(([ink, members]) => [members, ink]), fallback]
 }
 
 /**

@@ -1,5 +1,6 @@
 import { InlineAlert, LegendItem, MapGradientLegendItem, StatGrid, ToggleChip } from '@/components/ui/map-panels'
 import { DEFAULT_LOCALE } from '@/lib/format'
+import { pointDensityKeys } from '@/lib/mapApps/densityLegend'
 import { formatDate } from '../shared'
 import { WATER_HAZARD_DOT_COLORS } from './constants'
 import { noticeKindColor, noticeKindLabel } from './noticeKinds'
@@ -93,6 +94,12 @@ export function WaterLegend({ water }: { water: WaterState }) {
             minLabel="0"
             maxLabel={formatMetricValue(water.boundaryMaxValue, water.boundaryMetric)}
           />
+        </div>
+      )}
+      {water.showHeatmap && (
+        <div className="px-1">
+          <div className="mb-1 font-medium text-foreground">{pointDensityKeys.water.title}</div>
+          <MapGradientLegendItem {...pointDensityKeys.water.gradient} />
         </div>
       )}
     </div>

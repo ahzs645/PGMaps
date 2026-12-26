@@ -1,3 +1,4 @@
+import { clusterRadius } from '@/lib/mapApps/clusters'
 import { legendHeading } from '@/lib/legendHeading'
 import { coverageSwatches, networkLabels, networkLegend, rgbaCss } from './networkLegend'
 import { LegendSections } from '@/components/ui/legend-sections'
@@ -59,7 +60,6 @@ import { cn } from '@/lib/utils'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import {
   CELL_SITE_BAND_COLORS,
-  CELL_SITE_CLUSTER_RADIUS,
   CELL_SITE_OPERATOR_GROUPS,
   CELL_SITES_MANIFEST_URL,
   CELL_SITES_URL,
@@ -674,7 +674,7 @@ function CellSitePieLayer({
       bandColors={CELL_SITE_BAND_COLORS}
       preAggregated
       expandOverlappingPoints
-      clusterRadius={CELL_SITE_CLUSTER_RADIUS}
+      clusterRadius={clusterRadius}
       onPointClick={(properties) => {
         const site = sites[Number(properties.siteIndex)]
         if (!site) return

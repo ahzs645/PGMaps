@@ -410,7 +410,7 @@ function BcAssessmentPage() {
     <MapSectionLayout
       table={table}
       mobilePeekTitle={<>BC Assessment | {filteredProperties.length.toLocaleString(DEFAULT_LOCALE)} parcels</>}
-      mobilePeekSubtitle={<>{visibleSelectedProperty?.address || selectedBoundaryId || colorMetric}</>}
+      mobilePeekSubtitle={<>{visibleSelectedProperty?.address || selectedBoundaryId || legend.title}</>}
       sidebar={
         <BcAssessmentSidebar
           className={MAP_SIDEBAR_CLASS}

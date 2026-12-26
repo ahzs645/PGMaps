@@ -3,7 +3,16 @@ import { point, type Place } from '@/lib/mapApps/places'
 import { WATER_HAZARD_DOT_COLORS } from '@/lib/mapApps/waterLegend'
 import type { ToolData } from '@/lib/mapApps/insights'
 import { interiorHealthNotices, mergeInteriorHealthNotices } from '@/maps/pgdata/water/noticeMerge'
-import { latestScrapedAt } from '@/maps/pgdata/water/noticeKinds'
+import {
+  latestScrapedAt,
+  mostSevereNoticeKind,
+  noticeKindColor,
+  noticeKindLabel,
+  WATER_NOTICE_KINDS,
+  type WaterNoticeKind,
+} from '@/maps/pgdata/water/noticeKinds'
+import { NOTICE_WEIGHT } from '@/maps/pgdata/water/density'
+import { withFacilityNotices } from '@/maps/pgdata/water/facilityNotices'
 import {
   WATER_ROOT,
   waterFiles,
@@ -13,7 +22,7 @@ import {
   waterSampleDetails,
   waterSamples,
 } from '@/maps/pgdata/water/records'
-import type { WaterNoticeRow, WaterSampleRow } from '@/maps/pgdata/water/types'
+import type { WaterFacility, WaterNoticeRow, WaterSampleRow } from '@/maps/pgdata/water/types'
 import { findArray, firstString, isRecord, normalizeFacility } from '@/maps/pgdata/water/utils'
 import type { Reader } from './source'
 
@@ -26,9 +35,8 @@ const byDate = (a: { date: Date | null }, b: { date: Date | null }) =>
   (b.date?.getTime() ?? -Infinity) - (a.date?.getTime() ?? -Infinity)
 const nameKey = (name: string, city: string) => JSON.stringify([name.toLowerCase(), city.toLowerCase()])
 
-/** Store only the identity of each system with the offline point. The two sample
- * extracts use different URLs from the facility register for the same system. */
-export async function waterMap(r: Pick<Reader, 'json'>) {
+type Json = Pick<Reader, 'json'>
+async function readFacilities(r: Json) {
   const rows = findArray(await r.json(path(waterFiles.facilities)), ['facilities', 'records', 'rows'])
   const facilities = rows.map(normalizeFacility).filter((f) => f !== null)
   const counts = new Map<string, number>()
@@ -36,6 +44,20 @@ export async function waterMap(r: Pick<Reader, 'json'>) {
     const key = nameKey(f.name, f.community)
     counts.set(key, (counts.get(key) ?? 0) + 1)
   }
+  const site = (f: WaterFacility): Site => ({
+    id: f.id,
+    name: f.name,
+    city: f.community,
+    unique: counts.get(nameKey(f.name, f.community)) === 1,
+    type: f.type || 'Unknown',
+  })
+  return { facilities, site }
+}
+
+/** Store only the identity of each system with the offline point. The two sample
+ * extracts use different URLs from the facility register for the same system. */
+export async function waterMap(r: Json) {
+  const { facilities, site } = await readFacilities(r)
   const places: Place[] = []
   for (const f of facilities) {
     const geometry = point(f.longitude, f.latitude)
@@ -56,9 +78,7 @@ export async function waterMap(r: Pick<Reader, 'json'>) {
         'Facility rating · ' + rating,
         inspection ? 'Last inspection · ' + inspection : '',
       ].filter(Boolean),
-      facts: {
-        water: { id: f.id, name: f.name, city: f.community, unique: counts.get(nameKey(f.name, f.community)) === 1 },
-      },
+      facts: { water: site(f) },
     })
   }
   return {
@@ -100,7 +120,8 @@ function noticeMatches(notice: WaterNoticeRow, site: Site) {
   )
 }
 
-async function readNotices(r: Pick<Reader, 'json' | 'signal'>, site: Site) {
+/** Every active notice, each once, and whether a source was missing. */
+async function activeNotices(r: Pick<Reader, 'json' | 'signal'>) {
   const [combined, interior] = await Promise.allSettled([
     r.json(path(waterFiles.combined)),
     r.json(path(waterFiles.interior)),
@@ -118,15 +139,62 @@ async function readNotices(r: Pick<Reader, 'json' | 'signal'>, site: Site) {
     }
   }
   const all = mergeInteriorHealthNotices(base, interiorHealthNotices(extra)).notices
-  const partial = backup || !hasInterior
-  const rows = all.filter((n) => noticeMatches(n, site)).sort(byDate)
-  const covered = rows.length ? rows : all
-  const dates = waterNoticeDates(covered).map((d) => d.source + ' · ' + formatDate(d.date))
+  return { all, backup, partial: backup || !hasInterior }
+}
+
+function noticeDates(rows: readonly WaterNoticeRow[], backup: boolean) {
+  const dates = waterNoticeDates(rows).map((d) => d.source + ' · ' + formatDate(d.date))
   if (backup) {
-    const at = latestScrapedAt(covered.map((n) => n.source.scraped_at))
+    const at = latestScrapedAt(rows.map((n) => n.source.scraped_at))
     if (at) dates.push('HealthSpace · ' + formatDate(at))
   }
-  return { kind: 'notices' as const, rows, partial, dates }
+  return dates
+}
+
+async function readNotices(r: Pick<Reader, 'json' | 'signal'>, site: Site) {
+  const { all, backup, partial } = await activeNotices(r)
+  const rows = all.filter((n) => noticeMatches(n, site)).sort(byDate)
+  return { kind: 'notices' as const, rows, partial, dates: noticeDates(rows.length ? rows : all, backup) }
+}
+
+export type NoticeSite = { facility: WaterFacility; site: Site; notices: WaterNoticeRow[] }
+/** The web's Notices view: each facility with an active notice, and each located notice on its own. */
+export async function readNoticeSites(r: Pick<Reader, 'json' | 'signal'>) {
+  const [{ facilities, site }, { all, backup, partial }] = await Promise.all([readFacilities(r), activeNotices(r)])
+  const byId = new Map(all.map((notice) => [notice.id, notice]))
+  const sites: NoticeSite[] = withFacilityNotices(facilities, all).flatMap((facility) => {
+    const notices = (facility.noticeIds ?? []).flatMap((id) => byId.get(id) ?? []).sort(byDate)
+    return notices.length ? [{ facility, site: site(facility), notices }] : []
+  })
+  return { sites, partial, dates: noticeDates(all, backup) }
+}
+
+/** One point per place, in the colour of its most severe notice among the kinds shown. */
+export function noticePlaces(sites: readonly NoticeSite[], hidden: readonly WaterNoticeKind[] = []): Place[] {
+  return sites.flatMap(({ facility, site, notices }): Place[] => {
+    const geometry = point(facility.longitude, facility.latitude)
+    const shown = notices.filter(({ kind }) => !hidden.includes(kind))
+    const kinds = shown.map(({ kind }) => kind)
+    const worst = mostSevereNoticeKind(kinds)
+    if (!geometry || !worst) return []
+    return [
+      {
+        title: facility.name,
+        layer: 'Water notices',
+        legendLabel: noticeKindLabel(worst),
+        legendOrder: WATER_NOTICE_KINDS.findIndex(({ kind }) => kind === worst),
+        color: noticeKindColor(worst),
+        geometry,
+        detail: [
+          facility.community,
+          ...shown.map((notice) => notice.type + (notice.date ? ' · Started ' + formatDate(notice.date) : '')),
+          // A notice no facility matches has no record to open, so its own text goes here.
+          ...(facility.noticeOnly ? shown.flatMap(noticeText) : []),
+        ].filter((line): line is string => !!line),
+        facts: { water: { ...site, kinds } },
+      },
+    ]
+  })
 }
 
 /** Request only the selected extract. Do not retain all of BC's raw samples. */
@@ -160,4 +228,10 @@ export function noticeText(notice: WaterNoticeRow) {
     d.correctiveActions && 'Actions remaining · ' + d.correctiveActions,
     !d.underlyingProblems && d.waterTodayDetails,
   ].filter(Boolean)
+}
+
+export function applyWaterWeights(data: GeoJSON.FeatureCollection, places: readonly Place[]) {
+  for (const f of data.features)
+    if (f.properties)
+      f.properties.weight = Math.max(1, (places[f.properties.row]?.facts?.water?.kinds?.length ?? 0) * NOTICE_WEIGHT)
 }

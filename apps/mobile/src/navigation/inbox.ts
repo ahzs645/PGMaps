@@ -1,4 +1,4 @@
-import { readPhoneLink, readStoryLocation, type Destination } from '@/lib/mapApps/links'
+import { readIndoorLink, readPhoneLink, readStoryLocation, type Destination } from '@/lib/mapApps/links'
 import { validMiniMapId } from '@/lib/mapApps/miniApp'
 import { fieldMiniMapLink } from '../miniapps/url'
 import { isShareLink } from '../library/links'
@@ -6,6 +6,7 @@ import { isShareLink } from '../library/links'
 export type Incoming =
   | { kind: 'mini-app'; url: string; packageId?: string }
   | { kind: 'map'; url: string; destination: Destination }
+  | { kind: 'indoor'; url: string; query: string }
   | { kind: 'field'; url: string; pasted?: boolean }
   | { kind: 'notes'; url: string; name: string }
   | { kind: 'form'; url: string; name: string }
@@ -15,6 +16,8 @@ export function incomingLink(url: string): Incoming | undefined {
   if (url.length > 8192) return
   const destination = readPhoneLink(url)
   if (destination) return { kind: 'map', url, destination }
+  const indoor = readIndoorLink(url)
+  if (indoor !== undefined) return { kind: 'indoor', url, query: indoor }
   // Show the import prompt before any network access. Files still require the system picker.
   const mini = /^pgmaps-field(?:-preview|-dev)?:\/\/mini-(?:map|app)\?url=([^&#]+)(?:&id=([^&#]+))?$/.exec(url)
   if (mini) {

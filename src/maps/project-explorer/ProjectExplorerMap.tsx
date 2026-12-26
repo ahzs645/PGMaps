@@ -1,3 +1,4 @@
+import { clusterRadius } from '@/lib/mapApps/clusters'
 import { useMemo } from 'react'
 
 import { Map, MapControls, MapPopup, MapScaleBar } from '@/components/ui/map'
@@ -73,7 +74,7 @@ export function ProjectExplorerMap({
       <MapPieClusterLayer
         data={activeGeoJSON}
         bandColors={pieBandColors}
-        clusterRadius={52}
+        clusterRadius={clusterRadius}
         preAggregated
         pointLabelProperty="name"
         expandOverlappingPoints

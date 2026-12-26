@@ -65,6 +65,24 @@ export function spreadNumbers(homes: readonly Point[], size: Point = NUMBER): (P
   })
 }
 
+/** Something drawn on the map, by its middle and its size on screen. */
+export interface LabelBox extends Point {
+  width: number
+  height: number
+}
+
+/** Which of these there is room for. Each keeps clear of those before it, so the first matter most. */
+export function clearBoxes(boxes: readonly LabelBox[]): boolean[] {
+  const kept: LabelBox[] = []
+  return boxes.map((box) => {
+    const covered = kept.some(
+      (k) => Math.abs(k.x - box.x) < (k.width + box.width) / 2 && Math.abs(k.y - box.y) < (k.height + box.height) / 2,
+    )
+    if (!covered) kept.push(box)
+    return !covered
+  })
+}
+
 export interface LabelSpot {
   /** The middle of the label, from the stop. */
   x: number

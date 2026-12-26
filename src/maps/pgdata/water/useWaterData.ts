@@ -1,4 +1,4 @@
-import { useAtom } from '@effect/atom-react'
+import { useAtom, useAtomInitialValues } from '@effect/atom-react'
 import { useCallback, useMemo } from 'react'
 import { useTimelineState } from '@/hooks/useTimelineState'
 import { DEFAULT_LOCALE } from '@/lib/format'
@@ -39,7 +39,9 @@ import type {
   WaterPointCategory,
   WaterSampleRow,
 } from './types'
+import { readWaterLink } from '@/lib/mapApps/mapLinks'
 import {
+  WATER_VIEW_METRIC,
   waterBoundaryLevelAtom,
   waterBoundaryMetricAtom,
   waterBoundarySourceAtom,
@@ -73,10 +75,24 @@ import {
   type InteriorHealthFile,
 } from './noticeMerge'
 
+import { NOTICE_WEIGHT } from './density'
+import { withFacilityNotices } from './facilityNotices'
 import { WATER_ROOT, waterFiles, waterSamples, waterNotices, waterNoticeDates } from './records'
 
 function useWaterJson<T>(active: boolean, filename: string) {
   return useJsonManifest<T>(active ? `${WATER_ROOT}/${filename}` : null)
+}
+
+/** Opens the tab on the view its address names. Only the first address counts; after it, the page writes the address. */
+export function useWaterLink(params: URLSearchParams) {
+  const { heat } = readWaterLink(params)
+  const named = params.get('waterView')
+  const view = named === 'notices' || named === 'samples' ? named : 'facilities'
+  useAtomInitialValues([
+    [waterLayerModeAtom, view],
+    [waterBoundaryMetricAtom, WATER_VIEW_METRIC[view]],
+    [waterShowHeatmapAtom, heat],
+  ])
 }
 
 export function useWaterData(active: boolean) {
@@ -167,109 +183,36 @@ export function useWaterData(active: boolean) {
         }
       })
       .filter((facility): facility is WaterFacility => Boolean(facility))
-    const mutableFacilities = baseFacilities.map((facility) => ({
-      ...facility,
-      noticeIds: facility.noticeIds ? [...facility.noticeIds] : undefined,
-      noticeKinds: facility.noticeKinds ? [...facility.noticeKinds] : undefined,
-    }))
-    const byId = new Map<string, WaterFacility>()
-    const byName = new Map<string, WaterFacility>()
-
-    for (const facility of mutableFacilities) {
-      byId.set(facility.id, facility)
-      byName.set(facility.name.toLowerCase(), facility)
-    }
-
-    const facilityUpdates = new Map<
+    const byId = new Map(baseFacilities.map((facility) => [facility.id, facility]))
+    const byName = new Map(baseFacilities.map((facility) => [facility.name.toLowerCase(), facility]))
+    const sampled = new Map<
       string,
-      {
-        bacteriologicalSamples: number
-        chemicalResults: number
-        activeNotices: number
-        lastSampleDate: Date | null
-        noticeIds: string[]
-        noticeKinds: WaterNoticeKind[]
-      }
+      Pick<WaterFacility, 'bacteriologicalSamples' | 'chemicalResults' | 'lastSampleDate'>
     >()
-    const getFacilityUpdate = (facility: WaterFacility) => {
-      const existing = facilityUpdates.get(facility.id)
-      if (existing) return existing
-      const update = {
-        bacteriologicalSamples: facility.bacteriologicalSamples,
-        chemicalResults: facility.chemicalResults,
-        activeNotices: facility.activeNotices,
-        lastSampleDate: facility.lastSampleDate,
-        noticeIds: [...(facility.noticeIds ?? [])],
-        noticeKinds: [...(facility.noticeKinds ?? [])],
-      }
-      facilityUpdates.set(facility.id, update)
-      return update
-    }
-
     for (const sample of samples) {
       const facility =
         (sample.facilityId && byId.get(sample.facilityId)) ||
         (sample.facilityName && byName.get(sample.facilityName.toLowerCase()))
       if (!facility) continue
-      const update = getFacilityUpdate(facility)
+      let update = sampled.get(facility.id)
+      if (!update) {
+        const { bacteriologicalSamples, chemicalResults, lastSampleDate } = facility
+        update = { bacteriologicalSamples, chemicalResults, lastSampleDate }
+        sampled.set(facility.id, update)
+      }
       if (sample.kind === 'bacteriological') update.bacteriologicalSamples += 1
       else update.chemicalResults += 1
       if (sample.date && (!update.lastSampleDate || sample.date > update.lastSampleDate))
         update.lastSampleDate = sample.date
     }
-
-    const matchedNoticeIds = new Set<string>()
-
-    for (const notice of activeNotices) {
-      const facility =
-        (notice.facilityId && byId.get(notice.facilityId)) ||
-        (notice.facilityName && byName.get(notice.facilityName.toLowerCase()))
-      if (!facility) continue
-      const update = getFacilityUpdate(facility)
-      update.activeNotices += 1
-      update.noticeIds.push(notice.id)
-      update.noticeKinds.push(notice.kind)
-      matchedNoticeIds.add(notice.id)
-    }
-
-    for (const notice of activeNotices) {
-      if (matchedNoticeIds.has(notice.id) || notice.latitude == null || notice.longitude == null) continue
-      const id = `notice-point:${notice.id}`
-      byId.set(id, {
-        id,
-        name: notice.facilityName || `Notice ${notice.id}`,
-        operator: '',
-        type: notice.primarySource || 'Notice',
-        status: notice.status,
-        hazardRating: 'Unknown',
-        address: '',
-        community: notice.locationSummary,
-        latitude: notice.latitude,
-        longitude: notice.longitude,
-        bacteriologicalSamples: 0,
-        chemicalResults: 0,
-        activeNotices: 1,
-        lastSampleDate: null,
-        noticeOnly: true,
-        noticeIds: [notice.id],
-        noticeKinds: [notice.kind],
-        primarySource: notice.primarySource,
-        mergeBucket: notice.mergeBucket,
-        sourceCount: notice.sourceCount,
-        source: notice.source,
-      })
-    }
-
-    return Array.from(byId.values())
-      .map((facility) => {
-        const update = facilityUpdates.get(facility.id)
-        return update ? { ...facility, ...update } : facility
-      })
-      .sort(
-        (left, right) =>
-          right.activeNotices - left.activeNotices ||
-          right.bacteriologicalSamples + right.chemicalResults - left.bacteriologicalSamples - left.chemicalResults,
-      )
+    return withFacilityNotices(
+      baseFacilities.map((facility) => ({ ...facility, ...sampled.get(facility.id) })),
+      activeNotices,
+    ).sort(
+      (left, right) =>
+        right.activeNotices - left.activeNotices ||
+        right.bacteriologicalSamples + right.chemicalResults - left.bacteriologicalSamples - left.chemicalResults,
+    )
   }, [activeNotices, facilitiesJson.data, geocodedLocations.data, samples])
 
   const hazardCounts = useMemo(() => {
@@ -595,7 +538,7 @@ export function useWaterData(active: boolean) {
           id: facility.id,
           weight: Math.max(
             1,
-            facility.activeNotices * 8 +
+            facility.activeNotices * NOTICE_WEIGHT +
               (facilityFilteredSampleCounts.get(facility.id) ?? getFacilitySampleTotal(facility)),
           ),
         },

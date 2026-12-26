@@ -9,13 +9,13 @@ import { PackLayers } from '../../offline/PackLayers'
 import type { FieldSurface } from '../../maps/fieldSurface'
 import { BoundaryControls } from '../../maps/BoundaryControls'
 import { LegendDisplay } from '../../maps/Legend'
+import { AccentSection } from '../settings/AccentSection'
 import { MapAppearanceSection } from '../settings/MapAppearanceSection'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { Image, useWindowDimensions, View } from 'react-native'
 import { useState, useRef, type ReactNode } from 'react'
 import { basemapThumbnailUrl, PLAIN_MAP_RASTER_TILES, THUMBNAIL_ZOOM } from '@/lib/geo/basemapThumbnail'
 import {
-  accents,
   cityView,
   basemaps,
   mapActions,
@@ -209,25 +209,14 @@ export function LayersSheet({
             value={prefs.appAppearance ?? 'system'}
             onChange={(appAppearance) => change({ appAppearance })}
           />
-          <FieldGroup.Section title="Accent colour">
-            {accents.map(({ value, label, light, dark: night }) => (
-              <ListItem
-                key={value}
-                leading={
-                  <View
-                    style={{ backgroundColor: theme.dark ? night : light, width: 22, height: 22, borderRadius: 11 }}
-                  />
-                }
-                trailing={check(value === (prefs.accent ?? 'blue'))}
-                onPress={() => change({ accent: value })}
-              >
-                {label}
-              </ListItem>
-            ))}
-          </FieldGroup.Section>
+          <AccentSection value={prefs.accent} onChange={(accent) => change({ accent })} />
         </>
       ) : (
         <>
+          {/* The open map's own layers and filters come first: they are what this sheet was opened for. */}
+          {!w.inField && !w.projectFrame && (w.layers.length || w.extras.network || w.extras.explorer) ? (
+            <DatasetLayers w={w} options />
+          ) : null}
           <FieldGroup.Section title={w.visibleMiniMap ? 'Mini map' : 'Basemap'}>
             {localName ? (
               <ListItem
@@ -309,9 +298,6 @@ export function LayersSheet({
               </ListItem>
             ) : null}
           </FieldGroup.Section>
-          {!w.inField && !w.projectFrame && (w.layers.length || w.extras.network || w.extras.explorer) ? (
-            <DatasetLayers w={w} options />
-          ) : null}
         </>
       )}
     </Sheet>

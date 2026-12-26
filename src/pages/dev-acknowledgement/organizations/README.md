@@ -150,6 +150,11 @@ about acknowledging its territory, each with a link. The page quotes them beside
 Open a website before adding it. Several addresses that official lists still link to now belong to
 casinos and lenders.
 
+Every entry has a permanent `id`. PofBC's First Nations view reads the same registry and files each
+Nation's logo under that `id`; the _Sources_ panel shows it from there. The fields, and how a correction
+reaches both sites, are in `vendor/bcdatamapper/datascrapers/manual/README.md`. Correct a Nation there,
+never here or in PofBC.
+
 The FPCC language-to-Nation reference is also owned by bcdatamapper at
 `vendor/bcdatamapper/datascrapers/manual/output/acknowledgement/fpcc-language-map.json`.
 

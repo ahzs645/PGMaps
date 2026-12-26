@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar'
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
 import { BackHandler, StyleSheet, View } from 'react-native'
 import { MapDark, useTheme } from '../theme'
+import { useLiveAction } from '../useLiveAction'
 
 export const PageActive = createContext(true)
 
@@ -21,14 +22,16 @@ export function FullScreen({
 }) {
   const theme = useTheme()
   const active = useContext(PageActive)
+  // The newest listener runs first: re-adding this one on each render would put it before a screen opened inside.
+  const close = useLiveAction(onClose)
   useEffect(() => {
     if (!active) return
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      onClose()
+      close()
       return true
     })
     return () => back.remove()
-  }, [active, onClose])
+  }, [active, close])
   return (
     <View
       accessibilityViewIsModal

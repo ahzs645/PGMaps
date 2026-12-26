@@ -1,6 +1,7 @@
 import { FLOOD_POINT_BUCKETS } from '@/lib/mapApps/floodLegend'
 import { BC_RFC_ARCGIS_ROOT, BC_RFC_SNOW_BASINS_URL } from '@/lib/studyArea/rfc'
 import {
+  floodFigures,
   floodModeLabel,
   readFloodStations,
   meetsFloodRisk,
@@ -28,13 +29,7 @@ function floodPlace({ geometry, properties: p }: FloodStationFeature): Place {
       'Source · BC River Forecast Centre · ' + floodModeLabel(p.mode),
       p.basin,
       'Reading · ' + p.reading,
-      ...(forecast
-        ? [
-            'Observed return period · ' + p.observedReturnPeriod,
-            'Return period · ' + p.forecastReturnPeriod + ' (forecast)',
-            'Five-day maximum · ' + p.forecastMaximum,
-          ]
-        : ['Return period · ' + p.observedReturnPeriod, 'Mean annual discharge · ' + p.forecastMaximum]),
+      ...floodFigures(p).map(({ label, value }) => label + ' · ' + value),
       (forecast ? 'Issued · ' : 'Updated · ') + p.updatedAt,
     ],
     facts: { flood: { mode: p.mode, score: p.riskScore, updated: p.updatedAt } },

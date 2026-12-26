@@ -1,12 +1,12 @@
 import { LegendSections } from '@/components/ui/legend-sections'
-import { crashTypes, densityScale } from '@/lib/mapApps/thematicLegends'
+import { crashSizes, crashTypes, densityScale } from '@/lib/mapApps/thematicLegends'
 import { useCallback, useMemo, useState } from 'react'
 import { useTimelineState } from '@/hooks/useTimelineState'
 import { ShieldAlert } from 'lucide-react'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource } from '@/components/map/useMapTable'
 import { MapMarker, MarkerContent } from '@/components/ui/map'
-import { MapHeatmapLayer } from '@/components/ui/map-layers'
+import { DensityLayer } from '@/components/map/DensityLayer'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import {
   InlineAlert,
@@ -399,20 +399,10 @@ export function IcbcSourceNotes({ icbc }: { icbc: IcbcState }) {
 }
 
 export function IcbcLayer({ icbc }: { icbc: IcbcState }) {
+  const weightStops = useMemo(() => icbcWeightStops(icbc.maxCrashCount), [icbc.maxCrashCount])
   return (
     <>
-      {icbc.showHeatmap && (
-        <MapHeatmapLayer
-          data={icbc.heatmapData}
-          weight={[
-            'interpolate',
-            ['linear'],
-            ['coalesce', ['get', 'weight'], 1],
-            ...icbcWeightStops(icbc.maxCrashCount),
-          ]}
-          {...icbcDensity}
-        />
-      )}
+      {icbc.showHeatmap && <DensityLayer data={icbc.heatmapData} density={icbcDensity} weightStops={weightStops} />}
 
       {icbc.showPoints &&
         icbc.typedCrashFeatures.map((feature) => {
@@ -463,7 +453,7 @@ export function IcbcLegend({ icbc, grouped }: { icbc: IcbcState; grouped: boolea
         <div className="space-y-2">
           {grouped && <div className="font-medium text-foreground">{getIcbcDatasetLabel(icbc.selectedDataset)}</div>}
           <LegendSections sections={[crashTypes]} grouped={false} />
-          <MapSizeLegend className="border-t border-border pt-2" minLabel="Small" maxLabel="High" />
+          <MapSizeLegend className="border-t border-border pt-2" {...crashSizes} />
         </div>
       )}
       {icbc.showHeatmap && (

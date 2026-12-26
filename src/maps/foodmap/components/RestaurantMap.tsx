@@ -4,7 +4,9 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { MapMarker, MarkerContent, MarkerPopup, MarkerTooltip, useMap } from '@/components/ui/map'
 import { useFlyToSelection } from '@/components/ui/map-fly-to'
-import { MapHeatmapLayer, MapPieClusterLayer } from '@/components/ui/map-layers'
+import { HEATMAP_COLOR_RAMPS } from '@/components/ui/map-styles'
+import { DensityLayer } from '@/components/map/DensityLayer'
+import { MapPieClusterLayer } from '@/components/ui/map-layers'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import { RestaurantSummary } from './RestaurantSummary'
 import { HAZARD_BAND_COLORS, VIOLATION_BAND_COLORS, getHazardBandIndex } from '@/lib/mapApps/foodBands'
@@ -84,6 +86,22 @@ const MARKER_MORPH_CLASS = 'transition-[transform,background-color,border-color,
 
 /** Zoom level at which the 'heat' style trades the heatmap for individual dots. */
 const HEAT_REVEAL_ZOOM = 13
+const HEAT = {
+  intensityStops: [
+    [10, 0.32],
+    [13, 0.85],
+  ],
+  radiusStops: [
+    [10, 15],
+    [13, 34],
+  ],
+  opacity: [
+    [0, 0.85],
+    [HEAT_REVEAL_ZOOM - 1, 0.7],
+    [HEAT_REVEAL_ZOOM + 0.8, 0],
+  ],
+  colorRamp: HEATMAP_COLOR_RAMPS.air,
+} as const
 
 /** Zoom level at which the 'cluster' style trades donut charts for individual dots. */
 const CLUSTER_REVEAL_ZOOM = foodView.clusterMaxZoom + 0.5
@@ -353,25 +371,7 @@ export function RestaurantMap({
           onPointClick={handleClusterPointClick}
         />
       )}
-      {markerStyle === 'heat' && (
-        <MapHeatmapLayer
-          data={heatmapData}
-          colorRamp="air"
-          intensityStops={[
-            [10, 0.32],
-            [13, 0.85],
-          ]}
-          radiusStops={[
-            [10, 15],
-            [13, 34],
-          ]}
-          opacity={[
-            [0, 0.85],
-            [HEAT_REVEAL_ZOOM - 1, 0.7],
-            [HEAT_REVEAL_ZOOM + 0.8, 0],
-          ]}
-        />
-      )}
+      {markerStyle === 'heat' && <DensityLayer data={heatmapData} density={HEAT} />}
       {showMarkers &&
         lingeringMarkers.map(({ key, item: restaurant, phase }) => (
           <RestaurantMarker

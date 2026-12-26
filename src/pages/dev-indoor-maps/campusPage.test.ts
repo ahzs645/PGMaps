@@ -8,7 +8,7 @@ import { mapToSite, readCampusSite, siteToMap } from './campusSite'
 import { fitCampus, original } from './alignment'
 import { planPdf, planSvgs } from './floorPlanFile'
 import { outsideDoors } from './floorPlanSource'
-import { stallLines } from './ParkingStalls'
+import { stallLines } from './ParkingStalls.tsx'
 import { planSymbols } from './planSymbols'
 import { createWalking } from './walking'
 

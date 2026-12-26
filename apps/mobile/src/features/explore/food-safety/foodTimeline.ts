@@ -1,7 +1,9 @@
 import { buildTimelineBuckets } from '@pgmaps/geo-toolkit/calculations/timeline'
 import { foodView, violationWindow, type TimelinePlace } from '@/lib/mapApps/foodView'
 import { HAZARD_RATINGS } from '@/lib/mapApps/foodBands'
+import { writeFoodLink } from '@/lib/mapApps/mapLinks'
 import type { Place } from '@/lib/mapApps/places'
+import { withParams } from '../../../maps/mapLink'
 import {
   criticalViolationsByMonth,
   encodeTimelineMonth,
@@ -90,13 +92,9 @@ export function foodAt(history: NonNullable<ReturnType<typeof inspectionHistory>
     better,
     worse: current.length - better,
     rateShift: start < VIOLATION_RATE_SHIFT,
-    webLink(url: string, hazard: boolean) {
-      const params = new URLSearchParams()
-      if (earlier) params.set('date', date)
-      if (selection.months !== foodView.months) params.set('months', String(selection.months))
-      if (hazard) params.set('mode', 'hazard')
-      const query = params.toString()
-      return query ? url + (url.includes('?') ? '&' : '?') + query : url
-    },
+    webLink: (url: string, hazard: boolean) =>
+      withParams(url, (params) =>
+        writeFoodLink(params, { date: earlier ? date : '', months: selection.months, hazard }),
+      ),
   }
 }

@@ -20,6 +20,7 @@ import { getCrimeCategory, CRIME_CATEGORY_COLORS } from '../../maps/pgdata/const
 import { getSpeciesColor } from './wildlifeLegend'
 import { assessmentAt } from './assessmentHistory'
 import { assessmentBand, assessmentLegend } from './assessmentLegend'
+import { EV_LEVELS, evLevel } from './evLegend'
 import { heatLayers } from './heatLegend'
 import { remediationSite, geometrySymbol, type LegendEntry } from './legend'
 import {
@@ -44,6 +45,7 @@ import {
 } from './foodView'
 import type { MapAppId } from './catalogue'
 import { months, type Reading } from './insights'
+import type { ColorMetric } from '../../maps/bcassessment/types'
 import type { Place } from './places'
 
 /** A portable map selection. Dates are the actual report keys, never row numbers in a second series. */
@@ -69,7 +71,8 @@ export type ColourChoice =
       values: ReadonlyMap<string, number>
       scale?: { low: number; high: number }
     }
-  | { kind: 'assessment'; year: number }
+  /** A past year is of the total assessed value: the records keep no other history. */
+  | { kind: 'assessment'; year?: number; metric?: ColorMetric }
   | { kind: 'canue'; series: number; index: number; fixed?: boolean; annual?: boolean }
   | {
       kind: 'variable'
@@ -188,13 +191,14 @@ function threeStopGradient(colors: readonly [string, string, string]) {
     return rgbToHex([channel(0), channel(1), channel(2)])
   }
 }
+/** One exposure ramp for a year and for a month, the web page's own. */
+const canueRamp = threeStopGradient(CANUE_SCALE_COLORS)
 function annualScale(domain: Place[], choice?: Extract<ColourChoice, { kind: 'canueData' }>): Scale {
   const value = (p: Place) => (choice ? (choice.values.get(p.facts?.geoUid ?? '') ?? null) : p.facts?.annualPm25)
   const values = domain.map(value).filter((n): n is number => n != null)
   const lo = choice?.scale?.low ?? Math.min(...values),
     hi = choice?.scale?.high ?? Math.max(...values),
     span = hi - lo
-  const color = threeStopGradient(CANUE_SCALE_COLORS)
   return {
     ...ranged(
       domain,
@@ -202,12 +206,12 @@ function annualScale(domain: Place[], choice?: Extract<ColourChoice, { kind: 'ca
       choice?.period ?? String(openingViews.canue.year),
       choice?.unit ?? 'µg/m³',
       value,
-      Array.from({ length: 5 }, (_, i) => color(i / 4)),
+      Array.from({ length: 5 }, (_, i) => canueRamp(i / 4)),
       { min: lo, max: hi },
     ),
     exact: (p) => {
       const n = value(p)
-      return n == null ? 'transparent' : color(span ? Math.min(1, Math.max(0, (n - lo) / span)) : 0)
+      return n == null ? 'transparent' : canueRamp(span ? Math.min(1, Math.max(0, (n - lo) / span)) : 0)
     },
   }
 }
@@ -367,8 +371,8 @@ function scaleFor(
         ),
       ].filter((v) => v > readings[0] && v <= readings[readings.length - 1])
       const palette = cuts.length
-        ? Array.from({ length: cuts.length + 1 }, (_, i) => gold[Math.round((i * 4) / cuts.length)])
-        : [gold[2]]
+        ? Array.from({ length: cuts.length + 1 }, (_, i) => canueRamp(i / cuts.length))
+        : [canueRamp(0.5)]
       return numeric(measure.label, months[index] + ' 2023', measure.unit, cuts, value, palette)
     }
   }
@@ -534,24 +538,32 @@ function scaleFor(
     }
   }
   if (id === 'assessment' && places.some((p) => p.facts?.assessed !== undefined)) {
-    const year = choice?.kind === 'assessment' ? choice.year : undefined
-    const { title, bands: assessmentBands } = assessmentLegend()
-    const value = (p: Place) =>
-      year === undefined ? p.facts?.assessed : (assessmentAt(p.facts?.assessmentHistory, year) ?? p.facts?.assessed)
+    const metric = (choice?.kind === 'assessment' && choice.metric) || 'totalAssessed'
+    const year = choice?.kind === 'assessment' && metric === 'totalAssessed' ? choice.year : undefined
+    const { title, bands: assessmentBands } = assessmentLegend(metric)
+    const value = (p: Place) => {
+      const facts = p.facts
+      if (metric === 'totalLand') return facts?.parcel?.land
+      if (metric === 'totalBuilding') return facts?.parcel?.building
+      if (metric === 'yearBuilt') return facts?.yearBuilt
+      return year === undefined ? facts?.assessed : (assessmentAt(facts?.assessmentHistory, year) ?? facts?.assessed)
+    }
+    const built = metric === 'yearBuilt'
     return {
       period: year === undefined ? undefined : String(year),
       title: year === undefined ? title : title + ' · ' + year,
-      subtitle: 'Assessment parcels · CAD',
+      subtitle: built ? 'Assessment parcels' : 'Assessment parcels · CAD',
       ends: [assessmentBands[0].label, assessmentBands[assessmentBands.length - 1].label],
       keys: assessmentBands,
-      classify: (p) => assessmentBand(value(p)),
+      classify: (p) => assessmentBand(value(p), metric),
       measurement: value,
       reading: (p) => {
         const amount = value(p)
         const current = year !== undefined && assessmentAt(p.facts?.assessmentHistory, year) === undefined
-        return amount == null ? missing.label : '$' + number(amount) + (current ? ' · current value' : '')
+        if (amount == null) return missing.label
+        return built ? String(amount) : '$' + number(amount) + (current ? ' · current value' : '')
       },
-      unit: 'CAD',
+      unit: built ? '' : 'CAD',
     }
   }
   if (id === 'crime') {
@@ -597,16 +609,8 @@ function scaleFor(
     return {
       title: 'Charging levels',
       subtitle: 'Station inventory',
-      keys: [
-        { label: 'DC fast and Level 2', color: '#732f98' },
-        { label: 'DC fast', color: '#d46516' },
-        { label: 'Level 2', color: '#06786b' },
-        { label: 'Unspecified', color: missing.color },
-      ],
-      classify: (p) => {
-        const c = p.facts?.charger
-        return (c?.fast ?? 0) > 0 ? ((c?.level2 ?? 0) > 0 ? 0 : 1) : (c?.level2 ?? 0) > 0 ? 2 : 3
-      },
+      keys: EV_LEVELS,
+      classify: (p) => evLevel(p.facts?.charger?.fast, p.facts?.charger?.level2),
     }
   }
   const community = places.find((p) => p.facts?.community)?.facts?.community
@@ -637,7 +641,7 @@ function scaleFor(
     transit: 'Transit layers',
     network: 'ISED site operators',
     openLitterMap: 'Litter categories',
-    water: 'Facilities by hazard',
+    water: places.some((p) => p.facts?.water?.kinds) ? 'Notices by type' : 'Facilities by hazard',
     flood: 'Station return periods',
     monitoring: 'Kind of site',
     bcer: 'Well orientation',
@@ -695,6 +699,11 @@ function scaleFor(
   }
 }
 
+// MapLibre Android reads the first item of a `match` label list as a string, so a list of row
+// numbers is rejected there and the layer keeps its last colour. Text labels work on every client.
+type RowLabel = ['to-string', ['get', 'row']]
+const rowLabel: RowLabel = ['to-string', ['get', 'row']]
+
 /** The same classification supplies the feature colours, scale, counts and record readout.
  * Each slider step only changes paint. Point charts switch out of cluster mode on first selection. */
 export function mapColours(
@@ -740,12 +749,19 @@ export function mapColours(
   const fallback = largest.color
   const cases = groups.filter((g) => g !== largest)
   const [first, ...rest] = cases
-  const paint: string | ['match', ['get', 'row'], number[], string, ...(number[] | string)[], string] = first
-    ? ['match', ['get', 'row'], first.rows, first.color, ...rest.flatMap(({ rows, color }) => [rows, color]), fallback]
+  const paint: string | ['match', RowLabel, string[], string, ...(string[] | string)[], string] = first
+    ? [
+        'match',
+        rowLabel,
+        first.rows.map(String),
+        first.color,
+        ...rest.flatMap(({ rows, color }) => [rows.map(String), color]),
+        fallback,
+      ]
     : fallback
   const unreported = id === 'drought' ? indices.flatMap((rows, i) => (bins[i].noData ? rows : [])) : []
-  const basinLine: string | ['match', ['get', 'row'], number[], string, string] = unreported.length
-    ? ['match', ['get', 'row'], unreported, droughtPaint.noLevelLine, droughtPaint.lineColor]
+  const basinLine: string | ['match', RowLabel, string[], string, string] = unreported.length
+    ? ['match', rowLabel, unreported.map(String), droughtPaint.noLevelLine, droughtPaint.lineColor]
     : droughtPaint.lineColor
   return {
     basinLine,

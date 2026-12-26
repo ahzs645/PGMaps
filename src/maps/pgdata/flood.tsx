@@ -1,10 +1,11 @@
+import { CategoryClusterLayer } from '@/components/map/CategoryClusterLayer'
 import { FLOOD_POINT_BUCKETS, snowBasinKey } from '@/lib/mapApps/floodLegend'
 import { useAtom, useAtomValue } from '@effect/atom-react'
 import { useCallback, useMemo, useState } from 'react'
 import { Waves } from 'lucide-react'
 import { textColumn } from '@/components/map/tableColumns'
 import { defineTableSource } from '@/components/map/useMapTable'
-import { MapClusterLayer, MapPopup } from '@/components/ui/map'
+import { MapPopup } from '@/components/ui/map'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import {
   InlineAlert,
@@ -22,6 +23,7 @@ import { StatGroup } from '@/components/ui/stat-group'
 import { ExternalLink } from '@/components/ui/text-button'
 import { formatNumber } from '@/lib/format'
 import {
+  floodFigures,
   getReturnPeriodScore,
   FLOOD_MODE_OPTIONS,
   FLOOD_RISK_OPTIONS,
@@ -38,28 +40,37 @@ import { useReadStatus } from './state/web'
 
 export { getReturnPeriodScore } from './floodData'
 
-// Return periods read like "2-5 year", so both columns sort on the score the map colours by.
-const FLOOD_STATION_COLUMNS = [
+type FloodColumns = Parameters<typeof defineTableSource<FloodStationFeature>>[0]['columns']
+const FLOOD_LEAD_COLUMNS: FloodColumns = [
   textColumn<FloodStationFeature>('name', 'Station', (feature) => feature.properties.name, { width: 260 }),
   textColumn<FloodStationFeature>('basin', 'Basin', (feature) => feature.properties.basin),
-  textColumn<FloodStationFeature>(
-    'observed',
-    'Observed return period',
-    (feature) => feature.properties.observedReturnPeriod,
-    { getSortValue: (feature) => getReturnPeriodScore(feature.properties.observedReturnPeriod) },
-  ),
-  textColumn<FloodStationFeature>(
-    'forecast',
-    'Forecast return period',
-    (feature) => feature.properties.forecastReturnPeriod,
-    { getSortValue: (feature) => feature.properties.riskScore },
-  ),
+]
+const FLOOD_TAIL_COLUMNS: FloodColumns = [
   textColumn<FloodStationFeature>('reading', 'Reading', (feature) => feature.properties.reading, { width: 130 }),
-  textColumn<FloodStationFeature>('forecastMaximum', 'Max forecast', (feature) => feature.properties.forecastMaximum, {
-    width: 130,
-  }),
   textColumn<FloodStationFeature>('updatedAt', 'Updated', (feature) => feature.properties.updatedAt),
 ]
+
+/** The table's columns are the figures `floodFigures` names. Return periods read like "2-5 year", so they sort on their score. */
+function floodColumns(mode: FloodPointMode): FloodColumns {
+  const labels = floodFigures({ mode } as FloodStationProperties).map(({ label }) => label)
+  return [
+    ...FLOOD_LEAD_COLUMNS,
+    ...labels.map((label, index) => {
+      const figure = (feature: FloodStationFeature) => floodFigures(feature.properties)[index].value
+      return textColumn<FloodStationFeature>(
+        `figure-${index}`,
+        label,
+        figure,
+        label.toLowerCase().includes('return period')
+          ? { getSortValue: (feature) => getReturnPeriodScore(figure(feature)) }
+          : {},
+      )
+    }),
+    ...FLOOD_TAIL_COLUMNS,
+  ]
+}
+const CURRENT_STATION_COLUMNS = floodColumns('current')
+const FORECAST_STATION_COLUMNS = floodColumns('clever')
 
 export function useFloodData(active: boolean) {
   const [mode, setMode] = useAtom(floodModeAtom)
@@ -120,7 +131,7 @@ export function useFloodData(active: boolean) {
               color: FLOOD_POINT_BUCKETS[0].color,
               shape: 'point',
               rows: filteredStations,
-              columns: FLOOD_STATION_COLUMNS,
+              columns: mode === 'current' ? CURRENT_STATION_COLUMNS : FORECAST_STATION_COLUMNS,
               getRowId: (feature) => feature.properties.id,
               getRowCenter: (feature) => [feature.geometry.coordinates[0], feature.geometry.coordinates[1]],
               flyZoom: 11,
@@ -129,7 +140,7 @@ export function useFloodData(active: boolean) {
             }),
           ]
         : [],
-    [error, filteredStations, loading, showStations],
+    [error, filteredStations, loading, mode, showStations],
   )
   const selectTableRow = useCallback((feature: FloodStationFeature) => setSelectedStationId(feature.properties.id), [])
 
@@ -218,10 +229,8 @@ export function FloodSidebar({ flood }: { flood: FloodState }) {
             title={selected.name}
             subtitle={selected.basin}
             rows={[
-              { label: 'Observed', value: selected.observedReturnPeriod },
-              { label: 'Forecast', value: selected.forecastReturnPeriod },
+              ...floodFigures(selected),
               { label: 'Reading', value: selected.reading },
-              { label: 'Max forecast', value: selected.forecastMaximum },
               { label: 'Updated', value: selected.updatedAt },
             ]}
           />
@@ -255,13 +264,7 @@ function FloodPopup({ station, onClose }: { station: FloodStationFeature; onClos
         onClose={onClose}
         actions={sourceUrl ? <ExternalLink href={sourceUrl} /> : undefined}
       >
-        <KeyValueRows
-          rows={[
-            { label: 'Observed', value: props.observedReturnPeriod },
-            { label: 'Forecast', value: props.forecastReturnPeriod },
-            { label: 'Reading', value: props.reading },
-          ]}
-        />
+        <KeyValueRows rows={[...floodFigures(props), { label: 'Reading', value: props.reading }]} />
       </MapPopupCard>
     </MapPopup>
   )
@@ -276,10 +279,8 @@ function MobileFloodFeatureCard({ station, onClose }: { station: FloodStationFea
         <div className="rounded-md border border-border bg-background p-3">
           <KeyValueRows
             rows={[
-              { label: 'Observed', value: props.observedReturnPeriod },
-              { label: 'Forecast', value: props.forecastReturnPeriod },
+              ...floodFigures(props),
               { label: 'Reading', value: props.reading },
-              { label: 'Max forecast', value: props.forecastMaximum },
               { label: 'Updated', value: props.updatedAt },
             ]}
           />
@@ -290,22 +291,15 @@ function MobileFloodFeatureCard({ station, onClose }: { station: FloodStationFea
   )
 }
 
-export function FloodLayer({ flood }: { flood: FloodState }) {
-  const pointCollections = useMemo(
-    () =>
-      FLOOD_POINT_BUCKETS.map(
-        (bucket) =>
-          [
-            bucket,
-            {
-              type: 'FeatureCollection' as const,
-              features: flood.stationCollection.features.filter((feature) => bucket.test(feature.properties.riskScore)),
-            },
-          ] as const,
-      ).filter(([, collection]) => collection.features.length > 0),
-    [flood.stationCollection],
-  )
+const stationColors = FLOOD_POINT_BUCKETS.map(({ color }) => color)
+const describeStation = ({ properties: station }: FloodStationFeature) => ({
+  id: station.id,
+  color: FLOOD_POINT_BUCKETS.find((bucket) => bucket.test(station.riskScore))?.color ?? '',
+  title: station.name,
+  subtitle: station.basin,
+})
 
+export function FloodLayer({ flood }: { flood: FloodState }) {
   return (
     <>
       {flood.showBasins && flood.basins.features.length > 0 && (
@@ -320,21 +314,14 @@ export function FloodLayer({ flood }: { flood: FloodState }) {
           visible
         />
       )}
-      {flood.showStations &&
-        pointCollections.map(([bucket, collection]) => (
-          <MapClusterLayer<FloodStationProperties>
-            key={bucket.id}
-            data={collection}
-            pointColor={bucket.color}
-            clusterColors={[`${bucket.color}99`, `${bucket.color}cc`, bucket.color]}
-            clusterThresholds={[20, 80]}
-            onPointClick={(feature) =>
-              flood.setSelectedStationId(
-                flood.selectedStationId === feature.properties.id ? null : feature.properties.id,
-              )
-            }
-          />
-        ))}
+      {flood.showStations && (
+        <CategoryClusterLayer
+          data={flood.stationCollection.features}
+          colors={stationColors}
+          describe={describeStation}
+          onPointClick={(id) => flood.setSelectedStationId(flood.selectedStationId === id ? null : id)}
+        />
+      )}
       {flood.selectedStation && (
         <ResponsiveFeatureDetail
           popup={<FloodPopup station={flood.selectedStation} onClose={() => flood.setSelectedStationId(null)} />}

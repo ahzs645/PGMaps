@@ -9,6 +9,7 @@ import { FieldLibrary, shareMap } from './features/forms/FieldLibrary'
 import { pickIncoming, reviewField } from './features/field/incoming'
 import { useInbox } from './navigation/useInbox'
 import { useNavigation } from './navigation/useNavigation'
+import { useLiveAction } from './components/useLiveAction'
 import type { MapCamera } from '@/lib/mapApps/links'
 import { useSheetLibrary } from './field/useSheetLibrary'
 import { File } from 'expo-file-system'
@@ -38,6 +39,7 @@ import {
   Appearance,
   Alert,
   ActivityIndicator,
+  BackHandler,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -177,6 +179,17 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const map = useRef<FieldMapHandle>(null)
   const miniCamera = useRef<MiniMapHandle>(null)
   const [placing, setPlacing] = useState<'point' | 'photo' | false | { form?: FieldForm }>(false)
+  // Back on Android asks about a drawing, or drops an unplaced point. Unhandled, it closed the app and lost both.
+  const stepBack = useLiveAction(() => (draft ? tools.cancel() : setPlacing(false)))
+  const marking = !!draft || !!placing
+  useEffect(() => {
+    if (!marking) return
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      stepBack()
+      return true
+    })
+    return () => back.remove()
+  }, [marking, stepBack])
   const [fieldNotes, setFieldNotes] = useState(true)
   const [exploreNotes, setExploreNotes] = useState(false)
   const [showPacks, setShowPacks] = useState(true)
@@ -251,9 +264,10 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   })
   const { inField } = workspace
   const reduced = useReduceMotion()
-  // Mini maps swap in their own controls. A native opacity animation with no
-  // mounted target can leave Explorer invisible when its controls return.
-  const fieldProgress = useMapMotion(inField ? 1 : 0, reduced || !!workspace.miniMap)
+  // Mini maps, the indoor map and ski hills swap in their own controls. A native opacity
+  // animation with no mounted target can leave Explorer invisible when its controls return.
+  const ownControls = !!(workspace.miniMap || workspace.indoor || workspace.ski)
+  const fieldProgress = useMapMotion(inField ? 1 : 0, reduced || ownControls)
   // Explore and Field share the live map. Only the controls that change with the mode fade in.
   const controlsOpacity = useMemo(
     () => (inField ? fieldProgress : Animated.subtract(1, fieldProgress)),
@@ -306,6 +320,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       if (item.kind === 'mini-app') return setMiniApps({ url: item.url, packageId: item.packageId })
       workspace.closeMiniMap()
       if (item.kind === 'map') return workspace.openLink(item.destination)
+      if (item.kind === 'indoor') return workspace.openIndoor({ query: item.query })
       if (item.kind === 'library') {
         setLibraryPending(await readLibraryAddress(item.url))
         setSheet('library')
@@ -1135,6 +1150,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           indoor={{
             info: { button: infoButton, showAttribution },
             close: closeIndoor,
+            link: workspace.indoor?.link,
             dark,
             tabHeight,
             sideWidth,

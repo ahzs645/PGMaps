@@ -1,20 +1,20 @@
 import { useObserveMapViewport } from '@/components/ui/map-viewport'
 import { useEffect, useMemo } from 'react'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
-import { MapClusterLayer, MapMarker, MapPopup, MapScaleBar, MarkerContent, useMap } from '@/components/ui/map'
+import { MapMarker, MapPopup, MapScaleBar, MarkerContent, useMap } from '@/components/ui/map'
+import { CategoryClusterLayer } from '@/components/map/CategoryClusterLayer'
 import { useFlyToSelection } from '@/components/ui/map-fly-to'
 import { MapFillLayer } from '@/components/ui/map-layers'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { SharedMap } from '@/components/ui/persistent-map'
 import bbox from '@turf/bbox'
 import { MAP_STYLES } from '@/components/ui/map-styles'
-import { boundaryFill, getNetworkColor } from '../constants'
+import { boundaryFill, getNetworkColor, NETWORK_COLORS } from '../constants'
 import { calculateCorrectedPm25 } from '../lib/corrections'
 import { isSameLocation, monitorEntryKey, uniqueParameters } from '../lib/monitorPopup'
 import { CorrectionSummary } from './CorrectionSummary'
 import { AirQualityHeatmapLayer } from './AirQualityHeatmapLayer'
 import type { AirMonitor, AirQualityBasemap, AirQualityBoundaryColorMetric, AirQualityCorrectionModel } from '../types'
-import { hexToRgba } from '@/lib/color'
 
 /** Stable empty collection so MapFillLayer does not resubmit a new object each render. */
 const EMPTY_BOUNDARY_COLLECTION: GeoJSON.FeatureCollection<
@@ -53,13 +53,13 @@ export interface AirQualityMapBounds {
   north: number
 }
 
-type MonitorFeatureProperties = {
-  id: string
-  network: string
-  name: string
-  city: string
-  province: string
-}
+const networkColors = Object.values(NETWORK_COLORS)
+const describeMonitor = ({ properties: monitor }: { properties: AirMonitor }) => ({
+  id: monitor.id,
+  color: getNetworkColor(monitor.network || 'Unknown'),
+  title: monitor.name,
+  subtitle: [monitor.network, monitor.city].filter(Boolean).join(' · '),
+})
 
 const AIR_QUALITY_MAP_STYLES: Record<AirQualityBasemap, { light: string; dark: string }> = {
   light: MAP_STYLES,
@@ -193,36 +193,17 @@ export function AirQualityMap({
     return map
   }, [monitors])
 
-  const collectionsByNetwork = useMemo(() => {
-    const grouped = new globalThis.Map<string, GeoJSON.FeatureCollection<GeoJSON.Point, MonitorFeatureProperties>>()
-
-    monitors.forEach((monitor) => {
-      const network = monitor.network || 'Unknown'
-      if (!grouped.has(network)) {
-        grouped.set(network, {
-          type: 'FeatureCollection',
-          features: [],
-        })
-      }
-
-      grouped.get(network)?.features.push({
-        type: 'Feature',
-        geometry: {
-          type: 'Point',
-          coordinates: [monitor.longitude, monitor.latitude],
-        },
-        properties: {
-          id: monitor.id,
-          network,
-          name: monitor.name,
-          city: monitor.city || '',
-          province: monitor.province || '',
-        },
-      })
-    })
-
-    return Array.from(grouped.entries()).sort((a, b) => a[0].localeCompare(b[0]))
-  }, [monitors])
+  const points = useMemo(
+    () =>
+      monitors.map(
+        (monitor): GeoJSON.Feature<GeoJSON.Point, AirMonitor> => ({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [monitor.longitude, monitor.latitude] },
+          properties: monitor,
+        }),
+      ),
+    [monitors],
+  )
 
   const selectedMonitorsAtLocation = useMemo(() => {
     if (!selectedMonitor) return []
@@ -279,27 +260,17 @@ export function AirQualityMap({
       />
       <AirQualityHeatmapLayer monitors={monitors} visible={showHeatmap} />
 
-      {showPoints &&
-        collectionsByNetwork.map(([network, collection]) => {
-          const color = getNetworkColor(network)
-          const clusterColors: [string, string, string] = [hexToRgba(color, 0.65), hexToRgba(color, 0.8), color]
-
-          return (
-            <MapClusterLayer<MonitorFeatureProperties>
-              key={network}
-              data={collection}
-              pointColor={color}
-              clusterColors={clusterColors}
-              clusterThresholds={[40, 150]}
-              onPointClick={(feature) => {
-                const id = feature.properties?.id
-                if (!id) return
-                const selected = monitorById.get(id)
-                if (selected) onMonitorClick(selected)
-              }}
-            />
-          )
-        })}
+      {showPoints && (
+        <CategoryClusterLayer
+          data={points}
+          colors={networkColors}
+          describe={describeMonitor}
+          onPointClick={(id) => {
+            const monitor = monitorById.get(id)
+            if (monitor) onMonitorClick(monitor)
+          }}
+        />
+      )}
 
       {selectedMonitor && (
         <>

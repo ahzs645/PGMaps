@@ -1,3 +1,4 @@
+import { circleClusters } from '@/lib/mapApps/clusters'
 import { useEffect, useMemo } from 'react'
 import * as MapLibreGL from 'maplibre-gl'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
@@ -256,6 +257,7 @@ export function ParksMap({
               data={cityOverlays.planningPoints}
               pointColor="#f97316"
               clusterColors={['#fdba74', '#fb923c', '#ea580c']}
+              {...circleClusters}
               clusterThresholds={[20, 80]}
             />
           </>
@@ -277,6 +279,7 @@ export function ParksMap({
               data={cityOverlays.parkAssets}
               pointColor="#16a34a"
               clusterColors={['#86efac', '#22c55e', '#15803d']}
+              {...circleClusters}
               clusterThresholds={[80, 400]}
             />
           </>
@@ -295,6 +298,7 @@ export function ParksMap({
               data={cityOverlays.mobilityPoints}
               pointColor="#ef4444"
               clusterColors={['#fca5a5', '#ef4444', '#b91c1c']}
+              {...circleClusters}
               clusterThresholds={[20, 100]}
             />
           </>

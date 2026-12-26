@@ -1,21 +1,33 @@
-import { explorerPaint, explorerPoints } from '@/lib/mapApps/explorer'
+import { explorerPaint } from '@/lib/mapApps/explorer'
 import type { StyleSpecification } from 'maplibre-gl'
 import { useProjectStyles } from './projectMapStyles'
 import { FieldNotesLayer } from './FieldNotesLayer'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CategoryClusterLayer } from '@/components/map/CategoryClusterLayer'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
-import { Map as PgMap, MapClusterLayer, MapMarker, MapScaleBar, MarkerContent, type MapRef } from '@/components/ui/map'
+import { Map as PgMap, MapMarker, MapScaleBar, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { PG_CENTER, PG_DEFAULT_ZOOM } from '@/components/ui/map-styles'
 import { MapTableToolbar } from '@/components/ui/map-toolbar'
 import { MapPinPlus, SquareDashed, Eraser } from 'lucide-react'
+import { EXPLORER_DATASETS } from '../constants'
 import type {
+  ExplorerFeatureProperties,
   ExplorerItem,
   ExplorerLineCollection,
   ExplorerPointCollection,
   ExplorerPolygonCollection,
   SpatialFilter,
 } from '../types'
+
+const datasetColor = new Map(EXPLORER_DATASETS.map(({ id, color }) => [id, color]))
+const datasetColors = [...datasetColor.values()]
+const describeItem = ({ properties }: { properties: ExplorerFeatureProperties }) => ({
+  id: properties.itemId,
+  color: datasetColor.get(properties.datasetId) ?? '',
+  title: properties.name,
+  subtitle: properties.subtitle,
+})
 
 interface ExplorerMapProps {
   field: boolean
@@ -66,12 +78,13 @@ export function ExplorerMap({
 
   const selectedItemId = selectedItem?.id || null
 
-  // With many datasets stacked the default full-opacity styling turns the map
-  // into solid blobs, so density scales the circles and fills down.
-  const visiblePointCount = pointCollections.filter((collection) => collection.visible).length
+  // With several area datasets stacked the full-opacity fills turn the map into solid blobs.
   const visiblePolygonCount = polygonCollections.filter((collection) => collection.visible).length
   const densePolygons = visiblePolygonCount > 1
-  const { sizes: clusterSizes, opacity } = useMemo(() => explorerPoints(visiblePointCount), [visiblePointCount])
+  const points = useMemo(
+    () => pointCollections.flatMap((collection) => (collection.visible ? collection.data.features : [])),
+    [pointCollections],
+  )
   const selectedPointCoordinates = useMemo<[number, number] | null>(() => {
     if (!selectedItem || selectedItem.geometry.type !== 'Point') return null
     return selectedItem.geometry.coordinates as [number, number]
@@ -218,25 +231,14 @@ export function ExplorerMap({
           />
         ))}
 
-        {pointCollections
-          .filter((collection) => collection.visible)
-          .map((collection) => (
-            <MapClusterLayer
-              key={collection.datasetId}
-              data={collection.data}
-              clusterRadius={explorerPaint.clusterRadius}
-              clusterThresholds={explorerPaint.thresholds}
-              clusterColors={[collection.color, collection.color, collection.color]}
-              clusterSizes={clusterSizes}
-              circleOpacity={opacity}
-              circleStrokeWidth={1.5}
-              pointColor={collection.color}
-              onPointClick={(feature) => {
-                const itemId = feature.properties?.itemId
-                if (typeof itemId === 'string' && itemId) onItemSelect(itemId)
-              }}
-            />
-          ))}
+        {points.length > 0 && (
+          <CategoryClusterLayer
+            data={points}
+            colors={datasetColors}
+            describe={describeItem}
+            onPointClick={onItemSelect}
+          />
+        )}
 
         {selectedPointCoordinates && (
           <MapMarker longitude={selectedPointCoordinates[0]} latitude={selectedPointCoordinates[1]}>

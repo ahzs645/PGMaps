@@ -6,7 +6,8 @@ export function isParking(layer: MiniAppLayer | undefined) {
 }
 export const parkingLayout = {
   'icon-image': 'pgmaps-parking',
-  'icon-padding': 2,
+  // One number closes the Android app: its renderer reads four sides.
+  'icon-padding': [2, 2, 2, 2],
   'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.24, 13, 0.32, 16, 0.4],
 }
 export const parkingZoom = 10

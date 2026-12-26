@@ -7,6 +7,7 @@ import { StatGroup } from '@/components/ui/stat-group'
 import { TextButton } from '@/components/ui/text-button'
 import { formatNumber } from '@/lib/format'
 import { formatDate } from '../shared'
+import { WATER_VIEW_METRIC } from '../state/water'
 import { WATER_HAZARD_DOT_COLORS, WATER_SOURCE_OPTIONS } from './constants'
 import { firstDate, firstString, formatMetricValue, formatUnknown } from './utils'
 import { WaterDetailSection, WaterNoticeCard } from './WaterDetails'
@@ -43,7 +44,7 @@ export function WaterSidebar({ water }: { water: WaterState }) {
     const pointCategory: WaterPointCategory =
       mode === 'notices' ? 'notice' : mode === 'samples' ? 'samples' : 'facility'
     water.setLayerMode(mode)
-    water.setBoundaryMetric(mode === 'notices' ? 'activeNotices' : mode === 'samples' ? 'sampleRows' : 'facilities')
+    water.setBoundaryMetric(WATER_VIEW_METRIC[mode])
     water.setShowPoints(true)
     if (!water.visiblePointCategories.includes(pointCategory)) water.togglePointCategory(pointCategory)
   }

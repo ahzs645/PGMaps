@@ -113,6 +113,24 @@ export interface FloodStationProperties {
   riskScore: number
 }
 
+/**
+ * A station's figures under the names both clients print. The current gauges have no forecast: their
+ * service gives one return period and the flow as a percent of mean annual discharge, which
+ * `forecastMaximum` carries.
+ */
+export function floodFigures(p: FloodStationProperties): { label: string; value: string }[] {
+  return p.mode === 'current'
+    ? [
+        { label: 'Return period', value: p.observedReturnPeriod },
+        { label: 'Percent of mean annual discharge', value: p.forecastMaximum },
+      ]
+    : [
+        { label: 'Observed return period', value: p.observedReturnPeriod },
+        { label: 'Forecast return period', value: p.forecastReturnPeriod },
+        { label: 'Five-day maximum', value: p.forecastMaximum },
+      ]
+}
+
 export type FloodStationFeature = GeoJSON.Feature<GeoJSON.Point, FloodStationProperties>
 export type FloodStationCollection = GeoJSON.FeatureCollection<GeoJSON.Point, FloodStationProperties>
 export type FloodBasinCollection = GeoJSON.FeatureCollection<

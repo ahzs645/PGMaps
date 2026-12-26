@@ -1,4 +1,5 @@
-import { pointDensityKeys } from '@/lib/mapApps/densityLegend'
+import { litterClusters } from '@/lib/mapApps/clusters'
+import { litterHexKey, pointDensityKeys } from '@/lib/mapApps/densityLegend'
 import { useObserveMapViewport } from '@/components/ui/map-viewport'
 import { useCallback, useMemo, useState } from 'react'
 import { useTimelineState } from '@/hooks/useTimelineState'
@@ -6,7 +7,17 @@ import { Trash2 } from 'lucide-react'
 import { dateColumn, numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource } from '@/components/map/useMapTable'
 import { MapMarker, MapPopup, MarkerContent, useMap } from '@/components/ui/map'
-import { MapFillLayer, MapHeatmapLayer, MapPieClusterLayer } from '@/components/ui/map-layers'
+import { DensityLayer } from '@/components/map/DensityLayer'
+import {
+  buildLitterHexes,
+  HEX_LINE,
+  HEX_SIZE_M,
+  hexFillColor,
+  hexLineOpacityForZoom,
+  hexOpacityForZoom,
+  hexSizeForZoom,
+} from './litterHex'
+import { MapFillLayer, MapPieClusterLayer } from '@/components/ui/map-layers'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import {
   InlineAlert,
@@ -131,24 +142,10 @@ interface OpenLitterMapProperties {
 type OpenLitterPointFeature = GeoJSON.Feature<GeoJSON.Point, OpenLitterMapProperties>
 type OpenLitterPointCollection = GeoJSON.FeatureCollection<GeoJSON.Point, OpenLitterMapProperties>
 
-interface OpenLitterHexProperties {
-  id: string
-  recordCount: number
-  litterCount: number
-  topCategory: string
-  categories: LitterSummaryEntry[]
-  hexSizeM: number
-}
-
-type OpenLitterHexCollection = GeoJSON.FeatureCollection<GeoJSON.Polygon, OpenLitterHexProperties>
-
 const MAX_LISTED_CONTRIBUTORS = 6
 const MAX_LEGEND_CATEGORIES = 16
 // These lists sit inside a padded block, so the header takes no bar of its own.
 const INLINE_LIST_HEADER_CLASS = 'mb-1 border-0 bg-transparent p-0 backdrop-blur-none'
-
-/** Hex fill stops, low to high. The layer and its legend both read this so they cannot drift. */
-const HEX_COUNT_RAMP = ['#fef3c7', '#fb923c', '#dc2626'] as const
 
 function parseLitterDate(feature: OpenLitterPointFeature): Date | null {
   const value = feature.properties.datetime
@@ -218,177 +215,6 @@ export function buildLitterClusterData(
       }
     }),
   }
-}
-
-function hexSizeForZoom(zoom: number, baseSizeM: number): number {
-  if (zoom < 10) return Math.max(baseSizeM * 2.4, 800)
-  if (zoom < 11) return Math.max(baseSizeM * 1.8, 650)
-  if (zoom < 12) return Math.max(baseSizeM * 1.35, 475)
-  if (zoom < 13) return baseSizeM
-  if (zoom < 14) return Math.max(baseSizeM * 0.65, 225)
-  if (zoom < 15) return Math.max(baseSizeM * 0.34, 120)
-  if (zoom < 16) return Math.max(baseSizeM * 0.22, 75)
-  if (zoom < 17) return Math.max(baseSizeM * 0.16, 55)
-  return Math.max(baseSizeM * 0.12, 40)
-}
-
-function hexOpacityForZoom(zoom: number): number {
-  if (zoom < 11) return 0.84
-  if (zoom < 12.5) return 0.66
-  if (zoom < 13.5) return 0.5
-  if (zoom < 14.5) return 0.32
-  return 0.16
-}
-
-function hexLineOpacityForZoom(zoom: number): number {
-  if (zoom < 12.5) return 0.46
-  if (zoom < 14) return 0.3
-  return 0.16
-}
-
-function hexScaleMax(hexes: OpenLitterHexCollection | null): number {
-  const counts = (hexes?.features ?? [])
-    .map((feature) => feature.properties.litterCount)
-    .filter((count) => count > 0)
-    .sort((a, b) => a - b)
-
-  if (counts.length === 0) return 10
-
-  const percentileIndex = Math.min(counts.length - 1, Math.floor(counts.length * 0.9))
-  return Math.max(10, counts[percentileIndex])
-}
-
-function buildClientHexAggregate(
-  features: OpenLitterPointFeature[],
-  bounds: [number, number, number, number],
-  sizeM: number,
-): OpenLitterHexCollection {
-  const centerLat = (bounds[1] + bounds[3]) / 2
-  const metersPerLng = 111_320 * Math.cos((centerLat * Math.PI) / 180)
-  const metersPerLat = 110_540
-  const minX = bounds[0] * metersPerLng
-  const maxX = bounds[2] * metersPerLng
-  const minY = bounds[1] * metersPerLat
-  const maxY = bounds[3] * metersPerLat
-  const radius = sizeM
-  const dx = Math.sqrt(3) * radius
-  const dy = 1.5 * radius
-  const hexes: Array<{
-    id: string
-    row: number
-    col: number
-    geometry: GeoJSON.Polygon
-    points: OpenLitterPointFeature[]
-  }> = []
-  const hexByGrid = new Map<string, (typeof hexes)[number]>()
-
-  for (let y = minY - radius, row = 0; y <= maxY + radius; y += dy, row += 1) {
-    const offset = row % 2 === 0 ? 0 : dx / 2
-    for (let x = minX - dx, col = 0; x <= maxX + dx; x += dx, col += 1) {
-      const hex = {
-        id: `hex-${row}-${col}`,
-        row,
-        col,
-        geometry: clientHexPolygon(x + offset, y, radius, metersPerLng, metersPerLat),
-        points: [],
-      }
-      hexes.push(hex)
-      hexByGrid.set(`${row}:${col}`, hex)
-    }
-  }
-
-  for (const feature of features) {
-    const [lng, lat] = feature.geometry.coordinates
-    const projectedX = lng * metersPerLng
-    const projectedY = lat * metersPerLat
-    const approximateRow = Math.round((projectedY - (minY - radius)) / dy)
-    let hex: (typeof hexes)[number] | undefined
-
-    for (let rowDelta = -2; rowDelta <= 2 && !hex; rowDelta += 1) {
-      const row = approximateRow + rowDelta
-      const offset = row % 2 === 0 ? 0 : dx / 2
-      const rowStartX = minX - dx + offset
-      const approximateCol = Math.round((projectedX - rowStartX) / dx)
-
-      for (let colDelta = -2; colDelta <= 2; colDelta += 1) {
-        const candidate = hexByGrid.get(`${row}:${approximateCol + colDelta}`)
-        if (candidate && pointInRing(lng, lat, candidate.geometry.coordinates[0])) {
-          hex = candidate
-          break
-        }
-      }
-    }
-
-    hex?.points.push(feature)
-  }
-
-  return {
-    type: 'FeatureCollection',
-    features: hexes
-      .filter((hex) => hex.points.length > 0)
-      .map((hex) => {
-        const categories = new Map<string, LitterSummaryEntry>()
-        let litterCount = 0
-        for (const feature of hex.points) {
-          const count = Number(feature.properties.litterCount) || 1
-          litterCount += count
-          for (const category of feature.properties.categoryNames?.length
-            ? feature.properties.categoryNames
-            : ['Unknown']) {
-            const entry = categories.get(category) ?? { name: category, count: 0, litter: 0 }
-            entry.count += 1
-            entry.litter += count
-            categories.set(category, entry)
-          }
-        }
-        const categoryList = Array.from(categories.values()).sort(
-          (a, b) => b.litter - a.litter || b.count - a.count || a.name.localeCompare(b.name),
-        )
-        return {
-          type: 'Feature',
-          geometry: hex.geometry,
-          properties: {
-            id: hex.id,
-            recordCount: hex.points.length,
-            litterCount,
-            topCategory: categoryList[0]?.name ?? 'Unknown',
-            categories: categoryList.slice(0, 12),
-            hexSizeM: sizeM,
-          },
-        }
-      }),
-  }
-}
-
-function clientHexPolygon(
-  centerX: number,
-  centerY: number,
-  radius: number,
-  metersPerLng: number,
-  metersPerLat: number,
-): GeoJSON.Polygon {
-  const coordinates: GeoJSON.Position[] = []
-  for (let index = 0; index < 6; index += 1) {
-    const angle = (Math.PI / 180) * (60 * index - 30)
-    const x = centerX + radius * Math.cos(angle)
-    const y = centerY + radius * Math.sin(angle)
-    coordinates.push([x / metersPerLng, y / metersPerLat])
-  }
-  coordinates.push(coordinates[0])
-  return { type: 'Polygon', coordinates: [coordinates] }
-}
-
-function pointInRing(lng: number, lat: number, ring: GeoJSON.Position[]): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const xi = ring[i][0]
-    const yi = ring[i][1]
-    const xj = ring[j][0]
-    const yj = ring[j][1]
-    const intersects = yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi
-    if (intersects) inside = !inside
-  }
-  return inside
 }
 
 export function useOpenLitterMapData(
@@ -588,7 +414,6 @@ export function useOpenLitterMapData(
   return {
     manifest,
     points,
-    hexes: { data: null as OpenLitterHexCollection | null, error: null as string | null },
     features,
     filteredFeatures,
     heatmapData,
@@ -844,50 +669,32 @@ export function OpenLitterMapLayer({ litter }: { litter: OpenLitterMapState }) {
   )
 
   const dynamicHexSizeM = useMemo(
-    () => hexSizeForZoom(hexZoom, litter.manifest.data?.hexSizeM || 350),
+    () => hexSizeForZoom(hexZoom, litter.manifest.data?.hexSizeM || HEX_SIZE_M),
     [hexZoom, litter.manifest.data?.hexSizeM],
   )
 
-  const manifestBbox = litter.manifest.data?.bbox
-  const filteredHexes = useMemo<OpenLitterHexCollection | null>(() => {
-    if (!litter.showHexes || !manifestBbox || litter.filteredFeatures.length === 0) return null
-    return buildClientHexAggregate(litter.filteredFeatures, manifestBbox, dynamicHexSizeM)
-  }, [dynamicHexSizeM, litter.filteredFeatures, manifestBbox, litter.showHexes])
-
-  const maxHexLitter = useMemo(() => hexScaleMax(filteredHexes), [filteredHexes])
-  const hexOpacity = hexOpacityForZoom(hexZoom)
-  const hexLineOpacity = hexLineOpacityForZoom(hexZoom)
+  const filteredHexes = useMemo(
+    () => (litter.showHexes ? buildLitterHexes(litter.filteredFeatures, dynamicHexSizeM) : null),
+    [dynamicHexSizeM, litter.filteredFeatures, litter.showHexes],
+  )
+  const hexFill = useMemo(() => (filteredHexes ? hexFillColor(filteredHexes) : null), [filteredHexes])
 
   return (
     <>
-      {litter.showHexes && filteredHexes && filteredHexes.features.length > 0 && (
+      {filteredHexes && hexFill && filteredHexes.features.length > 0 && (
         <MapFillLayer
           data={filteredHexes}
-          fillColor={[
-            'interpolate',
-            ['linear'],
-            ['coalesce', ['to-number', ['get', 'litterCount']], 0],
-            0,
-            HEX_COUNT_RAMP[0],
-            maxHexLitter * 0.35,
-            HEX_COUNT_RAMP[1],
-            maxHexLitter,
-            HEX_COUNT_RAMP[2],
-          ]}
-          fillOpacity={hexOpacity}
-          lineColor="#991b1b"
-          lineWidth={0.45}
-          lineOpacity={hexLineOpacity}
+          fillColor={hexFill}
+          fillOpacity={hexOpacityForZoom(hexZoom)}
+          lineColor={HEX_LINE.color}
+          lineWidth={HEX_LINE.width}
+          lineOpacity={hexLineOpacityForZoom(hexZoom)}
           idProperty="id"
         />
       )}
 
       {litter.showHeatmap && litter.filteredFeatures.length > 0 && (
-        <MapHeatmapLayer
-          data={litter.heatmapData}
-          weight={['interpolate', ['linear'], ['coalesce', ['get', 'weight'], 1], ...litterWeightStops]}
-          {...litterDensity}
-        />
+        <DensityLayer data={litter.heatmapData} density={litterDensity} weightStops={litterWeightStops} />
       )}
 
       {litter.showPoints && (
@@ -896,7 +703,7 @@ export function OpenLitterMapLayer({ litter }: { litter: OpenLitterMapState }) {
           bandColors={bands.colors}
           // Dense blocks keep zooming in; only records within about 30 m of
           // each other open as a spider or list, including exact stacks.
-          clusterMaxZoom={16}
+          {...litterClusters}
           expandOverlappingPoints
           onPointClick={(properties) => {
             const featureKey = String(properties.featureKey ?? '')
@@ -980,12 +787,10 @@ export function MobileOpenLitterMapFeatureCard({ litter }: { litter: OpenLitterM
   )
 }
 
-const HEX_TITLE = 'Hex item count'
-
 export function litterLegendGroups(litter: OpenLitterMapState) {
   return [
     ...(litter.showHeatmap ? [pointDensityKeys.openLitterMap.title] : []),
-    ...(litter.showHexes ? [HEX_TITLE] : []),
+    ...(litter.showHexes ? [litterHexKey.title] : []),
     // The records' own list has no heading.
     ...(litter.showPoints ? [''] : []),
   ]
@@ -1004,10 +809,10 @@ export function OpenLitterMapLegend({ litter, grouped }: { litter: OpenLitterMap
       )}
       {litter.showHexes && (
         <MapLegendSection
-          title={grouped ? HEX_TITLE : undefined}
+          title={grouped ? litterHexKey.title : undefined}
           className="border-b border-border px-1 pb-2 last:border-b-0 last:pb-0"
         >
-          <MapGradientLegendItem colors={HEX_COUNT_RAMP} minLabel="Low" maxLabel="High" />
+          <MapGradientLegendItem {...litterHexKey.gradient} />
         </MapLegendSection>
       )}
       {litter.showPoints && (

@@ -57,6 +57,11 @@ config.resolver.nodeModulesPaths = [path.join(projectRoot, 'node_modules')]
 const expoUiUniversal = path.join(projectRoot, 'node_modules/@expo/ui/build/universal')
 const expoUiSwaps = [
   {
+    from: /@expo\/ui\/(?:build|src)\/universal\/index\.[jt]s$/,
+    request: './Host',
+    file: 'ExpoUiHost.android.tsx',
+  },
+  {
     from: /@expo\/ui\/(?:build|src)\/universal\/Picker\/index\.[jt]s$/,
     request: './Picker',
     file: 'ExpoUiPicker.android.tsx',

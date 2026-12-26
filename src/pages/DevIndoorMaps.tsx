@@ -42,7 +42,8 @@ import {
   searchMarks,
   type CampusMark,
 } from './dev-indoor-maps/campusMarks'
-import { useMarkEnds, type MarkEnd } from './dev-indoor-maps/useMarkEnds'
+import { endText, listedPlace } from './dev-indoor-maps/markEnds'
+import { useMarkEnds } from './dev-indoor-maps/useMarkEnds'
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
@@ -121,7 +122,7 @@ import { placeToolAtom } from './dev-indoor-maps/state/placeTool'
 import { labelsOffAtom } from './dev-indoor-maps/state/mapLabels'
 import { LabelChoice } from './dev-indoor-maps/LabelChoice'
 import { SharePlace } from './dev-indoor-maps/SharePlace'
-import { RoomExtras, StudyRoomsPanel } from './dev-indoor-maps/StudyRooms'
+import { RoomExtras, StudyRoomsPanel } from './dev-indoor-maps/StudyRooms.tsx'
 import { OfficeDirectory, OfficeRow, OfficesHere, PlaceCard } from './dev-indoor-maps/OfficeDirectory'
 import {
   officeKey,
@@ -172,7 +173,6 @@ import {
 import { ARRIVE_AFTER } from './dev-indoor-maps/stepCamera'
 import { TripCards } from './dev-indoor-maps/TripCards'
 import { readStatsLink, statsParams } from './dev-indoor-maps/campusStatsLink'
-import type { StatPlace } from './dev-indoor-maps/campusStatsTypes'
 import { aTarget, placeName } from './dev-indoor-maps/campusStatsView'
 import { useCampusStats, type ShownWalk } from './dev-indoor-maps/useCampusStats'
 import { tripGuide } from './dev-indoor-maps/tripGuide'
@@ -197,7 +197,9 @@ const CityMap = lazy(loadCityMap)
 const CampusStatsPanel = lazy(() => import('./dev-indoor-maps/CampusStatsPanel'))
 const EditorLayersMenu = lazy(() => import('./dev-indoor-maps/editor/EditorLayersMenu'))
 const CampusEditor = lazy(() => import('./dev-indoor-maps/editor/CampusEditor'))
-const HistoryPanel = lazy(() => import('./dev-indoor-maps/CampusHistory').then((m) => ({ default: m.HistoryPanel })))
+const HistoryPanel = lazy(() =>
+  import('./dev-indoor-maps/CampusHistory.tsx').then((m) => ({ default: m.HistoryPanel })),
+)
 const AccessEditLayers = lazy(() => import('./dev-indoor-maps/AccessEditLayers'))
 const PlanEditLayers = lazy(() => import('./dev-indoor-maps/PlanEditLayers'))
 const PathEditLayers = lazy(() => import('./dev-indoor-maps/PathEditLayers'))
@@ -543,21 +545,14 @@ function spotOf(place?: Destination): { storey: Storey; at: XY } | undefined {
   const room = isFacility(place) ? destinations.find((d) => d.id === place.id) : undefined
   return room && { storey: room.level, at: room.at }
 }
-const endText = ({ place, metres }: MarkEnd) =>
-  `Directions end at ${indoors(place) ? placeNumber(place) : place.name}` +
-  (metres === undefined ? '.' : `, about ${Math.max(1, Math.round(metres))} m from it.`)
 const roomOf = (place: Destination) => (indoors(place) ? place.name : place.id)
 const keyOf = (place: Destination) => (indoors(place) ? place.key : place.id)
 
-/** Both ends of a measured walk as directions know them. Lifts and stairs are not in the directory. */
-function walkEnds({ directory, network }: WebCampus, walk?: ShownWalk): [Destination, Destination] | undefined {
-  const known = ({ key, number, storey }: StatPlace): Destination | undefined =>
-    directory.get(key) ??
-    facilityPlace(network, number ?? key) ??
-    (number && venueOf(storey) === 'main' ? directory.pick(number, storey as Floor) : undefined)
+/** Both ends of a measured walk as directions know them. */
+function walkEnds(campus: WebCampus, walk?: ShownWalk): [Destination, Destination] | undefined {
   const start = walk && ('key' in walk.from ? walk.from : (walk.from.room ?? walk.from.near))
-  const a = start && known(start)
-  const b = walk && known(walk.to)
+  const a = start && listedPlace(campus, start)
+  const b = walk && listedPlace(campus, walk.to)
   return a && b && keyOf(a) !== keyOf(b) ? [a, b] : undefined
 }
 

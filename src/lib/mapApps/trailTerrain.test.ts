@@ -71,7 +71,13 @@ describe('Mini map terrain estimates', () => {
     expect(miniMapDifficulty(rows[0])).toContain('Easiest')
     expect(withTerrain({ ...row, layer: 'other' }, cache).trail).toBe(row.trail)
     const groups = terrainGroups(undefined, cache)
-    expect(miniMapColour(layer, groups)).toEqual(['match', ['id'], [7], hikingScale[0].color, layer.color])
+    expect(miniMapColour(layer, groups)).toEqual([
+      'match',
+      ['to-string', ['id']],
+      ['7'],
+      hikingScale[0].color,
+      layer.color,
+    ])
     expect(miniMapLineLabel(layer, groups).paint['text-color']).toEqual(miniMapColour(layer, groups))
   })
   it('keeps recorded ratings and estimates in a single layer without modifying the archive groups', async () => {

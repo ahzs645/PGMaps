@@ -65,8 +65,14 @@ const FIELD_COLORS: TextFieldColors = {
 const MENU_ITEM_ICON_SIZE = 20
 
 // `SelectableDropdownMenuItem` fills an unselected item with its own container color, which is
-// not the color of `ExposedDropdownMenu`. A transparent container keeps the menu's color.
-const ITEM_COLORS: SelectableDropdownMenuItemColors = { containerColor: 'transparent' }
+// not the color of `ExposedDropdownMenu`. A transparent container keeps the menu's color. A selected
+// one is Material's tertiary container, a pink used nowhere else here: take the segmented control's.
+const itemColors = (colors: ReturnType<typeof useMaterialColors>): SelectableDropdownMenuItemColors => ({
+  containerColor: 'transparent',
+  selectedContainerColor: colors.secondaryContainer,
+  selectedTextColor: colors.onSecondaryContainer,
+  selectedLeadingIconColor: colors.onSecondaryContainer,
+})
 
 // Each child is a `<Picker.Item>`. The marker component is private to `@expo/ui`, so it is known by
 // its props rather than by identity.
@@ -149,7 +155,7 @@ export function Picker<T extends PickerItemValue>({
           <SelectableDropdownMenuItem
             key={String(item.value)}
             selected={item.value === selectedValue}
-            colors={ITEM_COLORS}
+            colors={itemColors(colors)}
             onClick={
               enabled
                 ? () => {

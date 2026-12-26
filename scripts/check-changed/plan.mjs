@@ -30,6 +30,14 @@ export const SOURCE_SCANS = [
     test: 'src/lib/geo/streetRasterStyle.test.ts',
     why: 'no source file reads OpenStreetMap or key-gated CARTO raster tiles',
   },
+  {
+    test: 'src/lib/mapApps/clusters.test.ts',
+    why: 'every map groups its points at the shared distance, so numbered circles stay apart',
+  },
+  {
+    test: 'src/importCase.test.ts',
+    why: 'an import that a disk ignoring letter case would resolve to another file names its extension',
+  },
 ]
 
 /**
@@ -166,7 +174,8 @@ export function planChecks(changed, context) {
   } else skipped.push({ name: 'node --test', why: 'no changed script under scripts/ has a .test.mjs beside it' })
 
   const mobileChanged = files.filter(
-    (file) => file.startsWith('apps/mobile/') || file.startsWith('packages/map-apps/') || context.mobileImports.includes(file),
+    (file) =>
+      file.startsWith('apps/mobile/') || file.startsWith('packages/map-apps/') || context.mobileImports.includes(file),
   )
   if (mobileChanged.length === 0) {
     skipped.push({

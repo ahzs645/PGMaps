@@ -11,10 +11,16 @@ import { parcelTileURL, parcelSourceLayer } from '@/maps/parcelmap/release'
 import { litterDensity, litterWeightStops } from '@/maps/pgdata/litterStyle'
 import { monitorDensity } from '@/maps/airquality/density'
 import { bcerDensity } from '@/maps/pgdata/bcerData'
+import { waterDensity, waterWeightStops } from '@/maps/pgdata/water/density'
 import { crimeDensity, crimeWeight } from '@/maps/pgdata/crimeData'
-import { CELL_SITE_CLUSTER_RADIUS } from '@/maps/networks/cellSites'
+import { clusterRadius, litterClusters } from '@/lib/mapApps/clusters'
 import { CRTC_COVERAGE_COLORS, CRTC_COVERAGE_PAINT, combinedCoverageOpacity } from '@/maps/networks/wirelessCoverage'
 import { explorerHeat } from './mapExtras'
+import { LitterHexLayer } from './LitterHexLayer'
+import { DensityLayer } from './DensityLayer'
+import type { Density } from '@/lib/mapApps/densityBalance'
+import { explorerDensity } from '@/lib/mapApps/explorerDensity'
+import type { MapAppId } from '@/lib/mapApps/catalogue'
 import { TransitLayers, type transitCamera } from './TransitLayers'
 import { routeNumber } from './transitDiagram'
 import { STREET_ZOOM } from '@/maps/pgdata/lib/transitiveBundling'
@@ -24,10 +30,18 @@ import { openingViews } from '@/lib/mapApps/defaults'
 import { CANUE_BOUNDARY_FILL_OPACITY } from '@/maps/pgdata/canue/paint'
 import { parcels } from '@/lib/mapApps/legend'
 import { droughtPaint } from '@/maps/drought/constants'
-import { explorerPaint, explorerPoints } from '@/lib/mapApps/explorer'
+import { explorerPaint } from '@/lib/mapApps/explorer'
 import { memo, useMemo, useRef, useState } from 'react'
 import { useLiveAction } from '../components/useLiveAction'
-import { ClusterImages, clusterBands, carrierBands, ringNames } from './ClusterImages'
+import {
+  ClusterImages,
+  categoryBands,
+  categoryRingName,
+  clusterBands,
+  carrierBands,
+  ringKey,
+  ringNames,
+} from './ClusterImages'
 import { pressCluster } from './pressCluster'
 import { foodView } from '@/lib/mapApps/foodView'
 import {
@@ -38,7 +52,7 @@ import {
   type GeoJSONSourceRef,
 } from '@maplibre/maplibre-react-native'
 import type { countStyle } from '../basemap/styles'
-import { ProjectLayers } from '../projects/ProjectLayers'
+import { ProjectLayers, ringCircles } from '../projects/ProjectLayers'
 import type { Workspace } from './useMapWorkspace'
 
 const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
@@ -64,7 +78,8 @@ type MapLayerProps = Pick<
   heat?: boolean
   storyPalette?: 'paper' | 'ink'
   tour?: import('../projects/reading').StoryTour
-  hideWells?: boolean
+  hidePoints?: boolean
+  hexes?: NonNullable<Workspace['extras']['litter']>['hexes']
   collisions?: NonNullable<Workspace['extras']['icbc']>['density'] | NonNullable<Workspace['extras']['wars']>['density']
   winter?: NonNullable<Workspace['extras']['wars']>['winter']['overlay']
   basins?: NonNullable<Workspace['extras']['flood']>['overlay']
@@ -83,6 +98,8 @@ type MapLayerProps = Pick<
 type Props = Pick<MapLayerProps, 'counts' | 'labels' | 'drawing' | 'transitView'> & {
   workspace: Workspace
   styleRevision: number
+  /** What the map shows of these layers. */
+  rendered(layers: string[]): Promise<GeoJSON.Feature[]>
 }
 
 // Forward only the inputs which affect native rendering. A new workspace is built
@@ -98,7 +115,8 @@ export function MapLayers({ workspace: w, ...props }: Props) {
       features={w.features}
       icbcPoints={w.extras?.icbc?.points}
       heat={w.extras?.heat || w.airDensity}
-      hideWells={w.extras?.wells && w.extras.heat && !w.extras.wells.points}
+      hidePoints={w.extras?.hidePoints}
+      hexes={w.extras?.litter?.hexes}
       carriers={w.extras?.network?.carriers.selected}
       coverage={w.extras?.overlay}
       collisions={w.extras?.icbc?.density ?? w.extras?.wars?.density}
@@ -130,22 +148,44 @@ export function MapLayers({ workspace: w, ...props }: Props) {
 const NativeLayers = memo(function NativeLayers({
   styleRevision,
   overlay,
+  rendered,
   ...props
 }: MapLayerProps & {
   styleRevision: number
+  rendered: Props['rendered']
   overlay: Workspace['boundary']['reference']['overlay']
 }) {
   const [icons, setIcons] = useState(0)
   const chargers = props.shown === 'ev' && overlay && 'stats' in overlay ? overlay : undefined
+  const categories = props.features.palette
   const records = props.projectFrame?.layers.find((l) => l.recordColors)?.recordColors
   // A Field sheet can temporarily replace the street style. Keep the generated
   // images while the Food source is hidden, even if the PDF has no labels.
   return (
     <>
-      {props.foodRings || records || props.shown === 'network' ? (
+      {props.foodRings || records || categories.length || props.shown === 'network' ? (
         <ClusterImages
-          key={records?.join(',') ?? (props.shown === 'network' ? 'network' : 'food')}
+          key={
+            records?.join(',') ??
+            (props.shown === 'network' ? 'network' : categories.length ? categories.join(',') : 'food')
+          }
           records={records}
+          categories={categories}
+          mode={
+            records
+              ? 'record'
+              : props.shown === 'network'
+                ? 'carrier'
+                : (props.foodRings ?? (categories.length ? 'category' : 'violations'))
+          }
+          clusters={() =>
+            rendered(
+              records
+                ? ringCircles(props.projectFrame!)
+                : props.features.groups.map((group) => 'result-clusters-' + group.id),
+            )
+          }
+          data={records ? props.projectFrame : props.features}
           revision={styleRevision}
           refresh={setIcons}
         />
@@ -188,8 +228,9 @@ const NativeLayers = memo(function NativeLayers({
               }
             />
           ) : null}
-          <Layer type="line" id="map-reference-halo" beforeId={above.reference} paint={referenceHalo} />
+          <Layer key="halo" type="line" id="map-reference-halo" beforeId={above.reference} paint={referenceHalo} />
           <Layer
+            key="line"
             type="line"
             id="map-reference"
             beforeId={above.reference}
@@ -208,10 +249,51 @@ const NativeLayers = memo(function NativeLayers({
       {!props.inField && props.shown === 'assessment' && props.assessment ? (
         <ParcelLayers overlay={props.assessment} />
       ) : null}
+      {!props.inField && props.shown === 'openLitterMap' && props.hexes ? <LitterHexLayer hexes={props.hexes} /> : null}
       <DatasetLayers {...props} icons={icons} />
     </>
   )
 })
+
+type Heat = Pick<React.ComponentProps<typeof DensityLayer>, 'id' | 'density' | 'weightStops' | 'weight' | 'balanced'>
+/** The one-layer heatmaps. The settings are the web page's, and each keeps its identity between renders. */
+const mapHeats: Partial<Record<MapAppId, Heat>> = {
+  openLitterMap: { id: 'litter-density', density: litterDensity, weightStops: litterWeightStops },
+  water: { id: 'water-density', density: waterDensity, weightStops: waterWeightStops },
+  bcer: { id: 'well-density', density: bcerDensity },
+  air: { id: 'monitor-density', density: monitorDensity, weight: 1 },
+}
+const explorerHeats = new Map<string, Density | undefined>()
+/** A layer's own heatmap, made once so that it keeps its identity between renders. */
+function explorerLayerHeat(layer: string) {
+  if (!explorerHeats.has(layer)) {
+    const colors = explorerHeat(layer)
+    explorerHeats.set(layer, colors && explorerDensity(colors))
+  }
+  return explorerHeats.get(layer)
+}
+
+function useDensity(w: MapLayerProps): Heat | undefined {
+  const { collisions, features } = w
+  return useMemo(() => {
+    if (collisions) {
+      const id = 'collision-density'
+      if ('stops' in collisions) return { id, density: collisions, weightStops: collisions.stops }
+      // WARS keeps the strength chosen in its own settings, relative to the view or fixed.
+      const weight =
+        collisions.weighting === 'animals'
+          ? (['*', ['get', 'weight'], warsRecordWeight] satisfies Heat['weight'])
+          : warsRecordWeight
+      return { id, density: collisions, weight, balanced: false }
+    }
+    if (!w.heat) return
+    if (w.app.id === 'crime') {
+      const reports = features.groups.reduce((n, { data }) => n + data.features.length, 0)
+      return { id: 'report-density', density: crimeDensity, weight: crimeWeight(reports) }
+    }
+    return mapHeats[w.app.id]
+  }, [collisions, features, w.heat, w.app.id])
+}
 
 /** The geometry stays in stable native sources throughout pan, zoom and filter edits. */
 function DatasetLayers(w: MapLayerProps & { icons: number }) {
@@ -223,14 +305,16 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
   // payload for the current dataset when returning from Field or changing paint.
   const shapes = useMemo(() => JSON.stringify(w.features.shapes), [w.features.shapes])
   const sourcesByGroup = useMemo(
-    () => groups.map(({ data, ...group }) => ({ ...group, data: JSON.stringify(data) })),
+    () => groups.map(({ data, ...group }) => ({ ...group, places: data, data: JSON.stringify(data) })),
     [groups],
   )
-  const { sizes, opacity } = explorerPoints(groups.length)
+  const density = useDensity(w)
   const color = w.paint
-  const clusters = labels && !w.individualPoints && !transit && !w.heat && !w.icbcPoints
+  const clusters = labels && !w.individualPoints && !transit && !w.heat && !w.hidePoints && !w.icbcPoints
   const carrier = w.shown === 'network'
-  const ringMode = carrier ? 'carrier' : w.foodRings
+  const litter = w.app.id === 'openLitterMap'
+  const { palette } = w.features
+  const ringMode = carrier ? 'carrier' : (w.foodRings ?? (palette.length ? 'category' : undefined))
   const rings = clusters && !!ringMode
   const countColor = rings ? counts.ring.text : '#ffffff'
   const stroke = rings ? counts.ring.center : '#ffffff'
@@ -426,43 +510,41 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
           }}
         />
       </GeoJSONSource>
-      {/* MapLibre freezes layer IDs. Rebuild the point source when its cluster and label support changes. */}
+      {/* MapLibre freezes layer IDs. Rebuild the point source when its cluster and label support
+          or its ring colours change; two maps can have the same number of colours.
+          Its layers carry keys, because the library drops empty children and the rest would shift. */}
       {sourcesByGroup.map((group) => {
-        const heat = w.heat && explorer ? explorerHeat(group.id) : undefined
-        const density =
-          w.collisions ??
-          (w.heat && w.app.id === 'openLitterMap'
-            ? litterDensity
-            : w.heat && w.app.id === 'air'
-              ? monitorDensity
-              : w.heat && w.app.id === 'bcer'
-                ? bcerDensity
-                : w.heat && w.app.id === 'crime'
-                  ? crimeDensity
-                  : undefined)
+        const heat = w.heat && explorer ? explorerLayerHeat(group.id) : undefined
         return (
           <GeoJSONSource
             key={
-              group.id + (rings ? (carrier ? 'network-clusters' : 'food-clusters') : clusters ? 'clusters' : 'points')
+              group.id +
+              (rings
+                ? ringMode === 'category'
+                  ? ringKey('category', palette)
+                  : (carrier ? 'network' : 'food') + '-clusters'
+                : clusters
+                  ? 'clusters'
+                  : 'points')
             }
             ref={(source) => {
               if (source) sources.current.set(group.id, source)
               else sources.current.delete(group.id)
             }}
-            clusterProperties={rings ? (carrier ? carrierBands : clusterBands) : undefined}
+            clusterProperties={
+              !rings
+                ? undefined
+                : ringMode === 'category'
+                  ? categoryBands(palette)
+                  : carrier
+                    ? carrierBands
+                    : clusterBands
+            }
             id={'map-point-' + group.id}
             data={group.data}
             cluster={clusters}
-            clusterRadius={
-              carrier
-                ? CELL_SITE_CLUSTER_RADIUS
-                : explorer
-                  ? explorerPaint.clusterRadius
-                  : w.app.id === 'food'
-                    ? foodView.clusterRadius
-                    : 32
-            }
-            clusterMaxZoom={w.app.id === 'food' ? foodView.clusterMaxZoom : 14}
+            clusterRadius={litter ? litterClusters.clusterRadius : clusterRadius}
+            clusterMaxZoom={litter ? litterClusters.clusterMaxZoom : w.app.id === 'food' ? foodView.clusterMaxZoom : 14}
             onPress={
               disabled
                 ? undefined
@@ -473,111 +555,54 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
             }
           >
             {density ? (
-              <Layer
-                id={
-                  w.collisions
-                    ? 'collision-density'
-                    : density === litterDensity
-                      ? 'litter-density'
-                      : density === bcerDensity
-                        ? 'well-density'
-                        : density === crimeDensity
-                          ? 'report-density'
-                          : 'monitor-density'
-                }
-                type="heatmap"
-                beforeId={w.collisions ? above.reference : above.shapes}
+              <DensityLayer
+                key={density.id}
+                {...density}
+                data={group.places}
+                beforeId={w.collisions || litter ? above.reference : above.shapes}
                 layout={{ visibility }}
-                paint={{
-                  'heatmap-weight':
-                    'stops' in density
-                      ? ['interpolate', ['linear'], ['coalesce', ['get', 'weight'], 1], ...density.stops]
-                      : 'weighting' in density
-                        ? density.weighting === 'animals'
-                          ? ['*', ['get', 'weight'], warsRecordWeight]
-                          : warsRecordWeight
-                        : density === litterDensity
-                          ? ['interpolate', ['linear'], ['coalesce', ['get', 'weight'], 1], ...litterWeightStops]
-                          : density === bcerDensity
-                            ? ['coalesce', ['get', 'weight'], 0]
-                            : density === crimeDensity
-                              ? crimeWeight(w.features.points.features.length)
-                              : 1,
-                  'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], ...density.colorRamp.flat()],
-                  'heatmap-opacity':
-                    typeof density.opacity === 'number'
-                      ? density.opacity
-                      : ['interpolate', ['linear'], ['zoom'], ...density.opacity.flat()],
-                  'heatmap-radius': ['interpolate', ['linear'], ['zoom'], ...density.radiusStops.flat()],
-                  'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], ...density.intensityStops.flat()],
-                }}
               />
             ) : null}
             {heat ? (
-              <Layer
+              <DensityLayer
+                key="heat"
                 id={'explorer-heat-' + group.id}
-                type="heatmap"
+                data={group.places}
+                density={heat}
+                weight={1}
                 beforeId={above.shapes}
                 layout={{ visibility }}
-                paint={{
-                  'heatmap-color': [
-                    'interpolate',
-                    ['linear'],
-                    ['heatmap-density'],
-                    0,
-                    'rgba(0,0,0,0)',
-                    0.25,
-                    heat[0],
-                    0.5,
-                    heat[1],
-                    0.75,
-                    heat[2],
-                    1,
-                    heat[3],
-                  ],
-                  'heatmap-opacity': 0.6,
-                  'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 0, 6, 9, 22],
-                  'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 9, 1],
-                }}
               />
             ) : null}
             <Layer
+              key="clusters"
               id={'result-clusters-' + group.id}
               layout={{ visibility }}
               beforeId={above.points}
               type="circle"
               filter={['has', 'point_count']}
               paint={{
-                'circle-color': rings ? counts.ring.center : explorer ? (group.color ?? '#17599a') : '#17599a',
-                'circle-opacity': explorer ? opacity : 1,
+                'circle-color': rings ? counts.ring.center : '#17599a',
                 'circle-stroke-width': 1.5,
                 'circle-stroke-color': stroke,
-                'circle-radius': explorer
-                  ? [
-                      'step',
-                      ['get', 'point_count'],
-                      sizes[0],
-                      explorerPaint.thresholds[0],
-                      sizes[1],
-                      explorerPaint.thresholds[1],
-                      sizes[2],
-                    ]
-                  : rings
-                    ? ['step', ['get', 'point_count'], 13, 10, 16, 25, 19, 50, 22]
-                    : ['step', ['get', 'point_count'], 12, 10, 15, 100, 18],
+                'circle-radius': rings
+                  ? ['step', ['get', 'point_count'], 13, 10, 16, 25, 19, 50, 22]
+                  : ['step', ['get', 'point_count'], 12, 10, 15, 100, 18],
               }}
             />
             <Layer
+              key="points"
               id={'map-points-' + group.id}
               layout={{
-                visibility: w.hideWells || w.icbcPoints || (w.collisions && !w.collisions.points) ? 'none' : visibility,
+                visibility:
+                  w.hidePoints || w.icbcPoints || (w.collisions && !w.collisions.points) ? 'none' : visibility,
               }}
               beforeId={above.points}
               type="circle"
               minzoom={transit ? STREET_ZOOM : undefined}
               filter={['!', ['has', 'point_count']]}
               paint={{
-                'circle-opacity': heat || density ? 0.25 : explorer ? opacity : 1,
+                'circle-opacity': heat || density ? 0.25 : 1,
                 'circle-radius': transit
                   ? 5
                   : rings || explorer
@@ -590,6 +615,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
             />
             {w.icbcPoints ? (
               <Layer
+                key="locations"
                 id="icbc-locations"
                 type="circle"
                 beforeId={above.points}
@@ -622,7 +648,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
                   />
                 ))
               : null}
-            {rings ? (
+            {rings && ringMode ? (
               <Layer
                 key={ringMode + '-' + icons}
                 type="symbol"
@@ -631,7 +657,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
                 filter={['has', 'point_count']}
                 layout={{
                   visibility,
-                  'icon-image': ringNames[ringMode],
+                  'icon-image': ringMode === 'category' ? categoryRingName(palette) : ringNames[ringMode],
                   'icon-size': ['step', ['get', 'point_count'], 0.375, 10, 0.45, 25, 0.525, 50, 0.6],
                   'icon-allow-overlap': true,
                   'icon-ignore-placement': true,
@@ -640,6 +666,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
             ) : null}
             {clusters ? (
               <Layer
+                key="counts"
                 id={'result-counts-' + group.id}
                 beforeId={above.points}
                 type="symbol"

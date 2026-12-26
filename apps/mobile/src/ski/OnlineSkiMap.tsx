@@ -103,7 +103,7 @@ export function OnlineSkiMap({ initial, tool, close }: Props) {
       <SafeAreaProvider style={{ backgroundColor: theme.tableSurface }}>
         <SafeAreaView style={{ flex: 1 }}>
           <View style={{ ...mapHeader.row, paddingHorizontal: 12, paddingVertical: 4 }}>
-            <RoundButton symbol="cancel" label="Return to trail map" onPress={back} />
+            <RoundButton symbol="cancel" label="Close online map" onPress={back} />
             <Text
               numberOfLines={1}
               style={{ flex: 1, textAlign: 'center', color: theme.label, fontWeight: '600', fontSize: 17 }}

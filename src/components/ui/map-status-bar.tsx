@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { FileCode2 } from 'lucide-react'
 import type * as MapLibreGL from 'maplibre-gl'
 
 import { bearingInReference, formatBearing, type BearingReference } from '@pgmaps/geo-toolkit/calculations/bearings'
@@ -86,11 +87,19 @@ export function followDeclination(
  * Pointer moves update the text directly once a frame rather than through React state, so the
  * readout never re-renders anything while the pointer moves.
  *
+ * `onSaveHtml` adds a button at its end that saves the map as a web page (`docs/map-html.md`).
+ *
  * `bearingReference` labels the bearing (`T` or `M`); with `'magnetic'` it is converted with the
  * declination at the map's centre today, worked out once per `moveend`. Left out, the bearing is
  * true and printed as before.
  */
-export function MapStatusBar({ bearingReference }: { bearingReference?: BearingReference } = {}) {
+export function MapStatusBar({
+  bearingReference,
+  onSaveHtml,
+}: {
+  bearingReference?: BearingReference
+  onSaveHtml?: () => void
+} = {}) {
   const { map } = useMap()
   const format = useMapCoordinateFormat()
   const [container] = useState(() => {
@@ -262,6 +271,18 @@ export function MapStatusBar({ bearingReference }: { bearingReference?: BearingR
         title="Ground elevation from the map’s 3D terrain at the detail drawn now"
       />
       <span ref={cameraRef} data-testid="map-status-camera" className="whitespace-pre" />
+      {onSaveHtml && (
+        <button
+          type="button"
+          data-testid="map-status-save-html"
+          title="Save this map as a web page"
+          aria-label="Save this map as a web page"
+          className="-mr-0.5 shrink-0 rounded-sm p-0.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={onSaveHtml}
+        >
+          <FileCode2 className="size-3.5" aria-hidden="true" />
+        </button>
+      )}
     </div>,
     container,
   )

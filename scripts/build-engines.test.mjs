@@ -62,6 +62,7 @@ async function fixture(t) {
     commit: COMMIT,
     dirty: false,
     cargoAvailable: true,
+    cargoVersion: 'cargo fixture',
     buildCalls: 0,
     verifyCalls: 0,
     models: Buffer.from('{"models":[{"id":"spruce","height":16}]}\n'),
@@ -147,7 +148,7 @@ async function fixture(t) {
     }
     if (commandArgs.join(' ') === '--version' && command === (process.env.SMARTIMPOSTER_CARGO ?? 'cargo')) {
       if (!state.cargoAvailable) throw new Error('Fixture Rust is unavailable')
-      return 'cargo fixture\n'
+      return state.cargoVersion + '\n'
     }
     if (command === 'npm' && commandArgs[0] === 'run' && commandArgs[1] === 'build:pgmaps-worker') {
       assert.equal(options.cwd, source)
@@ -296,6 +297,22 @@ test('--require overrides --if-ready for missing checkouts and unavailable Rust'
   assert.equal(f.state.buildCalls, 0)
   assert.ok(f.state.logs.some((line) => line.includes('Rust is unavailable') && line.includes('Skipped')))
   await assert.rejects(f.build([...args, '--if-ready', '--require=smartimposter']), /Fixture Rust is unavailable/)
+})
+
+test('--if-ready skips a Rust release the engine does not build with, and --require does not', async (t) => {
+  const f = await fixture(t)
+  await writeFile(join(f.source, 'toolchain.json'), '{"rust":"1.100.1"}\n')
+  await f.prepareBundle()
+  f.state.cargoVersion = 'cargo 1.100.0 (3acc79c0c 2026-11-05) (Homebrew)'
+  await f.build([...args, '--if-ready'])
+  assert.equal(f.state.buildCalls, 0)
+  assert.ok(f.state.logs.some((line) => line.includes('Rust 1.100.1 is required; found 1.100.0. Skipped.')))
+  await f.build([...args, '--if-ready', '--require=smartimposter'])
+  assert.equal(f.state.buildCalls, 1)
+  await f.prepareBundle()
+  f.state.cargoVersion = 'cargo 1.100.1 (0123456789 2026-12-01)'
+  await f.build([...args, '--if-ready', '--force'])
+  assert.equal(f.state.buildCalls, 2)
 })
 
 test('dirty integration sources never silently reuse or become a clean cache', async (t) => {

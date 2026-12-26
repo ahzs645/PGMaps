@@ -1,6 +1,7 @@
 import { FieldGroup, ListItem, Picker, Text } from '@expo/ui'
 import { WINDOW_OPTIONS } from '@/maps/foodmap/inspectionTimeline'
 import { SegmentedPicker } from '../../../components/native/SegmentedPicker'
+import { CategoryFilter } from '../../../maps/CategoryFilter'
 import type { Workspace } from '../../../maps/useMapWorkspace'
 import { latestFood, type ChangeDirection } from './foodTimeline'
 
@@ -73,6 +74,14 @@ export function FoodTimelineControls({ w }: { w: Workspace }) {
           </Text>
         </FieldGroup.SectionFooter>
       </FieldGroup.Section>
+      {w.extras.categories ? (
+        <CategoryFilter
+          id="food"
+          title="Hazard rating"
+          state={w.extras.categories}
+          footer={w.results.length.toLocaleString() + ' facilities match.'}
+        />
+      ) : null}
       <FieldGroup.Section title="Rating changes this month">
         <Picker
           selectedValue={selection.direction}

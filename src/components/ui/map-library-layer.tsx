@@ -4,6 +4,7 @@
  * (`setData`), so showing another list never removes a layer or blanks the map. Opt-in: a page
  * renders it inside its `Map` with the items it wants shown.
  */
+import { clusterRadius } from '@/lib/mapApps/clusters'
 import { useMemo } from 'react'
 import { MapGeoJsonLayer } from '@/components/ui/map-layers'
 import { MapClusterLayer } from '@/components/ui/map-routes'
@@ -80,7 +81,7 @@ export function MapLibraryLayer({
       <MapClusterLayer
         data={points}
         clusterMaxZoom={13}
-        clusterRadius={40}
+        clusterRadius={clusterRadius}
         clusterColors={['#0f766e', '#0f766e', '#0f766e']}
         clusterSizes={[14, 18, 22]}
         clusterThresholds={[20, 100]}

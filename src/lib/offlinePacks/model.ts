@@ -268,7 +268,7 @@ export function validResource(r: unknown): r is PackResource {
     (v.tiles === undefined || isCount(v.tiles)) &&
     (v.minZoom === undefined || isCount(v.minZoom)) &&
     (v.maxZoom === undefined || isCount(v.maxZoom)) &&
-    (v.revision === undefined || isText(v.revision, 256)) &&
+    (v.revision === undefined || isText(v.revision, 4000)) &&
     isTime(v.fetchedAt) &&
     (v.expiresAt === undefined || isTime(v.expiresAt)) &&
     (v.staleAt === undefined || isTime(v.staleAt)) &&

@@ -1,4 +1,5 @@
 import type { CrimeIncident } from './types'
+import { crimeTypeName } from './constants'
 import { HEATMAP_COLOR_RAMPS } from '@pgmaps/geo-toolkit/map/map-styles'
 const API_BASE = 'https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/PGCrime/FeatureServer/0/query'
 const PAGE_SIZE = 2000
@@ -30,7 +31,7 @@ function parseFeature(feature: ArcGISFeature): CrimeIncident | null {
     id: props.OBJECTID,
     fileNumber: props.File_Number ?? '',
     date: new Date(dateMs),
-    crimeType: props.CrimeType ?? 'Unknown',
+    crimeType: crimeTypeName(props.CrimeType ?? 'Unknown'),
     time: props.Time ?? '',
     address: props.Address ?? '',
     community: props.CommunityName ?? 'Unknown',

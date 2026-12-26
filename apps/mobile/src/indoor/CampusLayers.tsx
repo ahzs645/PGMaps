@@ -11,7 +11,8 @@ import { ROW_ICONS } from '../components/native/RowIcon'
 import { FloorLayers } from './FloorLayers'
 import { routeBadges } from './floorInteractions'
 import type { NativeFloor } from './nativeFloor'
-import type { CampusData, Level, Trip, XY } from './model'
+import { MarkLayer } from './MarkLayer'
+import type { CampusData, FieldMark, Level, Trip, XY } from './model'
 
 const campusBounds: [number, number, number, number] = [-122.8163, 53.88855, -122.8111, 53.8949]
 const emptyGrades: NetworkSlopes['lines'] = { type: 'FeatureCollection', features: [] }
@@ -25,6 +26,12 @@ export type CampusOverlay = {
   building: boolean
   number?: string
   room(id: string): void
+  marks: FieldMark[]
+  /** The mark on show. */
+  mark?: string
+  pickMark(id: string): void
+  /** Fills by room number, in place of the colours of what the rooms are for. */
+  fills?: [room: string, fill: string][]
   transfer(hit: { go: Level }): void
   mesh?(point: XY): void
   footer: number
@@ -38,6 +45,19 @@ export type CampusOverlay = {
   target?: XY
   reset: number
 }
+
+/** Empty layers that hold the order: Android adds sources again in an order of its own when the map's style changes. */
+export const campusAbove = {
+  ground: 'campus-above-ground',
+  floor: 'campus-above-floor',
+  journey: 'campus-above-journey',
+} as const
+
+/**
+ * A source whose colours are read from the data is another one in light and in dark. A change of appearance replaces
+ * the map's style, and Android keeps the drawn tiles of a source that comes back under the same id, in the old colours.
+ */
+const campusSource = (dark: boolean) => (id: string) => id + (dark ? '-dark' : '')
 
 // FieldMap owns the only native camera. Keep the campus sources attached
 // under the floor drawings so switching back does not reload the basemap.
@@ -59,6 +79,7 @@ export const CampusLayers = memo(function CampusLayers({
   const { width, height } = useWindowDimensions()
   const palette = campusPalette(dark)
   const { badge } = palette
+  const source = campusSource(dark)
   const overview = !floor ? trip?.overview : undefined
   const lines = useMemo(() => {
     const route = trip?.floors
@@ -244,8 +265,14 @@ export const CampusLayers = memo(function CampusLayers({
   const ceiling = pathCeiling(floor?.level)
   return (
     <>
+      <GeoJSONSource id="campus-order" data={emptyGrades}>
+        {Object.values(campusAbove).map((id) => (
+          <Layer key={id} type="circle" id={id} />
+        ))}
+      </GeoJSONSource>
       <GeoJSONSource
-        id="campus"
+        key={source('campus')}
+        id={source('campus')}
         data={data.paths}
         tolerance={0}
         onPress={({ nativeEvent: { features, lngLat } }) => {
@@ -256,12 +283,14 @@ export const CampusLayers = memo(function CampusLayers({
       >
         <Layer
           id="campus-roads"
+          beforeId={campusAbove.ground}
           type="line"
           filter={['!', ['has', 'kind']]}
           paint={{ 'line-color': palette.road, 'line-width': 3, 'line-opacity': 0.55 }}
         />
         <Layer
           id="campus-buildings"
+          beforeId={campusAbove.ground}
           type="fill"
           filter={['==', ['get', 'kind'], 'building']}
           paint={{
@@ -272,6 +301,7 @@ export const CampusLayers = memo(function CampusLayers({
         />
         <Layer
           id="campus-roofs"
+          beforeId={campusAbove.ground}
           type="fill-extrusion"
           filter={['has', 'height']}
           layout={{ visibility: !floor && !plan ? 'visible' : 'none' }}
@@ -282,6 +312,7 @@ export const CampusLayers = memo(function CampusLayers({
         />
         <Layer
           id="campus-entrance-links"
+          beforeId={campusAbove.ground}
           type="line"
           filter={['==', ['get', 'kind'], 'approach']}
           layout={{ visibility: !floor && !trip ? 'visible' : 'none' }}
@@ -289,22 +320,24 @@ export const CampusLayers = memo(function CampusLayers({
         />
         <Layer
           id="campus-path-targets"
+          beforeId={campusAbove.ground}
           type="line"
           filter={['all', ['==', ['get', 'kind'], 'walk-target'], ['<=', ['get', 'level'], ceiling]]}
           paint={{ 'line-opacity': 0, 'line-width': 3 }}
         />
         <Layer
           id="campus-paths"
+          beforeId={campusAbove.ground}
           type="line"
           layout={{ 'line-join': 'round', 'line-cap': 'round' }}
           filter={['all', ['==', ['get', 'kind'], 'walk'], ['<=', ['get', 'level'], ceiling]]}
           paint={{ 'line-color': overlay.grades ? slopeColours.unmeasured : palette.path, 'line-width': 2.5 }}
         />
       </GeoJSONSource>
-      {/* Keep the source below the floor and route when toggling grades or replacing the map style. */}
       <GeoJSONSource id="campus-grades" data={overlay.grades ?? emptyGrades} tolerance={0}>
         <Layer
           id="campus-path-grades"
+          beforeId={campusAbove.ground}
           type="line"
           paint={{
             'line-color': [
@@ -325,17 +358,22 @@ export const CampusLayers = memo(function CampusLayers({
         />
       </GeoJSONSource>
       <FloorLayers
+        key={source('unbc-floor')}
+        source={source('unbc-floor')}
+        beforeId={campusAbove.floor}
         covered={mesh}
         floor={floor}
         plan={plan}
         dark={dark}
         room={overlay.room}
         number={overlay.number}
+        fills={overlay.fills}
         route={trip?.floors}
       />
-      <GeoJSONSource id="campus-journey" data={linework} tolerance={0}>
+      <GeoJSONSource key={source('campus-journey')} id={source('campus-journey')} data={linework} tolerance={0}>
         <Layer
           id="campus-route-casing"
+          beforeId={campusAbove.journey}
           type="line"
           layout={{ visibility: mesh || !floor ? 'none' : 'visible', 'line-cap': 'round', 'line-join': 'round' }}
           paint={{
@@ -345,6 +383,7 @@ export const CampusLayers = memo(function CampusLayers({
         />
         <Layer
           id="campus-route"
+          beforeId={campusAbove.journey}
           type="line"
           layout={{ visibility: mesh ? 'none' : 'visible', 'line-cap': 'round', 'line-join': 'round' }}
           paint={{
@@ -362,6 +401,7 @@ export const CampusLayers = memo(function CampusLayers({
         />
         <Layer
           id="campus-route-transition"
+          beforeId={campusAbove.journey}
           type="circle"
           layout={{ visibility: mesh ? 'none' : 'visible' }}
           filter={['==', ['get', 'kind'], 'transfer']}
@@ -373,6 +413,17 @@ export const CampusLayers = memo(function CampusLayers({
           }}
         />
       </GeoJSONSource>
+      {!mesh ? (
+        <MarkLayer
+          marks={overlay.marks}
+          level={floor?.level}
+          chosen={overlay.mark}
+          place={overlay.mark || trip || overlay.building ? undefined : target}
+          numbers={!trip && !floor ? data.buildings : undefined}
+          view={view}
+          pick={overlay.pickMark}
+        />
+      ) : null}
       {!trip && !floor ? <BuildingNumbers buildings={data.buildings} view={view} enter={enter} badge={badge} /> : null}
       {!mesh
         ? badges.map(({ key, at, label, colour, transfer, go }) => (
@@ -449,7 +500,7 @@ export const CampusLayers = memo(function CampusLayers({
             />
           </View>
         </Marker>
-      ) : !mesh && target && !trip && !overlay.building ? (
+      ) : !mesh && target && !trip && !overlay.building && !overlay.mark ? (
         <Marker id="chosen-stop" lngLat={target}>
           <View
             style={{

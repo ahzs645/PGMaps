@@ -2,7 +2,7 @@ import { loadRestaurants, RESTAURANT_SOURCE_PATHS } from '@/maps/foodmap/restaur
 import { diningFacts } from '@/maps/foodmap/roulette'
 import { joinStops, TRANSIT_ASSIGNMENTS_PATH, type StopFeed } from '@/maps/pgdata/transit/network'
 import { routeColor, routeSortValue, stopCategory, transitStops } from '@/lib/mapApps/transitLegend'
-import { LAYER_IDS, getClassificationColor, getTrailColor } from '@/maps/parks/constants'
+import { AMENITY_COLOR, LAYER_IDS, getClassificationColor, getTrailColor } from '@/maps/parks/constants'
 import { parseParks, parseTrails, parseAmenities, queryUrl } from '@/maps/parks/parkData'
 import {
   TRANSIT_STOPS_PATH,
@@ -107,7 +107,7 @@ export async function parks({ json }: Reader): Promise<Place[]> {
     ...parseAmenities(amenities).map((a) => ({
       title: a.type || types.get(a.id) || 'Park amenity',
       layer: 'Amenities',
-      color: '#198342',
+      color: AMENITY_COLOR,
       geometry: point(a.longitude, a.latitude),
       detail: [...new Set([a.parkName ?? '', a.location ?? ''].filter(Boolean))],
     })),

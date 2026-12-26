@@ -19,6 +19,7 @@ export const TRAIL_USER_CLASS_COLORS: Record<TrailUserClass, string> = {
 }
 
 /** DOM markers are costly, so the amenities layer draws only this many. The sidebar says so. */
+export const AMENITY_COLOR = '#f59e0b'
 export const AMENITY_MARKER_CAP = 300
 
 export const TRAIL_SURFACE_ICONS: Record<TrailSurfaceClass, string> = {

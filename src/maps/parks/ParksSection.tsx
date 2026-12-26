@@ -13,7 +13,7 @@ import { toggleArrayItem } from '@/hooks/useToggleArray'
 import { ParksMap } from './components/ParksMap'
 import { ParksSidebar } from './components/ParksSidebar'
 import { useParksData } from './hooks/useParksData'
-import { getClassificationColor, getTrailColor } from './constants'
+import { AMENITY_COLOR, getClassificationColor, getTrailColor } from './constants'
 import type { Park, Trail, ParkClassification, TrailUserClass, ActiveLayer } from './types'
 import { geometryBounds } from '@/lib/geo'
 import { formatArea, formatLength, formatNumber } from '@/lib/format'
@@ -275,7 +275,7 @@ export default function ParksSection() {
 
   const overlayLegendItems = useMemo(() => {
     const items: Array<{ label: string; color: string; layer: ActiveLayer }> = []
-    if (activeLayers.includes('amenities')) items.push({ label: 'Amenities', color: '#f59e0b', layer: 'amenities' })
+    if (activeLayers.includes('amenities')) items.push({ label: 'Amenities', color: AMENITY_COLOR, layer: 'amenities' })
     if (activeLayers.includes('parkAssets')) items.push({ label: 'Park assets', color: '#16a34a', layer: 'parkAssets' })
     if (activeLayers.includes('mobility')) items.push({ label: 'Mobility', color: '#0891b2', layer: 'mobility' })
     if (activeLayers.includes('ecology')) items.push({ label: 'Ecology', color: '#16a34a', layer: 'ecology' })

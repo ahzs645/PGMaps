@@ -16,6 +16,10 @@ import { placeDescription } from '@/pages/dev-indoor-maps/modelNumbers'
 import { accessNote } from '@/pages/dev-indoor-maps/facilityRoutes'
 import { drawingAppearance, indoorLegend, indoorMap, slopeColours } from '@/pages/dev-indoor-maps/presentation'
 import { slopeLegend } from '@/pages/dev-indoor-maps/campusGround'
+import { markGroups, markKinds, noDirections, plainMarks } from '@/pages/dev-indoor-maps/campusMarks'
+import { statTargets } from '@/pages/dev-indoor-maps/campusStatsTypes'
+import { profileName } from '@/pages/dev-indoor-maps/campusStatsView'
+import { studyMap } from '@/pages/dev-indoor-maps/studyMap'
 import { facilityLegend } from '@/pages/dev-indoor-maps/facilityPalette'
 import { useMapTheme } from '../components/theme'
 import {
@@ -38,11 +42,21 @@ import type { MapRef } from '@maplibre/maplibre-react-native'
 import type { FloorHit } from '@/pages/dev-indoor-maps/floorOverlay'
 import { followFloorCamera, type FloorHandle } from './meshCamera'
 import type { CampusCamera, CampusOverlay } from './CampusLayers'
-import { CampusSheet, detail } from './CampusSheet'
-import { loadVisitor, loadDetails, loadGround } from './archive'
+import { CampusSheet, detail, studyOf } from './CampusSheet'
+import { useStudyTimes, type StudyTimes } from './useStudyTimes'
+import { loadVisitor, loadDetails, loadGround, loadSteps } from './archive'
 import { ManeuverCard, TripCard } from './TripCards'
 import { useCampus, useFollowing, type CampusController } from './useCampus'
-import { buildingOf, floorGroups, isMainFloor, levelTitle, type XY } from './model'
+import {
+  buildingOf,
+  floorGroups,
+  isMainFloor,
+  levelOf,
+  levelTitle,
+  type FieldMark,
+  type IndoorLink,
+  type XY,
+} from './model'
 import IndoorDOM from './IndoorDOM'
 import FacilityDOM from './FacilityDOM'
 
@@ -50,6 +64,8 @@ export type IndoorInfo = { button(onPress: () => void): ReactNode; showAttributi
 /** What the shell lends the indoor map, which opens over Explorer like a mini map. */
 export type IndoorShell = {
   info: IndoorInfo
+  /** The place or trip a link opened the map for. */
+  link?: IndoorLink
   close(): void
   /** The map's appearance, which the floor drawings follow. */
   dark: boolean
@@ -73,11 +89,17 @@ type Props = IndoorShell & {
 
 export function IndoorMap(props: Props) {
   const [attempt, retry] = useState(0)
+  // Another link is another visit: the map starts again at what it asks for.
+  const [link, follow] = useState(props.link)
+  if (props.link && props.link !== link) {
+    follow(props.link)
+    retry((a) => a + 1)
+  }
   return <Screen key={attempt} {...props} retry={() => retry((a) => a + 1)} />
 }
 
-function Screen({ close, info, publish, retry, map, campusView, ...shell }: Props & { retry(): void }) {
-  const c = useCampus()
+function Screen({ close, info, publish, retry, map, campusView, link, ...shell }: Props & { retry(): void }) {
+  const c = useCampus(link, shell.mapDark)
   const theme = useMapTheme()
   const { height, width } = useWindowDimensions()
   const small = height < 520 && width > height
@@ -94,15 +116,33 @@ function Screen({ close, info, publish, retry, map, campusView, ...shell }: Prop
     if (!cameraActive || !map.current) return
     return followFloorCamera(map.current, campusView.watch, (frame) => handle.current?.camera?.(frame))
   }, [cameraActive, map, campusView, width, height])
+  const { mark, tinted } = c
+  const studying = c.panel === 'study' || c.panel === 'room' || tinted === 'study'
+  const study = useStudyTimes(shell.active && (studying || !!c.here?.rows.some((row) => row.booking)))
+  const studied = useMemo(
+    () => (tinted === 'study' ? studyMap(study.times, study.now, shell.mapDark) : undefined),
+    [tinted, study.times, study.now, shell.mapDark],
+  )
+  /** Room fills that take the place of the colours of what the rooms are for. */
+  const fills = useMemo(() => {
+    const own = studied ? studied.tint.get(level) : undefined
+    return own ? [...own] : tinted === 'study' ? [] : c.colours?.rooms.find((r) => r.level === level)?.colours
+  }, [studied, tinted, c.colours, level])
+  const marks = useMemo(
+    () => (trip ? [] : ((data && plainMarks(data.marks, mark?.id, c.safety)) as FieldMark[] | undefined)) ?? [],
+    [data, trip, mark, c.safety],
+  )
   const building = !campus && c.building ? data?.buildings.find((b) => b.id === c.building)?.at : undefined
   const number = trip ? undefined : (c.inspection ?? c.location?.number ?? (to && ('key' in to ? to.name : to.id)))
-  const target = campus
-    ? to && 'marker' in to
-      ? (to.marker ?? to.coordinate)
-      : to?.coordinate
-    : number
-      ? (floor?.anchors[number] ?? floor?.unlisted[number]?.at ?? (to && 'key' in to ? to.coordinate : undefined))
-      : building
+  const target = mark
+    ? mark.place
+    : campus
+      ? to && 'marker' in to
+        ? (to.marker ?? to.coordinate)
+        : to?.coordinate
+      : number
+        ? (floor?.anchors[number] ?? floor?.unlisted[number]?.at ?? (to && 'key' in to ? to.coordinate : undefined))
+        : building
   // While a step is followed its cards take the place of the title, the search and the legend.
   const following = !!trip && index !== undefined
   const drawing = drawingAppearance(shell.dark)
@@ -122,7 +162,13 @@ function Screen({ close, info, publish, retry, map, campusView, ...shell }: Prop
             !(grades && entry.id === 'path') &&
             !(trip && entry.id === 'approach'),
         )
-  if (!following && floor && c.facility) legend.push(...facilityLegend(c.facility, shell.mapDark))
+  // As on the web, the key of the room colours takes the place of what the rooms are for.
+  if (floor && fills) legend.splice(0, legend.length, ...(studied?.legend ?? c.colours?.legend ?? []))
+  if (!following && !trip && (campus || floor))
+    for (const [group, { label, colour }] of Object.entries(markGroups))
+      if (marks.some((item) => item.level === (campus ? undefined : level) && markKinds[item.kind].group === group))
+        legend.push({ id: 'marks-' + group, label, colour, symbol: 'point' })
+  if (!following && floor && !fills && c.facility) legend.push(...facilityLegend(c.facility, shell.mapDark))
   if (grades && !following)
     legend.push(...slopeLegend(), {
       id: 'unmeasured',
@@ -170,6 +216,7 @@ function Screen({ close, info, publish, retry, map, campusView, ...shell }: Prop
       }
     } else if ('room' in target && target.storey === level) room(target.room)
   })
+  const pickMark = useLiveAction((id: string) => c.chooseMark(id))
   const path = useLiveAction((edge: string, point: XY) => {
     if (campus && !trip && !c.routing) c.send({ type: 'path', edge, point })
   })
@@ -201,6 +248,10 @@ function Screen({ close, info, publish, retry, map, campusView, ...shell }: Prop
       mesh: covered ? tap : undefined,
       building: !!building,
       number,
+      marks,
+      mark: mark?.id,
+      pickMark,
+      fills: floor ? fills : undefined,
       enter,
       path,
       visible: integrated,
@@ -235,6 +286,10 @@ function Screen({ close, info, publish, retry, map, campusView, ...shell }: Prop
     tap,
     building,
     number,
+    marks,
+    mark,
+    pickMark,
+    fills,
   ])
   useLayoutEffect(() => () => publish(undefined), [publish])
   return (
@@ -264,6 +319,9 @@ function Screen({ close, info, publish, retry, map, campusView, ...shell }: Prop
           load={loadVisitor}
           loadDetails={loadDetails}
           loadGround={loadGround}
+          loadSteps={loadSteps}
+          place={c.place}
+          walks={c.walksAsked}
           slopes={c.slopes && c.grades === undefined}
           level={level}
           drawing={c.drawing}
@@ -379,11 +437,17 @@ function Screen({ close, info, publish, retry, map, campusView, ...shell }: Prop
             style={[ui.group, small && following && ui.half]}
             pointerEvents="box-none"
           >
-            <Footer c={c} />
+            <Footer c={c} study={study} />
           </View>
         </SafeAreaView>
       ) : null}
-      <CampusSheet c={c} showAttribution={info.showAttribution} home={shell.home} makeDefault={shell.makeDefault} />
+      <CampusSheet
+        c={c}
+        study={study}
+        showAttribution={info.showAttribution}
+        home={shell.home}
+        makeDefault={shell.makeDefault}
+      />
     </View>
   )
 }
@@ -490,8 +554,8 @@ function Place({ c }: { c: CampusController }) {
   )
 }
 
-function Footer({ c }: { c: CampusController }) {
-  const { trip, index, level, to, mode } = c
+function Footer({ c, study }: { c: CampusController; study: StudyTimes }) {
+  const { trip, index, level, to, mode, mark, goal, tinted } = c
   const theme = useMapTheme()
   if (trip && index !== undefined)
     return (
@@ -504,6 +568,11 @@ function Footer({ c }: { c: CampusController }) {
         next={() => (index === trip.steps.length - 1 ? c.end() : c.show(index + 1))}
       />
     )
+  const here = c.here?.rows ?? []
+  const room = mark?.name ?? to?.name ?? c.location?.number
+  const booked = here.length === 1 && study.times ? studyOf(here[0]) : undefined
+  // A path has no room to say more about.
+  const known = !!mark || !!c.location || (!!to && !!levelOf(to))
   return trip ? (
     <Glass style={ui.card}>
       <View accessible accessibilityLiveRegion="polite">
@@ -513,6 +582,11 @@ function Footer({ c }: { c: CampusController }) {
         <Text style={{ color: theme.label, fontSize: 17, fontWeight: '600' }} numberOfLines={3}>
           {c.from?.name + ' → ' + to?.name}
         </Text>
+        {trip.notices.map((notice) => (
+          <Text key={notice} style={{ color: theme.label }}>
+            {notice}
+          </Text>
+        ))}
         {trip.warnings.length ? (
           <Text style={{ color: theme.secondaryLabel }} numberOfLines={2}>
             {trip.warnings[0] + ' See Steps for details.'}
@@ -531,27 +605,94 @@ function Footer({ c }: { c: CampusController }) {
     </Glass>
   ) : (
     <View pointerEvents="box-none" style={ui.group}>
-      {to || c.location ? (
-        <Glass style={[ui.row, ui.selected]}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '600', fontSize: 16, color: theme.label }}>
-              {to?.name ?? c.location?.number}
-            </Text>
-            <Text style={{ fontSize: 14, color: theme.secondaryLabel }} numberOfLines={2}>
-              {to ? detail(to) : placeDescription(c.location!)}
-            </Text>
-          </View>
-          <RoundButton symbol="cancel" label="Clear place" onPress={c.end} />
-        </Glass>
+      {tinted ? (
+        <Chosen
+          testID="indoor-colours"
+          title={tinted === 'study' ? 'Library study rooms' : 'Rooms by walk to: ' + statTargets[tinted].toLowerCase()}
+          words={
+            tinted === 'study'
+              ? study.times
+                ? (studyMap(study.times, study.now, false).notes.get('05') ?? '')
+                : study.failed
+                  ? 'Live times are not available'
+                  : 'Asking the library…'
+              : c.avoids
+                ? profileName.nosteps
+                : 'Distances along the hallways'
+          }
+          hint={tinted === 'study' ? 'Opens the list of rooms' : 'Opens the walking distances'}
+          clear="Show what the rooms are for"
+          onPress={() => c.open(tinted === 'study' ? 'study' : 'walks')}
+          onClear={c.clearTint}
+        />
+      ) : null}
+      {mark || to || c.location ? (
+        <Chosen
+          testID="indoor-place"
+          title={here.length === 1 ? here[0].name : room!}
+          words={
+            here.length === 1
+              ? here[0].detail + (booked ? ' · ' + study.status(booked).text : '')
+              : here.length
+                ? here.map((row) => row.name).join(', ')
+                : mark
+                  ? mark.detail
+                  : to
+                    ? detail(to)
+                    : placeDescription(c.location!, !!c.here?.way)
+          }
+          hint="Shows more about this place"
+          clear="Clear place"
+          onPress={known ? () => c.open('here') : undefined}
+          onClear={c.end}
+        />
       ) : null}
       {!isMainFloor(level) && mode !== 'campus' ? (
         <Notice text={accessNote(level.startsWith('14') ? '14' : '11')} />
       ) : null}
       <View style={ui.row}>
-        {to ? <ActionButton symbol="place" label="Start here" onPress={c.startHere} /> : null}
-        <ActionButton primary symbol="fit" label="Directions" onPress={() => c.open('directions')} />
+        {to || (mark && goal) ? <ActionButton symbol="place" label="Start here" onPress={c.startHere} /> : null}
+        {mark && noDirections(mark.kind) ? null : (
+          <ActionButton
+            primary
+            symbol="fit"
+            label="Directions"
+            onPress={() => (goal ? c.walkTo(goal) : c.open('directions'))}
+          />
+        )}
       </View>
     </View>
+  )
+}
+
+/** What is on show over the map: a place, or what the rooms are coloured by. */
+function Chosen(props: {
+  testID: string
+  title: string
+  words: string
+  hint: string
+  clear: string
+  onPress?(): void
+  onClear(): void
+}) {
+  const theme = useMapTheme()
+  return (
+    <Glass style={[ui.row, ui.selected]}>
+      <Pressable
+        testID={props.testID}
+        style={{ flex: 1 }}
+        disabled={!props.onPress}
+        accessibilityRole={props.onPress ? 'button' : 'text'}
+        accessibilityHint={props.onPress ? props.hint : undefined}
+        onPress={props.onPress}
+      >
+        <Text style={{ fontWeight: '600', fontSize: 16, color: theme.label }}>{props.title}</Text>
+        <Text style={{ fontSize: 14, color: theme.secondaryLabel }} numberOfLines={2}>
+          {props.words}
+        </Text>
+      </Pressable>
+      <RoundButton symbol="cancel" label={props.clear} onPress={props.onClear} />
+    </Glass>
   )
 }
 

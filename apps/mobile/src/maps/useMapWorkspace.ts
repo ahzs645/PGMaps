@@ -1,6 +1,16 @@
 import type { StoryMove } from '@/lib/mapApps/storyNavigation'
 import { evAreaLink } from './evAreas'
-import { writeDroughtRange } from '@/maps/drought/constants'
+import { DEFAULT_YEAR, writeDroughtRange } from '@/maps/drought/constants'
+import {
+  CENSUS_LINK_METRICS,
+  readAirLink,
+  readAssessmentLink,
+  readCensusLink,
+  readDroughtLink,
+  readExplorerLink,
+  readFoodLink,
+  writeAssessmentLink,
+} from '@/lib/mapApps/mapLinks'
 import { applyLitterWeights } from './litter'
 import type { OnlinePage } from '../outdoors/SpecialistWorkspace'
 import { fieldTransit } from './transitDiagram'
@@ -10,11 +20,16 @@ import { foodRating } from '@/lib/mapApps/foodView'
 import { reader } from './source'
 import { readWalkabilityLink } from '@/maps/pgdata/walkabilityLink'
 import { canueParams, linkedCanue, type GridChoice } from './canue'
+import { linkedCensus } from './censusLink'
+import { linkedExplorerLayers } from './mapExtras'
+import type { MapLink } from './mapLink'
+import { categoryRings } from './categoryRings'
 import { CANUE_GRID_MIN_ZOOM } from '@/maps/pgdata/canue/grid'
 import { useRasterFrames } from './RasterFrames'
 import { useLabEditor, type LabLink } from './useLabEditor'
 import { useParcelLayers } from './ParcelLayers'
 import { applyCollisionWeights } from './collisions'
+import { applyWaterWeights } from './water'
 import { useMapExtras } from './useMapExtras'
 import { getHazardBandIndex } from '@/lib/mapApps/foodBands'
 import { defaultScale, type ScaleSettings } from '@/lib/mapApps/scale'
@@ -66,6 +81,7 @@ import { skiEntry, type SkiId } from '../ski/catalogue'
 import { savedRides } from '../ski/storage'
 import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 import { shownRecents, withRecent } from '../indoor/catalogue'
+import type { IndoorLink } from '../indoor/model'
 import type { PanelNavigation } from '../navigation/useNavigation'
 import { pageHistory, pageContext, returnLabel, selectedTab } from '../navigation/routes'
 
@@ -113,7 +129,7 @@ export function useMapWorkspace({
   // The indoor map opens like a mini map: over Explorer, with the tab bar, never as a panel.
   // Opened from Field, the live map still shows Field's view, so it returns to Explorer's own.
   const [special, setSpecial] = useState<
-    { kind: 'indoor'; returnTo?: TabCamera } | { kind: 'ski'; id: SkiId; downloads: boolean }
+    { kind: 'indoor'; returnTo?: TabCamera; link?: IndoorLink } | { kind: 'ski'; id: SkiId; downloads: boolean }
   >()
   const indoor = special?.kind === 'indoor' ? special : undefined
   const ski = special?.kind === 'ski' ? special : undefined
@@ -131,9 +147,9 @@ export function useMapWorkspace({
     setMiniMap(item)
     navigate('explore')
   }
-  function openIndoor() {
+  function openIndoor(link?: IndoorLink) {
     setMiniMap(undefined)
-    setSpecial({ kind: 'indoor', returnTo: inField ? exploreCamera.current : undefined })
+    setSpecial({ kind: 'indoor', returnTo: inField ? exploreCamera.current : undefined, link })
     navigate('explore', true)
     recordSpecial(indoorMap.id)
   }
@@ -191,6 +207,9 @@ export function useMapWorkspace({
   const [labLink, setLabLink] = useState<LabLink>()
   const [walkLink, setWalkLink] = useState<URLSearchParams>()
   const [canueLink, setCanueLink] = useState<URLSearchParams>()
+  // The settings of the link that opened a map. `linked` waits for that map's own records.
+  const [mapLink, setMapLink] = useState<MapLink>()
+  const [linked, setLinked] = useState<MapLink>()
   const [selected, setSelected] = useState<Place & ProjectStart>()
   const [bookmark, setBookmark] = useState<Bookmark>()
   const initialProjectLayer = useRef<string | undefined>(undefined)
@@ -271,6 +290,7 @@ export function useMapWorkspace({
     }
     camera.current = view
     extras.wars?.move({ ...view, ...orientation })
+    extras.moveHexes(view)
     const box = offline?.bounds
     setOutside(
       !!box &&
@@ -469,6 +489,7 @@ export function useMapWorkspace({
     setSpecial(undefined)
     setBookmark(item)
     setCanueLink(undefined)
+    setLinked(undefined)
     if (external) {
       // An explicit URL starts a new view even when reopening the current project list.
       resetFilters()
@@ -509,6 +530,35 @@ export function useMapWorkspace({
         referenceLevels.find((level) => level === params.get('evLevel')),
         'ev',
       )
+    }
+    if (external) {
+      const params = new URLSearchParams(selectionQuery)
+      const link: MapLink = { id, params }
+      setMapLink(link)
+      if (id === 'explorer') setHidden(linkedExplorerLayers(readExplorerLink(params).datasets).hidden)
+      if (id === 'food' && readFoodLink(params).hazard) setMapChoice({ kind: 'hazard' })
+      if (id === 'air') {
+        const { heat, model } = readAirLink(params)
+        setDensity(heat)
+        setMapChoice({ kind: 'correction', model })
+      }
+      if (id === 'drought') {
+        const { range, year } = readDroughtLink(params)
+        if (range) setMapChoice({ kind: 'drought', date: range.to || range.from || DEFAULT_YEAR + '-01-01', range })
+        else if (year) setMapChoice({ kind: 'drought', date: year + '-01-01', annual: true })
+      }
+      if (id === 'assessment') {
+        const { metric, year, property } = readAssessmentLink(params)
+        if (metric !== 'totalAssessed') setMapChoice({ kind: 'assessment', metric })
+        else if (year) setMapChoice({ kind: 'assessment', year })
+        if (property) setLinked(link)
+      }
+      if (id === 'census') {
+        const { level: asked, metric, variable } = readCensusLink(params)
+        const next = areaLevels(id)?.find((name) => name === asked)
+        if (next) setLevels((s) => ({ ...s, census: next }))
+        if (metric >= 0 || variable) setLinked(link)
+      }
     }
     if (external && id === 'walkability') {
       const params = new URLSearchParams(selectionQuery)
@@ -609,6 +659,7 @@ export function useMapWorkspace({
     data?.icbc,
     !offline,
     walkLink,
+    mapLink,
   )
   const canueReady =
     active === 'canue' &&
@@ -638,6 +689,7 @@ export function useMapWorkspace({
     : (lab?.result.note ??
       extras.icbc?.note ??
       extras.flood?.note ??
+      extras.water?.note ??
       [data?.choices?.[choice], data?.note].filter(Boolean).join(' · '))
   const places = extras.places
   const offlineFrame = useMemo(
@@ -690,6 +742,36 @@ export function useMapWorkspace({
       setPanel('detail')
     }
   }, [bookmark, current, pending, active, places, offline, inField, error, panel, setPanel])
+  // A linked property or census variable needs the records it names. Read each link once.
+  const applyLinked = useEffectEvent((link: MapLink, signal: AbortSignal) => {
+    if (link.id === 'assessment') {
+      setLinked(undefined)
+      const id = readAssessmentLink(link.params).property
+      const place = places.find((p) => p.facts?.assessmentId === id)
+      if (place) inspect(place)
+      else Alert.alert('Property unavailable', 'This property is not in the current assessment records.')
+      return
+    }
+    const { metric } = readCensusLink(link.params)
+    if (metric >= 0) setMapChoice({ kind: 'census', ages: false, index: metric })
+    void linkedCensus(reader(signal), link.params, level)
+      .catch(() => null)
+      .then((next) => {
+        if (signal.aborted) return
+        setLinked(undefined)
+        if (next) setMapChoice(next)
+        else if (next === null)
+          Alert.alert('Census variable unavailable', 'Choose another variable from Browse all variables.')
+      })
+  })
+  const linkReady =
+    !!linked && linked.id === active && current && !pending && !error && !offline && !inField && loaded?.level === level
+  useEffect(() => {
+    if (!linkReady || !linked) return
+    const controller = new AbortController()
+    applyLinked(linked, controller.signal)
+    return () => controller.abort()
+  }, [linkReady, linked])
   const layers = useMemo(() => [...new Set(places.map((p) => p.layer))], [places])
   const searched = useMemo(() => {
     if (!current) return places
@@ -710,7 +792,12 @@ export function useMapWorkspace({
     () => (active === 'network' && current && !offline ? matchingSiteCounts(results) : undefined),
     [active, current, offline, results],
   )
-  const assessment = useParcelLayers(current && active === 'assessment' && !offline && !inField, results, selected)
+  const assessment = useParcelLayers(
+    current && active === 'assessment' && !offline && !inField,
+    results,
+    selected,
+    mapLink,
+  )
   const colourChoice = useMemo(
     () => (current ? (mapChoice ?? defaultChoice(active, places)) : undefined),
     [current, mapChoice, active, places],
@@ -767,6 +854,7 @@ export function useMapWorkspace({
   const stableLab = lab && results === places ? data?.places : undefined
   const sourceRows = stableLab ?? results
   const sourceColours = stableLab ? undefined : baseColours
+  const explorerHeat = loaded?.id === 'explorer' && !!extras.heat
   const features = useMemo(() => {
     const all = featuresFor(sourceRows, sourceColours?.keys)
     if (loaded?.id === 'icbc' || loaded?.id === 'wars') applyCollisionWeights(all, sourceRows)
@@ -782,15 +870,22 @@ export function useMapWorkspace({
           f.properties.bandIndex = bands?.[row] ?? -1
           f.properties.hazardIndex = getHazardBandIndex(foodRating(sourceRows[row]))
         }
+    if (loaded?.id === 'water') applyWaterWeights(all, sourceRows)
+    const explorer = loaded?.id === 'explorer'
+    // Food and the cell sites have rings of their own. Explorer's heatmaps are drawn layer by layer.
+    const layered = explorer && explorerHeat
+    const palette =
+      layered || transit || loaded?.id === 'food' || loaded?.id === 'network'
+        ? []
+        : categoryRings(all.features, sourceRows, sourceColours?.keys)
     const points: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
     const shapes: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
     for (const f of all.features) {
       if (f.geometry.type === 'Point') points.features.push(f)
       else if (!transit) shapes.features.push(f)
     }
-    const explorer = loaded?.id === 'explorer'
     const groups = new Map<string, GeoJSON.FeatureCollection>()
-    if (explorer) {
+    if (layered) {
       for (const feature of points.features) {
         const name = sourceRows[feature.properties!.row].layer
         const group = groups.get(name) ?? { type: 'FeatureCollection' as const, features: [] as GeoJSON.Feature[] }
@@ -800,6 +895,7 @@ export function useMapWorkspace({
     } else groups.set('results', points)
     return {
       transit,
+      palette,
       points,
       shapes,
       areas: shapes.features.some((f) => f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon'),
@@ -808,10 +904,9 @@ export function useMapWorkspace({
       groups: Array.from(groups, ([id, data]) => ({
         id,
         data,
-        color: data.features[0]?.properties?.color as string | undefined,
       })),
     }
-  }, [sourceRows, sourceColours, loaded?.id, transit])
+  }, [sourceRows, sourceColours, loaded?.id, transit, explorerHeat])
   // First visit only. Never fight a gesture, a restored view, a link, an
   // offline camera or an in-progress search while a source is loading.
   useEffect(() => {
@@ -946,7 +1041,10 @@ export function useMapWorkspace({
     const page = new URL(link)
     assessment?.link(page.searchParams, place)
     if (active === 'assessment' && colourChoice?.kind === 'assessment')
-      page.searchParams.set('assessmentYear', String(colourChoice.year))
+      writeAssessmentLink(page.searchParams, {
+        metric: colourChoice.metric ?? 'totalAssessed',
+        year: colourChoice.year,
+      })
     if (active === 'assessment' && place?.facts?.assessmentId)
       page.searchParams.set('property', place.facts.assessmentId)
     if (active === 'air') {
@@ -958,7 +1056,8 @@ export function useMapWorkspace({
       if (colourChoice?.kind === 'variable') {
         page.searchParams.set('category', colourChoice.category)
         page.searchParams.set('variable', colourChoice.vector)
-      }
+      } else if (colourChoice?.kind === 'census' && !colourChoice.ages && CENSUS_LINK_METRICS[colourChoice.index])
+        page.searchParams.set('metric', CENSUS_LINK_METRICS[colourChoice.index])
     }
     if (active === 'drought' && colourChoice?.kind === 'drought') {
       writeDroughtRange(

@@ -367,7 +367,7 @@ export function winterLayers(
         'symbol-placement': 'line-center',
         'icon-image': ['concat', 'ski-', ['get', 'rating']],
         'icon-size': sizeFrom(LABEL_ZOOM, 0.9),
-        'icon-padding': 1,
+        'icon-padding': [1, 1, 1, 1] as unknown as number,
       },
     },
     {
@@ -381,7 +381,7 @@ export function winterLayers(
         'symbol-placement': 'line-center',
         'icon-image': ['concat', 'ski-closed-', ['get', 'rating']],
         'icon-size': BADGE_SIZE,
-        'icon-padding': 1,
+        'icon-padding': [1, 1, 1, 1] as unknown as number,
       },
     },
     // Keep generated numbers for the closer view.

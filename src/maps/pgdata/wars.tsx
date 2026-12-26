@@ -1,3 +1,4 @@
+import { clusterRadius } from '@/lib/mapApps/clusters'
 import { FigureMenu } from '@/components/FigureMenu'
 import * as plots from '@/lib/plotExport'
 import { getSpeciesColor, SPECIES_FALLBACK_COLORS } from '@/lib/mapApps/wildlifeLegend'
@@ -1155,6 +1156,7 @@ export function WarsLayer({ wars }: { wars: WarsState }) {
         <MapPieClusterLayer
           data={clusterData}
           bandColors={bandColors}
+          clusterRadius={clusterRadius}
           expandOverlappingPoints
           onPointClick={(properties) => {
             const featureKey = String(properties.featureKey ?? '')

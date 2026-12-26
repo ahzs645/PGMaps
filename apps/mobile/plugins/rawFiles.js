@@ -23,6 +23,9 @@ module.exports = [
     'facility-cells.json',
     'locker-banks.json',
     'model-numbers.json',
+    'campus-directory.json',
+    'campus-marks.json',
+    'route-obstacles.json',
   ]),
   // Trail files stay text until Ski Hills opens. The DOM ride uses the game's own scoped stylesheet.
   ...named('src/pages/dev-ski-hills/data/', ['hart.json', 'revelstoke.json', 'revelstoke-report.json'], 'ski-'),

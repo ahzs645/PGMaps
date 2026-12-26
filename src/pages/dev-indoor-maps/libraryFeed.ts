@@ -98,6 +98,39 @@ export function readRoomPage(html: string): Omit<StudyRoom, 'id' | 'name' | 'sea
   }
 }
 
+const zone = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Vancouver',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+const campusDate = (at: Date) => {
+  const part: Record<string, string> = {}
+  for (const { type, value } of zone.formatToParts(at)) part[type] = value
+  return `${part.year}-${part.month}-${part.day}`
+}
+const DAYS = 14
+/** What asks LibCal for the free times of two weeks from a moment. It answers anyone but another website's page. */
+export function timesRequest(at: Date) {
+  const from = campusDate(at)
+  const to = new Date(Date.parse(from + 'T00:00:00Z') + DAYS * 86_400_000).toISOString().slice(0, 10)
+  const form = { lid: libcal.building, gid: 0, eid: -1, seat: 0, seatId: 0, zone: 0, start: from, end: to }
+  return {
+    from,
+    to,
+    url: LIBCAL + '/spaces/availability/grid',
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+      'X-Requested-With': 'XMLHttpRequest',
+      Referer: bookingPage(),
+    },
+    body: Object.entries({ ...form, pageIndex: 0, pageSize: 50 })
+      .map(([key, value]) => key + '=' + value)
+      .join('&'),
+  }
+}
+
 const clockTime = (value: unknown): ClockTime => {
   const parts = typeof value === 'string' && value.match(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d):\d\d$/)
   if (!parts) throw Error('The library sent a time that could not be read.')

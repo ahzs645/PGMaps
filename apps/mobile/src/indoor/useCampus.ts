@@ -3,6 +3,7 @@ import { ARRIVE_AFTER } from '@/pages/dev-indoor-maps/stepCamera'
 import type { NetworkSlopes } from '@/pages/dev-indoor-maps/campusGround'
 import { lowerHall } from '@/pages/dev-indoor-maps/lowerFloors'
 import { exactModelNumber, type ModelRoom } from '@/pages/dev-indoor-maps/modelNumbers'
+import type { FigureTarget } from '@/pages/dev-indoor-maps/campusStatsLink'
 import type { NativeFloor } from './nativeFloor'
 import { haptic } from '../components/haptics'
 import { useSheetSearch } from '../components/native/Sheet'
@@ -17,16 +18,21 @@ import {
   type Destination,
   type Level,
   type Floor,
+  type IndoorLink,
   type FacilityLevel,
+  type FieldMark,
   type Mode,
+  type Occupants,
+  type OfficeRow,
   type Panel,
   type Profile,
   type RouteInput,
   type SceneEvent,
   type Trip,
+  type WalksAsked,
 } from './model'
 
-export function useCampus() {
+export function useCampus(link: IndoorLink | undefined, dark: boolean) {
   const [data, setData] = useState<CampusData>()
   const [failure, fail] = useState('')
   const [notices, setNotices] = useState('')
@@ -42,6 +48,15 @@ export function useCampus() {
   const [nativeFloor, setNativeFloor] = useState<NativeFloor>()
   const [drawingError, drawingFailed] = useState('')
   const [location, setLocation] = useState<ModelRoom>()
+  const [mark, setMark] = useState<FieldMark>()
+  /** The safety points and the reserved parking, which the map leaves out until they are asked for. */
+  const [safety, setSafety] = useState(false)
+  /** What the rooms are coloured by, in place of what they are for. */
+  const [tinted, tint] = useState<'study' | FigureTarget>()
+  const [avoids, setAvoids] = useState(false)
+  const [walks, setWalks] = useState<Extract<SceneEvent, { type: 'walks' }>>()
+  const [studyId, setStudyId] = useState<number>()
+  const [leaving, setLeaving] = useState<string>()
   const [building, focusBuilding] = useState<string>()
   const [mode, setMode] = useState<Mode>('3d')
   const [inside, setInside] = useState<'plan' | '3d'>('3d')
@@ -55,6 +70,7 @@ export function useCampus() {
     focusBuilding(undefined)
     inspect(undefined)
     setLocation(undefined)
+    setMark(undefined)
     if (next && isMainFloor(next)) setFloor(next)
     if (!next || isMainFloor(next)) {
       setFacility(undefined)
@@ -66,6 +82,7 @@ export function useCampus() {
   const [query, search] = useState('')
   const field = useSheetSearch('')
   const [results, setResults] = useState<Extract<SceneEvent, { type: 'results' }>>()
+  const [occupants, setOccupants] = useState<Occupants>()
   const [from, setFrom] = useState<Destination>()
   const [to, setTo] = useState<Destination>()
   const [profile, setProfile] = useState<Profile>('walk')
@@ -93,6 +110,8 @@ export function useCampus() {
   const [command, setCommand] = useState<{ id: number; action: Command }>()
   const serial = useRef(0)
   const pending = useRef<number | undefined>(undefined)
+  /** The step a link asks for, until its trip is found. */
+  const linkedStep = useRef<number | undefined>(undefined)
   function send(action: Command) {
     const id = ++serial.current
     setCommand({ id, action })
@@ -105,8 +124,10 @@ export function useCampus() {
     setPanel(next)
   }
   function clear() {
+    linkedStep.current = undefined
     inspect(undefined)
     setLocation(undefined)
+    setMark(undefined)
     pending.current = undefined
     setRouting(false)
     setTrip(undefined)
@@ -141,6 +162,43 @@ export function useCampus() {
     }
     haptic.select()
   }
+  /** A mark opens where it stands. As an end of a trip it is the place directions to it lead to. */
+  function chooseMark(id: string, way?: Destination) {
+    const item = data?.marks.find((other) => other.id === id)
+    if (!item || trip || routing) return
+    if (panel === 'from' || panel === 'to') {
+      if (way) choose(way)
+      return
+    }
+    clear()
+    setFrom(undefined)
+    setTo(undefined)
+    enterLevel(item.level)
+    setMark(item)
+    setMode(item.level ? inside : 'campus')
+    open()
+    haptic.select()
+  }
+  /** The floor with most of the study rooms, each coloured by when it is free. */
+  function openStudy() {
+    if (trip || routing) return
+    tint('study')
+    if (level !== '2' && level !== '3') changeLevel('2')
+    else if (mode === 'campus') setMode(inside)
+    open('study')
+  }
+  function colourRooms(target?: FigureTarget) {
+    tint(target)
+    if (target && mode === 'campus' && !trip) setMode(inside)
+  }
+  /** An office opens at its room. For an end of a trip it has to be somewhere directions can lead. */
+  function chooseOffice(row: OfficeRow) {
+    if (panel === 'from' || panel === 'to') {
+      const goal = row.place ?? row.way
+      if (goal) choose(goal)
+    } else if (row.place) choose(row.place)
+    else if (row.location) locate(row.location)
+  }
   function enter(id: string) {
     if (routing || trip) return
     if (id === 'P01' && data) return choose(data.suggestions.find((p) => destinationId(p) === 'P01')!)
@@ -170,6 +228,7 @@ export function useCampus() {
   function changeMode(next: Mode) {
     inspect(undefined)
     if (next === 'campus') setLocation(undefined)
+    if (mark && !mark.level !== (next === 'campus')) setMark(undefined)
     if (next !== 'campus') setInside(next)
     setMode(next)
     haptic.select()
@@ -186,7 +245,7 @@ export function useCampus() {
     setLift(input.lift)
     setOutside(input.outside)
     setRouting(true)
-    pending.current = send({ type: 'route', input: { ...input, excluded } })
+    pending.current = send({ type: 'route', input: { ...input, excluded, at: input.at ?? leaving } })
   }
   function show(next?: number) {
     if (!trip || (next !== undefined && !trip.steps[next])) return
@@ -220,6 +279,17 @@ export function useCampus() {
         break
       case 'ready':
         setData(event.data)
+        if (link?.query) send({ type: 'open', query: link.query })
+        break
+      case 'opened':
+        if (event.route) {
+          setLeaving(event.route.at)
+          route(event.route)
+          linkedStep.current = event.index
+        } else {
+          setFrom(event.from)
+          open('to')
+        }
         break
       case 'slopes':
         setGrades(event.lines ?? null)
@@ -253,6 +323,12 @@ export function useCampus() {
       case 'results':
         setResults(event)
         break
+      case 'here':
+        setOccupants(event)
+        break
+      case 'walks':
+        setWalks(event)
+        break
       case 'route':
         if (event.id !== pending.current) return
         pending.current = undefined
@@ -265,6 +341,15 @@ export function useCampus() {
         setTrip(event.trip)
         enterLevel(event.trip.overview ? undefined : event.trip.steps[0]?.level)
         setMode(stepView(event.trip, undefined, inside))
+        if (linkedStep.current !== undefined && event.trip.steps[linkedStep.current]) {
+          setIndex(linkedStep.current)
+          enterLevel(event.trip.steps[linkedStep.current].level)
+          angle.current ??= inside
+          const view = stepAngle(event.trip, linkedStep.current)
+          setInside(view)
+          setMode(stepView(event.trip, linkedStep.current, view))
+        }
+        linkedStep.current = undefined
         open()
         haptic.done()
     }
@@ -282,9 +367,42 @@ export function useCampus() {
   const integratedOnly = level === 'B' || !!lowerHall(from) || !!lowerHall(to)
   const drawing = !integratedOnly && (manualDrawing || failedFloor === level || !!routeFallback)
   const native = !drawing && nativeFloor?.level === level ? nativeFloor : undefined
+  const ending = panel === 'from' || panel === 'to'
   const locations =
-    panel === 'search' && results?.query === query
-      ? results.locations.filter((room) => !drawing || room.floor === 'B')
+    results?.query !== query
+      ? []
+      : ending
+        ? results.locations.filter((room) => room.way)
+        : results.locations.filter((room) => !drawing || room.floor === 'B')
+  /** The place on show, as the directory is asked about it. */
+  const place = trip
+    ? undefined
+    : mark
+      ? 'mark/' + mark.id
+      : location
+        ? location.floor + '/' + location.number
+        : to && ('key' in to ? to.floor + '/' + to.name : 'level' in to ? to.level + '/' + to.id : undefined)
+  const here = occupants && occupants.key === place ? occupants : undefined
+  /** Where directions to the place on show end, and where those from it start. */
+  const goal = to ?? here?.way
+  const colour = tinted === 'study' || trip ? undefined : tinted
+  const measuring = panel === 'walks' && !!place
+  const asked: WalksAsked | undefined =
+    measuring || colour
+      ? { place: measuring ? place : undefined, profile: avoids ? 'nosteps' : 'walk', colour, dark }
+      : undefined
+  const walksAsked = asked && JSON.stringify(asked)
+  // The colours stay while another place is measured.
+  const shown = walks && asked && (JSON.parse(walks.asked) as WalksAsked)
+  const coloured = shown && shown.colour === colour && shown.dark === dark && shown.profile === asked.profile
+  const offices =
+    results?.query === query && query.trim() ? results.offices.filter((row) => !ending || row.place || row.way) : []
+  const marks =
+    results?.query === query
+      ? results.marks.flatMap(({ id, way }) => {
+          const item = data?.marks.find((other) => other.id === id)
+          return item && (!ending || way) ? [{ ...item, way }] : []
+        })
       : []
   const exact = locations.some((room) => exactModelNumber(room, query))
   const busy = !data || (mode !== 'campus' && (drawing ? (facility ? !facilityReady : loading) : !native))
@@ -328,6 +446,41 @@ export function useCampus() {
     location,
     locate,
     locations,
+    place,
+    here,
+    offices,
+    chooseOffice,
+    goal,
+    mark,
+    marks,
+    chooseMark,
+    safety,
+    setSafety,
+    tinted: trip ? undefined : tinted,
+    clearTint: () => tint(undefined),
+    colourRooms,
+    openStudy,
+    studyId,
+    openRoom: (id: number) => {
+      setStudyId(id)
+      open('room')
+    },
+    avoids,
+    setAvoids,
+    walksAsked,
+    walks: walks?.asked === walksAsked ? walks : undefined,
+    colours: coloured ? walks?.colours : undefined,
+    leaving,
+    setLeaving: (at?: string) => {
+      clear()
+      setLeaving(at)
+    },
+    /** A trip asked for from the closest places, with the stairs left out when they were for the figures. */
+    walkBetween: (a: Destination, b: Destination) => {
+      // Where a trip that cannot be made says why.
+      open('directions')
+      route({ from: a, to: b, profile: avoids ? 'nosteps' : 'walk', outside: false, lift: false })
+    },
     building,
     toggleDrawing: () => {
       inspect(undefined)
@@ -423,9 +576,16 @@ export function useCampus() {
       setFrom(to)
       setTo(from)
     },
-    startHere: () => {
+    /** Directions to a place that has only a location end at its door or in the hallway in front. */
+    walkTo: (goal: Destination) => {
       clear()
-      setFrom(to)
+      setTo(goal)
+      open('directions')
+    },
+    startHere: () => {
+      const start = goal
+      clear()
+      setFrom(start)
       setTo(undefined)
       open('to')
     },
@@ -436,6 +596,7 @@ export function useCampus() {
       setProfile('walk')
       setOutside(false)
       setLift(false)
+      setLeaving(undefined)
       open()
     },
     setProfile: (p: Profile) => {

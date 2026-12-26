@@ -144,3 +144,6 @@ export function asHours({ days }: PlaceHours): Hours {
 /** The seven days shown: from today. */
 export const comingDays = ({ days }: PlaceHours, now: ClockTime, count = 7) =>
   days.filter(({ date }) => date >= day(now)).slice(0, count)
+
+/** The library's own words for a day's hours, as the page writes them. */
+export const tidyHours = (words: string) => words.replace(/ [-–] /g, ' to ').replace(/, By/, '; by')

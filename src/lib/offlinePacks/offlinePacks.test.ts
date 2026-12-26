@@ -496,6 +496,8 @@ describe('style', () => {
     expect(readPack(before).resources.map((r) => r.source)).toEqual(['elevation', 'slope'])
     const withShade = pack([resource('elevation'), resource('hillshade', { minZoom: 10, maxZoom: 12 })])
     expect(validPack(withShade)).toBe(true)
+    // Several avalanche regions list every forecast they hold.
+    expect(validPack(pack([resource('avalanche', { revision: 'a1b2c3d4'.repeat(100) })]))).toBe(true)
     // A broken elevation archive takes the baked hillshade with it on repair.
     expect(repairSources(withShade, { ok: false, broken: ['elevation'], orphans: [] })).toEqual([
       'elevation',

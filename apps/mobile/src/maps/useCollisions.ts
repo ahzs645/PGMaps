@@ -4,29 +4,31 @@ import { warsIntensity } from './warsIntensity'
 import { useMemo, useState, useEffect } from 'react'
 import type { Place } from '@/lib/mapApps/places'
 import type { Version } from '../offline/versions'
-import { getIcbcDatasetLabel, icbcWeightStops, icbcDensity, icbcParams } from '@/maps/pgdata/icbcData'
-import {
-  DEFAULT_WARS_HEATMAP,
-  warsDensity,
-  serializeWarsHeatmapSettings,
-  type WarsHeatmapSettings,
-} from '@/maps/pgdata/warsDensity'
+import { getIcbcDatasetLabel, icbcWeightStops, icbcDensity } from '@/maps/pgdata/icbcData'
+import { readIcbcLink, readWarsLink, writeIcbcLink, writeWarsLink } from '@/lib/mapApps/mapLinks'
+import { useMapLink, withParams, type MapLink } from './mapLink'
+import { DEFAULT_WARS_HEATMAP, warsDensity, type WarsHeatmapSettings } from '@/maps/pgdata/warsDensity'
 import { icbcView, readCrashTypes, readIcbc, warsOptions, warsView, allWildlife, type IcbcSource } from './collisions'
 import { reader } from './source'
 import { useWinterRange } from './useWinterRange'
 
 type IcbcLoad = { shown?: IcbcSource; versions?: Version[]; failed?: string }
-function link(url: string, params: URLSearchParams) {
-  return url + (url.includes('?') ? '&' : '?') + params.toString()
-}
 
-export function useIcbc(source: IcbcSource | undefined, visible: boolean) {
+export function useIcbc(source: IcbcSource | undefined, visible: boolean, link?: MapLink) {
   const [id, select] = useState('')
   const [load, save] = useState<IcbcLoad>()
   const [year, setYear] = useState(0)
   const [size, setSize] = useState(1)
   const [heat, setHeat] = useState(true)
   const [points, setPoints] = useState(false)
+  useMapLink(link, 'icbc', (params) => {
+    const next = readIcbcLink(params)
+    select(next.dataset)
+    setHeat(next.heat)
+    setPoints(next.points)
+    setYear(0)
+    setSize(1)
+  })
   const choice = source?.manifest.datasets.find((d) => d.id === id) ?? source?.dataset
   const shown =
     choice === source?.dataset ? source : source && load?.shown?.manifest === source.manifest ? load.shown : source
@@ -103,27 +105,44 @@ export function useIcbc(source: IcbcSource | undefined, visible: boolean) {
       if (value === source?.dataset.id) save(undefined)
       else if (load?.failed) save({ ...load, failed: undefined })
     },
-    webLink: (url: string) => {
-      const params = new URLSearchParams()
-      icbcParams(params, dataset.id, points, heat)
-      return link(url, params)
-    },
+    webLink: (url: string) => withParams(url, (params) => writeIcbcLink(params, dataset.id, points, heat)),
   }
 }
 
-export function useWars(active: boolean, visible: boolean, base: Place[], online: boolean) {
-  const [selection, set] = useState(allWildlife)
+export function useWars(active: boolean, visible: boolean, base: Place[], online: boolean, link?: MapLink) {
+  const [asked, set] = useState(allWildlife)
   const [heat, setHeat] = useState(false)
   const [points, setPoints] = useState(true)
   const [settings, change] = useState<WarsHeatmapSettings>(DEFAULT_WARS_HEATMAP)
   const [camera, move] = useState<TabCamera>()
+  const [linkedWinter, wantWinter] = useState(false)
+  useMapLink(link, 'wars', (params) => {
+    const next = readWarsLink(params)
+    set({ ...allWildlife, species: next.species })
+    setHeat(next.heat)
+    setPoints(next.points)
+    change(next.settings)
+    wantWinter(next.winterRange)
+  })
   const { width, height } = useWindowDimensions()
   const choices = useMemo(() => (active ? warsOptions(base) : undefined), [base, active])
+  // A link may name a species these records do not have.
+  const selection = useMemo(
+    () =>
+      choices && asked.species !== allWildlife.species && !choices.species.some(([name]) => name === asked.species)
+        ? { ...asked, species: allWildlife.species }
+        : asked,
+    [asked, choices],
+  )
   const view = useMemo(
     () => (choices ? warsView(base, selection, choices.years[0]) : undefined),
     [choices, base, selection],
   )
   const winter = useWinterRange(active && online, visible, base, view?.filtered ?? base)
+  if (linkedWinter && choices) {
+    wantWinter(false)
+    if (online) winter.toggle(true)
+  }
   const intensity = useMemo(
     () =>
       active && heat && settings.scale === 'relative' && camera && view
@@ -152,15 +171,8 @@ export function useWars(active: boolean, visible: boolean, base: Place[], online
     winter,
     online,
     webLink: (url: string) =>
-      link(
-        url,
-        new URLSearchParams({
-          warsSpecies: selection.species,
-          warsHeatmap: heat ? '1' : '0',
-          warsPoints: points ? '1' : '0',
-          warsHeatmapOptions: serializeWarsHeatmapSettings(settings),
-          warsWinterRange: winter.show ? '1' : '0',
-        }),
+      withParams(url, (params) =>
+        writeWarsLink(params, { species: selection.species, heat, points, settings, winterRange: winter.show }),
       ),
   }
 }

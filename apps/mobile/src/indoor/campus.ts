@@ -1,25 +1,27 @@
 import { outdoorLevels, outdoorRuns } from '@/pages/dev-indoor-maps/outdoorVisibility'
 import { withLowerFloors } from '@/pages/dev-indoor-maps/lowerFloors'
 import { withRoomNames } from '@/pages/dev-indoor-maps/roomNames'
-import type { Campus, Outline, Trip as VisitorTrip } from '@/pages/dev-indoor-maps/campus'
+import type { Campus, Outline, Visitor } from '@/pages/dev-indoor-maps/campus'
 import { floorName } from '@/pages/dev-indoor-maps/campus'
 import { reviewEntrances } from '@/pages/dev-indoor-maps/entrances'
 import { joinProfiles, walkProfile, type GroundHeight } from '@/pages/dev-indoor-maps/campusGround'
 import { fitCampus, original, pixel, shellHash, city } from '@/pages/dev-indoor-maps/alignment'
 import {
-  campusJourney,
   doorwayLines,
   indoors,
   sameFacility,
   type CampusMapData,
-  type Journey,
   type Destination as CampusPlace,
 } from '@/pages/dev-indoor-maps/campusJourney'
 import { accessNote, destinations, facilityPlace, labDoor } from '@/pages/dev-indoor-maps/facilityRoutes'
 import { sportGap, sportName, sportRoom, sportStop } from '@/pages/dev-indoor-maps/sportCentre'
+import { planTrip, type PlannedTrip, type TripRequest } from '@/pages/dev-indoor-maps/planTrip'
+import { shippedRules } from '@/pages/dev-indoor-maps/shippedRules'
 import { tripGuide } from '@/pages/dev-indoor-maps/tripGuide'
 import { createWalking, distanceText } from '@/pages/dev-indoor-maps/walking'
-import { routeParams } from '@/pages/dev-indoor-maps/routeLink'
+import { readPlace, readRoute, routeParams } from '@/pages/dev-indoor-maps/routeLink'
+import { readCampusTime } from '@/pages/dev-indoor-maps/openHours'
+import { timedRules } from '@/pages/dev-indoor-maps/campusRules'
 import trails from '@/pages/dev-indoor-maps/trails.json?raw'
 import approaches from '@/pages/dev-indoor-maps/approaches.json?raw'
 import paths from '@/pages/dev-indoor-maps/campus-paths.json?raw'
@@ -27,7 +29,16 @@ import pathEdits from '@/pages/dev-indoor-maps/path-edits.json?raw'
 import roads from '@/pages/dev-indoor-maps/unbc-roads.geojson?raw'
 import sport from '@/pages/dev-indoor-maps/unbc-187677.geojson?raw'
 import lab from '@/pages/dev-indoor-maps/unbc-187629.geojson?raw'
-import { stepLevel, type CampusData, type Destination, type RouteInput, type Trip, type XY } from './model'
+import {
+  stepLevel,
+  type CampusData,
+  type Destination,
+  type RouteInput,
+  type SceneEvent,
+  type Trip,
+  type XY,
+} from './model'
+import type { ModelRoom } from '@/pages/dev-indoor-maps/modelNumbers'
 import { campusRoofs } from './nativeFloor'
 
 const fit = fitCampus(original)
@@ -41,6 +52,23 @@ export function loadCampus(campus: Campus): CampusMapData {
     ...withRoomNames(withLowerFloors(campus)),
     network: createWalking(JSON.parse(trails), JSON.parse(paths), JSON.parse(approaches), JSON.parse(pathEdits)),
   }
+}
+
+/** A link's place or trip, read by the web page's own rules. */
+export function openLink(campus: CampusMapData & { modelRooms: ModelRoom[] }, query: string): SceneEvent | undefined {
+  const saved = readRoute(campus, query)
+  if (saved) {
+    const { profile, lift = false, via, excluded, index, at } = saved
+    const from = located(saved.from)
+    const route = { from, to: located(saved.to), profile, lift, outside: via, excluded: [...excluded], at }
+    return { type: 'opened', from, route, index }
+  }
+  const place = readPlace(campus, query)
+  if (!place) return
+  if ('from' in place) return { type: 'opened', from: located(place.from) }
+  return 'number' in place.room
+    ? { type: 'location', location: place.room }
+    : { type: 'pick', place: located(place.room) }
 }
 
 function routeEntrances(campus: CampusMapData) {
@@ -69,7 +97,11 @@ function routeEntrances(campus: CampusMapData) {
   return { entrances, entranceError, rows }
 }
 
-export function campusData(campus: CampusMapData, drawing: Outline): CampusData {
+export function campusData(
+  campus: CampusMapData,
+  drawing: Outline,
+  listed: Partial<Pick<CampusData, 'offices' | 'marks'>> = {},
+): CampusData {
   const { network, directory } = campus
   const { rows, ...review } = routeEntrances(campus)
   const levels = outdoorLevels(network)
@@ -82,6 +114,9 @@ export function campusData(campus: CampusMapData, drawing: Outline): CampusData 
   return {
     count: directory.count + destinations.length,
     ...review,
+    offices: listed.offices ?? [],
+    marks: listed.marks ?? [],
+    timed: timedRules(shippedRules),
     profiles: [...campus.profiles],
     suggestions: [book, bus, west, east, track, lobby],
     facilities: destinations.map((p) => facilityPlace(network, p.id)!),
@@ -129,20 +164,36 @@ export function campusData(campus: CampusMapData, drawing: Outline): CampusData 
   }
 }
 
+/** The web page's own planner, under the same added links, door hours and closures, in the same plain steps. */
 export function solve(
   campus: CampusMapData,
-  view: Parameters<typeof campusJourney>[0]['view'],
+  view: Pick<Visitor, 'directions'>,
   input: RouteInput,
   signal: AbortSignal,
+  packaged: Pick<TripRequest, 'worker' | 'stepMap' | 'rules' | 'at'> = {},
 ) {
-  const { from, to } = input
+  const { at, ...asked } = input
+  const { from, to } = asked
   const outside = !sameFacility(from, to) && (input.outside || !indoors(from) || !indoors(to))
-  return campusJourney({ ...input, campus, view, outside, excludedEntrances: new Set(input.excluded) }, signal)
+  return planTrip(
+    {
+      rules: shippedRules,
+      at: at ? readCampusTime(at) : undefined,
+      ...packaged,
+      ...asked,
+      campus,
+      view,
+      outside,
+      excludedEntrances: new Set(input.excluded),
+    },
+    signal,
+  )
 }
 
 // Keep worker handles and step callbacks inside the renderer.
 export function itinerary(
-  route: Journey & Partial<Pick<VisitorTrip, 'line'>>,
+  route: Omit<PlannedTrip, 'floors' | 'walked' | 'notices'> &
+    Partial<Pick<PlannedTrip, 'notices'>> & { line?: [number, number][] },
   input: RouteInput,
   ground?: GroundHeight,
 ): Trip {
@@ -153,6 +204,7 @@ export function itinerary(
   // Profiles omit the unsurveyed links between the paths and the indoor graph.
   const walks = route.overview?.walks.filter((walk) => walk.length > 1)
   return {
+    notices: route.notices?.map(({ text }) => text) ?? [],
     warnings: route.warnings,
     distance: distanceText(route.metres),
     steps: route.steps.map((step) => ({ message: step.message, level: stepLevel(step), facility: step.facility })),
