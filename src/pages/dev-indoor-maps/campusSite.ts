@@ -19,7 +19,7 @@ export interface CampusSitePacket {
   /** Each building's parts, and each part's outline before its holes. */
   buildings: { id: string; rings: Flat[][] }[]
   edges: Flat[]
-  /** `hatched` is ground between the stalls painted with stripes, where nobody parks. */
+  /** `hatched` is ground between the stalls painted with stripes, where nobody parks, four corners or more. */
   stalls: { lot: string; lines: Flat[]; area: Flat; kerbs: Flat[]; hatched?: Flat[] }[]
   woods: Flat[]
   /** Painted on the roads. */
@@ -89,7 +89,7 @@ export const mapToSite = ({ origin, metres }: Pick<CampusSite, 'origin' | 'metre
 ]
 
 /** Metres between two painted stripes. */
-const STRIPE = 0.9
+const STRIPE = 0.7
 /** The outline and the slanting stripes of ground where nobody parks, its corners in order round it. */
 export function hatchLines(ring: readonly Point[]): Point[][] {
   const [[ax, ay], [bx, by]] = ring

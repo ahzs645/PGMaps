@@ -90,7 +90,13 @@ describe('the campus drawing', () => {
     const paved: Point[] = road.geometry.coordinates[0].map(on)
     const lab = site.lots.find(({ id }) => id === 'Lab')!
     expect(lab.name).toBe('Lab Parking')
-    for (const [[ax, ay], [bx, by]] of lab.lines) expect(inside([(ax + bx) / 2, (ay + by) / 2], paved)).toBe(true)
+    // Some are painted right along the kerb, so within 0.2 m of the pavement will do.
+    for (const [[ax, ay], [bx, by]] of lab.lines)
+      expect(
+        [-0.2, 0, 0.2].some((dx) =>
+          [-0.2, 0, 0.2].some((dy) => inside([(ax + bx) / 2 + dx, (ay + by) / 2 + dy], paved)),
+        ),
+      ).toBe(true)
     const ring: Point[] = read('./unbc-roads.geojson')
       .features.find((f: { properties: { id: string } }) => f.properties.id === '37894385-0')
       .geometry.coordinates.map(on)

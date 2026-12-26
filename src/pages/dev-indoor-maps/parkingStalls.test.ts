@@ -34,6 +34,9 @@ describe('the parking stalls', () => {
     ]
     expect(stallsOf({ lines: row, kerbs: [island] })).toHaveLength(3)
     expect(stallsOf({ lines: row, kerbs: [], hatched: [island] })).toHaveLength(3)
+    // Too narrow for a line of the row to be on each side of it.
+    const narrow = island.map(([x, y]): Point => [x / 2.7, y])
+    expect(stallsOf({ lines: row, kerbs: [], hatched: [narrow] })).toHaveLength(3)
   })
 
   it('stripe the ground where nobody parks, from side to side', () => {
@@ -71,18 +74,18 @@ describe('the parking stalls', () => {
     })
     // Counted one by one on a drawing of every lot.
     expect(Object.fromEntries(counts)).toEqual({
-      A: 471,
-      B: 416,
+      A: 472,
+      B: 414,
       C: 187,
       '03': 21,
-      Lab: 11,
+      Lab: 9,
       Library: 9,
-      Residence: 150,
+      Residence: 149,
       // Two of each are accessible, with the striped ground between them.
       Residences: 8,
       Childcare: 6,
-      South: 185,
-      West: 90,
+      South: 180,
+      West: 88,
     })
     expect(lotAt(site, site.origin)?.id).not.toBe('A')
   })

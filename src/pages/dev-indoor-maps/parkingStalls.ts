@@ -66,8 +66,14 @@ export function stallsOf({
         if (!other) continue
         const at: Point = [(line.mid[0] + other.mid[0]) / 2, (line.mid[1] + other.mid[1]) / 2]
         if (stalls.some((stall) => Math.hypot(stall.at[0] - at[0], stall.at[1] - at[1]) < SAME)) continue
-        if (![...kerbs, ...hatched].some((ring) => containsPoint([ring], ...at)))
-          stalls.push({ at, between: [line, other] })
+        if (kerbs.some((ring) => containsPoint([ring], ...at))) continue
+        // A narrow striped patch may lie to one side of the middle.
+        const striped = [0.25, 0.5, 0.75].some((t) => {
+          const x = line.mid[0] + (other.mid[0] - line.mid[0]) * t
+          const y = line.mid[1] + (other.mid[1] - line.mid[1]) * t
+          return hatched.some((ring) => containsPoint([ring], x, y))
+        })
+        if (!striped) stalls.push({ at, between: [line, other] })
       }
   }
   return inRows(stalls)
