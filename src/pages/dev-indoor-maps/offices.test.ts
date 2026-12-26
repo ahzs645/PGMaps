@@ -13,6 +13,7 @@ import {
   type Offices,
   type WalkPlace,
 } from './offices'
+import { pinLabel } from './roomLabels'
 import { placeParams, readPlace, routeParams } from './routeLink'
 import visitor from './visitor.json'
 import { createWalking } from './walking'
@@ -94,6 +95,13 @@ describe('rooms that are one place', () => {
     // A café of its own keeps the drawing's label.
     expect(labels.has('10-1310')).toBe(false)
   })
+  it('is on the pin too, in place of what the drawing calls the room', () => {
+    const labels = offices.mapLabels()
+    const drawn = { rank: 'room', text: 'Research Lab' } as const
+    expect(pinLabel('10-2054', drawn, labels.get('10-2054'))).toBe('Robotics Lab · 10-2054')
+    expect(pinLabel('10-3540', undefined, labels.get('10-3540'))).toBe('NBC-NIRS · 10-3540')
+    expect(pinLabel('10-2048', drawn, labels.get('10-2048'))).toBe('Research Lab · 10-2048')
+  })
   it('leads to the front room from any of them, where one is set', () => {
     const front = (room: string) => placeNumber(offices.frontOf(offices.placeOf(room)!))
     expect(front('06-352')).toBe('06-350')
@@ -160,6 +168,14 @@ describe('finding an office', () => {
     ['northern analytical laboratory services', '04-234'],
     ['nals', '04-234'],
     ['registrar', '07-702'],
+    ['nirs lab', '10-3540'],
+    ['near infrared spectroscopy', '10-3540'],
+    ['robotics lab', '10-2054'],
+    ['graphics lab', '08-361'],
+    ['matter team', '04-106'],
+    ['northern fire', '04-250'],
+    ['health research institute', '10-1506'],
+    ['dna sequencing', '04-404'],
   ])('%s is at %s', (query, room) => {
     const [entry] = offices.search(query)
     expect(entry?.group?.rooms?.[0].room).toBe(room)

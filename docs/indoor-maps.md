@@ -3016,6 +3016,24 @@ counters. These sources disagree:
 - **IT Service Desk** is 08-265 on its own page and 08-264 on others.
 - **Continuing Studies** still lists 10-1024 on its registration page, now a physical therapy room.
 - **Enhanced Forestry Laboratory** is building 12 on UNBC's page and 11 on this map.
+- **NBC-NIRS** at 10-3540 is reported. The drawing says "Research Office" and no page gives a room.
+- **Robotics Lab** is 10-2054 on Computer Science's page. The drawing's "TEXK Robotics Lab" at 08-459 is kept too.
+- **Research Data Centre** is only given as the library, first floor. Search results quote its analyst's library page
+  as "Room 5-135", but that page now leads to the library's front page, and the drawing calls 05-135 the vestibule by
+  the stairs. The project room 05-135C beside it may be the place. Give it its room once someone has looked.
+- **Health Research Institute** is "TAL 1506" on its contact page, which is 10-1506. An older copy said 1586.
+- **Northern FIRE** at 04-250 is its mailing address.
+
+[SparkLab's research directory](https://sparklab.unbc.ca/researchers/?directory=labs) lists 41 labs, centres and
+programs and gives no rooms. It was read on 2026-12-26. Those with a room on this map link to their entry there:
+**SparkLab directory** on their card. No public page gives a room for the others on campus:
+
+- Bartels, Hydro-Climate Informatics, INFORM, NORREL, the Plant Lab, WEB, MOSH, NWEC, LEAPH, Lifespan Development,
+  Social Robotics, the Terahertz Innovation Hub, rock mechanics, the aquatic facilities and the wildlife tissue
+  biobank. The drawing names 04-304 and 04-308 "Soils Research Lab" and 04-319 "Wildlife Biology", which may be
+  some of these, but nothing says so. Add one when its room is known.
+- Off campus: Wood Innovation Research Laboratory and the vibration and acoustics lab in it, SparkLab, the
+  Northern Centre for Clinical Research (University Hospital) and the research forests.
 
 Where the vectors came from. Replace any of them with the owner's file if one turns up:
 
