@@ -61,9 +61,25 @@ const bridge: IconNode = [
   ['path', { d: 'M3 18q9-8 18 0', key: 'deck' }],
   ['path', { d: 'M3 12v6M9 8.5v6M15 8.5v6M21 12v6', key: 'posts' }],
 ]
+/** A fire hydrant from the front: its nut, bonnet, barrel, foot, side caps and the large outlet. */
+const hydrant: IconNode = [
+  ['path', { d: 'M12 2.5v2', key: 'nut' }],
+  ['path', { d: 'M7.5 9.5a4.5 5 0 0 1 9 0', key: 'bonnet' }],
+  ['path', { d: 'M6 9.5h12M8 9.5v11.5M16 9.5v11.5M5.5 21h13', key: 'barrel' }],
+  ['path', { d: 'M8 13H4.5M4.5 11.5v3M16 13h3.5M19.5 11.5v3', key: 'caps' }],
+  ['circle', { cx: '12', cy: '14.5', r: '1.75', key: 'outlet' }],
+]
+/** A speed bump from the side, on its road. */
+const bump: IconNode = [
+  ['path', { d: 'M2 17h3c3 0 3.5-6 7-6s4 6 7 6h3', key: 'hump' }],
+  ['path', { d: 'M9 6.5V3.5M12 6.5v-3M15 6.5v-3', key: 'bars' }],
+  ['path', { d: 'M2 21h20', key: 'road' }],
+]
 const Lot = createLucideIcon('parking', lot)
 const Info = createLucideIcon('information', info)
 const Bridge = createLucideIcon('bridge', bridge)
+const Hydrant = createLucideIcon('hydrant', hydrant)
+const Bump = createLucideIcon('speed-bump', bump)
 
 /** The same icon for the page and, as its shapes, for the map's canvas. */
 const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
@@ -78,6 +94,7 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   'refuge-area': [Refuge, refuge],
   'evacuation-chair': [Chair, chair],
   'bleeding-control': [Bandage, bandage],
+  hydrant: [Hydrant, hydrant],
   eyewash: [Eye, eye],
   information: [Info, info],
   'bank-machine': [Banknote, banknote],
@@ -118,6 +135,7 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   'notice-board': [Note, note],
   fireplace: [Fireplace, fireplace],
   flagpole: [Flag, flag],
+  'speed-bump': [Bump, bump],
   artwork: [Artwork, artwork],
 }
 export const iconOfMark = (kind: MarkKind): LucideIcon => icons[kind][0]

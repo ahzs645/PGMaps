@@ -57,7 +57,8 @@ describe('the ground pictures', () => {
   it('come out the same each time', () => {
     for (const kind of groundKinds) {
       const [one, two] = [0, 1].map(() => groundTile(kind, colours[0]).data)
-      expect(one, kind).toEqual(two)
+      // Comparing them with `toEqual` takes seconds.
+      expect(Buffer.from(one.buffer).equals(Buffer.from(two.buffer)), kind).toBe(true)
       expect(new Set(one).size, kind).toBeGreaterThan(8)
     }
   })

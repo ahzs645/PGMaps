@@ -188,6 +188,17 @@ describe('finding a mark', () => {
       expect(markProblems({ ...pole, ...change }), JSON.stringify(change)).toHaveLength(1)
   })
 
+  it('says how a fire hydrant outdoors looks and which way it faces, and nothing else does', () => {
+    const hydrant = { id: 'a', kind: 'hydrant', name: 'A', floor: 'outdoors', at: [-122.81, 53.89], faces: 90 }
+    expect(markProblems(hydrant)).toEqual([])
+    const looks = { ...hydrant, paint: 'red', height: 0.8 }
+    expect(markProblems(looks)).toEqual([])
+    for (const change of [{ paint: 'green' }, { paint: 'toString' }, { height: 7 }, { height: '1' }, { kind: 'sign' }])
+      expect(markProblems({ ...looks, ...change }), JSON.stringify(change)).toHaveLength(1)
+    for (const more of [{ shape: 'upright' }, { bothSides: true }, { flag: 'canada' }])
+      expect(markProblems({ ...hydrant, ...more }), JSON.stringify(more)).toHaveLength(1)
+  })
+
   it('says what a sign or a board outdoors looks like in 3D, and nothing else does', () => {
     const sign = { id: 'a', kind: 'sign', name: 'A', floor: 'outdoors', at: [-122.81, 53.89], shape: 'upright' }
     expect(markProblems(sign)).toEqual([])
@@ -284,8 +295,10 @@ describe('walking to a mark', () => {
       'fire-alarm',
       'fire-extinguisher',
       'flagpole',
+      'hydrant',
       'refuge-area',
       'road-sign',
+      'speed-bump',
     ])
     for (const kind of never)
       expect(markEnd({ ...one('cashier-windows-07'), kind: kind as 'fire-alarm' }, campus, stats), kind).toBeUndefined()

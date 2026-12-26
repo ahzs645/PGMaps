@@ -6,7 +6,7 @@ import { iconLines, pathLines, planSymbols } from './planSymbols'
 
 const kinds = Object.keys(markKinds) as MarkKind[]
 /** Flagpoles are left off the page. */
-const printed = kinds.filter((kind) => kind !== 'flagpole')
+const printed = kinds.filter((kind) => kind !== 'flagpole' && kind !== 'speed-bump')
 const all = new Set<MarkGroup>(['safety', 'service', 'feature'])
 // Made up. None of these are on campus.
 const mark = (kind: MarkKind, i: number, more?: Partial<CampusMark>): CampusMark => ({
@@ -89,6 +89,12 @@ describe('icons as lines', () => {
 })
 
 describe('marks on the floor plans', () => {
+  it('has fire hydrants only with the other safety equipment', () => {
+    const hydrant = mark('hydrant', 1, { floor: 'outdoors', building: undefined, at: [-122.81, 53.89] })
+    expect(planSymbols([hydrant], new Set(['service', 'feature']))).toEqual([])
+    expect(planSymbols([hydrant], new Set(['safety'])).map(({ label }) => label)).toEqual(['Fire hydrant'])
+  })
+
   it('adds the groups asked for, on their own floor', () => {
     const marks = [
       mark('aed', 1),

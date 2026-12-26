@@ -149,8 +149,8 @@ function outlineOf(kind: MarkKind) {
 /** The marks of these groups, for the pages of their floors. Those outdoors go on the campus page. */
 export const planSymbols = (marks: readonly CampusMark[], groups: ReadonlySet<MarkGroup>): PlanSymbol[] =>
   marks
-    // Flagpoles are only in the campus model.
-    .filter(({ kind }) => groups.has(markKinds[kind].group) && kind !== 'flagpole')
+    // Flagpoles and speed bumps are only in the campus model. Hydrants go with the other safety equipment.
+    .filter(({ kind }) => groups.has(markKinds[kind].group) && kind !== 'flagpole' && kind !== 'speed-bump')
     .map((mark) => {
       const { label, avoid } = markKinds[mark.kind]
       return {

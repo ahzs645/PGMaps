@@ -1320,6 +1320,21 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   lamp post is `at` the middle of the lamp post, so its own post is inside it, and every panel is 10 cm out from the middle.
   The paint is drawn before the metal and the post, as the model is a little see-through and what is drawn later behind
   something is hidden.
+- **Curbs** (`curbPieces.ts`, `useCurbs.ts`) come from `campus-curbs.json`: each one is the line where its face meets the road,
+  measured from street photos and aerial photos. `high` is the side the curb is on. The kinds are raised, low, wall and block,
+  and heights are good to about 5 cm. Places where no curb was seen, or it was not clear, are left out. The survey was made in
+  two halves that meet at latitude 53.8934, and what both measured is kept once. The loose barrier blocks were placed one by one from the
+  aerial photo; one south of Lot A is in shade and less sure. They show from zoom 16.7, not over satellite images, and in a
+  past year only where the ground beside them was there. Simple has them in one pale colour; the painted ones have their paint in Real materials.
+- **Fire hydrants** (`hydrantPieces.ts`) are marks of the kind `hydrant`, 23 of them, always shown in 3D. Twenty were measured from
+  street photos and aerial photos. `hydrant-bioenergy-plant` and `hydrant-keyoh` are seen only from above, at the City's
+  position, and `hydrant-forestry-road` is from the City's list alone, as bushes cover the place: the colours and height of
+  these three are assumed. Where the front could not be seen (`hydrant-agora` and those three) it is turned to the road. `hydrant-neyoh` was
+  seen from one place only. Contains information licensed under the Open Government Licence - City of Prince George (Water
+  Hydrant layer).
+- **Speed bumps** (`bumpPieces.ts`) are marks of the kind `speed-bump`, six on Campus Ring Road, from the lidar survey of 13 July
+  2024 and street photos. All are drawn 1.5 m long and 4 cm high; measured heights are 2.4 to 4.3 cm. `faces` is the way along
+  the road and `width` is metres across it.
 - **Fences** (`fencePieces.ts`) come from the areas in `closed-areas.json` that have a `fence`: a `kind` (`mesh`, `rails` or
   `boards`), a `height` in metres, and `gates`, each with the place `at` its middle and its `width`. A gate stays on the
   closest side when a corner moves, and goes along when the whole area does. The wires of a mesh are drawn 45 cm apart,

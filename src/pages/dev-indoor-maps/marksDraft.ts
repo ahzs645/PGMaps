@@ -2,7 +2,7 @@
  * Changes to campus-marks.json before they are saved: the steps for Undo, what differs from the file,
  * and what looks wrong. The page calls the marks places. No DOM.
  */
-import { buildingOf, markKinds, markProblems, onFloor, type CampusMark, type MarkFloor } from './campusMarks'
+import { buildingOf, canFace, markKinds, markProblems, onFloor, type CampusMark, type MarkFloor } from './campusMarks'
 import type { XY } from './walking'
 
 export type Marks = readonly CampusMark[]
@@ -19,6 +19,9 @@ const fields = [
   'bothSides',
   'shape',
   'flag',
+  'paint',
+  'height',
+  'width',
   'logo',
   'source',
   'checked',
@@ -36,6 +39,9 @@ const fieldNames: Record<Field, string> = {
   bothSides: 'sides to read',
   shape: 'look in 3D',
   flag: 'flag',
+  paint: 'colours',
+  height: 'height',
+  width: 'width',
   logo: 'logo',
   source: 'source',
   checked: 'last checked',
@@ -157,12 +163,17 @@ export function addMark(marks: Marks, kind: CampusMark['kind'], spot: MarkSpot):
   return { id, marks: [...marks, { id, kind, name: markKinds[kind].label, ...own }] }
 }
 
-/** Only a sign or a board outdoors faces a way, and stands in the campus model. Only a flagpole there has a flag. */
+/** What only some kinds have outdoors: a front, a look in the campus model, a flag, a hydrant's colours and height, or a
+ * speed bump's width. */
 function withFront(mark: CampusMark): CampusMark {
-  if (onFloor(mark) || !markKinds[mark.kind].front || mark.faces === undefined) delete mark.faces
-  if (mark.faces === undefined || !mark.bothSides) delete mark.bothSides
+  if (onFloor(mark) || !canFace(mark.kind) || mark.faces === undefined) delete mark.faces
+  if (mark.faces === undefined || !markKinds[mark.kind].front || !mark.bothSides) delete mark.bothSides
   if (onFloor(mark) || !markKinds[mark.kind].front) delete mark.shape
   if (onFloor(mark) || mark.kind !== 'flagpole' || !mark.flag) delete mark.flag
+  const hydrant = !onFloor(mark) && mark.kind === 'hydrant'
+  if (!hydrant || !mark.paint) delete mark.paint
+  if (!hydrant || mark.height === undefined) delete mark.height
+  if (onFloor(mark) || mark.kind !== 'speed-bump' || mark.width === undefined) delete mark.width
   return mark
 }
 

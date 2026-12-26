@@ -7,16 +7,23 @@ import { TextButton } from '@/components/ui/text-button'
 import { useAtomSet } from '@effect/atom-react'
 import { SearchableSelectField } from '@pgmaps/geo-toolkit/ui/searchable-select-field'
 import { NUDGE } from './editor/editorKeys'
+import { BUMP_WIDTH } from './bumpPieces'
+import { HYDRANT_HEIGHT } from './hydrantPieces'
 import { MarkIcon } from './campusMarkIcons'
 import { LogoField } from './LogoField'
 import {
   buildingOf,
+  canFace,
   flags,
+  bumpWidths,
+  hydrantHeights,
+  hydrantPaints,
   markColour,
   markGroups,
   markKinds,
   noDirections,
   isFlag,
+  isHydrantPaint,
   isSignShape,
   onFloor,
   signShapes,
@@ -268,32 +275,34 @@ export default function PlaceForm({
             <Move /> Tap a new spot
           </Button>
         </div>
+        {!inside && canFace(kind) && (
+          <div className="grid grid-cols-2 gap-2">
+            <SelectField
+              label="Its front faces"
+              value={mark.faces === undefined ? '' : String(wayFaced(mark.faces).degrees)}
+              onChange={(e) => set({ faces: e.target.value ? Number(e.target.value) : undefined })}
+            >
+              <option value="">Not known</option>
+              {waysToFace.map(({ name, degrees }) => (
+                <option key={name} value={degrees}>
+                  {name[0].toUpperCase() + name.slice(1)}
+                </option>
+              ))}
+            </SelectField>
+            {mark.faces !== undefined && (
+              <NumberField
+                label="Degrees from north"
+                value={mark.faces}
+                step={5}
+                precision={0}
+                updateOn="commit"
+                onValueChange={(value) => set({ faces: ((Math.round(value) % 360) + 360) % 360 }, 'faces')}
+              />
+            )}
+          </div>
+        )}
         {!inside && markKinds[kind].front && (
           <>
-            <div className="grid grid-cols-2 gap-2">
-              <SelectField
-                label="Its front faces"
-                value={mark.faces === undefined ? '' : String(wayFaced(mark.faces).degrees)}
-                onChange={(e) => set({ faces: e.target.value ? Number(e.target.value) : undefined })}
-              >
-                <option value="">Not known</option>
-                {waysToFace.map(({ name, degrees }) => (
-                  <option key={name} value={degrees}>
-                    {name[0].toUpperCase() + name.slice(1)}
-                  </option>
-                ))}
-              </SelectField>
-              {mark.faces !== undefined && (
-                <NumberField
-                  label="Degrees from north"
-                  value={mark.faces}
-                  step={5}
-                  precision={0}
-                  updateOn="commit"
-                  onValueChange={(value) => set({ faces: ((Math.round(value) % 360) + 360) % 360 }, 'faces')}
-                />
-              )}
-            </div>
             <SelectField
               label="In 3D"
               value={mark.shape ?? ''}
@@ -331,6 +340,43 @@ export default function PlaceForm({
               </option>
             ))}
           </SelectField>
+        )}
+        {!inside && kind === 'hydrant' && (
+          <div className="grid grid-cols-2 gap-2">
+            <SelectField
+              label="Colours"
+              value={mark.paint ?? 'cream'}
+              onChange={(e) => set({ paint: isHydrantPaint(e.target.value) ? e.target.value : undefined })}
+            >
+              {Object.entries(hydrantPaints).map(([paint, label]) => (
+                <option key={paint} value={paint}>
+                  {label}
+                </option>
+              ))}
+            </SelectField>
+            <NumberField
+              label="Height, m"
+              value={mark.height ?? HYDRANT_HEIGHT}
+              step={0.05}
+              precision={2}
+              min={hydrantHeights[0]}
+              max={hydrantHeights[1]}
+              updateOn="commit"
+              onValueChange={(value) => set({ height: value }, 'height')}
+            />
+          </div>
+        )}
+        {!inside && kind === 'speed-bump' && (
+          <NumberField
+            label="Across the road, m"
+            value={mark.width ?? BUMP_WIDTH}
+            step={0.5}
+            precision={1}
+            min={bumpWidths[0]}
+            max={bumpWidths[1]}
+            updateOn="commit"
+            onValueChange={(value) => set({ width: value }, 'width')}
+          />
         )}
         <p className="text-xs leading-5 text-muted-foreground">
           Drag it on the map, or use the arrow keys: 20 cm a press, 2 m with Shift.

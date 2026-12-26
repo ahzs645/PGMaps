@@ -2256,7 +2256,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
           <ul className="space-y-1 text-xs leading-5 text-muted-foreground">
             <li>
               <ExternalLink href={CITY_URL}>
-                Building outlines under the Open Government Licence – City of Prince George
+                Building outlines and fire hydrants under the Open Government Licence – City of Prince George
               </ExternalLink>
             </li>
             <li>

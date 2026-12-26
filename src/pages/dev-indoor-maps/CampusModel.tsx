@@ -53,7 +53,9 @@ import { emptyShell, withOutside } from './outside'
 import { outsideOf } from './outsideGroups'
 import { buildingLookAtom, buildingMaterialsAtom, buildingMaterialsIdle } from './state/buildingLook'
 import { CAMPUS_DEM } from './groundGrade'
-import type { Walking } from './walking'
+import type { CampusMark } from './campusMarks'
+import { CURBS_FROM, useCurbs } from './useCurbs'
+import type { Walking, XY } from './walking'
 
 /**
  * Keep Mapterhorn terrain for placement even when drawings hide its relief shading.
@@ -213,6 +215,7 @@ function useOthers(
 
 const SIGNS_AND_FENCES = 'unbc-signs-and-fences'
 const TREES = 'unbc-trees'
+const CURBS = 'unbc-curbs'
 
 /** The first layer an exterior has to stay under: the lights in front of it, or a floor. */
 const aboveExterior = (map: MapGL) =>
@@ -224,16 +227,17 @@ const aboveExterior = (map: MapGL) =>
         key === COURTYARD ||
         key === SIGNS_AND_FENCES ||
         key === TREES ||
+        key === CURBS ||
         key.startsWith('unbc-floor-'),
     )
 
 /** What stands outdoors as a layer of its own, over the exteriors and under the floors. */
-function addStanding(map: MapGL, id: string, frame: Frame, vertices: Float32Array) {
+function addStanding(map: MapGL, id: string, frame: Frame, vertices: Float32Array, from = 15.7) {
   if (map.getLayer(id)) map.removeLayer(id)
   if (!vertices.length) return
   const layer = sceneLayer(id, lngLat(frame.origin), vertices, 0, {
     // Posts thinner than a pixel only shimmer.
-    opacity: () => Math.max(0, Math.min(1, (map.getZoom() - 15.7) / 0.5)),
+    opacity: () => Math.max(0, Math.min(1, (map.getZoom() - from) / 0.5)),
     offsetMetres: () => terrainOffset('main', map.getCenterElevation()),
     verticalUnit: frame.metre,
   })
@@ -272,7 +276,10 @@ function useCourtyard(frame: Frame, dark: boolean, onStanding: OnStanding, left?
   }, [map, isLoaded, frame, dark, onStanding, left])
 }
 
-/** The signs, fences and flagpoles, which an editor can change. Each waits for the ground under it to arrive. */
+/**
+ * The signs, fences, flagpoles and hydrants, which an editor can change, the trees and the curbs. Each waits for the
+ * ground under it to arrive.
+ */
 function useThings(
   id: string,
   frame: Frame,
@@ -280,6 +287,8 @@ function useThings(
   things: readonly StandingThing[],
   /** Without it, a floor leaves them out where they stand in front of its rooms. */
   onStanding?: OnStanding,
+  /** The zoom that they start to show at. */
+  from?: number,
 ) {
   const { map, isLoaded } = useMap()
   /** The heights read last, by place: one that is moved does not make the rest wait again. */
@@ -300,7 +309,7 @@ function useThings(
       if (drawn && next.every((h, i) => h === drawn![i] || Math.abs((h ?? NaN) - (drawn![i] ?? NaN)) < 0.02)) return
       drawn = next
       onStanding?.(id, thingVertices(frame, dark, things, next, 0))
-      addStanding(map, id, frame, thingVertices(frame, dark, things, next, BURIED))
+      addStanding(map, id, frame, thingVertices(frame, dark, things, next, BURIED), from)
     }
     // A slow map is busy for long after the ground is there. Look now and then until it is done, and once more after
     // the last frame.
@@ -327,7 +336,7 @@ function useThings(
       onStanding?.(id)
       if (map.getLayer(id)) map.removeLayer(id)
     }
-  }, [map, isLoaded, id, frame, dark, onStanding, things])
+  }, [map, isLoaded, id, frame, dark, onStanding, things, from])
 }
 
 /** Keep each exterior underneath its floor, even if the exterior finishes loading last. */
@@ -460,6 +469,8 @@ export function CampusModel({
   site,
   areas,
   things = nothing,
+  curbsAt,
+  bumps,
   trees = nothing,
 }: {
   fit: FittedTransformation
@@ -478,9 +489,13 @@ export function CampusModel({
   then?: CampusThen
   site?: CampusSite
   areas?: CampusHistory['areas']
-  /** The signs, fences and flagpoles. The same list for as long as none of them changes. */
+  /** The signs, fences, flagpoles and hydrants. The same list for as long as none of them changes. */
   things?: readonly StandingThing[]
   trees?: readonly StandingThing[]
+  /** Whether the road at a place is there. Without it, no curbs or speed bumps. */
+  curbsAt?: (at: XY) => boolean
+  /** The same list for as long as none of them changes. */
+  bumps?: readonly CampusMark[]
 }) {
   // Nothing new was built in most years. The model stays as it is over those.
   const left = useSame(then?.buildings)
@@ -492,7 +507,8 @@ export function CampusModel({
   // Every edit of a path makes a new network. Keep the buildings as they are while the doors stay the same.
   const doorsNow = useMemo(() => JSON.stringify(wallDoors(entrances, campusShells).doors), [entrances])
   const doors = useMemo(() => JSON.parse(doorsNow) as WallDoor[], [doorsNow])
-  const loaded = useAtomValue(useAtomValue(buildingLookAtom) === 'real' ? buildingMaterialsAtom : buildingMaterialsIdle)
+  const look = useAtomValue(buildingLookAtom)
+  const loaded = useAtomValue(look === 'real' ? buildingMaterialsAtom : buildingMaterialsIdle)
   const materials = AsyncResult.isSuccess(loaded) ? loaded.value : undefined
   const today = useMemo(() => {
     const real = materials && dress(materials)
@@ -550,6 +566,7 @@ export function CampusModel({
   useCourtyard(frame, dark, onStanding, pieces)
   useThings(SIGNS_AND_FENCES, frame, dark, things, onStanding)
   useThings(TREES, frame, dark, trees)
+  useThings(CURBS, frame, dark, useCurbs(curbsAt, look, dark, bumps), undefined, CURBS_FROM)
   useEffect(() => {
     walkShown.current = outdoorPaths
     map?.triggerRepaint()
