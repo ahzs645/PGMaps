@@ -1,8 +1,7 @@
 name: Verify shared map viewer and editor
 
 on:
-  # Browser acceptance runs only when explicitly dispatched. The standard
-  # Checks and Pages build continue to own automatic pull-request verification.
+  # Browser acceptance runs only when explicitly dispatched.
   workflow_dispatch:
 
 permissions:

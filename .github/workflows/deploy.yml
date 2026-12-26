@@ -1,14 +1,11 @@
 name: Deploy to GitHub Pages
 
-# Nothing under docs/ and no Markdown file reaches the site, so a push that
-# only touches those skips the build. checks.yml still runs for it.
+# Builds the site from main and publishes it. The tests ran before the push (`npm run check:all`,
+# AGENTS.md, **CI workflows**), so this only checks what needs the products built here.
+# Nothing under docs/ and no Markdown file reaches the site, so a push that only touches those
+# skips it.
 on:
   push:
-    branches: [main]
-    paths-ignore: ['docs/**', '**/*.md']
-  # Pull requests run the full build and verification without deploying, so a
-  # snapshot that no longer matches CI's products fails the PR, not main.
-  pull_request:
     branches: [main]
     paths-ignore: ['docs/**', '**/*.md']
   workflow_dispatch:
@@ -19,13 +16,15 @@ permissions:
   id-token: write
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.ref) || 'pages' }}
+  group: pages
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
+      # The checkout clones the submodules one after another unless this is set.
+      - run: git config --global submodule.fetchJobs 8
       - uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -107,14 +106,19 @@ jobs:
           console.log(`Verified ${data.features.length} committed MSP facilities`)
           NODE
 
-      - name: Verify transit coverage and routing
-        run: |
-          python3 vendor/bcdatamapper/datascrapers/transit/test-travel-time.py
-          python3 vendor/bcdatamapper/datascrapers/transit/audit-travel-time.py --strict --report "$RUNNER_TEMP/transit-coverage-audit.json"
-          npx vitest run src/pages/dev-transit/
+      # Compiling this worker takes three minutes and its source rarely changes. build-engines.mjs
+      # verifies the restored bundle against the pinned commit and the tree models, and rebuilds it
+      # if either differs. engine.json is written by each rebuild, so its hash names the bundle:
+      # the newest one for this commit is restored, and only a new one is saved.
+      - name: Restore the built SmartImposter worker
+        id: smartimposter
+        uses: actions/cache/restore@v4
+        with:
+          path: public/engines/smartimposter
+          key: smartimposter-worker-v1-${{ hashFiles('vendor/smartimposter-webgpu/upstream.lock.json', 'vendor/smartimposter-webgpu/toolchain.json') }}-newest
+          restore-keys: smartimposter-worker-v1-${{ hashFiles('vendor/smartimposter-webgpu/upstream.lock.json', 'vendor/smartimposter-webgpu/toolchain.json') }}-
 
-      # build:deploy is build without `tsc -b`: checks.yml typechecks every PR
-      # and every push to main, and the type check took a minute here.
+      # build:deploy is build without `tsc -b`, which check:all runs before the push.
       - run: npm run build:deploy
         env:
           # A deploy must include both pinned workers.
@@ -125,6 +129,17 @@ jobs:
           VITE_NECHAKO_GATEWAY_URL: https://pgmaps-nechako-portal.ahzs645.workers.dev/api/nechako-portal
           # The road view's external renderers run as workers built by prebuild from pinned submodules
           # (scripts/build-engines.mjs and externalRenderers.ts). VITE_FORESTRY_*_URL can put Worldgen or Nanite in a frame.
+
+      - name: Read the SmartImposter worker's cache key
+        id: smartimposter-built
+        run: echo "key=smartimposter-worker-v1-${{ hashFiles('vendor/smartimposter-webgpu/upstream.lock.json', 'vendor/smartimposter-webgpu/toolchain.json') }}-${{ hashFiles('public/engines/smartimposter/engine.json') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Save the built SmartImposter worker
+        if: steps.smartimposter-built.outputs.key != steps.smartimposter.outputs.cache-matched-key
+        uses: actions/cache/save@v4
+        with:
+          path: public/engines/smartimposter
+          key: ${{ steps.smartimposter-built.outputs.key }}
 
       # EPT divides the 551 MB original into small browser-streamable tiles.
       # Keep generated binaries out of Git and restore them after the app build.
@@ -211,10 +226,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 scripts/lidar/validate_tree_benchmarks.py --analysis dist/data/lidar-analysis/bc-093g086
 
-      - name: Test LiDAR inspection and workflow interfaces
-        if: ${{ !cancelled() }}
-        run: npx vitest run src/pages/dev-lidar
-
       # Snapshots must be computed from the exact products CI deploys (another
       # machine's build differs in its bytes), so when any check above fails,
       # regenerate them here from this run's products and upload the set to
@@ -269,13 +280,11 @@ jobs:
       # v3 packs dot-folders; v4 excludes ".[^/]*", which would drop the build's
       # .well-known/apple-app-site-association (iOS universal links, docs/library-and-sharing.md).
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
         with:
           path: dist
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     environment:
       name: github-pages

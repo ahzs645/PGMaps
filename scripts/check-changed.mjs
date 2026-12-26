@@ -3,7 +3,7 @@
  * Check a change without the whole suite: lint, format, the tests related to the changed files and
  * the tests that scan the whole source, and the core type check, road designer boundary and mobile
  * tests when what changed reaches them. The whole-repository type check (`tsc -b`, about 4.8 GB)
- * and the full unit suite stay CI's job.
+ * and the full unit suite run in `npm run check:all`, before a merge.
  *
  *   npm run check:changed                   against origin/main
  *   npm run check:changed -- --base <ref>   against another ref
@@ -126,6 +126,6 @@ console.log('\ncheck:changed summary')
 for (const result of results) console.log(`  ${result.passed ? 'pass' : 'FAIL'}  ${result.name} (${result.seconds} s)`)
 for (const skip of plan.skipped) console.log(`  ${skip.needed ? 'NOT RUN' : 'skipped'}  ${skip.name}: ${skip.why}`)
 console.log(
-  '\nNot run: the whole-repository type check (`npx tsc -b`) and the full unit suite. They remain CI’s job (Checks).',
+  '\nNot run: the whole-repository type check (`npx tsc -b`) and the full unit suite. Run `npm run check:all` before the merge.',
 )
 process.exit(results.every((result) => result.passed) ? 0 : 1)

@@ -2,7 +2,7 @@ name: Compare road planner with native R roads
 
 on:
   # Heavy feature suite: runs only when started by hand (Actions -> Run workflow,
-  # choosing the branch). Checks and the Pages build still run on every PR.
+  # choosing the branch).
   workflow_dispatch:
 
 permissions:

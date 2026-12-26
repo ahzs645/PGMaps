@@ -163,11 +163,12 @@ update the snapshot.
 
 ## Continuous integration
 
-`checks.yml` (typecheck, lint, formatting and unit tests) and `deploy.yml` (the
-Pages build on pull requests; build and deploy on `main`) run automatically.
-The checks run as parallel jobs (types, lint, and the unit suite in three parts)
-under one `checks` result. Before pushing, `npm run check:changed` runs the lint,
-format and tests a change touches; the whole type check and suite stay CI's job.
+Checks run on your machine, not on GitHub. While working, `npm run check:changed` runs
+the lint, format and tests a change touches. Before a change goes to `main`,
+`npm run check:all` checks the commit in a clean checkout beside this one: types, lint,
+formatting, the whole unit suite and the app build. Then push it to `main`; no pull request
+is needed. `deploy.yml` builds and publishes the site for each push to `main` and is the
+only workflow a push starts. `checks.yml` runs the same checks on GitHub when started by hand.
 Feature suites with browser or R reference runs — forest drought, forestry roads,
 roads vs native R, forestry Castor, MMGIS, Nechako and viewshed — run only when
 started by hand: Actions → the workflow → Run workflow, choosing the branch (or

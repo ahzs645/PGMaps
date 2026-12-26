@@ -1,6 +1,6 @@
 # Validation scope and local commands
 
-checks.yml and deploy.yml use .nvmrc (Node 22). ci:prepare is the common toolkit/json-url preparation also invoked by prebuild. Checks retain data sync and the full unit/lint/type/format gate. All seven specialist workflows remain manual. Recursive submodules, scraper provenance/cache keys, deployed dataset checks and LiDAR validation remain unchanged.
+Checks run locally with `npm run check:all`; `checks.yml` runs the same commands when started by hand, and nothing runs for a pull request. deploy.yml runs for a push to main: it builds the site, verifies the deployed datasets and the LiDAR products, and publishes. Both use .nvmrc (Node 22), and ci:prepare is the common toolkit/json-url preparation also invoked by prebuild. The specialist workflows remain manual.
 
 ## Local entry points
 
@@ -16,6 +16,6 @@ npx vitest run
 # Full deployment validation: deploy.yml; specialist investigations: their manual workflows.
 ```
 
-Feature branches without an open PR use local commands. A local pass does not replace validation of the submitted revision. Main/release publication keeps the workflow's existing authorization and artifact conditions.
+`check:all` checks a commit that contains the latest main, so the revision it passes is the one that is merged. Main/release publication keeps the workflow's existing authorization and artifact conditions.
 
 CI optimization batch: November 7, 2026. Workflow syntax and focused orchestration/selection checks are separate from complete application, native-platform and research validation.

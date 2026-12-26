@@ -161,6 +161,7 @@
     "test:field-pages": "tsx scripts/check-field-pages.ts",
     "setup:check": "node scripts/check-setup.mjs",
     "check:changed": "node scripts/check-changed.mjs",
+    "check:all": "node scripts/check-all.mjs",
     "wasm:cable": "node scripts/build-cable-wasm.mjs",
     "native:cable": "node scripts/build-cable-native.mjs",
     "native:cable-parity": "tsx scripts/cable-native/parity.ts",

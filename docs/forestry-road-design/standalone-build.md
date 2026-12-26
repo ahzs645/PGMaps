@@ -17,8 +17,8 @@ app shell (`App.tsx`, `main.tsx`, the navbar).
 `npm run road-design:check-boundary` (`scripts/road-design/check-boundary.mjs`) walks every import
 from the designer's files, its tests included, and fails on anything outside that boundary, printing
 the chain of imports that reached it. It also fails on a package `package.json` does not list (and
-npm has not installed) and on an import that resolves to no file. `checks.yml` runs it on every
-pull request.
+npm has not installed) and on an import that resolves to no file. `npm run check:all` runs it
+before every merge.
 
 When the designer needs something another page has, move it to shared code and point both at it.
 The DEM tile maths, elevation mosaic and tile loader the designer shared with the visual-quality

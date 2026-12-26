@@ -1428,7 +1428,7 @@ moved, an update published now carries a runtime version no phone in the field h
 would see it. Make a new build first. Publish under the variant's `APP_VARIANT` (the
 `update:*` scripts set it): the variant is part of the fingerprint, so an update published for the
 wrong one reaches no build. There is no automatic workflow for this; the repository's rule is that
-only `checks.yml` and `deploy.yml` run on their own.
+only `deploy.yml` runs for a push to `main`, and nothing runs for a pull request.
 
 Rolling back: republish the update before the bad one to the channel (`eas update:republish`), or
 send the channel back to the code its builds hold (`eas update:roll-back-to-embedded`); phones take

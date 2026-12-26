@@ -1,12 +1,10 @@
 name: Checks
 
-# The repository-wide type check, lint and unit suite. The other workflows
-# only run the slice for their own area, so without this a broken test or a
-# lint error anywhere else reaches main unnoticed.
+# The repository-wide type check, lint and unit suite, on GitHub's machines. Nothing here runs for a
+# pull request or a push: `npm run check:all` runs the same commands on the machine that makes the
+# change, before it goes to main (AGENTS.md, **CI workflows**). Start this by hand for a second
+# opinion, or where that command cannot run. The two scheduled runs only audit Prince George's data.
 on:
-  pull_request:
-  push:
-    branches: [main]
   schedule:
     - cron: '23 15 * * 2'
     - cron: '23 15 * * 0,1,3-6'
@@ -33,51 +31,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # A merge puts on main what its pull request was already checked with, unless main moved in between.
-  # A pull request's run leaves an artifact named after the git tree it passed with (the last step of
-  # `checks`), and a push to main with that same tree skips the checks. Anything else runs them: a push
-  # that had no pull request, a run that failed or has not finished, or a lookup that went wrong. A
-  # fork's artifacts do not count, since a fork can change this file.
-  tested:
-    if: github.event_name == 'push'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-    outputs:
-      run: ${{ steps.find.outputs.run }}
-    steps:
-      - id: find
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-        run: |
-          tree=$(gh api "repos/$REPO/git/commits/$SHA" --jq .tree.sha) || exit 0
-          runs=$(gh api "repos/$REPO/actions/artifacts?name=checked-$tree&per_page=20" --jq '.artifacts[]
-            | select(.expired | not) | .workflow_run | select(.head_repository_id == .repository_id) | .id') || exit 0
-          for id in $runs; do
-            passed=$(gh api "repos/$REPO/actions/runs/$id" --jq 'select(.conclusion == "success"
-              and .event == "pull_request" and .path == ".github/workflows/checks.yml") | .html_url') || continue
-            if [ -n "$passed" ]; then
-              echo "run=$passed" >> "$GITHUB_OUTPUT"
-              echo "The same files passed in $passed" | tee -a "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-          done
-          echo "No pull request passed with these files, so every check runs." | tee -a "$GITHUB_STEP_SUMMARY"
-
   # The checks run side by side: types, lint, and the unit suite in three shards, five runners in all;
   # `checks` below stands for them. Each runner
   # repeats the setup (checkout with submodules, npm ci, ci:prepare): about 2 to 3 minutes on
   # 11 December 2026 (checkout 48-55 s, npm ci 24-68 s, ci:prepare 25-35 s). In one job the run took
   # 14-20 minutes: type checks 2-2.7 min, lint and format 3.6-4.9 min, the unit suite 6.6-9.4 min.
   # Three unit shards bring each to about 2-3 minutes of tests, so no job is far longer than lint's.
-  # `!cancelled()` lets them run where `tested` was skipped (every event but a push) or failed.
   types:
-    needs: tested
-    if: ${{ !cancelled() && !needs.tested.outputs.run && github.event_name != 'schedule' && (!inputs.parcel_audit_only || inputs.legal_release || inputs.municipal_release) }}
+    if: ${{ github.event_name != 'schedule' && (!inputs.parcel_audit_only || inputs.legal_release || inputs.municipal_release) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -93,7 +54,7 @@ jobs:
       # The files AGENTS.md keeps free of DOM access, compiled without the DOM lib (AGENTS.md,
       # **Core type check**). Seconds, and it fails before the slow whole-repository check below.
       - run: npm run typecheck:core
-      # Offline on every PR and push to main. No BC Laws requests or private inputs in Actions.
+      # Offline. No BC Laws requests or private inputs in Actions.
       - name: Verify Prince George rules, citations, municipal thresholds and dates
         run: npm run municipal:verify
       - name: Require municipal release evidence
@@ -128,8 +89,7 @@ jobs:
         run: node --test scripts/build-engines.test.mjs
 
   lint:
-    needs: tested
-    if: ${{ !cancelled() && !needs.tested.outputs.run && github.event_name != 'schedule' && !inputs.parcel_audit_only }}
+    if: ${{ github.event_name != 'schedule' && !inputs.parcel_audit_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -146,8 +106,7 @@ jobs:
       - run: npm run format:check
 
   unit:
-    needs: tested
-    if: ${{ !cancelled() && !needs.tested.outputs.run && github.event_name != 'schedule' && !inputs.parcel_audit_only }}
+    if: ${{ github.event_name != 'schedule' && !inputs.parcel_audit_only }}
     name: unit (${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -173,82 +132,8 @@ jobs:
       # Vitest splits the test files into three by its own order; a file runs whole in one shard.
       - run: npx vitest run --shard=${{ matrix.shard }}/3
 
-  # The one result that stands for the checks, under the job name the single job had, so a required
-  # check named `checks` keeps working. It runs whether the others passed or failed (not when the run
-  # was cancelled for a newer one) and fails unless each passed, here or in the pull request's run.
-  checks:
-    if: ${{ !cancelled() && github.event_name != 'schedule' && !inputs.parcel_audit_only }}
-    needs: [tested, types, lint, unit]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Every check passed
-        env:
-          TESTED: ${{ needs.tested.outputs.run }}
-          RESULTS: ${{ needs.types.result }} ${{ needs.lint.result }} ${{ needs.unit.result }}
-        run: |
-          if [ -n "$TESTED" ]; then
-            echo "The same files passed in $TESTED"
-            exit 0
-          fi
-          echo "types, lint, unit: $RESULTS"
-          for result in $RESULTS; do
-            if [ "$result" != success ]; then
-              echo "A check did not pass ($result)." >&2
-              exit 1
-            fi
-          done
-      # `github.sha` is the pull request merged into main as it was, which is what the checks read.
-      - id: tree
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tree=$(gh api "repos/${{ github.repository }}/git/commits/${{ github.sha }}" --jq .tree.sha)
-          echo "$tree" > tree.txt
-          echo "sha=$tree" >> "$GITHUB_OUTPUT"
-      - if: steps.tree.outputs.sha
-        uses: actions/upload-artifact@v4
-        with:
-          name: checked-${{ steps.tree.outputs.sha }}
-          path: tree.txt
-          retention-days: 7
-          overwrite: true
-
-  # The wasm only changes with these files, so cable-wasm runs when one of them does (or by hand).
-  # A job skipped by `if:` reports Skipped, which counts as passing, so this stays safe if cable-wasm
-  # is a required check.
-  cable-changes:
-    needs: tested
-    if: ${{ !cancelled() && !needs.tested.outputs.run && github.event_name != 'schedule' && !inputs.parcel_audit_only }}
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      cable: ${{ steps.filter.outputs.cable }}
-      heic: ${{ steps.filter.outputs.heic }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: filter
-        uses: dorny/paths-filter@v3
-        with:
-          filters: |
-            cable:
-              - 'crates/cable-layout/**'
-              - 'scripts/build-cable-wasm.mjs'
-              - 'src/pages/dev-forestry-roads/cableLayout/cable_layout.wasm'
-              - '.github/workflows/checks.yml'
-            heic:
-              - 'crates/heic-decode/**'
-              - 'scripts/build-heic-wasm.mjs'
-              - 'src/lib/heic/heic_decode.wasm'
-              - 'src/lib/heic/fixtures/**'
-              - '.github/workflows/checks.yml'
-
   cable-wasm:
-    needs: cable-changes
-    if: ${{ !cancelled() && needs.cable-changes.result == 'success' && (github.event_name == 'workflow_dispatch' || needs.cable-changes.outputs.cable == 'true') }}
+    if: ${{ github.event_name != 'schedule' && !inputs.parcel_audit_only }}
     # The cable-layout optimizer is Rust compiled to WebAssembly. The built file is committed beside
     # its loader so Vite, Vitest and the Pages build need no Rust; this job runs the crate's tests,
     # rebuilds it with the pinned toolchain and fails when the committed bytes differ. The rebuilt
@@ -274,8 +159,7 @@ jobs:
           if-no-files-found: ignore
 
   heic-wasm:
-    needs: cable-changes
-    if: ${{ !cancelled() && needs.cable-changes.result == 'success' && (github.event_name == 'workflow_dispatch' || needs.cable-changes.outputs.heic == 'true') }}
+    if: ${{ github.event_name != 'schedule' && !inputs.parcel_audit_only }}
     # The HEIC photo decoder is Rust (a thin interface over the heifer crate) compiled to
     # WebAssembly and committed beside its loader, so Vite, Vitest and the Pages build need no Rust.
     # This job runs the crate's tests, rebuilds it with the pinned toolchain and the locked crates,

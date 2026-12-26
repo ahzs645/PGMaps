@@ -122,7 +122,7 @@ compatibility paths; do not add unsupported JSON fields for portability.
 
 The toolkit repository's CI runs the package checks, including a MapLibre 6
 build, on its own pull requests and main. PG Maps no longer duplicates them: its
-`checks.yml` builds the pinned toolkit commit and runs `tsc -b`, lint and the full
+`npm run check:all` builds the pinned toolkit commit and runs `tsc -b`, lint and the full
 unit suite, which includes the package's tests against PG Maps' dependency
 versions. Root lint/format commands also cover the package sources. The package
 inherits the repository's MIT license; `API.md` defines supported and compatibility

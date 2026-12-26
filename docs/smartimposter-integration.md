@@ -93,7 +93,7 @@ The consumer tests use the actual integration artifact validator with isolated f
 node --test scripts/build-engines.test.mjs
 ```
 
-The ordinary `checks.yml` workflow also exercises `src/pages/dev-forestry/externalRenderers.test.ts` in the repository's prepared unit suite. The manual worker job focuses on source composition, consumer staging, artifact integrity, and the compiled interface; it does not need the unrelated report-engine test bootstrap.
+`npm run check:all` also exercises `src/pages/dev-forestry/externalRenderers.test.ts` in the repository's prepared unit suite. The manual worker job focuses on source composition, consumer staging, artifact integrity, and the compiled interface; it does not need the unrelated report-engine test bootstrap.
 
 After the real PGMaps worker build, exercise the compiled JavaScript/WASM interface and every asset through the Rust decoder:
 
