@@ -470,6 +470,7 @@ export function CampusModel({
   areas,
   things = nothing,
   curbsAt,
+  curbGround,
   bumps,
   trees = nothing,
 }: {
@@ -494,6 +495,8 @@ export function CampusModel({
   trees?: readonly StandingThing[]
   /** Whether the road at a place is there. Without it, no curbs or speed bumps. */
   curbsAt?: (at: XY) => boolean
+  /** Whether the slopes and the gutter beside the curbs show. */
+  curbGround?: boolean
   /** The same list for as long as none of them changes. */
   bumps?: readonly CampusMark[]
 }) {
@@ -566,7 +569,7 @@ export function CampusModel({
   useCourtyard(frame, dark, onStanding, pieces)
   useThings(SIGNS_AND_FENCES, frame, dark, things, onStanding)
   useThings(TREES, frame, dark, trees)
-  useThings(CURBS, frame, dark, useCurbs(curbsAt, look, dark, bumps), undefined, CURBS_FROM)
+  useThings(CURBS, frame, dark, useCurbs(curbsAt, look, dark, bumps, curbGround), undefined, CURBS_FROM)
   useEffect(() => {
     walkShown.current = outdoorPaths
     map?.triggerRepaint()

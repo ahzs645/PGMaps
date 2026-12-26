@@ -1358,8 +1358,8 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   - Ends that go into the ground take 0.45 m, which is drawn, not measured. `gutter` is the strip of concrete at the curb's
     foot, 0.3 m, in Real materials only. The loose barrier blocks were placed one by one from the aerial photo; one south of
     Lot A is in shade and less sure.
-  - Curbs show from zoom 16.7, not over satellite images, and in a past year only where the ground beside them was there.
-    Simple has them in one pale colour; the painted ones have their paint in Real materials.
+  - Curbs show from zoom 16.7, not over satellite images, and in a past year only where the ground beside them was there,
+    without the slopes and the gutter. Simple has them in one pale colour; the painted ones have their paint in Real materials.
   - Neither end of the crosswalk to Lot B (`health-crossing`) has a dip, nor has the north end of `west-crossing`. The blue
     accessible stalls at Residence Court have no ramp. The crosswalks, 30 in all, are traced from the photos of 2023 and 2026.
 - **Fire hydrants** (`hydrantPieces.ts`) are marks of the kind `hydrant`, 23 of them, always shown in 3D. Twenty were measured from

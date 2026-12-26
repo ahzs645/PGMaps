@@ -29,9 +29,16 @@ const noBumps: readonly CampusMark[] = []
 
 /**
  * The curbs and speed bumps where `there` says that their road is, once the map has been close enough to show them.
- * The same list for as long as none of them changes.
+ * The same list for as long as none of them changes. `flat` is whether what lies on the ground beside them shows too: a
+ * past year has no walks for it to be part of.
  */
-export function useCurbs(there: ((at: XY) => boolean) | undefined, look: CurbLook, dark: boolean, bumps = noBumps) {
+export function useCurbs(
+  there: ((at: XY) => boolean) | undefined,
+  look: CurbLook,
+  dark: boolean,
+  bumps = noBumps,
+  flat = true,
+) {
   const { map, isLoaded } = useMap()
   const [near, setNear] = useState(false)
   useEffect(() => {
@@ -61,8 +68,8 @@ export function useCurbs(there: ((at: XY) => boolean) | undefined, look: CurbLoo
   )
   // Flat on the ground, among the map's own layers.
   useEffect(() => {
-    if (map && isLoaded && own.length) return addCurbGround(map, own, look, dark)
-  }, [map, isLoaded, own, look, dark])
+    if (map && isLoaded && flat && own.length) return addCurbGround(map, own, look, dark)
+  }, [map, isLoaded, flat, own, look, dark])
   const humps = useMemo(
     () => (near && there ? bumps.filter(({ at }) => there(at)).map((mark) => bumpThing(mark, look, dark)) : nothing),
     [near, there, bumps, look, dark],

@@ -1000,6 +1000,7 @@ export default function CityMap({
               areas={past?.read.history.areas}
               things={things}
               curbsAt={curbsAt}
+              curbGround={!past}
               bumps={bumps}
               trees={trees}
             />
