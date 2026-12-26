@@ -38,6 +38,7 @@ const EN: StringMap = {
   'controls.zoomIn': 'Zoom in',
   'controls.zoomOut': 'Zoom out',
   'controls.fullscreen': 'Toggle fullscreen',
+  'controls.saveHtml': 'Save as a web page',
   'controls.zoomToLocation': 'Zoom to your location',
   'controls.resetView': 'Reset map view',
 
@@ -280,6 +281,7 @@ const FR: StringMap = {
   'controls.zoomIn': 'Zoom avant',
   'controls.zoomOut': 'Zoom arrière',
   'controls.fullscreen': 'Plein écran',
+  'controls.saveHtml': 'Enregistrer comme page web',
   'controls.zoomToLocation': 'Zoomer sur votre position',
   'controls.resetView': 'Réinitialiser la vue',
 

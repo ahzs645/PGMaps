@@ -13,6 +13,8 @@ import { loadPointSource, POINT_BUDGET } from './pointSource'
 import { unionBounds, type MapView } from './coordinates'
 import { errorText, type ImportedLayer, type ImportSession } from './types'
 import { DEFAULT_LOCALE } from '@/lib/format'
+import { carryWithMap } from '@/lib/mapHtml/carried'
+import { controlCanvas, controlClouds, importedGrid } from '../carried'
 import { Notification } from '@/components/ui/notification'
 const EMPTY = { type: 'FeatureCollection' as const, features: [] }
 const colour = (value: string) => {
@@ -138,8 +140,17 @@ export function ImportMap(props: Props) {
         }
       }
     })
+    const release = carryWithMap(instance, () => ({
+      canvases: [controlCanvas(pointControl.current)],
+      grids: latest.current.session.layers.flatMap((layer) => (layer.kind === 'raster' ? [importedGrid(layer)] : [])),
+      clouds: controlClouds(
+        pointControl.current,
+        latest.current.session.point?.name.replace(/\.(copc\.)?la[sz]$/i, ''),
+      ),
+    }))
     return () => {
       active = false
+      release()
       map.current = null
       installedLayers.clear()
     }

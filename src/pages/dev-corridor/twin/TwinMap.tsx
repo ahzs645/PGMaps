@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import { Compass, Layers, Minus, Pause, Play, Plus, RotateCcw, UtilityPole, Waves, X } from 'lucide-react'
+import { MapMenu } from '@/components/ui/map-essentials'
 import { Map, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MapCircleLayer, MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { MapEffects, type MapEffect } from '@pgmaps/geo-toolkit/map/map-effects'
@@ -842,6 +843,7 @@ export function TwinMap({
         styles={styles}
         theme="dark"
       >
+        <MapMenu />
         <MapSpotlight ring={site.aoi} />
         {(page === 'ground' || layers.contours) && <GroundLayers classes={page === 'ground'} />}
         {showsParcels && (

@@ -17,6 +17,7 @@ import {
   Crosshair,
   ExternalLink,
   Eye,
+  FileCode2,
   Keyboard,
   ScanSearch,
 } from 'lucide-react'
@@ -94,9 +95,11 @@ type MenuState = MapMenuPoint & { key: number; elevation: number | null }
  */
 export function MapContextMenu({
   onWhatsHere,
+  onSaveHtml,
   onShowShortcuts,
 }: {
   onWhatsHere: (point: MapMenuPoint) => void
+  onSaveHtml?: () => void
   onShowShortcuts: () => void
 }) {
   const { map } = useMap()
@@ -318,6 +321,17 @@ export function MapContextMenu({
           </div>
           <Separator />
           <div className="py-1">
+            {onSaveHtml && (
+              <MenuItem
+                icon={FileCode2}
+                label="Save as a web page…"
+                detail="One HTML file that opens anywhere"
+                onSelect={() => {
+                  close(false)
+                  onSaveHtml()
+                }}
+              />
+            )}
             <MenuItem
               icon={Eye}
               label="Colour-vision preview"

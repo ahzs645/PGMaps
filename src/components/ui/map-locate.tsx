@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Locate, LocateFixed } from 'lucide-react'
 import { albersToLngLat, lngLatToAlbers } from '@/lib/geo/bcAlbers'
+import { MY_LOCATION } from '@/lib/mapHtml/model'
 import { useMap } from './map-context'
 import { MapControlButton } from './map-control-button'
 import { MapCircleLayer, MapFillLayer } from './map-layers'
@@ -142,6 +143,7 @@ export function MapLocate() {
       {ring && (
         <MapFillLayer
           data={ring}
+          sourceKey={MY_LOCATION}
           fillColor={color}
           fillOpacity={0.12}
           lineColor={color}
@@ -152,7 +154,15 @@ export function MapLocate() {
         />
       )}
       {dot && (
-        <MapCircleLayer data={dot} color={color} radius={7} strokeColor="#ffffff" strokeWidth={2} layerOrder={91} />
+        <MapCircleLayer
+          data={dot}
+          sourceKey={MY_LOCATION}
+          color={color}
+          radius={7}
+          strokeColor="#ffffff"
+          strokeWidth={2}
+          layerOrder={91}
+        />
       )}
     </>
   )

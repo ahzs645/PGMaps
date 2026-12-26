@@ -2,6 +2,8 @@ import { MapPaneLegend, type MapKeyData } from '@/components/ui/map-key'
 import { SurfaceStack } from './SurfaceStack'
 import { useMemo, useState } from 'react'
 import type { Feature } from 'geojson'
+import { CarriedWithMap } from '@/components/ui/map-carried'
+import { propertyGrids } from '../../carried'
 import { MapSketchDraft, type MapSketchController } from '@/components/ui/map-sketch'
 import { MapMarker, MarkerContent } from '@/components/ui/map'
 import { MapCircleLayer, MapLineLayer } from '@/components/ui/map-layers'
@@ -16,7 +18,7 @@ import { bounds, lonLat, type Surface, type Shape, type XY } from './grid'
 import type { Inventory } from './inventory'
 import { collection, geo } from './reports'
 import type { Search } from './recovery'
-import { panels, themes, pixelsFor, reviewColour } from './themes'
+import { panels, themes, pixelsFor, reviewColour, surfaceClasses } from './themes'
 import { pixel, type Terrain } from './terrain'
 import { ReviewPopup, type ReviewPoint } from './ReviewPopup'
 
@@ -197,6 +199,12 @@ function Pane({
         drawing={drawing || locator}
         onFeaturePick={pick}
       >
+        <CarriedWithMap
+          give={() => ({
+            names: { 'comparison-image': theme.title },
+            grids: data ? propertyGrids(data.s, terrain, raster, 'comparison-image', surfaceClasses()) : [],
+          })}
+        />
         {data && onMapLegends && !drawing && theme.legend.length > 0 && (
           <MapPaneLegend key={mode} legend={propertyLegend(mode, smallerPaths)} />
         )}

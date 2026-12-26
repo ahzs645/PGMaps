@@ -4,6 +4,7 @@ import { bestBearing } from '@pgmaps/geo-toolkit/calculations/area-survey'
 import { MapEffects } from '@pgmaps/geo-toolkit/map/map-effects'
 import { marchingLine } from '@pgmaps/geo-toolkit/map/map-effect-drawings'
 import { Button } from '@/components/ui/button'
+import { MapMenu } from '@/components/ui/map-essentials'
 import { Map, MapMarker, MarkerContent, type MapRef } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { MapKeyboardPlacement, MapSketchDraft } from '@/components/ui/map-sketch'
@@ -171,6 +172,7 @@ export function SurveyPlanner({
           dragRotate={false}
           pitchWithRotate={false}
         >
+          <MapMenu />
           <MapFillLayer
             data={area}
             sourceKey="survey-area"
