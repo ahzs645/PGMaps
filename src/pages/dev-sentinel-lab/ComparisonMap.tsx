@@ -26,6 +26,7 @@ import {
   type Study,
 } from './analysis'
 import { legend, paint, photos, type View } from './paint'
+import { credit, earlier, later, site } from './study'
 import { folder } from './state/web'
 
 const background: StyleSpecification = {
@@ -34,8 +35,7 @@ const background: StyleSpecification = {
   layers: [{ id: 'base', type: 'background', paint: { 'background-color': '#233036' } }],
 }
 const styles = { light: background, dark: background }
-const context = corners(595840, 5568120, 10000, 6000)
-const attribution = 'Contains modified Copernicus Sentinel data 2020, 2021'
+const context = corners(site.west - 3000, site.north + 2000, 10000, 6000)
 const camera = { styles, pitchWithRotate: false, dragRotate: false, maxPitch: 0, minZoom: 12.5, maxZoom: 18 }
 type Loaded = Study & { pictures: Record<string, HTMLImageElement> }
 interface Props {
@@ -226,10 +226,10 @@ export function ComparisonMap({ study, result: r, view, year, drawing, endDraw, 
   }, [map, center])
   const names =
     view === 'dates'
-      ? ['12 Sep 2020', '7 Sep 2021']
+      ? [earlier.label, later.label]
       : ['Original · 10 m', methods[view === 'imagery' ? 'lite25' : r.method]]
   function scene(right: boolean) {
-    const date = view === 'dates' && !right ? '2020' : view === 'imagery' ? year : '2021'
+    const date = view === 'dates' && !right ? earlier.value : view === 'imagery' ? year : later.value
     const enhanced = right && (view === 'imagery' || (view === 'swipe' && r.method === 'lite25'))
     const pixels = layers?.[right ? 1 : 0]
     return (
@@ -237,7 +237,7 @@ export function ComparisonMap({ study, result: r, view, year, drawing, endDraw, 
         <MapImageLayer
           id="sentinel-context"
           url={withBase(folder + '/context' + date + '.webp')}
-          attribution={attribution}
+          attribution={credit}
           coordinates={context}
           opacity={0.45}
           layerOrder={0}

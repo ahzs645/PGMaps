@@ -1,4 +1,5 @@
 import { INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
+import sentinelStudy from './dev-sentinel-lab/study.json'
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
   Caravan,
@@ -41,7 +42,9 @@ const devEntries: DevEntry[] = [
   {
     title: 'Sentinel-2 Lab',
     description:
-      'Compare satellite imagery and modelled detail around Lytton. Measure where burn and water estimates differ.',
+      'Compare satellite imagery and modelled detail around ' +
+      sentinelStudy.place +
+      '. Measure where burn and water estimates differ.',
     href: '/dev/sentinel-lab',
     label: '/dev/sentinel-lab',
     icon: Satellite,

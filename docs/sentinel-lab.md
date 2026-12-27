@@ -2,6 +2,51 @@
 
 Open **Dev → Sentinel-2 Lab** at `/dev/sentinel-lab`. Drag the divider to compare the two classifications. Switch to **Difference** to see cells flagged by one method alone. Select a pixel for its readings or choose **Draw area** and mark two corners. A rectangle includes both corner cells and snaps to the original 10 m grid. The sidebar and download cover that rectangle or the full study square, regardless of camera position.
 
+## Rebuild the demo
+
+The website ships the prepared Lytton files. Running the website only needs the [usual PGMaps web setup](../README.md#local-setup). For a fresh web checkout use Node 22, Git and npm.
+
+```sh
+git submodule update --init --recursive
+npm run worldgen:checkout
+npm ci
+npm run dev
+```
+
+To regenerate the data, install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run the following from the PGMaps root. The build script declares its Python dependencies. The tested environment used Python 3.12 and CPU PyTorch. It requires neither a GPU nor a Sentinel account.
+
+```sh
+npm run sentinel-lab:test
+```
+
+This downloads the two Earth Search items, crops the reflectance bands, scene classes and context from public Cloud Optimized GeoTIFFs, verifies the [pinned model loader and weights](../scripts/sentinel-lab/model-files.sha256) before loading them, runs inference and reconstructs all 16 web files. It checks the result against the packaged bands, decoded images, numerical grids and default classification masks, then runs the PGMaps analysis tests. It leaves the website files untouched. The [builder](../scripts/sentinel-lab/build.py) can also run without the web dependencies via `uv run --script scripts/sentinel-lab/build.py --check`.
+
+The model comes from [this revision](https://huggingface.co/tacofoundation/SEN2SR/tree/469e9b3a049f9320ba66b3a39b9655dbd31480b3/SEN2SRLite/main). If verification fails, inspect the cached file and upstream revision before changing anything. Each site and date uses four 128 × 128 patches, with 14 native pixels removed from every edge. The fine output trims the equivalent 56 pixels. This uses real neighbouring observations and keeps the two grids aligned. The bilinear control interpolates reflectance at cell centres before computing the indices.
+
+Each run writes `data/`, `areas.csv`, `manifest.json` and a copy of the configuration to `tmp/sentinel-lab/output/<slug>/`. The manifest records the model revision, dates, credit and output SHA-256 values. The CSV includes the original, intermediate, final and bilinear results for both squares and both metrics. Model assets and cropped scenes stay in `tmp/sentinel-lab/cache/`. The website build and deployment never run inference.
+
+### Use a different study
+
+Copy [study.json](../src/pages/dev-sentinel-lab/study.json) to a new file. Choose a different lowercase slug, place name, east and west labels, and observation note. Keep the file separate until you have reviewed the results.
+
+- Set `before` and `after` to chronological [Earth Search Sentinel-2 L2A](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a) item IDs from the same tile. Prefer matching orbits and similar seasons. Check the dates for haze and cloud. The builder requires harmonized reflectance and an aligned grid.
+- Supply the WGS 84 UTM code for the BC site in `epsg` (32607–32611). Set `west` and `north` to the upper left of the **western** square in metres, each a multiple of 20. The east square starts 2,000 m to its right. The tile must cover the 10 × 6 km context, and all ten model bands must cover the 4,280 × 2,280 m input window.
+- The [second example](../scripts/sentinel-lab/north-lytton.json) keeps the Lytton items and moves both squares 2 km north. At the default burn threshold the original flags 165.76 ha and the 2.5 m model flags 166.40 ha in the eastern square.
+
+```sh
+npm run sentinel-lab:build -- --study scripts/sentinel-lab/north-lytton.json
+```
+
+Inspect the CSV and configuration first. To switch the **local** website, run the command below in a clean checkout. It replaces the active configuration and corresponding web data after processing succeeds. It uses cached source windows from the first run. Keep a copy of the previous configuration to switch back using the same command. For a fully disconnected rerun after the Python environment has been provisioned, also set `UV_OFFLINE=1`.
+
+```sh
+npm run sentinel-lab:build -- --study scripts/sentinel-lab/north-lytton.json --offline --install
+```
+
+If you ran the Lytton test first, restore those windows with `npm run sentinel-lab:build -- --study tmp/sentinel-lab/output/lytton/study.json --offline --install`.
+
+The app reads the study configuration for dates, attribution, file keys, labels, camera bounds, coordinate conversion and GIS export. Each build supports one pair of adjoining squares. A permanent change of site needs its own reference counts in the Lytton regression tests and a review of any unused context images. To run the desktop and touch workflows, use `npx playwright test tests/e2e/sentinel-lab.spec.ts --workers=1` with the project's Chromium setup.
+
 ## What the comparison shows
 
 This is a local experiment inspired by [Donike et al.](https://doi.org/10.3390/geomatics6050097). It uses two adjoining 400 ha squares near Lytton, BC. The paper covers other scenes and models. This comparison measures how much a screening result changes. Independent labels would be needed to decide which result is more accurate.

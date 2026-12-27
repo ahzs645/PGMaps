@@ -1,9 +1,10 @@
 import { csvRows, zipBlob } from '@pgmaps/geo-toolkit/export'
 import { writeGeoTiff } from '@/lib/geotiff/writeGeoTiff'
+import { credit, earlier, later, site, utm } from './study'
 import { codes, coordinates, EPSG, methods, type Result } from './analysis'
 
 export function filename(r: Result) {
-  return 'lytton-' + r.side + '-' + r.metric + '-' + r.method + '.zip'
+  return site.slug + '-' + r.side + '-' + r.metric + '-' + r.method + '.zip'
 }
 
 export function archive(r: Result) {
@@ -74,13 +75,20 @@ export function archive(r: Result) {
       reference: '10 m grid, native SWIR 20 m',
       comparison: methods[method],
       waterExcluded: r.exclude,
-      dates: metric === 'dNBR' ? ['2020-09-12', '2021-09-07'] : ['2021-09-07'],
-      credit: 'Contains modified Copernicus Sentinel data 2020, 2021.',
+      dates: metric === 'dNBR' ? [earlier.iso, later.iso] : [later.iso],
+      credit: credit + '.',
     },
     geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]].reverse()] },
   }
   const text =
-    'Contains modified Copernicus Sentinel data 2020, 2021.\nResearch comparison only. Inferred cells are estimates.\nInclusive threshold. 0 neither, 1 original only, 2 comparison only, 3 both, 254 excluded water. Missing pairs use GeoTIFF NoData.\nlite25 and lite10 refer to SEN2SRLite at 2.5 m and its 10 m intermediate stage. interp is bilinear resampling to 2.5 m.\nWater exclusion uses Sentinel scene class 6 at both dates. Original water overlap is measured before exclusions.\nProjected areas use WGS 84 UTM zone 10N. The 10 m decision repeats over all corresponding finer cells.\nS2B_10UEA_20200912_1_L2A and S2B_10UEA_20210907_1_L2A. MNDWI uses the later date.\n'
+    credit +
+    '.\nResearch comparison only. Inferred cells are estimates.\nInclusive threshold. 0 neither, 1 original only, 2 comparison only, 3 both, 254 excluded water. Missing pairs use GeoTIFF NoData.\nlite25 and lite10 refer to SEN2SRLite at 2.5 m and its 10 m intermediate stage. interp is bilinear resampling to 2.5 m.\nWater exclusion uses Sentinel scene class 6 at both dates. Original water overlap is measured before exclusions.\nProjected areas use WGS 84 UTM zone ' +
+    utm +
+    '. The 10 m decision repeats over all corresponding finer cells.\n' +
+    site.before +
+    ' and ' +
+    site.after +
+    '. MNDWI uses the later date.\n'
 
   return zipBlob([
     { name: 'comparison.tif', data: bytes },

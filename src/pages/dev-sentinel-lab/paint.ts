@@ -21,7 +21,7 @@ export function legend(r: Result, view: View) {
     item(codes.missing, 'No data', '#cacfd3', 188),
   ]
 }
-/** A transparent pixel leaves the September 2021 photograph visible. */
+/** A transparent pixel leaves the later photograph visible. */
 export function paint(r: Result, view: View, right: boolean) {
   const { grid } = r
   const img = new ImageData(grid.width, grid.height)

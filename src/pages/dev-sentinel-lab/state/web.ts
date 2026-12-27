@@ -3,6 +3,7 @@ import { Atom } from 'effect/reactivity'
 import { gunzipSync } from 'fflate'
 import { toolRuntime } from '@/lib/state/runtime'
 import { DataFiles } from '@/lib/state/services'
+import { earlier, later } from '../study'
 import { decodeScene, subdivision, type Request } from '../analysis'
 
 export const folder = '/data/sentinel-lab'
@@ -13,13 +14,15 @@ export const requestAtom = Atom.make<Request>({ side: 'east', metric: 'dNBR', me
 
 async function images(raw: Record<string, string>) {
   const pairs = await Promise.all(
-    ['2020native', '2021native', '2020model', '2021model'].map(async (key) => {
-      const img = new Image()
-      if (!raw[key]?.startsWith('data:image/webp;base64,')) throw Error('Missing scene image')
-      img.src = raw[key]
-      await img.decode()
-      return [key, img] as const
-    }),
+    [earlier.value, later.value]
+      .flatMap((key) => [key + 'native', key + 'model'])
+      .map(async (key) => {
+        const img = new Image()
+        if (!raw[key]?.startsWith('data:image/webp;base64,')) throw Error('Missing scene image')
+        img.src = raw[key]
+        await img.decode()
+        return [key, img] as const
+      }),
   )
   return Object.fromEntries(pairs)
 }

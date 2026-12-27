@@ -1,8 +1,9 @@
 import proj4 from 'proj4'
 import { projectionDefinition } from '@/lib/geo/projectedCrs'
 import { binaryGrid } from '@/lib/geo/observationGrid'
+import { earlier, later, site } from './study'
 
-export const labels = { east: 'Lytton town', west: 'West of Lytton' }
+export const labels = site.labels
 export const methods = { lite25: 'SEN2SRLite · 2.5 m', lite10: 'SEN2SRLite · 10 m', interp: 'Bilinear · 2.5 m' }
 export type Side = keyof typeof labels
 export type Method = keyof typeof methods
@@ -15,10 +16,10 @@ export interface Request {
 export type Point = [number, number]
 export type Selection = { column: number; row: number; width: number; height: number }
 export const full: Selection = { column: 0, row: 0, width: 200, height: 200 }
-export const EPSG = 32610
+export const EPSG = site.epsg
 const crs = proj4(projectionDefinition(EPSG), 'EPSG:4326')
-const north = 5566120
-const west = (side: Side) => (side === 'east' ? 600840 : 598840)
+const north = site.north
+const west = (side: Side) => site.west + (side === 'east' ? 2000 : 0)
 export const hectares = (m2: number) => (Math.round(m2 / 100) / 100).toFixed(2) + ' ha'
 export const lngLat = (x: number, y: number) => crs.forward<Point>([x, y])
 export function corners(left: number, top: number, w: number, h: number): [Point, Point, Point, Point] {
@@ -53,14 +54,14 @@ function normalized(a: number, b: number, scl: number) {
 /** The original NIR and green bands are 10 m. SWIR and scene classes cover 2 × 2 cells. */
 export function decodeScene(raw: Record<string, string>) {
   const band = (key: string, length = 10000) => binaryGrid(raw[key], length, 'unsigned')
-  const n0 = band('2020nir', 40000),
-    b0 = band('2020swir22'),
-    s0 = band('2020scl')
-  const n1 = band('2021nir', 40000),
-    b1 = band('2021swir22'),
-    s1 = band('2021scl')
-  const g1 = band('2021green', 40000),
-    w1 = band('2021swir16')
+  const n0 = band(earlier.value + 'nir', 40000),
+    b0 = band(earlier.value + 'swir22'),
+    s0 = band(earlier.value + 'scl')
+  const n1 = band(later.value + 'nir', 40000),
+    b1 = band(later.value + 'swir22'),
+    s1 = band(later.value + 'scl')
+  const g1 = band(later.value + 'green', 40000),
+    w1 = band(later.value + 'swir16')
   const dNBR = new Float64Array(40000),
     MNDWI = new Float32Array(40000),
     water = new Uint8Array(40000)

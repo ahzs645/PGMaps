@@ -51,6 +51,7 @@ import {
 } from './dev-sentinel-lab/analysis'
 import { ComparisonMap, fit } from './dev-sentinel-lab/ComparisonMap'
 import { archive, filename } from './dev-sentinel-lab/export'
+import { credit, earlier, later, site, utm } from './dev-sentinel-lab/study'
 import { photos, type View } from './dev-sentinel-lab/paint'
 import { requestAtom, studyAtom } from './dev-sentinel-lab/state/web'
 
@@ -72,7 +73,7 @@ function Methods() {
       <DialogContent elevated className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Methods and data</DialogTitle>
-          <DialogDescription>Two adjoining 2 km squares near Lytton, British Columbia</DialogDescription>
+          <DialogDescription>Two adjoining 2 km squares near {site.place}, British Columbia</DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm leading-relaxed">
           <p>
@@ -86,8 +87,8 @@ function Methods() {
             as water on both dates.
           </p>
           <p>
-            <strong>Surface water</strong> uses (B03 − B11) / (B03 + B11) on 7 September 2021. A single observation
-            cannot establish flooding.
+            <strong>Surface water</strong> uses (B03 − B11) / (B03 + B11) on {later.label}. A single observation cannot
+            establish flooding.
           </p>
           <p>
             <strong>Original</strong> combines observed 10 m green or infrared with the nearest 20 m shortwave infrared
@@ -100,8 +101,8 @@ function Methods() {
             Differences measure sensitivity. Independent reference labels would be needed to establish accuracy.
           </p>
           <p>
-            Contains modified Copernicus Sentinel data 2020, 2021. Sentinel-2B L2A, 12 September 2020 and 7 September
-            2021, tile 10UEA, orbit 056. The earlier image shows haze. No additional registration was applied.
+            {credit}. Sentinel-2 L2A scenes {site.before} and {site.after}. {site.note} No additional registration was
+            applied.
           </p>
           <div className="flex flex-wrap gap-4">
             <ExternalLink href="https://doi.org/10.3390/geomatics6050097">Research paper</ExternalLink>
@@ -179,7 +180,7 @@ function Results({ result: r }: { result: Result }) {
           />
         </div>
         {failed && <InlineAlert tone="error">Could not create the ZIP. Try a smaller area.</InlineAlert>}
-        <p className="text-xs text-muted-foreground">GeoTIFF, CSV and GeoJSON · UTM 10N</p>
+        <p className="text-xs text-muted-foreground">GeoTIFF, CSV and GeoJSON · UTM {utm}</p>
       </div>
     </SidebarSection>
   )
@@ -191,7 +192,7 @@ function Lab() {
   const [cutoffs, setCutoffs] = useState(defaults)
   const [exclude, setExclude] = useState(false)
   const [view, setView] = useState<View>('swipe')
-  const [year, setYear] = useState('2021')
+  const [year, setYear] = useState(later.value)
   const [box, setBox] = useState<{ side: Request['side']; area: Selection } | null>(null)
   const [drawing, setDrawing] = useState(false)
   const [snap, setSnap] = useState(0)
@@ -381,10 +382,7 @@ function Lab() {
               size="sm"
               label="Imagery date"
               value={year}
-              options={[
-                { label: '12 Sep 2020', value: '2020' },
-                { label: '7 Sep 2021', value: '2021' },
-              ]}
+              options={[earlier, later]}
               onChange={setYear}
             />
           )}
@@ -394,8 +392,8 @@ function Lab() {
               : view === 'dates'
                 ? 'Original imagery · 10 m'
                 : burn
-                  ? '12 Sep 2020 → 7 Sep 2021'
-                  : '7 Sep 2021'}{' '}
+                  ? earlier.label + ' → ' + later.label
+                  : later.label}{' '}
             · Select a pixel to inspect.
           </p>
         </div>

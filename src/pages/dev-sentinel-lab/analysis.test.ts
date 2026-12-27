@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { credit, earlier, later, observationDates, site, utm } from './study'
 import {
   analyse,
   codes,
@@ -60,5 +61,29 @@ describe('Sentinel-2 comparisons', () => {
     expect([grid.left, grid.top, grid.width, grid.height]).toEqual([600870, 5566100, 12, 12])
     expect([...grid.values.slice(0, 3)]).toEqual([codes.both, codes.original, codes.missing])
     expect(() => analyse(site, { ...settings, area: { ...area, column: 199 } })).toThrow()
+  })
+})
+
+describe('Sentinel-2 study configuration', () => {
+  it('uses the scene dates for imagery, credit and GIS exports', () => {
+    expect([earlier.iso, later.iso, utm]).toEqual(['2020-09-12', '2021-09-07', '10N'])
+    expect(credit).toContain('2020, 2021')
+    const [a, b] = observationDates('S2B_10UEA_20210901_1_L2A', site.after)
+    expect([a.value, b.value, b.label]).toEqual(['20210901', '20210907', '7 Sep 2021'])
+  })
+  it('reads every model and control file on the same valid ground for each site and index', () => {
+    for (const side of ['west', 'east'] as const) {
+      for (const metric of ['dNBR', 'MNDWI'] as const) {
+        const scenes = (['lite10', 'lite25', 'interp'] as const).map((method) => load(side, metric, method))
+        const expected = scenes[0].scene[metric].filter(Number.isFinite).length * 100
+        expect(expected).toBeGreaterThan(0)
+        for (const scene of scenes) {
+          const result = analyse(scene, { ...settings, threshold: metric === 'MNDWI' ? 0 : 0.27 })
+          expect(result.usable).toBe(expected)
+          expect(result.grid.left).toBe(site.west + (side === 'east' ? 2000 : 0))
+          expect(result.grid.top).toBe(site.north)
+        }
+      }
+    }
   })
 })
