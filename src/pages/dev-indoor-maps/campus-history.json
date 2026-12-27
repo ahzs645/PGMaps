@@ -305,6 +305,18 @@
       ]
     },
     {
+      "id": "lot-courtesy",
+      "name": "Courtesy parking by the Library",
+      "year": 2006,
+      "note": "By 2006.",
+      "lots": [
+        "Courtesy"
+      ],
+      "marks": [
+        "parking-lot-courtesy"
+      ]
+    },
+    {
       "id": "lot-plant",
       "name": "Parking by the Power Plant",
       "year": 2006,
@@ -524,6 +536,15 @@
       },
       "pieces": [
         "bus-loop"
+      ]
+    },
+    {
+      "id": "lot-neyoh",
+      "name": "Ring Road parking near Neyoh",
+      "year": 2018,
+      "note": "By 2018.",
+      "lots": [
+        "Neyoh"
       ]
     },
     {

@@ -1,5 +1,6 @@
 import type { DisplayFloor } from './mapFloors'
 import { eyeOf } from './behindBuildings'
+import type { FloorSurround } from './floorSurround'
 import { floorPoint, roomAt } from './roomAreas'
 
 /** The floor's vertex shader. `declare` and `also` add what another look of the same floor takes. */
@@ -86,6 +87,7 @@ export function floorMesh(
         exterior?: WebGLVertexArrayObject
         standing?: Uploaded
         whole?: Uploaded
+        around?: Uploaded
         halls?: ReturnType<NonNullable<FloorLook['halls']>['upload']>
         buffers: WebGLBuffer[]
         precisionStep: number
@@ -108,7 +110,7 @@ export function floorMesh(
   let corners = cover(positions)
   const distance = (p: readonly number[]) => matrix[3] * p[0] + matrix[7] * p[1] + matrix[11] * p[2] + matrix[15]
   /** Interleaved position and colour, uploaded again only when it is a different array. */
-  function outdoors(gl: WebGL2RenderingContext, kind: 'standing' | 'whole', from?: Float32Array) {
+  function outdoors(gl: WebGL2RenderingContext, kind: 'standing' | 'whole' | 'around', from?: Float32Array) {
     if (!gpu || gpu[kind]?.from === from) return
     const last = gpu[kind]
     if (last) {
@@ -212,10 +214,13 @@ export function floorMesh(
       focus?: FloorFocus,
       /** The buildings that stand whole, as the outside drew them. The floor stays behind. */
       whole?: Float32Array,
+      /** The ground beside the floor, and what closes its gaps. */
+      around?: FloorSurround,
     ) {
       if (!gpu) return
       outdoors(gl, 'standing', standing)
       outdoors(gl, 'whole', whole)
+      outdoors(gl, 'around', around?.vertices)
       const [x, y] = frame.origin
       const z = offset * frame.metre
       for (let i = 0; i < 12; i++) matrix[i] = projection[i]
@@ -259,6 +264,20 @@ export function floorMesh(
         gl.drawArrays(gl.TRIANGLES, 0, gpu.whole.from.length / 6)
         gl.colorMask(true, true, true, true)
       }
+      if (gpu.around && around) {
+        // From outside, the sides hide the floor that is behind the ground. The ground itself is drawn already.
+        gl.bindVertexArray(gpu.around.vao)
+        gl.enable(gl.CULL_FACE)
+        gl.frontFace(gl.CCW)
+        gl.cullFace(gl.FRONT)
+        gl.colorMask(false, false, false, false)
+        gl.drawArrays(gl.TRIANGLES, around.sides, around.sides)
+        gl.colorMask(true, true, true, true)
+        gl.cullFace(gl.BACK)
+        gl.drawArrays(gl.TRIANGLES, 0, around.sides)
+        gl.disable(gl.CULL_FACE)
+        gl.drawArrays(gl.TRIANGLES, around.sides * 2, around.vertices.length / 6 - around.sides * 2)
+      }
       gl.bindVertexArray(gpu.vao)
       const draw = (from: number, to: number) => {
         if (to > from) gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4)
@@ -284,6 +303,7 @@ export function floorMesh(
       if (!gpu) return
       outdoors(gl, 'standing')
       outdoors(gl, 'whole')
+      outdoors(gl, 'around')
       gpu.halls?.dispose(gl)
       for (const buffer of gpu.buffers) gl.deleteBuffer(buffer)
       gl.deleteVertexArray(gpu.vao)

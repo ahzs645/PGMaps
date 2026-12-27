@@ -769,6 +769,15 @@
       "source": "City of Prince George aerial photos, 2018 to 2026 (positions only)"
     },
     {
+      "id": "parking-lot-courtesy",
+      "kind": "parking-lot",
+      "name": "Courtesy parking by the Library",
+      "floor": "outdoors",
+      "at": [-122.812465, 53.892863],
+      "note": "Along the kerb. 20 minutes at most.",
+      "source": "City of Prince George aerial photos, 2018 to 2026 (positions only), and photographs, December 2026"
+    },
+    {
       "id": "accessible-parking-library",
       "kind": "accessible-parking",
       "name": "Accessible parking, by the library",
