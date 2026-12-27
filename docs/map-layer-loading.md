@@ -195,6 +195,25 @@ Rules for a run:
 
 ## What was measured
 
+### Sentinel-2 Lab
+
+The [Lytton comparison](sentinel-lab.md) keeps a georeferenced photograph and its dim surroundings on each map. A change of method, metric or site keeps the previous comparison visible and named until the replacement is ready. The failure test in `tests/e2e/sentinel-lab.spec.ts` checks retry and prevents an export while the requested pair is unavailable.
+
+The standalone GeoToolkit demo and the PGMaps page ran at 1400 × 900 in software-rendered Chromium. The drag used the initial divider position. For a separate zoom run from the starting view, the setup moved the divider off centre so that wheel events reached the map. The counts below cover the primary map's two image layers. The second map was checked visually. These runs measure presence and requests, with no inference about GPU frame rate.
+
+| View | Drag frames | Zoom in | Zoom out | Frames missing a layer | Fully empty frames | Requests to 127.0.0.1 during gestures |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Standalone GeoToolkit | 153 | 23 | 34 | 0 | 0 | 0 |
+| PGMaps | 123 | 23 | 33 | 0 | 0 | 0 |
+
+Both ended each gesture with zero empty share. All scene files are local. To repeat on the frozen server, run the command below with `--journey drag`, then `--journey zoom-in,zoom-out` and a distinct label.
+
+```sh
+node scripts/map-loading/measure.mjs --url http://127.0.0.1:42320/dev/sentinel-lab \
+  --setup scripts/map-loading/setups/sentinel-lab.mjs --host 127.0.0.1 \
+  --executable /usr/bin/chromium --label sentinel-lab --journey drag
+```
+
 ### Prince George offline tree atlas
 
 The [atlas](research/lidar-analysis-workflows.md#compile-the-offline-tree-atlas)

@@ -46,6 +46,8 @@ const appOwnedDataPaths = [
   'forestry-units',
   // Public Nechako metadata captured for the app-owned dev showcase.
   'nechako-showcase',
+  // The two prepared comparison squares for /dev/sentinel-lab (scripts/sentinel-lab/build.py).
+  'sentinel-lab',
   // Story documents committed here. The Prague story is not one: it is served
   // from its own repository (vendor/pgmaps-story-prague).
   'story-documents/native-example',
