@@ -71,10 +71,15 @@ def silhouette(v, xs, ss):
     return y, np.maximum.accumulate(y, 0)
 
 
-def seen(v, x, y, s, xs, ss, top, slack):
+def crest(x, s, xs, ss, top):
+    """The highest of the ground in front of each place."""
     c = np.clip(np.searchsorted(xs, x), 0, len(xs) - 1)
     i = np.clip(np.searchsorted(ss, s) - 2, 0, len(ss) - 1)
-    return y >= top[i, c] - slack
+    return top[i, c]
+
+
+def seen(v, x, y, s, xs, ss, top, slack):
+    return y >= crest(x, s, xs, ss, top) - slack
 
 
 def every(line, step):
