@@ -1,14 +1,6 @@
 import { skiDestinations } from './skiDestinations'
 import type { ForestZone } from './rideForest'
 import type { TerrainBand } from './terrainOptions'
-import hartUrl from './data/hart.json?url'
-import revelstokeUrl from './data/revelstoke.json?url'
-import revelstokeReportUrl from './data/revelstoke-report.json?url'
-import hartCoverUrl from './data/hart-cover.webp?url'
-import hartTreesUrl from './data/hart-trees.bin?url'
-import revelstokeCoverUrl from './data/revelstoke-cover.webp?url'
-import revelstokeTreesUrl from './data/revelstoke-trees.bin?url'
-
 /**
  * A hill with a route planner and a ride (`docs/ski-hills.md`, **Making a hill rideable**).
  * - `package`: its ride package, the folder under `vendor/hart-ski-hill/public/hills/` that `loadHill` reads.
@@ -18,29 +10,25 @@ import revelstokeTreesUrl from './data/revelstoke-trees.bin?url'
 export type RideEntry = { package: string; forest: ForestZone }
 
 /** The hills on the page. `build_hills.py` and `build_forest.py` build their files and `read_report.py` the resort's report, in `scripts/ski-hills`. */
-export const HILLS = [
-  {
-    ...skiDestinations.revelstoke,
-    url: revelstokeUrl,
-    coverUrl: revelstokeCoverUrl,
-    treesUrl: revelstokeTreesUrl,
-    reportUrl: revelstokeReportUrl,
-    // The map's tree file holds 48,000 of the 268,498 found (`build_forest.py` prints both): the footnote says so.
-    treesShown: 'about one in six of them',
-  },
-  {
-    ...skiDestinations.hart,
-    url: hartUrl,
-    coverUrl: hartCoverUrl,
-    treesUrl: hartTreesUrl,
-    reportUrl: null,
-    // Every tree found is in its file.
-    treesShown: null,
-  },
-] as const satisfies ReadonlyArray<
-  Record<string, unknown> & { ride: RideEntry | null; terrainBand: TerrainBand | null }
->
+const assets = import.meta.glob<string>(['./data/*.json', './data/*-cover.webp', './data/*-trees.bin'], {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
+function required(file: string) {
+  const url = assets['./data/' + file]
+  if (!url) throw Error('Missing ski asset ' + file)
+  return url
+}
+
+export const HILLS = Object.values(skiDestinations).map((hill) => ({
+  ...hill,
+  url: required(hill.id + '.json'),
+  coverUrl: required(hill.id + '-cover.webp'),
+  treesUrl: required(hill.id + '-trees.bin'),
+  reportUrl: assets['./data/' + hill.id + '-report.json'] ?? null,
+})) satisfies ReadonlyArray<{ ride: RideEntry; terrainBand: TerrainBand }>
 
 export type HillId = (typeof HILLS)[number]['id']
 
-export const hillById = (id: string | null) => HILLS.find((hill) => hill.id === id) ?? HILLS[0]
+export const hillById = (id: string | null) => (id === null ? HILLS[0] : HILLS.find((hill) => hill.id === id))

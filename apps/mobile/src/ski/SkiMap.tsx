@@ -66,6 +66,7 @@ import { useHillForecast, SkiForecastControls, SkiForecastLayer } from './SkiFor
 import { HillCredits } from './HillCredits'
 
 type Props = Pick<Workspace, 'skiCopies' | 'refreshSki' | 'openSki'> & {
+  previewOriginal(): void
   hill: NonNullable<Workspace['ski']>
   close(): void
   tabHeight: number
@@ -89,6 +90,7 @@ export function SkiMap(props: Props) {
 
 function HillMap({
   hill,
+  previewOriginal,
   skiCopies,
   refreshSki,
   openSki,
@@ -123,7 +125,7 @@ function HillMap({
   // The contours read the planner's ground. Open it once the hill has been drawn, not before.
   const [settled, setSettled] = useState<string>()
   const terrain = !!terrainAnalysis || settings.relief.on || (contours && !satellite && settled === id)
-  const planner = useSkiPlanner(files, items, terrain)
+  const planner = useSkiPlanner(files, items, terrain, hill.shared)
   const place = useMemo(() => skiHillPlace(data), [data])
   const overlays = useSkiTerrain(planner, settings, place, satellite, palette)
   const forecast = useHillForecast(place)
@@ -665,6 +667,7 @@ function HillMap({
       >
         <SkiPlanner
           state={planner}
+          previewOriginal={previewOriginal}
           ride={(value) => {
             nextRide.current = value
             showPlan(false)
@@ -812,7 +815,11 @@ function HillMap({
             <FormText>
               {'The trail map, terrain and ride are included. OpenStreetMap contributors (ODbL) · ' +
                 data.osmDate +
-                '. Terrain and trees © NRCan. Check local signs for closures.'}
+                (destination.treeSource === 'chmv2'
+                  ? '. Terrain © NRCan. Trees estimated from Meta and WRI CHMv2.'
+                  : '. Terrain and trees © NRCan.') +
+                (data.approximateExtent ? ' The outline is the approximate model extent.' : '') +
+                ' Check local signs for closures.'}
             </FormText>
           </FieldGroup.SectionFooter>
         </FieldGroup.Section>

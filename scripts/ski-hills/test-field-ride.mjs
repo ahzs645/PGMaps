@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
+import { tsImport } from 'tsx/esm/api'
 
 const root = resolve(import.meta.dirname, '../..')
 const output = resolve(process.argv[2] ?? 'apps/mobile/dist')
@@ -15,6 +16,12 @@ const script = files.find((f) => f.endsWith('.js') && readFileSync(join(bundle, 
 const pageFile = files.find((f) => f.endsWith('.html') && readFileSync(join(bundle, f), 'utf8').includes(script))
 assert(script && pageFile, 'Missing exported ski ride')
 const pin = JSON.parse(readFileSync(join(root, 'apps/mobile/src/ski/packages.json'), 'utf8'))
+const shared = (file) => tsImport(join(root, 'src/pages/dev-ski-hills', file), import.meta.url)
+const { skiDestinations } = await shared('skiDestinations.ts')
+const { skiHillPlace } = await shared('skiHill.ts')
+const { RIDE_DEFAULT_CONDITIONS } = await shared('rideEngines.ts')
+const registry = JSON.parse(readFileSync(join(root, 'scripts/ski-hills/hills.json'), 'utf8'))
+const hills = Object.values(skiDestinations).map(({ id, ride }) => [id, ride.package])
 // Read the bytes from the release export so a missing Metro require or
 // an unshipped binary fails even when a developer has the vendor checkout.
 const { fileMetadata } = JSON.parse(readFileSync(join(output, 'metadata.json'), 'utf8'))
@@ -22,7 +29,7 @@ const shipped = new Map()
 for (const [platform, { assets }] of Object.entries(fileMetadata)) {
   if (!['ios', 'android'].includes(platform)) continue
   const elevation = assets.filter((a) => a.ext === 'pmtiles')
-  assert.equal(elevation.length, 2, platform + ' requires both elevation archives')
+  assert.equal(elevation.length, hills.length, platform + ' requires an elevation archive for each hill')
   for (const asset of elevation)
     assert.equal(readFileSync(join(output, asset.path)).subarray(0, 7).toString(), 'PMTiles')
   const files = new Map(
@@ -41,16 +48,15 @@ for (const [platform, { assets }] of Object.entries(fileMetadata)) {
 }
 assert(shipped.size, 'No hill packages in export')
 const browser = await chromium.launch({
-  channel: 'chrome',
+  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
   args: ['--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
 })
 try {
-  for (const [id, folder] of [
-    ['hart', 'hart-highlands'],
-    ['revelstoke', 'revelstoke'],
-  ]) {
+  for (const [id, folder] of hills) {
     const hill = JSON.parse(readFileSync(join(root, 'src/pages/dev-ski-hills/data', id + '.json'), 'utf8'))
-    const run = hill.runs.find((r) => r.name)
+    // At a shared lift station the readout names the lift. Choose a start clear of it.
+    const run = hill.runs.find((r) => r.id === registry[id].sampleRun)
+    assert(run?.name, 'Missing test run for ' + id)
     const page = await browser.newPage({
       isMobile: true,
       hasTouch: true,
@@ -76,7 +82,7 @@ try {
       return bytes.toString('base64')
     })
     await page.addInitScript(
-      ({ id, run }) => {
+      ({ id, run, place, conditions }) => {
         // The native controls can work even when the ride silently falls back to synthesis.
         const decode = AudioContext.prototype.decodeAudioData
         AudioContext.prototype.decodeAudioData = async function (...args) {
@@ -85,8 +91,17 @@ try {
           return buffer
         }
         const initialProps = {
-          names: ['read', 'report', 'controls'],
-          props: { id, run, active: true, nativeThumbs: true, insets: { top: 59, right: 0, bottom: 34, left: 0 } },
+          names: ['read', 'report', 'controls', 'display', 'pause', 'picture'],
+          props: {
+            id,
+            run,
+            place,
+            conditions,
+            active: true,
+            preferEngine: false,
+            nativeThumbs: true,
+            insets: { top: 59, right: 0, bottom: 34, left: 0 },
+          },
         }
         window.updateGame = (changes) => {
           Object.assign(initialProps.props, changes)
@@ -104,7 +119,8 @@ try {
             let result
             if (actionId === 'read') result = await window.readLocal(args[0])
             else if (actionId === 'controls') window.controls = args[0]
-            else window.lastReport = args
+            else if (actionId === 'pause') window.paused = args[0]
+            else if (actionId === 'report') window.lastReport = args
             window.dispatchEvent(
               new CustomEvent('$$dom_event', {
                 detail: { type: '$$native_action_result', data: { actionId, uid, result } },
@@ -113,19 +129,19 @@ try {
           },
         }
       },
-      { id, run: run.id },
+      { id, run: run.id, place: skiHillPlace(hill), conditions: RIDE_DEFAULT_CONDITIONS },
     )
     // Hold the sun at local midday so the reference views are readable on night runs.
     await page.clock.setFixedTime(new Date('2026-12-17T20:05:00Z'))
     await page.goto(pathToFileURL(join(bundle, pageFile)).href)
-    await page.waitForFunction(() => window.lastReport, null, { timeout: 30000 })
+    await page.waitForFunction(() => ['ready', 'failed'].includes(window.lastReport?.[0]), null, { timeout: 30000 })
     const report = await page.evaluate(() => window.lastReport)
     assert.equal(report[0], 'ready', report[1])
     assert.deepEqual(seen.sort(), Object.keys(pin.packages[folder]).sort())
     await page.waitForSelector('.ride-root .ride-canvas')
     const name = await page.locator('.hud-run-value').innerText()
     assert.equal(name.toLowerCase(), run.name.toLowerCase())
-    assert.deepEqual(await page.evaluate(() => window.registered), ['command'])
+    assert.deepEqual(await page.evaluate(() => window.registered), ['command', 'startRun'])
     const command = (...args) => page.evaluate((args) => window._domRefProxy.command(...args), args)
     await page.waitForFunction(() => window.controls?.visible)
     for (const selector of [
@@ -273,9 +289,9 @@ try {
     await command('wing')
     await page.waitForFunction(() => !window.controls.flying)
     await command('pause')
-    await page.waitForSelector('.ride-pause')
+    await page.waitForFunction(() => window.paused)
     assert.equal(await page.evaluate(() => window.controls.visible), false)
-    await page.locator('.ride-pause-head [data-action="pause"]').tap()
+    await command('resume')
     await page.waitForFunction(() => window.controls.visible)
     await page.evaluate(() => window.updateGame({ nativeThumbs: false }))
     await page.waitForSelector('.touch-buttons')

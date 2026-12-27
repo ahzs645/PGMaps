@@ -8,7 +8,7 @@ import { shareOrigins } from '@/lib/library/web/useLibrary'
 import { SHARE_FRAGMENT, readShareLink, type ShareKind } from '@/lib/share/envelope'
 import Library from './Library'
 
-const PAGE_FOR: Partial<Record<ShareKind, string>> = { 'trip-plan': '/trips' }
+const PAGE_FOR: Partial<Record<ShareKind, string>> = { 'trip-plan': '/trips', 'ski-route': '/dev/ski-hills' }
 
 function pageFor(hash: string): string | undefined {
   if (!hash.startsWith(SHARE_FRAGMENT)) return undefined

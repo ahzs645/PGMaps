@@ -3,6 +3,7 @@ import type { SkiRoute, Vec2 } from '@hart-ski-hill'
 import { ELEVATION_HYSTERESIS_METRES, routeTravelTime, type RouteTravelTime } from '@/lib/routeTools/profile'
 import type { GroundPoint } from '@/lib/geo/terrainFraming'
 import type { WinterHill } from './joinWinterHill'
+import { skiLine, shareSkiRoute, type SharedSkiRoute } from '@/lib/share/skiRoute'
 import { rise } from './skiHill'
 
 const NOTHING: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
@@ -86,32 +87,108 @@ export function touringEstimate(profile: SkiRoute['profile']): RouteTravelTime |
   return estimate.ascentMeters >= TOURING_LEAST_ASCENT_M ? estimate : null
 }
 
-/** A way across the hill by run and lift. It starts as the summit to the base, and is only worked out once opened. */
-export function useRoutePlan(winter: WinterHill | null, open: boolean, setOpen: (open: boolean) => void) {
+/** Keep a disconnected start distinct from a reachable point farther down that run. */
+export function routeAdvice(winter: WinterHill, start: RoutePoint, finish: RoutePoint, route: SkiRoute | null) {
+  const base = winter.places.find((p) => p.id === 'hill:base')!
+  const top = finish.place?.match(/^run:(.+):top$/)
+  if (!route) {
+    const entry = top && winter.reachableEntry(start.point, top[1])
+    if (
+      entry &&
+      Math.hypot(entry.x - start.point.x, entry.z - start.point.z) >= SAME_SPOT_M &&
+      winter.plan(start.point, entry)
+    ) {
+      const [, , elevation] = winter.placeOf(entry)
+      return {
+        message: 'No mapped access to this run’s top from the selected start. A lower section is reachable.',
+        alternative: {
+          place: null,
+          point: entry,
+          label: finish.label.replace(/ — top$/, '') + ' · ' + rise(elevation),
+        },
+      }
+    }
+    const returnGap = finish.place === 'hill:base'
+    const message = returnGap
+      ? 'No mapped return to base from this point.'
+      : top
+        ? 'No mapped access to this run’s top from the selected start.'
+        : 'No mapped connection in this direction.'
+    const reverse = !returnGap && winter.plan(finish.point, start.point)
+    return {
+      message: message + (reverse ? ' Swap the endpoints to see the reverse trip.' : ' Check access with the resort.'),
+    }
+  }
+  // Picking a station on the map should give the same warnings as selecting it by name.
+  const atBase = Math.hypot(finish.point.x - base.point.x, finish.point.z - base.point.z) < SAME_SPOT_M
+  const warnings = []
+  if (!atBase && !winter.plan(finish.point, base.point))
+    warnings.push('No mapped return to base from the finish. Check with the resort before heading up.')
+  if (route.steps.some((s) => s.kind === 'hike'))
+    warnings.push('Includes a hike on foot. Check access and closures at the hill.')
+  return warnings.length ? { message: warnings.join(' ') } : null
+}
+
+export function restorePoint(winter: WinterHill, value: SharedSkiRoute['start']): RoutePoint | null {
+  if (typeof value === 'string') {
+    const place = winter.places.find((p) => p.id === value)
+    return place ? { place: place.id, label: place.label, point: place.point } : null
+  }
+  const [x, z] = value
+  return winter.hill.terrain.contains(x, z) ? { place: null, label: 'Point on the map', point: { x, z } } : null
+}
+
+/** A shared trip is usable only if all its vertices still agree with the local planner. */
+export function matchesSkiRoute(shared: SharedSkiRoute, line: GroundPoint[]) {
+  const actual = skiLine(line)
+  return actual.length === shared.line.length && actual.every((n, i) => n === shared.line[i])
+}
+
+/** A way across the hill by run and lift, worked out only once opened. */
+export function useRoutePlan(
+  winter: WinterHill | null,
+  open: boolean,
+  setOpen: (open: boolean) => void,
+  shared?: SharedSkiRoute,
+) {
   const [ends, setEnds] = useState<Partial<Record<RouteEnd, RoutePoint>>>({})
   const [picking, setPicking] = useState<RouteEnd | null>(null)
 
-  const place = useCallback(
-    (id: string): RoutePoint | null => {
-      const found = winter?.places.find((p) => p.id === id)
-      return found ? { place: found.id, label: found.label, point: found.point } : null
-    },
-    [winter],
+  const place = useCallback((id: string) => (winter ? restorePoint(winter, id) : null), [winter])
+  const original = !ends.start && !ends.finish ? shared : undefined
+  const start = useMemo(
+    () => ends.start ?? (winter ? restorePoint(winter, shared?.start ?? 'hill:summit') : null),
+    [ends.start, winter, shared],
   )
-  const start = useMemo(() => ends.start ?? place('hill:summit'), [ends.start, place])
-  const finish = useMemo(() => ends.finish ?? place('hill:base'), [ends.finish, place])
+  const finish = useMemo(
+    () => ends.finish ?? (winter ? restorePoint(winter, shared?.finish ?? 'hill:base') : null),
+    [ends.finish, winter, shared],
+  )
   const reset = useCallback(() => {
     setEnds({})
     setPicking(null)
   }, [])
 
-  const { route, problem } = useMemo<{ route: SkiRoute | null; problem: string | null }>(() => {
-    if (!open || !winter || !start || !finish) return { route: null, problem: null }
+  const { route, problem, alternative, changed } = useMemo<{
+    route: SkiRoute | null
+    problem: string | null
+    alternative?: RoutePoint
+    changed?: boolean
+  }>(() => {
+    if (!open || !winter) return { route: null, problem: null }
+    const stale = {
+      route: null,
+      changed: true,
+      problem: 'The shared route no longer matches this hill. Open the original line in the library.',
+    }
+    if (!start || !finish) return stale
     if (Math.hypot(finish.point.x - start.point.x, finish.point.z - start.point.z) < SAME_SPOT_M)
-      return { route: null, problem: 'The start and finish are the same place.' }
+      return original ? stale : { route: null, problem: 'The start and finish are the same place.' }
     const found = winter.plan(start.point, finish.point)
-    return { route: found, problem: found ? null : 'No run or lift joins these. Try a point nearer to one.' }
-  }, [open, winter, start, finish])
+    if (original && (!found || !matchesSkiRoute(original, found.geometry.map(winter.placeOf)))) return stale
+    const advice = routeAdvice(winter, start, finish, found)
+    return { route: found, problem: advice?.message ?? null, alternative: advice?.alternative }
+  }, [open, winter, start, finish, original])
 
   const drawnRoute = useMemo<DrawnRoute | null>(() => {
     if (!open || !winter) return null
@@ -135,6 +212,23 @@ export function useRoutePlan(winter: WinterHill | null, open: boolean, setOpen: 
     finish,
     route,
     problem,
+    changed,
+    alternative,
+    acceptAlternative: () => {
+      if (alternative) setEnd('finish', alternative)
+      setPicking(null)
+    },
+    share: (id: string, name: string) => {
+      if (!route || !drawnRoute || !start || !finish) throw Error('Choose a connected route first.')
+      return shareSkiRoute({
+        hill: id,
+        name,
+        start,
+        finish,
+        line: drawnRoute.line,
+        directions: [...(problem ? [problem] : []), ...route.steps.map((step) => step.instruction)],
+      })
+    },
     picking,
     setPicking,
     choose: (end: RouteEnd, id: string) => {

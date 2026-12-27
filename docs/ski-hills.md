@@ -1,8 +1,8 @@
 # Ski hills (`/dev/ski-hills`)
 
 A terrain map of a ski hill's runs, lifts, areas and boundary. Choosing anything turns the map to
-face up it and fits it into the part of the screen no panel covers. Revelstoke Mountain Resort and
-Hart Ski Hill are on it today.
+face up it and fits it into the part of the screen no panel covers. The map includes Revelstoke
+Mountain Resort, Hart Ski Hill and Troll Resort.
 
 ## The camera
 
@@ -114,21 +114,42 @@ name are one run, joined across gaps of up to 80 m.
 The download asks for relations as well as ways. Most of Revelstoke's large glades are multipolygons,
 and asking for ways alone dropped ten of them without an error.
 
+### Troll Resort
+
+Open `/dev/ski-hills/?hill=troll` or start on Troll’s Face with
+`/dev/ski-hills/?hill=troll&item=trolls-face&show=ride`. The [OpenStreetMap site](https://www.openstreetmap.org/relation/5535543)
+and nearby ways provide 39 segments grouped into 38 runs, including a terrain park.
+[Troll lists four T-bars](https://www.trollresort.com/about). Both builders exclude the old Blue lift.
+The Black T-Bar reaches Pinegrove Mountain. The current extract has no return run from its top.
+
+OpenStreetMap has no ski-area polygon here. The game buffers the trail and lift lines to form
+an approximate model extent. Both maps use that same outline and omit patrol signs. Summit and
+Base in the planner use the highest unloading and lowest loading stations. The ground inside
+the outline spans 1,009 to 1,525 m. Troll publishes 527 m of vertical drop.
+
+Rebuild the game's `troll` package first, following its README. The ride uses
+[NRCan MRDEM](https://open.canada.ca/data/en/dataset/18752265-bda3-498c-a4ba-9dfe68cb98da)
+30 m terrain interpolated to a 4 m simulation grid. The tree detector uses
+[Meta and WRI CHMv2](https://registry.opendata.aws/dataforgood-fb-forestsv2/) satellite canopy heights
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It estimates 167,016 treetops across
+the wider scene. The trail map shows 48,000 of the 122,048 left after cropping and clearing.
+Run `build_hills.py troll`, `build_forest.py troll` and `build_land.py troll` in that order,
+then regenerate Field's images and package manifest as described below.
+
 ### Trees
 
 `uv run scripts/ski-hills/build_forest.py [hill …] [--trees-only]`, after `build_hills.py`, writes
-`data/<hill>-cover.webp` and `data/<hill>-trees.bin` (`--trees-only` the trees alone). The canopy is NRCan's
-HRDEM 1 m surface less its 1 m ground (Open Government Licence – Canada, credited on the map), read over HTTP;
-tree feet are sampled from the Mapterhorn tiles. `forest.ts` reads the files and the script's header gives
+`data/<hill>-cover.webp` and `data/<hill>-trees.bin` (`--trees-only` the trees alone). Unless a package specifies
+its own canopy, the builder subtracts NRCan's HRDEM 1 m ground from its 1 m surface
+(Open Government Licence – Canada). Tree feet are sampled from the Mapterhorn tiles. `forest.ts` reads the files and the script's header gives
 their format.
 
 - **One detection.** The single trees are found by one detector, the ride's `scripts/treetops.py` in
-  `vendor/hart-ski-hill`, which `build_forest.py` imports: tops of the canopy in HRDEM's own 1 m cells (2 m
-  blocks of them for Revelstoke), never warped onto another grid first. A hill with a ride package (one
-  whose `hill.json` centre is inside its boundary) takes that package's `trees.bin` as it is, so the map
+  `vendor/hart-ski-hill`, which `build_forest.py` imports. For HRDEM it uses the original 1 m cells (2 m
+  blocks of them for Revelstoke). Each hill takes the registered package’s `trees.bin` as it is, so the map
   and the ride draw the same trees at the same places and heights (`forest.test.ts`). Rebuild the package
   first, then run `build_forest.py <hill> --trees-only`.
-- **What is known of a tree.** Its place and height are the survey's and its crown is a rule of its height
+- **What is known of a tree.** Its place and height come from the canopy data and its crown is a rule of its height
   (`crown_radius` in the detector). Its species, its age, whether it is alive and the day it was flown are not known.
   `treeSets.ts` reads the map's file and the ride's trees as the shared tree record, which says so
   (`docs/engine-live-scenes.md`, **Trees**). The ride sends its trees to the engine through that record, and picks a
@@ -161,10 +182,24 @@ date. Do not schedule it without the resort's agreement.
   A run listed once as closed is closed throughout; any other state covers only its own section.
 - A run or glade the report does not list is not marked, and a run's details say "Not listed".
 
-To add a hill, add its box and boundary way to `HILLS` in `build_hills.py` and its margins to `FOREST` in `build_forest.py`, run both, and
-list the files in `src/pages/dev-ski-hills/hills.ts` with its `exaggeration` and `shading`. For Field, also run `build_land.py <hill>`, add the hill to `hills` in
-`field-map-images.mjs` and run that with `--write`. `skiHill.test.ts` then frames every item on it at desktop and
-phone sizes, in 3D and flat.
+### Registering and checking a hill
+
+1. Build and publish the ride package in the game repository. Pin that commit here. The game config supplies the OSM boundary, exclusions, forest zone and default search box.
+2. Add one keyed entry to [hills.json](../scripts/ski-hills/hills.json). Supply the package, map settings, forest margins and a named `sampleRun` away from a station for the offline test. Use `build.box` only for a wider search. Review `treesShown` against the forest builder's output.
+3. From the repository root run the following, replacing `troll` with the new ID. The last two commands verify generated references and compare all hills.
+
+```sh
+python3 scripts/ski-hills/build_hills.py troll
+uv run scripts/ski-hills/build_forest.py troll
+python3 scripts/ski-hills/build_land.py troll
+node scripts/ski-hills/field-map-images.mjs --write
+npm run ski:generate
+npm run ski:check
+```
+
+The generator writes the typed destinations, Metro imports and Field package pins. Vite matches map assets by ID. Metro builds the terrain, tree, package and day/night references from the same catalogue. A report is optional and must be dated. Check in the generated files with the source entry. To verify an Expo export made in the same checkout, run `npm run ski:check -- --export apps/mobile/dist`.
+
+The full unit suite and `check:changed` run the catalogue test when applicable. Unknown IDs, missing assets, inconsistent ratings, repeated choices, missing default trips, mismatched route results and changes in disconnected endpoints fail the check. Compare the OSM way IDs and direction to source geometry before updating `build.reviewedGaps`. Both newly missing and newly connected ways require review. `npm run ski:check -- --strict` returns 2 for any remaining gap, even one already reviewed.
 
 Unnamed lines OpenStreetMap tags as backcountry and that lie past the boundary are left out (17 at
 Revelstoke): they are not patrolled, and the resort's own maps do not show them.
@@ -191,8 +226,8 @@ Correct a name, shape or rating in OpenStreetMap and rebuild; do not patch the f
 ## The route planner and the ride
 
 A hill whose entry in `hills.ts` names a ride package (`ride`) also has a route planner, on the map, and a ride on skis or a
-snowboard, chosen at the top of the sidebar and held in the address as `show=ride`. Both hills have them: each
-hill needs its own package (the project's README).
+snowboard, chosen at the top of the sidebar and held in the address as `show=ride`. Each hill has its
+own package (the project's README).
 
 - There was a separate drawn trail map of Hart (`show=trails`). Its look is now the map's, for every hill; an
   old link opens the map.
@@ -203,9 +238,12 @@ hill needs its own package (the project's README).
   names. Run and lift colours are the same in both, so the ride's minimap matches the map.
 - The ride's own buttons and panels take PGMaps' colours, corners and font through the `--ride-*` names set in
   `SkiRide.tsx`. On a phone the ride covers the page's header; its map button, or M, goes back to the map.
-- The route planner (`routePlan.ts`, `RoutePlanner.tsx`) starts as summit to base. An end is a place on the hill
+- The route planner (`routePlan.ts`, `RoutePlanner.tsx`) starts at the highest lift station and ends at the lowest. An end is a place on the hill
   or a point picked on the map. The route is drawn in violet and framed by the same camera. *Ride this route*
-  starts there with the route drawn on the snow; from a point picked off the runs, so does the rider.
+  starts on the first run or lift. A hike is a planning step on foot. The ride does not simulate walking.
+- Named runs offer one highest top and lowest bottom across sections. Each unnamed way stays separate. The router accepts lift transfers only at stations. Short straight transfers are labelled **Not on a mapped trail**.
+- Revelstoke includes three OSM `piste:type=hike` paths from inside the boundary. The router omits backcountry hikes. It can reach 65 of 71 starts from base, and offers a separate lower entry on Unlimited Assets and Advanced run 4. Brake Check has no mapped trip to base in either direction. Four section ends have no return.
+- At Troll the three glade starts above the lift network have descents with no mapped ascent. The planner warns before a trip up Black because its return is missing. No route result establishes safe access or current conditions.
 - A route that climbs 20 m or more (`TOURING_LEAST_ASCENT_M`) also shows _On skins, without the lifts_: the Munter
   method's time over the route's own profile (`touringEstimate`, the shared route tools' `routeTravelTime(profile,
   'ski-tour')`, `docs/route-tools.md`), every climb skinned at 4 units an hour, lift lines included, and every
@@ -217,11 +255,9 @@ hill needs its own package (the project's README).
   saving it again finds the one already kept. The sidebar's **Library** section is the shared `LibraryPanel`, read
   only once opened; what it shows is drawn by `MapLibraryLayer`, which stays mounted from then on. Showing an item
   never moves the camera (The camera), so an item far from the hill is listed but out of view.
-- `?show=ride&item=<run>` starts at the top of a run, of its highest part for a run mapped in several. A planned
-  route is not in the address.
-- Hart's ride ground is LiDARBC's, Revelstoke's NRCan's HRDEM; the trees (the map's too) and the wider ground
-  are NRCan's, the runs, lifts, glades, roads and houses OpenStreetMap's. The run widths, jumps and rails are
-  the game's, not surveyed.
+- `?show=ride&item=<run>` starts at the top of a run, of its highest part for a run mapped in several. Use **Share route** in the planner to copy a full trip. A shared link opens the matching hill on web and Field. Its original line can be previewed in the library if the current map produces a different route. See [library and sharing](library-and-sharing.md).
+- The ride uses LiDARBC ground at Hart, NRCan HRDEM at Revelstoke and NRCan MRDEM at Troll.
+  OpenStreetMap supplies runs, lifts, glades, roads and buildings. The game estimates widths, jumps and rails.
 - A large hill rides as a small one does (the game's README, _A large hill_): its ground is drawn in tiles as
   fine as their distance needs, its groomed snow in a field round the rider made ready ahead, its far trees
   thinned. Revelstoke rides at 60 frames a second in the ride's own picture on this Mac (17 December 2026:
@@ -295,8 +331,8 @@ its force and direction. Trees also catch a low-flying rider. You can fly over t
 
 ### Ski Hills in PGMaps Field
 
-**Maps → Ski Hills** opens a native trail map for Hart or Revelstoke. Field includes
-both hills' OpenStreetMap trails, woods, buildings and roads. See [Field's guide](../apps/mobile/README.md#ski-hills)
+**Maps → Ski Hills** opens a native trail map for Hart, Revelstoke or Troll. Field includes
+each hill's trails, woods, buildings and roads. See [Field's guide](../apps/mobile/README.md#ski-hills)
 for choosing a launch hill, finding a run and managing saved rides.
 
 | Feature | Website | PGMaps Field |
@@ -305,7 +341,7 @@ for choosing a launch hill, finding a run and managing saved rides.
 | Terrain and names | Relief, 3D terrain and labels | Included elevation, hillshade, lettering and mountains for about 50 km around |
 | Signs, difficulty badges, lift stations | Drawn on the map | The same drawings, included as pictures |
 | Lakes, forest, roads and place names around the hill | Basemap | Online, with **… → Lakes, forest and roads nearby**. The hill and mountains stay without a connection |
-| Ski or snowboard | Start a free ride or choose a run | Both hills included with touch controls |
+| Ski or snowboard | Start a free ride or choose a run | All three hills included with touch controls |
 | 3D terrain and trees | GL JS and the game's standing trees | Native Metal by default on iOS. The in-app online map provides backup 3D |
 | Satellite imagery | Esri World Imagery | Native online raster layer using the same tile source, credit and maximum zoom |
 | Contours and slope filters | Map layers, to the horizon | **… → Terrain**, from included data, on the hill's own ground only. Contours start on |
@@ -372,7 +408,7 @@ warning and uses the standard SDK. For an explicit rollback, set
 `PGMAPS_FIELD_STABLE_MAPLIBRE=1` in the build environment and do a clean
 native rebuild. Android keeps its standard SDK.
 
-Both hills draw local trails immediately. Field attempts native 3D on entry
+All three hills draw local trails immediately. Field attempts native 3D on entry
 and respects **2D map** across hill switches. It waits up to eight seconds
 for the elevation asset and up to five seconds for the bridge to attach
 and read elevation under the centre of the map. A failure leaves the local
@@ -420,9 +456,9 @@ resamples each game's elevation and surroundings grids into a local Terrarium
 PMTiles archive using the same writer and source definition as Field's offline
 areas. It uses the package's own UTM projection. Outside that ground the archive
 holds `<hill>-land.bin`: 98 km of Mapterhorn elevation at about 48 m, built by
-`scripts/ski-hills/build_land.py`. The two elevation archives total about 31 MB
-(Hart 10.2, Revelstoke 21.0) before installation compression. Regenerate the manifest
-with `node apps/mobile/scripts/ski-packages.mjs` after publishing updated data.
+`scripts/ski-hills/build_land.py`. The elevation archives total about 44 MB
+(Hart 10.2, Revelstoke 21.0, Troll 12.4) before installation compression. Regenerate the manifest
+with `npm run ski:generate` after publishing updated data.
 Restart Metro after changing inputs. The development server supplies assets
 to the simulator. A release export includes them in the application.
 
@@ -557,12 +593,11 @@ A hill becomes rideable by data alone: its ride package, and one entry. Nothing 
 
 - **The package** is a folder under `vendor/hart-ski-hill/public/hills/<package>/`, in the game's format
   (its README, _Hill package format_): `hill.json` (the hill, its UTM grid and attribution), `terrain.bin`
-  (the hill's ground, 2 m at Hart, 4 m at Revelstoke), `runs.geojson`, `lifts.geojson`, `boundary.geojson`,
+  (the hill's ground, 2 m at Hart, 4 m at Revelstoke and Troll), `runs.geojson`, `lifts.geojson`, `boundary.geojson`,
   `forest.geojson`, `areas.geojson` (glades and parks, when there are any), and for the land round it
   `surroundings.bin`, `trees.bin` (every tree found in a square round the hill) and `neighbourhood.json`
   (houses and roads). `winterHill.ts` reads whichever package the hill names.
-- **The entry** in `hills.ts`: `ride: { package: '<package>', forest: '<zone>' }`, the zone being the one
-  the package names (`forest.zone` in its `hill.json`: `SBS` at Hart, `ICH` at Revelstoke). The package's is what
+- **The entry** in `scripts/ski-hills/hills.json` gives the package name. The generator reads the forest zone from the same source as the package (`forest.zone` in its `hill.json`, `SBS` at Hart and Troll, `ICH` at Revelstoke). The package's is what
   its trees are; the entry's only tells an engine early which models to fetch, and `rideScene.test.ts` holds the
   two equal. A forest neither zone fits needs a row in the game's `src/hill/forestZones.ts`. The page's list joins the package's runs, in all their parts, and its lifts by OpenStreetMap
   way (`way` on each lift in the hill file). The same join gives the ride how each lift runs, which
@@ -574,7 +609,7 @@ A hill becomes rideable by data alone: its ride package, and one entry. Nothing 
   OpenStreetMap boundary way and box, the UTM zone, the DEM's tiles and box, the grid's spacing and margin,
   the size of the land and tree squares, the output folder and the attribution. `fetch_sources.py` fetches
   the two extracts it names, to a folder outside the repository; `build-hill.mjs` builds the hill and
-  `build_surroundings.py` adds the land, trees, houses and roads round it from NRCan's HRDEM. Hart's
+  `build_surroundings.py` adds the land, trees, houses and roads from the configured sources. Hart's
   package, rebuilt from its config, is the committed one byte for byte. Its crown radii are a rule of
   height, not surveyed. Revelstoke's ground is HRDEM's (LiDARBC covers only two thirds of it), averaged to
   4 m. What a hill larger still would need is in that README's _A large hill_. After a package is built or

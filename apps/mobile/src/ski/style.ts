@@ -46,22 +46,12 @@ import {
 } from '@/pages/dev-ski-hills/trailPaint'
 import { WINTER, type WinterPalette } from '@/pages/dev-ski-hills/winterStyle'
 import type { BoundarySign } from '@/pages/dev-ski-hills/skiDestinations'
-import hartForest from '../../../../vendor/hart-ski-hill/public/hills/hart-highlands/forest.geojson?raw'
-import hartRoads from '../../../../vendor/hart-ski-hill/public/hills/hart-highlands/roads.geojson?raw'
-import hartBuildings from '../../../../vendor/hart-ski-hill/public/hills/hart-highlands/buildings.geojson?raw'
-import revForest from '../../../../vendor/hart-ski-hill/public/hills/revelstoke/forest.geojson?raw'
-import revRoads from '../../../../vendor/hart-ski-hill/public/hills/revelstoke/roads.geojson?raw'
-import revBuildings from '../../../../vendor/hart-ski-hill/public/hills/revelstoke/buildings.geojson?raw'
+import { trailAssets } from './trailAssets'
 import { trails } from './trails'
 import type { SkiId } from './catalogue'
 
 /** Dark enough to read on the areas' own fill. */
 const AREA_NAME_COLOR = '#4b3596'
-
-const surroundings = {
-  hart: [hartForest, hartRoads, hartBuildings],
-  revelstoke: [revForest, revRoads, revBuildings],
-}
 
 export function trailMap(id: SkiId) {
   const { data, items, destination, report } = trails(id)
@@ -95,7 +85,7 @@ export function trailMap(id: SkiId) {
       })
     }
   }
-  const [woods, roads, houses] = surroundings[id]
+  const [woods, roads, houses] = trailAssets[id].surroundings
   add('forest', JSON.parse(woods).features)
   add('road', JSON.parse(roads).features)
   add('house', JSON.parse(houses).features)

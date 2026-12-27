@@ -1,0 +1,11 @@
+{
+  "slug": "lytton",
+  "place": "Lytton",
+  "labels": { "east": "Lytton town", "west": "West of Lytton" },
+  "epsg": 32610,
+  "west": 598840,
+  "north": 5566120,
+  "before": "S2B_10UEA_20200912_1_L2A",
+  "after": "S2B_10UEA_20210907_1_L2A",
+  "note": "Both scenes are from orbit 056. The earlier image shows haze."
+}

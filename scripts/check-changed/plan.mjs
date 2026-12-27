@@ -45,6 +45,22 @@ export const SOURCE_SCANS = [
  * `match` is a path prefix (ending in `/`) or an exact path.
  */
 export const READ_BY_PATH = [
+  {
+    match: [
+      'scripts/ski-hills/',
+      'vendor/hart-ski-hill',
+      'src/pages/dev-ski-hills/',
+      'src/pages/DevSkiHills.tsx',
+      'apps/mobile/src/ski/',
+      'apps/mobile/assets/ski/',
+      'apps/mobile/plugins/skiAssets.js',
+      'apps/mobile/plugins/rawFiles.js',
+      'apps/mobile/scripts/ski-packages.mjs',
+      'src/lib/share/skiRoute.ts',
+    ],
+    test: 'src/pages/dev-ski-hills/catalogue.test.ts',
+    why: 'compares every ski map, ride package and Field route against the catalogue',
+  },
   { match: ['public/sw.js'], test: 'src/lib/serviceWorker.test.ts', why: 'reads public/sw.js as text' },
   {
     match: ['src/index.css', 'packages/geo-toolkit/src/styles.css', 'src/main.tsx'],

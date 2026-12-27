@@ -15,7 +15,7 @@ import { strFromU8, strToU8, unzlibSync, zlibSync } from 'fflate'
 import { SITE_CONFIG } from '../siteConfig'
 
 export const SHARE_ENVELOPE_VERSION = 1
-export const SHARE_KINDS = ['library-list', 'trip-plan'] as const
+export const SHARE_KINDS = ['library-list', 'trip-plan', 'ski-route'] as const
 export type ShareKind = (typeof SHARE_KINDS)[number]
 
 export interface ShareEnvelope<K extends ShareKind = ShareKind, D = unknown> {

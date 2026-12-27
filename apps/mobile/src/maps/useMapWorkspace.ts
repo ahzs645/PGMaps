@@ -80,6 +80,7 @@ import { favourites } from '../features/explore/favourites'
 
 import type { SavedMiniApp } from '../miniapps/files'
 import type { MiniMapView } from '@/lib/mapApps/miniApp'
+import type { SharedSkiRoute } from '@/lib/share/skiRoute'
 import { skiEntry, type SkiId } from '../ski/catalogue'
 import { savedRides } from '../ski/storage'
 import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
@@ -132,16 +133,17 @@ export function useMapWorkspace({
   // The indoor map opens like a mini map: over Explorer, with the tab bar, never as a panel.
   // Opened from Field, the live map still shows Field's view, so it returns to Explorer's own.
   const [special, setSpecial] = useState<
-    { kind: 'indoor'; returnTo?: TabCamera; link?: IndoorLink } | { kind: 'ski'; id: SkiId; downloads: boolean }
+    | { kind: 'indoor'; returnTo?: TabCamera; link?: IndoorLink }
+    | { kind: 'ski'; id: SkiId; downloads: boolean; shared?: SharedSkiRoute }
   >()
   const indoor = special?.kind === 'indoor' ? special : undefined
   const ski = special?.kind === 'ski' ? special : undefined
   const [skiCopies, setSkiCopies] = useState<ReturnType<typeof savedRides>>([])
   const refreshSki = useCallback(() => setSkiCopies(savedRides()), [])
   useEffect(refreshSki, [refreshSki])
-  function openSki(id: SkiId, downloads = false) {
+  function openSki(id: SkiId, downloads = false, shared?: SharedSkiRoute) {
     setMiniMap(undefined)
-    setSpecial({ kind: 'ski', id, downloads })
+    setSpecial({ kind: 'ski', id, downloads, shared })
     navigate('explore')
     recordSpecial(skiEntry.id)
   }

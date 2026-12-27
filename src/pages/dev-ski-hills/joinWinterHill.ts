@@ -16,6 +16,7 @@ export interface WinterHill {
   hill: Hill
   places: Place[]
   plan: (from: Vec2, to: Vec2) => SkiRoute | null
+  reachableEntry: (from: Vec2, runId: string) => Vec2 | null
   /** A place on the hill's own plane, in metres, and back. */
   pointAt: (longitude: number, latitude: number) => Vec2
   placeOf: (point: Vec2) => GroundPoint
@@ -52,7 +53,7 @@ export function joinWinterHill(hill: Hill, items: readonly SkiItem[]): WinterHil
     const item = byWay.get(lift.osmWayId)
     if (item?.type === 'lift') Object.assign(lift, liftFacts(hill, item.lift))
   }
-  // A free ride does not need the route graph or a summit search over the entire terrain.
+  // A free ride does not need the route graph.
   let router: SkiRouter | undefined
   let places: Place[] | undefined
   return {
@@ -60,6 +61,7 @@ export function joinWinterHill(hill: Hill, items: readonly SkiItem[]): WinterHil
     get places() {
       return (places ??= hillPlaces(hill))
     },
+    reachableEntry: (from, id) => (router ??= new SkiRouter(hill)).reachableEntry(from, id),
     plan: (from, to) => (router ??= new SkiRouter(hill)).findRoute(from, to),
     pointAt: (longitude, latitude) => hill.projection.toLocal(longitude, latitude),
     placeOf: ({ x, z }) => {

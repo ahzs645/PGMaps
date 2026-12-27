@@ -62,6 +62,7 @@ const TimberVolume = lazy(() => import('@/pages/TimberVolumeWorkspace'))
 const DevForestryVisuals = lazy(() => import('@/pages/ForestryVisualsWorkspace'))
 const DevCcissSuitability = lazy(() => import('@/pages/DevCcissSuitability'))
 const DevAcknowledgement = lazy(() => import('@/pages/DevAcknowledgement'))
+const DevSentinelLab = lazy(() => import('@/pages/DevSentinelLab'))
 const DevCloudburst = lazy(() => import('@/pages/DevCloudburst'))
 const DevReliefLens = lazy(() => import('@/pages/dev-relief-lens'))
 const DevViewshed = lazy(() => import('@/pages/DevViewshed'))
@@ -306,6 +307,7 @@ function Application() {
             <Route path="/help/*" element={<Help />} />
             <Route path="/dev/acknowledgement" element={<DevAcknowledgement />} />
             <Route path="/dev/networks" element={<Navigate to="/misc?tab=network" replace />} />
+            <Route path="/dev/sentinel-lab" element={<DevSentinelLab />} />
             <Route path="/dev/cloudburst" element={<DevCloudburst />} />
             <Route path="/dev/relief-lens" element={<DevReliefLens />} />
             <Route path="/dev/viewshed" element={<DevViewshed />} />

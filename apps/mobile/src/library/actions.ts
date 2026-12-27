@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing'
 import { Alert, Share } from 'react-native'
 import { itemsFromFile, type ReadItems } from '@/lib/library/files'
 import { listShareFile, shareList, type SharedList } from '@/lib/library/share'
+import { readSkiRoute, type SharedSkiRoute } from '@/lib/share/skiRoute'
 import { readShareAsList } from '@/lib/trips/share'
 import { SiteTripError, fetchSiteTrip, tripSite } from '@/lib/trips/site'
 import type { LibraryList } from '@/lib/library/model'
@@ -15,13 +16,20 @@ import { shareOrigins } from './links'
 
 /** What came in, before anything is saved. */
 export type PendingImport =
-  | { kind: 'share'; read: { list: SharedList; skipped: number } }
+  | { kind: 'share'; read: { list: SharedList; skipped: number }; ski?: SharedSkiRoute }
   | { kind: 'file'; name: string; read: ReadItems }
 
 /** A share link holds its list or trip. A site's plain address is asked for the trip it publishes. */
 export async function readLibraryAddress(text: string, fetcher: typeof fetch = fetch): Promise<PendingImport> {
   const at = text.indexOf(SHARE_FRAGMENT)
-  if (at >= 0) return { kind: 'share', read: readShareAsList(readShareLink(text.slice(at).trim(), shareOrigins())) }
+  if (at >= 0) {
+    const envelope = readShareLink(text.slice(at).trim(), shareOrigins())
+    if (envelope.kind === 'ski-route') {
+      const ski = readSkiRoute(envelope)
+      return { kind: 'share', read: { list: ski.list, skipped: 0 }, ski }
+    }
+    return { kind: 'share', read: readShareAsList(envelope) }
+  }
   const site = tripSite(text)
   if (!site) throw Error('Paste a trip or list link, or the address of a site that shares its trip.')
   try {

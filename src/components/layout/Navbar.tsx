@@ -110,6 +110,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/transit': 'Travel Times',
   '/dev/ski-hills': 'Ski Hills',
   '/dev/weather': 'Weather',
+  '/dev/sentinel-lab': 'Sentinel-2 Lab',
   '/dev/cloudburst': 'Cloudburst',
   '/dev/relief-lens': 'Relief lens',
   '/dev/viewshed': 'Viewshed',

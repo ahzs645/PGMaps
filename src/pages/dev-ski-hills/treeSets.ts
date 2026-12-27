@@ -2,7 +2,7 @@
  * A hill's trees as the shared tree record (`src/lib/trees/treeRecord.ts`), read over what is already in memory: the
  * map's tree file and the ride's trees. The files and the arrays drawn from them stay as they are.
  *
- * Both come from one detection (`treetops.py`): the tops of a LiDAR canopy, so a tree's place and height are measured.
+ * Both use the same treetops (`treetops.py`), detected in LiDAR or satellite canopy heights.
  * Its crown is a rule of that height (`crown_radius` there), and its species, whether it is alive, its stem's
  * diameter and the day it was flown are not known. DOM-free and network-free.
  */

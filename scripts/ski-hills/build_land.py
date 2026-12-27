@@ -1,6 +1,6 @@
 """The mountains round a ski hill, for PGMaps Field's packed terrain.
 
-    python3 scripts/ski-hills/build_land.py            # both hills
+    python3 scripts/ski-hills/build_land.py            # all hills
     python3 scripts/ski-hills/build_land.py revelstoke
 
 Reads 16 of Mapterhorn's elevation tiles a hill (https://mapterhorn.com/attribution) at zoom 10, about 48 m to a
@@ -68,5 +68,5 @@ def build(hill: str) -> None:
     print(f"{out.name}: {out.stat().st_size / 1e6:.2f} MB, {heights.min()} to {heights.max()} m")
 
 
-for name in sys.argv[1:] or ["revelstoke", "hart"]:
+for name in sys.argv[1:] or json.loads(Path(__file__).with_name("hills.json").read_text()):
     build(name)

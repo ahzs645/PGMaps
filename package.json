@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "sentinel-lab:build": "uv run --script scripts/sentinel-lab/build.py",
+    "sentinel-lab:test": "uv run --script scripts/sentinel-lab/build.py --check && vitest run src/pages/dev-sentinel-lab",
     "middle-earth:prepare": "node standalone/middle-earth/prepare.mjs",
     "middle-earth:dev": "vite standalone/middle-earth",
     "middle-earth:build": "tsc -p standalone/middle-earth && vite build standalone/middle-earth && node standalone/middle-earth/portable.mjs",
@@ -160,6 +162,8 @@
     "typecheck:core": "node scripts/core-typecheck/check.mjs",
     "test:field-pages": "tsx scripts/check-field-pages.ts",
     "setup:check": "node scripts/check-setup.mjs",
+    "ski:generate": "node scripts/ski-hills/register.mjs && node apps/mobile/scripts/ski-packages.mjs",
+    "ski:check": "node scripts/ski-hills/register.mjs --check && node scripts/ski-hills/check.mjs",
     "check:changed": "node scripts/check-changed.mjs",
     "check:all": "node scripts/check-all.mjs",
     "wasm:cable": "node scripts/build-cable-wasm.mjs",

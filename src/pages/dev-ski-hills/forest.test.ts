@@ -12,7 +12,7 @@ const bytes = (id: string) => {
   return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer
 }
 
-describe.each(['revelstoke', 'hart'])('the trees of %s', (id) => {
+describe.each(HILLS.map(({ id }) => id))('the trees of %s', (id) => {
   const forest = readForest(bytes(id))
   const hill = JSON.parse(readFileSync(new URL(`./data/${id}.json`, import.meta.url), 'utf8')) as SkiHill
 

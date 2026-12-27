@@ -3,11 +3,15 @@ import { useMap } from '@/components/ui/map'
 import { boundsToQuad, MapImageLayer } from '@/components/ui/map-layers'
 import { fetchBytes } from '@/lib/fetchJson'
 import { coverPixels, readForest, type Forest } from './forest'
+import type { TreeSource } from './skiDestinations'
 import { treeLayer } from './treeLayer'
 
 const TREES = 'ski-trees'
-const CREDIT =
-  'Trees: <a href="https://open.canada.ca/data/en/dataset/0fe65119-e96e-4a57-8bfe-9d9245fba06b">© NRCan</a>'
+const CREDIT = {
+  chmv2:
+    'Trees: <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/">Meta &amp; WRI CHMv2</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)',
+  hrdem: 'Trees: <a href="https://open.canada.ca/data/en/dataset/0fe65119-e96e-4a57-8bfe-9d9245fba06b">© NRCan</a>',
+}
 
 interface Woods {
   forest: Forest
@@ -30,16 +34,18 @@ async function paintCover(bytes: Uint8Array): Promise<ImageBitmap> {
 }
 
 /**
- * The hill's real woods, from LiDAR: their cover on the ground, so the cut runs show as cuts, and
+ * The hill's woods, from canopy heights: their cover on the ground, so the cut runs show as cuts, and
  * single trees standing on it. Without the files the map is whole, only barer.
  */
 export function SkiForest({
+  treeSource,
   coverUrl,
   treesUrl,
   beforeId,
   treesBeforeId,
   visible,
 }: {
+  treeSource: TreeSource
   coverUrl: string
   treesUrl: string
   /** The cover goes under this layer. */
@@ -87,7 +93,7 @@ export function SkiForest({
       opacity={1}
       beforeId={beforeId}
       visible={visible}
-      attribution={CREDIT}
+      attribution={CREDIT[treeSource]}
     />
   )
 }
