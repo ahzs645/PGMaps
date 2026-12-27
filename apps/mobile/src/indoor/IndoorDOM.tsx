@@ -10,6 +10,7 @@ import { indoors } from '@/pages/dev-indoor-maps/campusJourney'
 import { groundReader, networkSlopes, type GroundHeight } from '@/pages/dev-indoor-maps/campusGround'
 import grid from '@/pages/dev-indoor-maps/campus-ground.json'
 import { drawingAppearance } from '@/pages/dev-indoor-maps/presentation'
+import { isPoint } from '@/pages/dev-indoor-maps/hiddenPlaces'
 import { visitorLabels } from '@/pages/dev-indoor-maps/roomLabels'
 import { campusData, itinerary, loadCampus, located, openLink, solve } from './campus'
 import { toByteArray } from 'base64-js'
@@ -141,7 +142,7 @@ function mount(
     view = campus.mount(
       host,
       (status) => send({ type: 'status', status }),
-      (place) => send({ type: 'pick', place: located(place) }),
+      (place) => !isPoint(place) && send({ type: 'pick', place: located(campus.directory.get(place.key) ?? place) }),
       (next) => {
         level = next
         if (drawing) send({ type: 'floor', level })

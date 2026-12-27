@@ -9,11 +9,12 @@ import type { ReadonlyRef } from '@/lib/readonlyRef'
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import { campusShells, closedDoors, closedWith, type Materials } from './closedBuildings'
 import { BURIED } from './courtyard'
+import { basementSlab, inParts, standingWhole, type PartedShell } from './buildingParts'
 import { standingPlaces, standingVertices } from './outdoorPieces'
 import type { CampusHistory, CampusThen } from './campusHistory'
 import type { CampusSite } from './campusSite'
 import { shellOwners, withoutBuildings } from './shellOwners'
-import type { FloorPicker } from './FloorLayers'
+import type { FloorPicker, WholeBuildings } from './FloorLayers'
 import {
   deckElevation,
   exteriorCut,
@@ -25,6 +26,7 @@ import {
   storeyElevation,
   terrainOffset,
   venueFrame,
+  type DisplayStorey,
   type Frame,
   type Venue,
 } from './mapFloors'
@@ -144,6 +146,7 @@ function useOthers(
   frame: Frame,
   dark: boolean,
   strength: ReadonlyRef<number>,
+  onWhole: OnWhole,
   materials?: Materials,
   left?: ReadonlySet<string>,
   /** The small ones that were not there yet, by id. */
@@ -166,10 +169,12 @@ function useOthers(
     })
     // After the exteriors, as the lights are. Those replace the terrain's depth, and would draw over a chimney in front.
     map.addLayer(layer, aboveExterior(map))
+    onWhole({ apart: vertices })
     return () => {
+      onWhole({ apart: undefined })
       if (map.getLayer(OTHERS)) map.removeLayer(OTHERS)
     }
-  }, [map, isLoaded, frame, dark, strength, materials, left, pieces])
+  }, [map, isLoaded, frame, dark, strength, onWhole, materials, left, pieces])
 }
 
 const SIGNS_AND_FENCES = 'unbc-signs-and-fences'
@@ -208,6 +213,7 @@ function addStanding(map: MapGL, id: string, frame: Frame, vertices: Float32Arra
 }
 
 /** Hands over what a layer has standing outdoors, by the layer's name, for the floors to draw too. */
+export type OnWhole = (buildings: WholeBuildings) => void
 export type OnStanding = (layer: string, vertices?: Float32Array) => void
 
 /** The lights, stairs, ramps and the fire circle, each standing on the ground the map draws there. A floor
@@ -311,6 +317,10 @@ function useExterior(
     walk?: { upperWalk: DeckWalk; dark: boolean }
     /** Walls under the part of Floor 1 that stands above the cut. */
     raised?: Float32Array
+    /** Floor 1 round the basement. */
+    slab?: Float32Array
+    /** Which part of the buildings each corner belongs to. */
+    parts?: PartedShell
     /** The patterns of their real materials. */
     surface?: SurfacePattern
     raisedSurface?: SurfacePattern
@@ -327,7 +337,10 @@ function useExterior(
     const offsetMetres = () => terrainOffset(venue, map.getCenterElevation())
     const cut = () => {
       const storey = floors.current?.storey(venue)
-      return map.getPitch() > 0 || storey === '2' ? exteriorCut(storey, mesh.base) : undefined
+      if (!storey || !floors.current?.cover(venue)) return undefined
+      if (map.getPitch() > 0 || storey === '2') return exteriorCut(storey, mesh.base)
+      // From straight above, only what stands whole.
+      return mesh.parts && 0
     }
     const layer = sceneLayer(id, mesh.center, mesh.vertices, 0, {
       opacity,
@@ -341,6 +354,12 @@ function useExterior(
         cut() === undefined ? (mesh.shell.rooted ?? mesh.shell.common) : mesh.shell.common,
         mesh.vertices.length / 6,
       ],
+      groups: mesh.parts && {
+        of: mesh.parts.groups,
+        ends: mesh.parts.ends,
+        kept: () => mesh.parts!.whole(floors.current?.storey(venue) ?? '1'),
+        from: mesh.shell.rooted,
+      },
       hidden: mesh.shell.hidden,
       surface: mesh.surface,
       slopeBias: true,
@@ -354,7 +373,16 @@ function useExterior(
         verticalUnit: mesh.frame.metre,
         surface: mesh.raisedSurface,
       })
+    const slab =
+      mesh.slab &&
+      sceneLayer('unbc-basement-slab', mesh.center, mesh.slab, 0, {
+        opacity: () => (floors.current?.storey(venue) === 'B' ? floors.current.cover(venue) : 0),
+        offsetMetres,
+        verticalUnit: mesh.frame.metre,
+        replaceTerrain: [0, mesh.slab.length / 6],
+      })
     const before = aboveExterior(map)
+    if (slab) map.addLayer(slab, before)
     if (raised) map.addLayer(raised, before)
     const walk =
       mesh.walk &&
@@ -364,7 +392,11 @@ function useExterior(
         mesh.base,
         (at) => map.queryTerrainElevation(at),
         mesh.walk.dark,
-        () => (!walkShown?.current ? 0 : pathCeiling(floors.current?.storey(venue)) >= 2 ? 1 : opacity()),
+        () => {
+          if (!walkShown?.current) return 0
+          const storey = floors.current?.storey(venue)
+          return pathCeiling(storey) >= 2 || storey === 'B' ? 1 : opacity()
+        },
         offsetMetres,
       )
     if (walk) map.addLayer(walk.ground, before)
@@ -375,6 +407,7 @@ function useExterior(
       if (walk && map.getLayer(walk.ground.id)) map.removeLayer(walk.ground.id)
       if (map.getLayer(id)) map.removeLayer(id)
       if (raised && map.getLayer(raised.id)) map.removeLayer(raised.id)
+      if (slab && map.getLayer(slab.id)) map.removeLayer(slab.id)
     }
   }, [map, isLoaded, id, venue, mesh, floors, walkShown, strength, shown])
 }
@@ -406,6 +439,7 @@ export function CampusModel({
   walks,
   entrances,
   onStanding,
+  onWhole,
   strength = 1,
   then,
   site,
@@ -420,6 +454,8 @@ export function CampusModel({
   dark: boolean
   floors: ReadonlyRef<FloorPicker>
   onStanding: OnStanding
+  /** Hears of the buildings that stay whole while a floor is open. */
+  onWhole: OnWhole
   upperWalk?: DeckWalk
   /** Show `upperWalk`, the part of the outdoor paths on the raised decks. */
   outdoorPaths: boolean
@@ -462,15 +498,20 @@ export function CampusModel({
     const raised = real
       ? shellVertices(real.raised, frame, dark, { base, foot: base - 0.02 })
       : raisedWallVertices(raisedWalls, frame, dark, ground?.base)
+    const surface = real && materials.paintMaterials(vertices, real.main, dark, foot - base)
+    const { hidden = 0, common, rooted = common } = shell
+    const parts = inParts(vertices, frame, foot, [hidden, common, rooted], surface?.values, dark)
     return {
       center: frame.at(0, 0),
-      shell,
-      vertices,
-      surface: real && materials.paintMaterials(vertices, real.main, dark, foot - base),
+      shell: { ...shell, hidden: parts.marks[0], common: parts.marks[1], rooted: parts.marks[2] },
+      vertices: parts.vertices,
+      parts,
+      surface: surface && { ...surface, values: parts.extra! },
       base: ground?.base,
       frame,
       walk: upperWalk && { upperWalk, dark },
       raised,
+      slab: basementSlab(frame, dark, base),
       raisedSurface: real && materials.paintMaterials(raised, real.raised, dark, 0),
     }
   }, [frame, dark, ground, doors, upperWalk, materials])
@@ -498,12 +539,24 @@ export function CampusModel({
         : today,
     [today, owners, left],
   )
+  useEffect(() => {
+    const { parts, vertices, base } = main
+    const known = new Map<string, Float32Array>()
+    const joined = (storey: DisplayStorey) => {
+      const from = exteriorCut(storey, base)! * frame.metre
+      const found = known.get(storey) ?? standingWhole({ ...parts, vertices }, storey, from)
+      known.set(storey, found)
+      return found
+    }
+    onWhole({ joined })
+    return () => onWhole({ joined: undefined })
+  }, [main, frame, onWhole])
   const walkShown = useRef(outdoorPaths)
   const solid = useRef(strength)
   useExterior('unbc-building-187676', 'main', main, floors, walkShown, solid)
   useExterior('unbc-building-187629', '11', lab, floors, undefined, solid, !left?.has('11'))
   useExterior('unbc-sport-roof', '14', centre, floors, undefined, solid, !left?.has('14'))
-  useOthers(frame, dark, solid, materials, left, pieces)
+  useOthers(frame, dark, solid, onWhole, materials, left, pieces)
   useCourtyard(frame, dark, onStanding, pieces)
   useThings(SIGNS_AND_FENCES, frame, dark, things, onStanding)
   useThings(TREES, frame, dark, trees)

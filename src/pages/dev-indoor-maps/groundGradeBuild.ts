@@ -385,10 +385,13 @@ export function buildGrade(
   // The Agora's round steps and the library's low roofs in `outside/` are in the place of the model's own, and lower.
   const slope = (part: OutsidePart) =>
     part.look === 'roof-slope' || ('roof' in part && part.roof?.look === 'roof-slope')
+  // The smooth ground would cover the Library's lower landing and the foot of its planter.
+  const lowerCourt = ({ what }: OutsidePart) => /^(Steps|Low steps|Landing between|Raised|Ledge)/.test(what)
   const lower = [
     ['07-great-stair', ({ shape }: OutsidePart) => shape === 'round'],
     ['05-east-wing', slope],
     ['07-north-court', slope],
+    ['05-court-stair', lowerCourt],
   ] as const
   /** Every cell under these parts of a group in `outside/`, with the part's height there. */
   const underParts = (
@@ -631,6 +634,9 @@ export function buildGrade(
     ['07-planted-roofs', () => true],
     ['07-west-terrace', () => true],
     ['07-winter-garden', ({ what }) => what === 'Flat side roof' || what.startsWith('Planted bank')],
+    ['05-court-stair', lowerCourt, -1],
+    // You see in between Neyoh's two pairs of glass doors.
+    ['residence-1-middle', ({ what }) => /^ground storey under|^Sill of the lower/.test(what)],
   ]
   for (const [id, own, least = 0] of covers)
     underParts(id, own, (cell, height) => {

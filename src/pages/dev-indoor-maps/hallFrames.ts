@@ -9,6 +9,8 @@ type XY = [number, number]
 
 interface Common {
   what: string
+  /** `false` keeps a part's measurements and takes it out of every view (`shownParts`). */
+  shown?: boolean
   material: string
   /** The same again at the other side of the hall. */
   mirror?: boolean
@@ -65,6 +67,10 @@ export interface Hall {
   steps?: { area: number[]; heights: number[][] }[]
   parts: HallPart[]
 }
+
+/** The halls without the parts that are switched off. */
+export const shownParts = (halls: readonly Hall[]): Hall[] =>
+  halls.map((hall) => ({ ...hall, parts: hall.parts.filter(({ shown }) => shown !== false) }))
 
 /** One flat face: its corners in order, and where they are on it in metres for the pattern. */
 export interface Face {

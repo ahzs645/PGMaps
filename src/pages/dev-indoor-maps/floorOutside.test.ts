@@ -4,17 +4,16 @@ import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
+import { partAt, standsWhole } from './buildingParts'
 import type { Campus, Floor } from './campus'
 import ground from './campus-ground.json'
-import { withOutsideNow, withoutFloor } from './floorOutside'
+import { withOutsideNow } from './floorOutside'
 import { dressFloor } from './indoorMaterials'
 import { indoorRow } from './indoorPalette'
 import { mainFloorScene, venueFrame } from './mapFloors'
 import { modelRooms } from './modelNumbers'
-import { withOutside } from './outside'
 import { outsideOf } from './outsideGroups'
 import { readDetails } from './roomAreas'
-import { holds } from './shellSurfaces'
 import visitor from './visitor.json'
 
 const read = (name: string) => readFileSync(new URL('./' + name, import.meta.url))
@@ -116,29 +115,22 @@ it('gives what it added its own materials', () => {
   expect(height).toBeLessThan(12)
 })
 
-describe.each(['3', '4'] as const)('a building without Floor %s', (floor) => {
-  const areas = withoutFloor[floor]!.map((area) => area.map((p) => [...p]))
-
-  it('has no room of that floor', () => {
-    const rooms = numbers.filter((room) => room.floor === floor)
-    expect(rooms.length).toBeGreaterThan(30)
-    const wrong = rooms.filter(({ at: [x, z] }) => areas.some((ring) => holds(ring, x, z)))
-    expect(wrong.map(({ number }) => number)).toEqual([])
-  })
-
-  it('keeps its roof where that is over the cut', () => {
-    const closed = withOutside(exterior, outsideOf('main'), 'simple')
-    const { drawing, own } = withOutsideNow(load(floor), floor, exterior, outsideOf('main'), 'simple', closed)
-    const outsideOnly = { details: { mesh: closed } } as unknown as Drawing
-    // The ridge of the Agora, and on Floor 3 the middle of the Teaching and Learning Building's roof too.
-    const places = [[-10, 71], ...(floor === '3' ? [[57, -87]] : [])]
-    for (const [x, z] of places) {
-      const top = topAt(outsideOnly, x, z)
-      expect(top).toBeGreaterThan({ '3': 7.4, '4': 10.4 }[floor])
-      expect(topAt(drawing, x, z)).toBeCloseTo(top, 3)
+it.each(['2', '3', '4'] as const)('leaves the buildings without Floor %s to the closed exterior', (floor) => {
+  const from = { '2': 4.4, '3': 7.4, '4': 10.4 }[floor]
+  const outside = outsideOf('main')
+  const over = ({ details: { mesh } }: Drawing) => {
+    const { positions: p, indices } = mesh!
+    let count = 0
+    for (let i = 0; i < indices.length; i += 3) {
+      const at = [0, 1, 2].map((k) => 3 * indices[i + k])
+      const [x, y, z] = [0, 1, 2].map((c) => (p[at[0] + c] + p[at[1] + c] + p[at[2] + c]) / 3)
+      if (y > from && standsWhole(partAt(x, z), floor)) count++
     }
-    expect(own!.first + own!.materials.length).toBe(
-      (load(floor).positions.length + drawing.details.mesh!.positions.length) / 3,
-    )
-  })
+    return count
+  }
+  expect(over(withOutsideNow(load(floor), floor, exterior, outside, 'simple').drawing)).toBeGreaterThan(20)
+  const { drawing } = withOutsideNow(load(floor), floor, exterior, outside, 'simple', true)
+  // At most a corner of something that stands next to one.
+  expect(over(drawing)).toBeLessThan(5)
+  expect(drawing.indices).toBe(load(floor).indices)
 })

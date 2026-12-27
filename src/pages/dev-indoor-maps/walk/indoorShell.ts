@@ -2,7 +2,7 @@
  * The closed buildings for someone inside: the outside walls with their windows open on this storey, and the undersides
  * of the roofs. It takes the place of the closed exterior of `outdoors.ts` while a floor is on show. No DOM, no map.
  */
-import type { ClosedFaces } from '../floorOutside'
+import type { ClosedFaces } from '../closedBuildings'
 import { fallbackGround, venueOf, type Storey } from '../mapFloors'
 import ground from '../campus-ground.json'
 import { split, type Point } from '../shellSurfaces'

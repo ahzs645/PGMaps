@@ -69,7 +69,8 @@ describe('floors on the map', () => {
     for (const floor of ['11-2', '14-1', '14-2', '14-3'] as const) {
       expect(exteriorCut(floor, base)).toBeCloseTo(storeyElevation(floor), 1)
     }
-    expect(exteriorCut('B')).toBeUndefined()
+    // The buildings with a basement are cut at Floor 1 round it.
+    expect(exteriorCut('B', base)).toBe(exteriorCut('1', base))
     expect(exteriorCut(undefined)).toBeUndefined()
   })
 

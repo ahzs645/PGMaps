@@ -9,7 +9,7 @@ import ground from './campus-ground.json'
 import data from './indoor-materials.json'
 import hallData from './indoor-halls.json'
 import { floorVertex, type FloorLook } from './floorMesh'
-import { awayFrom, toHall, within, type Hall } from './hallFrames'
+import { awayFrom, shownParts, toHall, within, type Hall } from './hallFrames'
 import { hallMesh, planOf, type Upright } from './hallMesh'
 import { indoorColour, indoorRow, indoorTable, materialOf, type Rgb } from './indoorPalette'
 import { storeyElevation, venueOf, type DisplayFloor, type Frame } from './mapFloors'
@@ -22,7 +22,7 @@ export { legendColour } from './indoorPalette'
 const blockSides = new Set(data.blockSides.map((hex) => parseInt(hex, 16)))
 const isRoomFloor = (colour: number) => data.roomFloors.includes(materialOf(colour) ?? '')
 
-export const halls = hallData.halls as unknown as Hall[]
+export const halls = shownParts(hallData.halls as unknown as Hall[])
 const WALL_SIDE = 0xa3a3a0
 
 /** How far a room's block stands above its floor. What is left keeps the tint clear of the slab. */

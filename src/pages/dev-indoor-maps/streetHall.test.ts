@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { hallFaces, type Hall } from './hallFrames'
+import { hallFaces, shownParts, type Hall } from './hallFrames'
+import hallData from './indoor-halls.json'
 import { halls } from './indoorMaterials'
 
 const named = (id: string) => halls.find((hall) => hall.id === id)!
@@ -16,6 +17,19 @@ describe('Student Street and the ceilings of Building 07', () => {
     expect(Math.min(...all)).toBeLessThan(0.05)
     expect(Math.max(...all)).toBeLessThan(12)
     expect(Math.max(...all)).toBeGreaterThan(7)
+  })
+
+  it('keeps the measurements of the flags that hung there and shows none of them', () => {
+    const cloths = /cloth|flag|banner/i
+    const drawn = hallData.halls as unknown as Hall[]
+    const measured = drawn.find(({ id }) => id === 'student-street')!.parts.filter(({ what }) => cloths.test(what))
+    expect(measured.flatMap(({ at }) => at ?? [])).toHaveLength(28)
+    expect(shownParts(drawn)).toEqual(halls)
+    expect(named('student-street').parts.filter(({ what }) => cloths.test(what))).toEqual([])
+    // Only what is switched off is missing.
+    expect(named('student-street').parts).toHaveLength(
+      drawn.find(({ id }) => id === 'student-street')!.parts.length - measured.length,
+    )
   })
 
   it('raises the seats of the Winter Garden in six equal rises of half a metre', () => {
