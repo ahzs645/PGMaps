@@ -105,6 +105,9 @@ lifts, names, signs and closures over them. It is not the resort's map and copie
   hides. `hillOnPicture` (`trailMap.ts`) gives `SkiMapLayers` the same hill in the picture's places, so ratings, closures,
   search, filters, the table, details, the profile's marker and a planned route all work there. A hidden stretch is dotted.
   A choice no part of which can be seen says so.
+- A line lies on the painted ground, not at its own heights, which are true only at OpenStreetMap's points: between them it
+  would sink under a rise and count as hidden. One that only grazes a crest (`GRAZE_PX`) stays in view. The trees keep clear
+  of the lines in view, so the pictures and `<hill>-trail-map.json` are always built and committed together.
 - The picture lies on a flat map round 0, 0 with no basemap, north up and untilted; `withinPicture` keeps it across the
   width. The camera is still `useTerrainFraming`'s. A phone opens on the middle of the hill, large enough to read.
 - **Picture style** in the Layers panel, Painted or Simple, is kept as `pgmaps-ski-hills-trail-map`. Each style is a file of
