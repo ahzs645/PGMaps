@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { skiDestinations } from './skiDestinations'
+import { skiMaps } from './skiDestinations'
 import { itemProfile, hillItems, skiHillPlace, steepestPart, type SkiHill } from './skiHill'
 import { hillClock, horizonAt, sunHours, sunInShort, type HillHorizon } from './sunHours'
 
@@ -76,7 +76,7 @@ describe('the words', () => {
   })
 })
 
-describe.each(Object.keys(skiDestinations))('%s', (id) => {
+describe.each(Object.keys(skiMaps))('%s', (id) => {
   const hill: SkiHill = read(`${id}.json`)
   const ground: HillHorizon = read(`${id}-horizon.json`)
   const items = hillItems(hill, id).filter((item) => item.type === 'run' || item.type === 'lift')

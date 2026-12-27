@@ -359,7 +359,7 @@ const devEntries: DevEntry[] = [
   {
     title: 'Ski Hills',
     description:
-      'Explore Troll Resort, Hart Ski Hill and Revelstoke in 3D. Choose a run, plan a route or ride the mountain on skis or a snowboard.',
+      'Check snow and weather on Otway’s Nordic trails in Prince George, or plan and ride downhill at Troll Resort, Hart Ski Hill and Revelstoke.',
     href: '/dev/ski-hills',
     icon: MountainSnow,
     color: 'bg-sky-700',

@@ -61,6 +61,17 @@ export interface SkiArea {
 
 export interface SkiHill {
   id: string
+  /** Cross-country trail sections retain OSM direction. Terrain is sampled at cell centres. */
+  nordic?: {
+    west: number
+    north: number
+    dx: number
+    dy: number
+    step: number
+    columns: number
+    rows: number
+    decimetres: number[]
+  }
   osmDate: string
   licence: string
   /** A footprint around mapped trails where the ski area has no mapped boundary. */
@@ -177,7 +188,8 @@ export function hillItems(hill: SkiHill, name: string): SkiItem[] {
     (run) => {
       if (run.park) return 'Terrain Park'
       const rating = hardestRating(run)
-      return rating ? `${PLAIN_RATING[rating]} run` : 'Unrated run'
+      const noun = hill.nordic ? 'trail section' : 'run'
+      return `${rating ? PLAIN_RATING[rating] : 'Unrated'} ${noun}`
     },
     (run) => run.parts[0].way,
   )
@@ -361,7 +373,9 @@ export function runFeatures(
           label: label || (titles.get(run.id) ?? ''),
           named: label !== '',
           rating: rating ?? 'none',
-          width: groomedWidth(run, rating),
+          // Nordic dimensions and daily grooming are unknown. Keep the trail
+          // stroke without painting the downhill simulator's groomed cut.
+          width: hill.nordic ? 0 : groomedWidth(run, rating),
           closed: state === 'closed',
           slow: run.slow,
         },

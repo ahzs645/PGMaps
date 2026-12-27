@@ -11,6 +11,7 @@ import { matchesSkiRoute, restorePoint, routeAdvice } from './routePlan'
 
 function load(id: string) {
   const { ride, name } = hillById(id)!
+  if (!ride) throw Error('A shared downhill route requires a ride package')
   const map = JSON.parse(readFileSync(new URL(`./data/${id}.json`, import.meta.url), 'utf8')) as SkiHill
   return joinWinterHill(loadPackage(ride.package), hillItems(map, name))
 }
