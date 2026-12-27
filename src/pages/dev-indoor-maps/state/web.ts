@@ -7,13 +7,12 @@ import { readCampusPhoto } from '../campusPhotoFile'
 import type { OverlapRequest } from '../campusOverlap'
 import { readCameraFile } from '@/lib/photoMatching/matchedCamera'
 import { readDrawing, type DrawingPacket } from '../interiorDrawing'
-import floorUrl from '../facility-floors.json?url'
 import buildingUrl from '../building-plans.bin?url'
 import fifthUrl from '../fifth-plans.bin?url'
 import stairsUrl from '../fifth-stairs.bin?url'
 import { registerFifth, type FifthPlan } from '../fifthFloor'
 import cellsUrl from '../facility-cells.json?url'
-import { readDetails, readFacilityFloors, type FacilityDetails } from '../roomAreas'
+import { readDetails } from '../roomAreas'
 import marksUrl from '../campus-marks.json?url'
 import siteUrl from '../campus-site.json?url'
 import { readCampusSite } from '../campusSite'
@@ -24,7 +23,7 @@ import officesUrl from '../campus-directory.json?url'
 import { officeDirectory, type OfficePacket } from '../offices'
 import numberUrl from '../model-numbers.json?url'
 import { modelRooms, type NumberPacket } from '../modelNumbers'
-import type { VisitorFloors } from '../visitorFloors'
+import { readFacilityFloors, type FacilityPlans } from '../visitorFloors'
 import groundUrl from '../campus-ground.bin?url'
 import groundGrid from '../campus-ground.json'
 import { overBridges } from '../bridgeDecks'
@@ -395,11 +394,7 @@ function drawingAtom(review: boolean) {
           try: async (signal) => {
             if (import.meta.env.DEV && review)
               return readDrawing(await files.json<DrawingPacket>('/__indoor/campus-interiors.json', signal))
-            const [plans, cells] = await Promise.all([
-              files.json<VisitorFloors>(floorUrl, signal),
-              files.json<FacilityDetails>(cellsUrl, signal),
-            ])
-            return readFacilityFloors(plans, cells)
+            return readFacilityFloors(await files.json<FacilityPlans>(cellsUrl, signal))
           },
           catch: failed,
         })

@@ -24,7 +24,7 @@ export function forestryStop(network: Walking): Stop {
   }
 }
 
-// The candidate lobby door is on the east face of City outline 187629.
+// The front door, at the end of the greenhouse aisle by Campus Ring Road.
 // This is separate from the end of L16. Neither stop grants entry.
 export const labDoor: XY = [-122.8156345, 53.8932276]
 export const facilityName = (code: Facility) =>
@@ -266,15 +266,17 @@ connect('lift-upper', 'lift', 'liftHigh', 'Lobby elevator', 'elevator')
 
 // Stay on the corridor side of the offices. Never route through labs.
 const first = level('11-1')
-first('entry', 0.5, -16.8)
+first('entry', -5.7, 20.4)
 first('11-121', 0.5, -15.9, 'Lobby')
 first('11-120', 0.6, -12, 'Corridor')
 first('11-101A', 3, -5.9, 'Foyer')
 first('11-110', 4.15, -5.5, 'Washroom')
 first('labLow', -1.65, -14.95)
-walk('entry', '11-121')
-walk('11-121', '11-120')
-walk('11-120', '11-101A', [0.6, -5.9])
+first('corridor', 0.6, -5.6)
+walk('entry', 'corridor', [-5.7, -5.6])
+walk('corridor', '11-101A', [3, -5.6])
+walk('corridor', '11-120')
+walk('11-120', '11-121')
 walk('11-101A', '11-110')
 // The stair doors are perpendicular. Start and finish the transfer at
 // the landings, rather than drawing level walks along the stair flights.

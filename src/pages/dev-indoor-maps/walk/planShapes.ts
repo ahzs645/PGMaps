@@ -5,9 +5,6 @@ export const threes = (list: readonly number[], up: number) =>
   Array.from({ length: list.length / 9 }, (_, i) =>
     [0, 3, 6].map((k): Spot => [list[9 * i + k], list[9 * i + k + 1] + up, list[9 * i + k + 2]]),
   )
-/** The tops of the walls, which the drawings cut at one height. */
-export const topsOf = (walls: readonly number[]) => threes(walls, 0).filter((shape) => shape.every(([, y]) => y > CUT))
-export const CUT = 2.6
 const inside = ([a, b, c]: readonly Spot[], x: number, z: number) => {
   const side = (p: Spot, q: Spot) => (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - p[0])
   const [r, s, t] = [side(a, b), side(b, c), side(c, a)]

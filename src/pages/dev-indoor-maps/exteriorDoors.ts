@@ -6,6 +6,7 @@ import type { Outline } from './campus'
 import ground from './campus-ground.json'
 import heights from './door-heights.json'
 import { entranceCandidates } from './entrances'
+import { facilityDoors } from './facilityDoors'
 import { facilityPaths, type Facility } from './facilityRoutes'
 import { storeyElevation, venueOf, type Storey, type Venue } from './mapFloors'
 import type { Walking, XY } from './walking'
@@ -24,6 +25,8 @@ export interface WallDoor {
   /** How far over that the door is drawn, to stand on the real ground. The rooms and routes keep to the sill. */
   lift: number
   width: number
+  /** Nobody is led in by it. */
+  exit?: true
 }
 
 /** How far the doors are drawn over their height in the model (`door-heights.json`, worked out by `groundGradeBuild.ts`). */
@@ -41,6 +44,7 @@ interface Way {
   /** Where the entrance's path crosses the sill. */
   sill: XY
   height: number
+  exit?: true
 }
 
 /** Entrances whose sill is at a stair behind the outside wall: a place inside the building's own door, and its middle. */
@@ -50,6 +54,8 @@ const outerDoors: Record<string, [inside: XY, door: XY]> = {
     [-18.12, -132.02],
   ],
 }
+
+const heightOf = (level: Storey) => storeyElevation(level) - storeyElevation(`${venueOf(level) as Facility}-1`)
 
 function waysIn(network: Walking): Way[] {
   return [
@@ -67,9 +73,12 @@ function waysIn(network: Walking): Way[] {
           storey: level,
           inside: points[1],
           sill: points[0],
-          height: storeyElevation(level) - storeyElevation(`${venueOf(level) as Facility}-1`),
+          height: heightOf(level),
         }),
       ),
+    ...facilityDoors.map(
+      ({ level, up = 0, ...door }): Way => ({ ...door, storey: level, height: heightOf(level) + up }),
+    ),
   ]
 }
 
@@ -147,7 +156,7 @@ const lifts: Record<string, number> = heights.doors
 export function wallDoors(network: Walking, shells: Record<Venue, Outline>) {
   const doors: WallDoor[] = []
   const missing: string[] = []
-  for (const { id, storey, inside, sill, height } of waysIn(network)) {
+  for (const { id, storey, inside, sill, height, exit } of waysIn(network)) {
     const venue = venueOf(storey)
     const { walls, openings } = facesOf(shells[venue])
     const reach = Math.hypot(sill[0] - inside[0], sill[1] - inside[1])
@@ -206,6 +215,7 @@ export function wallDoors(network: Walking, shells: Record<Venue, Outline>) {
       sill: height,
       lift: lifts[id] ?? 0,
       width: Math.min(WIDE, Math.max(NARROW, room)),
+      ...(exit && { exit }),
     })
   }
   return { doors, missing }

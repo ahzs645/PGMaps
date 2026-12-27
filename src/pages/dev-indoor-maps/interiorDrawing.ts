@@ -37,6 +37,8 @@ export type DrawingFloor = {
   cells?: DrawingCell[]
   strokes: number[]
   walls: number[]
+  /** Desks and counters, like the walls but lower. */
+  counters?: number[]
   doors: number[]
   /** Indices into the facility door quads, independent of graph connections. */
   roomDoors?: number[]

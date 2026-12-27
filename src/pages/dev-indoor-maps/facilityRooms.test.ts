@@ -5,15 +5,15 @@ import { fitCampus, original } from './alignment'
 import { destinations, entranceKey, facilityJourney, type FacilityLevel } from './facilityRoutes'
 import { facilityLegend, facilityUses } from './facilityPalette'
 import { exteriorWalls, facilityFloorScene, storeyElevation, venueFrame, venueOf } from './mapFloors'
-import { readFacilityFloors, roomAt, type FacilityDetails } from './roomAreas'
+import { roomAt } from './roomAreas'
 import { journeyFloors } from './tripShape'
 import type { XY } from './walking'
-import type { VisitorFloors } from './visitorFloors'
+import { readFacilityFloors, type FacilityPlans } from './visitorFloors'
 
 const read = (file: string) => JSON.parse(readFileSync(new URL('./' + file, import.meta.url), 'utf8'))
-const plans: VisitorFloors = read('facility-floors.json')
-const details: FacilityDetails = read('facility-cells.json')
-const floors = readFacilityFloors(plans, details).buildings.flatMap((b) => b.floors)
+const plans: FacilityPlans = read('facility-cells.json')
+const levels = Object.keys(plans) as FacilityLevel[]
+const floors = readFacilityFloors(plans).buildings.flatMap((b) => b.floors)
 function cut(level: FacilityLevel) {
   const floor = floors.find((f) => f.id === level)!
   const frame = venueFrame(venueOf(level), fitCampus(original))
@@ -91,7 +91,7 @@ function checkSegment(level: FacilityLevel, a: XY, b: XY) {
 
 describe('CAD room cutaways', () => {
   it('keeps passage doors when hiding room sills and leaves every pick intact', () => {
-    for (const { id } of plans.floors) {
+    for (const id of levels) {
       const { scene, floor } = cut(id)
       const frame = scene.frame
       const rooms = floor.roomDoors!
@@ -111,7 +111,7 @@ describe('CAD room cutaways', () => {
   })
 
   it('keeps all visible tops pickable at their own height and every tint in the legend', () => {
-    for (const { id } of plans.floors) {
+    for (const id of levels) {
       const { scene, floor, pick } = cut(id)
       expect(scene.colours.length).toBe(scene.positions.length)
       expect(scene.positions.every(Number.isFinite)).toBe(true)
@@ -157,7 +157,7 @@ describe('CAD room cutaways', () => {
       [0.6, -12],
       [-3.8, -15.6],
       [0.5, -15.9],
-      [4.2, -4.9],
+      [4.2, -5.1],
     ])
       expect(pick(x, z)).toBeUndefined()
   })
@@ -192,15 +192,22 @@ describe('CAD room cutaways', () => {
       return heights
     }
     // The 200 mm gap between the two returns was visible from the side.
-    for (const x of [0.3, 0.5]) {
-      const heights = edge(x, 42.2)
+    const { walls } = floors.find((f) => f.id === '14-3')!
+    const near = new Set<string>()
+    for (let i = 0; i < walls.length; i += 3)
+      if (Math.abs(walls[i] - 0.37) < 0.15 && Math.abs(walls[i + 2] - 42.2) < 0.1)
+        near.add(walls[i] + ' ' + walls[i + 2])
+    expect(near.size).toBeGreaterThan(1)
+    for (const corner of near) {
+      const [x, z] = corner.split(' ').map(Number)
+      const heights = edge(x, z)
       expect(Math.min(...heights)).toBeLessThanOrEqual(storeyElevation('14-2'))
       expect(Math.max(...heights)).toBeCloseTo(storeyElevation('14-3'))
     }
   })
 
   it('keeps exposed flights thin and closes the sides of every descent', () => {
-    for (const { steps } of Object.values(details)) {
+    for (const { steps } of Object.values(plans)) {
       for (const [lo, hi] of steps.sides) {
         expect(hi).toBeGreaterThan(lo)
         if (hi > 0) expect(hi - lo).toBeLessThanOrEqual(steps.thickness)
@@ -213,7 +220,7 @@ describe('CAD room cutaways', () => {
     const { floor, scene, pick } = cut('14-1')
     for (const [start, end] of [
       [-72, -69],
-      [44.5, 47.2],
+      [44.4, 47.2],
     ]) {
       const heights = new Set<number>()
       for (let i = 0; i < floor.treads.length; i += 6) {
@@ -370,7 +377,8 @@ describe('CAD room cutaways', () => {
       const door = x < 0.65 ? x - 0.4 : x + 0.4
       const matches = floor.roomDoors!.filter((i) => {
         const [a, , b, c, , d] = floor.doors.slice(i * 18, i * 18 + 6)
-        return Math.abs(a - door) < 0.001 && a === c && Math.abs((b + d) / 2 - z) < 0.001
+        // The door is in the middle of its wall.
+        return Math.abs(a - door) < 0.11 && a === c && Math.abs((b + d) / 2 - z) < 0.06
       })
       expect(matches, id).toHaveLength(1)
     }

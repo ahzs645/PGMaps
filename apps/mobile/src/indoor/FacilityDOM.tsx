@@ -6,8 +6,7 @@ import type { FacilityLevel, FacilitySection } from '@/pages/dev-indoor-maps/fac
 import { interiorScene, type StepCards } from '@/pages/dev-indoor-maps/interiorScene'
 import { drawingAppearance } from '@/pages/dev-indoor-maps/presentation'
 import { roomLabel } from '@/pages/dev-indoor-maps/roomLabels'
-import { readFacilityFloors } from '@/pages/dev-indoor-maps/roomAreas'
-import drawings from '@/pages/dev-indoor-maps/facility-floors.json?raw'
+import { readFacilityFloors } from '@/pages/dev-indoor-maps/visitorFloors'
 import cells from '@/pages/dev-indoor-maps/facility-cells.json?raw'
 import { useLiveAction } from '../components/useLiveAction'
 
@@ -28,7 +27,7 @@ type Props = {
 
 // The pinned campus viewer has its own Three.js runtime. Load the secondary
 // floor renderer only for buildings 11 and 14, in its own document.
-const floors = readFacilityFloors(JSON.parse(drawings), JSON.parse(cells)).buildings.flatMap((b) => b.floors)
+const floors = readFacilityFloors(JSON.parse(cells)).buildings.flatMap((b) => b.floors)
 
 export default function FacilityDOM({ plan, dark, level, room, section, cards, reset, pick, ready }: Props) {
   const host = useRef<HTMLDivElement>(null)

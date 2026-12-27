@@ -740,10 +740,14 @@ export function facilityFloorScene<L extends FacilityLevel | '5'>(
     },
     level === '5' ? 0.02 : 0,
   )
-  const { walls } = floor
+  const block = (faces: readonly number[], top: number[], side: number[], height: number) =>
+    add(
+      faces.map((v, i) => (i % 3 === 1 ? Math.min(v, height) : v)),
+      (t) => (faces[t * 9 + 1] === faces[t * 9 + 4] && faces[t * 9 + 1] === faces[t * 9 + 7] ? top : side),
+    )
   // Cut at waist height like the main building's, so rooms show over the near wall.
-  const low = walls.map((v, i) => (i % 3 === 1 ? Math.min(v, WALL) : v))
-  add(low, (t) => (walls[t * 9 + 1] === walls[t * 9 + 4] && walls[t * 9 + 1] === walls[t * 9 + 7] ? top : side))
+  block(floor.walls, top, side, WALL)
+  block(floor.counters ?? [], channels(drawingColours.counter), channels(drawingColours.counterSide), WALL)
   // A vertical door panel disappears in plan. Draw the threshold between
   // its two jambs, above the walking surface, like the main floor drawing.
   function strip(

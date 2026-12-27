@@ -3,8 +3,6 @@ import { gunzipSync } from 'fflate'
 import { isStairNumber, rotunda, type LockerBank, type ModelRoom } from './modelNumbers'
 import { drawingColours } from './presentation'
 import type { Frame } from './mapFloors'
-import type { DrawingCell, DrawingFloor } from './interiorDrawing'
-import { readVisitorFloors, type VisitorFloors } from './visitorFloors'
 import type { XY } from './walking'
 
 /** Visitor room tops and cutaway details in millimetres, prepared by floor_details.py. */
@@ -305,79 +303,6 @@ export function mainAreas(frame: Frame, base: number, drawing: IndoorDrawing & {
   }
   rooms.delete(rotunda)
   return { rooms, labels, visitorCount }
-}
-
-/** Prepared on the registered CAD plans. All step dimensions in millimetres. */
-type FacilitySteps = {
-  thickness: number // depth of the exposed flights above this level
-  tops: number[][] // height and four corners in plan
-  sides: number[][] // lower and upper heights, then two ends in plan
-  edges: number[][] // tread height and the two ends of its nosing
-  omit: number[] // original slab triangles crossing stair wells
-  fill: number[] // replacements around those openings
-}
-export type FacilityDetails = Record<
-  string,
-  {
-    walls: number[]
-    doors: number[]
-    roomDoors?: number[]
-    /** Additional floor triangles at reviewed passage gaps, in millimetres. */
-    passages?: number[]
-    cells: DrawingCell[]
-    steps: FacilitySteps
-    /** Source quads crossing corrected doorways or representing CAD tread symbols. */
-    omitWalls?: number[]
-  }
->
-
-function addSteps(floor: DrawingFloor, steps: FacilitySteps) {
-  const point = (x: number, z: number, y: number) => [x / 1000, y / 1000, z / 1000]
-  function quad(a: number[], b: number[], c: number[], d: number[]) {
-    floor.stairs.push(...a, ...b, ...c, ...c, ...d, ...a)
-  }
-  for (const [h, x0, z0, x1, z1, x2, z2, x3, z3] of steps.tops) {
-    quad(point(x0, z0, h), point(x1, z1, h), point(x2, z2, h), point(x3, z3, h))
-    const bottom = h - steps.thickness
-    if (bottom > 0) quad(point(x3, z3, bottom), point(x2, z2, bottom), point(x1, z1, bottom), point(x0, z0, bottom))
-  }
-  for (const [lo, hi, x, z, u, v] of steps.sides)
-    quad(point(x, z, lo), point(u, v, lo), point(u, v, hi), point(x, z, hi))
-  for (const [h, x, z, u, v] of steps.edges) floor.treads.push(...point(x, z, h + 5), ...point(u, v, h + 5))
-}
-
-/** Expand the visitor drawings with the same grid corrections used to
- * polygonize the rooms. Keep route endpoints independent of room anchors. */
-export function readFacilityFloors(data: VisitorFloors, details: FacilityDetails) {
-  const floors = data.floors.map((plan) => {
-    const { walls, doors, steps, omitWalls } = details[plan.id]
-    const cuts = new Set(steps.omit)
-    const omit = new Set(omitWalls)
-    const kept = omit.size ? plan.walls.filter((_, i) => !omit.has(Math.floor(i / 8))) : plan.walls
-    return {
-      ...plan,
-      walls: kept.concat(walls),
-      doors: plan.doors.concat(doors),
-      fill: cuts.size ? plan.fill.filter((_, i) => !cuts.has(Math.floor(i / 6))) : plan.fill,
-      stairs: [],
-      treads: [],
-    }
-  })
-  const packet = readVisitorFloors({ ...data, floors })
-  for (const { floors } of packet.buildings) {
-    for (const floor of floors) {
-      const { passages = [], steps } = details[floor.id]
-      for (const fill of [passages, steps.fill]) {
-        for (let i = 0; i < fill.length; i += 2) floor.regions[0].positions.push(fill[i] / 1000, 0, fill[i + 1] / 1000)
-      }
-      floor.cells = details[floor.id].cells
-      floor.roomDoors = details[floor.id].roomDoors
-      addSteps(floor, steps)
-      if (floor.cells.some((cell) => cell.number && !floor.rooms.some((room) => room.number === cell.number)))
-        throw Error('Recheck the facility room against the visitor directory.')
-    }
-  }
-  return packet
 }
 
 /** First crossing of an extruded edge along the camera ray, including

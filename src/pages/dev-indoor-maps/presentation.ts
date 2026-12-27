@@ -113,6 +113,9 @@ export const drawingColours = {
   treads: '#bdd5c9',
   lockers: '#ff8a00',
   lockerSide: '#c55d11',
+  /** The desks and counters of the Sport Centre. */
+  counter: '#cdb48f',
+  counterSide: '#a28a66',
   /** Room-use tints, by the names OpenIndoorMaps reads them from. */
   rooms: {
     teaching: '#ffce7c',

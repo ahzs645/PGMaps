@@ -4,9 +4,8 @@ import * as materials from '../buildingMaterials'
 import pathsUrl from '../campus-paths.json?url'
 import { closedDoors, closedFaces } from '../closedBuildings'
 import cellsUrl from '../facility-cells.json?url'
-import plansUrl from '../facility-floors.json?url'
 import { venueOf, type Storey } from '../mapFloors'
-import { readFacilityFloors } from '../roomAreas'
+import { readFacilityFloors } from '../visitorFloors'
 import type { IndoorFiles } from '../state/walk'
 import trailsUrl from '../trails.json?url'
 import { createWalking } from '../walking'
@@ -34,15 +33,15 @@ export type IndoorAsk = { files: IndoorFiles } | { floor: Storey }
 export type IndoorAnswer = { indoors: Indoors } | { error: string; floor?: Storey }
 
 async function read() {
-  const [trails, paths, approaches, plans, cells] = await Promise.all(
-    [trailsUrl, pathsUrl, approachesUrl, plansUrl, cellsUrl].map(async (url) => {
+  const [trails, paths, approaches, cells] = await Promise.all(
+    [trailsUrl, pathsUrl, approachesUrl, cellsUrl].map(async (url) => {
       const response = await fetch(url)
       if (!response.ok) throw Error(`HTTP ${response.status}`)
       return response.json()
     }),
   )
   const network = createWalking(trails, paths, approaches)
-  const levels = readFacilityFloors(plans, cells).buildings.flatMap(({ floors }) => floors)
+  const levels = readFacilityFloors(cells).buildings.flatMap(({ floors }) => floors)
   return { network, levels: Object.fromEntries(levels.map((level) => [level.id, level])) as Drawings }
 }
 const outside = read()

@@ -5,6 +5,7 @@ import type { FittedTransformation } from '../dev-georeference/transforms'
 import { city } from './alignment'
 import type { Floor } from './campus'
 import { entranceCandidates } from './entrances'
+import { facilityDoors } from './facilityDoors'
 import { facilityPaths } from './facilityRoutes'
 import type { PlanExit, PlanSymbol, Site } from './floorPlan'
 import type { Point } from '@/lib/mapSheet/drawOps'
@@ -13,7 +14,7 @@ import type { ModelRoom } from './modelNumbers'
 import type { Walking, XY } from './walking'
 
 /** Each door outdoors, from its room to the sill. */
-export function planExits(network: Walking): PlanExit[] {
+export function planExits(network: Walking, waysOut = true): PlanExit[] {
   return [
     ...entranceCandidates(network).flatMap(({ floor, x, z, via, sill }): PlanExit[] =>
       via && sill ? [{ floor: floor as Floor, points: [[x, z], ...(via.slice(0, sill) as XY[])] }] : [],
@@ -21,12 +22,15 @@ export function planExits(network: Walking): PlanExit[] {
     ...facilityPaths()
       .filter((path) => path.kind === 'entrances')
       .map(({ level, points }): PlanExit => ({ floor: level, points: [...points].reverse() })),
+    ...facilityDoors
+      .filter(({ exit }) => waysOut || !exit)
+      .map(({ level, inside, sill }): PlanExit => ({ floor: level, points: [inside, sill] })),
   ]
 }
 
-/** The same doors on the ground, as longitudes and latitudes: each sill, and a point on the way in from it. */
+/** The ways in on the ground, as longitudes and latitudes: each sill, and a point on the way in from it. */
 export const outsideDoors = (network: Walking, fit: FittedTransformation) =>
-  planExits(network).map(({ floor, points }) => {
+  planExits(network, false).map(({ floor, points }) => {
     const frame = venueFrame(venueOf(floor), fit)
     const [inside, at] = points.slice(-2).map(([x, z]) => frame.at(x, z))
     return { floor, at, inside }
@@ -95,12 +99,10 @@ export function planSite(
         const [x, z] = via![sill! - 1]
         return { name: room + ', floor ' + floor, at: local(frame.at(x, z)) }
       }),
-      // The Sport Centre and the Forestry Laboratory.
-      ...outsideDoors(network, fit).flatMap(({ floor, at }) =>
-        venueOf(floor) === 'main'
-          ? []
-          : [{ name: venueOf(floor) + ', ' + storeyName(floor).toLowerCase(), at: local(at) }],
-      ),
+      // The front doors of the Sport Centre and the Forestry Laboratory, as there is a name at each one.
+      ...outsideDoors(network, fit)
+        .filter(({ floor }, i, all) => venueOf(floor) !== 'main' && all.findIndex((d) => d.floor === floor) === i)
+        .map(({ floor, at }) => ({ name: venueOf(floor) + ', ' + storeyName(floor).toLowerCase(), at: local(at) })),
     ],
     symbols: symbols.flatMap((symbol) =>
       symbol.floor === 'outdoors' ? [{ ...symbol, position: local(symbol.position) as XY }] : [],

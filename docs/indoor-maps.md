@@ -39,10 +39,13 @@ against the walls and review the public destination list separately.
 
 For the web cutaways, run `python3 scripts/indoor-maps/facility_rooms.py`
 after checking the registered floor atlas. This regenerates `facility-cells.json`
-with missing wall and doorway strokes, triangulated room tops and picking
-rings. The drawing and hit test share the same outlines. The `passages`
-triangles fill reviewed gaps at thresholds and aisle joins in millimetres.
-They remain visible with door sills hidden and grant no routing access.
+with the walls, counters, doors, floors, stairs, room tops and picking
+rings of each level, in millimetres. The drawing and hit test share the same outlines.
+The walls, counters and doors are from `facility-walls.json`, which
+`facility_walls.py` traces from the campus drawing (the DWG, private). It
+draws each wall as thick as in the drawing, so walls meet at every corner, joins the
+gaps at posts and glass, and fits each door between its jambs. The floor goes
+under the walls. `test_floor_build.py` fails when two walls leave a slit.
 The 23 Level 1 spaces include the four separate greenhouse compartments.
 On Level 2 the
 five office labels and washroom sit inside their own boundaries. Directions
@@ -1282,9 +1285,37 @@ The closed buildings have a door at each of the 29 entrances that directions use
 outside wall nearest the entrance's sill and takes the model's own door opening where there is one. The sill of 08-267 is at a stair behind the outside wall, so `outerDoors`
 has the place of its door: the model's own, at the end of the walk from the steps. An entrance added to the network gets its door without another step;
 `exteriorDoors.test.ts` fails if there is no wall for it. The colour campus map marks the same entrances with green
-arrows, and "Campus, with its entrances" names them, the Sport Centre's and the Forestry Laboratory's too. The
-Forestry Laboratory's door follows its floor plan, on the west side. Directions end on the east side, so check which
-is right on site.
+arrows, and "Campus, with its entrances" names them, the Sport Centre's and the Forestry Laboratory's too.
+
+`facilityDoors.ts` has the other outside doors of those two buildings. Their places are from the campus drawing. What
+they look like is from the street and campus photos; the buildings' web pages name no door but the main one. Directions
+still use one door of each: 14-200, and the glass front door of the laboratory at the head of the steps from Ring Road.
+Someone walking can go in by the doors that look public, and only leave by an exit (`exit`). Whether each is open to the
+public has not been checked on site.
+
+| Door | Seen in photos | In the walk |
+|---|---|---|
+| Sport Centre, south end of the lobby | Partly: the twin of the main entrance, two pairs of glass doors | In and out |
+| Sport Centre, offices | A glass leaf with glass at both sides, under the canopy | In and out |
+| Sport Centre, clinic, south-east corner | Only its roof and walk; a pair in the drawing | In and out |
+| Sport Centre, clinic, south-west corner | A glass door, level with the forecourt | In and out |
+| Sport Centre, training room | A plain pair | Out |
+| Sport Centre, terrace, two | A narrow glass leaf with a pane beside it | Out |
+| Sport Centre, west stair | A glass pair with tall glass over it | Out |
+| Sport Centre, field house stair | Partly | Out |
+| Sport Centre, gymnasium | Two plain pairs side by side | Out |
+| Sport Centre, gymnasium stair | A plain leaf at the turn of the stair, on higher ground | Drawn only |
+| Forestry Laboratory, front | A glass leaf in white with glass round it | In and out |
+| Forestry Laboratory, west | A tan steel leaf with a window, under a ribbed canopy | In and out |
+| Forestry Laboratory, yard | No | Out |
+
+The field house's north wall has four more pairs, seen from inside, and the rear wing five doors that are only in the
+drawing. They are left out. The Lower level is probably some 0.35 m higher than here (763.25 m rather than 762.92 m): the
+ground at its doors is 0.38 m over their sills, and at Main's within 0.13 m.
+
+`prepare-sport.py` gives every outside wall one line (`straight` in `facility_mesh.py`): the drawing's steps of up to
+30 cm at posts and doors joined the outer line, and cut corners became corners. The windows, canopies and roof rooms in
+`outside/research-sport.json` are on those lines, so move them when the outline changes.
 
 `doorShapes.ts` draws each door as a group of `outside.ts`, so it is cut, coloured and faded with its building. It
 takes the model's own door out and puts leaves, a frame and handles there, with the glass beside and over them. In
@@ -2004,7 +2035,7 @@ tests and check **Campus → Agora steps** and the campus zoom journey.
    only one confirmed indoor side. Keep the existing access rules.
    At the library bridge to 05-306, the two thin slots in the wall
    describe a single door. Use its full width between the jambs.
-   In the Sport Centre and Forestry Lab, test both sides of each CAD
+   For the lines of the older plans of the Sport Centre and Forestry Lab, test both sides of each CAD
    opening for a room and supported floor before hiding its marker.
    Keep exterior and stair openings visible. The six separate building
    plans use the existing interpreted spans between labelled regions.
@@ -2821,7 +2852,8 @@ A node can slide along its path when a line is corrected. The stops, doors,
 stairs and crosswalks stay on the same nodes.
 
 W64 and W65 are the walks at the south and east of the Agora. W66 to W70
-go round the Sport Centre: the south sidewalk, three doors and the way over
+go round the Sport Centre: the south sidewalk, three doors (the training room's on W67, the gymnasium stair's on W68
+and the west stair's on W70) and the way over
 to the south lot. W71 and W72 go round the pond by Lot B, and W74 round the
 building east of it. W75 to W80 are the walks of the older botanical garden, by the lookout, the ramp, the short bridge
 and the south rock garden, and the way in to the Rotary Pavilion. W72 crosses the long bridge. W73 joins W06 to L17 over Campus Ring Road. e8104 is a flight
@@ -2849,7 +2881,7 @@ the Bioenergy Plant. W102 goes from the head of the steps by Building 20 along i
   and the Childcare Centre, and the Childcare Centre's service gate; the garden road to the south-west and the garden
   track; the gravel roads west and north of the Bioenergy Plant, where there is a gate, and the trail through the woods (`north-woods-trail`)
   between them; the north-east door of Building 14, which no walk was seen to reach from the rest of campus.
-- Not seen: the doors at the ends of W84, W95 and W96. The paving up to them was.
+- Not seen: the doors at the ends of W84 and W95. The paving up to them was. W96 ends at the gymnasium's two pairs.
 
 Every path is in one connected network apart from L16, which goes through
 Building 04. The remaining loose ends are doors, parking lots (n0204, n0267,
@@ -3198,11 +3230,8 @@ same way, from their own drawings (`walk/venueFloor.ts`,
 reads their files itself. Only the building that someone is in is left
 out of the outdoors (`hides`). Floor missing between a room and its wall
 is filled in, and a door has a wall over it only where walls stand on
-both sides. The drawings leave out some walls of the Sport Centre, such as
-the fronts of the offices and the bowed walls of Main. `partitions.ts` puts
-one where two floors have a gap of 8 to 50 cm between them, clear of the
-doors. They are plain: what they are made of is not known. Only one outside door
-of each is known. The ground outdoors is left out where a floor has rooms
+both sides. What the walls inside are made of is not known, so they are plain.
+Their outside doors are in `facilityDoors.ts`. The ground outdoors is left out where a floor has rooms
 (`roomsOf`), and stays under the roof of a porch.
 
 The fronts of the theatres' steps come from `stepFronts.ts`, for the map
@@ -4399,8 +4428,7 @@ and continuation of runs across drawing breaks are schematic.
 They convey no additional access or field verification.
 
 The Northern Sport Centre uses the two lower court stair bays and the
-return geometry from the upper plan. `sport_stairs.py` keeps wall runs
-on both sides of the doors and leaves the exits separate from navigation.
+return geometry from the upper plan. Their exits are separate from navigation.
 These depictions do not establish an emergency route.
 
 The diagonal break on the left flight means the stairs continue.

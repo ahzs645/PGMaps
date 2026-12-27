@@ -8,24 +8,79 @@ import struct
 import numpy as np
 import shapely as sh
 
+from facility_rooms import polygon
 from surface_depth import resolve_shell_overlaps
 
 page = Path(__file__).resolve().parents[2] / 'src/pages/dev-indoor-maps'
 placement = json.loads((page / 'floor-placement.json').read_text())
-source = (page / 'facility-floors.json').read_bytes()
-if sha256(source).hexdigest() != placement['facilityFloors']:
+if sha256((page / 'facility-floors.json').read_bytes()).hexdigest() != placement['facilityFloors']:
     raise ValueError('Check the placement against the new plans.')
-plans = {p['id']: p for p in json.loads(source)['floors']}
+plans = json.loads((page / 'facility-cells.json').read_text())
 
 
 def envelope(level):
-    """Bridge doorway gaps, then trace only the outside of the walls in local metres."""
+    """Trace only the outside of the walls in local metres, across doorways and past posts, fins and free walls."""
     plan = plans[level]
-    walls = sh.convex_hull(sh.polygons(np.reshape(plan['walls'], (-1, 4, 2)) / 10))
-    floor = sh.polygons(np.reshape(plan['fill'], (-1, 3, 2)) / 10)
-    area = sh.union_all([*walls, *floor], grid_size=0.01)
+    area = sh.union_all([polygon([np.array(r) / 1000 for r in shape['rings']]) for shape in plan['floor'] + plan['walls']])
     closed = area.buffer(0.8, join_style='mitre').buffer(-0.8, join_style='mitre')
-    return sh.Polygon(max(sh.get_parts(closed), key=lambda g: g.area).exterior).simplify(0.24)
+    filled = sh.union_all([sh.Polygon(p.exterior) for p in sh.get_parts(closed)])
+    whole = filled.buffer(-0.45, join_style='mitre').buffer(0.45, join_style='mitre')
+    return max(sh.get_parts(whole), key=lambda g: g.area).simplify(0.06)
+
+
+def cross(a, b):
+    return a[0] * b[1] - a[1] * b[0]
+
+
+def straight(area, jog=0.3, cut=0.85):
+    """Give every wall one line and every corner one point.
+
+    The drawings step a wall by some centimetres at a post or a door, and tracing them cuts off some inner corners.
+    A step under `jog` metres joins the outer of its two lines, and an edge under `cut` metres askew at a corner goes.
+    """
+    points = np.array(sh.orient_polygons(area).exterior.coords)[:-1]
+    along = np.roll(points, -1, axis=0) - points
+    long = np.hypot(*along.T)
+    lines = [(p, d / n, n) for p, d, n in zip(points, along, long)]
+
+    def parallel(a, b, degrees):
+        return a[1] @ b[1] > np.cos(np.deg2rad(degrees))
+
+    def outer(a, b):
+        """The line of the longer one, through the outer of the two."""
+        way = max(a, b, key=lambda line: line[2])[1]
+        side = np.array([way[1], -way[0]])
+        return max(a, b, key=lambda line: line[0] @ side)[0], way, a[2] + b[2]
+
+    def step():
+        for i, line in enumerate(lines):
+            j, k = (i + 1) % len(lines), (i - 1) % len(lines)
+            before, after = lines[k], lines[j]
+            offset = abs(cross(line[1], after[0] - line[0]))
+            if parallel(line, after, 1.5) and offset < jog:
+                lines[i] = outer(line, after)
+                del lines[j]
+                return True
+            if parallel(before, after, 1.5) and abs(cross(before[1], after[0] - before[0])) < jog and (
+                line[2] < jog or line[2] < 1.5 and parallel(before, line, 8)
+            ):
+                lines[i] = outer(before, after)
+                for gone in sorted((j, k), reverse=True):
+                    del lines[gone]
+                return True
+            askew = max(abs(line[1] @ before[1]), abs(line[1] @ after[1])) < 0.97
+            if line[2] < cut and askew and abs(before[1] @ after[1]) < 0.1:
+                if min(abs(line[1] @ before[1]), abs(line[1] @ after[1])) > 0.2:
+                    del lines[i]
+                    return True
+        return False
+
+    while step():
+        pass
+    corners = []
+    for (p, d, _), (q, e, _) in zip(lines, lines[1:] + lines[:1]):
+        corners.append(p + d * cross(q - p, e) / cross(d, e))
+    return sh.Polygon(np.round(corners, 3))
 
 
 class Shell:

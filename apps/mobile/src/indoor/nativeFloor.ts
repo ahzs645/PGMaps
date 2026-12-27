@@ -19,11 +19,11 @@ import {
 import { lngLat } from '@/pages/dev-indoor-maps/mercator'
 import { modelRooms } from '@/pages/dev-indoor-maps/modelNumbers'
 import { drawingColours, drawnColour, selectedRoomColour } from '@/pages/dev-indoor-maps/presentation'
-import { readDetails, readFacilityFloors } from '@/pages/dev-indoor-maps/roomAreas'
+import { readDetails } from '@/pages/dev-indoor-maps/roomAreas'
 import { LIFTS_FROM, showsFrom, selectedRoomLabel } from '@/pages/dev-indoor-maps/roomLabels'
 import type { JourneyFloors } from '@/pages/dev-indoor-maps/tripShape'
+import { readFacilityFloors } from '@/pages/dev-indoor-maps/visitorFloors'
 import cells from '@/pages/dev-indoor-maps/facility-cells.json?raw'
-import facilities from '@/pages/dev-indoor-maps/facility-floors.json?raw'
 import numbers from '@/pages/dev-indoor-maps/model-numbers.json?raw'
 import pin from '@/pages/dev-indoor-maps/visitor.json'
 import { isMainFloor, type Level, type XY } from './model'
@@ -48,7 +48,7 @@ export function floorScene(
 ) {
   const frame = frameOf(level)
   if (!isMainFloor(level)) {
-    const packet = readFacilityFloors(JSON.parse(facilities), JSON.parse(cells))
+    const packet = readFacilityFloors(JSON.parse(cells))
     const floor = packet.buildings.flatMap((b) => b.floors).find((f) => f.id === level)
     if (!floor) throw Error('Missing facility floor.')
     return facilityFloorScene(level, floor, frame, false)

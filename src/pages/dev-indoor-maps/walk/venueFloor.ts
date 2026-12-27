@@ -7,13 +7,12 @@ import { facilityUses } from '../facilityPalette'
 import { fromHall, hallFaces } from '../hallFrames'
 import { halls } from '../indoorMaterials'
 import type { DrawingFloor } from '../interiorDrawing'
-import type { Opening } from '../doorOpenings'
 import { facilityFloorScene, venueOf, type Storey } from '../mapFloors'
 import type { FacilityLevel } from '../facilityRoutes'
-import { outline, type Collector, type Spot } from './indoorFaces'
+import type { Collector, Spot } from './indoorFaces'
 import { isGlass, openWalls, type Face } from './indoorShell'
-import { threes, topsOf, wallsOf } from './planShapes'
-import { CELL, heightGrid, slabOf, zeroOf } from './storeys'
+import { threes, wallsOf } from './planShapes'
+import { slabOf, zeroOf } from './storeys'
 import { frameOf } from './venueFrames'
 
 export const isLevel = (storey: Storey): storey is FacilityLevel => venueOf(storey) !== 'main'
@@ -30,144 +29,10 @@ export const isClosedRoom = (key: number) => closedRooms.has(key)
 
 export const levelScene = (drawing: DrawingFloor, level: FacilityLevel) =>
   facilityFloorScene(level, drawing, frameOf(venueOf(level)), false)
-/** The ends of a door in these drawings stop short of its wall by up to this. */
-const JAMB = 1.3
-/** The doors that have a wall on both sides, from one to the other. */
-export function levelOpenings({ doors, walls }: DrawingFloor): Opening[] {
-  const { inWall } = wallsOf(topsOf(walls))
-  const found: Opening[] = []
-  for (let i = 0; i < doors.length; i += 18) {
-    const [x, , z, u, , v] = doors.slice(i, i + 6)
-    const run = Math.hypot(u - x, v - z)
-    const [dx, dz] = [(u - x) / run, (v - z) / run]
-    const end = (px: number, pz: number, way: number) => {
-      for (let far = 0; far < JAMB; far += 0.05) {
-        const at: [number, number] = [px + dx * way * far, pz + dz * way * far]
-        if (inWall(...at)) return at
-      }
-    }
-    const [from, to] = [end(x, z, -1), end(u, v, 1)]
-    if (from && to) found.push([from, to])
-  }
-  return found
-}
 
-/** The largest gap in a floor that is taken for one of the drawing, square metres. Larger, it is open to the hall below. */
-const GAP = 60
-
-/** A floor's edge this near to a wall or to more floor ends at it. */
-const REACH = 0.7
-/** Strips from the edges of a floor to what it stops short of. */
-function toWalls(plates: readonly Spot[][], tops: readonly (readonly Spot[])[]) {
-  const { inWall } = wallsOf(tops)
-  const { inWall: onFloor } = wallsOf(plates)
-  return outline(plates).flatMap(([a, b]): Spot[][] => {
-    const run = Math.hypot(b[0] - a[0], b[2] - a[2])
-    const pieces = Math.ceil(run / 0.5)
-    const [nx, nz] = [(b[2] - a[2]) / run, (a[0] - b[0]) / run]
-    return Array.from({ length: pieces }).flatMap((_, k) => {
-      const place = (t: number): Spot => [a[0] + (b[0] - a[0]) * t, a[1] - 0.005, a[2] + (b[2] - a[2]) * t]
-      const [from, to, mid] = [place(k / pieces), place((k + 1) / pieces), place((k + 0.5) / pieces)]
-      return [1, -1].flatMap((way) => {
-        const on = (by: number) => [mid[0] + nx * way * by, mid[2] + nz * way * by] as const
-        if (onFloor(...on(0.03))) return []
-        for (let far = 0.03; far < REACH; far += 0.05) {
-          if (!inWall(...on(far)) && !onFloor(...on(far))) continue
-          const beyond = ([x, y, z]: Spot): Spot => [x + nx * way * (far + 0.05), y, z + nz * way * (far + 0.05)]
-          return [[from, to, beyond(to), beyond(from)]]
-        }
-        return []
-      })
-    })
-  })
-}
-
-/** Floor in the doorways that the drawing leaves without: from the floors on each side to the door. */
-function inDoorways(doors: readonly number[], plates: readonly Spot[][], y: number) {
-  const { inWall: onFloor } = wallsOf(plates)
-  return Array.from({ length: doors.length / 18 }, (_, i) => doors.slice(18 * i, 18 * i + 6)).flatMap(
-    ([x, , z, u, , v]) => {
-      const run = Math.hypot(u - x, v - z)
-      const [nx, nz] = [(v - z) / run, (x - u) / run]
-      const on = (by: number) => onFloor((x + u) / 2 + nx * by, (z + v) / 2 + nz * by)
-      if (!run || on(0)) return []
-      const reach = (way: number) => {
-        for (let far = 0.05; far < DOORWAY; far += 0.05) if (on(far * way)) return (far + 0.05) * way
-        return 0.1 * way
-      }
-      const [from, to] = [reach(-1), reach(1)]
-      const at = (px: number, pz: number, by: number): Spot => [px + nx * by, y, pz + nz * by]
-      return [[at(x, z, from), at(u, v, from), at(u, v, to), at(x, z, to)]]
-    },
-  )
-}
-/** The floor is at most this far from a door in the middle of a doorway. */
-const DOORWAY = 1.5
-
-/** The floor of a level, and squares over the gaps that its drawing leaves in it: under walls, and where rooms are not named. */
-export const levelPlates = (drawing: DrawingFloor, level: FacilityLevel): Spot[][] => [
-  ...floorOf(drawing, level),
-  ...levelGaps(drawing, level),
-]
-const floorOf = ({ regions }: DrawingFloor, level: FacilityLevel) =>
+/** The floor of a level. */
+export const levelPlates = ({ regions }: DrawingFloor, level: FacilityLevel): Spot[][] =>
   regions.flatMap(({ positions }) => threes(positions, slabOf(level)))
-const gaps = new WeakMap<DrawingFloor, Spot[][]>()
-/** Only what the drawing leaves out. */
-export function levelGaps(drawing: DrawingFloor, level: FacilityLevel) {
-  const found = gaps.get(drawing) ?? findGaps(drawing, level)
-  gaps.set(drawing, found)
-  return found
-}
-function findGaps(drawing: DrawingFloor, level: FacilityLevel): Spot[][] {
-  const up = slabOf(level)
-  const plates = floorOf(drawing, level)
-  const tops = topsOf(drawing.walls)
-  const extra = [...toWalls(plates, tops), ...inDoorways(drawing.doors, plates, up - 0.01)]
-  /** A gap ends at floors and at walls. */
-  const floor = heightGrid()
-  for (const plate of [...plates, ...extra, ...tops]) floor.add(plate, 'high')
-  const flights = heightGrid()
-  for (const step of threes(drawing.stairs, 0)) if (Math.min(...step.map(([, y]) => y)) < -0.1) flights.add(step, 'low')
-  const key = (i: number, j: number) => i * 10000 + j
-  const [xs, zs] = [0, 2].map((k) => plates.flat().map((p) => Math.floor(p[k] / CELL)))
-  const least = (list: number[]) => list.reduce((a, b) => Math.min(a, b)) - 1
-  const most = (list: number[]) => list.reduce((a, b) => Math.max(a, b)) + 1
-  const [west, east, north, south] = [least(xs), most(xs), least(zs), most(zs)]
-  const seen = new Set<number>()
-  for (let i = west; i <= east; i++)
-    for (let j = north; j <= south; j++) {
-      if (seen.has(key(i, j)) || floor.has((i + 0.5) * CELL, (j + 0.5) * CELL)) continue
-      seen.add(key(i, j))
-      const group = [[i, j]]
-      let shut = true
-      for (const [k, l] of group) {
-        shut &&= k > west && k < east && l > north && l < south && !flights.has((k + 0.5) * CELL, (l + 0.5) * CELL)
-        for (const [m, n] of [
-          [k + 1, l],
-          [k - 1, l],
-          [k, l + 1],
-          [k, l - 1],
-        ]) {
-          if (m < west || m > east || n < north || n > south || seen.has(key(m, n))) continue
-          if (floor.has((m + 0.5) * CELL, (n + 0.5) * CELL)) continue
-          seen.add(key(m, n))
-          group.push([m, n])
-        }
-      }
-      if (!shut || group.length * CELL * CELL > GAP) continue
-      for (const [k, l] of group) {
-        // The cells round it have some floor, not all.
-        const [x0, x1, z0, z1, y] = [(k - 1) * CELL, (k + 2) * CELL, (l - 1) * CELL, (l + 2) * CELL, up - 0.01]
-        extra.push([
-          [x0, y, z0],
-          [x1, y, z0],
-          [x1, y, z1],
-          [x0, y, z1],
-        ])
-      }
-    }
-  return extra
-}
 
 const upright = (a: Spot, b: Spot, low: number, high: number, material: string): Face => {
   const run = Math.hypot(b[0] - a[0], b[2] - a[2])

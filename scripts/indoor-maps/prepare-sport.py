@@ -10,8 +10,8 @@ import json
 import numpy as np
 import shapely as sh
 
-from facility_mesh import Shell, envelope, page, placement, plans
-from facility_rooms import room_cells
+from facility_mesh import Shell, envelope, page, placement, plans, straight
+from facility_rooms import polygon
 
 fit = placement['facilities']['14']
 city_bytes = (page / 'unbc-187677.geojson').read_bytes()
@@ -28,17 +28,25 @@ sides = outline[:-1][edges[:, 1] > 20, 0]
 ends = outline[:-1][edges[:, 0] > 25, 1]
 halls = sh.box(min(sides), min(ends), max(sides), max(ends))
 assert 6900 < halls.area < 7000
+
+
+def beyond(area, of, least=0.5):
+    """What of a level stands out past another. The drawings of the levels differ by up to 0.2 m along the same walls."""
+    past = area.difference(of)
+    return sh.get_parts(past.buffer(-least / 2, join_style='mitre').buffer(least / 2 + 0.001, join_style='mitre'))
+
+
 # The spine and stair bays reach Upper. The angled lobby and squash wing
 # reach Main. Only Lower projects behind the two halls. Ignore drafting
 # strokes outside the lower east stair bay.
-upper = halls.union(track)
+upper = sh.union_all([halls, *[sh.box(*p.bounds) for p in beyond(track, halls)]], grid_size=0.01)
 lobby = envelope('14-2')
 # The central strip on Main separates the two double-height openings.
 left, _, right, _ = lobby.intersection(sh.LineString([(-80, 0), (80, 0)])).bounds
 assert -11 < left < -9 and 9 < right < 11
 high = halls.difference(sh.box(left, min(ends), right, max(ends)))
-main = upper.union(lobby)
-rear = envelope('14-1').intersection(sh.box(-20, -50, 20, -20))
+main = straight(sh.union_all([upper, *beyond(lobby, upper)], grid_size=0.01).buffer(0.1, join_style='mitre').buffer(-0.1, join_style='mitre'))
+rear = sh.box(*envelope('14-1').intersection(sh.box(-20, -50, 20, -23.8)).bounds)
 lower = upper.union(rear)
 footprint = main.union(rear)
 assert footprint.geom_type == 'Polygon' and not footprint.interiors
@@ -89,11 +97,10 @@ def curved_roof(rect):
 # give context through Main and Upper without creating a pickable floor
 # across the void or stacking coplanar triangles over one another.
 slab = lower
-for cell in room_cells(plans['14-1'])['cells']:
+for cell in plans['14-1']['cells']:
     if 'markings' not in cell:
         continue
-    outer, *holes = [np.reshape(r, (-1, 2)) / 1000 for r in cell['rings']]
-    surface = sh.Polygon(outer, holes).intersection(slab)
+    surface = polygon([np.array(r) / 1000 for r in cell['rings']]).intersection(slab)
 
     def painted(name):
         lines = sh.linestrings(np.reshape(cell.get(name, []), (-1, 2, 3))[:, :, [0, 2]])

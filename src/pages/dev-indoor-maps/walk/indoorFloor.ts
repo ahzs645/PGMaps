@@ -1,7 +1,7 @@
 /** One floor's drawing for `indoors.ts`: what it stands on, and its cut walls carried up to the ceiling. No DOM, no map. */
 import type { IndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import type { Campus } from '../campus'
-import { mainOpenings } from '../doorOpenings'
+import { mainOpenings, panelOpenings } from '../doorOpenings'
 import { toHall, within } from '../hallFrames'
 import { planOf } from '../hallMesh'
 import { dressFloor, halls } from '../indoorMaterials'
@@ -13,7 +13,7 @@ import type { FloorDetails } from '../roomAreas'
 import { outline, type Collector, type Spot } from './indoorFaces'
 import { isGlass, type Face } from './indoorShell'
 import { heightGrid, slabOf, zeroOf, type HeightGrid } from './storeys'
-import { addLevelWalls, isClosedRoom, isLevel, levelGaps, levelOpenings, levelPlates, levelScene } from './venueFloor'
+import { addLevelWalls, isClosedRoom, isLevel, levelPlates, levelScene } from './venueFloor'
 import { frameOf } from './venueFrames'
 
 type MainDrawing = IndoorDrawing & { details?: FloorDetails }
@@ -32,6 +32,8 @@ const LOCKERS = [drawingColours.lockers, drawingColours.lockerSide].map((hex) =>
 const CUT = 0.605
 const isCut = (rise: number) => Math.abs(rise - CUT) < 0.055
 const LOCKER_REST = 1.2
+const COUNTERS = [drawingColours.counter, drawingColours.counterSide].map((hex) => parseInt(hex.slice(1), 16))
+const COUNTER_REST = 0.45
 /** The head of a door, and the widest opening that is taken to have one. */
 const [HEAD, WIDEST] = [2.1, 2.6]
 /** A place and the four next to it, as half of a wall's thickness is off its floor. */
@@ -133,7 +135,7 @@ function prepare(drawing: FloorDrawing, floor: Storey, dark: boolean) {
     depth,
     flat,
     common,
-    openings: own ? levelOpenings(drawing) : mainOpenings(drawing),
+    openings: own ? panelOpenings(drawing.doors) : mainOpenings(drawing),
   }
 }
 function prepared(drawing: FloorDrawing, floor: Storey, dark: boolean) {
@@ -215,8 +217,8 @@ export function addFloor(
     if (names[kinds[a]] === 'lower-floor' && low < slabOf(floor) - 2) continue
     // The edges of the thin tops.
     if (!level && high - low < 0.035) continue
-    const locker = LOCKERS.includes(key) ? LOCKER_REST : 0
-    const lifted = (v: number) => spot(v, by + (level || at[3 * v + 1] > low + 0.3 ? locker : 0))
+    const rest = LOCKERS.includes(key) ? LOCKER_REST : COUNTERS.includes(key) ? COUNTER_REST : 0
+    const lifted = (v: number) => spot(v, by + (level || at[3 * v + 1] > low + 0.3 ? rest : 0))
     const material = { row: kinds[a], rgb: [colours[k], colours[k + 1], colours[k + 2]] as const }
     faces.put(isGlass(names[kinds[a]]) ? 'glass' : 'floor', [lifted(a), lifted(b), lifted(c)], material)
     // A room is inside, whether or not the closed buildings have a roof for it.
@@ -233,11 +235,6 @@ export function addFloor(
         : [],
     ),
   )
-  if ('regions' in drawing && own && seen === 'above')
-    for (const shape of levelGaps(drawing, floor)) {
-      if (!mask) under.add(shape, 'low')
-      faces.put('floor', shape, 'plate')
-    }
   if (own) addLevelWalls(faces, { sides, tops: walls, level: floor, top, shell, outdoors })
   for (const [a, b] of own ? [] : outline(walls)) {
     const run = Math.hypot(b[0] - a[0], b[2] - a[2])
