@@ -9,9 +9,11 @@ import {
 import { Map, MapControls, useMap } from '@/components/ui/map'
 import { MapCircleLayer, MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { MapMarker, MarkerContent } from '@/components/ui/map-markers'
+import { MapKeyboardPlacement, MapSketchDraft } from '@/components/ui/map-sketch'
 import { MapTurnHandle } from '@/components/ui/map-turn-handle'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { useRead } from '@/lib/state/web/hooks'
+import { appendSketchPoint, canFinishSketch, removeSketchVertex } from '@/lib/geo/mapSketch'
 import { viewerConeFeatures } from '@/lib/geo/viewerCone'
 import { CampusRoads } from '../CampusRoads'
 import { siteToMap } from '../campusSite'
@@ -28,6 +30,9 @@ import {
   type PhotoSide,
   type PhotoState,
 } from './library'
+import type { Picking } from './ThingForm'
+import { kinds, pointOf, stateColours as thingColours, thingName, thingStates, type LngLat, type Thing } from './things'
+import { whereOf, type Place, type Walk } from './walks'
 
 const stateColours: Record<PhotoState, string> = {
   checked: '#15803d',
@@ -112,55 +117,85 @@ function Clicks({ onPlace }: { onPlace: (at: { lng: number; lat: number }) => vo
   return null
 }
 
-/** Brings the chosen photo into view, only when it is out of it. */
-function Follow({ photo }: { photo?: LibraryPhoto }) {
+/** Brings what was chosen into view, only when it is out of it. */
+function Follow({ id, place, zoom }: { id?: string; place?: Place; zoom: number }) {
   const { map, isLoaded } = useMap()
-  const id = photo?.id
-  const at = useEffectEvent(() => photo && placeOf(photo))
-  useEffect(() => {
+  const at = useEffectEvent(() => place)
+  const follow = useEffectEvent(() => {
     const place = id && at()
-    if (!map || !isLoaded || !place) return
+    if (!map || !place) return
     const box = map.getContainer()
     // On a phone the sheet covers the lower part of the map.
     const sheet = parseFloat(getComputedStyle(box).getPropertyValue('--map-mobile-sheet-visible-height')) || 0
     const high = Math.max(120, box.clientHeight - sheet)
     const { x, y } = map.project([place.lng, place.lat])
     const inView = x > EDGE && x < box.clientWidth - EDGE && y > EDGE && y < high - EDGE
-    if (!inView || map.getZoom() < 16)
+    if (!inView || map.getZoom() < zoom - 1)
       map.easeTo({
         center: [place.lng, place.lat],
-        zoom: Math.max(17, map.getZoom()),
+        zoom: Math.max(zoom, map.getZoom()),
         offset: [0, (high - box.clientHeight) / 2],
         duration: 500,
       })
-  }, [map, isLoaded, id])
+  })
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    follow()
+    // The map shrinks when the model opens over it.
+    map.on('resize', follow)
+    return () => void map.off('resize', follow)
+  }, [map, isLoaded, id, zoom])
   return null
 }
 
+const thingFeature = (thing: Thing, geometry: GeoJSON.Point | GeoJSON.LineString) => ({
+  type: 'Feature' as const,
+  id: thing.id,
+  properties: { id: thing.id, value: thing.state },
+  geometry,
+})
+const thingColour = ['match', ['get', 'value'], ...Object.entries(thingColours).flat(), '#6b7280'] as never
+
 export function PhotoLibraryMap({
   photos,
+  walks,
+  things,
   urls,
   colouring,
   chosen,
-  placing,
+  thing,
+  picking,
   locked,
   onChoose,
+  onChooseThing,
   onPlace,
+  onPlaceThing,
+  onLine,
   onTurn,
 }: {
   photos: readonly LibraryPhoto[]
+  walks: readonly Walk[]
+  things: readonly Thing[]
   /** Each photo's small picture. */
   urls: ReadonlyMap<string, string>
   colouring: Colouring
   chosen?: LibraryPhoto
-  /** The next click on the map is where the chosen photo was taken. */
-  placing: boolean
+  /** The thing that is open, which may be on no list yet. */
+  thing?: Thing
+  /** What the next click on the map is for. */
+  picking?: Picking
   /** The chosen photo's place is not to be dragged. */
   locked: boolean
   onChoose: (id: string) => void
-  onPlace: (at: { lng: number; lat: number }) => void
+  onChooseThing: (id: string) => void
+  onPlace: (at: Place) => void
+  onPlaceThing: (at: Place) => void
+  /** A line as it is drawn, and whether it is done. */
+  onLine: (points: LngLat[], done: boolean) => void
   onTurn: (bearing: number) => void
 }) {
+  const placing = !!picking
+  const line = picking?.what === 'line' ? picking.points : undefined
   const dark = useDark()
   const [base, setBase] = useState<ImageryBasemap>('map')
   const [turning, setTurning] = useState<number | null>(null)
@@ -194,6 +229,41 @@ export function PhotoLibraryMap({
   }, [photos, chosen?.id, of])
   const colour = ['match', ['get', 'value'], ...Object.entries(colours).flat(), stateColours.none] as never
   const byId = useMemo(() => new globalThis.Map(photos.map((photo) => [photo.id, photo])), [photos])
+  const ways = useMemo(
+    () =>
+      collection(
+        walks.map(({ id, photos: along }): GeoJSON.Feature<GeoJSON.LineString> => {
+          const coordinates = along.map((photo) => {
+            const { lng, lat } = whereOf(photo)!
+            return [lng, lat]
+          })
+          return { type: 'Feature', properties: { id }, geometry: { type: 'LineString', coordinates } }
+        }),
+      ),
+    [walks],
+  )
+  const open = thing?.id
+  const { pins, lines } = useMemo(() => {
+    const others = things.filter(({ id }) => id !== open)
+    return {
+      pins: collection(
+        others.flatMap((one) => {
+          const at = pointOf(one)
+          return at ? [thingFeature(one, { type: 'Point', coordinates: [at.lng, at.lat] })] : []
+        }),
+      ),
+      lines: collection(
+        others.flatMap((one) => (one.line ? [thingFeature(one, { type: 'LineString', coordinates: one.line })] : [])),
+      ),
+    }
+  }, [things, open])
+  const openLine = useMemo(
+    () =>
+      collection(thing?.line && !line ? [thingFeature(thing, { type: 'LineString', coordinates: thing.line })] : []),
+    [thing, line],
+  )
+  const thingById = useMemo(() => new globalThis.Map(things.map((one) => [one.id, one])), [things])
+  const pin = thing?.at && { lng: thing.at[0], lat: thing.at[1] }
   const own = chosen?.camera
   const camera = useMemo(() => own && { ...own, ...held, bearing: turning ?? own.bearing }, [own, held, turning])
   const place = chosen && (held ?? placeOf(chosen))
@@ -220,6 +290,14 @@ export function PhotoLibraryMap({
           <Buildings dark={dark} />
         </>
       )}
+      <MapLineLayer
+        data={ways}
+        layerOrder={59}
+        interactive={false}
+        color={dark || base === 'satellite' ? '#e2e8f0' : '#475569'}
+        width={1.25}
+        opacity={0.6}
+      />
       <MapFillLayer
         data={wedges}
         layerOrder={60}
@@ -259,12 +337,55 @@ export function PhotoLibraryMap({
         lineWidth={0}
       />
       <MapLineLayer data={seen} layerOrder={62} interactive={false} color="#dc2626" width={1.5} />
+      <MapLineLayer data={lines} layerOrder={63} interactive={false} color={thingColour} width={3} opacity={0.9} />
+      <MapCircleLayer
+        key={placing ? 'pins still' : 'pins open'}
+        data={pins}
+        layerOrder={64}
+        pickPriority={1}
+        color="#ffffff"
+        radius={['interpolate', ['linear'], ['zoom'], 15, 2.5, 17, 4, 19, 5.5] as never}
+        strokeColor={thingColour}
+        strokeWidth={['interpolate', ['linear'], ['zoom'], 15, 2, 18, 3.5] as never}
+        hoverHtml={(properties) => {
+          const one = thingById.get(String(properties.id))
+          return one
+            ? mapTooltipHtml({
+                title: thingName(one),
+                lines: [[one.title && kinds[one.kind], thingStates[one.state]].filter(Boolean).join(' · ')],
+              })
+            : null
+        }}
+        onFeatureClick={placing ? undefined : (id) => onChooseThing(String(id))}
+      />
+      <MapLineLayer data={openLine} layerOrder={65} interactive={false} color={thingColour} width={5} />
+      {thing && pin && !line && (
+        <MapMarker key={thing.id} longitude={pin.lng} latitude={pin.lat} draggable onDragEnd={onPlaceThing}>
+          <MarkerContent>
+            <span
+              role="img"
+              aria-label="The place of the thing"
+              className="block size-6 rounded-full border-[6px] bg-white shadow-md ring-2 ring-white"
+              style={{ borderColor: thingColours[thing.state] }}
+            />
+          </MarkerContent>
+        </MapMarker>
+      )}
+      {line && (
+        <MapSketchDraft
+          shape="line"
+          points={line}
+          onAdd={(point) => onLine(appendSketchPoint(line, point), false)}
+          onRemoveLast={() => onLine(removeSketchVertex(line), false)}
+          onFinish={() => canFinishSketch('line', line) && onLine(line, true)}
+        />
+      )}
       {chosen && place && (
         <MapMarker
           key={chosen.id}
           longitude={place.lng}
           latitude={place.lat}
-          draggable={!locked}
+          draggable={!locked && !thing}
           onDrag={setHeld}
           onDragEnd={(at) => {
             setHeld(undefined)
@@ -280,7 +401,7 @@ export function PhotoLibraryMap({
           </MarkerContent>
         </MapMarker>
       )}
-      {camera && !locked && (
+      {camera && !locked && !thing && (
         <MapTurnHandle
           key={chosen!.id + 'turn'}
           origin={camera}
@@ -296,8 +417,21 @@ export function PhotoLibraryMap({
           />
         </MapTurnHandle>
       )}
-      {placing && <Clicks onPlace={onPlace} />}
-      <Follow photo={chosen} />
+      {picking && !line && (
+        <>
+          <Clicks onPlace={picking.what === 'photo' ? onPlace : onPlaceThing} />
+          <MapKeyboardPlacement
+            active
+            onPlace={([lng, lat]) => (picking.what === 'photo' ? onPlace : onPlaceThing)({ lng, lat })}
+          />
+        </>
+      )}
+      <Follow
+        id={thing ? 'thing ' + thing.id : chosen?.id}
+        place={thing ? pointOf(thing) : place}
+        // A bench is put within a metre or two, so nearer than a photo.
+        zoom={thing ? 19 : 17}
+      />
     </Map>
   )
 }

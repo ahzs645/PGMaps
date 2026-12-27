@@ -34,6 +34,26 @@ export const levelScene = (drawing: DrawingFloor, level: FacilityLevel) =>
 export const levelPlates = ({ regions }: DrawingFloor, level: FacilityLevel): Spot[][] =>
   regions.flatMap(({ positions }) => threes(positions, slabOf(level)))
 
+/** Where the drawing cuts a landing that goes on under the one over it: its two ends and its height, as a nosing. */
+const goesOn: Partial<Record<FacilityLevel, number[]>> = { '14-2': [-1.6, -2.4, 39.9, -1.7, -2.4, 41.5] }
+
+/**
+ * The map closes a stair well all round, so that nobody looks past it into nothing. Where a flight starts on the level
+ * below or on a landing, that is a wall across its foot. Tells whether a face is one of those.
+ */
+export function acrossFoot({ treads }: DrawingFloor, level: FacilityLevel) {
+  const feet = [goesOn[level] ?? []].filter(({ length }) => length)
+  // A nosing is drawn 5 mm over its tread.
+  for (let i = 0; i < treads.length; i += 6) if (treads[i + 1] < 0) feet.push(treads.slice(i, i + 6))
+  const by = slabOf(level) - 0.005
+  return (face: readonly Spot[]) =>
+    feet.some(
+      ([x, y, z, u, , w]) =>
+        Math.abs(Math.min(...face.map((p) => p[1])) - y - by) < 0.01 &&
+        face.every((p) => Math.min(Math.hypot(p[0] - x, p[2] - z), Math.hypot(p[0] - u, p[2] - w)) < 0.01),
+    )
+}
+
 const upright = (a: Spot, b: Spot, low: number, high: number, material: string): Face => {
   const run = Math.hypot(b[0] - a[0], b[2] - a[2])
   let [tx, tz] = [(b[0] - a[0]) / run, (b[2] - a[2]) / run]

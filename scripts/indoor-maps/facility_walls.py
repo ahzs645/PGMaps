@@ -101,7 +101,11 @@ MORE = {
         ring((0.36, 30.45), 2.8, 3.0, 1.39, 1.75, 3), sh.box(0.08, 49.28, 0.32, 49.66),
         sh.Polygon([(28.5, 50.86), (29.35, 51.05), (29.3, 51.2), (28.45, 51.02)]),
     ],
-    '14-1': [*[sh.box(44.212, z, 44.462, z + 0.65) for z in (6.6, 14.2, 21.85, 29.45)], sh.box(47.06, 8.0, 47.4, 9.7)],
+    '14-1': [
+        # The divider of the west stair, whole across the break line.
+        sh.box(-12.51, 39.38, -8.65, 39.88),
+        *[sh.box(44.212, z, 44.462, z + 0.65) for z in (6.6, 14.2, 21.85, 29.45)], sh.box(47.06, 8.0, 47.4, 9.7),
+    ],
 }
 # The glass of the greenhouse, single lines in places, by its two long walls and those across.
 GLASS = [
@@ -113,9 +117,11 @@ GLASS = [
 ]
 NOTHING = {
     '14-2': [sh.Polygon([(-8.62, 50.52), (-7.45, 50.75), (-8.15, 53.45), (-9.25, 53.15)]),
-             rect(*CLINIC, 0.0, 0.8, 5.05, 1.2), sh.box(-2, 37, -0.9, 37.62), sh.box(1.5, 37.45, 2.33, 39.1)],
+             rect(*CLINIC, 0.0, 0.8, 5.05, 1.2), sh.box(-2, 37, -0.9, 37.62),
+             # The treads at the foot of the lobby stair, between its rails.
+             sh.Polygon([(1.5, 37.72), (2.62, 37.64), (2.62, 39.22), (1.5, 39.26)])],
     # What the break line of a flight leaves of its treads.
-    '14-1': [sh.box(-10.4, 41.0, -9.05, 41.93)],
+    '14-1': [sh.box(-10.4, 39.9, -8.6, 41.93)],
     '11-1': [sh.box(-3.12, -16.62, -1.55, -15.74)],
 }
 

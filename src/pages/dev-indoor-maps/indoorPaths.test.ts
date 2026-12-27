@@ -39,7 +39,7 @@ describe('Developer indoor paths', () => {
 
   it('stops every measured entrance approach at its outside sill at the door elevation', () => {
     const candidates = entranceCandidates(network)
-    expect(candidates).toHaveLength(27)
+    expect(candidates).toHaveLength(29)
     expect(candidates.some(({ room }) => room === '07-211')).toBe(false)
     for (const { room, floor, x, z, height, via, sill } of candidates) {
       if (!via || !sill) throw new Error('Missing exterior sill at ' + room)
@@ -54,7 +54,7 @@ describe('Developer indoor paths', () => {
     const entrances = visiblePaths(paths, 'entrances', false)
     const from = (floor: Floor, x: number, z: number) =>
       entrances.get(floor)!.filter(({ points }) => points[0][0] === x && points[0][1] === z)
-    const upper = from('2', -18.598, 72.255)
+    const upper = from('2', -22.852, 73.277)
     expect(upper).toHaveLength(2)
     const stairs = upper.find(({ points }) => points.at(-1)![0] === -8.085)!.points
     const hall = from('1', -8.085, 67.696)[0].points

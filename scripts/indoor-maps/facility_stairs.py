@@ -6,7 +6,8 @@ import shapely as sh
 def stair_runs(level):
     """Each run includes its first and last cross sections. Use the same
     dimensions and landing datum on both levels. Heights interpolate the
-    schematic 4 m storeys, including the two-storey court connections.
+    storeys: 4 m in the Sport Centre, drawn for looks, including the
+    two-storey court connections, and 2.9 m in the Forestry Laboratory.
     """
     runs = []
 
@@ -25,11 +26,12 @@ def stair_runs(level):
     if level.startswith('11'):
         # 11-S101 / S201. The short run starts inside the lobby door.
         # Its break lies beyond the turn on the upper drawing.
-        base = 0 if level == '11-1' else -4000
-        across(6, base, base + 1500, -19, -33, -154, -145)
-        landing(base + 1500, -43, -166, -33, -145)
+        # Level 2 is 2.9 m up: 16 rises of 181 mm.
+        base, turn = (0, 1088) if level == '11-1' else (-2900, -1812)
+        across(6, base, turn, -19, -33, -154, -145)
+        landing(turn, -43, -166, -33, -145)
         if level == '11-2':
-            across(10, -2500, 0, -33, -5, -166, -157)
+            across(10, turn, 0, -33, -5, -166, -157)
         return runs
 
     lower, main, upper = level == '14-1', level == '14-2', level == '14-3'

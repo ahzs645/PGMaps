@@ -1,14 +1,15 @@
 import { coloredVertexLayer } from '@/lib/geo/coloredVertexLayer'
 import { modelMetres, pixel } from './alignment'
-import { deckBends as bends, deckCorners as via, originalFit } from './deckTrace'
+import { deckCorners as via, originalFit } from './deckTrace'
 import { deckElevation, storeyElevation, type Frame, type Storey } from './mapFloors'
 import { maxEntranceGap, type Entrance } from './entrances'
 import { labDoor, forestryStop } from './facilityRoutes'
 import { approach as sportPath } from './sportCentre'
 import campusGround from './campus-ground.json'
 import { northDeck, southDeck } from './outdoorVisibility'
-import { outdoorStairs } from './campusPaths'
+import { outdoorStairs, terraceWalks } from './campusPaths'
 import { campusPalette } from './presentation'
+import { overPlaza, plazaRise } from './upperPlaza'
 import type { Stop, Walking, XY } from './walking'
 
 const mix = ([x, z]: XY, [u, v]: XY, t: number): XY => [x + (u - x) * t, z + (v - z) * t]
@@ -21,12 +22,14 @@ interface Approach {
   rise: number
   /** Stair heights above the court, starting at the first tread. */
   heights?: number[]
+  /** It starts on the deck too, this far over it. */
+  foot?: number
 }
 
 export function deckWalk({ busLoopEntry, walks, point, onEdge }: Walking, fit = originalFit) {
   const entry = busLoopEntry.split?.edge
   if (!entry?.sourceRoute) return undefined
-  const local = (node: string): XY => bends[node] ?? modelMetres(originalFit.inverse(point(node))!)
+  const local = (node: string): XY => modelMetres(originalFit.inverse(point(node))!)
   const place = ([x, z]: XY) => fit.forward(pixel(x, z))
   const approaches: Approach[] = []
   const segments = new Map<string, XY[]>()
@@ -68,6 +71,13 @@ export function deckWalk({ busLoopEntry, walks, point, onEdge }: Walking, fit = 
   for (const [route, heights] of outdoorStairs) {
     const ids = walks.edges.filter((e) => e.sourceRoute === route).map((e) => e.id)
     if (ids.length === heights.length) add(ids, heights.at(-1)!, false, heights)
+  }
+
+  for (const route of terraceWalks) {
+    const ids = walks.edges.filter((e) => e.sourceRoute === route).map((e) => e.id)
+    const count = approaches.length
+    add(ids, 0)
+    if (approaches.length > count) approaches[count].foot = plazaRise(local(byId.get(ids[0])!.from))
   }
 
   // Preserve the original distance and direction along each routing edge
@@ -130,8 +140,10 @@ export type DeckWalk = NonNullable<ReturnType<typeof deckWalk>>
  * strip. Each shared cross-section is perpendicular to the angle bisector. */
 export function walkStrip(frame: Frame, walk: Approach, deck: number, ground: number) {
   const points = [
-    frame.locate(walk.start, ground),
-    ...walk.points.map(([x, z], i) => frame.put(x, z, walk.heights ? deck - walk.rise + walk.heights[i] : deck)),
+    frame.locate(walk.start, walk.foot === undefined ? ground : deck + walk.foot),
+    ...(walk.heights
+      ? walk.points.map(([x, z], i) => frame.put(x, z, deck - walk.rise + walk.heights![i]))
+      : overPlaza(walk.points).map(([x, z, up]) => frame.put(x, z, deck + up))),
   ]
   return pathStrip(frame, points)
 }
@@ -183,11 +195,12 @@ export function deckLayers(
   const strips = walk.approaches.map((approach) =>
     walkStrip(frame, approach, height + 0.01, terrain(approach.start) || height - approach.rise),
   )
-  const approach = new Float32Array(strips.length * 36)
+  const rising = strips.filter((_, i) => walk.approaches[i].foot === undefined)
+  const approach = new Float32Array(rising.length * 36)
   const paving = new Float32Array(strips.reduce((size, strip) => size + strip.length, 0))
   let next = 0
-  for (const [i, strip] of strips.entries()) {
-    approach.set(strip.subarray(0, 36), i * 36)
+  for (const [i, strip] of rising.entries()) approach.set(strip.subarray(0, 36), i * 36)
+  for (const strip of strips) {
     paving.set(strip, next)
     next += strip.length
   }
@@ -204,6 +217,8 @@ export type DoorWalk = {
   path: XY[]
   sill: number
   onDeck?: boolean
+  /** Metres over the deck where it starts, on the upper plaza. */
+  rise?: number
   ramp?: DeckWalk['busRamp']
   edges?: string[]
 }
@@ -235,11 +250,15 @@ export function doorWalks(rows: Entrance[], network: Walking, deck: DeckWalk) {
   for (const row of rows) {
     if (!row.sill || row.gap > maxEntranceGap || row.levelAgrees === false) continue
     const { points, edges } = approachSpur(row, network)
+    const path = [...points, deck.pin(row.stop), ...row.approach.slice(row.sill, -1).reverse()]
+    const onDeck = row.trail === 'L11' || terraceWalks.includes(row.trail) || row.trail === 'W103'
     paths.push({
       storey: row.floor,
-      path: [...points, deck.pin(row.stop), ...row.approach.slice(row.sill, -1).reverse()],
-      sill: campusGround.floor1 + row.height,
-      onDeck: row.trail === 'L11',
+      path,
+      sill:
+        campusGround.floor1 + row.height + (onDeck ? plazaRise(modelMetres(originalFit.inverse(path.at(-1)!)!)) : 0),
+      onDeck,
+      rise: onDeck ? plazaRise(modelMetres(originalFit.inverse(path[0])!)) : 0,
       ramp: row.stop.split && deck.busRamp,
       edges,
     })

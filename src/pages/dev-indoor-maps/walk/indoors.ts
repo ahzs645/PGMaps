@@ -67,10 +67,16 @@ export function indoorParts({ floor, drawings, closed, dark = false }: IndoorInp
     !way &&
     high - low < 0.05 &&
     (isGlass(material) ||
-      stack.some(({ slabs }) => {
-        const slab = slabs.at((a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3)
-        return slab > low - 0.1 && slab < low + 0.3
-      }))
+      // One that lies over a stair well has its middle where there is no floor.
+      [a, b, c].some(([x, , z]) =>
+        stack.some(({ slabs }) =>
+          [0, 0.4, 0.8].some((by) => {
+            const [u, w] = [(a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3]
+            const slab = slabs.at(u + (x - u) * by, w + (z - w) * by)
+            return slab > low - 0.1 && slab < low + 0.3
+          }),
+        ),
+      ))
   const shell = small ? outside.filter((face) => !plate(face)) : outside
   const { roofs, ceilings } = roofsOver(shell, stack[start].slabs)
   const high = heightGrid()

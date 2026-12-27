@@ -58,6 +58,11 @@ describe('the files that are shipped', () => {
       ['lot-c-yard', true],
       ['childcare-yard-north', true],
       ['childcare-yard-south', true],
+      ['storage-yard', true],
+      ['residence-lot-fence', true],
+      ['garden-shed-yard', true],
+      ['lab-yard-west', true],
+      ['lab-yard-east', true],
     ])
     expect(linksThatDoNotFit(worker, shipped.rules)).toEqual([])
   })
@@ -115,10 +120,10 @@ describe('a door that is shut', () => {
     const rule = (more: Partial<DoorRule>): DoorRule => ({
       id: 's',
       name: 'the stair door',
-      at: { door: 1877816 },
+      at: { door: 1908600 },
       ...more,
     })
-    const [a, b] = [room('05-200'), room('08-423')]
+    const [a, b] = [room('05-305'), room('08-423')]
     const plain = await go(a, b)
     const locked = await go(a, b, { doors: [rule({ hours: open })] })
     // The door only counts as far while ways are compared. What is said is the walk's own length.

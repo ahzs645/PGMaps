@@ -197,6 +197,24 @@
       "source": "Photographs"
     },
     {
+      "id": "bike-rack-04",
+      "kind": "bike-rack",
+      "name": "Bike rack",
+      "floor": "outdoors",
+      "at": [-122.8141189, 53.8925854],
+      "note": "By the glass corner of Building 04, beside the steps.",
+      "source": "Photographs, December 2026"
+    },
+    {
+      "id": "bike-rack-08",
+      "kind": "bike-rack",
+      "name": "Bike rack",
+      "floor": "outdoors",
+      "at": [-122.814, 53.8934483],
+      "note": "Beside the stair tower door of Building 08.",
+      "source": "Photographs, December 2026, to about 1.5 m"
+    },
+    {
       "id": "bike-repair-09",
       "kind": "bike-repair",
       "name": "Bike repair stand",
@@ -333,7 +351,7 @@
       "kind": "campus-building",
       "name": "Residence 1 (Neyoh)",
       "floor": "outdoors",
-      "at": [-122.816351, 53.891649],
+      "at": [-122.81637, 53.891654],
       "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
     },
     {
@@ -341,7 +359,7 @@
       "kind": "campus-building",
       "name": "Residence 2 (Keyoh)",
       "floor": "outdoors",
-      "at": [-122.817489, 53.891563],
+      "at": [-122.817508, 53.891568],
       "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
     },
     {
@@ -349,7 +367,7 @@
       "kind": "campus-building",
       "name": "Childcare Centre",
       "floor": "outdoors",
-      "at": [-122.817449, 53.890903],
+      "at": [-122.817468, 53.890908],
       "source": "PGPIRG cycling map, May 2013. UNBC overhead campus map, August 2025, still names it."
     },
     {
@@ -475,56 +493,75 @@
     {
       "id": "help-phone-residence-court",
       "kind": "emergency-phone",
-      "name": "Help Line phone",
+      "name": "Help Line phone, Residence Court",
       "floor": "outdoors",
-      "at": [-122.817183, 53.89124],
-      "note": "Between the residences and the Childcare Centre.",
-      "source": "Street photos, July 2024"
+      "at": [-122.8171862, 53.8912409],
+      "note": "An emergency phone that connects to UNBC Security. Between the residences and the Childcare Centre.",
+      "faces": 109,
+      "source": "Street photos, July 2024, and unbc.ca/security"
     },
     {
       "id": "help-phone-residence-parking",
       "kind": "emergency-phone",
-      "name": "Help Line phone",
+      "name": "Help Line phone, Residence Parking Lot",
       "floor": "outdoors",
-      "at": [-122.816212, 53.890592],
-      "note": "At the way into the Residence Parking Lot on foot.",
-      "source": "Street photos, July 2024"
+      "at": [-122.8162167, 53.8905913],
+      "note": "An emergency phone that connects to UNBC Security. At the way into the lot on foot.",
+      "faces": 77,
+      "source": "Street photos, July 2024, and unbc.ca/security"
     },
     {
       "id": "help-phone-lot-b-middle",
       "kind": "emergency-phone",
       "name": "Help Line phone",
       "floor": "outdoors",
-      "at": [-122.811118, 53.893792],
-      "note": "In the middle of Lot B.",
-      "source": "Street photos, July 2024"
+      "at": [-122.8111235, 53.893792],
+      "note": "An emergency phone that connects to UNBC Security. In the middle of Lot B.",
+      "faces": 72,
+      "source": "Street photos, July 2024, and unbc.ca/security"
     },
     {
       "id": "help-phone-lot-b-south",
       "kind": "emergency-phone",
       "name": "Help Line phone",
       "floor": "outdoors",
-      "at": [-122.810841, 53.893251],
-      "note": "At the south end of Lot B.",
-      "source": "Street photos, July 2024"
+      "at": [-122.8108426, 53.8932508],
+      "note": "An emergency phone that connects to UNBC Security. At the south end of Lot B.",
+      "faces": 71,
+      "paint": "bare",
+      "source": "Street photos, July 2024, and unbc.ca/security"
     },
     {
       "id": "help-phone-lot-a-east",
       "kind": "emergency-phone",
       "name": "Help Line phone",
       "floor": "outdoors",
-      "at": [-122.810674, 53.892045],
-      "note": "On the east side of Lot A.",
-      "source": "Street photos, July 2024"
+      "at": [-122.8106707, 53.892049],
+      "note": "An emergency phone that connects to UNBC Security. On the east side of Lot A.",
+      "faces": 169,
+      "source": "Street photos, July 2024, and unbc.ca/security"
     },
     {
       "id": "help-phone-lot-a-south",
       "kind": "emergency-phone",
       "name": "Help Line phone",
       "floor": "outdoors",
-      "at": [-122.810992, 53.891296],
-      "note": "At the south end of Lot A.",
-      "source": "Street photos, July 2024"
+      "at": [-122.8109927, 53.8912912],
+      "note": "An emergency phone that connects to UNBC Security. At the south end of Lot A.",
+      "faces": 347,
+      "source": "Street photos, July 2024, and unbc.ca/security"
+    },
+    {
+      "id": "help-phone-neyoh-pathway",
+      "kind": "emergency-phone",
+      "name": "Help Line phone, Winter Garden to Neyoh pathway",
+      "floor": "outdoors",
+      "at": [-122.8148407, 53.8921651],
+      "note": "An emergency phone that connects to UNBC Security. Beside the path, by a lamp post.",
+      "faces": 320,
+      "paint": "olive",
+      "booth": 8,
+      "source": "Photographs, December 2026, and unbc.ca/security"
     },
     {
       "id": "aed-07",
@@ -653,7 +690,7 @@
       "kind": "naloxone",
       "name": "Naloxone kits, Residence 1",
       "floor": "outdoors",
-      "at": [-122.816331, 53.891626],
+      "at": [-122.81635, 53.891631],
       "note": "Nasal spray, on every floor.",
       "source": "UNBC Emergency Preparedness Map, February 2025"
     },
@@ -662,7 +699,7 @@
       "kind": "naloxone",
       "name": "Naloxone kits, Residence 2",
       "floor": "outdoors",
-      "at": [-122.817468, 53.891499],
+      "at": [-122.817487, 53.891504],
       "note": "Nasal spray, on every floor.",
       "source": "UNBC Emergency Preparedness Map, February 2025"
     },
@@ -1325,6 +1362,17 @@
       "source": "Photographs and lidar, 2024"
     },
     {
+      "id": "sign-plaque-library",
+      "kind": "sign",
+      "name": "Memorial plaque, Geoffrey R. Weller Library",
+      "floor": "outdoors",
+      "at": [-122.8130128, 53.8927311],
+      "note": "In memory of Dr. Geoffrey Weller, founding president of UNBC, 1990–1995. On the block wall west of the door to the plaza.",
+      "faces": 195,
+      "shape": "wall-plaque",
+      "source": "Photographs, December 2026"
+    },
+    {
       "id": "sign-plaque-sport",
       "kind": "sign",
       "name": "Plaque, brick walk at the Sport Centre",
@@ -1338,13 +1386,13 @@
     {
       "id": "sign-kerb-plaza",
       "kind": "sign",
-      "name": "Parking sign by the plaza",
+      "name": "Accessible parking sign by the plaza",
       "floor": "outdoors",
       "at": [-122.8126145, 53.8926262],
       "note": "On the lamp post.",
       "faces": 96,
-      "shape": "on-post",
-      "source": "Street photos, July 2024"
+      "shape": "accessible",
+      "source": "Street photos, July 2024, and photographs, December 2026"
     },
     {
       "id": "sign-lot-c-gate",
@@ -1836,7 +1884,7 @@
       "kind": "road-sign",
       "name": "30 km/h speed limit sign, Ceremonial Road",
       "floor": "outdoors",
-      "at": [-122.8136775, 53.8883978],
+      "at": [-122.8136679, 53.8884023],
       "note": "On the lamp post.",
       "faces": 180,
       "shape": "speed",
@@ -1847,7 +1895,7 @@
       "kind": "road-sign",
       "name": "30 km/h speed limit sign, Ring Road north of Neyoh",
       "floor": "outdoors",
-      "at": [-122.8158046, 53.8921829],
+      "at": [-122.8157823, 53.8921816],
       "note": "On the lamp post.",
       "faces": 55,
       "shape": "speed",
@@ -1869,7 +1917,7 @@
       "kind": "road-sign",
       "name": "30 km/h speed limit sign, Ring Road south of Lot A",
       "floor": "outdoors",
-      "at": [-122.8116719, 53.8911232],
+      "at": [-122.8116565, 53.8911282],
       "note": "On the lamp post.",
       "faces": 230,
       "shape": "speed",
@@ -1951,22 +1999,24 @@
     {
       "id": "road-notice-2",
       "kind": "road-sign",
-      "name": "White notice sign, path to Lot B, first",
+      "name": "Reserved parking sign, path to Lot B, first",
       "floor": "outdoors",
       "at": [-122.8115874, 53.8932933],
+      "note": "For Northern Medical Program physicians only.",
       "faces": 78,
       "shape": "words",
-      "source": "Street photos, July 2024"
+      "source": "Street photos, July 2024, and photographs, December 2026"
     },
     {
       "id": "road-notice-3",
       "kind": "road-sign",
-      "name": "White notice sign, path to Lot B, second",
+      "name": "Reserved parking sign, path to Lot B, second",
       "floor": "outdoors",
       "at": [-122.8116005, 53.8933149],
+      "note": "For parents with small children. A valid permit or ticket stub is required.",
       "faces": 78,
       "shape": "words",
-      "source": "Street photos, July 2024"
+      "source": "Street photos, July 2024, and photographs, December 2026"
     },
     {
       "id": "road-notice-4",
@@ -2035,7 +2085,7 @@
       "kind": "road-sign",
       "name": "Red parking sign, Sport Centre front",
       "floor": "outdoors",
-      "at": [-122.8136552, 53.8891066],
+      "at": [-122.8136457, 53.8891134],
       "note": "On the lamp post.",
       "faces": 155,
       "shape": "reserved",
@@ -2046,7 +2096,7 @@
       "kind": "road-sign",
       "name": "Red parking sign, Ring Road north of Neyoh",
       "floor": "outdoors",
-      "at": [-122.815527, 53.8921577],
+      "at": [-122.8155075, 53.8921554],
       "note": "On the lamp post.",
       "faces": 276,
       "shape": "reserved",
@@ -2057,7 +2107,7 @@
       "kind": "road-sign",
       "name": "No parking sign, greenhouse",
       "floor": "outdoors",
-      "at": [-122.8162263, 53.8932529],
+      "at": [-122.8162284, 53.8932569],
       "note": "On the lamp post.",
       "faces": 287,
       "shape": "no-parking",
@@ -2123,7 +2173,7 @@
       "kind": "road-sign",
       "name": "No parking sign, Residence loop",
       "floor": "outdoors",
-      "at": [-122.8168398, 53.8912305],
+      "at": [-122.8168186, 53.8912341],
       "note": "On the lamp post.",
       "faces": 296,
       "shape": "no-parking-words",
@@ -2156,7 +2206,7 @@
       "kind": "road-sign",
       "name": "No parking sign, Ring Road north of the junction",
       "floor": "outdoors",
-      "at": [-122.8145342, 53.8910448],
+      "at": [-122.8145168, 53.8910463],
       "note": "On the lamp post.",
       "faces": 94,
       "shape": "no-parking-words",
@@ -2178,7 +2228,7 @@
       "kind": "road-sign",
       "name": "No parking sign, Neyoh",
       "floor": "outdoors",
-      "at": [-122.8168581, 53.8916515],
+      "at": [-122.8168377, 53.8916499],
       "note": "On the lamp post.",
       "faces": 120,
       "shape": "no-parking-words",
@@ -2189,7 +2239,7 @@
       "kind": "road-sign",
       "name": "White notice sign, Ring Road south of the Power Plant",
       "floor": "outdoors",
-      "at": [-122.8158839, 53.892613],
+      "at": [-122.815869, 53.8926126],
       "note": "On the lamp post.",
       "faces": 189,
       "shape": "words",
@@ -2200,7 +2250,7 @@
       "kind": "road-sign",
       "name": "White notice sign, Childcare Centre",
       "floor": "outdoors",
-      "at": [-122.8170138, 53.8907749],
+      "at": [-122.8169868, 53.8907781],
       "note": "On the lamp post.",
       "faces": 292,
       "shape": "words",
@@ -2222,7 +2272,7 @@
       "kind": "road-sign",
       "name": "White notice sign, road to the community garden",
       "floor": "outdoors",
-      "at": [-122.8180037, 53.8903383],
+      "at": [-122.8179921, 53.8903417],
       "note": "On the lamp post.",
       "faces": 140,
       "shape": "words",
@@ -2233,7 +2283,7 @@
       "kind": "road-sign",
       "name": "White notice sign, walk by Building 05",
       "floor": "outdoors",
-      "at": [-122.813815, 53.89154],
+      "at": [-122.8137988, 53.8915426],
       "note": "On the lamp post.",
       "faces": 235,
       "shape": "words",
@@ -2286,35 +2336,35 @@
     {
       "id": "road-notice-15",
       "kind": "road-sign",
-      "name": "White notice sign, walk by the Library, north",
+      "name": "Courtesy parking sign, walk by the Library, north",
       "floor": "outdoors",
       "at": [-122.8125049, 53.8929742],
-      "note": "On the lamp post.",
+      "note": "20 minutes at most. On the lamp post.",
       "faces": 88,
       "shape": "words",
-      "source": "Street photos, July 2024"
+      "source": "Street photos, July 2024, and photographs, December 2026"
     },
     {
       "id": "road-notice-16",
       "kind": "road-sign",
-      "name": "White notice sign, walk by the Library, south",
+      "name": "Courtesy parking sign, walk by the Library, south",
       "floor": "outdoors",
       "at": [-122.8125879, 53.8928062],
-      "note": "On the lamp post.",
+      "note": "20 minutes at most. On the lamp post.",
       "faces": 93,
       "shape": "words",
-      "source": "Street photos, July 2024"
+      "source": "Street photos, July 2024, and photographs, December 2026"
     },
     {
       "id": "road-notice-17",
       "kind": "road-sign",
-      "name": "White notice sign, Library parking",
+      "name": "No idling sign, Library parking",
       "floor": "outdoors",
-      "at": [-122.8123949, 53.8931632],
+      "at": [-122.812392, 53.8931484],
       "note": "On the lamp post.",
       "faces": 144,
-      "shape": "words",
-      "source": "Street photos, July 2024"
+      "shape": "idling",
+      "source": "Street photos, July 2024, and photographs, December 2026"
     },
     {
       "id": "road-parking-2",
@@ -2531,7 +2581,7 @@
       "kind": "road-sign",
       "name": "Small white sign, Ring Road by the Power Plant",
       "floor": "outdoors",
-      "at": [-122.8156557, 53.8926708],
+      "at": [-122.8156333, 53.8926698],
       "note": "On the lamp post.",
       "faces": 73,
       "shape": "symbol",
@@ -2553,7 +2603,7 @@
       "kind": "road-sign",
       "name": "Small white sign, Ring Road by Neyoh",
       "floor": "outdoors",
-      "at": [-122.8161011, 53.8912112],
+      "at": [-122.8160759, 53.8912087],
       "note": "On the lamp post.",
       "faces": 69,
       "shape": "symbol",
@@ -2740,12 +2790,22 @@
       "source": "Street photos of July 2024 and an aerial photo"
     },
     {
+      "id": "mailbox-neyoh",
+      "kind": "mailbox",
+      "name": "Mailbox, Neyoh Residence",
+      "floor": "outdoors",
+      "at": [-122.816071, 53.8917747],
+      "faces": 315,
+      "source": "Photos of December 2026"
+    },
+    {
       "id": "hydrant-neyoh",
       "kind": "hydrant",
       "name": "Fire hydrant, Neyoh Residence",
       "floor": "outdoors",
-      "at": [-122.8164918, 53.8916657],
+      "at": [-122.8165109, 53.8916711],
       "faces": 240,
+      "paint": "yellow-red",
       "height": 0.8,
       "source": "Street photos of July 2024 and an aerial photo"
     },

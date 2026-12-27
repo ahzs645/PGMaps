@@ -12,11 +12,10 @@ import { groundReader } from '../campusGround'
 import { curbThings, type CampusCurbs } from '../curbPieces'
 import type { WallDoor } from '../exteriorDoors'
 import { fenceThing, type FencedArea } from '../fencePieces'
-import { isPole, poleThing } from '../flagPieces'
 import { gradedHeight, gradeGrid, readGrade } from '../groundLimits'
 import { groundTones, pavingTones, type GroundTones } from '../groundTones'
-import { hydrantThing, isHydrant } from '../hydrantPieces'
 import { shellVertices, storeyElevation, venueFrame, type Venue } from '../mapFloors'
+import { markThings } from '../markThings'
 import { lngLat } from '../mercator'
 import { standingVertices, walls } from '../outdoorPieces'
 import { emptyShell, withOutside } from '../outside'
@@ -285,8 +284,7 @@ export function standingParts(
     if (list.length) parts.push(metres.part(id, thingVertices(mainFrame, dark, list, heights, 0.3), mainFrame))
   }
   things('things', [
-    ...marks.filter(isPole).map(poleThing),
-    ...marks.filter(isHydrant).map(hydrantThing),
+    ...markThings(marks, look),
     ...sceneryThings(look),
     ...(signs ? [...marks.filter(stands).map(signThing), ...fences.map(fenceThing)] : []),
   ])

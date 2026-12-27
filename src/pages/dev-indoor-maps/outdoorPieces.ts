@@ -6,6 +6,7 @@
  */
 import { drawSeats, seats } from './benches'
 import { bridges } from './bridgeDecks'
+import campusGround from './campus-ground.json'
 import { ball, courtyardPieces, courtyardPlaces, LAMP_HEIGHT, lampPosts, lantern } from './courtyard'
 import { arbour, bridge, rotaryPavilion, sculpture } from './gardenPieces'
 import { hillWall, type HillWall } from './hillWall'
@@ -38,6 +39,9 @@ const headLength = (arm: number) => Math.min(0.7, arm * 0.8)
 export const lightKinds = {
   road: { height: 10.7, arm: 0.95, heads: 1, pole: STEEL, pier: false },
   roadDouble: { height: 10.8, arm: 0.97, heads: 2, pole: STEEL, pier: false },
+  /** Lot C's, taller than the roads'. */
+  tall: { height: 12.6, arm: 0.95, heads: 1, pole: STEEL, pier: false },
+  tallDouble: { height: 12.6, arm: 0.97, heads: 2, pole: STEEL, pier: false },
   lot: { height: 10, arm: 0.95, heads: 1, pole: GREY, pier: true },
   lotDouble: { height: 10.8, arm: 0.97, heads: 2, pole: GREY, pier: true },
   /** The tall ones over Lots A and B. */
@@ -56,7 +60,10 @@ export const lightKinds = {
 } as const
 export type LightKind = keyof typeof lightKinds
 
-const rails = { brown: [84, 62, 50], blue: [38, 104, 190], teal: [31, 94, 104], grey: GREY, yellow: [222, 176, 32] }
+const rails = {
+  ...{ brown: [84, 62, 50], blue: [38, 104, 190], teal: [31, 94, 104], grey: GREY, yellow: [222, 176, 32] },
+  black: [44, 46, 48],
+}
 type Rail = keyof typeof rails
 
 /** `toward` is the compass bearing of a light's arm. */
@@ -65,7 +72,9 @@ export const lights = pieces.lights as { kind: LightKind; at: XY; toward?: numbe
 /**
  * `rise` in metres where the ground does not show it. `sides` is for a rail on one side only, going up. `since` is the
  * year of one that is newer than the ground beside it. With `overRooms`, a floor's rooms lie under the ground there, so
- * an open floor does not draw it over them.
+ * an open floor does not draw it over them. `low` is the foot's height in metres over Floor 1, for a flight that goes down
+ * below the ground round it, or stands beside one that does: the survey saw nothing there. It needs a `rise` too.
+ * `loops` is for a rail of one round bar that runs on level past both ends and turns back under itself.
  */
 type Flight = {
   id: string
@@ -77,10 +86,12 @@ type Flight = {
   sides?: 'left' | 'right'
   since?: number
   overRooms?: boolean
+  low?: number
+  loops?: true
 }
 /** A landing comes `after` so many steps. `from` and `to` are shares of the way along. */
 type Landing = { after: number; from: number; to: number }
-export const stairs = pieces.stairs as (Flight & { steps: number; landing?: Landing })[]
+export const stairs = pieces.stairs as (Flight & { steps: number; landing?: Landing | Landing[] })[]
 export const ramps = pieces.ramps as Flight[]
 
 /** `toward` is the bearing the long side runs. A bus shelter's front is on its left. */
@@ -212,17 +223,35 @@ function light(add: Piece, kind: LightKind, toward: number, buried: number) {
   }
 }
 
+/** Metres that a rail with loops runs on level past the steps. */
+const LOOP = 0.3
+
 /** A flight's rails, on the line of its steps or its slope. */
 function rail(add: Piece, flight: Flight, end: [number, number], surface: (t: number) => number) {
   if (!flight.rail) return
   const run = Math.hypot(...end)
   const [c, s] = [end[0] / run, end[1] / run]
   const colour = rails[flight.rail] as unknown as RGB
-  const posts = Math.max(2, Math.ceil(run / 1.8) + 1)
+  const posts = flight.loops ? 2 : Math.max(2, Math.ceil(run / 1.8) + 1)
   for (const side of [1, -1]) {
     if (flight.sides && (flight.sides === 'left') !== (side === 1)) continue
     const off = side * (flight.width / 2 - 0.05)
     const at = (t: number, up: number): Vector => [c * run * t - s * off, s * run * t + c * off, surface(t) + up]
+    /** On past an end, level with it. */
+    const past = (t: number, metres: number, up: number): Vector => {
+      const [x, y, height] = at(t, up)
+      return [x + c * metres, y + s * metres, height]
+    }
+    if (flight.loops)
+      for (const [t, out] of [
+        [0, -LOOP],
+        [1, LOOP],
+      ]) {
+        const [high, low] = [0.95, 0.4]
+        bar(add, past(t, 0, high), past(t, out, high), 0.05, 0.05, colour)
+        bar(add, past(t, out - 0.025, high), past(t, out + 0.025, high), 0.05, high - low + 0.05, colour)
+        bar(add, past(t, 0, low), past(t, out, low), 0.05, 0.05, colour)
+      }
     for (let i = 0; i < posts; i++) {
       const t = i / (posts - 1)
       const top = at(t, 0.92)
@@ -235,7 +264,8 @@ function rail(add: Piece, flight: Flight, end: [number, number], surface: (t: nu
         colour,
       )
       if (!i) continue
-      for (const up of [0.95, 0.5]) bar(add, at((i - 1) / (posts - 1), up), at(t, up), 0.05, 0.05, colour)
+      for (const up of flight.loops ? [0.95] : [0.95, 0.5])
+        bar(add, at((i - 1) / (posts - 1), up), at(t, up), 0.05, 0.05, colour)
     }
   }
 }
@@ -243,21 +273,27 @@ function rail(add: Piece, flight: Flight, end: [number, number], surface: (t: nu
 const STEP = 0.15
 
 /** Each step or landing of a flight: where it starts and ends along the way, and the share of the climb it is at. */
-export function treads({ steps, landing }: { steps: number; landing?: Landing }) {
-  const run = (count: number, from: number, to: number, before: number) =>
-    Array.from({ length: count }, (_, i) => ({
-      from: from + ((to - from) * i) / count,
-      to: from + ((to - from) * (i + 1)) / count,
-      up: (before + i + 1) / steps,
-    }))
-  if (!landing) return run(steps, 0, 1, 0)
-  const { after, from, to } = landing
-  return [...run(after, 0, from, 0), { from, to, up: after / steps }, ...run(steps - after, to, 1, after)]
+export function treads({ steps, landing = [] }: { steps: number; landing?: Landing | readonly Landing[] }) {
+  const out: { from: number; to: number; up: number }[] = []
+  const run = (upTo: number, from: number, to: number, before: number) => {
+    for (let i = before; i < upTo; i++) {
+      const at = (step: number) => from + ((to - from) * (step - before)) / (upTo - before)
+      out.push({ from: at(i), to: at(i + 1), up: (i + 1) / steps })
+    }
+  }
+  let [start, climbed] = [0, 0]
+  for (const { after, from, to } of [landing].flat()) {
+    run(after, start, from, climbed)
+    out.push({ from, to, up: after / steps })
+    ;[start, climbed] = [to, after]
+  }
+  run(steps, start, 1, climbed)
+  return out
 }
 
 function flight(
   add: Piece,
-  piece: Flight & { steps?: number; landing?: Landing },
+  piece: Flight & { steps?: number; landing?: Landing | Landing[] },
   grounds: readonly number[],
   buried: number,
 ) {
@@ -608,7 +644,8 @@ export function standingVertices(
     }
     for (const piece of flights) {
       const own = grounds.slice(next, (next += SAMPLES))
-      if (!without?.has(piece.id) && (buried || !piece.overRooms)) flight(start(piece.foot, own[0]), piece, own, buried)
+      if (without?.has(piece.id) || (!buried && piece.overRooms)) continue
+      flight(start(piece.foot, piece.low === undefined ? own[0] : campusGround.floor1 + piece.low), piece, own, buried)
     }
     for (const shelter of shelters) {
       const add = start(shelter.at, grounds[next++])

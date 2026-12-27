@@ -13,7 +13,7 @@ import type { FloorDetails } from '../roomAreas'
 import { outline, type Collector, type Spot } from './indoorFaces'
 import { isGlass, type Face } from './indoorShell'
 import { heightGrid, slabOf, zeroOf, type HeightGrid } from './storeys'
-import { addLevelWalls, isClosedRoom, isLevel, levelPlates, levelScene } from './venueFloor'
+import { acrossFoot, addLevelWalls, isClosedRoom, isLevel, levelPlates, levelScene } from './venueFloor'
 import { frameOf } from './venueFrames'
 
 type MainDrawing = IndoorDrawing & { details?: FloorDetails }
@@ -172,6 +172,7 @@ export function addFloor(
   const { at, drawn, colours, kinds, indices, depth, flat, common, openings } = prepared(drawing, floor, dark)
   const spot = (v: number, lift = 0): Spot => [at[3 * v], at[3 * v + 1] + lift, at[3 * v + 2]]
   const own = isLevel(floor)
+  const blocks = isLevel(floor) && 'treads' in drawing ? acrossFoot(drawing, floor) : undefined
   const under = heightGrid()
   const walls: Spot[][] = []
   const panes: [Spot, Spot, number][] = []
@@ -192,6 +193,7 @@ export function addFloor(
     const [low, high] = [Math.min(ya, yb, yc), Math.max(ya, yb, yc)]
     const by = shift(x, z)
     const level = high - low < 0.01
+    if (!level && low < slabOf(floor) && blocks?.([spot(a), spot(b), spot(c)])) continue
     if (key === WALL_TOP) {
       // The undersides of the walls have the same colour, the other way round.
       const [ux, uz, vx, vz] = [at[3 * b] - x, at[3 * b + 2] - z, at[3 * c] - x, at[3 * c + 2] - z]

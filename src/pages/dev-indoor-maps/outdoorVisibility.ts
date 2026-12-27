@@ -1,4 +1,4 @@
-import { outdoorStairs, pathLines } from './campusPaths'
+import { outdoorStairs, pathLines, terraceWalks } from './campusPaths'
 import { entranceCandidates } from './entrances'
 import type { OutdoorLine, Overview } from './campusJourney'
 import { venueOf, type FloorLine, type DisplayStorey, type Venue } from './mapFloors'
@@ -6,8 +6,8 @@ import type { Walking, XY } from './walking'
 
 // Run from the ground to the terrace. The middle of L18 is a shared
 // ground walk at J11, so the whole trail cannot have one floor number.
-export const northDeck = ['e0302', 'e0301', 'e0300', 'e0299']
-export const southDeck = ['e0316', 'e0317', 'e0318', 'e0340']
+export const northDeck = ['e0301', 'e0300', 'e0299']
+export const southDeck = ['e0316', 'e0317', 'e0318']
 
 /** A campus overview and the two independent facilities have no main-building cut. */
 export function pathCeiling(storey?: DisplayStorey) {
@@ -103,7 +103,7 @@ export function outdoorLevels(network: Walking) {
   branches.set('W87', branches.get('W26') ?? 2)
   for (const id of ['W83', 'W84']) branches.set(id, 1)
   branches.set('W38', branches.get('W34') ?? 1)
-  for (const id of outdoorStairs.keys()) branches.set(id, 2)
+  for (const id of [...outdoorStairs.keys(), ...terraceWalks]) branches.set(id, 2)
   const deck = new Set([...northDeck, ...southDeck])
   for (const { id, sourceRoute } of walks.edges) {
     // L11 leaves the shared bus stop walk at n0245. Include its ramp and

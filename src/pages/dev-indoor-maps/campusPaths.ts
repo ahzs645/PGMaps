@@ -1,13 +1,16 @@
 import { simplifyPath } from '../../lib/library/geometry'
 import type { TrailPacket, XY } from './walking'
 
-// Both Agora stairways climb from the court to the upper walk. Each height
+// Both Agora stairways climb from the court to the upper walk, and the Library's to its own court. Each height
 // is the top of the tread or landing at the end of one edge, in metres.
 // Keep the same flights straight on both clients and flag them in directions.
 export const outdoorStairs = new Map([
   ['W36', [0.126, 2.514, 2.514, 2.64, 4.4, 4.4, 4.4, 4.4]],
   ['W37', [0.215, 3, 3, 3.175, 4.4, 4.4]],
+  ['W103', [-0.4, -0.05, 2.45, 2.45, 4.4, 4.4, 4.4]],
 ])
+/** Walks that lie on the terrace from end to end, or climb onto the upper plaza. */
+export const terraceWalks = ['W104', 'W105', 'W106', 'W107', 'W108']
 
 // Short flights up from the ground, by edge, so the level part of their path has no warning. Seen in street
 // photos: six or seven steps and seven or eight, with handrails. About ten by the pond show on the aerial. Their
@@ -20,6 +23,9 @@ const stairEdges = new Map([
   ['e8130', 'by the pond'],
   ['e3003', "at the library's north door"],
   ['e0086', 'at Residence 1'],
+  ['e8861', 'west of Building 10'],
+  ['e8863', 'west of Building 10'],
+  ['e8866', 'by the bins at Residence 2'],
   ['e0109', 'at Residence 2'],
   ['e0282', 'by the greenhouse'],
   ['e0283', 'by the greenhouse'],
@@ -28,11 +34,15 @@ const stairEdges = new Map([
   ['e0319', 'by Building 20'],
   ['e3705', "at the Teaching Laboratory's west door"],
   ['e8810', 'by the Bioenergy Plant'],
+  ['e0247', 'in front of the Teaching Laboratory'],
+  ['e8853', "at the Rotunda's upper door"],
 ])
 
 /** Where a stretch of path has outdoor steps, for a sentence. Nothing where it has none. */
 export const stepsAt = (path: string, edges: readonly string[]) =>
-  outdoorStairs.has(path) ? ['at the Agora'] : edges.flatMap((id) => stairEdges.get(id) ?? [])
+  outdoorStairs.has(path)
+    ? [path === 'W103' ? "at the Library's court" : 'at the Agora']
+    : edges.flatMap((id) => stairEdges.get(id) ?? [])
 
 // Edits are explicitly noded, never snapped by proximity. Geometry for the
 // snow-removal and motor-vehicle overlays is deliberately absent from this API.

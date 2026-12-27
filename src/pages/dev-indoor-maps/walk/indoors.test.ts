@@ -246,8 +246,8 @@ describe('the Northern Sport Centre and the Forestry Laboratory', () => {
     expect([...new Set(list('11-1'))].sort()).toEqual(['door outdoors', 'stairs 11-2'])
     expect(list('11-2')).toEqual(['stairs 11-1'])
     const doors = (level: '11-1' | '14-1' | '14-2') => list(level).filter((way) => way === 'door outdoors').length
-    // Nobody comes to the one at the turn of the court stair: it is over the ceiling of its level.
-    expect([doors('11-1'), doors('14-1'), doors('14-2')]).toEqual([3, 2, 9])
+    // One of Lower's is at the turn of the gymnasium's stair.
+    expect([doors('11-1'), doors('14-1'), doors('14-2')]).toEqual([3, 3, 9])
     for (const to of ['lift 14-2', 'lift 14-3', 'stairs 14-2', 'stairs 14-3']) expect(list('14-1')).toContain(to)
     for (const [floor, off] of ways)
       for (const { kind, at, y, to } of off) {
@@ -256,6 +256,50 @@ describe('the Northern Sport Centre and the Forestry Laboratory', () => {
         expect(feet.get(to.floor)!.under(...to.at, to.y, 0.2, 0.2)).toBeDefined()
         const back = ways.get(to.floor)!.filter((way) => way.kind === kind && way.to.floor === floor)
         expect(back.some((way) => Math.hypot(way.to.at[0] - at[0], way.to.at[1] - at[1]) < 0.01)).toBe(true)
+      }
+  })
+  it('have stairs that go up and down again, onto the floor or the landing at both ends', () => {
+    // The ends of each flight in the plan, half a metre out, with their heights over the level.
+    const flights: [Storey, number, number, number, number, number, number][] = [
+      // Beside the field house, from Lower to Main.
+      ['14-1', -9.7, 38.4, 0, -12.1, 38.4, 1.2],
+      ['14-2', -12.9, 40.9, -2.8, -8.1, 40.9, 0],
+      // By the north door, up to the track.
+      ['14-2', -4, -24.6, -4, 2.3, -24.6, 0],
+      ['14-2', 2.6, -21.2, 0, -4, -21.2, 2],
+      ['14-3', -4, -24.6, -2, 2.3, -24.6, 0],
+      // By the lobby, through all three.
+      ['14-1', 1.55, 38.5, 0, -2.1, 38.8, 1.6],
+      ['14-2', -2, 40.7, -2.4, 2.7, 40.9, 0],
+      ['14-2', 2.7, 38.5, 0, -2.1, 38.8, 2],
+      ['14-3', -2.1, 40.7, -2, 2.7, 40.9, 0],
+      // At the ends of the field house and the gymnasium.
+      ['14-1', -69.85, 4.9, 0, -69.85, 9.1, 2.667],
+      ['14-3', -71.35, 9.1, -5.333, -71.35, 4.9, -2.667],
+      ['14-3', -69.85, 4.9, -2.667, -69.85, 9.1, 0],
+      ['14-1', 46.5, 4.9, 0, 46.5, 9.1, 2.667],
+      ['14-3', 45.05, 9.1, -5.333, 45.05, 4.9, -2.667],
+      ['14-3', 46.5, 4.9, -2.667, 46.5, 9.1, 0],
+      // To the platforms beside the weight room and the gymnasium.
+      ['14-2', 11.5, 34.4, 0, 11.5, 31.1, 1.62],
+      ['14-2', 11.5, -20, 0, 11.5, -16.8, 1.62],
+      // The Forestry Laboratory's.
+      ['11-1', -1.4, -14.95, 0, -3.8, -14.95, 1.088],
+      ['11-2', -1.4, -14.95, -2.9, -3.8, -14.95, -1.812],
+      ['11-2', -3.8, -16.15, -1.812, 0, -16.15, 0],
+    ]
+    for (const [floor, x, z, low, u, w, high] of flights)
+      for (const [a, from, b, to] of [
+        [[x, z], low, [u, w], high],
+        [[u, w], high, [x, z], low],
+      ] as const) {
+        const name = [floor, ...a, 'to', ...b].join(' ')
+        const [start, end] = [a, b].map((at) => campusSpot(venueOf(floor), at))
+        const level = feet.get(floor)!.under(...start, base(floor) + from, 0.2, 0.2)
+        expect(level, name).toBeDefined()
+        const spot = feet.get(floor)!.walk([start[0], level!, start[1]], end[0] - start[0], end[1] - start[1])
+        expect(Math.hypot(spot[0] - end[0], spot[2] - end[1]), name).toBeLessThan(0.15)
+        expect(Math.abs(spot[1] - base(floor) - to), name).toBeLessThan(0.1)
       }
   })
   it('keep a runner on the track over the halls', () => {

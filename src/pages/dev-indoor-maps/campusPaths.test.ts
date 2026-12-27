@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import intersects from '@turf/boolean-intersects'
 import { describe, expect, it } from 'vitest'
 import { pathLines, type CampusPaths } from './campusPaths'
-import { deckTraces } from './deckTrace'
 import { createWalking, type TrailPacket } from './walking'
 import { searchCampus, type CampusMapData } from './campusJourney'
 import { readRoute } from './routeLink'
@@ -18,7 +17,7 @@ describe('UNBC revised paths', () => {
     expect(packet).toEqual(load('./trails.json'))
     expect(() => createWalking({ ...packet, sourceSha256: 'other' }, patch)).toThrow(/realigned/)
     expect(originalChoices).toHaveLength(20)
-    expect(choices).toHaveLength(114)
+    expect(choices).toHaveLength(125)
     expect(walks.review).toHaveLength(35)
     expect(walks.review.every((d) => d.nearby && d.outcome)).toBe(true)
     expect(walks.review.filter((d) => d.outcome === 'Accepted for planning')).toHaveLength(25)
@@ -34,8 +33,7 @@ describe('UNBC revised paths', () => {
     expect(new Set(walks.edges.flatMap((e) => e.sourceRoute ?? []))).toEqual(
       new Set([...network.pathIds, ...patch.additions.map((p) => p.id)]),
     )
-    for (const n of ['n0304', 'n0313', 'n0079', 'n0009', 'n0245', 'n0246'])
-      expect(walks.nodes[n]).toEqual(packet.nodes[n])
+    for (const n of ['n0304', 'n0079', 'n0009', 'n0245', 'n0246']) expect(walks.nodes[n]).toEqual(packet.nodes[n])
   })
   // Slow, as it walks every pair of paths: the work grows with the square of their number.
   it('connects every pair in both directions on the connected campus and keeps the lab separate', () => {
@@ -177,7 +175,7 @@ describe('UNBC revised paths', () => {
     const lines = pathLines(network)
     expect(lines.length).toBeLessThan(walks.edges.length / 2)
     // The display samples add no nodes or selectable edges to the router.
-    expect(walks.edges).toHaveLength(924)
+    expect(walks.edges).toHaveLength(970)
     expect(lines.reduce((n, line) => n + line.coordinates.length - 1, 0)).toBeLessThan(walks.edges.length * 5)
     const tips = new Set(lines.flatMap(({ coordinates }) => [coordinates[0], coordinates.at(-1)]))
     for (const id of choices) expect(tips.has(anchor(id).coordinate), id).toBe(true)
@@ -219,6 +217,7 @@ describe('UNBC revised paths', () => {
       n0103: ['n0098', 'n0309', 'n0310', 'e0295', 'e0296', 'e0327'],
       n0112: ['n0336', 'e0322'],
       n0039: ['n0266', 'e0255'],
+      n0248: ['n0332', 'e0340'],
     }
     for (const [node, ids] of Object.entries(old))
       for (const id of ids) {
@@ -236,12 +235,9 @@ describe('UNBC revised paths', () => {
   it('keeps the rounded line within 60 cm of each measured edge and passes through every endpoint', () => {
     const { x_m_per_degree: mx, y_m_per_degree: my } = walks.projection
     expect(network.curves.has(network.busLoopEntry.split!.edge.id)).toBe(false)
-    const paving = deckTraces(walks)
-    expect(paving.size).toBe(10)
     for (const { id, from, to } of walks.edges) {
       const line = network.curves.get(id)
-      // The deck's lines follow the paving instead, up to 8 m from the trace. `campusJourney.test.ts` holds them.
-      if (!line || paving.has(id)) continue
+      if (!line) continue
       expect(line[0]).toBe(network.point(from))
       expect(line.at(-1)).toBe(network.point(to))
       let previous = 0

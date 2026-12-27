@@ -111,9 +111,9 @@ export function footing(parts: readonly Drawn[], held: Footholds = footholds(par
   /** The way out of whatever is within `GIRTH` of someone who stands at `foot`, as a move, or none. */
   const push = (x: number, z: number, foot: number): [number, number] | undefined => {
     const [least, most] = [foot + STEP + 0.02, foot + HEAD]
-    let found: [number, number] | undefined
-    let deepest = 0
+    const hits: [deep: number, dx: number, dz: number, high: number][] = []
     near(x, z, () => {
+      let deepest = 0
       const [low, high] = [Math.min(p[1], p[4], p[7]), Math.max(p[1], p[4], p[7])]
       if (high < least || low > most) return
       // The part of the triangle between knee and head, flat on the ground.
@@ -140,11 +140,21 @@ export function footing(parts: readonly Drawn[], held: Footholds = footholds(par
         const far = Math.hypot(ox, oz)
         const deep = GIRTH - far
         if (deep <= deepest || far < 1e-6) return
+        if (deepest) hits.pop()
         deepest = deep
-        found = [(ox / far) * deep, (oz / far) * deep]
+        hits.push([deep, ox / far, oz / far, high])
       })
     })
-    return found
+    hits.sort((a, b) => b[0] - a[0])
+    // On a steep stair the second step ahead is over the knee and within reach. From the step before it, it is not.
+    const climbs = ([deep, dx, dz, high]: (typeof hits)[number]) => {
+      if (high > foot + 2 * STEP) return false
+      const reach = GIRTH - deep - 0.02
+      const step = under(x - dx * reach, z - dz * reach, foot)
+      return step !== undefined && step > foot + 0.05 && high <= step + STEP
+    }
+    const hit = hits.find((each) => !climbs(each))
+    return hit && [hit[1] * hit[0], hit[2] * hit[0]]
   }
 
   /**

@@ -2,68 +2,64 @@
  * The campus photo map (`?view=photos`): every photo in the library where it was taken and the way it looks, with ways
  * to add more and to place them. The library is the person's own and stays in this browser until they save it.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { ArrowLeft, Download, Images, Plus, Sparkles } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Download, Images, Plus, Sparkles } from 'lucide-react'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { FileButton } from '@/components/ui/file-button'
 import { FileDropTarget } from '@/components/ui/file-drop-target'
-import { SelectField } from '@/components/ui/form-field'
-import { InlineAlert, MapSidebarShell, SearchInput, SidebarSection } from '@/components/ui/map-panels'
-import { ResultRow } from '@/components/ui/result-list'
+import { InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { TextButton } from '@/components/ui/text-button'
+import { ToggleRow } from '@/components/ui/toggle-row'
 import { useRead } from '@/lib/state/web/hooks'
 import { photoModel } from '../campusPhotoScene'
 import { picturePixels } from '../campusPhotoFile'
 import { groundAtom } from '../state/web'
 import { cameraFromAlike, findAlike, type Alike } from './alike'
 import { LIBRARY_FILES } from './importFiles'
-import {
-  eyeHeight,
-  filtered,
-  levelName,
-  levels,
-  noFilter,
-  sideOf,
-  sides,
-  stateOf,
-  states,
-  type LibraryPhoto,
-  type PhotoState,
-} from './library'
+import { byTime, eyeHeight, filtered, noFilter, type LibraryPhoto } from './library'
 import { photoFile } from './libraryStore'
 import { PhotoDetails } from './PhotoDetails'
-import { colourings, PhotoLibraryMap, type Colouring } from './PhotoLibraryMap'
+import { PhotoLibraryMap, type Colouring } from './PhotoLibraryMap'
+import { PhotoFilters, PhotoList } from './PhotoList'
+import { ThingForm, type Picking } from './ThingForm'
+import { ahead, filteredThings, isToDo, toDo, type Thing, type ThingKind } from './things'
+import { ToDoList } from './ToDoList'
 import { usePhotoLibrary } from './usePhotoLibrary'
+import { floorHint, walksOf } from './walks'
+
+/** Three.js comes with it, so it waits until it is asked for. */
+const BesideModel = lazy(() => import('./BesideModel'))
 
 const BY_HAND = 'Placed by hand'
 /** Degrees across, for a photo whose lens is not known. */
 const LENS = 65
 
-const intoView = (row: HTMLElement | null) => row?.scrollIntoView({ block: 'center' })
-const stateOrder = Object.keys(states) as PhotoState[]
-const Dot = ({ colour }: { colour: string }) => (
-  <span aria-hidden className="inline-block size-2 shrink-0 rounded-full" style={{ backgroundColor: colour }} />
-)
-const bySide = [
-  { value: '', label: 'All' },
-  { value: 'outdoors', label: 'Outdoors' },
-  { value: 'indoors', label: 'Indoors' },
-]
+/** Where the arrow keys already have work to do. */
+const ARROWS =
+  'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"], [role="slider"]'
+type Asked = 'photo' | 'thing' | 'list' | 'beside'
 
 export default function PhotoLibrary() {
   const terrain = useRead(groundAtom)
   const ground = terrain.data
   const library = usePhotoLibrary(ground)
-  const { photos = [], pictures, urls, reading, notes } = library
+  const { pictures, urls, reading, notes } = library
+  const photos = useMemo(() => byTime(library.photos ?? []), [library.photos])
+  const things = useMemo(() => library.things ?? [], [library.things])
   const [params, setParams] = useSearchParams()
   const [filter, setFilter] = useState(noFilter)
+  const [walk, setWalk] = useState('')
+  const [thingFilter, setThingFilter] = useState(toDo)
+  const [showThings, setShowThings] = useState(true)
   const [colouring, setColouring] = useState<Colouring>('side')
-  const [placing, setPlacing] = useState(false)
+  const [picking, setPicking] = useState<Picking>()
+  /** Something being added, not on the list yet. */
+  const [draft, setDraft] = useState<Thing>()
+  const [lastKind, setLastKind] = useState<ThingKind>('path')
   const [found, setFound] = useState<ReadonlyMap<string, readonly Alike[]>>(new Map())
   const [looking, setLooking] = useState<number>()
   const [trying, setTrying] = useState<string>()
@@ -72,38 +68,82 @@ export default function PhotoLibrary() {
   useEffect(() => () => search.current?.abort(), [])
   const busy = !!reading || !!trying
   const chosen = photos.find(({ id }) => id === params.get('photo'))
-  const shown = useMemo(() => filtered(photos, filter), [photos, filter])
-  const sets = useMemo(() => [...new Set(photos.flatMap(({ set }) => set ?? []))].sort(), [photos])
-  const colours: {
-    names: Record<string, string>
-    colours: Record<string, string>
-    of: (photo: LibraryPhoto) => string
-  } = colourings[colouring]
-  const inUse = useMemo(() => new Set(photos.map(colours.of)), [photos, colours])
-  const counts = useMemo(() => {
-    const counted = new Map<PhotoState, number>()
-    for (const photo of photos) counted.set(stateOf(photo), (counted.get(stateOf(photo)) ?? 0) + 1)
-    return counted
-  }, [photos])
+  const thing = draft ?? things.find(({ id }) => id === params.get('thing'))
+  const onList = params.get('list') === 'todo'
+  const beside = !!chosen && params.has('beside')
+  const walks = useMemo(() => walksOf(photos), [photos])
+  const onWalk = walks.find(({ id }) => id === walk)
+  const shown = useMemo(() => filtered(onWalk?.photos ?? photos, filter), [photos, onWalk, filter])
+  const shownThings = useMemo(() => filteredThings(things, onList ? thingFilter : toDo), [things, onList, thingFilter])
 
-  // Back on the list, the photo that was open is in view again.
+  // Back on the list, what was open is in view again.
   const [last, setLast] = useState('')
-  function choose(id?: string) {
+  const [lastThing, setLastThing] = useState('')
+  function open(next: Partial<Record<Asked, string>>, leave: readonly Asked[] = []) {
     if (chosen) setLast(chosen.id)
-    setPlacing(false)
+    if (thing) setLastThing(thing.id)
+    setPicking(undefined)
+    setDraft(undefined)
     setTrouble('')
     setParams(
-      (was) => {
-        const next = new URLSearchParams(was)
-        if (id) next.set('photo', id)
-        else next.delete('photo')
-        return next
+      () => {
+        const now = new URLSearchParams(window.location.search)
+        for (const key of leave) now.delete(key)
+        for (const [key, value] of Object.entries(next)) now.set(key, value)
+        return now
       },
       { replace: true },
     )
   }
+  const choose = (id?: string) => (id ? open({ photo: id }, ['thing']) : open({}, ['photo', 'thing', 'beside']))
+  /** The photos to step through: those on the list, or all when the open one is not on it. */
+  const steps = chosen && !shown.includes(chosen) ? photos : shown
+  const at = chosen ? steps.indexOf(chosen) : -1
+  const step = (by: 1 | -1) => {
+    const next = steps[at + by]
+    if (next) choose(next.id)
+  }
+  const onArrow = useEffectEvent((event: KeyboardEvent) => {
+    const by = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+    if (!by || !chosen || thing || picking || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.target instanceof Element && event.target.closest(ARROWS)) return
+    // Before the map takes the key to move itself.
+    event.preventDefault()
+    event.stopPropagation()
+    step(by)
+  })
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => onArrow(event)
+    window.addEventListener('keydown', listen, true)
+    return () => window.removeEventListener('keydown', listen, true)
+  }, [])
+
+  /** Something new, first put a few metres before the camera. */
+  function missing(photo: LibraryPhoto) {
+    setLastThing('')
+    setDraft({
+      id: crypto.randomUUID(),
+      kind: lastKind,
+      state: 'to add',
+      ...(photo.camera && { at: ahead(photo.camera) }),
+      ...(photo.level && { level: photo.level }),
+      photos: [photo.id],
+    })
+    setPicking({ what: 'thing' })
+  }
+  const changeThing = (patch: Partial<Thing>) => {
+    if (!thing) return
+    const next = { ...thing, ...patch }
+    if (draft) setDraft(next)
+    else library.putThing(next)
+  }
+  const placeThing = ({ lng, lat }: { lng: number; lat: number }) => {
+    changeThing({ at: [lng, lat], line: undefined })
+    // A new one can be put right with another click.
+    if (!draft) setPicking(undefined)
+  }
   function place(photo: LibraryPhoto, { lng, lat }: { lng: number; lat: number }) {
-    setPlacing(false)
+    setPicking(undefined)
     const altitudeMeters = eyeHeight(photo.level, ground?.([lng, lat]))
     const { camera } = photo
     library.change(photo.id, {
@@ -190,23 +230,30 @@ export default function PhotoLibrary() {
       size="sm"
       label="Add photos or a library file"
       accept={LIBRARY_FILES}
-      disabled={!library.photos || busy || terrain.loading}
+      disabled={!library.ready || busy || terrain.loading}
       onFiles={(files) => void library.add(files)}
     >
       <Plus /> Add photos
     </FileButton>
   )
   const status = reading && (
-    <p role="status" className="text-xs">
-      {reading.of ? `${reading.doing} ${reading.done} of ${reading.of}…` : `${reading.doing} files…`}
-    </p>
+    <div className="flex items-center justify-between gap-2">
+      <p role="status" className="text-xs">
+        {reading.of ? `${reading.doing} ${reading.done} of ${reading.of}…` : `${reading.doing} files…`}
+      </p>
+      {reading.doing === 'Reading' && (
+        <Button size="xs" variant="outline" onClick={library.stop}>
+          Stop
+        </Button>
+      )}
+    </div>
   )
   const list = (
     <>
       <SidebarSection className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           {add}
-          {!!photos.length && (
+          {(!!photos.length || !!things.length) && (
             <ActionMenu
               label="Save the library"
               align="start"
@@ -219,7 +266,7 @@ export default function PhotoLibrary() {
               items={[
                 {
                   id: 'details',
-                  label: 'Places and notes',
+                  label: 'Places, notes and to-do list',
                   description: 'One small file. Keep it beside the photos.',
                   onSelect: () => void library.save('details'),
                 },
@@ -235,6 +282,18 @@ export default function PhotoLibrary() {
                   description: 'A row a photo. It can be added back.',
                   onSelect: () => void library.save('table'),
                 },
+                !!things.length && {
+                  id: 'to-do table',
+                  label: 'To-do list for a spreadsheet',
+                  description: 'A row for each thing seen.',
+                  onSelect: () => void library.save('to-do table'),
+                },
+                !!things.length && {
+                  id: 'to-do map',
+                  label: 'To-do list for a map editor',
+                  description: 'GeoJSON, with a place for each thing.',
+                  onSelect: () => void library.save('to-do map'),
+                },
               ]}
             />
           )}
@@ -245,106 +304,60 @@ export default function PhotoLibrary() {
         </p>
       </SidebarSection>
       {!!notes.length && (
-        <InlineAlert tone="warning" title="Adding photos">
+        <InlineAlert tone="warning" title="Adding photos" className="mx-3 my-2">
           {notes.slice(0, 5).map((note) => (
             <p key={note}>{note}</p>
           ))}
           {notes.length > 5 && <p>And {notes.length - 5} more.</p>}
         </InlineAlert>
       )}
-      {library.photos && !photos.length && !reading && (
+      {(!!photos.length || !!things.length) && (
+        <SidebarSection className="space-y-2">
+          <SegmentedControl
+            label="Show the photos or the to-do list"
+            value={onList ? 'todo' : 'photos'}
+            onChange={(value) => (value === 'todo' ? open({ list: 'todo' }) : open({}, ['list']))}
+            options={[
+              { value: 'photos', label: `Photos (${photos.length})` },
+              { value: 'todo', label: `To do (${things.filter(isToDo).length})` },
+            ]}
+          />
+          {!!things.length && (
+            <ToggleRow label="To-do pins on the map" active={showThings} onClick={() => setShowThings(!showThings)} />
+          )}
+        </SidebarSection>
+      )}
+      {library.photos && !photos.length && !things.length && !reading && (
         <SidebarSection title="Start here" className="space-y-1 text-sm">
           <p>Add photos, a library file, or both. A folder downloaded from Google Drive works as it is.</p>
+          <p>A whole walk can be added at once, a thousand photos too. It can be stopped and gone on with later.</p>
           <p>A photo with a location goes on the map by itself. Others can be placed by hand or by photos alike.</p>
         </SidebarSection>
       )}
-      {!!photos.length && (
+      {onList && (
+        <ToDoList
+          things={things}
+          shown={shownThings}
+          filter={thingFilter}
+          urls={urls}
+          last={lastThing}
+          onFilter={setThingFilter}
+          onChoose={(id) => open({ thing: id })}
+          onRemoveAll={() => library.removeThings(things.map(({ id }) => id))}
+        />
+      )}
+      {!onList && !!photos.length && (
         <>
-          <SidebarSection className="space-y-2">
-            <SearchInput
-              icon
-              aria-label="Search photos"
-              placeholder="Search photos"
-              value={filter.text}
-              onChange={(event) => setFilter({ ...filter, text: event.target.value })}
-              onClear={() => setFilter({ ...filter, text: '' })}
-            />
-            <SegmentedControl
-              label="Taken"
-              options={bySide}
-              value={filter.side}
-              onChange={(side) => setFilter({ ...filter, side, level: '' })}
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <SelectField
-                label="Floor"
-                value={filter.level}
-                disabled={filter.side === 'outdoors'}
-                onChange={(event) => setFilter({ ...filter, level: event.target.value })}
-              >
-                <option value="">All</option>
-                {levels
-                  .filter((level) => level !== 'outdoors' && photos.some((photo) => photo.level === level))
-                  .map((level) => (
-                    <option key={level} value={level}>
-                      {levelName(level)}
-                    </option>
-                  ))}
-                {!filter.side && photos.some(({ level }) => !level) && <option value="unknown">Not known</option>}
-              </SelectField>
-              <SelectField
-                label="Place"
-                value={filter.state}
-                onChange={(event) => setFilter({ ...filter, state: event.target.value })}
-              >
-                <option value="">All</option>
-                {stateOrder
-                  .filter((state) => counts.has(state))
-                  .map((state) => (
-                    <option key={state} value={state}>
-                      {states[state]} ({counts.get(state)})
-                    </option>
-                  ))}
-              </SelectField>
-            </div>
-            <SelectField
-              label="Colours show"
-              value={colouring}
-              onChange={(event) => setColouring(event.target.value as Colouring)}
-            >
-              {Object.entries(colourings).map(([id, { label }]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </SelectField>
-            <ul
-              aria-label="Colours on the map"
-              className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
-            >
-              {Object.entries(colours.names)
-                .filter(([value]) => inUse.has(value))
-                .map(([value, name]) => (
-                  <li key={value} className="inline-flex items-center gap-1">
-                    <Dot colour={colours.colours[value]} /> {name}
-                  </li>
-                ))}
-            </ul>
-            {sets.length > 1 && (
-              <SelectField
-                label="Collection"
-                value={filter.set}
-                onChange={(event) => setFilter({ ...filter, set: event.target.value })}
-              >
-                <option value="">All</option>
-                {sets.map((set) => (
-                  <option key={set} value={set}>
-                    {set}
-                  </option>
-                ))}
-              </SelectField>
-            )}
-          </SidebarSection>
+          <PhotoFilters
+            photos={photos}
+            walks={walks}
+            walk={onWalk ? walk : ''}
+            filter={filter}
+            colouring={colouring}
+            onWalk={setWalk}
+            onFilter={setFilter}
+            onColouring={setColouring}
+          />
           {!!lost.length && !!among.length && (
             <SidebarSection className="space-y-2">
               {looking === undefined ? (
@@ -364,51 +377,22 @@ export default function PhotoLibrary() {
               {trouble && <p className="text-xs">{trouble}</p>}
             </SidebarSection>
           )}
-          <SidebarSection title={`Photos · ${shown.length}`} icon={Images}>
-            <ul className="-mx-3 divide-y">
-              {shown.map((photo) => {
-                const state = stateOf(photo)
-                const url = urls.get(photo.id)
-                return (
-                  <li
-                    key={photo.id}
-                    ref={photo.id === last ? intoView : undefined}
-                    className="[contain-intrinsic-size:auto_64px] [content-visibility:auto]"
-                  >
-                    <ResultRow
-                      title={<span className="line-clamp-2 whitespace-normal">{photo.title ?? photo.name}</span>}
-                      subtitle={[
-                        photo.building,
-                        photo.level && (colouring !== 'side' || photo.level !== 'outdoors') && levelName(photo.level),
-                        photo.taken,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                      meta={
-                        <span className="inline-flex items-center gap-1">
-                          <Dot colour={colours.colours[colours.of(photo)]} />
-                          {colouring === 'side' && sides[sideOf(photo)] + ' · '}
-                          {!photo.camera && found.get(photo.id)?.length ? 'Photos alike found' : states[state]}
-                        </span>
-                      }
-                      leading={
-                        url ? (
-                          <img src={url} alt="" loading="lazy" className="h-12 w-16 rounded object-cover" />
-                        ) : (
-                          <span className="block h-12 w-16 rounded bg-muted" />
-                        )
-                      }
-                      onClick={() => choose(photo.id)}
-                    />
-                  </li>
-                )
-              })}
-            </ul>
-            {!shown.length && <TextButton onClick={() => setFilter(noFilter)}>Show all photos</TextButton>}
-          </SidebarSection>
+          <PhotoList
+            shown={shown}
+            urls={urls}
+            colouring={colouring}
+            last={last}
+            alike={(id) => !!found.get(id)?.length}
+            onChoose={choose}
+            onShowAll={() => {
+              setFilter(noFilter)
+              setWalk('')
+            }}
+          />
           <SidebarSection>
             <ConfirmRemoveButton
               label="Remove the library from this browser"
+              disabled={!!reading}
               question={`Remove all ${photos.length} photos?`}
               detail="Their places and notes go with them. Save the library first to keep it."
               onConfirm={() => library.remove(photos.map(({ id }) => id))}
@@ -420,6 +404,34 @@ export default function PhotoLibrary() {
       )}
     </>
   )
+  const stepper = chosen && steps.length > 1 && (
+    <div role="group" aria-label="Go through the photos" className="flex items-center gap-1">
+      <Button size="icon-xs" variant="outline" aria-label="Photo before" disabled={at < 1} onClick={() => step(-1)}>
+        <ChevronLeft />
+      </Button>
+      <Button
+        size="icon-xs"
+        variant="outline"
+        aria-label="Next photo"
+        disabled={at === steps.length - 1}
+        onClick={() => step(1)}
+      >
+        <ChevronRight />
+      </Button>
+      <span className="whitespace-nowrap px-1 text-xs tabular-nums text-muted-foreground">
+        {at + 1} of {steps.length}
+      </span>
+    </div>
+  )
+  const turn = (angles: { bearing: number; pitch?: number; roll?: number }) =>
+    chosen?.camera &&
+    library.change(chosen.id, {
+      camera: { ...chosen.camera, ...angles },
+      how: BY_HAND,
+      check: 'rough',
+      points: undefined,
+    })
+  const locked = busy || chosen?.check === 'checked'
   return (
     <MapSectionLayout
       desktopSidebarWidth={340}
@@ -437,7 +449,49 @@ export default function PhotoLibrary() {
             </Button>
           }
         >
-          {chosen ? (
+          {thing ? (
+            <ThingForm
+              key={thing.id}
+              thing={thing}
+              photos={photos}
+              urls={urls}
+              picking={picking}
+              onPicking={setPicking}
+              onChange={changeThing}
+              onPhoto={choose}
+              onBack={() => open({}, ['thing'])}
+            >
+              {draft ? (
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      library.putThing(draft)
+                      setLastKind(draft.kind)
+                      open({})
+                    }}
+                  >
+                    <Plus /> Add to the to-do list
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => open({})}>
+                    Cancel
+                  </Button>
+                </div>
+              ) : (
+                <ConfirmRemoveButton
+                  label="Remove this from the to-do list"
+                  question="Remove this from the list?"
+                  detail="Its photos stay."
+                  onConfirm={() => {
+                    open({}, ['thing'])
+                    library.removeThings([thing.id])
+                  }}
+                >
+                  Remove
+                </ConfirmRemoveButton>
+              )}
+            </ThingForm>
+          ) : chosen ? (
             <>
               {trouble && <InlineAlert tone="warning">{trouble}</InlineAlert>}
               <PhotoDetails
@@ -445,14 +499,22 @@ export default function PhotoLibrary() {
                 photo={chosen}
                 url={urls.get(chosen.id)}
                 busy={busy}
-                placing={placing}
+                stepper={stepper}
+                hint={floorHint(chosen, photos)}
+                things={things}
+                beside={beside}
+                placing={picking?.what === 'photo'}
                 alike={found.get(chosen.id)}
                 looking={looking}
                 placed={among.filter(({ photo }) => photo !== chosen).length}
                 trying={trying}
                 onBack={() => choose()}
                 onChange={(patch) => library.change(chosen.id, patch)}
-                onPlacing={setPlacing}
+                onPlacing={(on) => setPicking(on ? { what: 'photo' } : undefined)}
+                onBeside={() => (beside ? open({}, ['beside']) : open({ beside: '1' }))}
+                onMissing={() => missing(chosen)}
+                onThing={(id) => open({ thing: id })}
+                onThingChange={library.putThing}
                 onLook={() => void look([chosen])}
                 onStop={() => search.current?.abort()}
                 onUse={(alike) => void take(chosen, alike)}
@@ -470,36 +532,71 @@ export default function PhotoLibrary() {
       }
       mobilePeekTitle={chosen ? (chosen.title ?? chosen.name) : 'Campus photo map'}
       mobilePeekSubtitle={
-        placing ? 'Tap the map where it was taken' : photos.length ? `${shown.length} photos` : 'Add your photos'
+        picking
+          ? picking.what === 'photo'
+            ? 'Tap the map where it was taken'
+            : 'Tap the map where it is'
+          : photos.length
+            ? `${shown.length} photos`
+            : 'Add your photos'
       }
       mobileInitialSheetState={photos.length ? 'collapsed' : 'half'}
+      // On a phone the form comes up when it is asked for, and the model has the screen to itself.
+      mobileSnapTo={thing ? 'half' : beside ? 'collapsed' : undefined}
+      mobileSnapKey={thing ? thing.id : beside ? 'beside' : 'photos'}
     >
-      <FileDropTarget
-        className="absolute inset-0"
-        label="Drop photos or a library file"
-        disabled={busy || !library.photos}
-        onFiles={(files) => void library.add(files)}
-      >
-        <PhotoLibraryMap
-          photos={shown}
-          urls={urls}
-          colouring={colouring}
-          chosen={chosen}
-          placing={placing && !!chosen}
-          locked={busy || chosen?.check === 'checked'}
-          onChoose={choose}
-          onPlace={(at) => chosen && place(chosen, at)}
-          onTurn={(bearing) =>
-            chosen?.camera &&
-            library.change(chosen.id, {
-              camera: { ...chosen.camera, bearing },
-              how: BY_HAND,
-              check: 'rough',
-              points: undefined,
-            })
-          }
-        />
-      </FileDropTarget>
+      {/* The map is always the second of the two, so opening the model does not make it again. */}
+      <div className="absolute inset-0 flex flex-col">
+        {beside && (
+          <Suspense
+            fallback={
+              <p role="status" className="p-4 text-sm">
+                Opening the model…
+              </p>
+            }
+          >
+            <BesideModel
+              // On a phone there is no room for it beside the form and the map that is clicked for it.
+              className={thing ? 'h-3/5 max-md:hidden' : 'h-3/5'}
+              photo={chosen}
+              url={urls.get(chosen.id)}
+              locked={locked}
+              steps={stepper}
+              onTurn={turn}
+              onAdd={() => missing(chosen)}
+              onClose={() => open({}, ['beside'])}
+            />
+          </Suspense>
+        )}
+        <FileDropTarget
+          className="relative min-h-0 flex-1"
+          label="Drop photos or a library file"
+          disabled={busy || !library.ready}
+          onFiles={(files) => void library.add(files)}
+        >
+          <PhotoLibraryMap
+            photos={shown}
+            walks={onWalk ? [onWalk] : walks}
+            things={showThings ? shownThings : []}
+            urls={urls}
+            colouring={colouring}
+            chosen={chosen}
+            thing={thing}
+            picking={picking}
+            locked={locked}
+            onChoose={choose}
+            onChooseThing={(id) => open({ thing: id })}
+            onPlace={(to) => chosen && place(chosen, to)}
+            onPlaceThing={placeThing}
+            onLine={(points, done) => {
+              if (!done) return setPicking({ what: 'line', points })
+              changeThing({ line: points, at: undefined })
+              setPicking(undefined)
+            }}
+            onTurn={(bearing) => turn({ bearing })}
+          />
+        </FileDropTarget>
+      </div>
     </MapSectionLayout>
   )
 }

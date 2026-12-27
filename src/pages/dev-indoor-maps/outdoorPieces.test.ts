@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { groundDistance } from '../dev-georeference/transforms'
 import { fitCampus, original } from './alignment'
+import campusGround from './campus-ground.json'
 import { BURIED, courtyardPlaces, LAMP_HEIGHT, lampPosts } from './courtyard'
 import { venueFrame } from './mapFloors'
 import { bridges } from './bridgeDecks'
@@ -23,7 +24,9 @@ function near(vertices: Float32Array, at: [number, number], metres: number) {
 
 describe('Street lights, stairs and ramps', () => {
   it('stands each light on its ground at its own height', () => {
-    const vertices = standingVertices(frame, false, flat, BURIED)
+    // Those with a height of their own do not stand on the 760 m of this test.
+    const own = new Set(flights.filter((piece) => 'low' in piece).map(({ id }) => id))
+    const vertices = standingVertices(frame, false, flat, BURIED, own)
     for (const { kind, at } of lights) {
       const heights = near(vertices, at, lightKinds[kind].arm + 0.4)
       expect(Math.max(...heights)).toBeCloseTo(lightKinds[kind].height, 0)
@@ -50,6 +53,40 @@ describe('Street lights, stairs and ramps', () => {
     const landing = parts.filter(({ to, from }) => to - from > 0.2)
     expect(landing).toHaveLength(1)
     expect(landing[0].up).toBeCloseTo(10 / 19)
+  })
+
+  it('goes down to the lower doors of Neyoh in three flights, from a height of its own', () => {
+    const steps = stairs.find(({ id }) => id === 'neyoh-passage')!
+    const parts = treads(steps)
+    expect(parts).toHaveLength(steps.steps + 2)
+    for (const [i, { from, up }] of parts.entries()) {
+      if (!i) continue
+      expect(from).toBeCloseTo(parts[i - 1].to, 9)
+      expect(up).toBeGreaterThanOrEqual(parts[i - 1].up)
+    }
+    const run = groundDistance(steps.foot, steps.head)
+    const landings = parts.filter(({ to, from }) => (to - from) * run > 0.8)
+    expect(landings.map(({ up }) => Math.round(up * steps.steps))).toEqual([4, 9])
+    // The ground at 760 m says nothing about it.
+    const top = Math.max(...near(standingVertices(frame, false, flat, 0), steps.head, steps.width / 2 + 0.1)) + 760
+    expect(top).toBeCloseTo(campusGround.floor1 + steps.low! + steps.rise! + 0.05, 1)
+  })
+
+  it('runs a rail with loops on past both ends of its steps', () => {
+    const steps = stairs.find(({ loops }) => loops)!
+    const vertices = standingVertices(frame, false, flat, 0)
+    for (const [end, other] of [
+      [steps.foot, steps.head],
+      [steps.head, steps.foot],
+    ]) {
+      const run = groundDistance(end, other)
+      const past = (metres: number): [number, number] => [
+        end[0] + ((end[0] - other[0]) * metres) / run,
+        end[1] + ((end[1] - other[1]) * metres) / run,
+      ]
+      expect(near(vertices, past(0.9), 1).length).toBeGreaterThan(0)
+      expect(near(vertices, past(1.6), 1)).toEqual([])
+    }
   })
 
   it('keeps the steps over the rooms of 08 out of an open floor', () => {

@@ -59,9 +59,8 @@ import { doorwayLines, initialDraft, type Journey } from './campusJourney'
 import { FloorLayers, type FloorPicker, type Storeys } from './FloorLayers'
 import { FitButton, FitSlot } from './FitButton'
 import { fenceThing, type FencedArea } from './fencePieces'
-import { isPole, poleThing } from './flagPieces'
 import { isBump } from './bumpPieces'
-import { hydrantThing, isHydrant } from './hydrantPieces'
+import { marksOfYear, markThings } from './markThings'
 import { sceneryThings } from './sceneryPieces'
 import { signThing, stands } from './signPieces'
 import { STANDING_SINCE } from './standing'
@@ -627,7 +626,7 @@ export default function CityMap({
   onMark: (mark: CampusMark) => void
   /** The places are being edited: taps on the map choose, add and move them. */
   placeEditor?: { onChoose: () => void }
-  /** Every mark, for the signs, flagpoles and hydrants that the model builds. Most of them have no symbol on the map. */
+  /** Every mark, for the signs, flagpoles, hydrants and help phones that the model builds. Most of them have no symbol on the map. */
   signs?: readonly CampusMark[]
   /** The fences that stand at the time of the trip, or now. */
   fences?: readonly FencedArea[]
@@ -685,9 +684,7 @@ export default function CityMap({
   const things = useMemo(
     () => [
       // These always show, from the year that the lights beside them do.
-      ...signs
-        .filter((mark) => (isPole(mark) || isHydrant(mark)) && !(past && past.read.groundSince(mark.at) > past.year))
-        .map((mark) => (isPole(mark) ? poleThing(mark) : hydrantThing(mark))),
+      ...markThings(past ? marksOfYear(signs, past.year, past.read) : signs, look),
       ...sceneryThings(look, past?.year),
       ...(signsShown && !early ? signs.filter(stands).map(signThing) : []),
       ...(fencesShown && !early ? fences.map(fenceThing) : []),

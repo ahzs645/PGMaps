@@ -29,6 +29,7 @@ import { footing } from './footing'
 import { metres, placeOf } from './outdoors'
 import { createWalkStage } from './stage'
 import { useIndoors } from './useIndoors'
+import { useWorld } from './useWorld'
 import { facing, waysNear } from './ways'
 import type { Indoors } from './indoor.worker'
 import type { IndoorWay } from './indoorWays'
@@ -36,7 +37,6 @@ import { slabOf, zeroOf } from './storeys'
 import { storeyName, type Storey } from '../mapFloors'
 import { looking, standing, stepped, turned, type Looking, type Walker } from './walker'
 import type { World } from './world'
-import type { WorldAnswer } from './world.worker'
 
 /** What draws the view. */
 interface Stage {
@@ -51,22 +51,6 @@ type Going = { floor: Storey; way: IndoorWay } | { floor: Storey; spot: Spot }
 /** A still picture is drawn again this often, milliseconds, for what an engine has loaded since. */
 const STILL = 500
 const PLACE = { lng: -122.814, lat: 53.8925 }
-
-/** The outdoors, made by a worker. `engine` asks for what only an engine needs. */
-function useWorld(engine: boolean) {
-  const [answer, setAnswer] = useState<WorldAnswer>()
-  useEffect(() => {
-    const worker = new Worker(new URL('./world.worker.ts', import.meta.url), { type: 'module' })
-    worker.onmessage = ({ data }: MessageEvent<WorldAnswer>) => {
-      setAnswer(data)
-      worker.terminate()
-    }
-    worker.onerror = () => setAnswer({ error: 'The campus could not be built.' })
-    worker.postMessage({ engine })
-    return () => worker.terminate()
-  }, [engine])
-  return answer
-}
 
 /** Someone set down at a spot, on the ground there and not on a roof. */
 function setDown(spot: Spot, world: World, feet: ReturnType<typeof footing>): Walker {

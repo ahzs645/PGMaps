@@ -3,7 +3,7 @@ import { smallPicture } from '../campusPhotoFile'
 import { isAccepted, type Shot, type ShotSource } from '../campusShot'
 import { venueOf, type Venue } from '../mapFloors'
 import { cameraOf, floorOf, recordFor, type LibraryPhoto } from './library'
-import { keepPhotoFile, keepRecords, loadLibrary, photoFile } from './libraryStore'
+import { hasPicture, keepPhotoFile, keepRecords, loadRecords, photoFile } from './libraryStore'
 
 export interface LibraryShots {
   ids: string[]
@@ -21,14 +21,28 @@ const found: Record<ShotSource, string> = {
   outline: 'Matched to the building’s outline',
 }
 
+/** The photo's points on the file that is kept, which can be a smaller copy of the one they were paired on. */
+async function sizedTo(photo: LibraryPhoto, file: File): Promise<LibraryPhoto> {
+  const { copy, points, width } = photo
+  if (!copy || !points || !width) return photo
+  const bitmap = await createImageBitmap(file)
+  const scale = bitmap.width / width
+  bitmap.close()
+  const pairs = points.pairs.map((pair) => ({
+    ...pair,
+    pixel: [pair.pixel[0] * scale, pair.pixel[1] * scale] as [number, number],
+  }))
+  return { ...photo, points: { ...points, pairs } }
+}
+
 /** The library's photos ready to match, each from the camera it has. Null when none of their files is here. */
 export async function libraryShots(asked: readonly string[]): Promise<LibraryShots | null> {
-  const { photos } = await loadLibrary()
+  const photos = await loadRecords()
   const opened = await Promise.all(
     asked.map(async (id) => {
       const photo = photos.find((one) => one.id === id)
       const file = photo && (await photoFile(id))
-      return photo && file ? { photo, file } : undefined
+      return photo && file ? { photo: await sizedTo(photo, file), file } : undefined
     }),
   )
   const ready = opened.flatMap((one) => one ?? [])
@@ -47,7 +61,7 @@ export async function libraryShots(asked: readonly string[]): Promise<LibrarySho
 
 /** Puts each photo's camera in the library, with the photo itself when it is new there. */
 export async function sendToLibrary(venue: Venue, shots: readonly Shot[], ids?: readonly string[]) {
-  const { photos, pictures } = await loadLibrary()
+  const photos = await loadRecords()
   const changed = new Date().toISOString()
   let added = 0
   const sent: string[] = []
@@ -72,7 +86,7 @@ export async function sendToLibrary(venue: Venue, shots: readonly Shot[], ids?: 
       photos.push({ ...facts, id, name: file.name })
       added++
     }
-    if (photo && !pictures.has(id)) await keepPhotoFile(id, file, await smallPicture(photo.pixels))
+    if (photo && !(await hasPicture(id))) await keepPhotoFile(id, await smallPicture(photo.pixels), file)
     sent.push(id)
   }
   await keepRecords(photos)

@@ -1,7 +1,14 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, MapPin, Move, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
-import { CheckboxField, FORM_INPUT_CLASS, FormField, NumberField, SelectField } from '@/components/ui/form-field'
+import {
+  CheckboxField,
+  FORM_INPUT_CLASS,
+  FormField,
+  NullableNumberField,
+  NumberField,
+  SelectField,
+} from '@/components/ui/form-field'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import { useAtomSet } from '@effect/atom-react'
@@ -18,12 +25,13 @@ import {
   bumpWidths,
   hydrantHeights,
   hydrantPaints,
+  phonePaints,
   markColour,
   markGroups,
   markKinds,
   noDirections,
   isFlag,
-  isHydrantPaint,
+  isPaint,
   isSignShape,
   onFloor,
   signShapes,
@@ -346,7 +354,7 @@ export default function PlaceForm({
             <SelectField
               label="Colours"
               value={mark.paint ?? 'cream'}
-              onChange={(e) => set({ paint: isHydrantPaint(e.target.value) ? e.target.value : undefined })}
+              onChange={(e) => set({ paint: isPaint(kind, e.target.value) ? e.target.value : undefined })}
             >
               {Object.entries(hydrantPaints).map(([paint, label]) => (
                 <option key={paint} value={paint}>
@@ -363,6 +371,35 @@ export default function PlaceForm({
               max={hydrantHeights[1]}
               updateOn="commit"
               onValueChange={(value) => set({ height: value }, 'height')}
+            />
+          </div>
+        )}
+        {!inside && kind === 'emergency-phone' && (
+          <div className="grid grid-cols-2 gap-2">
+            <SelectField
+              label="Look"
+              value={mark.paint ?? 'yellow'}
+              onChange={(e) =>
+                set({
+                  paint: e.target.value !== 'yellow' && isPaint(kind, e.target.value) ? e.target.value : undefined,
+                })
+              }
+            >
+              {Object.entries(phonePaints).map(([paint, label]) => (
+                <option key={paint} value={paint}>
+                  {label}
+                </option>
+              ))}
+            </SelectField>
+            <NullableNumberField
+              label="Number inside"
+              value={mark.booth ?? null}
+              step={1}
+              precision={0}
+              min={0}
+              max={99}
+              updateOn="commit"
+              onValueChange={(value) => set({ booth: value ?? undefined }, 'booth')}
             />
           </div>
         )}
