@@ -1229,8 +1229,10 @@ Check the same on Android, and there also change the phone to dark and back whil
 
 ## Basemaps and offline areas
 
-- **Online** uses OpenFreeMap Positron and Dark for streets. At launch, credits appear in the top-right
-  information button for five seconds. It stays collapsed until restart, including across maps and tabs.
+- **Online** uses OpenFreeMap Positron and Dark for streets. The dark style travels in the app
+  (`basemap/darkStreets.ts`) because the published one draws street names too dark to read. At launch,
+  credits appear in the top-right information button for five seconds. It stays collapsed until restart,
+  including across maps and tabs.
   Tap the button to see credits at any time. On Mini maps choose **Sources and credits**.
   Satellite, Hybrid and Terrain use Esri services. A tile already seen may be cached.
   Choose an offline area for disconnected use. Downloads continue to use OpenFreeMap

@@ -1,7 +1,7 @@
 /**
  * Basemaps the map can draw under the issued road.
  *
- * - Online: OpenFreeMap Positron or Dark. It needs a
+ * - Online: OpenFreeMap Positron, or Dark with readable names (darkStreets.ts). It needs a
  *   connection; MapLibre Native's ambient cache may still show tiles already seen, but nothing is
  *   promised offline.
  * - A PMTiles archive kept on the phone, read by MapLibre Native through `pmtiles://file://…`. A
@@ -15,14 +15,15 @@
  */
 import { rasterFor, reference, type Basemap } from '@/lib/mapApps/controls'
 import { ONLINE_LABEL_FONT, ONLINE_BOLD_LABEL_FONT, ONLINE_STYLE_CREDIT } from '@/lib/fieldNotes/streetStyle'
+import { DARK_STREETS } from './darkStreets'
 import type { PmtilesTileType } from './pmtilesHeader'
 
 export { mapAppearances, usesDarkMap, type MapAppearance } from '@/lib/mapApps/controls'
 
 export const ONLINE_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
-export const ONLINE_DARK_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark'
-export const isStreetStyle = (style: string | object) => style === ONLINE_STYLE_URL || style === ONLINE_DARK_STYLE_URL
-export const onlineStyleUrl = (dark: boolean) => (dark ? ONLINE_DARK_STYLE_URL : ONLINE_STYLE_URL)
+export const isStreetStyle = (style: string | object) => style === ONLINE_STYLE_URL || style === DARK_STREETS
+/** The online streets: a URL in light, the app's own copy in dark. */
+export const onlineStreets = (dark: boolean) => (dark ? DARK_STREETS : ONLINE_STYLE_URL)
 export { ONLINE_LABEL_FONT, ONLINE_STYLE_CREDIT } from '@/lib/fieldNotes/streetStyle'
 export const streetCreditLinks = [
   { title: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' },
@@ -106,7 +107,7 @@ export function pmtilesNote(tileType: string): string {
 /** Raster styles retain a glyph source for PGMaps' own clusters and field labels. */
 export function onlineStyle(base: Basemap = 'streets', dark = false) {
   const raster = rasterFor(base)
-  if (!raster) return onlineStyleUrl(dark)
+  if (!raster) return onlineStreets(dark)
   const source = (layer: typeof reference) => ({
     type: 'raster',
     tiles: [layer.tiles],
