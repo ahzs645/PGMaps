@@ -1,33 +1,32 @@
 /**
  * The terrace between the Dining Hall and Building 03, and the grass hill up to it from Campus Ring Road. The
- * building's model has the terrace as a plain block, about a metre from where it stands. This moves the block, and
- * adds the planters on it, with the walk to the bench between them, the railing on its edge, the louvres, and the
- * wall over the door. The bench is in `outdoor-seats.json`, and the block wall that holds the hill up along the car
- * park stands on its own (`hillWall.ts`). `dining-terrace.json` has the sizes and the hill's surface, and
+ * building's model has the terrace as a plain block, about a metre from where it stands and level with the plaza. This
+ * moves the block, brings its deck down to where it is, and adds the louvres and the wall over the door. The steps, the
+ * ramp, the beds, the railings and the tops of the walls are the group `dining-terrace` of
+ * `outside/student-services.json`. The bench is in `outdoor-seats.json`, and the block wall that holds the hill up along
+ * the car park stands on its own (`hillWall.ts`). `dining-terrace.json` has the sizes and the hill's surface, and
  * `docs/indoor-maps.md` says where they are from.
  */
 import type { XY } from './walking'
 import terrace from './dining-terrace.json'
 import { withFaces, type Face, type Shell, type Spot } from './shellFaces'
+import { split, turned, type Point } from './shellSurfaces'
 
-const { corner, out, hill, gap } = terrace
-/** The terrace's deck, in metres above Floor 1. */
+const { corner, out, hill } = terrace
+/** The model's deck, in metres above Floor 1: the plaza's height. */
 const DECK = 4.4
+/** The terrace's, five steps under it. */
+export const TERRACE = 3.6
 /** Metres above the datum of Floor 1. */
 const FLOOR = 760.9
 
-/** The top of the terrace's outside wall, where the railing stands. */
-const TOP = 4.45
+/** Metres that the ground stays down past the terrace's edge: it is drawn by the half metre. */
+const ROUND = 1
 
 /** Colours that `prepare-exterior.py` uses, which also tell `buildingMaterials.ts` what each part is. */
 const WALL = 0x758c9c
-const RAIL = 0x274654
 const LOUVRE = 0x305465
-const GRASS = 0xc3d3b2
 const PAVING = 0xd5dedf
-/** Metres from the deck to the top of the planters' edge and to what grows in them. */
-const KERB = 0.65
-const SOIL = 0.5
 
 /** A place in the drawing, metres east of the terrace's east wall and metres north of its south-east corner. */
 export const terracePlace = (east: number, north: number): XY => [
@@ -41,10 +40,10 @@ const last = hill.rows.length - 1
 const CLIMB = 0.6
 
 /**
- * The model's deck is this much higher than the real walk, whose end is level with the top of the hill. So the hill
- * is higher by as much at the terrace, and by less further out, down to nothing.
+ * The survey has the plaza and the terrace this much higher than they are drawn. So the hill is lower by as much at the
+ * terrace, and by less further out, down to nothing.
  */
-const LIFT = 0.6
+const LIFT = -0.17
 const OUT = 12
 const lift = (east: number, north: number) =>
   LIFT * Math.max(0, 1 - east / OUT) * Math.min(1, Math.max(0, (hill.north + last - north) / 7))
@@ -83,6 +82,22 @@ export const yard: { corners: readonly (readonly [number, number])[]; height: nu
   height: FLOOR - 0.06,
 }
 
+/** The ground stays under the terrace, and under the walls round it where it could show at their foot. */
+export const underTerrace = terrace.level.map(({ area, to }) => {
+  const [easts, norths] = [0, 1].map((k) => area.map((corner) => corner[k]))
+  const [west, east] = [Math.min(...easts) - ROUND, Math.min(0, Math.max(...easts) + ROUND)]
+  const [south, north] = [Math.min(...norths) - ROUND, Math.max(...norths) + ROUND]
+  return {
+    corners: [
+      [west, south],
+      [east, south],
+      [east, north],
+      [west, north],
+    ] as const,
+    height: FLOOR + to - 0.05,
+  }
+})
+
 const spot = (east: number, north: number, up: number): Spot => {
   const [x, z] = terracePlace(east, north)
   return [x, up, z]
@@ -101,7 +116,77 @@ function bar(colour: number, a: Spot, b: Spot, wide: number, high: number): Face
   ]
 }
 
-/** The model with the walls and the deck of the terrace where they really are. */
+/** The deck cut along the terrace's edge, and what is inside brought down. It makes triangles, so it goes after what
+ * knows them by their number. */
+export function loweredTerrace<T extends Shell>(shell: T): T {
+  const { positions: p, colors, indices, hidden = 0 } = shell
+  const areas = terrace.level.map(({ area, to }) => {
+    const ring = area.map(([east, north]) => terracePlace(east, north))
+    const way = turned(ring)
+    const planes = ring.map(([ax, az], i) => {
+      const [bx, bz] = ring[(i + 1) % ring.length]
+      const run = Math.hypot(bx - ax, bz - az)
+      return ([x, , z]: Point) => (way * ((bx - ax) * (z - az) - (bz - az) * (x - ax))) / run
+    })
+    return { planes, to }
+  })
+  const points: number[] = []
+  const next: number[] = []
+  const first = p.length / 3
+  const put = (shape: Point[], height: number) => {
+    const start = first + points.length / 3
+    for (const [x, , z] of shape) points.push(x, height, z)
+    for (let k = 1; k + 1 < shape.length; k++) next.push(start, start + k, start + k + 1)
+  }
+  const ends = [shell.common, shell.solidEnd, hidden]
+  const after = [0, 0, 0]
+  for (let i = 0; i < indices.length; i += 3) {
+    const three = indices.subarray(i, i + 3)
+    const spots = [...three].map((k): Point => [p[3 * k], p[3 * k + 1], p[3 * k + 2]])
+    const colour = (colors[3 * three[0]] << 16) | (colors[3 * three[0] + 1] << 8) | colors[3 * three[0] + 2]
+    const down: { shape: Point[]; to: number }[] = []
+    let rest = [spots]
+    if (colour === PAVING && spots.every(([, y]) => Math.abs(y - DECK) < 0.01))
+      for (const { planes, to } of areas)
+        rest = rest.flatMap((shape) => {
+          const outer: Point[][] = []
+          let inner = shape
+          for (const plane of planes) {
+            const [keep, far] = split(inner, plane)
+            if (far.length > 2) outer.push(far)
+            inner = keep
+            if (inner.length < 3) return [shape]
+          }
+          down.push({ shape: inner, to })
+          return outer
+        })
+    if (!down.length) next.push(...three)
+    else {
+      for (const shape of rest) put(shape, DECK)
+      for (const { shape, to } of down) put(shape, to)
+    }
+    ends.forEach((end, k) => {
+      if (i + 3 <= end) after[k] = next.length
+    })
+  }
+  const positions = new Float32Array(p.length + points.length)
+  positions.set(p)
+  positions.set(points, p.length)
+  const tints = new Uint8Array(positions.length)
+  tints.set(colors)
+  for (let i = p.length; i < tints.length; i += 3) tints.set([PAVING >> 16, (PAVING >> 8) & 255, PAVING & 255], i)
+  return {
+    ...shell,
+    positions,
+    colors: tints,
+    indices: Uint32Array.from(next),
+    common: after[0],
+    solidEnd: after[1],
+    ...(shell.hidden === undefined ? {} : { hidden: after[2] }),
+  }
+}
+
+/** The model with the walls and the deck of the terrace where they really are on the plan. */
 export function movedTerrace<T extends Shell>(shell: T): T {
   const { moved, end } = terrace
   const count = shell.positions.length
@@ -140,55 +225,8 @@ export function movedTerrace<T extends Shell>(shell: T): T {
   return { ...shell, positions, colors, indices }
 }
 
-const between = (a: Spot, b: Spot, t: number) => a.map((v, i) => v + (b[i] - v) * t) as Spot
-const raised = ([x, y, z]: Spot, up: number): Spot => [x, y + up, z]
-
-/** Posts about `apart` metres from one another, a top rail and thinner bars under it, on a line from `a` to `b`. */
-function railing(a: Spot, b: Spot, apart: number, height: number, bars: readonly number[]) {
-  const run = Math.hypot(b[0] - a[0], b[2] - a[2])
-  const count = Math.max(1, Math.round(run / apart))
-  const post = 0.04 / run
-  return [
-    ...Array.from({ length: count + 1 }, (_, i) => {
-      const t = post + (i / count) * (1 - 2 * post)
-      return bar(RAIL, raised(between(a, b, t - post), height), raised(between(a, b, t + post), height), 0.08, height)
-    }).flat(),
-    ...bar(RAIL, raised(a, height), raised(b, height), 0.09, 0.06),
-    ...bars.flatMap((up) => bar(RAIL, raised(a, up), raised(b, up), 0.03, 0.03)),
-  ]
-}
-
 function faces(): Face[] {
   const all: Face[] = []
-  // The top of the outside wall, and the railing on it, but for where the bench stands.
-  for (const [from, to] of terrace.top)
-    all.push(...bar(WALL, spot(from[0], from[1], TOP), spot(to[0], to[1], TOP), 0.8, 0.15))
-  const line = (terrace.railing as XY[]).map(([e, n]) => spot(e, n, TOP))
-  const bars = [0.2, 0.4, 0.6, 0.8]
-  const [, south, north] = terrace.railing
-  const along = (n: number) => (n - south[1]) / (north[1] - south[1])
-  for (let i = 1; i < line.length; i++) {
-    const [a, b] = [line[i - 1], line[i]]
-    const parts =
-      i === 2
-        ? [
-            [0, along(gap[0])],
-            [along(gap[1]), 1],
-          ]
-        : [[0, 1]]
-    for (const [from, to] of parts) all.push(...railing(between(a, b, from), between(a, b, to), 1.6, 1, bars))
-  }
-  // The wall by Building 03 is as high as the planters and has no railing.
-  const [first, last] = (terrace.parapet as XY[]).map(([e, n]) => spot(e, n, DECK + KERB))
-  all.push(...bar(WALL, first, last, 0.4, KERB))
-  for (const bed of terrace.beds as XY[][]) {
-    const spots = bed.map(([e, n]) => spot(e, n, DECK + SOIL))
-    all.push({ colour: GRASS, corners: spots })
-    spots.forEach((from, i) =>
-      all.push(...bar(WALL, raised(from, KERB - SOIL), raised(spots[(i + 1) % 4], KERB - SOIL), 0.25, KERB)),
-    )
-  }
-
   // The wall of Building 03 beside the moved block.
   const [[x, z], [u, v]] = [terrace.end.to, terrace.end.from]
   all.push({
@@ -215,15 +253,16 @@ function faces(): Face[] {
     ),
   )
   // The door stands back in the wall, which goes on over it.
-  const [from, to] = [door.from, door.to].map(([x, z]): Spot => [x, DECK - 0.02, z])
-  all.push(...bar(WALL, from, to, 0.1, DECK - 0.02 - door.head))
+  const top = TERRACE - 0.02
+  const [from, to] = [door.from, door.to].map(([x, z]): Spot => [x, top, z])
+  all.push(...bar(WALL, from, to, 0.1, top - door.head))
   const back = ([x, y, z]: Spot): Spot => [x + out[1] * door.back, y, z - out[0] * door.back]
   all.push({
     colour: PAVING,
-    corners: [raised(from, 0.02), raised(to, 0.02), raised(back(to), 0.02), raised(back(from), 0.02)],
+    corners: [from, to, back(to), back(from)].map(([x, , z]) => [x, TERRACE, z]),
   })
   return all
 }
 
 /** The building with its terrace as it is. */
-export const withTerrace = <T extends Shell>(shell: T): T => withFaces(movedTerrace(shell), faces())
+export const withTerrace = <T extends Shell>(shell: T): T => withFaces(loweredTerrace(movedTerrace(shell)), faces())

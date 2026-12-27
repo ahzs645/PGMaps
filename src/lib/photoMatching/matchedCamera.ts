@@ -110,10 +110,11 @@ function metresBetween(a: { lng: number; lat: number }, b: { lng: number; lat: n
 /** A matched camera moves tens of metres from a phone's GPS fix; past this it is likely another photo's. */
 export const MATCHED_CAMERA_MAX_SHIFT_METERS = 300
 
-const stem = (name: string) => name.replace(/\.[^.]+$/, '').toLowerCase()
+/** A file's name without its ending: a photo keeps it when it is saved in another format. */
+export const stemOf = (name: string) => name.replace(/\.[^.]+$/, '').toLowerCase()
 
 export function matchedCameraNamesPhoto(camera: MatchedCamera, name: string): boolean {
-  return camera.photoName !== null && stem(camera.photoName) === stem(name)
+  return camera.photoName !== null && stemOf(camera.photoName) === stemOf(name)
 }
 
 /** What the reviewer should know before trusting a matched camera on this photo; empty when nothing stands out. */
@@ -156,9 +157,17 @@ export function cameraFile(views: SavedView[]) {
   return JSON.stringify(cases.length === 1 ? cases[0] : { format: 'pgmaps-photo-cameras-v1', cases }, null, 2)
 }
 
+/** A photo library's file: more than cameras, and its cameras read like any other file's. */
+export const PHOTO_LIBRARY_FORMAT = 'pgmaps-photo-library-v1'
+
 export function readCameraFile(text: string) {
   const parsed: unknown = JSON.parse(text)
   const root = record(parsed)
+  if (root?.format === PHOTO_LIBRARY_FORMAT) {
+    const placed = Array.isArray(root.photos) ? root.photos.filter((photo) => record(photo)?.pose) : []
+    if (!placed.length) throw Error('No saved cameras in this file.')
+    return placed.map((value) => parseMatchedCamera(JSON.stringify(value)))
+  }
   if (root?.format !== 'pgmaps-photo-cameras-v1') return [parseMatchedCamera(text)]
   if (!Array.isArray(root.cases) || !root.cases.length) throw Error('No saved cameras in this file.')
   return root.cases.map((value) => parseMatchedCamera(JSON.stringify(value)))

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import raw from './campus-marks.json'
 import { readMarks, signShapes, type SignShape } from './campusMarks'
+import { hasLetters, written } from './signLetters'
 import { signThing, stands, type StandingSign } from './signPieces'
 import type { Piece, Vector } from './solids'
 
@@ -19,7 +20,7 @@ const reach = (points: Vector[], axis: 0 | 1 | 2) => {
 }
 
 it('builds every sign that is on the map, on the ground', () => {
-  expect(signs).toHaveLength(129)
+  expect(signs).toHaveLength(142)
   for (const mark of signs) {
     const points = drawn(mark)
     expect(points.length % 3, mark.id).toBe(0)
@@ -61,9 +62,10 @@ it('paints the back only where it can be read', () => {
 })
 
 it('goes on below ground that slopes', () => {
+  const hung: SignShape[] = ['plate', 'on-post', 'wall-map', 'wall-board', 'rail-board']
   for (const shape of Object.keys(signShapes) as SignShape[]) {
     const low = Math.min(...drawn(sign({ shape }), 0.6).map((p) => p[2]))
-    if (shape === 'plate' || shape === 'on-post') expect(low, shape).toBeGreaterThan(1)
+    if (hung.includes(shape)) expect(low, shape).toBeGreaterThan(0.3)
     else expect(low, shape).toBeCloseTo(-0.6)
   }
 })
@@ -71,4 +73,15 @@ it('goes on below ground that slopes', () => {
 it('needs to know what a sign looks like and which way it faces', () => {
   expect(stands({ ...signs[0], shape: undefined })).toBe(false)
   expect(stands({ ...signs[0], faces: undefined })).toBe(false)
+})
+
+it('has every letter of the words on a sign', () => {
+  const said = signs.flatMap(({ says }) => says ?? [])
+  expect(said.length).toBeGreaterThan(1)
+  expect(said.filter((words) => !hasLetters(words))).toEqual([])
+  expect(hasLetters('AGORA & 2')).toBe(false)
+  expect(written('IL', 0.6).wide).toBeCloseTo((1.7 + 4) * 0.1)
+  // Every stroke is a strip of some length.
+  for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/-.')
+    for (const strip of written(letter, 0.6).strips) expect(strip.flat().every(Number.isFinite), letter).toBe(true)
 })

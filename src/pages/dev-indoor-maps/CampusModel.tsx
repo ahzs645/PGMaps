@@ -1,19 +1,13 @@
 import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec'
-import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
-import { gunzipSync } from 'fflate'
 import type { Map as MapGL } from 'maplibre-gl'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAtomValue } from '@effect/atom-react'
-import { AsyncResult } from 'effect/reactivity'
 import { useMap } from '@/components/ui/map'
 import { MapTerrain } from '@/components/ui/map-layers'
 import { sceneLayer, type SurfacePattern } from '@/lib/geo/sceneLayers'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
 import type { FittedTransformation } from '../dev-georeference/transforms'
-import exteriorPiers from './exterior-walls.json?raw'
-import { plainShell, hideWalls, rootedWalls, storeyWalls } from './exteriorShell'
-import exteriorUrl from './campus-exterior.bin?url&inline'
-import labUrl from './lab-exterior.bin?url&inline'
+import { campusShells, closedDoors, closedWith, type Materials } from './closedBuildings'
 import { BURIED } from './courtyard'
 import { standingPlaces, standingVertices } from './outdoorPieces'
 import type { CampusHistory, CampusThen } from './campusHistory'
@@ -34,28 +28,17 @@ import {
   type Frame,
   type Venue,
 } from './mapFloors'
-import buried from './buried-walls.json'
 import raisedWalls from './raised-walls.json'
 import { lngLat } from './mercator'
 import standingGrounds from './standing-grounds.json'
-import storeys from './wall-storeys.json'
-import sportUrl from './sport-exterior.bin?url&inline'
 import { SPORT_SKIRT } from './sportCentre'
 import { groundBeside, likelyGround } from './standingGround'
 import { thingVertices, type StandingThing } from './standing'
 import { pathCeiling } from './outdoorVisibility'
 import { deckLayers, doorStrip, walkLayer, type DeckWalk, type DoorWalk } from './deckWalk'
-import { wallDoors, type WallDoor } from './exteriorDoors'
-import { doorGroup } from './doorShapes'
-import { leavesOnGround } from './groundDoors'
-import type { DressedShell } from './buildingMaterials'
-import { withLoadingBay } from './loadingBay'
-import { withTerrace } from './diningTerrace'
-import { withLawn } from './labLawn'
 import { emptyShell, withOutside } from './outside'
-import type { Shell } from './shellFaces'
 import { outsideOf } from './outsideGroups'
-import { buildingLookAtom, buildingMaterialsAtom, buildingMaterialsIdle } from './state/buildingLook'
+import { buildingLookAtom, useBuildingMaterials } from './state/buildingLook'
 import { CAMPUS_DEM } from './groundGrade'
 import type { CampusMark } from './campusMarks'
 import { CURBS_FROM, useCurbs } from './useCurbs'
@@ -76,47 +59,6 @@ export function CampusGround({ shaded, dark }: { shaded: boolean; dark: boolean 
       hillshadeShadowColor={dark ? '#000000' : '#3d4a44'}
     />
   )
-}
-
-// The Revit and CAD shells use the same compact drawing.
-// Decode once with the map chunk to avoid a second request when zooming out.
-const decodeShell = (url: string) =>
-  decodeOpenIndoorDrawing(gunzipSync(Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))))
-const exterior = withLawn(hideWalls(plainShell(decodeShell(exteriorUrl), JSON.parse(exteriorPiers)), buried))
-/** The closed buildings. The floors keep the walls as drawn, which end at their own slabs. */
-const coloured = rootedWalls(leavesOnGround(withTerrace(withLoadingBay(storeyWalls(exterior, storeys)))))
-const sport = decodeShell(sportUrl)
-const forestry = decodeShell(labUrl)
-export const campusShells = { main: exterior, '11': forestry, '14': sport }
-type Materials = typeof import('./buildingMaterials')
-interface Closed {
-  doors: string
-  simple: Record<Venue, ReturnType<typeof withOutside>>
-  /** In their real materials, worked out the first time that they are asked for. */
-  real?: Record<Venue | 'raised', DressedShell>
-}
-let latest: Closed | undefined
-/** The closed buildings with their ways in, and with what `outside/` adds to them and takes away. They are kept until
- * a door changes. */
-function closedWith(doors: string, materials?: Materials) {
-  const groups = (JSON.parse(doors) as WallDoor[]).map(doorGroup)
-  const all = (look: 'simple' | 'real') => {
-    const dress = (venue: Venue, shell: Shell) =>
-      withOutside(shell, [...outsideOf(venue), ...groups.filter(({ on }) => on === venue)], look)
-    return { main: dress('main', coloured), '11': dress('11', forestry), '14': dress('14', sport) }
-  }
-  if (latest?.doors !== doors) latest = { doors, simple: all('simple') }
-  if (materials && !latest.real) {
-    const { dressShell, raisedOutline } = materials
-    const { main, '11': lab, '14': centre } = all('real')
-    latest.real = {
-      main: dressShell(main, 'main'),
-      '11': dressShell(lab, '11'),
-      '14': dressShell(centre, '14'),
-      raised: dressShell(raisedOutline(raisedWalls), 'main'),
-    }
-  }
-  return latest
 }
 
 // Protomaps draws separate buildings for 03, 05, 06, 04, 08, 09, 10, 11 and 14.
@@ -176,7 +118,7 @@ function useShellGround(frame: Frame) {
     if (!map || !isLoaded || sample?.frame === frame) return
     const read = () => {
       if (map.isMoving() || !map.getTerrain()) return
-      const ground = shellGround(exterior, frame, (at) => map.queryTerrainElevation(at))
+      const ground = shellGround(campusShells.main, frame, (at) => map.queryTerrainElevation(at))
       if (ground) {
         map.off('idle', read)
         setSample({ frame, ground })
@@ -364,7 +306,7 @@ function useExterior(
     center: [number, number]
     vertices: Float32Array
     base?: number
-    shell: ReturnType<typeof decodeShell> & { hidden?: number; rooted?: number }
+    shell: (typeof campusShells)['11'] & { hidden?: number; rooted?: number }
     frame: Frame
     walk?: { upperWalk: DeckWalk; dark: boolean }
     /** Walls under the part of Floor 1 that stands above the cut. */
@@ -508,10 +450,9 @@ export function CampusModel({
   const ground = useShellGround(frame)
   const { map, isLoaded } = useMap()
   // Every edit of a path makes a new network. Keep the buildings as they are while the doors stay the same.
-  const doors = useMemo(() => JSON.stringify(wallDoors(entrances, campusShells).doors), [entrances])
+  const doors = useMemo(() => closedDoors(entrances), [entrances])
   const look = useAtomValue(buildingLookAtom)
-  const loaded = useAtomValue(look === 'real' ? buildingMaterialsAtom : buildingMaterialsIdle)
-  const materials = AsyncResult.isSuccess(loaded) ? loaded.value : undefined
+  const materials = useBuildingMaterials()
   const today = useMemo(() => {
     const closed = closedWith(doors, materials)
     const real = materials && closed.real

@@ -84,7 +84,14 @@ export type OutsidePart = Common &
         }
       }
     /** Turned about an upright line: radius and height, from the bottom up. */
-    | { shape: 'round'; middle: number[]; profile: number[][]; sides?: number }
+    | {
+        shape: 'round'
+        middle: number[]
+        profile: number[][]
+        sides?: number
+        /** Only from one bearing to the other, in degrees to the left of `t`. */
+        arc?: [number, number]
+      }
     /** Posts, a top rail and level bars under it. */
     | { shape: 'rail'; line: number[][]; height: number; apart: number; bars?: number; upright?: number }
   )
@@ -299,14 +306,15 @@ export function outsideFaces(part: OutsidePart, look: Look): OutsideFace[] {
       break
     }
     case 'round': {
-      const { middle, profile, sides = 24 } = part
+      const { middle, profile, sides = 24, arc = [0, 360] } = part
+      const [start, turn] = [arc[0], arc[1] - arc[0]].map((degrees) => (degrees * Math.PI) / 180)
       const spot = ([r, h]: number[], k: number): Point => {
-        const angle = (2 * Math.PI * k) / sides
+        const angle = start + (turn * k) / sides
         return [middle[0] + r * Math.cos(angle), middle[1] + r * Math.sin(angle), h]
       }
       for (let i = 1; i < profile.length; i++) {
         const [low, high] = [profile[i - 1], profile[i]]
-        const wide = (2 * Math.PI * Math.max(low[0], high[0])) / sides
+        const wide = (turn * Math.max(low[0], high[0])) / sides
         const level = Math.abs(low[1] - high[1]) < 1e-6
         for (let k = 0; k < sides; k++) {
           const corners = [spot(low, k), spot(low, k + 1), spot(high, k + 1), spot(high, k)]

@@ -195,6 +195,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     href: '/dev/indoor-maps?view=photo',
   },
   {
+    id: 'campus-photo-library',
+    label: 'Campus photo map',
+    detail: 'Your campus photos with where each was taken, which way it looks and your notes. They are never uploaded.',
+    role: 'work',
+    note: 'Save the library from the photo map. Remove photos there.',
+    databases: [{ name: 'pgmaps-campus-photo-library-v1' }],
+    href: '/dev/indoor-maps?view=photos',
+  },
+  {
     id: 'legal-packs',
     label: 'Installed rule packs',
     detail: 'Rule pack releases you installed in the legal rules workbench. The built-in releases are not stored.',

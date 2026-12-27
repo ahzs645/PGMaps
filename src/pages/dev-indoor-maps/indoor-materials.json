@@ -565,10 +565,111 @@
       "dark": "#2f3431",
       "pattern": "plain",
       "source": "Photograph of the Student Commons in Building 09, walkway of Floor 2."
+    },
+    "turf": {
+      "name": "Artificial turf",
+      "light": "#6f8a5a",
+      "dark": "#3a4a30",
+      "pattern": "gravel",
+      "size": [1, 1],
+      "strength": 0.35,
+      "source": "Campus photos 015 and 245."
+    },
+    "track-rubber": {
+      "name": "Red rubber track",
+      "light": "#97483d",
+      "dark": "#5c2f29",
+      "pattern": "gravel",
+      "size": [1, 1],
+      "strength": 0.3,
+      "source": "Campus photo 117."
+    },
+    "dark-green-steel": {
+      "name": "Dark green steel",
+      "light": "#24403c",
+      "dark": "#1c312e",
+      "pattern": "plain",
+      "source": "Campus photos 038, 056 and 076."
+    },
+    "plywood-ceiling": {
+      "name": "Plywood ceiling panels",
+      "light": "#c79a5f",
+      "dark": "#6b5231",
+      "pattern": "plain",
+      "source": "Photos 016 and 154 of Building 07's hallways."
+    },
+    "birch-panel": {
+      "name": "Birch panels",
+      "light": "#dcbf91",
+      "dark": "#7f6e52",
+      "pattern": "panels",
+      "size": [2.4, 1.2],
+      "strength": 0.8,
+      "source": "Campus photos 015, 038 and 245."
+    },
+    "grey-blue-wall": {
+      "name": "Grey-blue painted wall",
+      "light": "#8e9da3",
+      "dark": "#4a5458",
+      "pattern": "plain",
+      "source": "Campus photos 036 and 120."
+    },
+    "maroon-steel": {
+      "name": "Maroon steel",
+      "light": "#6d2836",
+      "dark": "#4a1d27",
+      "pattern": "plain",
+      "source": "Campus photo 038."
+    },
+    "green-slate": {
+      "name": "Dark green slate",
+      "light": "#66756d",
+      "dark": "#3a4540",
+      "pattern": "panels",
+      "size": [0.4, 0.4],
+      "strength": 0.8,
+      "source": "Campus photos 036, 038 and 215."
+    },
+    "leaf-orange": {
+      "name": "Orange panel",
+      "light": "#c9682f",
+      "dark": "#83451f",
+      "pattern": "plain",
+      "source": "Campus photos 036 and 120."
+    },
+    "pale-fur": {
+      "name": "Cream fur",
+      "light": "#e9dfc4",
+      "dark": "#8d8672",
+      "pattern": "plain",
+      "source": "Campus photos 036 and 120."
+    },
+    "dark-fur": {
+      "name": "Dark brown fur",
+      "light": "#4a382b",
+      "dark": "#30251d",
+      "pattern": "plain",
+      "source": "Campus photo 099."
+    },
+    "calf-fur": {
+      "name": "Brown fur",
+      "light": "#7d5a3e",
+      "dark": "#4e392a",
+      "pattern": "plain",
+      "source": "Campus photo 099."
+    },
+    "mat-blue": {
+      "name": "Blue mats",
+      "light": "#2c3f73",
+      "dark": "#1f2c50",
+      "pattern": "plain",
+      "source": "Campus photo 015."
     }
   },
   "surfaces": {
     "polished-floor": ["dcebf2", "d5eef6"],
+    "turf": ["a2d9be"],
+    "track-rubber": ["e5bab0"],
     "plate": ["f7f7f5"],
     "sealed-floor": ["f1f2f4", "cecfd0"],
     "carpet-ochre": ["ffce7c", "ffd28c"],

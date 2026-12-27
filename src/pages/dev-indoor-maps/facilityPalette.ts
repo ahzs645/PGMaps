@@ -5,19 +5,22 @@ import { drawingColours, drawnColour, type IndoorLegendEntry } from './presentat
 // the inspection label independent of the main campus room of that colour.
 const colours = drawingColours.rooms
 export const washroomColour = '#bce7f1'
+// Of their own, as they are turf and red rubber in real materials.
+const turfColour = '#a2d9be'
+const trackColour = '#e5bab0'
 export const facilityUses = {
   lab: [colours.lab, 'Lab'],
   office: [colours.office, 'Office'],
   other: [colours.other, 'Room'],
   washroom: [washroomColour, 'Washroom'],
   gym: [colours.meeting, 'Gymnasium'],
-  field: [colours.study, 'Field house'],
+  field: [turfColour, 'Field house'],
   change: [washroomColour, 'Change room'],
   desk: [colours.retail, 'Reception'],
   fitness: [colours.teaching, 'Weight room'],
   clinic: [colours.lab, 'Physiotherapy and sport medicine'],
   court: [colours.meeting, 'Squash court'],
-  track: [colours.suite, 'Training track'],
+  track: [trackColour, 'Training track'],
 } as const
 
 export type FacilityUse = keyof typeof facilityUses

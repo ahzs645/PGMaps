@@ -361,6 +361,8 @@ The person can choose: automatically (the page's engines in order, then its own 
 The ride asks for SmartImposter first, then draws itself (named PGMaps in the list: the three.js
 picture in `vendor/hart-ski-hill`). Another engine joins the ride's list (`rideEngines.ts`) by
 offering the capabilities above; nothing else on the page changes for it.
+Campus on foot (`/dev/indoor-maps?view=walk`, `docs/indoor-maps.md`) does the same: its list is `walk/engines.ts`,
+its adapter `walk/engineStage.ts`, and its own picture `walk/stage.ts`.
 
 ## Using it from a page
 
@@ -424,6 +426,9 @@ it changes, once a minute.
 `terrain.cover` for each post, or null where unknown, by which an engine dresses the ground (grass, boulders, litter).
 The package's notes stop saying cover is unknown. The LiDAR walk (`/dev/lidar/walk`, `docs/lidar-walk.md`) gives it from
 its returns. Do not guess it: without `coverAt` a scene says nothing of its cover.
+
+**Bare ground.** A page that lays its own paving or lawns over the ground gives `buildLiveScene` their places as
+`bareGround`, rings that go into the package as `roadScars`, or an engine's grass would grow through them.
 
 **Distant forest.** A page lists the trees it knows one by one and may give `buildLiveScene` the `woods` past them:
 the share of ground under crowns and the stand there, at any point, written on the far ground as the road view's

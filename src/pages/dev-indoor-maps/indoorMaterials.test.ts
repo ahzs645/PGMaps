@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
 import type { Campus, Floor } from './campus'
 import data from './indoor-materials.json'
-import { dressFloor } from './indoorMaterials'
+import { dressFloor, halls } from './indoorMaterials'
 import { indoorColour, indoorRow, indoorTable, legendColour, materialOf, palette } from './indoorPalette'
 import { mainFloorScene, venueFrame } from './mapFloors'
 import { readDetails } from './roomAreas'
@@ -88,6 +88,22 @@ describe('The inside in real materials', () => {
     const { look } = dressFloor(load('1'), true)
     const plain = look!.kinds.filter((kind) => kind === 0).length
     expect(plain / look!.kinds.length).toBeLessThan(0.05)
+  })
+
+  it('takes the pickets away where a railing is glass, and leaves the simple drawing its own', () => {
+    const steel = (scene: ReturnType<typeof load>) => {
+      const { look, indices } = dressFloor(scene, false)
+      return [...indices].filter((v) => look!.kinds[v] === indoorRow('steel-rail')).length
+    }
+    const scene = load('2')
+    const rails = halls.map(({ glassRails }) => glassRails)
+    const less = steel(scene)
+    try {
+      for (const hall of halls) delete hall.glassRails
+      expect(steel(scene)).toBeGreaterThan(less + 300)
+    } finally {
+      halls.forEach((hall, i) => rails[i] && (hall.glassRails = rails[i]))
+    }
   })
 
   it('gives the Winter Garden its own stair', () => {

@@ -6,7 +6,7 @@ import { parseDate } from './openHours.ts'
  * nothing only a bundler can load: the local dev server reads it too.
  */
 
-const storeys = ['B', '1', '2', '3', '4', '14-1', '14-2', '14-3', '11-1', '11-2'] as const
+export const storeys = ['B', '1', '2', '3', '4', '14-1', '14-2', '14-3', '11-1', '11-2'] as const
 /** As in `mapFloors.ts`, which only a bundler can load. */
 type Storey = (typeof storeys)[number]
 export type MarkFloor = Storey | 'outdoors'
@@ -30,6 +30,8 @@ export interface CampusMark {
   bothSides?: true
   /** What it looks like, so that the campus model can stand it there. It has to face a way too. */
   shape?: SignShape
+  /** The words on a `slim` one, a line of it to a line. Without them it has plain lines. */
+  says?: string
   /** What flies from a flagpole outdoors. */
   flag?: Flag
   /** The colours of a fire hydrant outdoors. Without them it has those of all the campus's own. */
@@ -219,12 +221,16 @@ export const wayFaced = (degrees: number) => waysToFace[Math.round(degrees / 45)
 /** The signs and boards that the campus model can build (`signPieces.ts`), by what they look like. */
 export const signShapes = {
   upright: 'Tall panel on a base',
+  slim: 'Tall narrow panel on a base',
   entrance: 'Long entrance sign',
   'map-board': 'Map in a frame',
   board: 'Large board on a post',
   small: 'Small sign on a post',
   'on-post': 'Small sign on a lamp post',
   plate: 'Plate on a fence or gate',
+  'wall-map': 'Map in a frame on a wall',
+  'wall-board': 'Pay parking board on a wall',
+  'rail-board': 'Green board on a deck’s railing',
   pillar: 'Pillar with a plaque',
   // Of the road. Those on a lamp post stand at its middle, so their own post is inside it.
   stop: 'Stop sign',
@@ -244,6 +250,13 @@ export const signShapes = {
   ways: 'Building directions on a lamp post',
   directions: 'Green board on two posts',
   'street-name': 'Street name',
+  // In the gardens and by the greenhouse.
+  welcome: 'White welcome board on two posts',
+  round: 'Round sign in a square frame',
+  society: 'Pale green panel between two posts',
+  donors: 'Brown board on two posts',
+  gabled: 'Gabled building sign',
+  stand: 'Dark slanted stand with a plaque',
 } as const
 export type SignShape = keyof typeof signShapes
 export const isSignShape = (value: unknown): value is SignShape =>
@@ -302,6 +315,7 @@ const fields = [
   'faces',
   'bothSides',
   'shape',
+  'says',
   'flag',
   'paint',
   'height',
@@ -332,6 +346,7 @@ export function markProblems(value: unknown): string[] {
     faces,
     bothSides,
     shape,
+    says,
     flag,
     paint,
     height,
@@ -377,6 +392,8 @@ export function markProblems(value: unknown): string[] {
     if (!outdoors || (isMarkKind(kind) && !markKinds[kind].front))
       problems.push('Only a sign or a board outdoors is shown in 3D.')
   }
+  if (says !== undefined && (!filled(says) || shape !== 'slim'))
+    problems.push('Only a tall narrow sign can say something.')
   if (flag !== undefined) {
     if (!isFlag(flag)) problems.push(`There is no flag "${String(flag)}".`)
     if (!outdoors || (isMarkKind(kind) && kind !== 'flagpole')) problems.push('Only a flagpole outdoors has a flag.')

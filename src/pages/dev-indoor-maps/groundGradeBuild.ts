@@ -8,11 +8,13 @@
 import type { Outline } from './campus'
 import type { GroundHeight } from './campusGround'
 import { doorSill, type DoorHeights, type WallDoor } from './exteriorDoors'
-import { gradeGrid, likely, unpacked, type Grade } from './groundGrade'
+import { gradeGrid, likely, unpacked, type Grade } from './groundLimits'
 import type { Frame, Venue } from './mapFloors'
-import { hillCorners, hillHeight, terracePlace, yard as terraceYard } from './diningTerrace'
+import { hillCorners, hillHeight, terracePlace, underTerrace, yard as terraceYard } from './diningTerrace'
 import { bayYard } from './loadingBay'
 import { ramps, stairs } from './outdoorPieces'
+import { outsideFaces, toPlan, type OutsidePart } from './outside'
+import { outsideGroups } from './outsideGroups'
 import type { XY } from './walking'
 
 /** A bank up to a terrace, and one down to a sill: metres of height for each metre. */
@@ -26,6 +28,8 @@ const WALL = 1.7
 const EDGE = 0.8
 /** The ground stays this far under what stands on it, so the two never flicker. */
 const UNDER = 0.05
+/** A cell in a flight can have the next lower step in it. */
+const STEP = 0.15
 /** Cells that a walk's edge is smeared over in the survey. */
 const SMEAR = 5
 /** Past this far on the easy side of the survey a limit does nothing. */
@@ -57,7 +61,7 @@ export function surveyed(ground: GroundHeight) {
   for (let ring = 0; ring < 16; ring++) {
     const next: number[] = []
     for (const i of edge)
-      for (const j of [i - 1, i + 1, i - columns, i + columns])
+      for (const j of [i % columns ? i - 1 : -1, (i + 1) % columns ? i + 1 : -1, i - columns, i + columns])
         if (j >= 0 && j < CELLS && Number.isNaN(heights[j])) {
           heights[j] = heights[i]
           next.push(j)
@@ -89,6 +93,30 @@ function fill(corners: readonly (readonly [number, number, number])[], visit: (c
       if (v < -1e-6 || w < -1e-6 || v + w > 1 + 1e-6) continue
       visit(y * columns + x, ah + v * (bh - ah) + w * (ch - ah))
     }
+}
+
+/** Ground this narrow, in cells each way, doesn't stand this far over the rest: it is under the edge of a raised walk. */
+const NARROW = 2
+const SPIKE = 2.5
+/** Takes the limits of such cells down to what is round them. */
+function noSpikes(low: Float32Array, high: Float32Array, heights: Float32Array) {
+  const ground = low.map((h, i) => (Number.isFinite(h) ? h : heights[i]))
+  const pass = (from: Float32Array, pick: (a: number, b: number) => number) => {
+    const out = from.slice()
+    for (const step of [1, columns]) {
+      const now = out.slice()
+      for (let i = NARROW * step; i < CELLS - NARROW * step; i++)
+        for (let k = -NARROW; k <= NARROW; k++) {
+          const near = now[i + k * step]
+          if (!Number.isNaN(near)) out[i] = Number.isNaN(out[i]) ? near : pick(out[i], near)
+        }
+    }
+    return out
+  }
+  const level = pass(pass(ground, Math.min), Math.max)
+  level.forEach((h, i) => {
+    if (Number.isFinite(low[i]) && low[i] - h > SPIKE) low[i] = high[i] = h
+  })
 }
 
 /** What `prepare-exterior.py` paints the outdoor decks, the steps, and the slabs of rooms and roofs. */
@@ -270,7 +298,7 @@ export function buildGrade(
   }
 
   // So is the ground in front of the loading docks, where the survey climbs to the canopy over it.
-  const { frame: main } = shells.find(({ venue }) => venue === 'main')!
+  const { frame: main, base: floor1 } = shells.find(({ venue }) => venue === 'main')!
   const yard = bayYard()
   const [front, dock] = [yard.from, yard.to].map(([x, z]) => cellAt(main.at(x, z)))
   const apron = heights[cellOf(front)]
@@ -334,6 +362,31 @@ export function buildGrade(
   /** The cells under a deck or a flight, or at a sill: those keep their own limits beside a walk. */
   const stands = new Uint8Array(CELLS)
   for (const cell of top.keys()) stands[cell] = 1
+  // The Agora's round steps and the library's low roofs in `outside/` are in the place of the model's own, and lower.
+  const slope = (part: OutsidePart) =>
+    part.look === 'roof-slope' || ('roof' in part && part.roof?.look === 'roof-slope')
+  const lower = [
+    ['07-great-stair', ({ shape }: OutsidePart) => shape === 'round'],
+    ['05-east-wing', slope],
+    ['07-north-court', slope],
+  ] as const
+  for (const [id, own] of lower)
+    for (const group of outsideGroups.filter((one) => one.id === id))
+      for (const { corners } of group.parts.filter(own).flatMap((part) => outsideFaces(part, 'simple'))) {
+        // Not the upright side of a step.
+        const [p, q, s] = corners
+        if (Math.abs((q[0] - p[0]) * (s[1] - p[1]) - (q[1] - p[1]) * (s[0] - p[0])) < 0.01) continue
+        const [a, b, c, d] = corners.map(
+          ([t, u, h]) => [...cellAt(main.at(...toPlan(group, [t, u]))), floor1 + h] as [number, number, number],
+        )
+        for (const three of [[a, b, c], ...(d ? [[a, c, d]] : [])])
+          fill(three, (cell, height) => {
+            const under = height - UNDER - STEP
+            high[cell] = Math.min(high[cell], under)
+            low[cell] = Math.min(low[cell], under)
+            stands[cell] = 1
+          })
+      }
   const landings: XY[] = []
   const treads: (() => void)[] = []
   const atSteps = (cell: number, height: number) => {
@@ -472,6 +525,7 @@ export function buildGrade(
   // The walk ends at the foot of a flight that goes up over it.
   const open = paving.map((height, cell) => (pads[cell] > height + 0.3 ? NaN : height))
   layPaving({ paving: open, pads, plain, low, high }, stands)
+  noSpikes(low, high, heights)
   // The hill up to the Dining Hall's terrace is as surveyed, up to the walls on two sides of it.
   const [a, b, c, d] = hillCorners.map(([east, north]) => {
     const place = terracePlace(east, north)
@@ -495,14 +549,20 @@ export function buildGrade(
     const height = hillHeight(east, norths.get(cell)!)
     if (height !== undefined) low[cell] = high[cell] = height
   }
-  const [p, q, r, s] = terraceYard.corners.map(
-    ([east, north]) => [...cellAt(main.at(...terracePlace(east, north))), terraceYard.height] as const,
-  )
-  for (const three of [
-    [p, q, r],
-    [p, r, s],
-  ])
-    fill(three, (cell, height) => (high[cell] = Math.min(high[cell], height)))
+  // The car park beside it, and the terrace itself: a walk's paving was laid over its west end.
+  for (const { corners, height: most } of [...underTerrace, terraceYard]) {
+    const [p, q, r, s] = corners.map(
+      ([east, north]) => [...cellAt(main.at(...terracePlace(east, north))), most] as const,
+    )
+    for (const three of [
+      [p, q, r],
+      [p, r, s],
+    ])
+      fill(three, (cell, height) => {
+        high[cell] = Math.min(high[cell], height)
+        if (low[cell] > height) low[cell] = height
+      })
+  }
   const pack = (limit: Float32Array) =>
     Uint16Array.from(limit, (h) => (Number.isFinite(h) ? Math.round((h - base) * 100) : 0))
   return { low: pack(low), high: pack(high), onGround }
@@ -514,8 +574,10 @@ function around(heights: Float32Array) {
   const near = new Map<number, { cell: number; far: number }>()
   heights.forEach((height, cell) => {
     if (Number.isNaN(height) || ![1, -1, columns, -columns].some((by) => Number.isNaN(heights[cell + by]))) return
+    // Past the grid's west side the next cell is one of its east side.
+    const own = cell % columns
     for (let row = -reach; row <= reach; row++)
-      for (let column = -reach; column <= reach; column++) {
+      for (let column = Math.max(-reach, -own); column <= Math.min(reach, columns - 1 - own); column++) {
         const far = Math.hypot(row, column) / 2
         const other = cell + row * columns + column
         if (far <= BESIDE && Number.isNaN(heights[other]) && (near.get(other)?.far ?? Infinity) > far)
@@ -596,7 +658,7 @@ function spread(
         [i + columns - 1, Math.SQRT2],
         [i + columns + 1, Math.SQRT2],
       ]) {
-        if (j < 0 || j >= CELLS) continue
+        if (j < 0 || j >= CELLS || Math.abs((i % columns) - (j % columns)) > 1) continue
         const climb = measured[i] && measured[j] ? Math.min(way * (heights[i] - heights[j]), bank * far) : 0
         const height = limit[i] - way * Math.max(slope * far, climb)
         const over = way * (height - heights[j])

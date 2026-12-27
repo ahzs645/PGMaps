@@ -152,6 +152,11 @@ export type LiveSceneInput = {
    * nothing of its cover.
    */
   coverAt?: (east: number, north: number) => number | null
+  /**
+   * Ground made bare or paved, on which nothing grows: rings of east and north in the package's frame. Written as the
+   * package's `roadScars`.
+   */
+  bareGround?: ReadonlyArray<Array<[number, number]>>
   /** The forest past `trees`, for the far ground. */
   woods?: DistantWoods
   snowRuns?: SnowRuns
@@ -418,7 +423,7 @@ export function* liveSceneSteps(input: LiveSceneInput): Steps<LiveScenePackage> 
           },
         }
       : {}),
-    roadScars: [],
+    roadScars: (input.bareGround ?? []).map((ring) => ({ kind: 'cut', ring })),
     camera: input.camera,
     ...(input.environment ? { environment: input.environment } : {}),
     // Past this an engine may grow the distant woods; their closure is 0 wherever the trees are listed.

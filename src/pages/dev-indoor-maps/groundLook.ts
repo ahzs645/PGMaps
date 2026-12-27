@@ -3,62 +3,12 @@
  * `campus-roads.json`. One list of layers for the web map (`CampusRoads.tsx`) and for PGMaps Field. No DOM and no map.
  */
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl'
-
-interface Tones {
-  grass: string
-  woods: string
-  garden: string
-  bed: string
-  water: string
-  track: string
-  plot: string
-  gravel: string
-  /** Roads and lots. */
-  asphalt: string
-  /** The line round roads and lots. */
-  edge: string
-  /** Concrete sidewalks and paved paths. */
-  walk: string
-  plaza: string
-  /** The line round walks and plazas. */
-  kerb: string
-  /** A crosswalk's painted bars. */
-  bar: string
-}
-
-/** Pale, as the rest of the map. */
-const simple: { light: Tones; dark: Tones } = {
-  light: {
-    ...{ grass: '#e4eed9', woods: '#cfe0c3', garden: '#dbe8cc', bed: '#c5d9b2', water: '#b5d2de', track: '#e6dcc4' },
-    ...{ plot: '#c9bfa8', gravel: '#e8dab9', asphalt: '#d6dbe0', edge: '#b8bfc7' },
-    ...{ walk: '#fbf7ee', plaza: '#f1e8d8', kerb: '#c2b9a7', bar: '#ffffff' },
-  },
-  dark: {
-    ...{ grass: '#24332c', woods: '#1b2923', garden: '#293b31', bed: '#32493b', water: '#1c3a4c', track: '#453f34' },
-    ...{ plot: '#5a5547', gravel: '#4a4335', asphalt: '#39414b', edge: '#535d69' },
-    ...{ walk: '#6a675f', plaza: '#57524a', kerb: '#837e73', bar: '#aeb6c4' },
-  },
-}
-/** The colours of what the ground is made of. Its textures (`groundTextures.ts`) have the same ones in the middle. */
-const real: { light: Tones; dark: Tones } = {
-  light: {
-    ...{ grass: '#b9cc94', woods: '#94ae78', garden: '#adc389', bed: '#93aa6c', water: '#86abb5', track: '#c9b48e' },
-    ...{ plot: '#8f7a5c', gravel: '#cdb88e', asphalt: '#a5a29e', edge: '#85827e' },
-    ...{ walk: '#ccc6b9', plaza: '#cbc5b7', kerb: '#a19b8e', bar: '#f6f6f2' },
-  },
-  dark: {
-    ...{ grass: '#33452b', woods: '#22321e', garden: '#3b4e31', bed: '#465a37', water: '#24434e', track: '#574b38' },
-    ...{ plot: '#4d402f', gravel: '#5c513d', asphalt: '#424140', edge: '#5a5854' },
-    ...{ walk: '#6b675f', plaza: '#69655c', kerb: '#7f7b71', bar: '#b9b9b2' },
-  },
-}
-
-export const groundTones = { simple, real } as const
+import type { GroundTones } from './groundTones'
 
 const only = (...kinds: string[]): ExpressionSpecification => ['in', ['get', 'kind'], ['literal', kinds]]
 
 /** From the ground up. It comes in over half a zoom from `from`: a phone shows the whole of campus from further out. */
-export const groundLook = (tones: Tones, source: string, from = 14.5): LayerSpecification[] => {
+export const groundLook = (tones: GroundTones, source: string, from = 14.5): LayerSpecification[] => {
   const base = { source, minzoom: from }
   const fades: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], from, 0, from + 0.5, 1]
   const fill = (id: string, colour: string | ExpressionSpecification, ...kinds: string[]): LayerSpecification => ({

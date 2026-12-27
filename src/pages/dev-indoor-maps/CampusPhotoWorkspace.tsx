@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft, Camera, FolderOpen, ScanLine, SlidersHorizontal, Images, RotateCcw } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Camera, FolderOpen, ScanLine, SlidersHorizontal, Images, MapPinned, RotateCcw } from 'lucide-react'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { AcceptedCamera } from '@/components/photo-matching/AcceptedCamera'
 import { CameraFiles } from '@/components/photo-matching/CameraFiles'
@@ -49,6 +49,7 @@ import type { GroundHeight } from './campusGround'
 import type { OverlapRequest } from './campusOverlap'
 import type { Venue } from './mapFloors'
 import { belowToolbar } from './mobileToolbar'
+import { libraryShots, sendToLibrary, type LibraryShots } from './photos/matchLibrary'
 import {
   buildingSearchAtom,
   campusPhotoAtom,
@@ -789,15 +790,42 @@ function Workspace({
   )
 }
 
+/** Photos opened from the photo map (`&photos=`): they go back there, and the set kept from last time stays. */
 export default function CampusPhotoWorkspace() {
-  const [venue, setVenue] = useState<Venue>('main')
+  const [params] = useSearchParams()
+  const ids = params.get('photos') ?? ''
+  const [opened, setOpened] = useState<LibraryShots | 'none'>()
+  useEffect(() => {
+    if (!ids) return
+    let live = true
+    libraryShots(ids.split(',')).then(
+      (found) => live && setOpened(found ?? 'none'),
+      () => live && setOpened('none'),
+    )
+    return () => {
+      live = false
+    }
+  }, [ids])
+  if (ids && !opened)
+    return (
+      <p role="status" className="p-4">
+        Opening the photo…
+      </p>
+    )
+  return <PhotoSet key={ids} from={opened === 'none' ? undefined : opened} missing={opened === 'none'} />
+}
+
+function PhotoSet({ from, missing }: { from?: LibraryShots; missing: boolean }) {
+  const [venue, setVenue] = useState<Venue>(from?.venue ?? 'main')
   const terrain = useRead(groundAtom)
   const model = useMemo(() => photoModel(venue, terrain.data), [venue, terrain.data])
-  const [shots, setShots] = useState<Shot[]>([])
+  const [shots, setShots] = useState<Shot[]>(from?.shots ?? [])
   const [batch, setBatch] = useState('')
   const session = useCampusSession(venue, batch, shots)
+  const [ids, setIds] = useState(from?.ids)
+  const [sent, setSent] = useState('')
   const [cameraFileToOpen, openCameras] = useState<File>()
-  const [warning, warn] = useState('')
+  const [warning, warn] = useState(missing ? 'That photo is not in this browser. Add it to the photo map first.' : '')
   function open(files: File[]) {
     const cameras = files.filter((f) => /\.json$/i.test(f.name))
     const photos = files.filter((f) => !cameras.includes(f))
@@ -808,6 +836,7 @@ export default function CampusPhotoWorkspace() {
     warn('')
     openCameras(cameras[0])
     if (!photos.length) return
+    setIds(undefined)
     setShots(photos.map((file) => ({ file })))
     setBatch(crypto.randomUUID())
   }
@@ -823,6 +852,18 @@ export default function CampusPhotoWorkspace() {
     setShots([])
     setBatch('')
     void session.remove()
+  }
+  async function send() {
+    setSent('')
+    try {
+      const { photos, added } = await sendToLibrary(venue, shots, ids)
+      if (!ids) setIds(photos)
+      setSent(
+        `${photos.length === 1 ? 'The photo is' : `${photos.length} photos are`} ${added ? 'on' : 'saved to'} the photo map.`,
+      )
+    } catch {
+      setSent('The photo map could not be saved in this browser.')
+    }
   }
   const chooser = (
     <>
@@ -860,7 +901,28 @@ export default function CampusPhotoWorkspace() {
           {session.offer.shots.length === 1 ? 'the last photo' : `the last ${session.offer.shots.length} photos`}
         </Button>
       )}
-      {(!!shots.length || session.offer) && (
+      {!!shots.length && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            touchSize="default"
+            variant="outline"
+            disabled={shots.some((shot) => !shot.photo && !shot.error)}
+            onClick={() => void send()}
+          >
+            <MapPinned /> Save to photo map
+          </Button>
+          <Link to="?view=photos" className={buttonVariants({ variant: 'link', size: 'sm' })}>
+            Open photo map
+          </Link>
+          {sent && (
+            <p role="status" className="basis-full text-xs">
+              {sent}
+            </p>
+          )}
+        </div>
+      )}
+      {!ids && (!!shots.length || session.offer) && (
         <ConfirmRemoveButton
           label="Remove the photos from this browser"
           question="Remove these photos?"

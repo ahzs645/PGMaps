@@ -3,6 +3,7 @@ import type { WindowRequest, WindowComparison } from '@/lib/photoMatching/window
 import type { ProfilePoint } from '@/lib/photoMatching/skylineFit'
 import type { checkHorizon, HorizonCheck, FacadeRequest, FacadeResult, WallRequest } from '@/lib/photoMatching/facade'
 import type { WorkerFailure } from '@/lib/state/worker'
+import { readCampusPhoto } from '../campusPhotoFile'
 import type { OverlapRequest } from '../campusOverlap'
 import { readCameraFile } from '@/lib/photoMatching/matchedCamera'
 import { readDrawing, type DrawingPacket } from '../interiorDrawing'
@@ -461,30 +462,7 @@ export const campusPhotoAtom = requestAtoms((file: File) =>
         const files = yield* LocalFiles
         const bytes = yield* files.bytes(file)
         return yield* Effect.tryPromise({
-          try: async (signal) => {
-            const [{ showablePhoto }, { readPhotoTags }, { readExif }] = await Promise.all([
-              import('@/lib/heic/heicDecodeClient'),
-              import('@/lib/photoMatching/readPhotoTags'),
-              import('@/lib/photoMatching/exifPose'),
-            ])
-            const tags = await readPhotoTags(bytes)
-            const { blob } = await showablePhoto(file, { signal })
-            const bitmap = await createImageBitmap(blob)
-            const { width, height } = bitmap
-            try {
-              const canvas = document.createElement('canvas')
-              const scale = Math.min(1, 480 / Math.max(width, height))
-              canvas.width = Math.max(1, Math.round(width * scale))
-              canvas.height = Math.max(1, Math.round(height * scale))
-              const context = canvas.getContext('2d', { willReadFrequently: true })
-              if (!context) throw Error('Photo pixels are unavailable.')
-              context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-              const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
-              return { blob, width, height, pixels, exif: readExif(tags, { width, height }) }
-            } finally {
-              bitmap.close()
-            }
-          },
+          try: (signal) => readCampusPhoto(file, bytes, signal),
           catch: failed,
         })
       }),

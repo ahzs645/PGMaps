@@ -11,14 +11,8 @@ import {
 } from '@maplibre/maplibre-react-native'
 import { buildingNames, nameSides, onScreen, spreadNumbers } from '@/pages/dev-indoor-maps/campusLabels'
 import { markKinds, OUTDOOR_ZOOM, type LabelGroup } from '@/pages/dev-indoor-maps/campusMarks'
-import {
-  groundLook,
-  groundTones,
-  STALL_ZOOM,
-  stallColours,
-  stallPaint,
-  stallWidth,
-} from '@/pages/dev-indoor-maps/groundLook'
+import { groundLook, STALL_ZOOM, stallColours, stallPaint, stallWidth } from '@/pages/dev-indoor-maps/groundLook'
+import { groundTones } from '@/pages/dev-indoor-maps/groundTones'
 import { stepCamera } from '@/pages/dev-indoor-maps/stepCamera'
 import { pathCeiling } from '@/pages/dev-indoor-maps/outdoorVisibility'
 import {

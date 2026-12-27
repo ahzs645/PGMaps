@@ -188,6 +188,15 @@
       "source": "Street photos, July 2024"
     },
     {
+      "id": "bike-rack-library-stair",
+      "kind": "bike-rack",
+      "name": "Bike rack",
+      "floor": "outdoors",
+      "at": [-122.8131448, 53.8926708],
+      "note": "In the covered passage by the Library stair.",
+      "source": "Photographs"
+    },
+    {
       "id": "bike-repair-09",
       "kind": "bike-repair",
       "name": "Bike repair stand",
@@ -217,6 +226,17 @@
       "faces": 113,
       "shape": "upright",
       "source": "Street photos, July 2024"
+    },
+    {
+      "id": "campus-map-agora",
+      "kind": "directory",
+      "name": "Campus map",
+      "floor": "outdoors",
+      "at": [-122.8131219, 53.8926713],
+      "note": "On the wall by the steps between the Agora and the library.",
+      "faces": 179,
+      "shape": "wall-map",
+      "source": "Photographs and lidar, 2024"
     },
     {
       "id": "campus-map-plaza",
@@ -1225,6 +1245,64 @@
       "source": "Street photos, July 2024"
     },
     {
+      "id": "sign-bioenergy",
+      "kind": "sign",
+      "name": "Bioenergy Plant sign",
+      "floor": "outdoors",
+      "at": [-122.8167003, 53.8927515],
+      "note": "Green, on a concrete foot.",
+      "faces": 118,
+      "shape": "slim",
+      "says": "BioEnergy Plant",
+      "source": "A photograph and lidar, 2024"
+    },
+    {
+      "id": "sign-residence-1",
+      "kind": "sign",
+      "name": "Residence 1 sign, Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8165423, 53.8915577],
+      "note": "Green, beside the ramp to the entrance.",
+      "faces": 289,
+      "shape": "slim",
+      "says": "RESIDENCE 1\n3333 RESIDENCE COURT",
+      "source": "A photograph and lidar, 2024"
+    },
+    {
+      "id": "sign-ring-road-west",
+      "kind": "sign",
+      "name": "Sign on the lawn west of Campus Ring Road",
+      "floor": "outdoors",
+      "at": [-122.8161422, 53.8910743],
+      "note": "Green. Its words were not seen.",
+      "faces": 35,
+      "shape": "slim",
+      "source": "A photograph and lidar, 2024"
+    },
+    {
+      "id": "sign-dining-plaza",
+      "kind": "sign",
+      "name": "Agora and Student Centre sign",
+      "floor": "outdoors",
+      "at": [-122.8130021, 53.8925595],
+      "note": "Green, on the grass between the Agora and the library.",
+      "faces": 99,
+      "shape": "slim",
+      "says": "AGORA/\nSTUDENT CENTRE",
+      "source": "Photographs and lidar, 2024"
+    },
+    {
+      "id": "sign-campus-rules-agora",
+      "kind": "sign",
+      "name": "Campus rules sign, Agora",
+      "floor": "outdoors",
+      "at": [-122.8137204, 53.8922076],
+      "note": "No bicycling, skateboarding, snowboarding or rollerblading on campus. Dogs must be on a leash and with their owner at all times, and must not be left alone.",
+      "faces": 16,
+      "shape": "rail-board",
+      "source": "Photographs and lidar, 2024"
+    },
+    {
       "id": "sign-pay-parking-neyoh",
       "kind": "sign",
       "name": "Pay parking sign, Neyoh",
@@ -1234,6 +1312,17 @@
       "faces": 195,
       "shape": "board",
       "source": "Street photos, July 2024"
+    },
+    {
+      "id": "sign-pay-parking-agora",
+      "kind": "sign",
+      "name": "Pay parking board, Agora",
+      "floor": "outdoors",
+      "at": [-122.8131067, 53.8926715],
+      "note": "On the wall by the steps between the Agora and the library.",
+      "faces": 179,
+      "shape": "wall-board",
+      "source": "Photographs and lidar, 2024"
     },
     {
       "id": "sign-plaque-sport",
@@ -1267,6 +1356,72 @@
       "faces": 157,
       "shape": "plate",
       "source": "Street and aerial photos"
+    },
+    {
+      "id": "sign-garden-welcome",
+      "kind": "sign",
+      "name": "Welcome sign, Khasdzoon Yusk'ut Botanical Garden",
+      "floor": "outdoors",
+      "at": [-122.817343, 53.8904191],
+      "note": "A white board with the garden’s name and emblem.",
+      "faces": 333,
+      "shape": "welcome",
+      "source": "Photo and aerial photo, 2026"
+    },
+    {
+      "id": "sign-thyme-garden",
+      "kind": "sign",
+      "name": "Thyme Garden sign, David Douglas Botanical Garden",
+      "floor": "outdoors",
+      "at": [-122.8114024, 53.893016],
+      "note": "A round sign at the corner of a bed of thyme.",
+      "faces": 228,
+      "shape": "round",
+      "source": "Photo, aerial photo, 2026, and lidar, 2024"
+    },
+    {
+      "id": "sign-garden-society",
+      "kind": "sign",
+      "name": "Garden society sign, David Douglas Botanical Garden",
+      "floor": "outdoors",
+      "at": [-122.8104954, 53.892456],
+      "note": "On the fence of the garden society’s yard, beside Parking Lot A.",
+      "faces": 254,
+      "shape": "society",
+      "source": "Photo, aerial photo, 2026, and lidar, 2024"
+    },
+    {
+      "id": "sign-garden-donors",
+      "kind": "sign",
+      "name": "Donor board, David Douglas Botanical Garden",
+      "floor": "outdoors",
+      "at": [-122.81042, 53.8924973],
+      "note": "Beside the garden society’s yard.",
+      "faces": 294,
+      "shape": "donors",
+      "source": "Photo, aerial photo, 2026, and lidar, 2024"
+    },
+    {
+      "id": "sign-forestry-laboratory",
+      "kind": "sign",
+      "name": "I.K. Barber Enhanced Forestry Laboratory sign",
+      "floor": "outdoors",
+      "at": [-122.8156433, 53.8930924],
+      "note": "Beside the greenhouse, facing the road.",
+      "faces": 114,
+      "shape": "gabled",
+      "source": "Photo and aerial photo, 2026"
+    },
+    {
+      "id": "sign-rotary-plaque",
+      "kind": "sign",
+      "name": "Plaque, Rotary Pavilion",
+      "floor": "outdoors",
+      "at": [-122.8093762, 53.8931836],
+      "note": "On a dark stand beside the path.",
+      "faces": 101,
+      "shape": "stand",
+      "source": "Photos, aerial photo, 2026, and lidar, 2024"
     },
     {
       "id": "road-stop-1",
@@ -1745,12 +1900,13 @@
     {
       "id": "road-directions-1",
       "kind": "road-sign",
-      "name": "Green direction board, crosswalk to Lot A",
+      "name": "Campus rules sign, crosswalk to Lot A",
       "floor": "outdoors",
       "at": [-122.8125212, 53.8923408],
+      "note": "No bicycling, skateboarding, snowboarding or rollerblading on campus. Dogs must be on a leash and with their owner at all times, and must not be left alone.",
       "faces": 50,
       "shape": "directions",
-      "source": "Street photos, July 2024"
+      "source": "Photographs and street photos, July 2024"
     },
     {
       "id": "road-directions-2",

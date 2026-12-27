@@ -69,6 +69,14 @@
       "size": [1, 0.18],
       "strength": 1.1
     },
+    "pink-boards": {
+      "name": "Pinkish siding boards",
+      "light": "#cbae9d",
+      "dark": "#7a665c",
+      "pattern": "boards",
+      "size": [3.6, 0.15],
+      "strength": 0.6
+    },
     "rust-boards": {
       "name": "Red-brown boards",
       "light": "#9a6046",
@@ -110,6 +118,33 @@
       "dark": "#573c2d",
       "pattern": "boards",
       "size": [4.0, 0.18]
+    },
+    "taupe-trim": {
+      "name": "Grey-brown window trim",
+      "light": "#8d8583",
+      "dark": "#565150",
+      "pattern": "plain"
+    },
+    "silver-panel": {
+      "name": "Silver metal panel",
+      "light": "#bcc3c8",
+      "dark": "#6a7378",
+      "pattern": "panels",
+      "size": [1.8, 1.2]
+    },
+    "pale-brick": {
+      "name": "Pale brick",
+      "light": "#c6bcb3",
+      "dark": "#716a64",
+      "pattern": "block",
+      "size": [0.4, 0.1],
+      "strength": 0.8
+    },
+    "dark-blue-glass": {
+      "name": "Dark blue glass",
+      "light": "#385a83",
+      "dark": "#2d4a6b",
+      "pattern": "plain"
     },
     "pale-timber": {
       "name": "Pale timber boards",
@@ -165,6 +200,12 @@
       "dark": "#536570",
       "pattern": "ribs",
       "size": [0.25, 1]
+    },
+    "blue-door": {
+      "name": "Blue steel door",
+      "light": "#4a78a0",
+      "dark": "#38597a",
+      "pattern": "plain"
     },
     "grey-seams": {
       "name": "Grey standing-seam metal",
@@ -312,7 +353,7 @@
       "name": "Grass and shrubs",
       "light": "#a5b48a",
       "dark": "#5a664b",
-      "pattern": "gravel"
+      "pattern": "planted"
     },
     "louvres": {
       "name": "Louvres",
@@ -1058,6 +1099,28 @@
         {
           "on": ["wall"],
           "material": "grey-tile",
+          "to": 3.17,
+          "area": [
+            [42.93, -100.13],
+            [31.79, -95.95],
+            [33.12, -92.39],
+            [44.05, -97.13]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "pink-boards",
+          "area": [
+            [31.86, -94.05],
+            [32.54, -92.23],
+            [72.37, -96.64],
+            [78.95, -98.9],
+            [74.85, -109.85]
+          ]
+        },
+        {
+          "on": ["wall"],
+          "material": "grey-tile",
           "area": [
             [79, -98],
             [96, -98],
@@ -1208,6 +1271,22 @@
           "from": 12.8
         },
         {
+          "on": ["roof"],
+          "material": "grey-seams",
+          "from": 20
+        },
+        {
+          "on": ["wall"],
+          "material": "grey-block",
+          "to": 4.4,
+          "area": [
+            [62.9, 20.5],
+            [74.2, 20.5],
+            [74.2, 26.5],
+            [62.9, 26.5]
+          ]
+        },
+        {
           "on": ["wall"],
           "material": "stucco",
           "to": 4.4,
@@ -1271,19 +1350,40 @@
       "parts": [
         {
           "on": ["wall"],
-          "material": "pale-panel",
-          "from": 4.4,
+          "material": "pale-brick",
           "area": [
-            [-37, 102],
-            [-4, 104],
-            [-4, 142],
-            [-37, 142]
+            [-79.5, 127.9],
+            [16, 97],
+            [16, 142],
+            [-79.5, 142]
           ]
         },
         {
           "on": ["wall"],
           "material": "pale-panel",
           "from": 9.1
+        },
+        {
+          "on": ["frame"],
+          "material": "white-trim",
+          "area": [
+            [-59, 132.8],
+            [-41.2, 137.8],
+            [-41.8, 140],
+            [-59.6, 135]
+          ]
+        },
+        {
+          "on": ["glass"],
+          "material": "dark-blue-glass",
+          "from": 7.33,
+          "to": 9.2,
+          "area": [
+            [-59, 132.8],
+            [-41.2, 137.8],
+            [-41.8, 140],
+            [-59.6, 135]
+          ]
         }
       ]
     },
@@ -1429,7 +1529,7 @@
       "parts": [
         {
           "on": ["wall"],
-          "material": "stucco",
+          "material": "pale-panel",
           "from": 4.4,
           "area": [
             [46, 86],

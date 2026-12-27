@@ -6,10 +6,11 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { fitCampus, original } from './alignment'
 import grid from './campus-ground.json'
 import { groundReader } from './campusGround'
-import { movedTerrace } from './diningTerrace'
+import { loweredTerrace, movedTerrace } from './diningTerrace'
 import { doorSill, wallDoors, type DoorHeights, type WallDoor } from './exteriorDoors'
 import { hideWalls, plainShell } from './exteriorShell'
-import { enlarged, gradedHeight, gradeGrid, gradeTile, nearCampus, readGrade, type Grade } from './groundGrade'
+import { enlarged, gradeTile, nearCampus } from './groundGrade'
+import { gradedHeight, gradeGrid, readGrade, type Grade } from './groundLimits'
 import { buildGrade, packed, readPaving, surveyed } from './groundGradeBuild'
 import { withLawn } from './labLawn'
 import { bayPlace } from './loadingBay'
@@ -23,9 +24,11 @@ const read = (name: string) => readFileSync(new URL(name, import.meta.url))
 const json = (name: string) => JSON.parse(read(name).toString())
 const decode = (name: string) => decodeOpenIndoorDrawing(gunzipSync(read(name)))
 const exterior = withLawn(
-  hideWalls(
-    plainShell(movedTerrace(decode('./campus-exterior.bin')), json('./exterior-walls.json')),
-    json('./buried-walls.json'),
+  loweredTerrace(
+    hideWalls(
+      plainShell(movedTerrace(decode('./campus-exterior.bin')), json('./exterior-walls.json')),
+      json('./buried-walls.json'),
+    ),
   ),
 )
 const shells = { main: exterior, '14': decode('./sport-exterior.bin'), '11': decode('./lab-exterior.bin') }
@@ -195,6 +198,18 @@ describe('the ground round the buildings', () => {
       [-122.81377, 53.89311],
     ])
       expect(Math.abs(drawn(at) - middle)).toBeLessThan(0.3)
+  })
+
+  it('has nothing of one side of the grid on the other', () => {
+    const { columns, rows } = gradeGrid
+    const wrong: number[] = []
+    for (let row = 0; row < rows; row++)
+      for (const column of [0, 1, 2, columns - 3, columns - 2, columns - 1]) {
+        const cell = row * columns + column
+        for (const limit of [grade.low, grade.high])
+          if (limit[cell] && Math.abs(gradeGrid.base + limit[cell] / 100 - filled[cell]) > 3) wrong.push(cell)
+      }
+    expect(wrong).toEqual([])
   })
 
   it('leaves the survey as it is away from them', () => {

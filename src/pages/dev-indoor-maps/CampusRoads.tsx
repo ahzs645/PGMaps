@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { useMap } from '@/components/ui/map'
 import roadsUrl from './campus-roads.json?url'
-import { groundLook, groundTones } from './groundLook'
+import { groundLook } from './groundLook'
+import { groundTones } from './groundTones'
 
 const SOURCE = 'campus-roads'
 /** The basemap's first layer over its roads. The ground here lies over its roads and dashed paths, and under its names. */

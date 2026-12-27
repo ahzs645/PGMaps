@@ -6,94 +6,10 @@
  * buildings, how low and how high the ground may be. Each tile is drawn within those as it loads, so all that
  * reads the map's ground stands on the same surface. Slopes and climbs still come from the survey (`campusGround.ts`).
  */
-import { gunzipSync } from 'fflate'
 import * as maplibregl from 'maplibre-gl'
 import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import gradeUrl from './campus-grade.bin?url'
-
-/** Half a metre a cell, from the north-west corner. */
-export const gradeGrid = {
-  west: -122.8188,
-  north: 53.896,
-  step: [0.5 / 65_700, 0.5 / 111_300],
-  columns: 1350,
-  rows: 1950,
-  /** Metres that a packed zero centimetres stands for. Zero itself means no limit. */
-  base: 700,
-} as const
-
-/** The lowest and the highest the ground may be in each cell, packed as centimetres over `base`. */
-export interface Grade {
-  low: Uint16Array
-  high: Uint16Array
-}
-
-/**
- * What a cell is likely to hold: the plane through the three before it, or else its neighbour, or the last height.
- * `campus-grade.bin` keeps only how far each cell is from this, which on even ground is next to nothing.
- */
-export function likely(cells: Uint16Array, i: number, last: number) {
-  const { columns } = gradeGrid
-  const [left, up, corner] = [i % columns ? cells[i - 1] : 0, cells[i - columns] || 0, cells[i - columns - 1] || 0]
-  return left && up && corner ? left + up - corner : left || up || last
-}
-
-/** One limit out of its packing: the low bytes of the cells, then the high ones. `other` is a limit much like it. */
-export function unpacked(bytes: Uint8Array, other?: Uint16Array) {
-  const count = gradeGrid.columns * gradeGrid.rows
-  if (bytes.length !== count * 2) throw Error('The campus grade does not match its grid.')
-  const cells = new Uint16Array(count)
-  let last = 0
-  for (let i = 0; i < count; i++) {
-    const code = bytes[i] | (bytes[count + i] << 8)
-    if (!code) continue
-    // Odd codes are at or over what was likely, even ones under it.
-    const off = code & 1 ? (code - 1) >> 1 : -(code >> 1)
-    last = cells[i] = (other?.[i] || likely(cells, i, last)) + off
-  }
-  return cells
-}
-
-export function readGrade(packed: Uint8Array): Grade {
-  const bytes = gunzipSync(packed)
-  const low = unpacked(bytes.subarray(0, bytes.length / 2))
-  return { low, high: unpacked(bytes.subarray(bytes.length / 2), low) }
-}
-
-/** A limit between its cells, from those that have one. NaN where the nearest has none. */
-function limitAt(cells: Uint16Array, x: number, y: number) {
-  const { columns, rows, base } = gradeGrid
-  const [i, j] = [Math.floor(x), Math.floor(y)]
-  if (i < 0 || j < 0 || i + 1 >= columns || j + 1 >= rows) return NaN
-  const at = j * columns + i
-  const [u, v] = [x - i, y - j]
-  if (!cells[at + (u < 0.5 ? 0 : 1) + (v < 0.5 ? 0 : columns)]) return NaN
-  let sum = 0
-  let weight = 0
-  for (const [cell, share] of [
-    [cells[at], (1 - u) * (1 - v)],
-    [cells[at + 1], u * (1 - v)],
-    [cells[at + columns], (1 - u) * v],
-    [cells[at + columns + 1], u * v],
-  ]) {
-    if (!cell) continue
-    sum += share * cell
-    weight += share
-  }
-  return base + sum / weight / 100
-}
-
-/** The ground at a place, moved within its limits. */
-export function gradedHeight({ low, high }: Grade, lng: number, lat: number, height: number) {
-  const { west, north, step } = gradeGrid
-  const x = (lng - west) / step[0] - 0.5
-  const y = (north - lat) / step[1] - 0.5
-  const least = limitAt(low, x, y)
-  const most = limitAt(high, x, y)
-  if (height < least) height = least
-  // Never over a sill or a terrace.
-  return height > most ? most : height
-}
+import { gradedHeight, gradeGrid, readGrade, type Grade } from './groundLimits'
 
 const TILE = MAPTERHORN_DEM.tileSize
 const SOURCE_ZOOM = MAPTERHORN_DEM.maxZoom

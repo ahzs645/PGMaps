@@ -26,6 +26,8 @@ export interface DoorLook {
   meets?: number
   /** How far in front of the drawing's wall it is, where `outside/` puts another wall there. It lies flat on that one. */
   out?: number
+  /** How far over the drawing's floor it stands, where `outside/` has steps up to it that the drawing has not got. */
+  up?: number
   /** The material of leaves that are not glass. They have a window in the upper half. */
   solid?: string
   frame?: string
@@ -82,7 +84,7 @@ export function doorGroup(door: WallDoor): OutsideGroup {
   const { from, to, top, leaves: span } = opening(look)
   const base = venue === 'main' ? ground.floor1 : storeyElevation(`${venue}-1`)
   // A corner at exactly 0 would go down into the ground.
-  const foot = doorSill(door) - base + 0.01
+  const foot = doorSill(door) - base + (look.up ?? 0) + 0.01
   // Under the drawing's zero, a wall is only its base drawn down into the ground. No opening can be cut in that.
   const flat = look.out ?? (foot + top < 0 ? 0 : undefined)
   const front = flat ?? 0

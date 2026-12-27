@@ -340,7 +340,6 @@ export const DARK_STREETS = {
       filter: ['==', ['get', 'oneway'], 1],
       layout: {
         'icon-image': 'oneway',
-        'icon-padding': 2,
         'icon-rotate': 90,
         'icon-rotation-alignment': 'map',
         'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.5, 19, 1],
@@ -358,7 +357,6 @@ export const DARK_STREETS = {
       filter: ['==', ['get', 'oneway'], -1],
       layout: {
         'icon-image': 'oneway',
-        'icon-padding': 2,
         'icon-rotate': -90,
         'icon-rotation-alignment': 'map',
         'icon-size': ['interpolate', ['linear'], ['zoom'], 15, 0.5, 19, 1],

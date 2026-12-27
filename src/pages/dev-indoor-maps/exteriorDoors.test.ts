@@ -142,7 +142,7 @@ describe('the doors on the closed buildings', () => {
         true,
       )
       const base = door.venue === 'main' ? undefined : storeyElevation(`${door.venue}-1`)
-      const sill = doorSill(door) - (base ?? doorSill({ ...door, sill: 0, lift: 0 }))
+      const sill = doorSill(door) - (base ?? doorSill({ ...door, sill: 0, lift: 0 })) + (lookOf(door).up ?? 0)
       for (const look of ['simple', 'real'] as const) {
         const { positions: p, indices } = withOutside(emptyShell(), [group], look)
         expect(indices.length / 3, door.id).toBeLessThan(look === 'simple' ? 60 : 90)

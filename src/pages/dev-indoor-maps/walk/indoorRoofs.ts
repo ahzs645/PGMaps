@@ -1,0 +1,116 @@
+/**
+ * The roofs over a floor from below. Those of the closed buildings get a plain ceiling. A hall that has a roof of its
+ * own in `indoor-halls.json`, with boards or a skylight, keeps that one, and theirs goes. No DOM, no map.
+ */
+import { fromHall, hallFaces } from '../hallFrames'
+import { halls } from '../indoorMaterials'
+import type { Storey } from '../mapFloors'
+import type { Point } from '../shellSurfaces'
+import type { Spot } from './indoorFaces'
+import { isGlass, without, type Face } from './indoorShell'
+import { heightGrid, SLAB, slabOf, type HeightGrid } from './storeys'
+
+/** How far under a roof its ceiling is: just over the soffits that the closed buildings have. */
+const UNDER = SLAB - 0.02
+/** A closed roof this little over a hall's own one, or under it, goes, as its ceiling would hang under that. */
+const OVER = UNDER + 0.05
+/** The eaves of a closed roof are at most this far under the lowest of a hall's own. */
+const EAVES = 1
+/** Whatever lies level over a hall higher than this over its floor is a closed roof or terrace, and is not there inside. */
+const HEAD = 2.2
+/** A hall's own roof is this high over a floor at least at its highest. */
+const HIGH = 5
+
+/** The boards and skylights right under the roofs of the halls, as the insides of planes. */
+export function hallRoofs(floor: Storey) {
+  return halls.flatMap((hall) => {
+    const shift = hall.floors[floor]
+    if (shift === undefined) return []
+    const flat = { ...hall, parts: hall.parts.filter(({ shape }) => shape === 'face') }
+    const own = hallFaces(flat, floor).flatMap(({ corners, normal }) => {
+      // Sloping, and looking down.
+      if (normal[2] > -0.3 || normal[2] < -0.995) return []
+      const shape = corners.map(([t, u, h]): Point => {
+        const [x, z] = fromHall(hall, t, u)
+        return [x, h + shift, z]
+      })
+      const heights = shape.map(([, y]) => y)
+      if (Math.max(...heights) < slabOf(floor) + HIGH) return []
+      const area = shape.reduce((sum, a, i) => {
+        const b = shape[(i + 1) % shape.length]
+        return sum + (a[0] * b[2] - b[0] * a[2]) / 2
+      }, 0)
+      if (Math.abs(area) < 0.1) return []
+      const [a, b, c] = shape
+      const size = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
+      const slopeX = ((b[1] - a[1]) * (c[2] - a[2]) - (c[1] - a[1]) * (b[2] - a[2])) / size
+      const slopeZ = ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / size
+      const planes = shape.map((from, i) => {
+        const to = shape[(i + 1) % shape.length]
+        const run = Math.hypot(to[0] - from[0], to[2] - from[2]) * Math.sign(area)
+        return ([x, , z]: Point) => ((to[0] - from[0]) * (z - from[2]) - (to[2] - from[2]) * (x - from[0])) / run
+      })
+      planes.push(([x, y, z]) => a[1] + slopeX * (x - a[0]) + slopeZ * (z - a[2]) + OVER - y)
+      const box = [0, 2].flatMap((k) => {
+        const along = shape.map((p) => p[k])
+        return [Math.min(...along), Math.max(...along)]
+      })
+      return [{ shape, planes, box, low: Math.min(...heights), top: Math.max(...heights) + OVER }]
+    })
+    const eaves = Math.min(...own.map(({ low }) => low)) - EAVES
+    return own.map((roof) => ({ ...roof, low: eaves }))
+  })
+}
+
+/** The closed buildings without what is under the halls' own roofs. */
+export function clearOfHalls(faces: Face[], floor: Storey, roofs: ReturnType<typeof hallRoofs>): Face[] {
+  return faces.flatMap((face) => {
+    let rest = [face.shape]
+    const [xs, zs] = [0, 2].map((k) => face.shape.map((p) => p[k]))
+    const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]
+    for (const { planes, box, low, top } of roofs)
+      if (
+        face.low > (face.way ? low : slabOf(floor) + HEAD) &&
+        face.low < top &&
+        x1 > box[0] &&
+        x0 < box[1] &&
+        z1 > box[2] &&
+        z0 < box[3]
+      )
+        rest = rest.flatMap((shape) => without(shape, planes))
+    if (rest.length === 1 && rest[0] === face.shape) return [face]
+    return rest.flatMap((shape) =>
+      shape.slice(2).map((c, i): Face => {
+        const corners = [shape[0], shape[i + 1], c]
+        const heights = corners.map(([, y]) => y)
+        const { way } = face
+        const along = way ? corners.map(([x, , z]) => x * way[0] + z * way[1]) : [0]
+        const [low, high, from, to] = [heights, along].flatMap((list) => [Math.min(...list), Math.max(...list)])
+        return { ...face, shape: corners, low, high, from, to }
+      }),
+    )
+  })
+}
+
+/** The roofs over some slabs: the height of their undersides, and those that hide the sky from whoever is on them. */
+export function roofsOver(faces: readonly Face[], floors: HeightGrid) {
+  const roofs = heightGrid()
+  const ceilings: Spot[][] = []
+  for (const { shape, way, material, low } of faces) {
+    if (way) continue
+    const [a, b, c] = shape
+    const flat = Math.hypot(
+      (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+      (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
+    )
+    const across = Math.abs((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]))
+    if (across < 0.05 || flat > 2.5 * across) continue
+    const at = [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3)
+    if (low < floors.at(at[0], at[2]) + HEAD) continue
+    const glass = isGlass(material)
+    const lower = shape.map(([x, y, z]): Spot => [x, y - (glass ? 0.05 : UNDER), z])
+    roofs.add(lower, 'low')
+    if (!glass && (across > 20 || [at, ...shape].some(([x, , z]) => floors.has(x, z)))) ceilings.push(lower)
+  }
+  return { roofs, ceilings }
+}

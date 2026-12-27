@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import grid from './campus-ground.json'
 import { groundReader } from './campusGround'
 import { hideWalls, plainShell } from './exteriorShell'
-import { gradedHeight, readGrade } from './groundGrade'
+import { gradedHeight, readGrade } from './groundLimits'
 import { withLawn } from './labLawn'
 import { stairs } from './outdoorPieces'
 

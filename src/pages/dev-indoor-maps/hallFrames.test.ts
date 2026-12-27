@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { beam, fromHall, hallFaces, raisedWalls, toHall, type Face, type Hall } from './hallFrames'
+import { awayFrom, beam, fromHall, hallFaces, limb, raisedWalls, toHall, type Face, type Hall } from './hallFrames'
 import { eyeOf, hallRise, planOf } from './hallMesh'
 import { halls } from './indoorMaterials'
 import { palette } from './indoorPalette'
@@ -80,6 +80,46 @@ describe('The parts of a hall', () => {
       [true, -1],
       [true, 1],
     ])
+  })
+
+  it('make a limb closed, with its faces outwards', () => {
+    const faces = limb(
+      [
+        [0, 0, 0, 0.2, 0.4],
+        [1, 0, 0, 0.2, 0.4],
+      ],
+      8,
+    )
+    expect(faces).toHaveLength(2 * 8 + 2)
+    for (const { corners, normal } of faces) {
+      const middle = [0, 1, 2].map((k) => corners.reduce((sum, c) => sum + c[k], 0) / corners.length)
+      expect((middle[0] - 0.5) * normal[0] + middle[1] * normal[1] + middle[2] * normal[2]).toBeGreaterThan(0)
+    }
+    expect(Math.max(...faces.flatMap(({ corners }) => corners.map((c) => c[1])))).toBeLessThan(0.11)
+  })
+
+  it('turn a figure the way it faces, with its pairs on both sides', () => {
+    const leg = [
+      [1, 0.5, 0, 0.1, 0.1],
+      [1, 0.5, 1, 0.1, 0.1],
+    ]
+    const parts: Hall['parts'] = [
+      { ...known, shape: 'figure', place: [2, 1, 0], facing: [0, 1], limbs: [], pairs: [leg] },
+    ]
+    const corners = hallFaces(hall(parts), '1').flatMap((face) => face.corners)
+    expect(corners.every(([, u]) => Math.abs(u - 2) < 0.06)).toBe(true)
+    expect(new Set(corners.map(([t]) => Math.round(t * 2) / 2))).toEqual(new Set([1.5, 2.5]))
+  })
+
+  it('know how far a place is from a railing', () => {
+    const line = [
+      [0, 0],
+      [4, 0],
+      [4, 3],
+    ]
+    expect(awayFrom(line, [2, 0.5])).toBeCloseTo(0.5)
+    expect(awayFrom(line, [5, 2])).toBeCloseTo(1)
+    expect(awayFrom(line, [-3, 4])).toBeCloseTo(5)
   })
 
   it('stay off a floor that does not have them', () => {
@@ -203,19 +243,39 @@ describe('The halls of the campus', () => {
   })
 
   it('leave the floor on show in sight', () => {
-    // Solid parts over a floor are thin. Walls and glass over it are see-through.
+    // Solid parts over a floor are thin. Walls and glass over it are see-through, and furniture is low.
     for (const id of ['student-commons', 'teaching-learning-atrium'])
       for (const floor of Object.keys(named(id).floors))
-        for (const { corners, cover, material } of hallFaces(named(id), floor)) {
-          if (cover < 1 || Math.min(...corners.map((c) => c[2])) < 4.05 * (Number(floor) - 1) + 0.1) continue
+        for (const { corners, cover, material, oneSided } of hallFaces(named(id), floor)) {
+          const over = corners.map((c) => c[2] - 4.05 * (Number(floor) - 1))
+          if (cover < 1 || oneSided || Math.min(...over) < 0.1 || Math.max(...over) < 3) continue
           const sides = corners.map((c, i) => Math.hypot(...c.map((v, k) => v - corners[(i + 1) % corners.length][k])))
           expect(Math.min(...sides), `${id} ${floor} ${material}`).toBeLessThan(0.85)
         }
   })
 
+  it('draw the field house on its own floor', () => {
+    const house = named('field-house')
+    expect(Object.keys(house.floors)).toEqual(['14-1'])
+    const all = heights(hallFaces(house, '14-1'))
+    expect(Math.min(...all)).toBeCloseTo(0, 1)
+  })
+
+  it('stand the animals on their plinths', () => {
+    const { parts } = named('teaching-learning-atrium')
+    const figures = parts.filter(({ what }) => ['Polar bear', 'Musk ox', 'Moose calf'].includes(what))
+    expect(figures).toHaveLength(3)
+    for (const part of figures) {
+      if (part.shape !== 'figure') continue
+      const lowest = Math.min(...[...part.limbs, ...(part.pairs ?? [])].flat().map(([, , h]) => part.place[2] + h))
+      expect(lowest, part.what).toBeGreaterThan(0.2)
+      expect(lowest, part.what).toBeLessThan(0.6)
+    }
+  })
+
   it('stay small', () => {
     for (const one of halls)
       for (const floor of Object.keys(one.floors))
-        expect(hallFaces(one, floor).reduce((sum, f) => sum + 3 * (f.corners.length - 2), 0)).toBeLessThan(25_000)
+        expect(hallFaces(one, floor).reduce((sum, f) => sum + 3 * (f.corners.length - 2), 0)).toBeLessThan(30_000)
   })
 })

@@ -35,6 +35,11 @@ export type HallPart = Common &
     | { shape: 'floor'; areas: number[][]; height: number }
     /** The drawing's own walls round this area, carried up to a height. */
     | { shape: 'raise'; area: number[]; to: number }
+    /**
+     * A simple figure on its own axes: metres ahead, to its left and up from `place`, with `facing` the way it looks.
+     * Each limb is a line of points with its width and depth there. `pairs` are the same on its right side too.
+     */
+    | { shape: 'figure'; place: number[]; facing: number[]; sides?: number; limbs: number[][][]; pairs?: number[][][] }
   )
 export interface Hall {
   id: string
@@ -51,6 +56,13 @@ export interface Hall {
   floors: Record<string, number>
   /** Materials of the drawing that this hall has its own of. */
   swaps?: { area: number[]; materials: Record<string, string> }[]
+  /**
+   * Railings of the drawing that are glass between posts. Along each line only the drawing's top rail and its pickets
+   * at `posts` stay. Without `posts` all of it goes, for a hall that has the whole railing.
+   */
+  glassRails?: { floors: string[]; line: number[][]; posts?: number[][] }[]
+  /** Steps of the drawing that stand higher: within `area`, what the drawing has at the first height is at the second. */
+  steps?: { area: number[]; heights: number[][] }[]
   parts: HallPart[]
 }
 
@@ -136,6 +148,42 @@ export function flat(corners: Point[], towards?: Point) {
   return { corners, place, normal }
 }
 
+/** The faces round a limb: `sides` along it, and one at each end. Its points are its middle, width and depth. */
+export function limb(points: number[][], sides: number) {
+  const middles = points.map(([a, b, h]): Point => [a, b, h])
+  const count = points.length
+  const whole = unit(minus(middles[count - 1], middles[0]))
+  // One side for all of it, so that it never twists.
+  const flank: Point = Math.abs(whole[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0]
+  const rings = points.map(([, , , wide, deep], i) => {
+    const way = unit(minus(middles[Math.min(i + 1, count - 1)], middles[Math.max(i - 1, 0)]))
+    const up = unit(cross(way, flank))
+    const side = cross(up, way)
+    return Array.from({ length: sides }, (_, k) => {
+      const turn = ((k + 0.5) / sides) * 2 * Math.PI
+      return plus(plus(middles[i], side, (Math.cos(turn) * wide) / 2), up, (Math.sin(turn) * deep) / 2)
+    })
+  })
+  const out: { corners: Point[]; normal: Point }[] = []
+  const add = (corners: Point[], from: Point) => {
+    let normal = unit(cross(minus(corners[1], corners[0]), minus(corners[2], corners[0])))
+    if (dot(normal, minus(corners[0], from)) < 0) normal = normal.map((v) => -v) as Point
+    out.push({ corners, normal })
+  }
+  for (let i = 1; i < count; i++) {
+    const from = plus(middles[i - 1], minus(middles[i], middles[i - 1]), 0.5)
+    for (let k = 0; k < sides; k++) {
+      const next = (k + 1) % sides
+      const [a, b, c, d] = [rings[i - 1][k], rings[i][k], rings[i][next], rings[i - 1][next]]
+      add([a, b, c], from)
+      add([a, c, d], from)
+    }
+  }
+  add(rings[0], middles[1])
+  add(rings[count - 1], middles[count - 2])
+  return out
+}
+
 /** Every face of a hall on one floor, in the hall's own metres. */
 export function hallFaces(hall: Hall, floor: string): Face[] {
   const out: Face[] = []
@@ -189,6 +237,19 @@ export function hallFaces(hall: Hall, floor: string): Face[] {
           case 'face':
             for (const face of part.faces) add([flat(face.map(move), middle)], !part.clear)
             break
+          case 'figure': {
+            const [t, u, h] = part.place
+            const [ct, cu] = unit([part.facing[0], part.facing[1], 0])
+            const turned = ([a, b, c]: Point): Point => [a * ct - b * cu, a * cu + b * ct, c]
+            const right = (part.pairs ?? []).map((points) => points.map(([a, b, ...rest]) => [a, -b, ...rest]))
+            for (const points of [...part.limbs, ...(part.pairs ?? []), ...right])
+              for (const { corners, normal } of limb(points, part.sides ?? 8)) {
+                const [a, b, c] = turned(normal)
+                const placed = corners.map((corner) => move(plus([t, u, h], turned(corner))))
+                add([{ ...flat(placed), normal: [a, side * b, c] }])
+              }
+            break
+          }
           case 'floor':
             for (const [t0, t1, u0, u1] of part.areas) {
               const h = part.height
@@ -217,6 +278,18 @@ export const fromHall = ({ origin, along, across }: Hall, t: number, u: number):
 ]
 export const within = ([t0, t1, u0, u1]: number[], [t, u]: readonly number[], by = 0) =>
   t >= t0 - by && t <= t1 + by && u >= u0 - by && u <= u1 + by
+
+/** How far a place on the plan is from a line of points. */
+export function awayFrom(line: number[][], [t, u]: readonly number[]) {
+  let least = Infinity
+  for (const [i, [t1, u1]] of line.slice(1).entries()) {
+    const [t0, u0] = line[i]
+    const [dt, du] = [t1 - t0, u1 - u0]
+    const share = Math.min(1, Math.max(0, ((t - t0) * dt + (u - u0) * du) / (dt * dt + du * du || 1)))
+    least = Math.min(least, Math.hypot(t - t0 - share * dt, u - u0 - share * du))
+  }
+  return least
+}
 
 /**
  * Carries the drawing's cut walls on up to `to`. `walls` holds the upright sides, as pairs of ends in the hall's axes

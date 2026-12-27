@@ -1174,8 +1174,9 @@ describe('Northern Sport Centre CAD exterior', () => {
     for (const level of ['14-2', '14-3'] as const) {
       const cut = storeyElevation(level) - base
       for (const [x, z, color] of [
-        [-40, 7, 0xeaf2f1],
-        [-40, 9, 0x8eb9ad],
+        [-41, 6.2, 0xeaf2f1],
+        [-41, 7.1, 0xe0b868],
+        [-41, 10, 0x8eb9ad],
         [27, 7, 0xeaf2f1],
         [25, 9, 0xcdbd9b],
       ]) {
