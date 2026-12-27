@@ -4,7 +4,7 @@ import { readShareLink, SHARE_FRAGMENT } from '@/lib/share/envelope'
 import { readSkiRoute, type SharedSkiRoute } from '@/lib/share/skiRoute'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import type { StyleSpecification } from 'maplibre-gl'
-import { ArrowLeft, ChevronDown, Mountain, Signpost, Snowflake, Sun, TreePine } from 'lucide-react'
+import { ArrowLeft, ChevronDown, CloudSun, Mountain, Signpost, Snowflake, Sun, TreePine } from 'lucide-react'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
@@ -44,7 +44,7 @@ import { chooseEngine, type EnginePlan, type EnginePreference } from '@/lib/engi
 import { warmEngineWorker } from '@/lib/engines/engineChannel'
 import { rendererInfo } from '@/lib/engines/catalogue'
 import { uphillView } from '@/lib/geo/terrainFraming'
-import { hillById, HILLS } from './dev-ski-hills/hills'
+import { hillById, SKI_MAPS } from './dev-ski-hills/hills'
 import { fieldMapHost, postToField } from './dev-ski-hills/fieldMap'
 import { RideLoading } from './dev-ski-hills/RideLoading'
 import { RatingBadge } from './dev-ski-hills/RatingBadge'
@@ -96,6 +96,8 @@ import { diveSubject, placeFromAddress, placeInAddress } from './dev-ski-hills/d
 import { SkiDive } from './dev-ski-hills/SkiDive'
 import { lookStyle, reliefShading, skiLook, skiRelief, type ReliefId, type SkiLook } from './dev-ski-hills/looks'
 import { SkiLookOptions } from './dev-ski-hills/SkiLookOptions'
+import { useTheme } from '@/lib/theme/ThemeProvider'
+import { SkiConditions, SnowSummary, useSkiWeather } from './dev-ski-hills/SkiConditions'
 import { TREE_CREDIT_PLAIN } from './dev-ski-hills/SkiForest'
 import { PICTURE_STYLES, pictureStyle } from './dev-ski-hills/trailMap'
 import { SunTimeBar } from './dev-ski-hills/SunTimeBar'
@@ -119,7 +121,7 @@ const SHOWS = [
   { value: 'ride', label: 'Ride', icon: Snowflake },
 ] as const satisfies ReadonlyArray<{ value: Show; label: string; icon: unknown }>
 
-type HillEntry = (typeof HILLS)[number]
+type HillEntry = (typeof SKI_MAPS)[number]
 
 const NO_RATINGS: ReadonlySet<Rating> = new Set()
 /** Clear of the map's buttons on the right and, on a phone, the page's name above and the credits below. */
@@ -145,9 +147,10 @@ const readChoice = (key: string) => {
 }
 const readSwitch = (key: string) => readChoice(key) === '1'
 const writeSwitch = (key: string, on: boolean) => writeChoice(key, on ? '1' : '0')
-const writeChoice = (key: string, value: string) => {
+const writeChoice = (key: string, value: string | null) => {
   try {
-    localStorage.setItem(key, value)
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
   } catch {
     /* Storage is unavailable: the switch holds for this visit. */
   }
@@ -258,7 +261,7 @@ export default function DevSkiHills() {
     }
   }, [hash])
   const hillEntry = hillById(shared?.hill ?? params.get('hill'))
-  if (shared === null || (!hillEntry && shared)) return <Navigate to={{ pathname: '/library', hash }} replace />
+  if (shared === null || (!hillEntry?.ride && shared)) return <Navigate to={{ pathname: '/library', hash }} replace />
   if (!hillEntry)
     return (
       <div className="flex h-full items-center justify-center p-6">
@@ -393,7 +396,9 @@ function SkiHillMap({
   const [trees, setTrees] = useState(() => readSwitch(TREES_KEY))
   const [sharperTrees, setSharperTrees] = useState(() => readSwitch(SHARPER_KEY))
   // One look for every hill, never a hill's own.
-  const [look, setLook] = useState(() => skiLook(readChoice(LOOK_KEY)))
+  const { resolvedTheme, forcedTheme } = useTheme()
+  const [chosenLook, setLook] = useState(() => readChoice(LOOK_KEY))
+  const look = skiLook(chosenLook ?? ((forcedTheme ?? resolvedTheme) === 'dark' ? 'night' : 'winter'))
   const [relief, setRelief] = useState(() => skiRelief(readChoice(RELIEF_KEY)))
   const [picture, setPicture] = useState(() => pictureStyle(readChoice(PICTURE_KEY)))
   // The look the map opens in; every later one is painted over it. The style can arrive after a ride has opened.
@@ -403,10 +408,14 @@ function SkiHillMap({
   const avalanche = useAvalancheRegions(avalancheOn)
   const forecastRegion = forecastPick ? (avalanche.data?.regions.get(forecastPick) ?? null) : null
   const terrainLabels = skiTerrainLabels(mapOptions)
-  const terrainKind = mapOptions.terrainAnalysis
+  const weather = useSkiWeather(hill, entry.id)
   const flat = params.get('view') === '2d'
   const asked = params.get('show')
   const show: Show = asked === 'trail' || (rideable && asked === 'ride') ? asked : 'map'
+  // Conditions use geographic coordinates. The illustrated trail map has its own projection.
+  const conditionsOpen = show === 'map' && params.get('conditions') === '1'
+  const toggleWeather = () => setParams({ conditions: conditionsOpen ? null : '1', show: null, picture: null })
+  const terrainKind = conditionsOpen ? null : mapOptions.terrainAnalysis
   const [routeCursor, setRouteCursor] = useState<number | null>(null)
   const [ridesRoute, setRidesRoute] = useState(false)
   const [dive, setDive] = useState<{ at: GroundPoint; bearing: number | null } | null>(null)
@@ -414,7 +423,7 @@ function SkiHillMap({
   const rideFrom = useMemo(() => placeFromAddress(params.get('from'), hill.boundary), [params, hill.boundary])
   const field = fieldMapHost(params)
   const [shared] = useState(initialRoute)
-  const [planning, setPlanning] = useState(() => !!shared || (!!field && params.get('plan') === '1'))
+  const [planning, setPlanning] = useState(() => rideable && (!!shared || (!!field && params.get('plan') === '1')))
   // The personal library (docs/library-and-sharing.md): read once opened; what it shows stays on the map.
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [libraryShown, setLibraryShown] = useState<readonly MapLibraryItem[] | null>(null)
@@ -428,7 +437,7 @@ function SkiHillMap({
       name: entry.name,
       credit: TREE_CREDIT_PLAIN[entry.treeSource],
       files: { land: entry.landUrl, cover: entry.coverUrl, trees: entry.treesUrl },
-      ridePackage: entry.ride.package,
+      ridePackage: entry.ride?.package ?? null,
     }),
     [hill, entry],
   )
@@ -457,14 +466,14 @@ function SkiHillMap({
     winter,
     error: winterError,
     retry: retryWinter,
-  } = useWinterHill(items, ride?.package ?? null, show === 'ride' || planning || !!dive)
+  } = useWinterHill(items, ride?.package ?? null, show === 'ride' || planning || !!dive || conditionsOpen)
   const plan = useRoutePlan(planning ? winter : null, planning, setPlanning, shared)
   const go = (next: Show, alongRoute = false) => {
     setRidesRoute(alongRoute)
     setCursor(null)
     setRouteCursor(null)
     setDivePicture(null)
-    setParams({ show: next === 'map' ? null : next, from: null, picture: null })
+    setParams({ show: next === 'map' ? null : next, from: null, picture: null, conditions: null })
   }
   const startDive = useCallback(
     (at: GroundPoint, bearing: number | null) => {
@@ -516,6 +525,7 @@ function SkiHillMap({
   }
   const sunOn = terrainKind === 'shade'
   const toggleSun = () => {
+    if (conditionsOpen) toggleWeather()
     const up = sunPosition(Date.now(), hillPlace).elevationDegrees > 0
     // After dark the present is all shade, which looks broken: open on noon.
     setMapOptions(
@@ -598,26 +608,35 @@ function SkiHillMap({
     () => [
       defineTableSource<SkiRun>({
         id: 'runs',
-        label: 'Runs',
+        label: hill.nordic ? 'Trail sections' : 'Runs',
         color: RATINGS[1].color,
         shape: 'line',
         rows: shown.flatMap((item) => (item.type === 'run' ? [item.run] : [])),
-        columns: RUN_COLUMNS,
+        columns: hill.nordic
+          ? [
+              textColumn<SkiRun>('name', 'Trail section', (run) => run.name ?? 'Unnamed trail', { width: 220 }),
+              ...RUN_COLUMNS.filter((column) => ['rating', 'length', 'top', 'bottom'].includes(column.id)),
+            ]
+          : RUN_COLUMNS,
         getRowId: (run) => run.id,
         exportFileName: `${hill.id}-runs`,
       }),
-      defineTableSource<SkiLift>({
-        id: 'lifts',
-        label: 'Lifts',
-        color: LIFT_COLOR,
-        shape: 'line',
-        rows: shown.flatMap((item) => (item.type === 'lift' ? [item.lift] : [])),
-        columns: LIFT_COLUMNS,
-        getRowId: (lift) => lift.id,
-        exportFileName: `${hill.id}-lifts`,
-      }),
+      ...(hill.nordic
+        ? []
+        : [
+            defineTableSource<SkiLift>({
+              id: 'lifts',
+              label: 'Lifts',
+              color: LIFT_COLOR,
+              shape: 'line',
+              rows: shown.flatMap((item) => (item.type === 'lift' ? [item.lift] : [])),
+              columns: LIFT_COLUMNS,
+              getRowId: (lift) => lift.id,
+              exportFileName: `${hill.id}-lifts`,
+            }),
+          ]),
     ],
-    [shown, hill.id],
+    [shown, hill.id, hill.nordic],
   )
   const table = useMapTable({
     sources: tableSources,
@@ -715,7 +734,7 @@ function SkiHillMap({
                 setParams({ hill: event.target.value, item: null, show: null, picture: null, table: null, row: null })
               }
             >
-              {HILLS.map((entry) => (
+              {SKI_MAPS.map((entry) => (
                 <option key={entry.id} value={entry.id}>
                   {entry.name}
                 </option>
@@ -727,11 +746,12 @@ function SkiHillMap({
               value={show}
               onChange={(next) => go(next)}
             />
+            <SnowSummary weather={weather} active={conditionsOpen && !plan.picking} open={toggleWeather} />
             {rideSettings}
             <SearchInput
               icon
-              placeholder="Find a run or lift"
-              aria-label="Find a run or lift"
+              placeholder={hill.nordic ? 'Find a Nordic trail' : 'Find a run or lift'}
+              aria-label={hill.nordic ? 'Find a Nordic trail' : 'Find a run or lift'}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               onClear={() => setSearch('')}
@@ -808,7 +828,11 @@ function SkiHillMap({
             </SidebarSection>
           </>
         )}
-        <ListHeader count={shown.length} noun={['run, lift or area', 'runs, lifts and areas']} aside="Drop or climb" />
+        <ListHeader
+          count={shown.length}
+          noun={hill.nordic ? ['trail section', 'trail sections'] : ['run, lift or area', 'runs, lifts and areas']}
+          aside={hill.nordic ? 'Elevation range' : 'Drop or climb'}
+        />
         <ListState
           empty={!shown.length}
           onReset={() => {
@@ -831,7 +855,9 @@ function SkiHillMap({
                   leading={itemLeading(item, report)}
                   trailing={
                     item.type === 'run'
-                      ? rise(item.run.dropM)
+                      ? hill.nordic
+                        ? rise(item.run.topM - item.run.bottomM)
+                        : rise(item.run.dropM)
                       : item.type === 'lift'
                         ? rise(item.lift.topM - item.lift.bottomM)
                         : undefined
@@ -844,7 +870,7 @@ function SkiHillMap({
           </ul>
         </ListState>
         <p className="p-4 text-xs text-muted-foreground">
-          Runs and lifts come from OpenStreetMap ({hill.osmDate}).{' '}
+          {hill.nordic ? 'Cross-country trail sections' : 'Runs and lifts'} come from OpenStreetMap ({hill.osmDate}).{' '}
           {hill.approximateExtent && 'The dashed outline shows the approximate extent of the model. '}
           Elevations come from the terrain map.{' '}
           {entry.treeSource === 'chmv2'
@@ -958,14 +984,17 @@ function SkiHillMap({
     sidebar,
     desktopSidebarWidth: 360,
     // Picking a point needs the map the sheet is over.
-    mobileSnapTo: plan.picking
-      ? 'collapsed'
-      : (shared || (field && params.get('plan') === '1')) && planning
-        ? 'half'
-        : undefined,
-    mobileSnapKey: plan.picking ?? undefined,
+    mobileSnapTo:
+      plan.picking || conditionsOpen
+        ? 'collapsed'
+        : (shared || (field && params.get('plan') === '1')) && planning
+          ? 'half'
+          : undefined,
+    mobileSnapKey: plan.picking ?? (conditionsOpen ? 'conditions' : undefined),
     mobilePeekTitle: name,
-    mobilePeekSubtitle: `${hill.runs.length} runs, ${hill.lifts.length} lifts`,
+    mobilePeekSubtitle: hill.nordic
+      ? `${hill.runs.length} Nordic trail sections`
+      : `${hill.runs.length} runs, ${hill.lifts.length} lifts`,
     table,
   } satisfies Partial<ComponentProps<typeof MapSectionLayout>>
   const ratingSwatch = ({ label }: { label: string }) => {
@@ -1074,6 +1103,14 @@ function SkiHillMap({
             >
               <TreePine className="size-4" aria-hidden="true" />
             </MapControlButton>
+            <MapControlButton
+              label="Snow and weather"
+              pressed={conditionsOpen}
+              onClick={toggleWeather}
+              testId="ski-conditions-toggle"
+            >
+              <CloudSun className="size-4" aria-hidden="true" />
+            </MapControlButton>
             <MapControlButton label="Sun and shade" pressed={sunOn} onClick={toggleSun} testId="ski-sun-toggle">
               <Sun className="size-4" aria-hidden="true" />
             </MapControlButton>
@@ -1107,9 +1144,9 @@ function SkiHillMap({
             >
               {basemap !== 'satellite' && firstStyle && (
                 <SkiLookOptions
-                  look={look.id}
+                  look={chosenLook === null ? null : look.id}
                   onLook={(id) => {
-                    setLook(skiLook(id))
+                    setLook(id)
                     writeChoice(LOOK_KEY, id)
                   }}
                   relief={relief}
@@ -1121,7 +1158,10 @@ function SkiHillMap({
               )}
               <MapOptionsPanel
                 options={mapOptions}
-                onChange={setMapOptions}
+                onChange={(patch) => {
+                  if (conditionsOpen && patch.terrainAnalysis) toggleWeather()
+                  setMapOptions(patch)
+                }}
                 sections={optionSections(isMobile, basemap === 'satellite')}
                 terrainKinds={SKI_TERRAIN_KINDS}
                 labels={terrainLabels}
@@ -1162,8 +1202,21 @@ function SkiHillMap({
         <SatelliteImagery visible={basemap === 'satellite'} beforeId={SKI_LAYER_ANCHOR} />
         {/* Mounted from the first show on, so showing another list repaints rather than remounts. */}
         {libraryShown && <MapLibraryLayer items={libraryShown} />}
-        <SkiTerrainAnalysis options={mapOptions} />
-        {rideable && !field && !plan.picking && (
+        {!conditionsOpen && <SkiTerrainAnalysis options={mapOptions} />}
+        {conditionsOpen && !plan.picking && (
+          <SkiConditions
+            hill={hill}
+            id={entry.id}
+            winter={winter}
+            error={winterError}
+            retry={retryWinter}
+            weather={weather}
+            dark={look.dark}
+            close={toggleWeather}
+            select={(id) => setParams({ hill: id, item: null, show: null, table: null, row: null, conditions: '1' })}
+          />
+        )}
+        {rideable && !field && !plan.picking && !conditionsOpen && (
           <SkiDive boundary={hill.boundary} diving={!!dive} onDive={startDive} onArrive={endDive} />
         )}
         <OfflinePacksMapLayer packs={offlinePacks} />
@@ -1174,7 +1227,7 @@ function SkiHillMap({
           onSelect={selectRegion}
           picking={plan.picking != null}
         />
-        {!(isMobile && (selected || forecastPick)) && (
+        {!(isMobile && (selected || forecastPick || conditionsOpen)) && (
           <MapLegendPanel
             title="Legend"
             description={flat ? undefined : `Heights drawn ${exaggeration} times`}
