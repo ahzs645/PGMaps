@@ -11,8 +11,11 @@ test.setTimeout(120_000)
 test('compares the same crowns, scans only on demand and reuses the results across detectors', async ({ page }) => {
   const points: string[] = []
   page.on('request', (r) => {
-    const name = new URL(r.url()).pathname.split('/').pop()!
-    if (/^\d+-\d+[-.].*grid$/.test(name)) points.push(name)
+    const url = new URL(r.url())
+    const name = url.pathname.split('/').pop()!
+    // Vite's ?url modules resolve asset URLs; only count the actual point fetches.
+    if (r.resourceType() === 'fetch' && !url.searchParams.has('url') && /^\d+-\d+[-.].*grid$/.test(name))
+      points.push(name)
   })
   await page.goto('/dev/lidar/inventory/?stems=1')
   const panel = page.locator('[aria-label="Stem comparison"]')
