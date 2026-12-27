@@ -65,7 +65,7 @@ const SCRUB = ['scrub', 'heath', 'wetland']
 const ICE = ['glacier', 'snow', 'ice']
 const HIDDEN = /path|boundary_county|park_|landuse|poi_|housenumber/
 
-const landcover = (source: string): LayerSpecification => ({
+const landcover = (source: string, palette: WinterPalette): LayerSpecification => ({
   id: 'landcover',
   type: 'fill',
   source,
@@ -80,42 +80,47 @@ const landcover = (source: string): LayerSpecification => ({
       'match',
       ['get', 'kind'],
       FOREST.slice(0, 2),
-      WINTER.forest,
+      palette.forest,
       SCRUB,
-      WINTER.scrub,
+      palette.scrub,
       ICE,
-      WINTER.ice,
-      WINTER.open,
+      palette.ice,
+      palette.open,
     ],
     'fill-antialias': false,
   },
 })
 
-export function winterStyle(base: StyleSpecification): StyleSpecification {
+/** `dark` ground: every other name (roads, parks) is lit as the places are, or it would be grey in a white box. */
+export function winterStyle(
+  base: StyleSpecification,
+  palette: WinterPalette = WINTER,
+  dark = false,
+): StyleSpecification {
   const layers = base.layers.flatMap((layer): LayerSpecification[] => {
-    if (layer.type === 'background') return [{ ...layer, paint: { ...layer.paint, 'background-color': WINTER.snow } }]
-    if (layer.id === 'landcover' && 'source' in layer) return [landcover(layer.source as string)]
+    if (layer.type === 'background') return [{ ...layer, paint: { ...layer.paint, 'background-color': palette.snow } }]
+    if (layer.id === 'landcover' && 'source' in layer) return [landcover(layer.source as string, palette)]
     if (HIDDEN.test(layer.id)) return []
     const part = 'source-layer' in layer ? layer['source-layer'] : undefined
     if (layer.type === 'fill' && part === 'water' && layer.id !== 'water_shadow')
-      return [{ ...layer, paint: { ...layer.paint, 'fill-color': WINTER.water } }]
+      return [{ ...layer, paint: { ...layer.paint, 'fill-color': palette.water } }]
     if (layer.type === 'line' && part === 'water')
-      return [{ ...layer, paint: { ...layer.paint, 'line-color': WINTER.water } }]
+      return [{ ...layer, paint: { ...layer.paint, 'line-color': palette.water } }]
     if (layer.type === 'fill' && part === 'buildings')
       return [
         {
           ...layer,
-          paint: { ...layer.paint, 'fill-color': WINTER.building, 'fill-outline-color': WINTER.buildingEdge },
+          paint: { ...layer.paint, 'fill-color': palette.building, 'fill-outline-color': palette.buildingEdge },
         },
       ]
     if (layer.type === 'line' && part === 'roads' && /_case/.test(layer.id))
-      return [{ ...layer, paint: { ...layer.paint, 'line-color': WINTER.roadCase } }]
+      return [{ ...layer, paint: { ...layer.paint, 'line-color': palette.roadCase } }]
     if (layer.type === 'line' && part === 'roads' && /_fill/.test(layer.id))
-      return [{ ...layer, paint: { ...layer.paint, 'line-color': WINTER.road } }]
+      return [{ ...layer, paint: { ...layer.paint, 'line-color': palette.road } }]
     if (layer.type === 'symbol') {
-      const color = part === 'water' ? WINTER.waterText : part === 'places' ? WINTER.place : undefined
+      const color = part === 'water' ? palette.waterText : part === 'places' || dark ? palette.place : undefined
       return [
-        color ? { ...layer, paint: { ...layer.paint, 'text-color': color, 'text-halo-color': WINTER.snow } } : layer,
+        color ? { ...layer, paint: { ...layer.paint, 'text-color': color, 'text-halo-color': palette.snow } } : layer,
       ]
     }
     return [layer]

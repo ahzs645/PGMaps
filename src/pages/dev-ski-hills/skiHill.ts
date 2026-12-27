@@ -308,6 +308,34 @@ export function pointAlong(line: readonly GroundPoint[], fraction: number): [num
   return [line[0][0], line[0][1]]
 }
 
+/** Python's `STEEP_WINDOW_M` in `build_hills.py`: the figure on the card and the place on the map are the same stretch. */
+const STEEP_WINDOW_M = 100
+
+/** Where a run's steepest 100 m is: from the top in metres, its middle as a share of the run. Null on a shorter run. */
+export function steepestPart(line: readonly GroundPoint[]): { fromM: number; middle: number; grade: number } | null {
+  const at = [0]
+  for (let i = 1; i < line.length; i++) at.push(at[i - 1] + groundMetres(line[i - 1], line[i]))
+  const length = at[at.length - 1]
+  let best: { from: number; fall: number } | null = null
+  let next = 0
+  for (let i = 0; i < line.length; i++) {
+    const end = at[i] + STEEP_WINDOW_M
+    if (end > length) break
+    while (at[next] < end) next++
+    const share = (end - at[next - 1]) / (at[next] - at[next - 1])
+    const height = line[next - 1][2] + (line[next][2] - line[next - 1][2]) * share
+    const fall = line[i][2] - height
+    if (!best || fall > best.fall) best = { from: at[i], fall }
+  }
+  return (
+    best && {
+      fromM: best.from,
+      middle: (best.from + STEEP_WINDOW_M / 2) / length,
+      grade: (best.fall / STEEP_WINDOW_M) * 100,
+    }
+  )
+}
+
 const lngLat = (line: readonly GroundPoint[]) => line.map((p) => [p[0], p[1]])
 
 /** How wide a run is drawn on the snow, in metres: the widths the ride grooms. Glades and ungroomed runs have none. */

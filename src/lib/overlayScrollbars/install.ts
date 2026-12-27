@@ -6,9 +6,10 @@
  * strip for it and content keeps one width whether or not it scrolls.
  *
  * Nothing is mounted per scroller and no component opts in: a new `overflow-y-auto` anywhere gets the same bar. The
- * look is in `src/index.css` (`.overlay-scrollbar`), the arithmetic in `geometry.ts`. Two ways out, both in CSS or
+ * look is in `src/index.css` (`.overlay-scrollbar`), the arithmetic in `geometry.ts`. Three ways out, all in CSS or
  * markup, never here: `--overlay-scrollbar: none` on a scroller that shows no bar on purpose (a tab strip, a ribbon
- * band), and `data-native-scrollbar` on an element that must keep the browser's own.
+ * band), `--overlay-scrollbar: passive` in a panel that closes when the pointer leaves it (the bar is drawn outside
+ * the panel, so one that took the pointer would close it), and `data-native-scrollbar` on an element that must keep the browser's own.
  *
  * Browser only.
  */
@@ -102,6 +103,7 @@ export function installOverlayScrollbars(): () => void {
     const width = whole ? root.clientWidth : element.clientWidth
     const height = whole ? root.clientHeight : element.clientHeight
     const style = getComputedStyle(element)
+    const passive = style.getPropertyValue('--overlay-scrollbar').trim() === 'passive'
     const on = { y: scrollable(element, 'y', style), x: scrollable(element, 'x', style) }
     for (const bar of bars) {
       const vertical = bar.axis === 'y'
@@ -119,6 +121,7 @@ export function installOverlayScrollbars(): () => void {
       // which kept anything watching the page for changes (the lesson player) recomputing without end.
       if (bar.track.hidden !== !bar.geometry) bar.track.hidden = !bar.geometry
       if (!bar.geometry) continue
+      if (bar.track.hasAttribute('data-passive') !== passive) bar.track.toggleAttribute('data-passive', passive)
       const s = bar.track.style
       if (vertical) {
         s.left = `${left + width - TRACK_PX}px`

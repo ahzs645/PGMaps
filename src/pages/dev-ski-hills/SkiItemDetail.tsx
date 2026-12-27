@@ -10,6 +10,7 @@ import { formatNumber } from '@/lib/format'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import type { GroundPoint } from '@/lib/geo/terrainFraming'
 import { RatingBadge } from './RatingBadge'
+import { SunToday } from './SunToday'
 import { reportDate, reportedState, runClosed, type RunReport } from './runReport'
 import {
   areaHectares,
@@ -19,6 +20,8 @@ import {
   hardestRating,
   liftLabel,
   mostlyInside,
+  skiHillPlace,
+  steepestPart,
   pointAlong,
   ratingLabel,
   ringHectares,
@@ -73,6 +76,7 @@ export function SkiItemDetail({
   item,
   hill,
   report,
+  horizonUrl,
   byId,
   onSelect,
   onCursor,
@@ -81,6 +85,7 @@ export function SkiItemDetail({
   item: SkiItem
   hill: SkiHill
   report: RunReport | null
+  horizonUrl: string
   byId: ReadonlyMap<string, SkiItem>
   onSelect: (id: string) => void
   onCursor: (at: [number, number] | null) => void
@@ -89,12 +94,14 @@ export function SkiItemDetail({
 }) {
   const { resolvedTheme, forcedTheme } = useTheme()
   const profile = useMemo(() => itemProfile(item), [item])
+  const place = useMemo(() => skiHillPlace(hill), [hill])
 
   let stats: StatItem[]
   let rows: Array<{ label: string; value: ReactNode }> = []
   let links: ReactNode = null
   if (item.type === 'run') {
     const { run } = item
+    const steep = run.steepestGrade != null && profile ? steepestPart(profile.line) : null
     stats = [
       { label: 'Length', value: metres(run.lengthM) },
       { label: 'Drop', value: rise(run.dropM) },
@@ -108,6 +115,23 @@ export function SkiItemDetail({
     rows = [
       ...(report ? [{ label: `Resort report, ${reportDate(report)}`, value: reportedState(run, report) }] : []),
       { label: 'Elevation', value: heights(run.bottomM, run.topM) },
+      ...(steep && profile
+        ? [
+            {
+              label: 'Steepest part',
+              value: (
+                <button
+                  type="button"
+                  className="underline underline-offset-2"
+                  title="Mark it on the map"
+                  onClick={() => onCursor(pointAlong(profile.line, steep.middle))}
+                >
+                  {steep.fromM < 10 ? 'At the top' : `${metres(steep.fromM)} from the top`}
+                </button>
+              ),
+            },
+          ]
+        : []),
       ...(mostlyInside(item.points, hill.boundary) ? [] : [{ label: 'Boundary', value: 'Outside the ski area' }]),
       ...(run.slow ? [{ label: 'Slow zone', value: 'On the resort’s trail map' }] : []),
       ...(run.gladed ? [{ label: 'Trees', value: 'Gladed' }] : []),
@@ -123,6 +147,10 @@ export function SkiItemDetail({
     ]
     rows = [
       { label: 'Type', value: liftLabel(lift) },
+      ...(lift.rideMinutes
+        ? [{ label: 'Ride', value: `About ${formatNumber(Math.round(lift.rideMinutes))} min` }]
+        : []),
+      ...(lift.perHour ? [{ label: 'Capacity', value: `${formatNumber(lift.perHour)} people an hour` }] : []),
       ...(!lift.runs.length ? [{ label: 'Descent', value: 'No runs mapped from the top' }] : []),
       { label: 'Elevation', value: heights(lift.bottomM, lift.topM) },
     ]
@@ -175,6 +203,7 @@ export function SkiItemDetail({
           </FigureMenu>
         </>
       )}
+      {profile && <SunToday url={horizonUrl} id={item.id} hill={place} />}
       <KeyValueRows rows={rows} />
       {links}
       {item.type === 'run' && onRide && (
