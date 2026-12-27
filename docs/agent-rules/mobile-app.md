@@ -27,6 +27,9 @@
 ## Field data, recording and offline areas
 
 - `field-track.db` grows by side tables (`route_options`, `fix_extra`), never by columns on `route` or `fixes`: an older build, or an update rolled back to the built-in bundle, writes those by position. `apps/mobile/test/recording.test.ts` holds it.
+- A native module added after a build has shipped (`ExpoBarometer`, `ExpoBattery`) is reached with `requireOptionalNativeModule`, never a plain import: an older build takes the new JavaScript over the air and would crash. The feature is left out there and the app says nothing is wrong.
+- `field-track.db` holds up to `recordingLimit` fixes and one saved track `pointLimit`; saving splits a long stretch with `splitLeg`, whose parts share their end fix. Read the journal incrementally (`samples`), never whole on each refresh, and never spread a recording into a function's arguments.
+- Restoring a backup or a replaced copy only adds or swaps after checking the whole file. A mini map copy that is put back gets a new generation folder: MapLibre keeps tiles by address, so an address is never used for two copies.
 - iOS reports a missing height as altitude 0 with vertical accuracy -1. Drop it (`validAltitude`, `location/useLocation.ts`); never keep it as a 0 m height.
 - Track statistics and Munter calibration come only from `src/lib/activity/` (`docs/activity-recording.md`). Never show a climb summed from raw GPS altitude. `FIX_POLICIES.default` is Field's original fix rule; `apps/mobile/test/activity.test.ts` compares the two fix by fix. A personal Munter rate reaches a travel time only after the person accepts it.
 - The library is its own database, `field-saved-library.db`, never `field-library.db` (the commit queue's) and never the app state document (`docs/library-and-sharing.md`).

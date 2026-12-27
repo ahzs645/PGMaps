@@ -9,6 +9,8 @@ export type TrackSample = {
   /** Vertical accuracy and the receiver's speed, where the journal has them (`docs/activity-recording.md`). */
   altitudeAccuracy?: number | null
   speed?: number | null
+  /** The phone's air pressure at the fix, hPa, where it has a barometer. */
+  pressure?: number | null
 }
 export type RecordingSpan = { started: number; ended: number | null }
 
@@ -38,4 +40,14 @@ export function trackSummary(rows: readonly TrackSample[], spans: readonly Recor
     .map((n) => String(n).padStart(2, '0'))
     .join(':')
   return { legs, km, elapsed, duration, last: rows.at(-1), isolated }
+}
+
+/**
+ * A leg too long for one saved track, as parts of at most `max` fixes. Each part starts on the fix the one
+ * before ended on, so no distance is lost between them, and none is a single fix.
+ */
+export function splitLeg<T>(leg: readonly T[], max: number): T[][] {
+  const parts: T[][] = []
+  for (let from = 0; from === 0 || from < leg.length - 1; from += max - 1) parts.push(leg.slice(from, from + max))
+  return parts
 }

@@ -9,6 +9,7 @@
  */
 import { normalizeOutdoorsPlan, type OutdoorsPlan } from '@/maps/outdoors/planModel'
 import { addForm, type FieldForm } from '@/lib/fieldNotes/forms'
+import { isPrivate, readSharePrivacy, type SharePrivacy } from '@/lib/share/privacy'
 import { validDetails } from '@/lib/fieldNotes/notebook'
 import { validSurvey, type Survey } from '../field/survey'
 import { validEdits, type Edits } from '../projects/model'
@@ -72,6 +73,8 @@ export interface AppState extends FieldPreferences {
   forecast?: StoredForecast
   /** How the UNBC campus is drawn, and the labels left off it. */
   campus?: CampusChoices
+  /** What the person's shares leave out (library/SharePrivacy.tsx); everything is shared when unset. */
+  sharePrivacy?: SharePrivacy
   version: typeof STATE_VERSION
   packs: StoredPack[]
   /** The pack new observations are recorded under. */
@@ -201,6 +204,7 @@ export function parseAppState(text: string): AppState {
   const temperatureDisplay = readTemperatureDisplay(raw.temperatureDisplay)
   const forecast = readStoredForecast(raw.forecast)
   const campus = readCampusChoices(raw.campus)
+  const sharePrivacy = readSharePrivacy(raw.sharePrivacy)
   const outdoorsPlan = normalizeOutdoorsPlan(raw.outdoorsPlan)
   return {
     version: STATE_VERSION,
@@ -227,6 +231,7 @@ export function parseAppState(text: string): AppState {
     ...(forecast ? { forecast } : {}),
     ...(campus ? { campus } : {}),
     ...(outdoorsPlan ? { outdoorsPlan } : {}),
+    ...(isPrivate(sharePrivacy) ? { sharePrivacy } : {}),
     ...(raw.scale ? { scale: scaleSettings(raw.scale) } : {}),
     ...(Array.isArray(raw.saved)
       ? {

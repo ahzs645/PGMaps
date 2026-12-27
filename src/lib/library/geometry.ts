@@ -38,6 +38,12 @@ export function unionBounds(all: ReadonlyArray<Bounds | null>): Bounds | null {
   return result
 }
 
+/** The middle of a shape's bounds, or null when it has no place. */
+export function geometryCentre(geometry: LibraryGeometry | null): [number, number] | null {
+  const bounds = geometryBounds(geometry)
+  return bounds && [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2]
+}
+
 /** Metres along a line (a polygon's outer ring for an area, 0 for a point). */
 export function lengthMetres(geometry: LibraryGeometry | null): number {
   const path =

@@ -21,6 +21,7 @@ import { useMapEntries } from '../features/map/MapCatalogue'
 import { MapBrowser } from '../features/map/MapBrowser'
 import type { MapLibrary } from '../miniapps/useMapLibrary'
 import { FavouriteDetails, SavedPage } from '../features/map/SavedPage'
+import type { SavedSearch } from '../search/SavedResults'
 import { MapPage, MapPageTransition, type Destination } from '../navigation/MapPage'
 import { searchable } from '@/lib/mapApps/catalogue'
 import type { Place } from '@/lib/mapApps/places'
@@ -493,6 +494,7 @@ export function useMapPages(
   settings: { list: boolean; page: ReactNode },
   library: MapLibrary,
   openCloudburst: () => void,
+  savedSearch: SavedSearch,
 ) {
   const mapList = settings.list
   const showMiniMaps = () => library.show({})
@@ -686,6 +688,13 @@ export function useMapPages(
     placesPage,
     overlay,
     maps: browserPage,
-    saved: <SavedPage w={saved} tabHeight={tabHeight} destinations={root === 'saved' ? destinations : []} />,
+    saved: (
+      <SavedPage
+        w={saved}
+        search={savedSearch}
+        tabHeight={tabHeight}
+        destinations={root === 'saved' ? destinations : []}
+      />
+    ),
   }
 }

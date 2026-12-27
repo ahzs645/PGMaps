@@ -84,7 +84,8 @@ const memory = (bytes: Uint8Array): Source => ({
 })
 
 it('writes a terrain pack beside the streets, recovers an interrupted swap and refreshes by generation', async () => {
-  const { writePack, readManifest, checkPack, replaceSources, terrainFiles } = await import('../src/offline/packFiles')
+  const { writePack, readManifest, checkPack, readSnapshots, replaceSources, restoreSources, terrainFiles } =
+    await import('../src/offline/packFiles')
   // The test double stands in for expo-file-system's Directory (mocked above).
   const dir = new Directory(storage, id) as unknown as PhoneDirectory
   dir.create()
@@ -130,15 +131,32 @@ it('writes a terrain pack beside the streets, recovers an interrupted swap and r
   expect(readdirSync(join(storage, id)).sort()).toEqual([
     'elevation.g1.pmtiles',
     'pack.json',
+    'pack.json.previous',
     'slope.g1.pmtiles',
+    'weather.g1.json',
     'weather.g2.json',
   ])
+  expect(checkPack(dir, next)).toMatchObject({ ok: true, orphans: [] })
   expect(requests.filter((u) => u.endsWith('.png')).length).toBeGreaterThan(0)
 
   // A truncated archive is found and its derived layer is repaired with it.
   writeFileSync(join(storage, id, 'elevation.g1.pmtiles'), elevation.subarray(0, 100))
   const { repairPlan } = await import('../src/offline/packFiles')
   expect(repairPlan(dir, next)).toEqual(['elevation', 'slope'])
+
+  // A damaged manifest gives way to the one before it; a damaged forecast goes back without the network.
+  const committed = readFileSync(manifest)
+  writeFileSync(manifest, committed.subarray(0, 40))
+  expect(readManifest(dir)?.resources.map((r) => r.file)).toContain('weather.g1.json')
+  writeFileSync(manifest, committed)
+  writeFileSync(join(storage, id, 'weather.g2.json'), '{')
+  const asked = requests.length
+  expect(await restoreSources(dir, next, ['elevation', 'slope'])).toBeUndefined()
+  const back = (await restoreSources(dir, next, ['weather']))!
+  expect(back.restored).toEqual(['weather'])
+  expect((await readSnapshots(dir, readManifest(dir)!)).weather).toBeDefined()
+  expect(existsSync(join(storage, id, 'weather.g2.json'))).toBe(false)
+  expect(requests).toHaveLength(asked)
 })
 
 it('keeps elevation tiles in a checkpoint beside street tiles, so neither purges the other', async () => {

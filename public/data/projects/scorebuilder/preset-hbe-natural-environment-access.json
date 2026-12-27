@@ -114,7 +114,7 @@
     },
     {
       "label": "Data sources",
-      "detail": "Parks, Heat, Transit"
+      "detail": "Parks, Heat, Transit, CIMD"
     }
   ],
   "lab": {

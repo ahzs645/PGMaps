@@ -155,9 +155,9 @@ it('places only sections, components that render sections, or rows directly in a
     }
   }
   expect(problems).toEqual([])
-  // The scan reaches the components it is meant to hold, such as the Maps catalogue.
+  // The scan reaches the components it is meant to hold, such as the Maps catalogue and the Saved search.
   expect(checked).toContain('MapBrowser')
-  expect(checked).toContain('DownloadResults')
+  expect(checked).toContain('SavedResults')
   expect(checked.size).toBeGreaterThan(30)
 })
 

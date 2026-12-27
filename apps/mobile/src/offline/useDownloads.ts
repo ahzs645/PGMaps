@@ -4,10 +4,11 @@ import { discardCheckpoint, pendingDownloads, restoreDownload, type PendingDownl
 import { Alert } from 'react-native'
 import type { AppState } from '../storage/state'
 import { cleanStaging, folder, removeFiles, writeArea } from './files'
-import { readManifest, repairPlan, replaceSources, summaryOf } from './packFiles'
+import { readManifest, repairPlan, replaceSources, restoreSources, summaryOf } from './packFiles'
 import { wantsPack } from './packRequest'
 import { DEFAULT_TERRAIN_VIEW, type TerrainView } from '@/lib/offlinePacks/terrain'
 import { refreshableSources } from '@/lib/offlinePacks/expiry'
+import { PACK_SOURCES } from '@/lib/offlinePacks/model'
 import type { Check } from './checkUpdates'
 import { offlineBasemap, type Area } from './area'
 import type { Download, Progress } from './transfer'
@@ -133,20 +134,26 @@ export function useDownloads(state: AppState | null, update: (edit: (s: AppState
       const dir = folder(area.id)
       const pack = readManifest(dir)
       if (!pack) throw Error('The pack manifest is missing. Remove this download and save it again.')
-      const sources =
+      const sources = (
         kind === 'repair' ? repairPlan(dir, pack) : refreshableSources(pack, new Date()).map((r) => r.source)
-      const next = await replaceSources(
-        dir,
-        pack,
-        sources.filter((s) => s !== 'streets'),
-        c.signal,
-        (p) =>
-          setMaintaining({
-            id: area.id,
-            label: kind === 'repair' ? 'Repairing' : 'Refreshing conditions',
-            progress: p,
-          }),
-      )
+      ).filter((s) => s !== 'streets')
+      const next = await replaceSources(dir, pack, sources, c.signal, (p) =>
+        setMaintaining({
+          id: area.id,
+          label: kind === 'repair' ? 'Repairing' : 'Refreshing conditions',
+          progress: p,
+        }),
+      ).catch(async (e: Error) => {
+        // Out of coverage, a damaged forecast can still go back to the one the last refresh replaced.
+        const back = kind === 'repair' && !c.signal.aborted ? await restoreSources(dir, pack, sources) : undefined
+        if (!back) throw e
+        const names = back.restored.map((s) => PACK_SOURCES[s].label.toLowerCase()).join(' and ')
+        Alert.alert(
+          'Went back to the earlier copy',
+          'The ' + names + ' could not be downloaded again, so the one saved before it is in use. Check its date.',
+        )
+        return back.pack
+      })
       const summary = summaryOf(next)
       await update((s) => ({
         ...s,

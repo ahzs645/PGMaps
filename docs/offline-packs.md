@@ -45,6 +45,8 @@ weather.g1.json           the Open-Meteo forecast for the pack's centre
 
 Every file name carries the generation that wrote it. A repair or refresh writes the next generation's files, then writes `pack.json.next`, then renames it over `pack.json`, and only then deletes the old files and any orphans. A crash before the rename leaves the old pack whole. A crash after it leaves the new pack and a few orphans, which the next check removes. `readManifest` finishes a swap that stopped between deleting and renaming.
 
+New files are checked before the rename, so a download that arrives damaged never replaces a good one. The forecasts a refresh replaced stay beside the new ones, named by `pack.json.previous`, until the next refresh. If a new forecast later turns out damaged, or `pack.json` cannot be read, **Repair** without a connection puts the kept ones back (`restoreGeneration`) and says so. Tile archives are not kept twice: they are large and do not go out of date, so a damaged one is downloaded again.
+
 ### Jobs
 
 `planned → downloading → paused → downloading → ready`, or `failed` from any state. Pause and cancel abort the transfer. Field's existing download checkpoint (`apps/mobile/src/offline/checkpoint.ts`) keeps fetched elevation tiles as well as street tiles, in separate families. Resuming therefore fetches only what is missing, and a new street edition discards only the street tiles. Slope and aspect are computed again after a resume; that takes seconds.
@@ -164,6 +166,15 @@ Decision:
     - Baking hillshade at download time from the bordered elevations (as slope) leaves no tile seam. Measured: in Node, 12.5 ms of maths and 2.2 ms of encoding per tile; on the simulator's Hermes (dev build), 13 tiles in 2.7 s, about 210 ms a tile with decoding and pauses. About 30 KB a tile (13 tiles 410 KB). For a 500-tile area that is about 15 MB and 1.5–2 minutes on the phone. It is offered as **Hillshade without seams**, off by default; native hillshade stays the default. The baked look is close to the native layer but not the same: tune `SHADOW_ALPHA` and `HIGHLIGHT_ALPHA` in `terrain.ts` if it matters.
   - Packs written before baked hillshade have no `hillshade` resource and draw the native layer at every zoom, as before. An app bundle older than the option drops a pack that holds one (`validPackSource` rejects an unknown source), so ship the option with or after every bundle that reads packs.
 - **Speckled aspect on flat ground.** The toolkit gives every cell steeper than 0.5° an aspect, so valley floors show speckled colours. The web overlay does the same. A minimum slope for the aspect overlay (5° would suit) would need a toolkit option, and it would also make aspect tiles smaller.
+
+## Searching what is saved
+
+The search on Field's **Saved** page looks through everything the phone holds, with or without a connection: favourites, the library, notes, the trip plan, downloads, and the records inside downloaded maps and mini maps. The matching is one pure module (`src/lib/offlineSearch/index.ts`); `apps/mobile/src/search/sources.ts` reads the phone's stores into it.
+
+- Every word typed must match. Words can be unfinished. A word found nowhere is replaced by the closest one that is (one slip in 4 to 7 letters, two in longer words, none in a short word or a number), and the page says what it searched for instead.
+- Results can be limited to a topic (yours, camping, trails, water, maps) and to 5, 25 or 100 km from the phone. A topic is read from a record's layer and kind names, so a map that names its layers oddly is found by words but not by topic. Something with no place is left out by a distance limit.
+- Records of downloads are indexed once, in slices, and kept until a download changes. A result opens its map on the record.
+- The street basemap's own labels are not searched.
 
 ## The web
 

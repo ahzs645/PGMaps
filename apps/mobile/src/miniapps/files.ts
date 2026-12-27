@@ -24,7 +24,15 @@ type Transfer = {
   signal: AbortSignal
   progress: (label: string) => void
 }
-export type SavedMiniApp = { key: string; generation?: number; manifest: MiniAppManifest; uri: string; bytes: number }
+export type SavedMiniApp = {
+  key: string
+  generation?: number
+  manifest: MiniAppManifest
+  uri: string
+  bytes: number
+  /** The copy the last update replaced, kept until the next update so the update can be undone. */
+  previous?: { generation: number; revision?: number; bytes: number }
+}
 const activeImports = new Set<string>()
 const ratings = new WeakMap<SavedMiniApp, HikingGroups>()
 const root = () => new Directory(Paths.document, 'mini-apps')
@@ -89,20 +97,92 @@ function folder(key: string, generation = 0) {
 
 // The UUID is the permanent library/default key. The newest committed directory
 // gets its own tile URI, so MapLibre can't serve cached tiles from a prior copy.
-function currentGeneration(dir: Directory) {
-  let generation = 0
+// Newest first; 0 is the copy a first import wrote beside them.
+function generations(dir: Directory) {
+  const found: number[] = []
   for (const item of dir.list()) {
     if (!(item instanceof Directory) || !/^copy-[1-9]\d*$/.test(item.name)) continue
     const n = Number(item.name.slice(5))
-    if (Number.isSafeInteger(n)) generation = Math.max(generation, n)
+    if (Number.isSafeInteger(n)) found.push(n)
   }
-  return generation
+  found.sort((a, b) => b - a)
+  if (archive(dir).exists || metadata(dir).exists) found.push(0)
+  return found
 }
 
-function discardPrevious(saved: SavedMiniApp) {
-  const dir = folder(saved.key, saved.generation)
-  if (saved.generation) dir.delete()
-  else for (const file of [archive(dir), searchFile(dir), metadata(dir)]) if (file.exists) file.delete()
+const files = (dir: Directory) => [archive(dir), searchFile(dir), metadata(dir)]
+
+function discardGeneration(key: string, generation: number) {
+  const dir = folder(key, generation)
+  if (generation) {
+    if (dir.exists) dir.delete()
+  } else for (const file of files(dir)) if (file.exists) file.delete()
+}
+
+/** One copy, checked as far as opening it needs. Throws when it is incomplete. */
+async function readCopy(key: string, generation: number): Promise<SavedMiniApp> {
+  const dir = folder(key, generation)
+  const file = archive(dir)
+  if (!file.exists || file.size < 127 || file.size > MAX_MINI_APP_BYTES || metadata(dir).size > 1024 * 1024)
+    throw Error('Missing or invalid mini map.')
+  const manifest = parseMiniAppManifest(JSON.parse(await metadata(dir).text()))
+  const index = searchFile(dir)
+  if (manifest.format === 'pgmaps-minimap-v2' && (!index.exists || index.size > maxIndexBytes))
+    throw Error('Missing or invalid search index.')
+  return { key, generation, manifest, uri: file.uri, bytes: file.size + (index.exists ? index.size : 0) }
+}
+
+const asPrevious = (copy: SavedMiniApp) => ({
+  generation: copy.generation ?? 0,
+  revision: copy.manifest.revision,
+  bytes: copy.bytes,
+})
+
+/**
+ * The newest copy that is whole, with the one before it. An update left broken (files lost or cut short
+ * after it was committed) falls back to the copy it replaced instead of losing the map.
+ */
+async function newestCopy(key: string): Promise<SavedMiniApp | undefined> {
+  const whole: SavedMiniApp[] = []
+  for (const generation of generations(folder(key))) {
+    try {
+      whole.push(await readCopy(key, generation))
+    } catch {
+      /* An incomplete copy is passed over; the next update or Remove from device deletes it. */
+    }
+    if (whole.length === 2) break
+  }
+  const [current, previous] = whole
+  return current && previous ? { ...current, previous: asPrevious(previous) } : current
+}
+
+/**
+ * Undoes the last update. The kept copy moves to a new generation rather than back to its old one:
+ * MapLibre holds tiles by address, so an address is never used for two different copies.
+ */
+export async function restorePrevious(app: SavedMiniApp): Promise<SavedMiniApp> {
+  const saved = await newestCopy(app.key)
+  if (!saved?.previous || saved.generation !== app.generation) throw Error('The previous version is no longer saved.')
+  const all = generations(folder(app.key))
+  const target = folder(app.key, all[0] + 1)
+  const from = folder(app.key, saved.previous.generation)
+  if (saved.previous.generation) await from.move(target)
+  else {
+    // Assembled under a name the library does not read, then committed by one rename.
+    const staging = new Directory(from, 'restoring')
+    if (staging.exists) staging.delete()
+    staging.create()
+    for (const file of files(from)) if (file.exists) await file.copy(new File(staging, file.name))
+    await staging.move(target)
+  }
+  const restored = await readCopy(app.key, all[0] + 1)
+  for (const generation of all) discardGeneration(app.key, generation)
+  return restored
+}
+
+/** Frees the space the replaced copy takes; the current one stays. */
+export function removePrevious(app: SavedMiniApp) {
+  if (app.previous) discardGeneration(app.key, app.previous.generation)
 }
 
 async function sameFile(a: File, b: File, signal: AbortSignal) {
@@ -145,16 +225,9 @@ export async function savedMiniApps(): Promise<LibraryItem[]> {
     }
     if (!validId(key)) continue
     try {
-      const generation = currentGeneration(item)
-      const current = folder(key, generation)
-      const file = archive(current)
-      if (!file.exists || file.size < 127 || file.size > MAX_MINI_APP_BYTES || metadata(current).size > 1024 * 1024)
-        throw Error('Missing or invalid mini map.')
-      const manifest = parseMiniAppManifest(JSON.parse(await metadata(current).text()))
-      const index = searchFile(current)
-      if (manifest.format === 'pgmaps-minimap-v2' && (!index.exists || index.size > maxIndexBytes))
-        throw Error('Missing or invalid search index.')
-      rows.push({ key, generation, manifest, uri: file.uri, bytes: file.size + (index.exists ? index.size : 0) })
+      const current = await newestCopy(key)
+      if (!current) throw Error('Missing or invalid mini map.')
+      rows.push(current)
     } catch {
       // Broken entries must still be removable without affecting any other copy.
       rows.push({ key, issue: 'Incomplete mini map' })
@@ -251,22 +324,24 @@ async function install(file: File, { signal, progress, review, expectedId }: Tra
     }
     const previous = decision.action === 'update' ? decision.saved : undefined
     const key = previous?.key ?? stagingId
-    if (previous && currentGeneration(folder(key)) !== previous.generation)
-      throw Error('Saved map changed. Import again.')
-    const generation = previous ? (previous.generation ?? 0) + 1 : 0
+    const older = previous ? generations(folder(key)) : []
+    if (previous && !older.includes(previous.generation ?? 0)) throw Error('Saved map changed. Import again.')
+    const generation = previous ? Math.max(...older) + 1 : 0
     const destination = folder(key, generation)
     const uri = archive(destination).uri
     await pending.move(destination)
-    // Commit first. A crash or cleanup failure can only leave an older copy,
-    // which the library ignores and Remove from device also deletes.
-    if (previous) {
+    // Commit first, and keep the replaced copy so the update can be undone. A crash or cleanup
+    // failure can only leave an older copy, which the next update and Remove from device delete.
+    for (const n of older) {
+      if (n === previous?.generation) continue
       try {
-        discardPrevious(previous)
+        discardGeneration(key, n)
       } catch {
         /* The new directory is already live. */
       }
     }
-    const saved = { key, generation, manifest: result.manifest, uri, bytes: written + indexed }
+    const saved: SavedMiniApp = { key, generation, manifest: result.manifest, uri, bytes: written + indexed }
+    if (previous) saved.previous = asPrevious(previous)
     if (result.hiking) ratings.set(saved, result.hiking)
     return saved
   } catch (error) {
@@ -278,12 +353,14 @@ async function install(file: File, { signal, progress, review, expectedId }: Tra
   }
 }
 
-export async function importMiniApp(url: string | undefined, transfer: Transfer) {
-  if (!url) return readDocument('archive', (file) => install(file, transfer))
+/** From a link, a file already on this phone, or (without either) one the person picks. */
+export async function importMiniApp(source: string | File | undefined, transfer: Transfer) {
+  if (!source) return readDocument('archive', (file) => install(file, transfer))
+  if (typeof source !== 'string') return install(source, transfer)
   const { signal, progress } = transfer
   const zip = new File(Paths.cache, 'mini-' + randomUUID() + '.zip')
   const limit = 'The ZIP exceeds the ' + sizeLabel(MAX_MINI_APP_BYTES) + ' limit.'
-  const link = fieldMiniMapLink(url)
+  const link = fieldMiniMapLink(source)
   try {
     zip.create()
     const writer = zip.open()

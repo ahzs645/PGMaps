@@ -1,5 +1,6 @@
 import { readIndoorLink, readPhoneLink, readStoryLocation, type Destination } from '@/lib/mapApps/links'
 import { validMiniMapId } from '@/lib/mapApps/miniApp'
+import { readOffer, type Offer } from '@/lib/transfer'
 import { fieldMiniMapLink } from '../miniapps/url'
 import { isShareLink } from '../library/links'
 
@@ -11,6 +12,7 @@ export type Incoming =
   | { kind: 'notes'; url: string; name: string }
   | { kind: 'form'; url: string; name: string }
   | { kind: 'library'; url: string }
+  | { kind: 'receive'; url: string; offer: Offer }
 
 export function incomingLink(url: string): Incoming | undefined {
   if (url.length > 8192) return
@@ -35,6 +37,9 @@ export function incomingLink(url: string): Incoming | undefined {
   if (/^pgmaps-field(?:-preview|-dev)?:\/\/field#field=/.test(url)) return { kind: 'field', url }
   // A shared library list: the site's share link (a universal link) or a Field scheme's.
   if (isShareLink(url)) return { kind: 'library', url }
+  // A file waiting on a computer on this network. Nothing is fetched until the person agrees.
+  const offer = readOffer(url)
+  if (offer) return { kind: 'receive', url, offer }
 }
 
 // A file URI must come from the document picker. A deep link must never name a file

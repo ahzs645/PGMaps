@@ -23,6 +23,8 @@ import type { AppState } from '../storage/state'
 import { checkDeparture, departureScope } from '@/lib/fieldNotes/departure'
 import type { FieldIssue } from '../shared/roadDesigner'
 import { matchingRecords, missingPhotos, packDestinations } from './exportReview'
+import { phoneItems } from '@/maps/outdoors/tripReadiness'
+import { readPhone } from '../outdoors/readiness'
 import { checkDownloads } from './checkDownloads'
 import { selectedSheet } from './sheets'
 import { loadImage, writeExport } from '../storage/expoStorage'
@@ -92,6 +94,8 @@ export function OfflineProject(props: ProjectProps) {
         downloads.coverage,
       )
       problems.push(...downloads.problems, ...result.problems)
+      for (const item of phoneItems(await readPhone()))
+        if (item.state === 'check') problems.push(item.title + ' · ' + item.detail)
       if (state.activeIssueId && !props.issue) problems.push('Reopen the missing active field pack.')
       Alert.alert(
         problems.length ? 'Check before leaving' : 'Project checks passed',

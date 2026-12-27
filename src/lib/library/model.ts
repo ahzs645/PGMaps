@@ -66,6 +66,14 @@ export interface LibraryItem extends LibraryRecordBase {
    * link, so a later full copy of the same item still matches it.
    */
   originHash?: string
+  /** The journal: when the person was here, newest first (docs/library-and-sharing.md, **Journal**). */
+  visits?: LibraryVisit[]
+}
+
+/** One time the person was at a place, in their own words. Kept on this device: no share or export has it. */
+export interface LibraryVisit {
+  at: string
+  note: string
 }
 
 export interface LibraryFolder extends LibraryRecordBase {
@@ -109,6 +117,8 @@ export const MAX_RINGS = 20
 /** Items one list, import or share may hold. */
 export const MAX_LIST_ITEMS = 500
 export const MAX_FOLDER_NAME_LENGTH = 80
+/** Visits one item's journal keeps. */
+export const MAX_VISITS = 500
 const MAX_SOURCE_LENGTH = 200
 
 // --- Ids -----------------------------------------------------------------------------------------
@@ -314,6 +324,17 @@ function recordBase(record: Record<string, unknown>): LibraryRecordBase | null {
   }
 }
 
+/** A journal, checked: newest first, one entry a moment. */
+export function readVisits(value: unknown): LibraryVisit[] {
+  const visits = new Map<string, LibraryVisit>()
+  for (const entry of Array.isArray(value) ? value : []) {
+    const visit = asRecord(entry)
+    if (visit && validTime(visit.at) && !visits.has(visit.at))
+      visits.set(visit.at, { at: visit.at, note: cleanText(visit.note, MAX_NOTES_LENGTH, true) })
+  }
+  return [...visits.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, MAX_VISITS)
+}
+
 const optionalId = (value: unknown) => (validRecordId(value) ? value : null)
 
 /** A stored item read back (a database row, a backup): checked, never trusted. */
@@ -323,12 +344,14 @@ export function readItem(value: unknown, hash: (content: LibraryContent) => stri
   const content = record && normaliseContent(record)
   if (!record || !base || !content) return null
   const originHash = typeof record.originHash === 'string' && /^[0-9a-f]{16}$/.test(record.originHash)
+  const visits = readVisits(record.visits)
   return {
     ...base,
     ...content,
     folderId: optionalId(record.folderId),
     contentHash: hash(content),
     ...(originHash ? { originHash: record.originHash as string } : {}),
+    ...(visits.length ? { visits } : {}),
   }
 }
 
@@ -358,6 +381,13 @@ export function readList(value: unknown): LibraryList | null {
 /** The name an item shows: its title, or its kind. */
 export function itemLabel(item: Pick<LibraryItem, 'title' | 'kind'>): string {
   return item.title || LIBRARY_KIND_LABELS[item.kind]
+}
+
+/** "Visited 3 times, last 2 July 2026", in the device's own date format. */
+export function visitSummary(visits: readonly LibraryVisit[]): string {
+  if (!visits.length) return ''
+  const last = new Date(visits[0].at).toLocaleDateString()
+  return visits.length === 1 ? 'Visited ' + last : 'Visited ' + visits.length + ' times, last ' + last
 }
 
 /** A list's items in its order, without tombstones or ids that name nothing. */

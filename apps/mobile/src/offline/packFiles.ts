@@ -6,7 +6,14 @@ import { fetch } from 'expo/fetch'
 import { decode } from 'fast-png'
 import { SITE } from '@/lib/mapApps/links'
 import { selectorShape } from '@/lib/offlinePacks/coverage'
-import { NEXT_MANIFEST, nextGeneration, orphanFiles } from '@/lib/offlinePacks/generation'
+import {
+  NEXT_MANIFEST,
+  nextGeneration,
+  orphanFiles,
+  previousGeneration,
+  PREVIOUS_MANIFEST,
+  restoreGeneration,
+} from '@/lib/offlinePacks/generation'
 import { repairSources, validatePack, type FileFacts } from '@/lib/offlinePacks/jobs'
 import {
   PACK_FORMAT,
@@ -118,12 +125,33 @@ export async function writePack(
   return pack
 }
 
-/** The committed manifest; finishes a swap a crash interrupted between its two steps. */
+/** What the last refresh replaced, kept to fall back on (`generation.ts`). */
+function readPrevious(dir: Directory): Pack | undefined {
+  const file = new File(dir, PREVIOUS_MANIFEST)
+  if (!file.exists) return
+  try {
+    return readPack(file.textSync())
+  } catch {
+    return
+  }
+}
+
+/**
+ * The committed manifest; finishes a swap a crash interrupted between its two steps. A damaged
+ * manifest gives way to the one before it, whose files are still in the folder.
+ */
 export function readManifest(dir: Directory): Pack | undefined {
   const file = new File(dir, PACK_MANIFEST)
   const staged = new File(dir, NEXT_MANIFEST)
   if (!file.exists && staged.exists) void staged.move(file)
-  return file.exists ? readPack(file.textSync()) : undefined
+  if (!file.exists) return readPrevious(dir)
+  try {
+    return readPack(file.textSync())
+  } catch (e) {
+    const previous = readPrevious(dir)
+    if (previous) return previous
+    throw e
+  }
 }
 
 /** The `file://` URIs MapLibre draws a pack's terrain from. */
@@ -178,22 +206,20 @@ function facts(dir: Directory): FileFacts[] {
 }
 
 export function inspectPack(dir: Directory, pack: Pack) {
-  return validatePack(pack, facts(dir))
+  return validatePack(pack, facts(dir), readPrevious(dir))
 }
 
 /** Checks the pack's files and removes any a crash left behind. */
 export function checkPack(dir: Directory, pack: Pack) {
   const result = inspectPack(dir, pack)
-  for (const name of result.orphans) {
-    const file = new File(dir, name)
-    if (file.exists) file.delete()
-  }
+  removeFiles(dir, result.orphans)
   return result
 }
 
 /**
  * Downloads some sources again into a new generation and swaps the manifest: a repair (broken
- * files) or a refresh (the dated snapshots). The old files stay readable until the rename.
+ * files) or a refresh (the dated snapshots). The old files stay readable until the rename, which
+ * happens only once every new file is whole on the phone; a refresh's old forecasts stay after it.
  */
 export async function replaceSources(
   dir: Directory,
@@ -211,22 +237,62 @@ export async function replaceSources(
     signal,
     onProgress,
   )
-  const { pack: next, obsolete } = nextGeneration(pack, resources)
+  const { pack: next } = nextGeneration(pack, resources)
+  const files = facts(dir)
+  const incomplete = validatePack({ ...next, resources }, files).broken
+  if (incomplete.length) {
+    removeFiles(
+      dir,
+      resources.map((r) => r.file),
+    )
+    throw Error('The new files did not save completely. The earlier copy is still in use.')
+  }
+  const previous = previousGeneration(pack, sources, validatePack(pack, files).broken)
+  if (previous) await new File(dir, PREVIOUS_MANIFEST).write(JSON.stringify(previous))
+  await commit(dir, next)
+  return next
+}
+
+/** Makes `next` the manifest the phone reads, then deletes what neither it nor the previous one names. */
+async function commit(dir: Directory, next: Pack) {
   const staged = new File(dir, NEXT_MANIFEST)
   await staged.write(JSON.stringify(next))
   // The one step that changes what the phone reads; readManifest completes it after a crash.
   await staged.move(new File(dir, PACK_MANIFEST), { overwrite: true })
-  for (const name of [
-    ...obsolete,
-    ...orphanFiles(
+  removeFiles(
+    dir,
+    orphanFiles(
       next,
       dir.list().map((f) => f.name),
+      readPrevious(dir),
     ),
-  ]) {
+  )
+}
+
+function removeFiles(dir: Directory, names: readonly string[]) {
+  for (const name of names) {
     const file = new File(dir, name)
     if (file.exists) file.delete()
   }
-  return next
+}
+
+/**
+ * Puts damaged sources back to the copy the last refresh replaced, without the network. Returns
+ * undefined when no earlier copy of them is whole.
+ */
+export async function restoreSources(dir: Directory, pack: Pack, sources: readonly ExtraSourceId[]) {
+  const previous = readPrevious(dir)
+  if (!previous) return
+  const files = facts(dir)
+  const result = restoreGeneration(
+    pack,
+    previous,
+    sources,
+    (r) => !validatePack({ ...previous, resources: [r] }, files).broken.length,
+  )
+  if (!result) return
+  await commit(dir, result.pack)
+  return result
 }
 
 export function repairPlan(dir: Directory, pack: Pack) {

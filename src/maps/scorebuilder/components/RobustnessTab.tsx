@@ -26,8 +26,9 @@ export function RobustnessTab({ className = 'p-4', robustnessResults, scenarioCo
       {scenarioComparison && (
         <InlineAlert tone="warning" title="Top-rank stability" className="rounded-lg p-3">
           <div className="mt-1">
-            Top area held in {(scenarioComparison.stableTopShare * 100).toFixed(0)}% of perturbation trials; average
-            rank shift was {scenarioComparison.averageRankShift.toFixed(1)}.
+            {scenarioComparison.stableTopShare === null || scenarioComparison.averageRankShift === null
+              ? 'Not tested. Turn on sensitivity testing in the Model tab.'
+              : `Top area held in ${(scenarioComparison.stableTopShare * 100).toFixed(0)}% of perturbation trials; average rank shift was ${scenarioComparison.averageRankShift.toFixed(1)}.`}
           </div>
         </InlineAlert>
       )}

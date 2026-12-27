@@ -37,6 +37,8 @@ const CAMERA =
   'Take pictures to attach to your field notes. Shared projects can include the photos and their locations.'
 const PHOTOS =
   'Attach selected photos to your observations. PGMaps uses their location when available to align them with the terrain.'
+// iOS keeps the barometer behind its Motion & Fitness permission.
+const MOTION = 'Read air pressure while you record a GPS track, for a better measure of climb.'
 // Without this, Save Image in a share sheet asks for the whole photo library.
 const SAVE_PHOTOS = 'Save the map and ride pictures you choose to keep.'
 
@@ -106,7 +108,8 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
       adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: launchBackground.light },
       permissions: ['android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION'],
       // The image picker would otherwise ask for the microphone; the app records no video or sound.
-      blockedPermissions: ['android.permission.RECORD_AUDIO'],
+      // expo-sensors asks for step counting; Field reads only the barometer, which needs no permission.
+      blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.ACTIVITY_RECOGNITION'],
     },
     plugins: [
       // Info.plist mods run in reverse registration order. Filter after the two plugins below.
@@ -132,6 +135,8 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
       // Podfile mods run in reverse order. Extend the binding's own post-install hook.
       ['./plugins/withNativeTerrain.js', { revision: terrainRevision }],
       '@maplibre/maplibre-react-native',
+      // Before expo-location, whose `motionUsagePermission: false` would otherwise remove this text.
+      ['expo-sensors', { motionPermission: MOTION }],
       [
         'expo-location',
         {

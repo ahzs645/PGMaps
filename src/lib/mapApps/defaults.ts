@@ -8,8 +8,9 @@ export const openingViews = {
     recipe: 'greenestNeighbourhoods',
     index: 'Greenest Neighbourhoods',
     density: 'overallDensity',
+    // Never two metrics per km²: they share a divisor, so they correlate whatever the counts do.
     x: 'populationDensity',
-    y: 'crimeDensity',
+    y: 'parkWalk10Access',
   },
 } as const
 export const CANUE_V2_AGGREGATES_BASE_URL = 'https://data.map.ahmad.sh/canue/aggregates-v2'

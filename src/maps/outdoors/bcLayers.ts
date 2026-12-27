@@ -16,6 +16,8 @@
  * - **Boat launches**: recreation sites whose listed structures include a boat launch
  *   (`FTEN_REC_SITE_POINTS_SVW`), and coastal launches from the 1990s coastal resource atlas
  *   (`CHRA_BOAT_LAUNCHES_POINT`). Neither lists municipal or private ramps.
+ * - **Campsites** (every site of `FTEN_REC_SITE_POINTS_SVW`): read by `camping.ts`, which also checks one
+ *   spot against the land and closure records.
  * - **Lake depth charts** (`BATH_SURVEY_MAP_SHEETS_SVW`): outlines of lakes with a scanned chart, and
  *   **depth contours** (`BATH_LAKE_BATHYMETRIC_SP`) for the few lakes digitized.
  * - **Limited entry hunting zones** (`WAA_LTD_HNT_ZONE_CURR_YEAR_SVW`): one set per species; "Zone A of
@@ -27,6 +29,7 @@
  * CQL's `BBOX` is longitude-first.
  */
 import { readBoundedText } from '@/lib/boundedText'
+import { CAMP_SITE_FIELDS, REC_SITE_LAYER, readCampSite, type CampSiteProperties } from './camping'
 import {
   BC_HARVEST_FIELDS,
   BC_HARVEST_SERVICE,
@@ -57,7 +60,14 @@ export const MAX_BC_QUERY_DEGREES = 12
 // ---------------------------------------------------------------------------
 // WFS layers
 
-export type WfsLayerId = 'recLaunches' | 'coastalLaunches' | 'depthCharts' | 'depthContours' | 'huntZones' | 'stands'
+export type WfsLayerId =
+  | 'campSites'
+  | 'recLaunches'
+  | 'coastalLaunches'
+  | 'depthCharts'
+  | 'depthContours'
+  | 'huntZones'
+  | 'stands'
 
 interface WfsSource {
   endpoint: string
@@ -76,9 +86,17 @@ interface WfsSource {
 const STRUCTURE_COLUMNS = Array.from({ length: 10 }, (_, index) => `STRUCTURE_DESC${index + 1}`)
 
 export const WFS_SOURCES: Record<WfsLayerId, WfsSource> = {
+  campSites: {
+    endpoint: BC_WFS,
+    typeName: REC_SITE_LAYER,
+    geometryColumn: 'GEOMETRY',
+    fields: CAMP_SITE_FIELDS,
+    // The whole province is about 1,530 sites.
+    maxFeatures: 4000,
+  },
   recLaunches: {
     endpoint: BC_WFS,
-    typeName: 'WHSE_FOREST_TENURE.FTEN_REC_SITE_POINTS_SVW',
+    typeName: REC_SITE_LAYER,
     geometryColumn: 'GEOMETRY',
     fields: ['FOREST_FILE_ID', 'PROJECT_NAME', 'SITE_LOCATION', 'MAINTAIN_STD_DESC', ...STRUCTURE_COLUMNS],
     maxFeatures: 2000,
@@ -548,6 +566,13 @@ export function describeCutblock(properties: Partial<CutblockProperties>): CardT
   if (properties.areaHa != null) lines.push(`${properties.areaHa.toLocaleString()} ha`)
   if (properties.source) lines.push(`Source: ${properties.source}`)
   return { title: 'Cutblock', lines }
+}
+
+// ---------------------------------------------------------------------------
+// Campsites
+
+export function parseCampSites(payload: unknown): LayerAnswer<CampSiteProperties> {
+  return wfsAnswer(payload, 'campSites', 'point', readCampSite)
 }
 
 // ---------------------------------------------------------------------------

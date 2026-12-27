@@ -28,15 +28,20 @@ export type Survey = Details & {
   at: string
   /** What a GPS track was recorded as (kept on this phone; field-note files do not carry it yet). */
   activity?: RecordingActivity
+  /** The fixes' heights are the phone's barometer, set by its GPS (`@/lib/activity/barometer`). */
+  barometric?: true
 }
 export const labels = { line: 'Distance', polygon: 'Area', track: 'GPS track' }
 export const pointLimit = maxPoints
+/** A background recording's fixes: about three days at one every five seconds. It is saved in parts of `pointLimit`. */
+export const recordingLimit = 50_000
 export function validSurvey(s: Survey) {
   return (
     !!s &&
     Object.hasOwn(labels, s.kind) &&
     (s.id === undefined || validId(s.id)) &&
     (s.activity === undefined || (s.kind === 'track' && isRecordingActivity(s.activity))) &&
+    (s.barometric === undefined || (s.kind === 'track' && s.barometric === true)) &&
     typeof s.at === 'string' &&
     Number.isFinite(Date.parse(s.at)) &&
     validGeometry(s) &&

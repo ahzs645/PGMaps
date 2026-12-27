@@ -128,6 +128,46 @@ New kinds go into the envelope. Do not add a fourth format.
 
 **A file-name overlap.** Field project files also end in `.pgmaps.json`. Readers decide by content, not by name: a share envelope has `v` and `kind` at the top.
 
+## A private copy
+
+Optional, and off until a person turns it on: with it off every share holds what it always did. **Private copy** sits beside the share buttons on `/dev/outdoors` and in the library, and in Field in the library, a trip's sheet and a track's share. The choice (`SharePrivacy`, `src/lib/share/privacy.ts`) is kept on the device and serves all of them. It has three parts:
+
+- **Places**: all, all but camps, or routes only (no places, notes, areas or hunting units).
+- **Notes**: left out or kept, the plan's and the list's own included.
+- **Ends of lines**: `TRIM_METRES` (200 m) cut off both ends. The cut is a circle round the end, not a length walked, because a phone left recording at camp wanders for hundreds of metres without leaving it. A line that never leaves the circle is not shared.
+
+A line that ends at a hidden place is cut back whatever the choice, since it would point at what was left out. A recorded track keeps whole fixes only and starts at the first one shared. A private plan also drops its last view, which is often centred on what was hidden. A private list carries hashes of what is in it, never of the original. After sharing, the page says what was left out; names are kept, so it asks the person to check them. The person's own copy is never changed.
+
+`planPrivacy.ts` applies it to a plan, `library/privacy.ts` to a list and `privateTrack` (`apps/mobile/src/library/SharePrivacy.tsx`) to a track. Field-note and project files are the working exchange between a crew and their desktop, so they are not changed by it.
+
+## Journal
+
+An item can hold **visits** (`visits`: a time and an optional note, at most `MAX_VISITS`). **Check in** adds one from an item's page on the web and in Field, and Field offers it for saved places near the phone. Lists show how often and when an item was last visited, and search reads visit notes. Visits are the person's own: they are never put in a share, an export or a content hash.
+
+## Files from a watch
+
+The library and field notes open Garmin **FIT** and **TCX** activities beside GPX, GeoJSON and KML (`src/lib/fieldNotes/watch.ts`, over the toolkit's parser). A FIT file is recognized by its header as well as its name. An activity without a name is called by its sport and date. An indoor activity has no track, and the reader says so. Heart rate, power and laps are not kept.
+
+## Backups
+
+Field's **Settings → Backup** writes one encrypted `.pgmaps-backup` file with the library, notes, tracks, photos, forms, field packs and the trip plan. Downloaded maps, imported map sheets and a track still recording are left out.
+
+- **The code.** The app makes a random 26-character code and shows it once. There is no passphrase to guess and no way to recover a lost code. The code and the file should be kept apart.
+- **The file** (`src/lib/backup/format.ts`) is a list of named entries sealed with AES-256-GCM in 1 MB frames, by the system's own cipher (`apps/mobile/src/storage/cipher.ts`). A frame's number and whether it is the last are authenticated, so a cut or reordered file is refused.
+- **Restoring only adds.** Nothing on the phone is removed or replaced by an older copy, and a trip plan already there is kept. The whole file is checked before anything the person sees changes.
+
+The web has no backup of its own; a list goes to and from it as a share file.
+
+## From a computer
+
+`npm run phone:send -- <file>` (`scripts/send-to-phone.ts`) sends one file to Field over the local network: a mini map ZIP up to 200 MB, or anything the library opens up to 8 MB. It prints a QR code to scan with the phone's camera. Field asks before it fetches anything, then opens a ZIP in **Mini maps** and any other file as a library preview. `--host` picks another of the computer's addresses; `--dev` and `--preview` address those builds.
+
+- The file is sealed with the backup format before it is served, and the code that opens it is only in the QR code. Plain HTTP therefore shows a listener nothing, and a changed file does not open.
+- It is served from one local address, on a random port and path, until one complete download or ten minutes. `readOffer` (`src/lib/transfer`) accepts only a private network address, so a code cannot send the phone to the internet.
+- iOS asks for the local network the first time, and that first try can fail; the same code can be scanned again. **Android release builds refuse plain HTTP**, so there it works in a development build only. A Wi-Fi network that keeps its devices apart (many public ones) blocks it as well.
+
+On the web, a copied list link can also be shown as a QR code (`src/components/ui/phone-code.tsx`), up to 1,200 characters.
+
 ## Site origin and universal links
 
 The origin is set in **one place**: `src/config/site.json` (`origin`, now `https://pgmaps.ahmadjalil.com`; `sharePath`, `/s`; `appleAppIds`). `src/lib/siteConfig.ts` validates it. New code reads `SITE_CONFIG` or `siteHost()` and never writes the origin out. `packages/map-apps/src/links.ts` (`SITE`) reads it too.

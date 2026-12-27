@@ -2,10 +2,12 @@ import { readGpx } from './gpx'
 import { toField } from './roadExchange'
 import { maxFile, largeFile, readNotes, serializeNotes, type FieldNote } from './notebook'
 import { validColor } from './markup'
+import { isTcxText, tcxTracks, watchNotes } from './watch'
 
 /** Import only the map notes of a road plan. No engineering data, terrain or links are evaluated. */
 export function openMappingFile(text: string, newId: () => string, at: string): FieldNote[] {
   if (text.length > maxFile) throw Error(largeFile)
+  if (isTcxText(text)) return readNotes(serializeNotes(watchNotes(tcxTracks(text), newId, at)))
   if (text.trimStart().startsWith('<')) return readNotes(serializeNotes(readGpx(text, newId, at)))
   const raw = JSON.parse(text)
   if (raw?.pgmaps !== undefined) return readNotes(text)

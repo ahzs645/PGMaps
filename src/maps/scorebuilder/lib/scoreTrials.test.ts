@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SCORE_METRICS, SCORE_PALETTE_PROFILES, SCORE_PRESETS } from '../constants'
+import { SCORE_METRICS, SCORE_PALETTE_PROFILES, SCORE_PRESETS, ZERO_WEIGHTS } from '../constants'
 import { CLIMATE_HEALTH_EXAMPLES } from '../constants/climateHealthExamples'
 import { CLIMATE_HEALTH_METRICS } from '../constants/climateHealthMetrics'
 import { createInitialScoreBuilderState } from '../hooks/scoreBuilderReducer'
@@ -198,7 +198,7 @@ function plainStressTests(
       const weight = weights[metric.key]
       if (weight === 0) return
       const wave = Math.sin((trial + 1) * (index + 3) * 1.618)
-      perturbedWeights[metric.key] = Math.round(weight * (1 + wave * 0.15))
+      perturbedWeights[metric.key] = weight * (1 + wave * 0.15)
     })
     sampleRows(scoreRows(perturbedWeights))
   }
@@ -242,7 +242,7 @@ function plainScenario(
       const weight = weights[metric.key]
       if (weight === 0) return
       const wave = Math.sin((trial + 1) * (index + 3) * 1.618)
-      perturbedWeights[metric.key] = Math.round(weight * (1 + wave * 0.15))
+      perturbedWeights[metric.key] = weight * (1 + wave * 0.15)
     })
     const trialRows = plain(perturbedWeights, settings).filter((entry) => eligibleIds.has(entry.region.id))
     if ((trialRows[0]?.region.id || null) === currentTopId) stableTopCount += 1
@@ -310,4 +310,33 @@ describe('stress tests and scenario comparison', () => {
     },
     FULL_PASS_TIMEOUT_MS,
   )
+})
+
+describe('perturbed weights', () => {
+  it('move every weight, however small', () => {
+    const [a, b] = METRICS.map((metric) => metric.key)
+    for (const weight of [1, 3, -2, 40]) {
+      const weights = { ...ZERO_WEIGHTS, [a]: weight, [b]: weight }
+      for (const trial of perturbedTrialWeights(weights, METRICS)) {
+        for (const key of [a, b]) {
+          expect(trial[key]).not.toBe(weight)
+          expect(Math.abs(trial[key] / weight - 1)).toBeLessThanOrEqual(0.15)
+        }
+      }
+    }
+  })
+})
+
+describe('a scenario comparison without trials', () => {
+  const settings = { ...baseSettings, sensitivity: false }
+  const compare = (scoredRegions: ScoredBoundaryRegion[], trials: TrialRegion[][], sensitivity: boolean) =>
+    scenarioComparisonOf({ label: 'Reference', referenceRegionScores: [], scoredRegions, trials, sensitivity })
+
+  it('reports no stability when sensitivity testing is off or nothing is ranked', () => {
+    const scored = plain(mixedWeights, settings).slice(0, 20)
+    for (const result of [compare(scored, [scored], false), compare(scored, [], true), compare([], [[]], true)]) {
+      expect(result.stableTopShare).toBeNull()
+      expect(result.averageRankShift).toBeNull()
+    }
+  })
 })

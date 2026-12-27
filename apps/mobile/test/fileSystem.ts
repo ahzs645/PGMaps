@@ -11,6 +11,7 @@ import {
   existsSync,
   rmSync,
   renameSync,
+  cpSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -26,6 +27,9 @@ class Entry {
   }
   async move(other: Entry) {
     renameSync(this.path, other.path)
+  }
+  async copy(other: Entry) {
+    cpSync(this.path, other.path)
   }
   get exists() {
     return existsSync(this.path)

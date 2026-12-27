@@ -59,7 +59,7 @@ This compares the [destination registry](../packages/map-apps/src/catalogue.ts),
 | [Walkability](../src/maps/pgdata/walkability.tsx) | 31 | Community profile | Bring over the variants, factor weights and equation preview, then the fine-scale heatmap. |
 | [Network coverage](../src/maps/networks) | 54,720 | ISED cell sites, operators and technologies | Add the CRTC and carrier coverage layers and grid controls. A tower location alone does not show service coverage. |
 | [ICBC crashes](../src/maps/pgdata/icbc.tsx) | 1,659 | Locations, crash type, year and report count | Add dataset toggles, crash-type symbols and separate numeric columns for comparing intersections. |
-| [WARS wildlife collisions](../src/maps/pgdata/wars.tsx) | 43,801 | Species, date, town and animal count | Add month and year charts, species filters, density and winter-range overlays. |
+| [WARS wildlife collisions](../src/maps/pgdata/wars.tsx) | 40,985 | Species, date, town and animal count | Add month and year charts, species filters, density and winter-range overlays. |
 | [BC Assessment](../src/maps/bcassessment) | 30,634 | Parcel outlines, address, PID, values and build year | Start with numeric valuation columns. Add boundary summaries, history and related bylaw context. |
 | [ParcelMap](../src/maps/parcelmap) | Tiles | Tap a screened parcel for PID, ownership category, class, status and district | Validate identification and source details. A bounded feature query with deduplication is needed for a table. A tile sample is not a complete parcel list. |
 | [BCER wells](../src/maps/pgdata/bcer.tsx) | 39,506 | Surface locations, well number, operator, area and formation | Add orientation and production filters with links to the relevant well and operator profiles. |

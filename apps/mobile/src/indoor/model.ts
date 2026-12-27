@@ -9,6 +9,7 @@ import type { GuideStep } from '@/pages/dev-indoor-maps/tripGuide'
 import type { NativeFloor, NativeRoute } from './nativeFloor'
 import type { ModelRoom } from '@/pages/dev-indoor-maps/modelNumbers'
 import type { StepGuide } from '@/pages/dev-indoor-maps/campus'
+import type { OutOfService } from '@/pages/dev-indoor-maps/campusRules'
 import type { CampusMark } from '@/pages/dev-indoor-maps/campusMarks'
 import type { FigureTarget } from '@/pages/dev-indoor-maps/campusStatsLink'
 import type { StatProfile, StatTarget } from '@/pages/dev-indoor-maps/campusStatsTypes'
@@ -102,6 +103,8 @@ export type RouteInput = {
   excluded?: string[]
   /** When it is walked, in campus time. Now, when left out. */
   at?: string
+  /** Lifts and stairs that the link it came from says are closed. */
+  closed?: OutOfService['at'][]
 }
 /** What a link to this map asks for, in the web page's own words. A new object for every link opened. */
 export type IndoorLink = { query: string }

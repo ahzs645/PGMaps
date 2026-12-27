@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import { useAtomValue } from '@effect/atom-react'
 import { useRead } from '@/lib/state/web/hooks'
 import type { Walking } from './walking'
-import { areasAt, areaState, timedRules } from './campusRules'
+import { areasAt, areaState, timedRules, type OutOfService } from './campusRules'
+import { withClosures } from './closureLink'
 import { entranceSpots } from './doorPlaces'
 import { entranceCandidates } from './entrances'
 import { isFenced } from './fencePieces'
@@ -15,16 +16,20 @@ import { useMinute } from './useMinute'
 export function useCampusRules({
   editing,
   leaving,
+  closed,
   network,
 }: {
   editing: boolean
   /** When the trip starts, in campus time. Now if it is not said. */
   leaving?: string
+  /** What the link the page was opened by says is closed. The editor shows only the campus's own. */
+  closed?: OutOfService['at'][]
   network: Walking
 }) {
   const site = useAtomValue(siteRulesAtom)
   const { data: draft } = useRead(editing ? accessPreviewAtom : accessPreviewIdle)
-  const rules = draft?.rules ?? site
+  const own = draft?.rules ?? site
+  const rules = useMemo(() => withClosures(own, editing ? undefined : closed), [own, editing, closed])
   const timed = timedRules(rules)
   const now = useMinute(timed)
   const at = useMemo(() => (leaving && readCampusTime(leaving)) || now, [leaving, now])

@@ -1,4 +1,4 @@
-import { trackSummary, type TrackSample as Sample, type RecordingSpan } from '@/lib/fieldNotes/track'
+import { splitLeg, trackSummary, type TrackSample as Sample, type RecordingSpan } from '@/lib/fieldNotes/track'
 import { isRecordingActivity, type RecordingActivity } from '@/lib/activity/activities'
 import { fixPolicy, type FixAccuracyLevel, type FixPolicyId } from '@/lib/activity/fixPolicy'
 import {
@@ -14,7 +14,9 @@ import * as Location from 'expo-location'
 import * as Tasks from 'expo-task-manager'
 import { randomUUID } from 'expo-crypto'
 import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite'
-import { acceptsFix, pointLimit, validSurvey, type Survey } from '../field/survey'
+import { barometricSamples } from '@/lib/activity/barometer'
+import { startPressure, stopPressure, takePressure } from './pressure'
+import { acceptsFix, pointLimit, recordingLimit, validSurvey, type Survey } from '../field/survey'
 import { validAltitude } from './useLocation'
 import { cancelTurnBack, giveAlerts, scheduleTurnBack } from './walkAlerts'
 
@@ -33,6 +35,7 @@ function database() {
     // still writes route and fixes by position, and ignores tables it does not know.
     db.execSync(`CREATE TABLE IF NOT EXISTS fix_extra (t INTEGER PRIMARY KEY, altitudeAccuracy REAL, speed REAL);
       CREATE TABLE IF NOT EXISTS route_options (singleton INTEGER PRIMARY KEY CHECK(singleton=1), activity TEXT, policy TEXT);
+      CREATE TABLE IF NOT EXISTS fix_pressure (t INTEGER PRIMARY KEY, hPa REAL);
       CREATE TABLE IF NOT EXISTS walk (singleton INTEGER PRIMARY KEY CHECK(singleton=1), route TEXT, choice TEXT, progress TEXT)`)
     journal = db
   }
@@ -40,10 +43,22 @@ function database() {
 }
 type Row = { id: string; started: number; stopped: number; problem: string | null }
 const route = () => database().getFirstSync<Row>('SELECT * FROM route')
-function samples() {
-  return database().getAllSync<Sample>(
-    'SELECT f.t, f.lon, f.lat, f.accuracy, f.altitude, x.altitudeAccuracy, x.speed FROM fixes f LEFT JOIN fix_extra x ON x.t=f.t ORDER BY f.t',
-  )
+// A written fix never changes, so a refresh reads only what came since the last one.
+let held: { id: string; rows: Sample[] } | undefined
+function samples(id: string) {
+  const after = (t: number) =>
+    database().getAllSync<Sample>(
+      'SELECT f.t, f.lon, f.lat, f.accuracy, f.altitude, x.altitudeAccuracy, x.speed, p.hPa AS pressure FROM fixes f LEFT JOIN fix_extra x ON x.t=f.t LEFT JOIN fix_pressure p ON p.t=f.t WHERE f.t>? ORDER BY f.t',
+      t,
+    )
+  if (held?.id === id && held.rows.length) {
+    const fresh = after(held.rows[held.rows.length - 1].t)
+    if (fresh.length) held = { id, rows: held.rows.concat(fresh) }
+    const { n } = database().getFirstSync<{ n: number }>('SELECT count(*) AS n FROM fixes')!
+    if (n === held.rows.length) return held.rows
+  }
+  held = { id, rows: after(-1) }
+  return held.rows
 }
 /** The activity and fix policy the recording was started with; a journal from before them has neither. */
 function options() {
@@ -111,12 +126,15 @@ export async function chooseWalkAlerts(choice: WalkChoice) {
 function spans() {
   return database().getAllSync<RecordingSpan>('SELECT * FROM segments ORDER BY started')
 }
-function tracks(id: string, legs: Sample[][], activity?: RecordingActivity): Survey[] {
-  return legs.map((rows, i) => ({
+/** One saved track for each unbroken stretch, and more where a stretch is too long for one. */
+function tracks(id: string, legs: Sample[][], activity?: RecordingActivity, barometric = false): Survey[] {
+  const parts = legs.flatMap((leg) => splitLeg(leg, pointLimit))
+  return parts.map((rows, i) => ({
     kind: 'track',
     ...(activity ? { activity } : {}),
+    ...(barometric ? { barometric } : {}),
     id: i === 0 ? id : id + '-' + rows[0].t,
-    title: 'Background GPS track' + (legs.length > 1 ? ' · ' + (i + 1) : ''),
+    title: 'Background GPS track' + (parts.length > 1 ? ' · ' + (i + 1) : ''),
     at: new Date(rows[0].t).toISOString(),
     points: rows.map((v) => [v.lon, v.lat]),
     fixes: rows.map((v) => ({
@@ -129,7 +147,9 @@ function tracks(id: string, legs: Sample[][], activity?: RecordingActivity): Sur
 export function progress() {
   const current = route()
   if (!current) return null
-  const rows = samples()
+  const raw = samples(current.id)
+  const heights = barometricSamples(raw)
+  const rows = heights ?? raw
   const recorded = spans()
   const { activity, policy } = options()
   const planned = walk()?.route
@@ -143,8 +163,10 @@ export function progress() {
     /** The planned loop or route being followed. */
     walk: planned && { kind: planned.kind, name: planned.name },
     samples: rows,
+    /** The heights are the barometer's, set by the GPS. */
+    barometric: !!heights,
     spans: recorded,
-    tracks: tracks(current.id, legs, activity),
+    tracks: tracks(current.id, legs, activity, !!heights),
   }
 }
 function pause(problem?: string, interrupted = false) {
@@ -157,15 +179,19 @@ function pause(problem?: string, interrupted = false) {
     )
   })
 }
+/** Closes a recording the phone ended without the person, and says whether it did. Every fix it had is kept. */
 export function recoverInterrupted() {
   const current = route()
-  if (current && !current.stopped) pause('Recording was interrupted. Review the last fix before resuming.', true)
+  if (!current || current.stopped) return false
+  pause('Recording was interrupted. Review the last fix before resuming.', true)
+  return true
 }
 export async function registered() {
   return Location.hasStartedLocationUpdatesAsync(name)
 }
 export async function stopRoute() {
   pause(route()?.problem ?? undefined)
+  stopPressure()
   if (await registered()) await Location.stopLocationUpdatesAsync(name)
   await quietly(cancelTurnBack)
 }
@@ -192,7 +218,7 @@ Tasks.defineTask<{ locations: Location.LocationObject[] }>(name, async ({ data, 
         !acceptsFix(last ? [[last.lon, last.lat]] : [], { lon, lat, accuracyM: accuracy, at: t }, Date.now(), policy)
       )
         continue
-      if (count >= pointLimit) break
+      if (count >= recordingLimit) break
       const written = db.runSync(
         'INSERT OR IGNORE INTO fixes SELECT ?,?,?,?,? FROM route WHERE id=? AND stopped=0 AND EXISTS (SELECT 1 FROM segments WHERE started=? AND ended IS NULL)',
         t,
@@ -212,12 +238,18 @@ Tasks.defineTask<{ locations: Location.LocationObject[] }>(name, async ({ data, 
           vertical,
           moving !== null && moving >= 0 ? moving : null,
         )
+      const pressure = takePressure()
+      if (written.changes && pressure !== null)
+        db.runSync('INSERT OR REPLACE INTO fix_pressure VALUES(?,?)', t, pressure)
       last = { t, lon, lat, accuracy: accuracy!, altitude }
       count++
       if (written.changes) heard.push({ t, lon, lat })
     }
     await quietly(() => follow(heard, since, activity))
-    if (count >= pointLimit) await stopRoute()
+    if (count >= recordingLimit) {
+      pause('This recording is full. Save it, then start another.')
+      await stopRoute()
+    }
   } catch (e) {
     try {
       pause(String(e))
@@ -239,7 +271,7 @@ export type RecordingChoice = { activity?: RecordingActivity; policy?: FixPolicy
 /** Starts a recording, or resumes the paused one; a recording keeps the activity and fix policy it started with. */
 export async function startRoute(resume = false, choice: RecordingChoice = {}) {
   const previous = progress()
-  if ((resume ? !previous?.stopped || previous.count >= pointLimit : !!previous) || (await registered()))
+  if ((resume ? !previous?.stopped || previous.count >= recordingLimit : !!previous) || (await registered()))
     throw Error('Finish the previous track first.')
   if (!(await Location.requestForegroundPermissionsAsync()).granted) throw Error('Allow phone location first.')
   const requested = await Location.requestBackgroundPermissionsAsync()
@@ -288,12 +320,14 @@ export async function startRoute(resume = false, choice: RecordingChoice = {}) {
     pause(String(e))
     throw e
   }
+  startPressure()
   await quietly(keepTurnBack)
 }
 export async function clearRoute() {
   await stopRoute()
+  held = undefined
   database().execSync(
-    'BEGIN IMMEDIATE; DELETE FROM fixes; DELETE FROM fix_extra; DELETE FROM segments; DELETE FROM route; DELETE FROM route_options; DELETE FROM walk; COMMIT',
+    'BEGIN IMMEDIATE; DELETE FROM fixes; DELETE FROM fix_extra; DELETE FROM fix_pressure; DELETE FROM segments; DELETE FROM route; DELETE FROM route_options; DELETE FROM walk; COMMIT',
   )
 }
 export async function finishRoute() {

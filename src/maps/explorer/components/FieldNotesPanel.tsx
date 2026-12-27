@@ -122,7 +122,13 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
               )
           : !photo && /\.gpkg$/i.test(file.name)
             ? async (data) => (await import('@/components/field-notes/openPackage')).openPackage(data, forms, choose)
-            : undefined,
+            : !photo && /\.fit$/i.test(file.name)
+              ? async (data) => {
+                  const watch = await import('@/lib/fieldNotes/watch')
+                  const tracks = watch.fitTracks(new Uint8Array(data))
+                  return watch.watchNotes(tracks, () => crypto.randomUUID(), new Date().toISOString())
+                }
+              : undefined,
       photo,
       capture: photo ? async (data) => (await import('./readCapture')).readCapture(data) : undefined,
       newId: () => crypto.randomUUID(),
@@ -483,7 +489,7 @@ export function FieldNotesPanel({ back, embedded = false }: { back: () => void; 
               <FileButton
                 label="Open field notes"
                 disabled={read.waiting || !!pending}
-                accept=".geojson,.json,.gpx,.gpkg,.zip"
+                accept=".geojson,.json,.gpx,.fit,.tcx,.gpkg,.zip"
                 onFiles={(files) => pick(files[0], false)}
               >
                 <FolderOpen />

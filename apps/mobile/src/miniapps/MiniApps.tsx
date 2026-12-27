@@ -1,5 +1,5 @@
 import { FieldGroup, ListItem, Text, TextInput, useNativeState } from '@expo/ui'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Alert, Keyboard } from 'react-native'
 import { useImportReview } from '@/components/map/mini-apps/useImportReview'
 import { isLibraryAddress } from '../library/links'
@@ -12,7 +12,8 @@ import { DangerButton } from '../components/native/DangerButton'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import { Sheet } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
-import { importMiniApp, sizeLabel, type SavedMiniApp } from './files'
+import { importMiniApp, removePrevious, restorePrevious, sizeLabel, type SavedMiniApp } from './files'
+import type { Received } from '../library/receive'
 import type { MapLibrary, MiniMapRequest, useMapLibrary } from './useMapLibrary'
 
 type Props = MiniMapRequest &
@@ -29,9 +30,13 @@ function report(error: unknown) {
   Alert.alert('Cannot open mini map', error instanceof Error ? error.message : 'Check the file and try again.')
 }
 
+const previousName = (app: SavedMiniApp) =>
+  app.previous?.revision ? 'previous version (revision ' + app.previous.revision + ')' : 'previous version'
+
 export function MiniApps({
   url,
   packageId,
+  file,
   close,
   onIdle,
   rows,
@@ -53,19 +58,25 @@ export function MiniApps({
   const { review, prompt } = useImportReview<string>(defaultKey)
   const operation = useRef<AbortController | null>(null)
   useEffect(() => () => operation.current?.abort(), [])
-  const idle = !url && !input && !current && !closing && !status
+  const idle = !url && !file && !input && !current && !closing && !status
   useEffect(() => {
     onIdle(idle)
     return () => onIdle(false)
   }, [idle, onIdle])
 
-  async function add(link?: string) {
+  async function add(source?: string | Received) {
     if (!rows || operation.current) return
     const controller = new AbortController()
     operation.current = controller
-    progress(link ? 'Downloading…' : 'Opening ZIP…')
+    const sent = typeof source === 'object' ? source : undefined
+    progress(typeof source === 'string' ? 'Downloading…' : 'Opening ZIP…')
     try {
-      const saved = await importMiniApp(link, { signal: controller.signal, progress, review, expectedId: packageId })
+      const saved = await importMiniApp(typeof source === 'object' ? source.file : source, {
+        signal: controller.signal,
+        progress,
+        review,
+        expectedId: packageId,
+      })
       if (!saved) return
       haptic.done()
       setRows((previous) => [saved, ...(previous ?? []).filter((entry) => entry.key !== saved.key)])
@@ -74,9 +85,63 @@ export function MiniApps({
       setCurrent(saved)
     } catch (error) {
       if (!controller.signal.aborted) report(error)
-      else if (url) setClosing(true)
+      else if (url || sent) setClosing(true)
     } finally {
+      sent?.discard()
       controller.abort()
+      operation.current = null
+      progress('')
+    }
+  }
+
+  // A ZIP from a computer was agreed to before it was fetched, so it goes straight to its review.
+  const arrived = useRef(file)
+  const openArrived = useEffectEvent(() => {
+    const sent = arrived.current
+    arrived.current = undefined
+    if (sent) void add(sent)
+  })
+  const ready = !!rows
+  useEffect(() => {
+    if (ready) openArrived()
+  }, [ready])
+
+  function askPrevious(app: SavedMiniApp) {
+    if (!app.previous) return
+    const { bytes } = app.previous
+    Alert.alert(
+      'Go back to the ' + previousName(app) + '?',
+      'The version you have now is removed from this device. Import its ZIP again to return to it.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Free ' + sizeLabel(bytes) + ' instead',
+          onPress: () => {
+            try {
+              removePrevious(app)
+              setRows((rows) => rows?.map((row) => (row.key === app.key ? { ...app, previous: undefined } : row)))
+            } catch (error) {
+              report(error)
+            }
+          },
+        },
+        { text: 'Go back', style: 'destructive', onPress: () => void goBack(app) },
+      ],
+    )
+  }
+
+  async function goBack(app: SavedMiniApp) {
+    if (operation.current) return
+    operation.current = new AbortController()
+    progress('Restoring the ' + previousName(app) + '…')
+    try {
+      const restored = await restorePrevious(app)
+      haptic.done()
+      setRows((rows) => rows?.map((row) => (row.key === app.key ? restored : row)))
+      setCurrent(restored)
+    } catch (error) {
+      report(error)
+    } finally {
       operation.current = null
       progress('')
     }
@@ -234,6 +299,18 @@ export function MiniApps({
                   {entry.manifest.title}
                 </ListItem>
               )}
+              {'manifest' in entry && entry.previous ? (
+                <ListItem
+                  testID={'mini-app-previous-' + entry.manifest.id}
+                  leading={<RowIcon name={ROW_ICONS.restart} />}
+                  onPress={() => askPrevious(entry)}
+                  supportingText={
+                    <Supporting>{'Kept from the last update · ' + sizeLabel(entry.previous.bytes)}</Supporting>
+                  }
+                >
+                  {'Go back to the ' + previousName(entry)}
+                </ListItem>
+              ) : null}
               <DangerButton label="Remove from device" onPress={() => confirmRemove(entry)} />
             </FieldGroup.Section>
           ))}

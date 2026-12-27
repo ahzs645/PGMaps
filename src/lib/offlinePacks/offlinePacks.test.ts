@@ -5,7 +5,15 @@ import { readPmtilesHeader, archivePrefix } from '@/lib/fieldNotes/streetTiles'
 import { SLOPE_ANGLE_CLASSES, ASPECT_COLORS } from '@pgmaps/geo-toolkit/terrain/analysis'
 import { corridorPolygon, planPack, selectorShape, selectorTiles, thinLine } from './coverage'
 import { packFreshness, resourceFreshness } from './expiry'
-import { generationFile, nextGeneration, orphanFiles, parseGenerationFile, NEXT_MANIFEST } from './generation'
+import {
+  generationFile,
+  nextGeneration,
+  orphanFiles,
+  parseGenerationFile,
+  previousGeneration,
+  restoreGeneration,
+  NEXT_MANIFEST,
+} from './generation'
 import { jobTransition, packUpdates, plannedJob, repairSources, validatePack } from './jobs'
 import { packSummary, readPack, validPack, type Pack, type PackResource, type PackSelector } from './model'
 import { PMTILES_PREFIX_BYTES, pmtilesPrefix, pmtilesTileId } from './pmtiles'
@@ -405,6 +413,24 @@ describe('lifecycle', () => {
       NEXT_MANIFEST,
     ])
     expect(parseGenerationFile('elevation.g12.pmtiles')).toEqual({ source: 'elevation', generation: 12 })
+  })
+
+  it('keeps the forecasts a refresh replaced, never a second tile archive, and puts them back', () => {
+    const p = pack([resource('elevation'), resource('slope'), resource('avalanche'), resource('weather')])
+    const kept = previousGeneration(p, ['elevation', 'slope', 'weather'], ['elevation'])!
+    expect(kept.resources.map((r) => r.source)).toEqual(['avalanche', 'weather'])
+    expect(previousGeneration(pack([resource('elevation')]), ['elevation'], [])).toBeUndefined()
+    const { pack: next } = nextGeneration(p, [resource('weather', { file: 'weather.g2.json' })])
+    expect(orphanFiles(next, ['weather.g1.json', 'weather.g2.json', 'weather.g3.json'], kept)).toEqual([
+      'weather.g3.json',
+    ])
+    // Avalanche was not replaced: there is no earlier copy to go back to.
+    expect(restoreGeneration(next, kept, ['avalanche'], () => true)).toBeUndefined()
+    expect(restoreGeneration(next, kept, ['weather'], () => false)).toBeUndefined()
+    const back = restoreGeneration(next, kept, ['avalanche', 'weather'], () => true)!
+    expect(back.restored).toEqual(['weather'])
+    expect(back.pack.generation).toBe(3)
+    expect(back.pack.resources.map((r) => r.file)).toContain('weather.g1.json')
   })
 
   it('expires forecasts, keeps terrain permanent and reports dated snapshots as changed once old', () => {

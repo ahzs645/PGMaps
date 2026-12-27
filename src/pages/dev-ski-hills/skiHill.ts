@@ -66,6 +66,8 @@ export interface SkiHill {
   /** A footprint around mapped trails where the ski area has no mapped boundary. */
   approximateExtent?: boolean
   boundary: GroundPoint[]
+  /** The stretches of the boundary to draw, where not all of it is (`trailMap.ts`). */
+  boundaryParts?: GroundPoint[][]
   runs: SkiRun[]
   lifts: SkiLift[]
   areas: SkiArea[]
@@ -468,11 +470,11 @@ export function hillScale(hill: SkiHill): { size: number; zoom: number } {
 /** How many of the signs show: four for the whole hill, more as it spreads past the screen. */
 export const signsAt = (zoom: number, hillZoom: number) => (zoom < hillZoom + 1 ? 4 : zoom < hillZoom + 2 ? 8 : SIGNS)
 
-export function boundaryFeature(hill: SkiHill): GeoJSON.Feature<GeoJSON.LineString> {
+export function boundaryFeature(hill: SkiHill): GeoJSON.Feature<GeoJSON.MultiLineString> {
   return {
     type: 'Feature',
     properties: { id: 'boundary' },
-    geometry: { type: 'LineString', coordinates: lngLat(hill.boundary) },
+    geometry: { type: 'MultiLineString', coordinates: (hill.boundaryParts ?? [hill.boundary]).map(lngLat) },
   }
 }
 

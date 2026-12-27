@@ -5,6 +5,7 @@ import { randomUUID } from 'expo-crypto'
 import { File } from 'expo-file-system'
 import { Alert } from 'react-native'
 import { openMappingFile, gpx } from '@/lib/fieldNotes/interchange'
+import { fitTracks, isFitFile, watchNotes } from '@/lib/fieldNotes/watch'
 import { maxFile, largeFile, serializeNotes, type FieldNote } from '@/lib/fieldNotes/notebook'
 import { deletePhoto, loadImage, storeImage, writeExport } from '../storage/expoStorage'
 import type { AppState } from '../storage/state'
@@ -85,11 +86,14 @@ export async function openNotes(
       await db.closeAsync()
     }
   }
-  const notes = /\.zip$/i.test(asset.name)
-    ? await readShapefiles(await file.bytes(), randomUUID, at, choose)
-    : /\.gpkg$/i.test(asset.name)
-      ? await openPackage()
-      : openMappingFile(await file.text(), randomUUID, at)
+  // By name alone here: reading every file's bytes to look for a signature would double a large one's memory.
+  const notes = isFitFile(asset.name, new Uint8Array())
+    ? watchNotes(fitTracks(await file.bytes()), randomUUID, at)
+    : /\.zip$/i.test(asset.name)
+      ? await readShapefiles(await file.bytes(), randomUUID, at, choose)
+      : /\.gpkg$/i.test(asset.name)
+        ? await openPackage()
+        : openMappingFile(await file.text(), randomUUID, at)
   if (notes.length) return installNotes(notes, state, update)
 }
 export async function installNotes(

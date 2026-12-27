@@ -7,12 +7,13 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { EmptyHint } from '@/components/ui/result-list'
 import { AppSelect } from '@/components/ui/select'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { DEFAULT_LOCALE } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { BoundarySource, RegionLevel } from '@/maps/airquality'
 import type { ScoreMetricKey } from '../types'
 import { formatMetricValue, getMetricLabel } from '../lib/metrics'
 import { metricPickerOptions } from '../lib/metricOptions'
-import { describeAssociation, type CorrelationResult, type MetricCorrelation } from '../lib/correlation'
+import { bothPerLandArea, describeAssociation, type CorrelationResult, type StrongestPairs } from '../lib/correlation'
 import type { CorrelateVisStyle } from '../lib/labs'
 import type { GlobalMoranResult } from '../lib/spatialAutocorrelation'
 import { describeResidualPattern } from '../lib/spatialPatternView'
@@ -42,7 +43,7 @@ interface CorrelateTabProps {
   onVisStyleChange: (style: CorrelateVisStyle) => void
   result: CorrelationResult
   residualPattern: GlobalMoranResult | null
-  topPairs: MetricCorrelation[]
+  topPairs: StrongestPairs
   onApplyTopPair: (metricX: ScoreMetricKey, metricY: ScoreMetricKey) => void
   boundarySource: BoundarySource
   regionLevel: RegionLevel
@@ -124,6 +125,12 @@ export function CorrelateTab({
         <div className="text-xs leading-snug text-muted-foreground">{MAP_STYLE_NOTES[visStyle]}</div>
       </div>
 
+      {bothPerLandArea(metricX, metricY) && (
+        <InlineAlert tone="warning" className="leading-snug">
+          Both metrics are divided by land area, so small regions read high on both and the correlation looks stronger
+          than it is. Compare one of them with a share, an average or a rate per resident.
+        </InlineAlert>
+      )}
       <div className="grid grid-cols-3 gap-2">
         <StatTile label="Pearson r" value={stats ? stats.pearson.toFixed(2) : '-'} />
         <StatTile label="r2" value={stats ? stats.rSquared.toFixed(2) : '-'} />
@@ -167,11 +174,16 @@ export function CorrelateTab({
 
       <div>
         <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Strongest pairs across topics</div>
-        {topPairs.length === 0 ? (
-          <div className="text-xs text-muted-foreground">Computing pairs...</div>
-        ) : (
+        <div className="mb-1 text-xs leading-snug text-muted-foreground">
+          {topPairs.compared === 0
+            ? 'Turn on more data sources to compare topics.'
+            : topPairs.pairs.length === 0
+              ? `${topPairs.compared.toLocaleString(DEFAULT_LOCALE)} pairs compared. None is stronger than chance would give.`
+              : `${topPairs.compared.toLocaleString(DEFAULT_LOCALE)} pairs compared, and only those stronger than chance would give are listed. Neighbouring regions are alike, so even these can look stronger than they are.`}
+        </div>
+        {topPairs.pairs.length > 0 && (
           <div className="space-y-1">
-            {topPairs.map((pair) => (
+            {topPairs.pairs.map((pair) => (
               <button
                 key={`${pair.metricX}-${pair.metricY}`}
                 type="button"

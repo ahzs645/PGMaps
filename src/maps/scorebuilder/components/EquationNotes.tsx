@@ -47,7 +47,7 @@ export function EquationNotes({
       )}
       {off.length > 0 && (
         <p className="flex flex-wrap items-center gap-1">
-          Some metrics add nothing while their data is off:
+          Some metrics add nothing or are incomplete while their data is off:
           {off.map((source) => (
             <button
               key={source}
