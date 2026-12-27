@@ -213,8 +213,8 @@ describe('the floors as they are drawn', () => {
       const [x, z] = via![sill! - 1]
       return !openingAt(shapes(floor).openings, [x, z], 0.3)
     })
-    // The drawings leave out the outer doors of two.
-    expect(missing.map((e) => e.room)).toEqual(['04-238', '07-276'])
+    // The drawings leave out the outer doors of three.
+    expect(missing.map((e) => e.room)).toEqual(['04-238', '05-200', '07-276'])
   })
   it('have rooms with an outline of their own', () => {
     const { rooms } = shapes('2')

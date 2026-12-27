@@ -57,7 +57,7 @@ describe('UNBC entrance estimates', () => {
           revised.component({ id: edge.from, node: edge.from, name: edge.id, coordinate: revised.point(edge.from) }),
         ),
       ).toBe(true)
-    expect(rows).toHaveLength(27)
+    expect(rows).toHaveLength(29)
     expect(new Set(rows.map((e) => e.room)).size).toBe(rows.length)
     expect(rows.some((e) => e.room === '07-211')).toBe(false)
     const lounge = rows.filter((e) => e.indoorRoom === '07-217')
@@ -103,7 +103,7 @@ describe('UNBC entrance estimates', () => {
         expect(east.every((x, i) => !i || x > east[i - 1])).toBe(true)
       }
       if (row.room === '07-100') expect(walk.edges).toContain('e3204')
-      if (['04-260', '04-S202'].includes(row.room)) expect(walk.onDeck).toBe(true)
+      if (['04-260', '04-S202', '05-200'].includes(row.room)) expect(walk.onDeck).toBe(true)
     }
     for (const walk of paths) {
       const frame = venueFrame(venueOf(walk.storey), fit)

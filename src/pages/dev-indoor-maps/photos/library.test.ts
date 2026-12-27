@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cameraCase } from '@/lib/photoMatching/matchedCamera'
 import {
+  byTime,
   filtered,
   joined,
   libraryFile,
@@ -41,6 +42,42 @@ describe('the library file', () => {
     expect(photos.map(stateOf)).toEqual(['good', 'area'])
     // Adding it again changes nothing.
     expect(merged(photos, readLibraryFile(text), newId)).toEqual({ photos, added: 0 })
+  })
+  it('keeps what the phone recorded, and reads a file from before it was kept', () => {
+    const phone = {
+      lng: -122.8138,
+      lat: 53.8925,
+      error: 3.5,
+      height: 768.2,
+      bearing: 91.4,
+      pitch: -4.2,
+      roll: 12.1,
+      g: 1.02,
+    }
+    const walked: LibraryPhoto = {
+      ...photo,
+      copy: 'def',
+      time: '2026-07-01T09:05:07.432-07:00',
+      phone: { ...phone, compass: 'magnetic' },
+    }
+    expect(merged([], readLibraryFile(libraryFile([walked], 'now')), newId).photos).toEqual([walked])
+    const [old] = readLibraryFile(libraryFile([photo], 'now'))
+    expect(old).not.toHaveProperty('phone')
+    expect(old).not.toHaveProperty('time')
+    // Both the photo and its smaller copy find the record.
+    for (const hash of ['abc', 'def']) expect(recordFor([walked], { name: 'other.jpg', hash })).toBe(walked)
+    const [row] = readLibraryTable(libraryTable([walked]))
+    expect(row).toMatchObject({ time: walked.time, phone: walked.phone })
+  })
+  it('puts photos in the order they were taken, whatever zone wrote the time', () => {
+    const at = (id: string, time?: string): LibraryPhoto => ({ id, name: id, time })
+    const list = [
+      at('none'),
+      at('c', '2026-07-01T09:00:02-07:00'),
+      at('a', '2026-07-01T16:00:00Z'),
+      at('b', '2026-07-01T09:00:01-07:00'),
+    ]
+    expect(byTime(list).map(({ id }) => id)).toEqual(['a', 'b', 'c', 'none'])
   })
   it('refuses other files and leaves out a place that is not on campus', () => {
     expect(() => readLibraryFile('{}')).toThrow()

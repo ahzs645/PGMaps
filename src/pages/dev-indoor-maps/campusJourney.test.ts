@@ -50,17 +50,16 @@ describe('a walk between two outdoor stops', () => {
     expect(ground.drawnWalks[0].opens).toBeUndefined()
   })
 
-  it('goes round the lecture theatre with the deck, at the measured length', async () => {
+  it('goes along the paving north of the lecture theatre, at its length', async () => {
     const { segments } = deckWalk(network)!
     const trip = await go(anchor('W34'), anchor('L18'))
     const { drawnWalks, walks, sections } = trip.overview!
-    for (const id of ['e0299', 'e0300', 'e0301', 'e0302'])
+    for (const id of ['e0299', 'e0300', 'e0301'])
       for (const [x, y] of segments.get(id)!)
         for (const line of [drawnWalks[0].points, sections[2].points])
           expect(Math.min(...line.map((p) => Math.hypot(p[0] - x, p[1] - y))), id).toBeLessThan(1e-9)
-    // The slope and the distance keep the measured trace.
     expect(walks[0]).toContainEqual(network.point('n0314'))
-    expect(trip.metres).toBeCloseTo(95.4, 1)
+    expect(trip.metres).toBeCloseTo(96.1, 1)
     const back = await go(anchor('L18'), anchor('W34'))
     expect(back.metres).toBeCloseTo(trip.metres)
     expect(back.overview!.drawnWalks[0].points).toEqual([...drawnWalks[0].points].reverse())

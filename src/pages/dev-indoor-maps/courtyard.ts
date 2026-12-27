@@ -1,29 +1,29 @@
 /**
  * The lamp posts and the fire circle in and beside the main courtyard.
  *
- * Neither is in the Revit model. Positions and sizes come from photographs matched to the campus
- * model (docs/indoor-maps.md, "Lamp posts and the fire circle"). Only what was photographed is here:
+ * Neither is in the Revit model. Sizes come from photographs, and places from the lidar survey of July 2024 and the
+ * aerial photo of 2026 (docs/indoor-maps.md, "Lamp posts and the fire circle"). Only what was photographed is here:
  * `outdoorPieces.ts` has the other lights on campus. Each piece stands on the map's own ground.
  */
 import { CONCRETE, GLOBE, shade, STEEL, turned, type Piece, type RGB, type Ring, type Start, type XY } from './solids'
 
 /** From the Bookstore side round to the walk across the ring road. */
 export const lampPosts: readonly XY[] = [
-  [-122.8134061, 53.8922953],
-  [-122.8136329, 53.8923286],
-  [-122.8136996, 53.8924483],
-  [-122.8135412, 53.8925516],
-  [-122.813314, 53.8925143],
-  [-122.8132488, 53.8923984],
-  [-122.8129948, 53.8924464],
-  [-122.8127089, 53.892448],
-  [-122.8126145, 53.8926262],
+  [-122.8134232, 53.8922882],
+  [-122.813652, 53.8923225],
+  [-122.8137131, 53.8924408],
+  [-122.8135529, 53.8925476],
+  [-122.813324, 53.8925056],
+  [-122.8132629, 53.8923912],
+  [-122.8130035, 53.892437],
+  [-122.8127009, 53.8924382],
+  [-122.8125839, 53.8926239],
 ]
 /** In metres, by street photos from the summer: 5.4 to 5.9. */
 export const LAMP_HEIGHT = 5.6
 
 export const fireCircle = {
-  at: [-122.8130925, 53.8925425] as XY,
+  at: [-122.8131077, 53.8925349] as XY,
   /** Metres from the middle to the inside and outside of the benches. */
   inner: 2,
   outer: 2.4,

@@ -20,6 +20,8 @@ export interface HistoryRead {
   notStanding: (year: number) => ReadonlySet<string>
   /** The first year of anything else that stands at a place. */
   groundSince: (at: [number, number]) => number
+  /** That of the lot or path that a place is on. */
+  ownGroundSince: (at: [number, number]) => number
 }
 export const campusHistoryIdle = notAsked<HistoryRead, Error>('indoor-maps:history-idle')
 /** The dates and the shapes they belong to. Read once someone asks for the year slider. */
@@ -28,7 +30,7 @@ export const campusHistoryAtom = toolRuntime
     Effect.gen(function* () {
       const files = yield* DataFiles
       const site = yield* get.result(campusSiteAtom)
-      const [history, plan, { notStanding, groundSince }] = yield* Effect.tryPromise({
+      const [history, plan, { notStanding, groundSince, ownGroundSince }] = yield* Effect.tryPromise({
         try: (signal) =>
           Promise.all([
             files.json<unknown>(historyUrl, signal),
@@ -44,6 +46,7 @@ export const campusHistoryAtom = toolRuntime
           proposed: readCampusPlan(plan).features.filter(({ status }) => status === 'proposed'),
           notStanding,
           groundSince,
+          ownGroundSince,
         }),
         catch: failed,
       })

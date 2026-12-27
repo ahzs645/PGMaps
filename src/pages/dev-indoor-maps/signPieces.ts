@@ -34,6 +34,8 @@ const PINE: RGB = [18, 78, 70]
 const EDGE: RGB = [30, 134, 128]
 const LAKE: RGB = [32, 122, 134]
 const PEBBLE: RGB = [160, 150, 136]
+const BRONZE: RGB = [54, 44, 38]
+const GOLD: RGB = [178, 144, 92]
 const ROCK: RGB = [158, 154, 152]
 const ROCK_TOO: RGB = [172, 168, 164]
 
@@ -53,7 +55,7 @@ const letters = {
 type Letter = `${keyof typeof letters}`
 
 /** A sign's own axes: `right` as somebody reading that side sees it. */
-type Face = (right: number, up: number, out?: number) => Vector
+export type Face = (right: number, up: number, out?: number) => Vector
 /** The gap between a panel and what is painted on it: closer, the two flicker into each other far out. */
 const PAINT = 0.025
 
@@ -62,7 +64,7 @@ function sides(at: ReturnType<typeof placed>, thick: number, both: boolean): Fac
   const back: Face = (right, up, out = 0) => at(-thick / 2 - PAINT - out, right, up)
   return both ? [front, back] : [front]
 }
-const patch = (add: Piece, on: Face, [l, r]: [number, number], [low, high]: [number, number], c: RGB, out = 0) =>
+export const patch = (add: Piece, on: Face, [l, r]: [number, number], [low, high]: [number, number], c: RGB, out = 0) =>
   slab(add, [on(l, low, out), on(r, low, out), on(r, high, out), on(l, high, out)], c)
 
 /** `size` is a letter's height. A run of blocks in a row is one patch. */
@@ -107,7 +109,7 @@ function letter(
 }
 
 /** A block `wide` across its front, from `low` to `high`. */
-const block = (
+export const block = (
   add: Piece,
   at: ReturnType<typeof placed>,
   wide: number,
@@ -374,6 +376,15 @@ const shapes: Record<SignShape, Draw> = {
       lines(add, on, [-0.43, -0.06], 1.34, 0.1, [0.9, 1, 0.7], WHITE)
     }
   },
+  /** Raised letters on dark bronze, too small to read in 3D. */
+  'wall-plaque'(add, at) {
+    block(add, at, 0.6, 0.05, 1.43, 1.78, BRONZE)
+    for (const on of sides(at, 0.05, false)) {
+      lines(add, on, [-0.23, 0.23], 1.735, 0.055, [1], GOLD)
+      lines(add, on, [-0.17, 0.17], 1.67, 0.042, [1, 1], GOLD)
+      lines(add, on, [-0.23, 0.23], 1.55, 0.042, [1, 1], GOLD)
+    }
+  },
   /** The campus rules, tied to a deck's railing. Its place is on the deck, half a metre behind the railing. */
   'rail-board'(add, at) {
     const board: typeof at = (ahead, right, up) => at(0.5 + ahead, right, up)
@@ -508,6 +519,30 @@ const shapes: Record<SignShape, Draw> = {
         paint(add, on) {
           flat(add, on, octagon(0.055, 1.84), BLACK, 0.012)
           patch(add, on, [-0.1, 0.1], [1.7, 1.74], BLACK, 0.012)
+        },
+      },
+    ]),
+  /** Its small words are plain lines. */
+  idling: (add, at, { both, foot }) =>
+    road(add, at, foot, both, [
+      {
+        outline: box(0.2, 1.55, 2.15),
+        colour: YELLOW,
+        paint(add, on) {
+          patch(add, on, [-0.2, 0.2], [1.55, 1.67], BLUE, 0.012)
+          patch(add, on, [-0.14, 0.14], [1.59, 1.63], WHITE, 0.024)
+          patch(add, on, [-0.15, 0.15], [2.06, 2.11], INK, 0.012)
+          flat(add, on, octagon(0.14, 1.86), SIGNAL, 0.012)
+          flat(add, on, octagon(0.108, 1.86), YELLOW, 0.024)
+          patch(add, on, [-0.07, 0.07], [1.82, 1.89], INK, 0.036)
+          const [a, b] = [0.06, 0.085]
+          const slash: Corners = [
+            [-b, 1.86 + a],
+            [-a, 1.86 + b],
+            [b, 1.86 - a],
+            [a, 1.86 - b],
+          ]
+          flat(add, on, slash, SIGNAL, 0.048)
         },
       },
     ]),

@@ -56,6 +56,11 @@ export type ExifReading = {
   fov: { horizontal: number; vertical: number; from: '35mm' | 'focal-plane' } | null
   /** The camera clock's local time, `YYYY-MM-DD HH:MM`; it carries no time zone and may be wrong. */
   takenAt: string | null
+  /**
+   * The same instant to the second or finer, to sort by: ISO 8601, with the zone the camera wrote. A camera that wrote
+   * none has its GPS time (UTC) here where there is one, else its clock without a zone.
+   */
+  takenExactly?: string | null
   camera: string | null
   /**
    * Recorded GPS altitude, metres above sea level. It places the eye only when the reviewer says the photo was
@@ -65,8 +70,10 @@ export type ExifReading = {
   /**
    * Camera pitch from an iPhone's tilt sensor (Apple maker note): within about a degree of the skyline's in tests,
    * but only while the sensor reads gravity alone. `g` is its magnitude; far from 1 the aircraft was manoeuvring.
+   * `roll` is the camera's against the picture as it is shown, positive with its right side raised;
+   * a reading kept before it was read has none.
    */
-  tilt?: { pitch: number; g: number } | null
+  tilt?: { pitch: number; roll?: number; g: number } | null
   /** The GPS fix's time, UTC (ISO 8601): for where the sun was. The camera clock carries no time zone. */
   gpsTimeUtc?: string | null
   /**
@@ -272,6 +279,23 @@ function cameraClock(value: unknown): string | null {
   return null
 }
 
+/** The camera's clock in full: seconds, what is less than one, and the zone, each where the camera wrote it. */
+function exactTime(tags: Record<string, unknown>): string | null {
+  const value = tags.DateTimeOriginal ?? tags.CreateDate ?? tags.DateTime
+  const minute = cameraClock(value)
+  if (!minute) return null
+  const seconds =
+    value instanceof Date ? value.getSeconds() : Number(/\d{2}:\d{2}:(\d{2})/.exec(String(value).slice(10))?.[1] ?? 0)
+  const part = /^\d+/.exec(String(tags.SubSecTimeOriginal ?? tags.SubSecTimeDigitized ?? tags.SubSecTime ?? '').trim())
+  const zone = [tags.OffsetTimeOriginal, tags.OffsetTimeDigitized, tags.OffsetTime].find(
+    (offset) => typeof offset === 'string' && /^[+-]\d{2}:\d{2}$/.test(offset.trim()),
+  ) as string | undefined
+  const utc = zone ? null : gpsTimeUtc(tags.GPSDateStamp, tags.GPSTimeStamp)
+  return (
+    utc ?? `${minute.replace(' ', 'T')}:${pad(seconds)}${part ? '.' + part[0].slice(0, 3) : ''}${zone?.trim() ?? ''}`
+  )
+}
+
 function cameraName(tags: Record<string, unknown>): string | null {
   const make = typeof tags.Make === 'string' ? tags.Make.trim() : ''
   const model = typeof tags.Model === 'string' ? tags.Model.trim() : ''
@@ -294,6 +318,7 @@ export function readExif(
       heading: null,
       fov: null,
       takenAt: null,
+      takenExactly: null,
       camera: null,
       altitudeMeters: null,
       tilt: null,
@@ -325,6 +350,7 @@ export function readExif(
         : null,
     fov,
     takenAt: cameraClock(tags.DateTimeOriginal ?? tags.CreateDate ?? tags.DateTime),
+    takenExactly: exactTime(tags),
     camera: cameraName(tags),
     altitudeMeters: altitude === null ? null : below ? -Math.abs(altitude) : altitude,
     tilt: appleTilt(tags.makerNote ?? tags.MakerNote),
@@ -334,11 +360,13 @@ export function readExif(
 }
 
 /**
- * Pitch from the acceleration vector in an Apple maker note (tag 0x0008, "Apple iOS" header, IFD at byte 14). Read
- * as "up" in the camera's frame: the back camera looks along +Z, so pitch is asin(z / |a|). Roll is not returned:
- * the vector is in the sensor's frame, which a quarter-turned photo does not share.
+ * Pitch and roll from the acceleration vector in an Apple maker note (tag 0x0008, "Apple iOS" header, IFD at byte 14).
+ * It is gravity in the phone's own axes, x to the right of its screen, y to its top and z out of it: a phone held
+ * upright reads about 0, -1, 0. The back camera looks along -z, so pitch is asin(z / |a|). Turned clockwise as its
+ * holder sees it, x grows, and the camera's right side goes down. A phone held sideways has its picture turned to
+ * match, so the nearest quarter turn is no roll.
  */
-export function appleTilt(note: unknown): { pitch: number; g: number } | null {
+export function appleTilt(note: unknown): { pitch: number; roll: number; g: number } | null {
   if (!(note instanceof Uint8Array) || note.length < 16) return null
   if (String.fromCharCode(...note.subarray(0, 9)) !== 'Apple iOS') return null
   const view = new DataView(note.buffer, note.byteOffset, note.byteLength)
@@ -352,7 +380,10 @@ export function appleTilt(note: unknown): { pitch: number; g: number } | null {
       const [x, y, z] = [0, 1, 2].map((k) => view.getInt32(at + k * 8, little) / view.getInt32(at + k * 8 + 4, little))
       const g = Math.hypot(x, y, z)
       if (!Number.isFinite(g) || g === 0) return null
-      return { pitch: (Math.asin(z / g) * 180) / Math.PI, g }
+      const turned = Math.atan2(x, -y) / RAD
+      const roll = 90 * Math.round(turned / 90) - turned
+      // Pointed straight up or down there is no telling which way it is turned.
+      return { pitch: Math.asin(z / g) / RAD, roll: Math.hypot(x, y) < 0.2 * g ? 0 : roll, g }
     }
   } catch {
     // A truncated note: no tilt rather than a wrong one.

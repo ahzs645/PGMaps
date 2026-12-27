@@ -1,6 +1,5 @@
 import groundGrid from './campus-ground.json'
-import { outdoorStairs } from './campusPaths'
-import { deckBends } from './deckTrace'
+import { outdoorStairs, terraceWalks } from './campusPaths'
 import { reviewedDoors, type ApproachPacket, type Candidate } from './entrances'
 import proposal from './entrances.json'
 import { forestryNode } from './facilityRoutes'
@@ -56,11 +55,10 @@ export function heldPlaces(walks: Walks, approaches: Pick<ApproachPacket, 'candi
   }
   for (const id of [...northDeck, ...southDeck, 'e0298']) hold(id, deckReason)
   for (const edge of walks.edges) {
-    if (edge.sourceRoute === 'L11') hold(edge.id, deckReason)
+    if (edge.sourceRoute === 'L11' || terraceWalks.includes(edge.sourceRoute ?? '')) hold(edge.id, deckReason)
     else if (edge.sourceRoute && outdoorStairs.has(edge.sourceRoute))
       hold(edge.id, 'Each step of these stairs has a measured height.')
   }
-  for (const id of Object.keys(deckBends)) nodes.set(id, deckReason)
   const door = (path: string, node: string, name: string, room?: string) => {
     if (walks.nodes[node]) doors.push({ path, node, reason: 'This is where the path meets ' + name + '.', room })
   }

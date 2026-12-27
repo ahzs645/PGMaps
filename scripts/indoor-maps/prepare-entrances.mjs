@@ -100,10 +100,10 @@ const additional = [
   [
     '04-260',
     '2',
-    'L11',
-    'n0256',
+    'W108',
+    'n8847',
     'Research Laboratory',
-    'Confirm public access through the Rotunda double doors on the upper walk.',
+    'Confirm public access through the Rotunda double doors on their landing over the upper walk.',
     [[-18.85, -12.985]],
   ],
   [
@@ -132,6 +132,7 @@ const additional = [
   ],
   ['05-165', '1', 'W17', 'n2702', library, 'Confirm the southeast vestibule facing the plaza.', [[70.2, 21.3]]],
   ['05-180', '1', 'W21', 'n3102', library, 'Check the east entrance beside Ring Road.', [[95.482, -20.646]]],
+  ['05-200', '2', 'W103', 'n8827', library, 'Check the hours of the upper doors, on the court.', [[44.12, 19.42]]],
   ['05-185', '1', 'W20', 'n3001', library, 'Check the recessed north entrance and its opening hours.', [[83, -30.2]]],
   [
     '06-215',
@@ -189,6 +190,7 @@ const additional = [
     ],
   ],
   ['08-217', '2', 'W26', 'n3600', lab, 'Check the west door beside the raised link to Building 4.', [[-11.2, -77]]],
+  ['08-260', '2', 'W87', 'n8752', lab, 'Check the doors from the court into the link to Building 4.', [[-15.57, -69.79]]],
   [
     '08-267',
     '2',
@@ -362,8 +364,9 @@ extra.push({
   floor: '2',
   level: '2',
   height: 4.4,
-  x: -18.598,
-  z: 72.255,
+  // The north one of the two single doors.
+  x: -22.852,
+  z: 73.277,
   role: 'Upper entry',
   indoorDoor: null,
   indoorRoom: agoraHall.room,

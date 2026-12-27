@@ -483,7 +483,7 @@ export default function AccessEditLayers({
     })
     const { fence } = held.current?.id === area.id ? held.current : area
     fence?.gates?.forEach((gate, i) => {
-      const at = screenOf(area.floor, ontoFence(ring, gate.at))
+      const at = screenOf(area.floor, ontoFence(ring, gate.at, fence.open))
       // Over the fence, clear of the handle in the middle of a side.
       if (at) move('gate ' + i, [at[0], at[1] - 26])
     })
@@ -677,7 +677,7 @@ export default function AccessEditLayers({
       if (!place || !from || place.surface !== area.floor) return undefined
       const { at } = place
       return withGate(Number(key.slice(5)), (was) =>
-        ontoFence(area.ring, [was[0] + at[0] - from[0], was[1] + at[1] - from[1]]),
+        ontoFence(area.ring, [was[0] + at[0] - from[0], was[1] + at[1] - from[1]], area.fence?.open),
       )
     }
     const ring = moved(key, point, from, straight)
@@ -860,7 +860,7 @@ export default function AccessEditLayers({
                 e.preventDefault()
                 e.stopPropagation()
                 const by = (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 5 : 0.5)
-                const next = withGate(i, (at) => alongFence(area.ring, at, by))
+                const next = withGate(i, (at) => alongFence(area.ring, at, by, area.fence?.open))
                 if (next) save(next, `nudge ${area.id} gate ${i}`)
               }}
               {...drags('gate ' + i)}

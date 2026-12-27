@@ -74,6 +74,18 @@ describe('What the gardens hold', () => {
       }
   })
 
+  it('gives every raised bed a corner to measure from and none that turns inwards from its middle', () => {
+    for (const { id, outline, high } of gardens.raisedBeds) {
+      const middle = [0, 1].map((axis) => outline.reduce((sum, at) => sum + at[axis], 0) / outline.length)
+      const turns = outline.map(([x, y], i) => {
+        const [u, v] = outline[(i + 1) % outline.length]
+        return Math.sign((x - middle[0]) * (v - middle[1]) - (y - middle[1]) * (u - middle[0]))
+      })
+      expect(new Set(turns), id).toEqual(new Set([-1]))
+      expect(high, id).toBeLessThan(1)
+    }
+  })
+
   it('leaves out in a past year what was not there yet', () => {
     expect(gardenThings('real', 2008)).toHaveLength(0)
     expect(gardenThings('real', 2010)).toHaveLength(1)

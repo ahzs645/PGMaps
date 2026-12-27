@@ -68,6 +68,8 @@ export interface AreaFence {
   height: number
   /** Each by the place at its middle, longitude and latitude, and its metres across. It stays on the closest side. */
   gates?: { at: XZ; width: number }[]
+  /** It does not go all the way round: nothing stands between the area's last corner and its first. */
+  open?: true
 }
 export const fenceKinds = { mesh: 'Wire mesh', rails: 'Rails', boards: 'Wooden boards' } as const
 export type FenceKind = keyof typeof fenceKinds
@@ -264,8 +266,8 @@ function moment(value: string, end: boolean): Date {
 }
 function fenceOf(value: unknown): AreaFence {
   check(record(value), 'The fence must be an object.')
-  only(value, ['kind', 'height', 'gates'])
-  const { kind, height, gates } = value
+  only(value, ['kind', 'height', 'gates', 'open'])
+  const { kind, height, gates, open } = value
   check(
     typeof kind === 'string' && Object.keys(fenceKinds).includes(kind),
     'The fence must be "mesh", "rails" or "boards".',
@@ -274,6 +276,7 @@ function fenceOf(value: unknown): AreaFence {
     typeof n === 'number' && n >= min && n <= max
   check(within(height, FENCE_HEIGHT), 'A fence is 0.5 to 5 metres high.')
   check(gates === undefined || Array.isArray(gates), 'The gates must be a list.')
+  check(open === undefined || open === true, 'A fence is "open": true, or leaves it out.')
   return {
     kind: kind as FenceKind,
     height,
@@ -285,6 +288,7 @@ function fenceOf(value: unknown): AreaFence {
         return { at: point(gate.at, 'The middle of a gate'), width: gate.width }
       }),
     }),
+    ...(open && { open }),
   }
 }
 export const checkAreas = (file: unknown): Checked<ClosedArea> =>

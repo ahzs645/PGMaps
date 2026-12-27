@@ -35,12 +35,33 @@ export const levelName = (level: PhotoLevel) =>
       ? 'Indoors, floor not known'
       : (venueOf(level) === 'main' ? '' : venueNames[venueOf(level)] + ' · ') + storeyName(level)
 
+/** What the phone itself recorded. It stays as it was when the photo's place is corrected. */
+export interface PhoneRecord {
+  lng?: number
+  lat?: number
+  /** Its own figure for how far out its place may be, metres. */
+  error?: number
+  /** Metres above sea level. Often several metres out: only good beside the heights of photos taken near it. */
+  height?: number
+  /** Degrees: the way it faced, up from level, its right side raised, and across the picture. */
+  bearing?: number
+  pitch?: number
+  roll?: number
+  hfov?: number
+  /** The pull it felt, 1 when it was held still. Far from 1, its tilt and roll are not to be trusted. */
+  g?: number
+  /** Which north `bearing` is from, where that is not the true one. */
+  compass?: 'magnetic' | 'unknown'
+}
+
 export interface LibraryPhoto {
   id: string
   /** The photo's file, by name. */
   name: string
   /** The first half of the SHA-256 of the file's bytes, in hex. */
   hash?: string
+  /** The same of a smaller copy that is kept in its place, so the copy finds this record too. */
+  copy?: string
   /** The collection it came with. */
   set?: string
   /** What it shows, or where it was taken from, in words. */
@@ -49,6 +70,9 @@ export interface LibraryPhoto {
   level?: PhotoLevel
   /** A date, or words where only a season is known. */
   taken?: string
+  /** The exact time, to sort by: ISO 8601 with seconds and the zone the camera wrote. */
+  time?: string
+  phone?: PhoneRecord
   /** Who took it, and what may be done with it. */
   credit?: string
   notes?: string
@@ -76,6 +100,18 @@ export const stateOf = ({ camera, spot, check }: LibraryPhoto): PhotoState =>
   camera ? (check ?? 'rough') : spot ? 'area' : 'none'
 export const states: Record<PhotoState, string> = { ...checks, area: 'Area only', none: 'No place yet' }
 
+/** When a photo was taken, milliseconds. A time without a zone is read alike everywhere, so the order never changes. */
+export function instantOf({ time }: Pick<LibraryPhoto, 'time'>): number | undefined {
+  const at = time ? Date.parse(/([zZ]|[+-]\d{2}:\d{2})$/.test(time) ? time : time + 'Z') : NaN
+  return Number.isFinite(at) ? at : undefined
+}
+/** By time, the ones without one last and as they were. */
+export const byTime = <P extends Pick<LibraryPhoto, 'time'>>(photos: readonly P[]): P[] =>
+  photos
+    .map((photo, i) => ({ photo, i, at: instantOf(photo) ?? Infinity }))
+    .sort((a, b) => (a.at === b.at ? a.i - b.i : a.at - b.at))
+    .map(({ photo }) => photo)
+
 /** Which side of the walls a photo was taken on. One with nothing recorded is on neither. */
 export type PhotoSide = 'outdoors' | 'indoors' | 'unknown'
 export const sideOf = ({ level }: Pick<LibraryPhoto, 'level'>): PhotoSide =>
@@ -88,22 +124,50 @@ export function eyeHeight(level: PhotoLevel | undefined, ground: number | null |
   return (floor ? storeyElevation(floor) : (ground ?? storeyElevation('1'))) + 1.6
 }
 
-const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
-const words = (value: unknown, most = 2000) =>
+const round = (value: number, places: number) => Number(value.toFixed(places))
+export const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+export const words = (value: unknown, most = 2000) =>
   typeof value === 'string' && value.trim() ? value.trim().slice(0, most) : undefined
-const readLevel = (value: unknown): PhotoLevel | undefined => {
+export const readLevel = (value: unknown): PhotoLevel | undefined => {
   const text = String(value ?? '').trim()
   return levels.find((level) =>
     [level, levelName(level), `Floor ${level}`].some((name) => name.toLowerCase() === text.toLowerCase()),
   )
 }
-const onCampus = ({ lng, lat }: { lng: number; lat: number }) =>
+export const onCampus = ({ lng, lat }: { lng: number; lat: number }) =>
   Math.abs(lng + 122.814) < 0.06 && Math.abs(lat - 53.893) < 0.04
 const readCheck = (value: unknown) => (Object.keys(checks) as PhotoCheck[]).find((check) => check === value)
 
 export function cameraOf(view: PhotoCamera): PhotoCamera {
   const { lng, lat, altitudeMeters, bearing, pitch, roll, hfov } = view
   return { lng, lat, altitudeMeters, bearing, pitch, roll, hfov }
+}
+
+type PhoneNumber = Exclude<keyof PhoneRecord, 'compass'>
+/** The phone's own numbers: how many decimals a file keeps, and what a table calls them. */
+const PHONE: [PhoneNumber, number, string][] = [
+  ['lng', 7, 'phone longitude'],
+  ['lat', 7, 'phone latitude'],
+  ['error', 1, 'gps error metres'],
+  ['height', 1, 'phone height metres'],
+  ['bearing', 1, 'phone faces'],
+  ['pitch', 1, 'phone tilt'],
+  ['roll', 1, 'phone roll'],
+  ['hfov', 1, 'phone lens'],
+  ['g', 2, 'phone pull'],
+]
+/** A phone's record from whatever has its numbers. Nothing when it has none. */
+export function phoneOf(raw: unknown): PhoneRecord | undefined {
+  if (!raw || typeof raw !== 'object') return
+  const value = raw as Record<string, unknown>
+  const phone: PhoneRecord = {}
+  for (const [key, places] of PHONE) if (finite(value[key])) phone[key] = round(value[key], places)
+  if (value.compass === 'magnetic' || value.compass === 'unknown') phone.compass = value.compass
+  return Object.keys(phone).length ? phone : undefined
+}
+const readTime = (value: unknown) => {
+  const time = words(value, 40)
+  return time && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(time) && instantOf({ time }) !== undefined ? time : undefined
 }
 
 function readPhoto(raw: unknown): (PhotoFacts & { id?: string }) | undefined {
@@ -115,6 +179,9 @@ function readPhoto(raw: unknown): (PhotoFacts & { id?: string }) | undefined {
   for (const key of WORDS) facts[key] = words(value[key])
   facts.id = words(value.id, 64)
   facts.hash = words(value.hash, 64)
+  facts.copy = words(value.copy, 64)
+  facts.time = readTime(value.time)
+  facts.phone = phoneOf(value.phone)
   facts.level = readLevel(value.level)
   facts.check = readCheck(value.check)
   facts.changed = words(value.changed, 40)
@@ -133,9 +200,9 @@ function readPhoto(raw: unknown): (PhotoFacts & { id?: string }) | undefined {
   return Object.fromEntries(Object.entries(facts).filter(([, v]) => v !== undefined)) as typeof facts
 }
 
-const round = (value: number, places: number) => Number(value.toFixed(places))
-/** The library's file: a line a photo, so two versions can be compared. */
-export function libraryFile(photos: readonly LibraryPhoto[], saved: string) {
+const lines = (rows: readonly unknown[]) => rows.map((row) => JSON.stringify(row)).join(',\n')
+/** The library's file: a line a photo, so two versions can be compared. `things` are `thingRow`s, a line each. */
+export function libraryFile(photos: readonly LibraryPhoto[], saved: string, things: readonly unknown[] = []) {
   const rows = photos.map(({ name, camera, points, ...rest }) => ({
     photo: name,
     ...rest,
@@ -157,12 +224,12 @@ export function libraryFile(photos: readonly LibraryPhoto[], saved: string) {
     }),
     ...(points?.pairs.length && { points }),
   }))
-  return `{"format":"${PHOTO_LIBRARY_FORMAT}","saved":"${saved}","photos":[\n${rows.map((row) => JSON.stringify(row)).join(',\n')}\n]}\n`
+  return `{"format":"${PHOTO_LIBRARY_FORMAT}","saved":"${saved}","photos":[\n${lines(rows)}\n]${things.length ? `,"things":[\n${lines(things)}\n]` : ''}}\n`
 }
 
 /** Records from a library file, or cameras saved by the photo matching page or the matching bench. */
 export function readLibraryFile(text: string): (PhotoFacts & { id?: string })[] {
-  let root: { format?: unknown; photos?: unknown; cases?: unknown }
+  let root: { format?: unknown; photos?: unknown; things?: unknown; cases?: unknown }
   try {
     root = JSON.parse(text)
   } catch {
@@ -170,7 +237,8 @@ export function readLibraryFile(text: string): (PhotoFacts & { id?: string })[] 
   }
   if (root?.format === PHOTO_LIBRARY_FORMAT && Array.isArray(root.photos)) {
     const photos = root.photos.flatMap((row) => readPhoto(row) ?? [])
-    if (!photos.length) throw Error('This library has no photos in it.')
+    if (!photos.length && !(Array.isArray(root.things) && root.things.length))
+      throw Error('This library has no photos in it.')
     return photos
   }
   const cases = Array.isArray(root?.cases) ? root.cases : [root]
@@ -182,7 +250,20 @@ export function readLibraryFile(text: string): (PhotoFacts & { id?: string })[] 
   return found
 }
 
-type Column = Word | 'name' | 'level' | 'check' | 'lng' | 'lat' | 'alt' | 'bearing' | 'pitch' | 'roll' | 'hfov'
+type Column =
+  | Word
+  | `phone ${keyof PhoneRecord}`
+  | 'time'
+  | 'name'
+  | 'level'
+  | 'check'
+  | 'lng'
+  | 'lat'
+  | 'alt'
+  | 'bearing'
+  | 'pitch'
+  | 'roll'
+  | 'hfov'
 /** Headings a table may use, by how they start. The table saved from here uses the first of each. */
 const HEADINGS: [Column, readonly string[]][] = [
   ['name', ['file', 'name', 'photo file', 'photo name']],
@@ -202,6 +283,9 @@ const HEADINGS: [Column, readonly string[]][] = [
   ['pitch', ['tilt', 'pitch']],
   ['roll', ['roll']],
   ['hfov', ['lens', 'hfov', 'field of view', 'fov']],
+  ['time', ['exact time', 'time']],
+  ...PHONE.map(([key, , title]): [Column, readonly string[]] => [`phone ${key}`, [title]]),
+  ['phone compass', ['phone compass']],
 ]
 const columnOf = (heading: string): Column | undefined => {
   const text = heading.toLowerCase().replace(/[_-]+/g, ' ').trim()
@@ -232,6 +316,13 @@ export function readLibraryTable(text: string, ground?: (at: [number, number]) =
     for (const key of WORDS) if (cell(key)) facts[key] = cell(key).slice(0, 2000)
     const level = readLevel(cell('level'))
     if (level) facts.level = level
+    const time = readTime(cell('time'))
+    if (time) facts.time = time
+    const phone = phoneOf({
+      ...Object.fromEntries(PHONE.map(([key]) => [key, number(`phone ${key}`)])),
+      compass: cell('phone compass'),
+    })
+    if (phone) facts.phone = phone
     const [lng, lat, bearing] = [number('lng'), number('lat'), number('bearing')]
     if (lng === undefined || lat === undefined || !onCampus({ lng, lat })) return [facts]
     if (bearing === undefined) return [{ ...facts, spot: { lng, lat } }]
@@ -250,7 +341,7 @@ export function readLibraryTable(text: string, ground?: (at: [number, number]) =
 }
 
 const FORMULA = /^[=+@\t\r-]/
-const quoted = (value: unknown) => {
+export const quoted = (value: unknown) => {
   // A cell that starts like a formula would run as one in a spreadsheet.
   const text =
     typeof value === 'string' && FORMULA.test(value) && !Number.isFinite(Number(value))
@@ -274,6 +365,12 @@ export function libraryTable(photos: readonly LibraryPhoto[]) {
       pitch: camera?.pitch.toFixed(1),
       roll: camera?.roll.toFixed(1),
       hfov: camera?.hfov.toFixed(1),
+      time: photo.time,
+      ...(Object.fromEntries(PHONE.map(([key]) => [`phone ${key}`, photo.phone?.[key]])) as Record<
+        `phone ${PhoneNumber}`,
+        number | undefined
+      >),
+      'phone compass': photo.phone?.compass,
     }
     return HEADINGS.map(([column]) => (typeof cells[column] === 'number' ? cells[column] : quoted(cells[column]))).join(
       ',',
@@ -289,7 +386,7 @@ export function recordFor(
   /** Records that have their picture here. */
   pictured: ReadonlySet<string> = new Set(),
 ): LibraryPhoto | undefined {
-  const same = hash && photos.find((photo) => photo.hash === hash)
+  const same = hash && photos.find((photo) => photo.hash === hash || photo.copy === hash)
   if (same) return same
   const named = photos.filter((photo) => stemOf(photo.name) === stemOf(name))
   if (!hash) return named.length === 1 ? named[0] : undefined

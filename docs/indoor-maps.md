@@ -393,11 +393,11 @@ are independent of the four original ground samples.
 | Building | Indoor stops and outdoor walks |
 | --- | --- |
 | McCaffray Hall | 03-1052 on W24, 03-1101 on L03 |
-| Research Laboratory | 04-201 on W26, 04-260 and 04-S202 on L11 |
-| Library | 05-165 on W17, 05-180 on W21, 05-185 on W20 |
+| Research Laboratory | 04-201 on W26, 04-260 on W107 and W108, 04-S202 on L11 |
+| Library | 05-165 on W17, 05-180 on W21, 05-185 on W20, 05-200 on W103 |
 | Conference Centre and Student Centre | 06-215 on L01, 06-388 on W25 |
 | Agora | 07-100 on W22, 07-201 on W18, 07-302 on W19, 07-217 north on W34 and south on W35, 07-276 to 07-216 on L18 |
-| Teaching Laboratory | 08-156 on W28, 08-217 on W26, 08-267 on W27 |
+| Teaching Laboratory | 08-156 on W28, 08-217 on W26, 08-260 on W87, 08-267 on W27 |
 | Northern Medical | 09-201 on W11, 09-260 on W12, 09-270 on W16 |
 | Teaching and Learning Centre | 10-1300 on W29, 10-B500 on W32 |
 
@@ -572,8 +572,9 @@ has the same choice under **Directions**, and shows it too for a link that carri
 
 ### Blocked areas
 
-`closed-areas.json` blocks off part of a floor or of the outdoors. It has three items: the fenced yard at
-Parking Lot C and the two yards of the Childcare Centre.
+`closed-areas.json` blocks off part of a floor or of the outdoors. It has the fenced
+yards at Parking Lot C, at Lots B and C, at the Childcare Centre, behind the Forestry Laboratory and by the first botanical
+garden, and the fence of the Residence Parking Lot.
 
 ```json
 {
@@ -1049,18 +1050,19 @@ not have these pieces.
 
 #### Street lights, stairs, ramps and shelters
 
-`outdoor-pieces.json` has 159 lights, 19 flights of outdoor steps, two ramps, three shelters, four buildings of the
+`outdoor-pieces.json` has 176 lights, 19 flights of outdoor steps, two ramps, three shelters, four buildings of the
 new botanical garden, and the pavilion, arbour, sculpture and two bridges of the older one. `outdoorPieces.ts` builds
 them, with those of the older garden in `gardenPieces.ts`. They were found and placed by eye from street-level and campus photographs taken from several spots, then
 moved 0.6 m east and 0.8 m north, which is how far those photographs sit from this map. No photograph is kept.
+In December 2026 most lamps were set on the survey's points or on the foot of their pole in the aerial photo of 2026.
 
-- A light is good to about 1 to 2 m. Each has a kind, and sizes belong to the kind: 10 to 11 m on the roads and in
-  the lots, 18 m for the masts over Lots A and B, 3.6 m on the residence paths, 5.6 m for the courtyard's lantern.
+- Most lights are good to about 0.5 m. Some twenty under trees or without a clear pole in the survey are good to 1 to 2 m. Each has a kind, and sizes belong to the kind: 10 to 11 m on the roads and in
+  the lots, 12.6 m in Lot C (`tall`, `tallDouble`), 18 m for the masts over Lots A and B, 3.6 m on the residence paths, 5.6 m for the courtyard's lantern.
 - The number of steps in a flight was counted, and 0.15 m a step is assumed. A step's width and depth were not
   measured. The Library's east steps are lined up with door 05-180; the real ones are about 1.3 m further south.
 - Every flight lies in its walk, and its foot and head touch pavement or a building; `outdoorSteps.test.ts` checks it.
-  Where the ground climbs nearly as much as the steps do, the top step is at most 0.15 m over it. West of Building 10 the
-  drawn ground is lower than the survey, so the upper flight has 19 steps there, not the 23 or so of the photo. Those by
+  Where the ground climbs nearly as much as the steps do, the top step is at most 0.15 m over it. The upper flight west
+  of Building 10 has 23 steps, as in the photo. Those by
   the garden's pavilion are 5, as its deck is drawn low.
 - The steps south of Building 03 have a `landing` between two flights. Their place, their 2.9 m climb and the landing
   were read off the survey's points: 1.55 m up over 2.7 m, 1.7 m level, then 1.35 m up. The 19 steps are that climb at
@@ -1074,7 +1076,7 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
   open on one side. The one by Building 08 was placed from the front posts in three street photos, the one south of
   McCaffray Hall from the aerial photo. That one also has green lockers between its bays (1.25 m high, by eye).
 - The botanical garden's entry pavilion, shed, eight-sided gazebo and compost garden office are among the `shelters`.
-  Their outlines are from the aerial photo. The gazebo's eave (2.35 m) and peak (3.3 m) and the pavilion's roof, 5.2 m on
+  Their outlines are from the aerial photo. The gazebo's eave (2.35 m) and peak (3.3 m) and the pavilion's roof, 4.7 m on
   the west and 3.9 m on the east, are from the survey of July 2024. The shed (2.6 m) and the office (3.5 m) are newer than
   the survey: their heights are judged from their shadows. The pavilion's posts, deck and railings, and its lower roof on
   the north (about 3.1 m), are judged by eye. The five steps `cabin`, first placed from the street, now meet its deck.
@@ -1119,8 +1121,7 @@ moved 0.6 m east and 0.8 m north, which is how far those photographs sit from th
 - A bench dates from the oldest path or lot beside it, as a light does. `since` is for one whose shelter or lot opened later.
 - Loose chairs and tables are not drawn. Only about half of the street-level places were looked through, and an aerial
   photo shows nothing under trees or roofs, so a bench may be missing.
-- Left off because their place or shape was too uncertain: a low flight on the plaza
-  south-west of the Library.
+- The low flight between the main court and the terrace of the Dining Hall is part of `outside/courts.json`.
 - The six steps west of Building 08 (`building-08-west`) are from the aerial photo of 2026, and their heights (0.98 m) from the
   survey. The photo of 2023 shows a rail at both sides of the top. The brown rails on both sides are drawn from that and one street-level photograph
   of July 2024. Their length and make are a guess. Rooms of Floor 1 lie under these steps, so an open floor does not draw them (`overRooms`).
@@ -1138,6 +1139,7 @@ photographs show two pairs.
 `gardenThings.ts` draws them on the map's own ground: walls of blocks, boulders, the timber edge of the Thyme Garden's
 bed, the garden society's shed and raised bed, the log frame, and the terrace of the Rotary Pavilion. `sceneryThings` adds
 them, so the map and the walk both have them. Each has the first year it is drawn (`since`).
+The aerial photos show the society's shed, its fence and its gravel yard from 2018 and the raised bed from 2023.
 
 - Places are from the aerial photo of 2026 and the lidar survey of 2024. Photos gave only colours and counts.
 - A wall is a list of runs: both ends, and metres from the ground **that the map draws** at the run's middle to its level
@@ -1304,7 +1306,7 @@ public has not been checked on site.
 | Sport Centre, west stair | A glass pair with tall glass over it | Out |
 | Sport Centre, field house stair | Partly | Out |
 | Sport Centre, gymnasium | Two plain pairs side by side | Out |
-| Sport Centre, gymnasium stair | A plain leaf at the turn of the stair, on higher ground | Drawn only |
+| Sport Centre, gymnasium stair | A plain leaf at the turn of the stair, on higher ground | Out |
 | Forestry Laboratory, front | A glass leaf in white with glass round it | In and out |
 | Forestry Laboratory, west | A tan steel leaf with a window, under a ribbed canopy | In and out |
 | Forestry Laboratory, yard | No | Out |
@@ -1341,7 +1343,7 @@ Directions mark their own end, and the colour campus map has its arrows.
 An entrance without a line gets plain glass doors, and `exteriorDoors.test.ts` asks for its line. What the
 photographs show:
 
-- **Seen** (`yes`): 03-1052, 04-201, 04-S202, 05-165, 05-180, 06-215, 06-388, 07-100, 07-201, both doors of 07-217, 07-302, 08-156, 10-1300,
+- **Seen** (`yes`): 03-1052, 04-201, 04-260, 04-S202, 05-165, 05-180, 05-200, 08-260, 06-215, 06-388, 07-100, 07-201, both doors of 07-217, 07-276 (the north one of two alike), 07-302, 08-156, 10-1300,
   10-1314, 10-B500 and 11-1. All are glass in a pale frame, most with a rail across the middle, but for two: 10-B500 has two
   white doors with a small window each, and 11-1 one tan door with a window. 06-215, 06-388 and 10-B500 were seen
   from one place only, far away, and 07-100 in an older photograph from above.
@@ -1349,10 +1351,11 @@ photographs show:
   guess), 06-201 (the canopy, hardly the door), 09-260 (glass under a
   small porch, half behind a tree), 09-270 (dark glass with a band over it) and 14-2 (pale-framed glass behind a
   pillar). The number of leaves is a guess at each.
-- **Not seen** (`no`): 04-238, 04-260, 05-185, 07-276, 08-217, 08-267 and 09-201. They have plain glass doors
+- **Not seen** (`no`): 04-238, 05-185, 08-217, 08-267 and 09-201. They have plain glass doors
   as wide as the model's opening, or up to 1.9 m where it has none, in the frame of their building.
 - 03-1052 is in the porch's glass wall, 1.9 m in front of the drawing's door (`out`). 04-S202 has its sill 0.465 m over the
-  drawing's floor (`up`), as the drawing has no steps there.
+  drawing's floor (`up`), as the drawing has no steps there. 04-260 and 08-260 stand 0.43 m and 0.5 m up in the same way,
+  on the upper plaza.
 
 #### Buildings from outside
 
@@ -1411,8 +1414,7 @@ in street photos. The heights are in metres above Floor 1.
   the survey's less 0.17.
 - The north stair, the stair by the Library, the walls of the round steps and the stair beside the low building by the north
   court replace the drawing's own. Floor 1 still shows the drawing's stairs.
-- The short railing by the Library's wall is real: it guards the open side of that stair. The survey has returns from the
-  railing and from the steps under it. The stairs outside have the colour `wall-pale` in Simple, as the deck's colour hid the steps.
+- The stairs outside have the colour `wall-pale` in Simple, as the deck's colour hid the steps.
 - The railing on the south side goes on under the slatted frame to the tower of the Dining Hall. Few survey points show it there.
 - The drawing's railings round the north court followed room walls. Only three sides have one; the rest is roof.
 - Not sure: the handrails on the north stair and the round steps, the planter on the terrace, the wall materials of the low
@@ -1455,16 +1457,65 @@ wall lamps are by the loading bay.
 
 **Building 04.** On the court side the round tower has tall windows and windows above them. North of it is one
 straight, high concrete wall from end to end, with a long glass roof on its south side. The glass over the door is level
-with the wall under it. Two round dark red columns with a curved timber cap stand
-in front of 04-260. The south end is a sharp glass corner over the full height.
+with the wall under it. Two bent red pipes stand in front of 04-260, beside a landing with steps and a curved ramp. (What was drawn as two columns
+with a timber cap was these pipes, misread.) The rails there and at the south-east entrance are dark bronze. The south end is a sharp glass corner over the full height.
 
 **Building 09.** The north wing (`health-north`) has, on each floor, a narrow strip of windows over the windows, with
 thin ledges between, and a plain band of boards between the floors. The foot is concrete, with timber slats on the east.
 The tile block on the north ends under the upper windows. The tall east window has bars and two thin shades.
 
-**Entrance 05-165.** A pair of glazed doors; the wall round it is block.
+**Upper court by the Library** (`outside/courts.json`, `outside/student-services.json`, photos 9439–9600). The upper flight has a grey block wall with a concrete cap on its south side, not a railing (the survey's "railing" was the top of that wall): 1.1 m over the court, from the stone pier to 1.7 m past the top step. Its treads are 0.29 m. Both flights have a steel handrail on brackets on the wall, and lights set in the wall (Real materials only); a level steel guard fills the gap between the pier and the lower wall. Entrance 05-200 stands in a recess: door wall 2.18 m wide between two angled block walls with three-pane windows, a dark timber beam over them, a sloping timber soffit and a band of upright timber slats (`timber-slats`) with a metal cap, which carries the UNBC letters. The glazed walk is 46.0 m long (`t` 8.85 to 54.85 in its group): the sloping glass has laser points from 8.8 to 54.95. Its east side was measured by fitting four photographs (9572, 9573, 9574, 9577) together with the survey's roof edge, to about 3 pixels. It has 18 triangles of dark ribbed metal, one every 2.50 m, that stand on the kerb with their point 0.44 of the way north, so both sides lean; the glass hangs between them. The wall leans in more towards the ends. White boards lie between the glass and the dark roof edge. The lawn, the cobbles and the concrete band lie on the deck in `05-deck-lawns`. The lawn's north and east edges are not seen in the photos. The court's deck has `grey-pavers`: 10 by 20 cm in running bond, as the building patterns have no herringbone (`materialPatterns.ts`); the ground's pavers have. `05-east-foot` has the cobble strip along the east wing and the kerbs of the steps to 05-180.
+
+**Entrance 05-165.** One glazed door with a narrow light on its left; the wall round it is block.
 
 Bars, slats, lamps and shades are drawn in *Real materials* only.
+
+**The upper plaza between Buildings 04, 08 and 07 (`outside/north-plaza.json`)**
+
+North of the four steps the plaza is 0.5 m over the main deck: 4.90 over Floor 1 against 4.40 (LiDAR 5.03-5.10 against
+4.52-4.58, less the 0.15 that the whole deck is under the survey). The raised part takes in the court of the link, the walk
+along the front of Building 08 as far as the wall of Building 09, and the head of the stair beside the low building.
+
+- `08-upper-plaza` (`whole`, so an open Floor 2 keeps it): the paving, its concrete edges, the four rises right across, the
+  step-free ramp round the half-moon planter, the two long beds of the court, the grass beside Building 04, the landing at
+  04-260 (4.83) with its steps and curved ramp, the red pipes, and the low light at the north end of the lawn.
+- `08-plaza-fronts`: the glass of the link's south face and of the glazed stair of Building 08, with a gap at each door.
+- `07-north-terrace` (`whole`): the split stone wall with a smooth metal cap, the lower wall with a concrete cap along the
+  walk, and the grass behind both, up the bank west of the roofs.
+- `07-planted-roofs`: three near-black walls with grass on top of each and the stepped wall of blue-grey battens at their
+  east end. They took the place of the green bank in `07-winter-garden`. Its south twin stays.
+
+`upperPlaza.ts` says how far any place on the deck is raised, for the lines drawn on it: `deckWalk.ts` follows it up the
+steps and ramps, so L11 is no longer level from end to end. `groundGradeBuild.ts` keeps the ground under all four groups and
+leaves out the paving that was surveyed where the raised plaza is. Change the levels in all three places together.
+
+The door of the link (08-260) and the one at the landing (04-260) get their height from `up` in `door-looks.json`, not from
+`door-heights.json`.
+
+**The west side of Building 07**
+
+- **The west entrance of the Winter Garden** (07-276) is in `outside/west-front.json`: the glass between metal-clad posts with
+  slanting braces, two single doors, the timber braces and boards under the roof, its grey metal edge, the block sills, two low
+  lights, the concrete landing, the block terrace to the north and the boulders and gravel to the south. Sizes come from the
+  user's photos of December 2026, fitted together as one measured set; the ridge and eaves keep the height of LiDAR 2024, so the
+  photos' 11.08 m is 11.2 m. The hall is 0.4 m wider on each side than before and has blue-grey ribbed metal, not block. Five windows
+  under its south eaves are measured. Assumed: the north side as its mirror, two older windows further east, the west edge of
+  the landing (under snow), the last leg of the terrace and where each boulder lies. The survey's ground is up to 0.3 m over the
+  terrace's foot and hides part of its wall.
+- **The two stair pavilions and the mound** are in `07-winter-garden` (`student-services.json`). Each pavilion has two glass doors at
+  its outer corner at deck level (4.40), under one small hipped roof. The north one is measured from two photos, the south one is
+  its mirror, which photos agree with. Block walls 1.95 m high with a metal cap stand beside the glazed gable. The mound south
+  of the hall now ends at its low block wall (top 5.1, one course lower at the west end), so the walk beside it is clear; the
+  wall is good to about 1 m, its first leg to the pavilion is likely. Two dark hooded pipes stand on the mound, about 4 m high.
+  The flues are black, on ribbed metal bases. The names on the gable's glass are left out.
+
+**Building 06, north side** (`outside/building-06.json`). The drawing has plain walls here with small windows in other places. The file takes those walls out and builds them anew. The north-east block has two strips of tall glass, 5.35 to 12.0 m above Floor 1, in nine rows under a metal panel. Its north-west side has two red-framed ground floor windows set 0.3 m into the wall, two metal bays that stand out 0.38 m, and a roof edge that reaches 1.35 m. Beside it a metal wall with one window hangs over a recess 2.3 m deep. In the recess is a red double door, 1.78 m wide, its sill at 4.42. The round theatre has ten round columns on square feet under a concrete band (8.17 to 8.92), louvres in four of the bays, and a metal parapet up to 15.3. The west wing has a pale single door in the corner by the theatre, three metal bays with tall narrow windows between them, one large window and a louvre. The sloping canopy with slanted red posts at the north-west door is in `teaching.json`.
+
+The measures come from photographs taken on the ground: the places they were taken from and the corners seen in several of them were solved together on the drawing's own walls, to one or two pixels. LiDAR 2024 agrees on the roof edges, the parapet and the canopy. Assumed: the columns past the fifth stand at the same spacing, and the louvres are alike (only one was measured). The part of the wall between the two bays of the north-east block is drawn without a window, because no photograph shows it. The canopy's posts and beams are placed to about 0.3 m. The railing on the west wing's roof and the small lights under the concrete band are left out. In the simple look the walls are paler from 9.1 m up, as the drawing's own are; joints, window bars, slats and the larger blocks at the foot show only in Real materials.
+
+**Residence 1 "Neyoh" and its two entrances.** Buildings 16, 17 and 18 stood 1.25 m too far east and 0.6 m too far south: their roofs were laid against the laser survey of 2024, and all seven groups of `outside/residences.json` came out the same way, while the roofs of eight other buildings did not. The groups, the outlines in `campus-site.json` and the corners of the walks that lie on their walls were moved together. The north end of the middle part now turns with the wing beside it, as its eaves do in the survey. On the court side 14 steps in three flights (5, 5 and 4 from the top) go down 2.58 m between concrete walls to a pair of glass doors, and beside them a nearly level walk leads to the office door one storey up, under the canopy. The steps are `neyoh-passage` in `outdoor-pieces.json`; what they stand between is in the group `residence-1-middle`. The survey sees only the top half of the steps, the walk, the fences and the canopies, which are placed by it; the rest is measured in photographs, to about 0.3 m. On the road side the doors stand in a green bay under the lower canopy with its one post, on a planter; north of it the wall is grey to the ground, with brown doors beside a concrete wall. The low doors at the steps are drawn 0.3 m narrower than measured, as the wing's corner leaves no more room. Assumed: the depth of the gravel bed beside the steps, the foot of the turned wall, and the brown rail along the walk to the road, whose two measurements lie up to 1.5 m apart; it is drawn between them, where the bank begins. The room between the two pairs of glass doors is not drawn: the glass of the outside view is not clear.
+
+**Steps below the ground.** A flight in `outdoor-pieces.json` can have several landings (`landing` as a list) and a height of its own: `low` is its foot in metres over Floor 1 and needs a `rise`. `groundGradeBuild.ts` then lowers the ground under its steps, under the parts of `residence-1-middle` whose name begins with "Sunken", and under the upper walk. `"rail": "black", "loops": true` is a rail of one round bar that turns back under itself at both ends, as on the steps of Building 20. The letters on Building 20 (UNBC on the timber band, its name by the door) are strokes in the group `facilities-management`, like Neyoh's name plates; their letter shapes are a drawing, their places and sizes are from photographs.
 
 **Buildings 03, 04 and 06** (`outside/teaching.json`), from the survey of 2023 and street photos, in metres above Floor 1:
 
@@ -1488,7 +1539,7 @@ Bars, slats, lamps and shades are drawn in *Real materials* only.
 **Buildings 08, 11 and 14** (`outside/research-sport.json`), from the survey and street photos. Heights are above Floor 1 for 08 (760.9 m), 762.92 m
 for 14 and 775.45 m for 11:
 
-- 14: lobby roof 9.7 behind a fascia to 10.0, canopies 7.4, the roof between the halls 14.4, raised roofs on the wing 9.7 and 11.3.
+- 14: lobby roof 9.7 behind a fascia to 10.0, canopies 7.4, the roof between the halls 16.1 to 16.5 and 14.4 at its west end, raised roofs on the wing 9.7 and 11.3.
 - 08: piers 19.7, cross ducts 24.7, edge ducts 20.4, north stair glass 9.4 to 18.0, north-west strip 4.6 to 16.1, the links' glass to 8.5
   (Building 10) and 12.45 (Building 04). Its buff bays have pink panels between their windows that are not drawn.
 - 11: the greenhouses' gables are glass from 0.55 to the slope, which ends at 7.4 and 8.4.
@@ -1536,8 +1587,39 @@ for 14 and 775.45 m for 11:
   and those of the atrium 0.8 m behind it, so they do not meet. One back column of the south entrance is left out, and a dark
   column that street photos show behind the glass, right of the door, is not in the atrium.
 
+**Roofs against the laser survey of 2024.** In the prepared exterior the tops of Buildings 04 and 08 are the heights of the raised edges. The roof inside lies lower: 17.85 m on Building 08, 18.8 m on Building 04, over Floor 1. The files in `outside/` cut the flat top away and draw the lower roof, the inner side of the edge and the foot of the block above. The same way, the south-east stair tower of Building 10 has its roof at 20.4 m, and the office roof of the Forestry Laboratory slopes with the laboratory's. The west end of Building 09 (`health-west`) is one storey, with a round glass-banded corner, a slatted screen and a fenced yard. The outlines of Buildings 12, 16 and 19, the shed by the Forestry Laboratory and the wood chip shed follow the edges of their roofs in the survey.
+
+The lower roofs of the Library (Building 05) lie inside their raised edges, as in the survey: the gravel roof of the low storey at 8.95 m with a paved hollow at 8.4 m, and the roof of the middle storey at 13.0 m (`05-low-roofs`). The hip roof of the east wing falls from 5.15 m to 2.8 m at the eave, under a narrow white edge at 5.78 m that runs round the roof terrace (`05-east-wing`). The hollow is placed to the building as drawn, which stands about 1 m further north than the survey has it (`sure: medium`).
+
+Not measured (`sure: low`): the heights of the windows in the low west wall of Building 09, the upper east windows of the Forestry Laboratory, and what the open frame over the stair tower of Building 10 is made of. Buildings 04 and 09 stand about 0.5 to 0.9 m north-east of where the survey has them, walls and roofs together. That is the placement of the plans, so single walls were not moved to the survey there.
+
+**Ground, walls and lamps checked against the survey of July 2024.** The raised ground beside a building now also follows a bank that falls away from it, and it no longer comes out on the other side of a narrow building. The corner of 03 is left as surveyed, like the one of 10. The grade is within a few centimetres of the survey at the west bridge, west of Building 10 and at the other spots checked. Only the steepest part of the bank west of 10 is still about 1 m low, on 14 m². New walls are in `outside/teaching.json`: `04-west-bed`, a low block wall round a strip of pebbles (shape high, wall look medium), and `03-north-wall`, the retaining wall between the walk and the lawn. The wall's height is measured, its rail is `sure: low`: only its shadow and its posts, about 1.25 m apart, are seen from the air. `LAWN_WALL` in `groundGradeBuild.ts` holds the ground at the wall's foot and head. `campus-gardens.json` also has the 27 raised beds of the Rotary Community Garden (all 0.5 m, the usual height in the survey, which goes from 0.35 to 0.85 with plants; their colour is by eye from the air) and `screens`: the dark slatted timber screen behind the bins at Residence Court, 1.85 m tall by the survey, look from a photo. Its year, 2018, is that of the pad under it.
+
+Not drawn, as nothing shows what they are: the three curved terraces north-east of Building 10 (they are in the ground only), a curved thing 1.7 m tall south of Building 04 that is gone from the photo of 2026, and three sloping wedges on the bed west of 04. The "wall" north-west of Building 10 is a stony bank, which the ground already follows. The round steps of the lower court, their walls, the court's edge and the Dining Hall all stand about 1 m north-east of the survey together, because the floor drawing does. Moving one alone would open gaps, so none is moved.
+
 A face seen along its own side can come out nearer than it is, and speckled the roof over it. `slopeBias` in `sceneLayers.ts` puts each face of
 the exteriors back by its change of depth over a pixel.
+
+#### Shapes checked against the photos of December 2026
+
+Cameras were solved from corners of the building first, then the shape's own numbers with them.
+
+- **Glazed walk by the Library** (`05-glazed-walk`): the glass body is 46.0 m long, with 34 west mullions 1.3 m apart. The north canopy is half
+  solid, half slats; the south one is slats all through.
+- **Library, east and south corner** (`05-east-wing`): split-face block foot, concrete band under the windows, stone piers on concrete feet, and
+  at the clinic door pink panels with three rows of windows between block pilasters.
+- **Library, court entrance** (`05-court-entrance`): the glass under the arch stands back at 2.45 m, good to about 0.3 m. The stair tower's strip
+  is one pane wide with level bars at uneven heights, from one photo; the lowest bars are the least sure and the south face is taken as the same.
+- **Library, west front** (`05-west`): the south end of the hung out top floor is open below, so the struts show. The corner's south face has its
+  ledge, concrete foot, pilaster and roof edge. The north end has no close photo.
+- **Building 04, south-east entrance** (`04-south-east-entrance`): ramp, landing, beds, canopy, rails and lower windows as measured.
+- **Facilities Management**: the porch is open at its north end. The timber band on that side is assumed to be as on the south.
+- **Residence 1 (Neyoh)**: the entrance doors stand 1.25 m further back than before. The canopy keeps its LiDAR edges, though two photos put
+  them 0.3-0.45 m further in.
+- **Winter Garden pavilions**: thin wires hold the small roofs from the corner post; the roof stands about 0.25 m past the glass. The south
+  pavilion is the mirror of the north one.
+- **Reflections**: nothing seen in or through glass places a camera or a part here. The end glass of the walk was measured again from its posts, boards
+  and roof edge, and the crossed ties on the pavilions' lower glass were taken out, since they pass behind the mullion.
 
 #### Trees
 
@@ -1597,6 +1679,32 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   these three are assumed. Where the front could not be seen (`hydrant-agora` and those three) it is turned to the road. `hydrant-neyoh` was
   seen from one place only. Contains information licensed under the Open Government Licence - City of Prince George (Water
   Hydrant layer).
+- **Help Line phones** (`phonePieces.ts`) are the marks of the kind `emergency-phone` outdoors, seven of them, always
+  shown in 3D; their symbols stay off until **Show safety points and reserved parking** is on. `markThings.ts` turns flagpoles,
+  hydrants and phones into solids in one place, for the map, the walk and the engine.
+  - A mark's `at` is the middle of the **post**; the hood's middle is 0.29 m ahead of it, the way the open front `faces`.
+  - Sizes fitted from photos: 2.14 m high, the hood 0.67 m wide and 0.68 m deep, its walls from 0.81 to 1.93 m. The foot plate
+    and the grey box on the back are estimates.
+  - The simple look is the hood, its roof band and the post. Real materials adds the glazed gaps in the sides, steel
+    inside, the call box, the rods, the bolts and HELP LINE on all four sides.
+  - `paint` is `yellow` (as without one), `bare` (no band or lamp: `help-phone-lot-b-south`, as of July 2024) or `olive`
+    (worn: `help-phone-neyoh-pathway`). `booth` is the number on the sticker inside; only the pathway one's (8) could be read.
+    Both can be set in the editor.
+  - In the walk each has a small lamp under its roof, on when the street lights are (`walk/lamps.ts`, `LOW_LAMP`); not the bare
+    one. The band itself does not glow: signs have no light of their own.
+  - Positions: six to about 0.5 m from street photos of July 2024, the pathway one to about 0.6 m from ten close
+    photographs of December 2026. Three names are from UNBC's list (Residence Court, Residence Parking Lot, Winter Garden to
+    Neyoh pathway); for the other four the match was not sure, so they are plain "Help Line phone".
+  - Past years: when they were put up is not known. Each shows from the year of the nearest road, path or lot
+    (`ownGroundSince`), so none stands in a lot that is not there: 1997 for the pathway one, 2003 for the rest.
+    Hydrants and flagpoles keep the older rule, the oldest ground within reach.
+- **Mailboxes** (`mailboxPieces.ts`) are marks of the kind `mailbox`: the one by Neyoh's lower walk so far, from photographs of December 2026. The box is 0.60 m wide, 0.54 m deep, 1.46 m high in front and 1.26 m behind, with a 0.48 m foot: the sizes come from a SketchUp drawing of the standard Canada Post street box, and its slope and foot agree with the photographs. The post office's mark and words are left out.
+- **Signs of December 2026:**
+  - New shapes: `wall-plaque` (the Library's memorial plaque, `sign-plaque-library`; its words are lines, and are in its card's note)
+    and `idling` (`road-notice-17`).
+  - Read from photographs of December 2026: `road-notice-2` (Northern Medical Program physicians), `road-notice-3` (parents with small
+    children), `road-notice-15` and `-16` (courtesy parking, 20 minutes), `sign-kerb-plaza` (accessible parking). `road-notice-4`
+    and `-5` could not be read for certain and are still white notice signs.
 - **Speed bumps** (`bumpPieces.ts`) are marks of the kind `speed-bump`, six on Campus Ring Road, from the lidar survey of 13 July
   2024 and street photos. All are drawn 1.5 m long and 4 cm high; measured heights are 2.4 to 4.3 cm. `faces` is the way along
   the road and `width` is metres across it.
@@ -1616,6 +1724,11 @@ idle, a height more than 3 m from the survey's under the closest light is not be
 - **Parking Lot C's yard** was measured on aerial photos to about 0.5 m, and its gate from two street photos as well, which
   agree to 0.1 m. The height of 2.4 m is from the photos. A second, fainter line goes on north of the yard on the
   aerial photos. Nobody has looked at whether that is a fence.
+  `open: true` on a fence leaves out the side from the last corner to the first, for a fence that does not go all the way
+  round. The fences of the yard between Lots B and C, the Residence Parking Lot, the garden society's shed yard and the
+  Forestry Laboratory's yard are from the aerial photos of 2023 and 2026, and their lines and heights from the lidar of 2024. Whether
+  they are mesh is a guess for the laboratory's yard. The maintenance yard needs none here: its board fence and its railed wall are in
+  `outside/north-east.json`. The fence of the residence lot goes on east under trees.
 - **The Childcare Centre's two yards** have a grey wire mesh 1.2 m high, with a fence between them. The south yard, that
   fence and the bends round the garden beds are from the lidar of July 2024 and the aerial photos of 2023 and 2026, which agree
   to about 0.5 m. The east side of the north yard and its gate by the steps are from street photos. Trees hide the corner by
@@ -2840,6 +2953,7 @@ to n0204), which had wandered up to 12 m. The corrections:
 - L08 follows the paved strip on the campus side of University Way, behind
   the barrier over the bridge. It was in the traffic lane for much of the
   way. North of the residence parking it follows the sidewalk.
+- L05 goes down the 14 steps in the court, through Neyoh's lower lobby and out at its east doors (`campus-paths.json` moves its points there).
 - L01, L02, L05 to L07, L09, L10, L14, L17 and L18 follow their walks.
   L04 and L15 keep to the middle of `ring-walk` in `campus-roads.json`.
 - W05 leaves W06 (n1601) along the gravel track. W27 starts at n3601 on the
@@ -2872,7 +2986,7 @@ W83 to W102 came with the sidewalks of December 2026, from aerial photos of 2020
 two stair towers of Building 10, W85 to a west door of Building 08, W86 to the accessible stalls of Lab Parking, W87 into the
 court north of Building 04, W88 to Lot B's north entrance. W89 to W92 are the trails east of the pond and along the
 creek, with their ways to University Way. W93 is the walk east of Neyoh, W94 the lane behind Keyoh, on a road, and W95 its
-back door. W100 is Neyoh's east door and W101 the bench by the pond. W96, W97 and W98 go to doors of the Sport Centre, the Conference Centre and the Library, and W99 to the steps of
+back door. W100 is the walk to Neyoh's office door, on the court side, and W101 the bench by the pond. W96, W97 and W98 go to doors of the Sport Centre, the Conference Centre and the Library, and W99 to the steps of
 the Bioenergy Plant. W102 goes from the head of the steps by Building 20 along its porch to the glass front doors. The edges on W94 are road, so directions warn of vehicles. Nobody has walked them.
 
 - The last edge of W27 (e3705) has six steps down to the west door of Building 08. The lidar of July 2024 has the walk at
@@ -2882,6 +2996,25 @@ the Bioenergy Plant. W102 goes from the head of the steps by Building 20 along i
   track; the gravel roads west and north of the Bioenergy Plant, where there is a gate, and the trail through the woods (`north-woods-trail`)
   between them; the north-east door of Building 14, which no walk was seen to reach from the rest of campus.
 - Not seen: the doors at the ends of W84 and W95. The paving up to them was. W96 ends at the gymnasium's two pairs.
+
+W103 to W109 came with the photo walk of December 26, 2026, which also moved L11, L18 and W87 onto the paving that
+the photos show.
+
+- W103 leaves W18 for the stair from the Library's lawn to its upper court and the pair of doors there (05-200). W104 goes on
+  from that court to the main terrace, under the timber trellis round the south end of the glazed walk by Building 05.
+- L11 climbs the four steps in front of the Teaching Laboratory (e0247), 0.5 m, and W106 is the ramp beside them. North of
+  both, L11 and W105 cross the upper plaza to W87, which passes through the link between Buildings 04 and 08 by its two
+  doors (08-260). `upperPlaza.ts` holds the plaza's height for the lines.
+- 04-260 has a landing 0.43 m over the terrace. W107 is its ramp and W108 its steps (e8853).
+- L18 keeps to the paving on both sides of the Winter Garden. It met L11 in two points a few metres apart, which are one now.
+- W110 to W113 came from laying the map over the aerial photo of May 2026: the sidewalk at the north end of Lot A, the two
+  flights west of Building 10, the way into the Residence Parking Lot, and the steps by the bins at Keyoh. No photo shows
+  which door the flights by Building 10 serve. L02 and L03 now cross to Lot A on the painted crosswalk. W04 leaves the
+  gravel track where Keyoh is closest. No walk shows under W03 and W04, so their doors need a look on site.
+- W109 leads to a red door of Building 06. Whether the public may use it is not known, so directions do not go in by it.
+- Not in directions, though drawn: the doors of the Winter Garden's two stair pavilions and the door in the stair tower
+  between Buildings 08 and 09. The floor plans have no stairs or hallway behind them.
+- Directions take the shortest way, so they can choose steps where a ramp is close by.
 
 Every path is in one connected network apart from L16, which goes through
 Building 04. The remaining loose ends are doors, parking lots (n0204, n0267,
@@ -2968,8 +3101,9 @@ The street map shows hillshade only in **Paths and slopes**.
 The teal line past the Rotunda is the L11 walking trace. On the campus
 map, `deckWalk.ts` draws one continuous line from n0246 on the ground
 up to the grey Floor 2 deck and along it to Building 08. The deck edge
-lies 5.85 m beyond the City outline on e0236. The displayed bend near
-08 follows the paving.
+lies 5.85 m beyond the City outline on e0236. A walk that starts on the
+deck (`terraceWalks`) is drawn at the deck's height from end to end, and
+`upperPlaza.ts` lifts it over the plaza's steps and ramps.
 
 When a floor is open on the web map, the visible approach ends at the
 outer door on that slab. In the entrance packets, `sill` indexes the
@@ -3558,7 +3692,7 @@ new one too. The older garden also has marks for the Rotary Pavilion and, as a `
 Their names are from a video of the society's and the bridge's plaque. The rose and peace gardens on the society's plan could not be told from the air and have no mark.
 
 In December 2026 street photos from July 2024 added the bike lockers, the Forestry Laboratory's bike
-rack, three campus map boards, two car chargers, six Help Line phones and a pay station in the Sport
+rack, three campus map boards, two car chargers, six Help Line phones (seven since December 2026) and a pay station in the Sport
 Centre's west parking. They also moved both bike shelter marks, muster points 8 and 9, and the
 accessible stalls at Lot C and the residences. The photos are not in the project. Not settled by them:
 
@@ -3672,6 +3806,8 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
     under the raised terraces round the Agora is not drawn.
   - The road and loop at Lab Parking. Its corners lie on the middle of the ring road.
   - The gravel road southwest of the Bioenergy Plant. It continues past the end of this shape.
+  - The gravel yard north of Parking Lot C (`north-yard`), the track beside the west gravel road (`west-track`), the garden
+    society's yard and the two round beds west of the Library, all traced from the aerial photo of May 2026.
   - Campus Ring Road, as wide as it is, with the sidewalk on its outer side and the crosswalks by Building 09 and the
     Library. The basemap's line is up to 3.5 m off the middle of the road and stops growing at zoom 18.
   - The lot between the Library and Building 09, its sidewalk, and the paths from Building 09 to the lot and to Lot B.
@@ -3849,8 +3985,9 @@ the basement show the selected drawing alone.
   outlines 187677 and 187629 by `place-floors.py`, which fits walls to the outline
   (median gap 0.19 m and 0.13 m, overlap 97% and 98%).
 - **Heights.** Floor 1 stands at the ground the LiDAR gives its doors and the other
-  main floors at the drawing's own heights above it. The Sport Centre's and the
-  laboratory's storeys are drawn 4 m apart for looks: nothing measured says so.
+  main floors at the drawing's own heights above it. The Sport Centre's
+  storeys are drawn 4 m apart for looks: nothing measured says so. The laboratory's Level 2 is 2.9 m up. Nobody measured
+  it: its roof (5.75 m at the low side), its window sills (3.8 to 4.1 m) and its 16 stair rises all fit that.
 - **Names.** `roomLabels.ts` ranks every room, because a floor has up to 444 of them.
   Where a sign on campus says something else than the drawing, `room-names.json` has the
   sign's words (Canfor Winter Garden for Multi Purpose Hall 07-216). They replace the drawing's
@@ -4189,7 +4326,17 @@ versions can be compared.
 | `spot` | `lng` and `lat` only, where no more than the area is known |
 | `check`, `how` | `checked`, `good` or `rough`, and how it was found |
 | `points` | what was paired with the model, so a match can be done again |
+| `time` | the exact time, with seconds and the zone the camera wrote: `2026-12-26T17:22:00.432-07:00` |
+| `phone` | what the phone itself recorded, which stays when the place is corrected: `lng`, `lat`, `error` (metres), `height`, `bearing`, `pitch`, `roll`, `hfov`, `g`, and `compass` where its north is not the true one |
+| `copy` | the hash of a smaller copy, where one is kept in the photo's place |
 | `id`, `changed` | which record it is, and when it last changed |
+
+`roll` is positive with the camera's right side raised. A photo starts level, and the phone's roll is only on record: a walking
+phone feels its own steps too. Beside upright lines in 50 photos of one walk that roll was out by 3.9 degrees on average, and a level
+camera by 3.2. `phone.g` is the pull it felt, 1 at rest. **The phone's height is not the true one**: on one walk it read 3 to 8 m high. It never sets
+`alt`. It only suggests a floor, beside photos of the same quarter of an hour whose floor is known.
+
+A file may also have `things`, next to `photos`: see **Things seen in photos** below. Older files have none and open as before.
 
 Why not something else:
 
@@ -4210,6 +4357,63 @@ the matching page, or a table (CSV). All can come at once and in any order. A ph
 Floor, Taken, Credit, Notes, Match, Longitude, Latitude, Metres above sea level, Faces, Tilt, Roll, Lens. The table that
 **Save** writes has them all.
 
+**A whole walk at once.** A thousand photos can be chosen together, as files or as the ZIPs that Google Drive makes.
+Each photo is kept as soon as it is read. **Stop** ends the reading, and what was read stays. Add the same files
+again to go on: the ones already here are skipped, also after the tab was closed. Past 300 photos, or when they would take more than
+60% of the room the browser has left, a smaller copy is kept in place of each photo (a JPEG 1800 pixels long), and the page
+says so. The record keeps the original's hash and size, so the original still finds it. ZIPs past 4 GB must be unpacked first.
+
+A library made before `time` and `phone` were kept gets them when its photos are added again.
+
+### Walks
+
+Photos of one collection make a walk while they follow each other within 15 minutes and at a walking pace (`photos/walks.ts`). A
+thin line joins them in the order they were taken, and **Walk** shows one alone when there are several. The list is in the
+order of time. An open photo has buttons for the photo before and after it, and so have the left and right arrow keys. The
+map follows.
+
+### Things seen in photos
+
+An open photo has **Something is missing here**: choose what it is, say it in a few words, then click the map or drag the
+pin. It starts 6 m in front of the camera. Paths, stairs, ramps, railings, walls, fronts and canopies can be drawn as a line. A thing
+already on the list that the photo may show too is offered under it, so one thing has all its photos.
+
+**To do** lists them by kind and state, and opens each with its photos. The pins on the map have the colour of the state,
+and **To-do pins on the map** hides them. The library file holds them. **Save** also writes them as a table and as GeoJSON for
+whoever edits the map. Nothing here changes the campus data.
+
+A script can make the list. Add its file like any other: `{"things": […]}`, a bare list, or a library file.
+
+```json
+{
+  "things": [
+    {
+      "id": "north-steps",
+      "kind": "stairs",
+      "state": "to add",
+      "title": "Steps from the bus loop to the court",
+      "at": [-122.8138, 53.8925],
+      "level": "outdoors",
+      "facts": { "steps": 12, "width_m": 2.4, "railing": "both sides" },
+      "notes": "Snow on the lowest steps.",
+      "photos": ["IMG_0123.HEIC", "0124"],
+      "changed": "2026-12-27T18:00:00.000Z"
+    }
+  ]
+}
+```
+
+| In a thing | What it is |
+| --- | --- |
+| `kind` | needed: `path`, `stairs`, `ramp`, `curb ramp`, `door`, `railing`, `wall`, `lamp`, `bench`, `bin`, `bike rack`, `sign`, `planter`, `building front`, `canopy`, `surface`, `room` or `other`. Another word becomes `other`, and the word a fact |
+| `state` | `to add`, `to fix`, `not sure` or `on the map`. `missing`, `wrong`, `extra` and `right` are read as these. Without one, `not sure` |
+| `at` or `line` | a point `[lng, lat]`, or a list of two or more. A place that is not on campus is left out |
+| `level` | as for a photo |
+| `facts` | names with a text, a number or yes/no. Any other field of the thing goes here too |
+| `photos` | ids, file names, or the number at the end of a name. One that is not here yet is found once its photo is added |
+| `id` | use the same one again to bring a thing up to date. Without one it is added anew each time |
+| `changed` | the later of two versions wins. A file without it does not undo what a person changed on the page |
+
 ### On the map
 
 Blue photos were taken outdoors and orange ones indoors; grey ones have neither recorded. **Colours show** changes to how well
@@ -4225,17 +4429,21 @@ place and the collection.
   the other photo, and calls it *rough*.
 - **On the model:** **Match to the model** opens the photo in the matching page above. **Save to photo map** brings
   the camera back, as *checked* once you have ticked **I checked the alignment**.
+- **Beside the model** shows the photo and the model of the walk from the same camera, side by side, swiped or blended
+  (`photos/BesideModel.tsx`). The map stays under it: drag either picture to turn the camera, or the red dot to move it. The next photo,
+  and **Something is missing here**, are there too. One renderer stays open for all the photos.
 - **Stand here** opens the walk at the photo's place and direction, for a look at the model from there.
 
 Only a person marks a place as checked.
 
 ### Keep it
 
-**Save** has three: **Places and notes** (the library file), **Everything, with the photos** (a ZIP that opens here again)
-and **Table for a spreadsheet**. Put the file in the folder with the photos. To go on elsewhere, add the photos and the file.
+**Save** has **Places, notes and to-do list** (the library file), **Everything, with the photos** (a ZIP that opens here again)
+and **Table for a spreadsheet**, and the to-do list as a table or for a map editor. A ZIP holds the smaller copies where
+those were kept. Put the file in the folder with the photos. To go on elsewhere, add the photos and the file.
 
 Limits: photos alike need the same things in view from nearly the same side, and blank corridors look alike everywhere.
-The floors are not drawn on this map. Several hundred photos fit in a browser; one that has no room left says so at the photo it stopped at.
+The floors are not drawn on this map. A browser that runs out of room goes over to smaller copies, then to small pictures only, and says so.
 Keep a library with other people's photos private.
 
 ## Compare Floors 4 and 5 on campus
@@ -4423,7 +4631,7 @@ registered facility drawings. The map cuts the upper slab around each
 descent, shades the risers and closes exposed edges under the landings.
 The two short runs to 14-290 and 14-292 end at platforms on Main.
 Rebuild these details with `python3 scripts/indoor-maps/facility_rooms.py`.
-The 4 m display storeys, heights of intermediate landings, thicknesses
+The 4 m storeys of the Sport Centre, heights of intermediate landings, thicknesses
 and continuation of runs across drawing breaks are schematic.
 They convey no additional access or field verification.
 
@@ -4440,6 +4648,9 @@ landing on Lower and the near landing on Upper. The paths meet on
 one tread visible in both plans. Its position is an estimated point
 for switching drawings. Each stair still counts as one transfer with
 no stop on Main. Stair-free trips continue to use the elevator.
+
+In the walk every flight of both buildings can be climbed and gone down, the door on the gymnasium stair's landing
+included. `walk/indoors.test.ts` walks all 20 both ways.
 
 ## Local Reviter interior review
 
