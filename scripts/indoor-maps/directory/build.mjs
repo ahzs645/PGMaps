@@ -207,7 +207,8 @@ export function problems(reviewed, { rooms: known, logos, packet } = {}) {
 
   const ids = new Set()
   for (const group of groups) {
-    const { id, name, kind, url, links, hours, icon, show, parent, logo, aka, floor, rooms, together, front } = group
+    const { id, name, kind, url, links, hours, phone, icon, show, parent, logo, aka, floor, rooms, together, front } =
+      group
     const say = (field, message) => found.push({ ...(typeof id === 'string' && { id }), field, message })
     if (!isId(id)) say('id', 'The id needs small letters and numbers with single hyphens, such as campus-farm.')
     else if (ids.has(id)) say('id', 'Another group already has the id ' + id + '.')
@@ -236,6 +237,9 @@ export function problems(reviewed, { rooms: known, logos, packet } = {}) {
       say('show', 'Choose ' + (show === 'logo' ? 'a logo' : 'an icon') + ' to show it as one on the map.')
     for (const message of linkProblems(links)) say('links', message)
     if (hours !== undefined) for (const message of hoursProblems(hours)) say('hours', message)
+
+    if (phone !== undefined && !(isText(phone) && /^\d{3}-\d{3}-\d{4}$/.test(phone)))
+      say('phone', 'Write the telephone number like 250-960-5555.')
 
     if (together !== undefined && typeof together !== 'boolean') say('together', 'Together is either on or off.')
     if (rooms !== undefined && !(Array.isArray(rooms) && rooms.every(isRecord))) {

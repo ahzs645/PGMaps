@@ -2,7 +2,7 @@
  * One floor of a building for someone who stands on it: `indoorParts`. The same drawings as the map's open floors, but with their cut walls carried up to the slab over them, a ceiling, and the closed buildings' windows.
  * Heights are those of the floor's drawing (`storeys.ts`). No DOM and no map.
  */
-import type { ClosedFaces } from '../floorOutside'
+import type { ClosedFaces } from '../closedBuildings'
 import { fromHall, hallFaces } from '../hallFrames'
 import { halls } from '../indoorMaterials'
 import { venueOf, type Storey } from '../mapFloors'
@@ -11,6 +11,7 @@ import { addFloor, around, plates, type Drawings } from './indoorFloor'
 import { clearOfHalls, hallRoofs, roofsOver } from './indoorRoofs'
 import { addShell, isGlass, shellFaces } from './indoorShell'
 import type { Part } from './part'
+import { addRoundCeiling } from './roundRoom'
 import { CELL, heightGrid, SLAB, slabOf, storeyDrop, storeysWith, zeroOf, type HeightGrid } from './storeys'
 import { isLevel, STOREY } from './venueFloor'
 
@@ -143,6 +144,7 @@ export function indoorParts({ floor, drawings, closed, dark = false }: IndoorInp
   }
 
   const standing = add(start)
+  if (floor === '1') addRoundCeiling(faces)
   // The drawing leaves narrow gaps in the floor, along the edges of ramps and under some walls.
   if (!small)
     standing.gaps().each((x, z, height) => {

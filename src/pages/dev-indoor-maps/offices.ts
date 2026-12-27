@@ -39,6 +39,8 @@ export type OfficeGroup = {
   /** Pages besides its website, such as a booking form or a menu. */
   links?: DirectoryLink[]
   hours?: Hours
+  /** Its public desk. Nobody's own number. */
+  phone?: string
   note?: string
   /** Where it is when no room is known. */
   place?: string

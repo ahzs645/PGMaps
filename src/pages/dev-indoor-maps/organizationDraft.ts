@@ -368,6 +368,7 @@ const steps: Partial<Record<keyof ReviewedGroup, string>> = {
   aka: 'change search words',
   parent: 'change what it is part of',
   logo: 'change logo',
+  phone: 'change telephone',
   note: 'change note',
   place: 'change where it is',
   together: 'change rooms shown as one',

@@ -3,6 +3,8 @@ import { forestryNode, forestryStop, indoors, type CampusMapData, type Destinati
 import { hallPlace, hallPlaceByKey } from './hallSpots'
 import { sportRoom, sportStop } from './sportCentre'
 import type { Profile } from './campus'
+import { closureParam, readClosures } from './closureLink'
+import type { OutOfService } from './campusRules'
 import { entranceCandidates } from './entrances'
 import type { ModelRoom } from './modelNumbers'
 import { officePlace, type OfficePlace } from './offices'
@@ -18,9 +20,12 @@ type SavedTrip = {
   index?: number
   /** When it is walked, in campus time. Now, when left out. */
   at?: string
+  /** Lifts and stairs that the screen the link came from knew to be closed. */
+  out?: OutOfService['at'][]
 }
 
-function destination({ directory, network, floors }: CampusMapData, id: string): Destination | undefined {
+/** The place a link names. */
+export function destination({ directory, network, floors }: CampusMapData, id: string): Destination | undefined {
   if (!id || id.length > 128) return
   const facility = facilityPlace(network, id)
   if (facility) return facility
@@ -60,6 +65,7 @@ export function readRoute(campus: CampusMapData, search: string): SavedTrip | un
   if (!from || !to || (profile !== 'walk' && profile !== 'strict' && profile !== 'nosteps')) return
   const step = Number(params.get('instruction'))
   const at = params.get('at') ?? ''
+  const out = readClosures(params)
   const allowed = new Set([...entranceCandidates(campus.network).map((e) => e.room), sportRoom])
   return {
     from,
@@ -69,6 +75,7 @@ export function readRoute(campus: CampusMapData, search: string): SavedTrip | un
     via: params.get('via') === 'outside',
     excluded: new Set(params.getAll('exclude').filter((room) => allowed.has(room))),
     at: readCampusTime(at) && at,
+    ...(out.length && { out }),
     index: Number.isSafeInteger(step) && step > 0 ? step - 1 : undefined,
   }
 }
@@ -101,7 +108,8 @@ export function routeParams(search: string, trip?: SavedTrip) {
   const params = new URLSearchParams(search)
   // A floor is also a developer's view, unless it came with a room.
   if (params.has('room') || (params.has('from') && !params.has('to'))) params.delete('floor')
-  for (const key of ['room', 'from', 'to', 'via', 'profile', 'exclude', 'lift', 'instruction', 'at']) params.delete(key)
+  for (const key of ['room', 'from', 'to', 'via', 'profile', 'exclude', 'lift', 'instruction', 'at', 'out'])
+    params.delete(key)
   if (trip) {
     params.delete('view')
     const id = (p: Destination) => (indoors(p) ? p.key : p.id)
@@ -112,6 +120,7 @@ export function routeParams(search: string, trip?: SavedTrip) {
     if (trip.via) params.set('via', 'outside')
     for (const room of trip.excluded) params.append('exclude', room)
     if (trip.at) params.set('at', trip.at)
+    for (const climb of trip.out ?? []) params.append('out', closureParam(climb))
     if (trip.index !== undefined) params.set('instruction', String(trip.index + 1))
   }
   return params

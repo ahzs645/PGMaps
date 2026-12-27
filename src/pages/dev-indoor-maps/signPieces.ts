@@ -252,6 +252,26 @@ function walker(add: Piece, on: Face, low: number) {
   part([0.13, 0.22], [0.16, 0.25], [0.05, 0.43], [0.04, 0.37])
 }
 
+/** A green panel with OFFICE over an arrow to the left. */
+function office(add: Piece, at: ReturnType<typeof placed>, wide: number, low: number, high: number) {
+  block(add, at, wide, 0.03, low, high, METAL)
+  const tall = high - low
+  for (const on of sides(at, 0.03, false)) {
+    patch(add, on, [-wide / 2, wide / 2], [low, high], GREEN)
+    const size = tall * 0.32
+    letter(add, on, 'OFFICE', -written('OFFICE', size).wide / 2, low + tall * 0.54, size, WHITE)
+    const middle = low + tall * 0.27
+    const [tip, neck, half] = [-0.3 * wide, -0.2 * wide, tall * 0.03]
+    patch(add, on, [neck, 0.3 * wide], [middle - half, middle + half], WHITE, 0.012)
+    const head: Corners = [
+      [tip, middle],
+      [neck, middle - 3 * half],
+      [neck, middle + 3 * half],
+    ]
+    flat(add, on, head, WHITE, 0.012)
+  }
+}
+
 type Draw = (
   add: Piece,
   at: ReturnType<typeof placed>,
@@ -369,7 +389,7 @@ const shapes: Record<SignShape, Draw> = {
     block(add, at, 0.84, 0.04, 1.78, 2.02, METAL)
     for (const on of sides(at, 0.04, false)) {
       patch(add, on, [-0.42, 0.42], [1.78, 2.02], PINE)
-      letter(add, on, 'Pay Station', -0.22, 1.85, 0.1, WHITE)
+      letter(add, on, 'Pay Station', -written('Pay Station', 0.1).wide / 2, 1.85, 0.1, WHITE)
       patch(add, on, [-0.49, 0.49], [1, 1.72], WHITE)
       letter(add, on, 'PAY PARKING', -0.27, 1.5, 0.08, INK)
       patch(add, on, [-0.49, 0], [1, 1.42], PINE, 0.012)
@@ -385,6 +405,9 @@ const shapes: Record<SignShape, Draw> = {
       lines(add, on, [-0.23, 0.23], 1.55, 0.042, [1, 1], GOLD)
     }
   },
+  /** From the edge of a canopy's ceiling, and on a wall beside it. */
+  'office-hung': (add, at) => office(add, at, 0.54, 2.27, 2.57),
+  'office-wall': (add, at) => office(add, at, 1, 2, 2.5),
   /** The campus rules, tied to a deck's railing. Its place is on the deck, half a metre behind the railing. */
   'rail-board'(add, at) {
     const board: typeof at = (ahead, right, up) => at(0.5 + ahead, right, up)
@@ -431,6 +454,42 @@ const shapes: Record<SignShape, Draw> = {
   crossing: (add, at, { both, foot }) =>
     road(add, at, foot, both, [
       { outline: box(0.3, 2, 2.75), colour: WHITE, paint: (add, on) => walker(add, on, 2.1) },
+    ]),
+  /** Under a crossing sign on its post. */
+  charging: (add, at, { both, foot }) =>
+    road(add, at, foot, both, [
+      {
+        outline: box(0.16, 1.46, 1.98),
+        colour: BLUE,
+        paint(add, on) {
+          // A pump with its plug, over three lines of small words.
+          patch(add, on, [-0.08, 0.03], [1.7, 1.92], WHITE, 0.012)
+          patch(add, on, [-0.06, 0.01], [1.83, 1.89], BLUE, 0.024)
+          patch(add, on, [-0.1, 0.05], [1.68, 1.7], WHITE, 0.012)
+          patch(add, on, [0.03, 0.08], [1.73, 1.75], WHITE, 0.012)
+          patch(add, on, [0.07, 0.09], [1.73, 1.86], WHITE, 0.012)
+          patch(add, on, [0.055, 0.105], [1.86, 1.9], WHITE, 0.012)
+          for (const [half, top] of [
+            [0.11, 1.65],
+            [0.1, 1.59],
+            [0.09, 1.53],
+          ])
+            patch(add, on, [-half, half], [top - 0.035, top], WHITE, 0.012)
+        },
+      },
+      {
+        outline: box(0.16, 1.26, 1.45),
+        colour: WHITE,
+        paint(add, on) {
+          patch(add, on, [-0.11, 0.04], [1.335, 1.375], BLUE, 0.012)
+          const head: Corners = [
+            [0.04, 1.295],
+            [0.11, 1.355],
+            [0.04, 1.415],
+          ]
+          flat(add, on, head, BLUE, 0.012)
+        },
+      },
     ]),
   speed: (add, at, { both, foot }) =>
     road(add, at, foot, both, [

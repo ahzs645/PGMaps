@@ -7,7 +7,7 @@ import { belowToolbar, cameraTop, SHORT } from './mobileToolbar'
 import { doorWalks } from './deckWalk'
 import type { EditorMapView } from './editorMapView'
 import { campusFlight, type CampusFlight } from './campusFlight'
-import { outdoorRoute, pathCeiling } from './outdoorVisibility'
+import { outdoorRoute, pathsShown } from './outdoorVisibility'
 import { BuildingLookChoice } from './BuildingLookChoice'
 import { StandingChoice } from './StandingChoice'
 import { CampusGround, CampusModel } from './CampusModel'
@@ -56,7 +56,7 @@ import { StallNumbers } from './StallNumbers'
 import { city, cityLines, extent, fitCampus, original, pixel, shellHash } from './alignment'
 import { MatchCorners } from './MatchCorners'
 import { doorwayLines, initialDraft, type Journey } from './campusJourney'
-import { FloorLayers, type FloorPicker, type Storeys } from './FloorLayers'
+import { FloorLayers, type FloorPicker, type Storeys, type WholeBuildings } from './FloorLayers'
 import { FitButton, FitSlot } from './FitButton'
 import { fenceThing, type FencedArea } from './fencePieces'
 import { isBump } from './bumpPieces'
@@ -663,6 +663,10 @@ export default function CityMap({
   const [refit, setRefit] = useState<{ from: Aim; aim: Aim }>()
   const floors = useRef<FloorPicker>(null)
   const standing = useRef<Float32Array | undefined>(undefined)
+  const whole = useRef<WholeBuildings>({})
+  const keepWhole = useCallback((buildings: WholeBuildings) => {
+    whole.current = { ...whole.current, ...buildings }
+  }, [])
   const stood = useRef<Record<string, Float32Array | undefined>>({})
   const keepStanding = useCallback((layer: string, vertices?: Float32Array) => {
     stood.current[layer] = vertices
@@ -762,7 +766,7 @@ export default function CityMap({
     return groundTraces(network, data.levels, hidden)
   }, [data, network, modeled])
   const filter = useMemo(
-    () => (inside && covered ? ['<=', ['get', 'level'], pathCeiling(covered)] : undefined),
+    () => (inside && covered ? ['<=', ['get', 'level'], pathsShown(covered)] : undefined),
     [inside, covered],
   )
   const traces = { ...data, working, filter }
@@ -983,6 +987,7 @@ export default function CityMap({
               fit={fit}
               floors={floors}
               onStanding={keepStanding}
+              onWhole={keepWhole}
               dark={dark && base === 'map'}
               upperWalk={data.upperWalk}
               outdoorPaths={outdoorPaths || !!planner}
@@ -1002,8 +1007,8 @@ export default function CityMap({
           {(seen.near || inside) && !planEditor && (
             <FloorLayers
               ref={floors}
-              entrances={network}
               standing={standing}
+              whole={whole}
               campus={visitor}
               fit={fit}
               dark={dark}

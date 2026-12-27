@@ -6,6 +6,7 @@ import { pageDem } from '@/lib/offlinePacks/web/pageDem'
 import { MapTerrain, type MapTerrainProps } from '@/components/ui/map-layers'
 import type { TreeSource } from './skiDestinations'
 import { SkiForest } from './SkiForest'
+import { lookChanges, type SkiLook } from './looks'
 import {
   reliefPlace,
   WINTER,
@@ -14,6 +15,7 @@ import {
   contourLabelPaint,
   contourLinePaint,
   CONTOUR_LABEL_ZOOM,
+  type WinterPalette,
 } from './winterStyle'
 
 // Mapterhorn's tiles, or a downloaded area's when the page opened with no network (docs/offline-packs.md, The web).
@@ -22,14 +24,10 @@ const DEM: MapTerrainProps['dem'] = SKI_DEM
 const [TILES] = DEM.tiles
 // The contours read two zooms short of Mapterhorn's 512-pixel tiles; a pack's 256-pixel tiles stop at 12 already.
 const CONTOUR_DEM_ZOOM = SKI_DEM.tileSize === 512 ? SKI_DEM.maxZoom - 2 : SKI_DEM.maxZoom
-const SKY: maplibregl.SkySpecification = {
-  'sky-color': '#a8cbe4',
-  'horizon-color': '#f3f8fb',
-  'fog-color': '#f7fafc',
-  'sky-horizon-blend': 0.6,
-  'horizon-fog-blend': 0.6,
-  'fog-ground-blend': 0.75,
-  'atmosphere-blend': 0,
+
+const paint = (map: maplibregl.Map, layer: string, values: Record<string, unknown>) => {
+  for (const [property, value] of Object.entries(values))
+    map.setPaintProperty(layer, property as Parameters<maplibregl.Map['setPaintProperty']>[1], value as never)
 }
 
 const CONTOURS = 'ski-contours'
@@ -56,14 +54,35 @@ const showContours = (map: maplibregl.Map, visible: boolean) => {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none')
 }
 
-/** Shown or hidden in place, never added again: hidden lines ask for no tiles, and showing them keeps those read. */
-function Contours({ beforeId, visible }: { beforeId: string | undefined; visible: boolean }) {
+const paintContours = (map: maplibregl.Map, palette: WinterPalette) => {
+  const [minor, major, height] = CONTOUR_LAYERS
+  if (!map.getLayer(minor)) return
+  paint(map, minor, contourLinePaint(false, palette))
+  paint(map, major, contourLinePaint(true, palette))
+  paint(map, height, contourLabelPaint(palette))
+}
+
+/** Shown, hidden and coloured in place, never added again: hidden lines ask for no tiles, and showing them keeps those read. */
+function Contours({
+  beforeId,
+  visible,
+  palette,
+}: {
+  beforeId: string | undefined
+  visible: boolean
+  palette: WinterPalette
+}) {
   const { map, isLoaded } = useMap()
   const shown = useRef(visible)
   useEffect(() => {
     shown.current = visible
     if (map && isLoaded && map.getStyle()) showContours(map, visible)
   }, [map, isLoaded, visible])
+  const colours = useRef(palette)
+  useEffect(() => {
+    colours.current = palette
+    if (map && isLoaded && map.getStyle()) paintContours(map, palette)
+  }, [map, isLoaded, palette])
   useEffect(() => {
     if (!map || !isLoaded) return
     let gone = false
@@ -79,7 +98,7 @@ function Contours({ beforeId, visible }: { beforeId: string | undefined; visible
         'source-layer': 'contours',
         filter: major ? ['>', ['get', 'level'], 0] : ['==', ['get', 'level'], 0],
         layout: { 'line-join': 'round' },
-        paint: contourLinePaint(major),
+        paint: contourLinePaint(major, colours.current),
       })
       map.addLayer(line(false), under)
       map.addLayer(line(true), under)
@@ -97,7 +116,7 @@ function Contours({ beforeId, visible }: { beforeId: string | undefined; visible
             'Noto Sans Regular',
             'Noto Sans CJK JP Regular',
           ]),
-          paint: contourLabelPaint(),
+          paint: contourLabelPaint(colours.current),
         },
         under,
       )
@@ -123,6 +142,9 @@ export function SkiRelief({
   exaggeration,
   shading,
   winter,
+  trees,
+  look,
+  style,
   treeSource,
   coverUrl,
   treesUrl,
@@ -137,6 +159,11 @@ export function SkiRelief({
   shading: number
   /** The winter map, not imagery. */
   winter: boolean
+  /** The single trees, on the winter map only. */
+  trees: boolean
+  look: SkiLook
+  /** The street map before any look, and the look it was put on the map in; null when it did not load. */
+  style: { base: maplibregl.StyleSpecification; look: SkiLook } | null
   treeSource: TreeSource
   coverUrl: string
   treesUrl: string
@@ -151,11 +178,26 @@ export function SkiRelief({
     setBeforeId(reliefPlace(map.getStyle().layers.map((layer) => layer.id)))
     setPlaced(true)
   }, [map, isLoaded])
-  // MapLibre shades steep ground black unless told otherwise, which turns a mountain to slate.
+  // The look goes on in place: a new style would blank the map. A style loaded again starts from its own look.
+  const painted = useRef(style?.look)
   useEffect(() => {
-    if (placed && map?.getLayer('ski-hillshade'))
-      map.setPaintProperty('ski-hillshade', 'hillshade-accent-color', WINTER.steep)
-  }, [map, placed])
+    if (!map || !isLoaded || !placed) return
+    if (style && painted.current && painted.current !== look) {
+      for (const { layer, property, value } of lookChanges(style.base, painted.current, look))
+        if (map.getLayer(layer)) paint(map, layer, { [property]: value })
+      painted.current = look
+    }
+    // MapLibre shades steep ground black unless told otherwise, which turns a mountain to slate.
+    if (map.getLayer('ski-hillshade'))
+      paint(map, 'ski-hillshade', {
+        'hillshade-shadow-color': look.palette.shadow,
+        'hillshade-highlight-color': look.palette.highlight,
+        'hillshade-accent-color': look.palette.steep,
+      })
+  }, [map, isLoaded, placed, look, style])
+  useEffect(() => {
+    if (!isLoaded) painted.current = style?.look
+  }, [isLoaded, style])
   if (!placed) return null
   return (
     <>
@@ -165,12 +207,13 @@ export function SkiRelief({
         terrain={terrain}
         exaggeration={exaggeration}
         hillshadeIntensity={shading}
+        // One pair for good: a change of these adds the terrain again. The look's own go on above.
         hillshadeShadowColor={WINTER.shadow}
         hillshadeHighlightColor={WINTER.highlight}
         beforeId={beforeId}
-        sky={SKY}
+        sky={look.sky}
       />
-      <Contours beforeId={beforeId} visible={winter && contours} />
+      <Contours beforeId={beforeId} visible={winter && contours} palette={look.palette} />
       <SkiForest
         treeSource={treeSource}
         coverUrl={coverUrl}
@@ -178,6 +221,9 @@ export function SkiRelief({
         beforeId="ski-hillshade"
         treesBeforeId={treesBeforeId}
         visible={winter}
+        trees={trees}
+        palette={look.palette}
+        dark={look.dark}
       />
     </>
   )

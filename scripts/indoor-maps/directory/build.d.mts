@@ -52,6 +52,8 @@ export type DirectoryGroup = {
   links?: DirectoryLink[]
   /** Opening hours. `source` and `checked` are always given. */
   hours?: Hours
+  /** The public desk's own number, like 250-960-5555. Never a person's. */
+  phone?: string
   note?: string
   place?: string
   /** The floor it is on, where no room is published. */

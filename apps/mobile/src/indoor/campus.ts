@@ -1,5 +1,6 @@
 import { outdoorLevels, outdoorRuns } from '@/pages/dev-indoor-maps/outdoorVisibility'
 import { withLowerFloors } from '@/pages/dev-indoor-maps/lowerFloors'
+import { withoutHiddenPlaces } from '@/pages/dev-indoor-maps/hiddenPlaces'
 import { withRoomNames } from '@/pages/dev-indoor-maps/roomNames'
 import type { Campus, Outline, Visitor } from '@/pages/dev-indoor-maps/campus'
 import { floorName } from '@/pages/dev-indoor-maps/campus'
@@ -21,6 +22,7 @@ import { tripGuide } from '@/pages/dev-indoor-maps/tripGuide'
 import { createWalking, distanceText } from '@/pages/dev-indoor-maps/walking'
 import { readPlace, readRoute, routeParams } from '@/pages/dev-indoor-maps/routeLink'
 import { readCampusTime } from '@/pages/dev-indoor-maps/openHours'
+import { withClosures } from '@/pages/dev-indoor-maps/closureLink'
 import { timedRules } from '@/pages/dev-indoor-maps/campusRules'
 import trails from '@/pages/dev-indoor-maps/trails.json?raw'
 import approaches from '@/pages/dev-indoor-maps/approaches.json?raw'
@@ -48,7 +50,7 @@ export function located(place: CampusPlace): Destination {
 export function loadCampus(campus: Campus): CampusMapData {
   if (campus.outlineHash !== shellHash) throw Error('Campus placement needs updating.')
   return {
-    ...withRoomNames(withLowerFloors(campus)),
+    ...withRoomNames(withoutHiddenPlaces(withLowerFloors(campus))),
     network: createWalking(JSON.parse(trails), JSON.parse(paths), JSON.parse(approaches), JSON.parse(pathEdits)),
   }
 }
@@ -57,9 +59,9 @@ export function loadCampus(campus: Campus): CampusMapData {
 export function openLink(campus: CampusMapData & { modelRooms: ModelRoom[] }, query: string): SceneEvent | undefined {
   const saved = readRoute(campus, query)
   if (saved) {
-    const { profile, lift = false, via, excluded, index, at } = saved
+    const { profile, lift = false, via, excluded, index, at, out } = saved
     const from = located(saved.from)
-    const route = { from, to: located(saved.to), profile, lift, outside: via, excluded: [...excluded], at }
+    const route = { from, to: located(saved.to), profile, lift, outside: via, excluded: [...excluded], at, closed: out }
     return { type: 'opened', from, route, index }
   }
   const place = readPlace(campus, query)
@@ -170,12 +172,12 @@ export function solve(
   signal: AbortSignal,
   packaged: Pick<TripRequest, 'worker' | 'stepMap' | 'rules' | 'at'> = {},
 ) {
-  const { at, ...asked } = input
+  const { at, closed, ...asked } = input
   const { from, to } = asked
   const outside = !sameFacility(from, to) && (input.outside || !indoors(from) || !indoors(to))
   return planTrip(
     {
-      rules: shippedRules,
+      rules: withClosures(shippedRules, closed),
       at: at ? readCampusTime(at) : undefined,
       ...packaged,
       ...asked,
@@ -210,6 +212,13 @@ export function itinerary(
     overview: route.overview,
     slope: ground && walks?.length ? joinProfiles(walks.map((walk) => walkProfile(walk, ground))) : undefined,
     extent,
-    link: '?' + routeParams('', { ...input, via: input.outside, excluded: new Set(input.excluded) }).toString(),
+    link:
+      '?' +
+      routeParams('', {
+        ...input,
+        via: input.outside,
+        excluded: new Set(input.excluded),
+        out: input.closed,
+      }).toString(),
   }
 }

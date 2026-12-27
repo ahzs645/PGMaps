@@ -13,11 +13,11 @@ import { leavesOnGround } from './groundDoors'
 import labUrl from './lab-exterior.bin?url&inline'
 import { withLawn } from './labLawn'
 import { withLoadingBay } from './loadingBay'
+import type { Outline } from './campus'
 import type { Venue } from './mapFloors'
 import { withOutside } from './outside'
 import { outsideOf } from './outsideGroups'
 import raisedWalls from './raised-walls.json'
-import type { ClosedFaces } from './floorOutside'
 import type { Shell } from './shellFaces'
 import sportUrl from './sport-exterior.bin?url&inline'
 import storeys from './wall-storeys.json'
@@ -73,7 +73,10 @@ export function closedDoors(network: Walking) {
   return own
 }
 
-/** The main buildings from outside, for an open floor to show those that do not have it (`floorOutside.ts`). Or another. */
+/** The closed exterior, with the name of what each corner is made of where the look has materials. */
+export type ClosedFaces = Pick<Outline, 'positions' | 'colors' | 'indices'> & { material?: (index: number) => string }
+
+/** A building from outside, for the walk through its rooms. */
 export function closedFaces(doors: string, materials?: Materials, venue: Venue = 'main'): ClosedFaces {
   const { simple, real } = closedWith(doors, materials)
   if (!materials || !real) return simple[venue]

@@ -19,6 +19,9 @@ interface ColoredVertexLayerOptions {
   hidden?: number
   /** Keep the mesh below this local Z opaque during a fade. Requires a ceiling shader uniform. */
   opaqueBelowZ?: () => number | undefined
+  /** A number from 0 to 31 for each vertex, and which of them stay above `opaqueBelowZ`, one bit each. Those
+   * replace the terrain only from the vertex `from` on. */
+  groups?: { of: Uint8Array; kept: () => number; from?: number }
   /** More for each vertex, `size` numbers under one name, with a table of vec4 for the vertex shader to look up. */
   extra?: { name: string; size: number; values: Float32Array; table: { name: string; values: Float32Array } }
 }
@@ -36,11 +39,14 @@ export function coloredVertexLayer({
   replaceTerrain,
   hidden = 0,
   opaqueBelowZ,
+  groups,
   extra,
 }: ColoredVertexLayerOptions): CustomLayerInterface {
   let program: WebGLProgram | null = null
   let buffer: WebGLBuffer | null = null
   let extraBuffer: WebGLBuffer | null = null
+  let groupBuffer: WebGLBuffer | null = null
+  let kept: WebGLUniformLocation | null = null
   let vao: WebGLVertexArrayObject | null = null
   let matrixLocation: WebGLUniformLocation | null = null
   let ceiling: WebGLUniformLocation | null = null
@@ -48,10 +54,12 @@ export function coloredVertexLayer({
   const release = (gl: WebGL2RenderingContext) => {
     if (buffer) gl.deleteBuffer(buffer)
     if (extraBuffer) gl.deleteBuffer(extraBuffer)
+    if (groupBuffer) gl.deleteBuffer(groupBuffer)
     if (vao) gl.deleteVertexArray(vao)
     if (program) gl.deleteProgram(program)
     buffer = null
     extraBuffer = null
+    groupBuffer = null
     vao = null
     program = null
     matrixLocation = null
@@ -108,6 +116,16 @@ export function coloredVertexLayer({
           gl.useProgram(program)
           gl.uniform4fv(gl.getUniformLocation(program, extra.table.name), extra.table.values)
         }
+        if (groups) {
+          groupBuffer = gl.createBuffer()
+          if (!groupBuffer) throw Error('Could not allocate a LiDAR vertex buffer')
+          gl.bindBuffer(gl.ARRAY_BUFFER, groupBuffer)
+          gl.bufferData(gl.ARRAY_BUFFER, groups.of, gl.STATIC_DRAW)
+          const location = gl.getAttribLocation(program, 'part')
+          gl.enableVertexAttribArray(location)
+          gl.vertexAttribPointer(location, 1, gl.UNSIGNED_BYTE, false, 0, 0)
+          kept = gl.getUniformLocation(program, 'kept')
+        }
         matrixLocation = gl.getUniformLocation(program, 'matrix')
         if (opaqueBelowZ) ceiling = gl.getUniformLocation(program, 'ceiling')
       } catch (error) {
@@ -133,6 +151,7 @@ export function coloredVertexLayer({
           projection[row] * origin[0] + projection[4 + row] * origin[1] + projection[8 + row] * z + projection[12 + row]
       gl.useProgram(program)
       gl.uniformMatrix4fv(matrixLocation, false, matrix)
+      if (groups && kept) gl.uniform1ui(kept, groups.kept())
       gl.enable(gl.DEPTH_TEST)
       gl.depthFunc(gl.LEQUAL)
       gl.depthMask(true)
@@ -147,7 +166,14 @@ export function coloredVertexLayer({
           // The normal draw still resolves the nearest face of the entire mesh.
           gl.depthFunc(gl.ALWAYS)
           const [first, end] = typeof replaceTerrain === 'function' ? replaceTerrain() : replaceTerrain
-          gl.drawArrays(mode, first, end - first)
+          const between = groups?.from ?? first
+          if (groups && kept && between > first) {
+            // Above the cut the ground still hides these where it is higher.
+            gl.uniform1ui(kept, 0)
+            gl.drawArrays(mode, first, between - first)
+            gl.uniform1ui(kept, groups.kept())
+          }
+          gl.drawArrays(mode, Math.max(first, between), end - Math.max(first, between))
           gl.depthFunc(gl.LEQUAL)
         }
         if (hidden) gl.drawArrays(mode, 0, hidden)

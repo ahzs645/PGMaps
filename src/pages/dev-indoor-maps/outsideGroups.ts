@@ -23,4 +23,11 @@ export const outsideGroups = [
   healthLearning,
   westFront,
 ].flatMap(({ groups }) => groups as unknown as OutsideGroup[])
-export const outsideOf = (on: OutsideGroup['on']) => outsideGroups.filter((group) => group.on === on)
+/** The same list each time, as what is made from it is kept by it. */
+const byVenue = new Map<OutsideGroup['on'], OutsideGroup[]>()
+
+export const outsideOf = (on: OutsideGroup['on']) => {
+  const found = byVenue.get(on) ?? outsideGroups.filter((group) => group.on === on)
+  byVenue.set(on, found)
+  return found
+}
