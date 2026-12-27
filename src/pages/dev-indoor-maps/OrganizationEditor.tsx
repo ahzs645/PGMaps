@@ -546,7 +546,7 @@ function Form(props: FormProps) {
   const errorOf = (field: string) => wrong.find((p) => p.id === id && p.field === field)?.message
   const set = (field: keyof ReviewedGroup, value: unknown, typed = false) =>
     edit((desk) => changeGroup(desk, id, { [field]: value }), typed ? id + '/' + field : undefined)
-  const field = (key: 'name' | 'short' | 'url' | 'note' | 'place') => ({
+  const field = (key: 'name' | 'short' | 'url' | 'note' | 'place' | 'phone') => ({
     className: FORM_INPUT_CLASS,
     value: group[key] ?? '',
     onChange: (e: { target: { value: string } }) => set(key, e.target.value, true),
@@ -687,6 +687,9 @@ function Form(props: FormProps) {
           </option>
           <option value="name">Name</option>
         </SelectField>
+        <FormField label="Telephone" error={errorOf('phone')}>
+          <input {...field('phone')} inputMode="tel" placeholder="250-960-5555" />
+        </FormField>
         <FormField label="Note" error={errorOf('note')}>
           <textarea {...field('note')} rows={3} />
         </FormField>

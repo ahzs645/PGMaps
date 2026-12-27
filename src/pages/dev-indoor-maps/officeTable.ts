@@ -40,7 +40,7 @@ const lines = (cell: string) =>
     .filter(Boolean)
 const text = (
   name: string,
-  key: 'name' | 'short' | 'url' | 'note' | 'place' | 'parent' | 'logo' | 'front',
+  key: 'name' | 'short' | 'url' | 'phone' | 'note' | 'place' | 'parent' | 'logo' | 'front',
 ): Column => ({
   name,
   write: (group) => group[key] ?? '',
@@ -181,7 +181,9 @@ const columns: Column[] = [
   {
     name: 'hours',
     write: (group) => (group.hours ? writeWeek(group.hours) : ''),
-    read: (cell, { hours }) => withHours(hours, { week: readWeek(cell) }),
+    // An empty cell takes the hours away, with where they came from, so a table without those columns can do it.
+    read: (cell, { hours }) =>
+      cell || hours?.dates ? withHours(hours, { week: readWeek(cell) }) : { hours: undefined },
   },
   {
     name: 'special dates',
@@ -216,6 +218,7 @@ const columns: Column[] = [
     write: (group) => group.show ?? '',
     read: (cell) => ({ show: oneOf(shows, cell, 'a way to show it') }),
   },
+  text('telephone', 'phone'),
   text('note', 'note'),
 ]
 
