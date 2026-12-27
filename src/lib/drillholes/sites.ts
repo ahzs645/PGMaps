@@ -46,6 +46,9 @@ export interface Assay {
 }
 
 export interface HoleData {
+  /** Source rows with no usable depth interval, and metal fields outside the numeric format. */
+  invalidDepths?: number
+  invalidGrades?: number
   log: Interval[]
   assays: Assay[]
 }
@@ -85,6 +88,18 @@ const numberOf = (value: string | undefined) => {
   if (value === undefined || value.trim() === '') return null
   const number = Number(value)
   return Number.isFinite(number) ? number : null
+}
+
+/** Keep the map maxima and the log on the same set of measurements. */
+export function intervalOf(row: readonly string[], at: Table['at']) {
+  const from = numberOf(row[at.from])
+  const to = numberOf(row[at.to])
+  return from !== null && from >= 0 && to !== null && to > from ? { from, to } : null
+}
+
+export function assayValue(text: string | undefined) {
+  const value = numberOf(text)
+  return value !== null && value >= 0 ? value : null
 }
 
 const reader = ({ at }: Table) => {
@@ -188,20 +203,33 @@ export function readHole(data: DrillholePackage, site: Site): HoleData {
   const logs = data.table(`logs-${part}`)
   const assays = data.table(`assays-${part}`)
   const log = reader(logs)
-  const assay = reader(assays)
-  const span = (read: typeof log, row: string[]) => ({
-    from: read.number(row, 'from') ?? 0,
-    to: read.number(row, 'to') ?? 0,
-  })
+  let invalidDepths = 0
+  let invalidGrades = 0
+  const intervals = <T>(table: Table, read: (row: string[]) => T) =>
+    table.rows
+      .filter((row) => row[table.at.id] === id)
+      .flatMap((row) => {
+        const span = intervalOf(row, table.at)
+        if (!span) {
+          invalidDepths++
+          return []
+        }
+        return [{ ...span, ...read(row) }]
+      })
   return {
-    log: logs.rows
-      .filter((row) => log.text(row, 'id') === id)
-      .map((row) => {
-        const group = log.number(row, 'group') ?? NOT_GROUPED
-        return { ...span(log, row), group: group in GROUPS ? group : NOT_GROUPED, unit: log.text(row, 'unit') }
+    log: intervals(logs, (row) => {
+      const group = log.number(row, 'group') ?? NOT_GROUPED
+      return { group: group in GROUPS ? group : NOT_GROUPED, unit: log.text(row, 'unit') }
+    }),
+    assays: intervals(assays, (row) => ({
+      values: METALS.map(({ column }) => {
+        const text = row[assays.at[column]]
+        const value = assayValue(text)
+        if (value === null && text?.trim()) invalidGrades++
+        return value
       }),
-    assays: assays.rows
-      .filter((row) => assay.text(row, 'id') === id)
-      .map((row) => ({ ...span(assay, row), values: METALS.map(({ column }) => assay.number(row, column)) })),
+    })),
+    invalidDepths,
+    invalidGrades,
   }
 }

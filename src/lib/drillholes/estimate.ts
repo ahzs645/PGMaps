@@ -53,6 +53,11 @@ export interface GradeModel {
 export const strideOf = ({ cutoffs }: GradeModel) => 3 + cutoffs.length
 
 export interface HoldOut {
+  /** Valid composites, including those the remaining holes could not reach. */
+  available: number
+  /** Distinct hidden holes with a prediction and with at least one likely call. */
+  testedHoles: number
+  likelyHoles: number
   /** Measured lengths that the other holes gave an estimate for. */
   compared: number
   /** Of those, how many measure at least the cut-off, are likely to, and both. */
@@ -63,10 +68,12 @@ export interface HoldOut {
 
 /** Fewer measured lengths than this say little about how good an estimate is. */
 const LEAST_COMPARED = 50
-export const isChecked = ({ compared, measured }: HoldOut) => compared >= LEAST_COMPARED && measured > 0
+/** A single hit (or a run in one hole) is too little evidence to give the body solid colour. */
+export const LEAST_LIKELY = 10
+export const isChecked = ({ compared, testedHoles }: HoldOut) => compared >= LEAST_COMPARED && testedHoles >= 2
 /** Whether what is called likely was right at least half the time. Only then may it be drawn as solid. */
 export const isBorneOut = (check: HoldOut) =>
-  isChecked(check) && check.estimated > 0 && check.both * 2 >= check.estimated
+  isChecked(check) && check.likelyHoles >= 2 && check.estimated >= LEAST_LIKELY && check.both * 2 >= check.estimated
 
 /** Holes ready to estimate from: composited, and without copies of the same hole. */
 export function compositeHoles(holes: readonly PlacedHole[], metal: number): CompositeHole[] {
@@ -75,8 +82,10 @@ export function compositeHoles(holes: readonly PlacedHole[], metal: number): Com
     const samples = withoutOverlaps(samplesOf(hole.assays, metal))
     const place = [...hole.top, ...hole.direction].map((part) => part.toFixed(3)).join()
     if (!samples.length || seen.has(place)) return []
+    const values = composite(samples, hole.length)
+    if (!values.some(Number.isFinite)) return []
     seen.add(place)
-    return [{ id: hole.site.id, top: hole.top, direction: hole.direction, values: composite(samples, hole.length) }]
+    return [{ id: hole.site.id, top: hole.top, direction: hole.direction, values }]
   })
 }
 
@@ -162,20 +171,18 @@ function chancesAt(
   south: number,
   reach: number,
   chances: number[],
-  without = -1,
 ): boolean {
   let found = 0
   let sources = 0
-  for (let index = 0; index < holes.length; index++) {
-    if (index === without) continue
-    const { top, direction, scores } = holes[index]
+  for (const { top, direction, scores } of holes) {
     const x = east - top[0]
     const y = up - top[1]
     const z = south - top[2]
     const along = x * direction[0] + y * direction[1] + z * direction[2]
-    const aside = x * x + y * y + z * z - along * along
-    const spare = reach * reach - aside
-    if (spare <= 0) continue
+    const aside = Math.max(0, x * x + y * y + z * z - along * along)
+    // A vertical direction still has a tiny horizontal cosine. Keep points on the boundary.
+    const spare = reach * reach - aside + 1e-8
+    if (spare < 0) continue
     const half = Math.sqrt(spare)
     const foot = along / COMPOSITE_M - 0.5
     const start = Math.round(foot)
@@ -307,23 +314,60 @@ function fill({ holes, cutoffs }: Ranked, reach: number, cell: number): Float32A
 
 /** Hides each hole in turn, asks the others what is likely in it, and counts how they agree at each cut-off. */
 export function holdOut(holes: readonly CompositeHole[], reach: number, cutoffs: readonly number[]): HoldOut[] {
-  const results = cutoffs.map(() => ({ compared: 0, measured: 0, estimated: 0, both: 0 }))
-  const all = ranked(holes, cutoffs)
-  const chances: number[] = []
-  holes.forEach((hole, index) =>
-    hole.values.forEach((value, at) => {
-      if (!(value >= 0)) return
-      const [east, up, south] = pointAt(hole, (at + 0.5) * COMPOSITE_M)
-      if (!chancesAt(all, east, up, south, reach, chances, index)) return
-      cutoffs.forEach((cutoff, which) => {
-        const result = results[which]
-        const likely = chances[which] >= LIKELY
-        result.compared++
-        if (value >= cutoff) result.measured++
-        if (likely) result.estimated++
-        if (value >= cutoff && likely) result.both++
-      })
-    }),
+  return compareReaches(holes, [reach], cutoffs)[0]
+}
+
+/** Refitting the rank transform is independent of the search distance. Do it once per fold. */
+export function compareReaches(
+  holes: readonly CompositeHole[],
+  reaches: readonly number[],
+  cutoffs: readonly number[],
+): HoldOut[][] {
+  const all = reaches.map(() =>
+    cutoffs.map(() => ({
+      available: 0,
+      testedHoles: 0,
+      likelyHoles: 0,
+      compared: 0,
+      measured: 0,
+      estimated: 0,
+      both: 0,
+    })),
   )
-  return results
+  const chances: number[] = []
+  for (const hole of holes) {
+    // Both the normal scores and the position of each cut-off depend on the grade distribution.
+    // Leaving a hole out of only the neighbourhood would still train both on the hidden values.
+    const others = holes.filter((other) => other !== hole)
+    const training = others.length >= LEAST_HOLES ? ranked(others, cutoffs) : null
+    reaches.forEach((reach, r) => {
+      const results = all[r]
+      const called = cutoffs.map(() => false)
+      let tested = false
+      hole.values.forEach((value, at) => {
+        if (!(value >= 0)) return
+        for (const result of results) result.available++
+        if (!training) return
+        const [east, up, south] = pointAt(hole, (at + 0.5) * COMPOSITE_M)
+        if (!chancesAt(training, east, up, south, reach, chances)) return
+        tested = true
+        cutoffs.forEach((cutoff, which) => {
+          const result = results[which]
+          const likely = chances[which] >= LIKELY
+          result.compared++
+          if (value >= cutoff) result.measured++
+          if (likely) {
+            called[which] = true
+            result.estimated++
+            if (value >= cutoff) result.both++
+          }
+        })
+      })
+      results.forEach((result, which) => {
+        if (tested) result.testedHoles++
+        if (called[which]) result.likelyHoles++
+      })
+    })
+  }
+  return all
 }

@@ -3,6 +3,7 @@ import { checkHole, directionOf, elevationFactor, footingOf, isDoubtful, type Fo
 import { fitView, panView, showDepth, zoomView } from './depthView'
 import { chanceAt, compositeHoles, gradeModel, holdOut, isBorneOut, strideOf, type GradeModel } from './estimate'
 import {
+  crossSection,
   depthsInSlice,
   frameOf,
   neighbours,
@@ -247,6 +248,24 @@ describe('holes underground', () => {
     expect(sliceThrough(steep, 50).bearing).toBe(90)
   })
 
+  it('centres a transverse section on a mark in true metres, including at the collar', () => {
+    const [hole] = place({ azimuth: 276, dip: -49 })
+    expect(crossSection(hole, 20)).toMatchObject({ bearing: 6, through: pointAt(hole, 50), width: 20 })
+    expect(crossSection(hole, 20, 0).through).toEqual(hole.top)
+    const [from, to] = depthsInSlice(crossSection(hole, 10, 25), stretched(hole, 3))!
+    expect((from + to) / 2).toBeCloseTo(25 * stretched(hole, 3).perMetre)
+  })
+
+  it('gives a parallel view the same picking tolerance near and far', () => {
+    const [hole] = place({ dip: -90 })
+    const pick = (distance: number, x: number) =>
+      pickHole([x, -10, distance], [0, 0, -1], [{ ...hole, top: [0, 0, 0] }], null, 0.01, () => 0, 100)
+    for (const distance of [20, 2000]) {
+      expect(pick(distance, 0.9)?.depth).toBeCloseTo(10)
+      expect(pick(distance, 1.1)).toBeNull()
+    }
+  })
+
   it('leaves a hole kilometres away out of the opening view', () => {
     const holes = place({}, { lon: -123.0005 }, { lon: -123.001 }, { lat: 54.1 })
     expect(neighbours(holes, 'h0').map((hole) => hole.site.id)).toEqual(['h0', 'h1', 'h2'])
@@ -370,12 +389,48 @@ describe('the estimate between holes', () => {
       0,
     )
     // The middle hole's last length is empty, and the two rich holes beside it say otherwise.
-    expect(holdOut(holes, 25, [0.6])).toEqual([{ compared: 15, measured: 14, estimated: 15, both: 14 }])
+    expect(holdOut(holes, 25, [0.6])).toEqual([
+      { available: 15, testedHoles: 3, likelyHoles: 3, compared: 15, measured: 14, estimated: 15, both: 14 },
+    ])
     expect(holdOut(holes.slice(0, 2), 25, [0.6])[0].compared).toBe(0)
   })
 
-  it('may be drawn solid only where its check was right at least half the time', () => {
-    const check = { compared: 60, measured: 30, estimated: 20, both: 10 }
+  it('fits ranks and thresholds without seeing the hidden grades', () => {
+    // Only the middle hole can be checked. Its neighbours and the five predictions must stay the same.
+    const [left, right] = pair([0, 0, 0, 0, 1], steady)
+    const check = (grade: number) => {
+      const middle = { ...left, top: [0, 0, 0] as Point, assays: assays(...steady.map(() => grade)) }
+      const holes = compositeHoles([{ ...left, top: [-10, 0, 0] }, middle, { ...right, top: [10, 0, 0] }], 0)
+      return holdOut(holes, 15, [0.5])[0]
+    }
+    expect(check(0)).toMatchObject({ available: 15, compared: 5, estimated: 5, both: 0, testedHoles: 1 })
+    expect(check(5)).toMatchObject({ available: 15, compared: 5, estimated: 5, both: 5, testedHoles: 1 })
+  })
+
+  it('counts only holes with enough assay coverage, even when a duplicate comes first', () => {
+    const [a, b] = pair(steady, steady)
+    const short = { ...a, assays: [{ ...a.assays[0], to: 0.5 }] }
+    expect(compositeHoles([short, b], 0)).toHaveLength(1)
+    expect(compositeHoles([short, a, b], 0)).toEqual(compositeHoles([a, b], 0))
+  })
+
+  it('includes samples exactly at the search radius', () => {
+    const [a, b] = pair(steady, steady)
+    const holes = compositeHoles(
+      [
+        { ...a, top: [-10, 0, 0] },
+        { ...b, top: [10, 0, 0] },
+      ],
+      0,
+    )
+    expect(chanceAt(holes, [0, -1, 0], 10, [0.5])).toEqual([1])
+    expect(chanceAt(holes, [0, -1, 0], 9.99, [0.5])).toBeNull()
+  })
+
+  it('requires repeated likely calls across holes as well as at least half right', () => {
+    const check = { available: 70, testedHoles: 3, likelyHoles: 2, compared: 60, measured: 30, estimated: 20, both: 10 }
+    expect(isBorneOut({ ...check, likelyHoles: 1 })).toBe(false)
+    expect(isBorneOut({ ...check, estimated: 2, both: 2 })).toBe(false)
     expect(isBorneOut(check)).toBe(true)
     expect(isBorneOut({ ...check, both: 9 })).toBe(false)
     expect(isBorneOut({ ...check, compared: 49 })).toBe(false)
@@ -614,6 +669,12 @@ describe('an estimate drawn smooth', () => {
     expect(shellOf(one, 6).indices).toHaveLength(0)
     expect(gradeBetween(one, 1, 1, 1)).toBe(5)
     expect(gradeBetween(one, 3, 1, 1)).toBeNaN()
+  })
+
+  it('does not fill empty space to join cells with only a corner in common', () => {
+    const isolated = fieldOf([1, 1, 1, 1, 3, 3, 3, 1])
+    // Each supported cell has six exposed faces, each face two triangles.
+    expect(shellOf(isolated, 0.5).indices).toHaveLength(2 * 6 * 2 * 3)
   })
 
   it('has no pinholes in a layer thinner than the cells and at a slant to them', () => {
