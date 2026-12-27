@@ -324,7 +324,7 @@ holds no rule of its own.
 - The overview draws the parts of the route on the building's other floors as broken lines (`floorOverlay.ts`).
 - Outdoor lines are drawn before the main building's floor (`keepPathsOnDeck`): Floor 2 carries the depth of the
   raised deck, which hides any line drawn after it.
-- The layout follows Mappedin and Apple Maps by eye. Nothing was taken from either.
+- The layout follows Apple Maps by eye. Nothing was taken from it.
 
 ### Reopen a route at an instruction
 
@@ -464,14 +464,11 @@ the exact indoor endpoint of a link, that link can be walked on its own.
 Each transfer has a door icon, an **Enter** or **Exit** action, a floor, a
 vestibule number and a trail identifier. Select it to focus the
 connection. Use the neighbouring steps to move between map and floor.
-This follows the visible door step in the [Mappedin parking to reception
-example](https://demos.mappedin.com/web/mappedin-web/bc-children-s-and-women-s-hospital-campus/bc-childrens-hospital.html#/directions?to=Emercgency%20Reception%20%28Turtle%20Bay%29&from=Valet%20%20Parking&textDirectionsVisible=true&instruction=1).
-In the example, **Enter Teck Acute Care Centre** separates the walk from
-Valet Parking and the indoor approach to Emergency Reception. The reverse
-trip labels the door **Enter BC Children's Hospital**. The UNBC instructions
-use the actual walking direction at the transfer. The
-[Mappedin wayfinding guide](https://developer.mappedin.com/web-sdk/wayfinding)
-also explains preserving doors and floor transitions during smoothing.
+The door is a step of its own, as in the hospital directories we compared:
+the walk outside and the approach indoors stay apart, and the reverse trip
+names the door the visitor then walks through. The UNBC instructions use the
+actual walking direction at the transfer. Doors and floor transitions are
+kept during smoothing.
 PGMaps keeps the original drawing separately and preserves both ends
 of each entrance stretch. No hospital data or SDK is used.
 
@@ -3302,7 +3299,7 @@ searches sit under the search field, each of which must have results (a browser
 test checks them). **Explore** opens the paths and slopes, the Sport Centre, the
 Forestry Laboratory and, locally, the campus guide. **About this map** folds
 away sources, limits and the entrance review. A trip leads with its time and has
-**Copy link**. The layout draws on the Mappedin, Situm and Pointr captures
+**Copy link**. The layout draws on the Situm and Pointr captures
 compared in OpenIndoorMaps (`docs/feature-matrix.md` there); no code or artwork
 from them is used.
 
