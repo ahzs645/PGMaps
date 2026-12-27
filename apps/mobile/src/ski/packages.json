@@ -1,5 +1,5 @@
 {
-  "revision": "db1e8f81374c3a37d6bb45ddfcf2d09f1beeb656",
+  "revision": "88f0e2c0fa67d610ede4d6d9e394a09e143d4071",
   "packages": {
     "hart-highlands": {
       "boundary.geojson": {
@@ -96,6 +96,52 @@
         "bytes": 2040888,
         "sha256": "3eeb3914470ab26eee3c83cc6be711b14e1e664582a46a9b5c3d719016093d9c"
       }
+    },
+    "troll": {
+      "boundary.geojson": {
+        "bytes": 1098,
+        "sha256": "db4af6bc84d7c4e2ef77cd28fce97e81946e4322d95b1f446f112079ed140584"
+      },
+      "buildings.geojson": {
+        "bytes": 4882,
+        "sha256": "80ec4f94eaeb2f693009f8c571eb0bd2c071bd30ab986709260d8b7eb5ddd2e9"
+      },
+      "forest.geojson": {
+        "bytes": 43,
+        "sha256": "6d18edfe75b3149104038dcbca4d0096bbcb923f0f9fa4b49f4815344e75bb90"
+      },
+      "hill.json": {
+        "bytes": 3783,
+        "sha256": "386d8b82d35b7fa0c37ad35e566dd3219d3c3cc664146353248f62d12ec5b63b"
+      },
+      "lifts.geojson": {
+        "bytes": 1515,
+        "sha256": "0abfe1f539d24294480096118ad290381459a033829db406d6cd2353e534b06b"
+      },
+      "neighbourhood.json": {
+        "bytes": 12265,
+        "sha256": "a52273d0e4da7fd483b99b31a36f1a0d0bd60e85388de43f9b958733c159e5bd"
+      },
+      "roads.geojson": {
+        "bytes": 18401,
+        "sha256": "d31c49446dc98456da6af785b63163b49503686c1622ab754dc8b0ee79bcc175"
+      },
+      "runs.geojson": {
+        "bytes": 33507,
+        "sha256": "d47803952e5b503f50d43cd9649c5757c0d79ef4f11dcbc2ae200559c814c1dc"
+      },
+      "surroundings.bin": {
+        "bytes": 589824,
+        "sha256": "a0ad3782701891d9ed387292645fa8883a91b2dfaeaa8eb37dac6362508e6fc3"
+      },
+      "terrain.bin": {
+        "bytes": 1179072,
+        "sha256": "21766d38232f1b3d11a7bd676f6c6cf2fa76fc4fde2793d0def7a5cf1854dbea"
+      },
+      "trees.bin": {
+        "bytes": 1002096,
+        "sha256": "49726d97522db3cb14d8f68250b7ec128908d09e1b18144ef2b8fec34ad91ae8"
+      }
     }
   },
   "credits": {
@@ -148,6 +194,29 @@
         "id": "mrdem",
         "name": "Natural Resources Canada MRDEM 30 m",
         "data": "Ground of the land around the hill where HRDEM has no LiDAR",
+        "licence": "Open Government Licence - Canada",
+        "url": "https://open.canada.ca/data/en/dataset/18752265-bda3-498c-a4ba-9dfe68cb98da"
+      }
+    ],
+    "troll": [
+      {
+        "id": "osm",
+        "name": "OpenStreetMap contributors",
+        "data": "Runs, lifts, roads, buildings and approximate model extent derived from the trail network",
+        "licence": "Open Database License (ODbL) 1.0",
+        "url": "https://www.openstreetmap.org/copyright"
+      },
+      {
+        "id": "chmv2",
+        "name": "Meta and World Resources Institute (WRI), 2026",
+        "data": "Canopy cover and tree positions and heights estimated from CHMv2, accessed 27 December 2026. Source imagery © 2016 Vantor.",
+        "licence": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+        "url": "https://registry.opendata.aws/dataforgood-fb-forestsv2/"
+      },
+      {
+        "id": "mrdem",
+        "name": "Natural Resources Canada MRDEM 30 m",
+        "data": "Terrain and surrounding ground",
         "licence": "Open Government Licence - Canada",
         "url": "https://open.canada.ca/data/en/dataset/18752265-bda3-498c-a4ba-9dfe68cb98da"
       }

@@ -36,7 +36,7 @@ describe('Field ski overlays', () => {
       const grid = skiGrid(hill)
       const { width, height, cellSizeMeters } = grid.raster
       expect(Math.max(width, height)).toBeLessThanOrEqual(384)
-      expect(cellSizeMeters).toBe(id === 'hart' ? 2 : 16)
+      expect(cellSizeMeters).toBe({ hart: 2, revelstoke: 16, troll: 12 }[id])
       expect(grid.intervals).toEqual(id === 'hart' ? [5, 25] : [50, 250])
       const [nw, ne, se, sw] = grid.coordinates.map(([lon, lat]) => hill.projection.toLocal(lon, lat))
       const edge = -hill.terrain.pixelSize / 2

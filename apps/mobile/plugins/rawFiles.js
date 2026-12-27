@@ -29,7 +29,11 @@ module.exports = [
     'route-obstacles.json',
   ]),
   // Trail files stay text until Ski Hills opens. The DOM ride uses the game's own scoped stylesheet.
-  ...named('src/pages/dev-ski-hills/data/', ['hart.json', 'revelstoke.json', 'revelstoke-report.json'], 'ski-'),
+  ...named(
+    'src/pages/dev-ski-hills/data/',
+    ['hart.json', 'troll.json', 'revelstoke.json', 'revelstoke-report.json'],
+    'ski-',
+  ),
   { file: RIDE + 'src/ride.css', name: 'ski-ride.css' },
   ...Object.keys(require('../src/ski/packages.json').packages).flatMap((folder) =>
     ['forest', 'roads', 'buildings'].map((name) => ({

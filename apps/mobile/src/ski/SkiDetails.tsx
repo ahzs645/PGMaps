@@ -118,6 +118,7 @@ export function SkiDetails({
         {run?.groomed != null && <Text>{run.groomed ? 'Mapped as groomed' : 'Mapped as ungroomed'}</Text>}
         {run && !mostlyInside(item.points, hill.boundary) && <Text>Outside the ski area</Text>}
         {run && report && <Text>{'Resort report, ' + reportDate(report) + ' · ' + reportedState(run, report)}</Text>}
+        {lift && !lift.runs.length && <Text>No runs mapped from the top</Text>}
         {lift?.rideMinutes != null && <Text>{lift.rideMinutes + ' min to the top'}</Text>}
         <FieldGroup.SectionFooter>
           <Text>Check signs at the hill for current closures.</Text>

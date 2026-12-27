@@ -34,6 +34,10 @@ export async function standingForest(id: SkiId, dark: boolean) {
 }
 
 const covers: Record<SkiId, { day: number; night: number }> = {
+  troll: {
+    day: require('../../assets/ski/cover-troll.webp'),
+    night: require('../../assets/ski/cover-troll-night.webp'),
+  },
   hart: { day: require('../../assets/ski/cover-hart.webp'), night: require('../../assets/ski/cover-hart-night.webp') },
   revelstoke: {
     day: require('../../assets/ski/cover-revelstoke.webp'),

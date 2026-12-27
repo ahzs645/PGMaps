@@ -812,7 +812,11 @@ function HillMap({
             <FormText>
               {'The trail map, terrain and ride are included. OpenStreetMap contributors (ODbL) · ' +
                 data.osmDate +
-                '. Terrain and trees © NRCan. Check local signs for closures.'}
+                (destination.treeSource === 'chmv2'
+                  ? '. Terrain © NRCan. Trees estimated from Meta and WRI CHMv2.'
+                  : '. Terrain and trees © NRCan.') +
+                (data.approximateExtent ? ' The outline is the approximate model extent.' : '') +
+                ' Check local signs for closures.'}
             </FormText>
           </FieldGroup.SectionFooter>
         </FieldGroup.Section>

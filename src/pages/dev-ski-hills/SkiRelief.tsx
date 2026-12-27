@@ -4,6 +4,7 @@ import { useMap } from '@/components/ui/map'
 import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import { pageDem } from '@/lib/offlinePacks/web/pageDem'
 import { MapTerrain, type MapTerrainProps } from '@/components/ui/map-layers'
+import type { TreeSource } from './skiDestinations'
 import { SkiForest } from './SkiForest'
 import {
   reliefPlace,
@@ -122,6 +123,7 @@ export function SkiRelief({
   exaggeration,
   shading,
   winter,
+  treeSource,
   coverUrl,
   treesUrl,
   treesBeforeId,
@@ -135,6 +137,7 @@ export function SkiRelief({
   shading: number
   /** The winter map, not imagery. */
   winter: boolean
+  treeSource: TreeSource
   coverUrl: string
   treesUrl: string
   treesBeforeId: string
@@ -169,6 +172,7 @@ export function SkiRelief({
       />
       <Contours beforeId={beforeId} visible={winter && contours} />
       <SkiForest
+        treeSource={treeSource}
         coverUrl={coverUrl}
         treesUrl={treesUrl}
         beforeId="ski-hillshade"

@@ -6,11 +6,11 @@
  *   north-west corner. The package's origin is a window centre on the hill's own posts (`rideFrame`). The hill's grid
  *   is the UTM zone's, so its north is grid north; the package treats it as true north (the two differ by the zone's
  *   convergence, under 1° in British Columbia's zones near a central meridian, 0.15° at Hart).
- * - **Ground** (`rideWindowShape`): the hill's own posts near (the 2 m LiDAR grid, blended by the game into the land
+ * - **Ground** (`rideWindowShape`): the hill's own posts near (the terrain grid, blended by the game into the land
  *   round it: `hill.land`), out past the hill and its seam; then the land round it at its own spacing out to its edge.
  *   A hill too big for one window gets coarser near posts until it fits.
  * - **Trees**: the hill's trees clear of its runs and lifts (`clearTrees`), read as the shared tree record (`rideTrees`,
- *   `treeSets.ts`): places and heights as the survey found them, crowns by its rule of height (the ride's own picture
+ *   `treeSets.ts`): places and heights from the canopy data, crowns by its rule of height (the ride's own picture
  *   halves heights above 8 m, the engine draws trees as found, and the rider in the air is stopped by whichever is
  *   drawn). Each is drawn as the species the game gave it when it read the hill, from the hill's forest zone, the same
  *   in both pictures. On a hill larger than one window every tree stands in the window's fine ground and an even share
@@ -321,9 +321,9 @@ export function* rideSceneInputSteps({
     camera: rideStartCamera(hill, frame, verticalFovDegrees, view),
     notes: [
       'The hill’s own ground near, the land round it beyond; the hill grid’s north taken as true north.',
-      'Trees where the survey found them and as tall, clear of the runs and lifts.',
-      'Their crowns and species are by height, not surveyed.',
-      'Run widths, jumps and rails are the game’s, not surveyed.',
+      'Tree positions and heights come from the canopy data, clear of the runs and lifts.',
+      'The model uses height to estimate crown size and species.',
+      'The game sets run widths, jumps and rails.',
     ],
   }
 }

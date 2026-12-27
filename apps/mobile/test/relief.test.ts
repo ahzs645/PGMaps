@@ -184,7 +184,7 @@ describe('relief over the bundled hills', () => {
           ),
       )
       const g = skiReliefGrid(skiGrid(hill))
-      expect(g.cellSizeMeters).toBe(id === 'hart' ? 2 : 16)
+      expect(g.cellSizeMeters).toBe({ hart: 2, revelstoke: 16, troll: 12 }[id])
       const choices = reliefChoices(g.cellSizeMeters)
       expect(choices.some((c) => c.view === 'combined')).toBe(id === 'hart')
       for (const { view } of choices) {

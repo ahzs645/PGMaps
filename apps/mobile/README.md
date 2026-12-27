@@ -688,14 +688,18 @@ legend to return to the default. The map shows individual points while a point c
 
 ### Ski Hills
 
-Open **Maps → Ski Hills** or search for **Hart** or **Revelstoke**. Tap the hill name
+Open **Maps → Ski Hills** or search for **Hart**, **Revelstoke** or **Troll**. Tap the hill name
 to switch hills. To start Field on that hill, long-press the current map in **Maps**
-and choose **Make default**. Both trail maps come with the app. Tap a run or lift,
+and choose **Make default**. All three trail maps come with the app. Tap a run or lift,
 or open **Trails** to find one by name or difficulty. Tap the selection at the
 bottom to see the elevation profile and connecting runs or lifts. Drag along the
 profile to find that spot on the map. Check signs at the hill for current closures.
 
-Tap **Free ride** or select a run and tap **Ride this run**. Both hills include
+At **Troll Resort** near Quesnel, choose **Troll’s Face** for a long run to the base.
+The dashed outline shows the approximate extent of the model. There is no mapped
+descent from the Black T-Bar on Pinegrove Mountain. Follow posted signs at the resort.
+
+Tap **Free ride** or select a run and tap **Ride this run**. All three hills include
 the simulator data, terrain and trees. No separate download is needed. If you
 previously downloaded a hill, tap its name and choose **Remove old download**
 to recover that space. This keeps the built-in ride.
@@ -710,8 +714,8 @@ to tilt it, rotate to look around, and tap **2D map** to flatten it.
 **3D map** raises the terrain again. If native 3D is unavailable, the trails
 stay usable in 2D. Tap **3D online** (**3D** on smaller screens) to open
 the online map inside Field. **… → Terrain** draws contours and six terrain
-overlays from bundled hill data. Hart uses a 2 m grid and Revelstoke uses
-a 16 m grid. The two maps share contour styling with the web map, with closer
+overlays from bundled hill data. Hart uses a 2 m grid, Revelstoke a 16 m grid
+and Troll a 12 m grid. The maps share contour styling with the web map, with closer
 intervals and elevation labels as you zoom in. Contours start on and cover the
 hill's own ground. Lines and lettering are bundled.
 
@@ -722,7 +726,9 @@ connection. Turn them off with **… → Lakes, forest and roads nearby**.
 **Terrain overlay → Ground relief** works offline from the same grid. Pick a view,
 the size of feature to compare over, the light and a water level. The choices follow
 the grid: Hart's 2 m cells can show banks, ditches and old roads. Revelstoke's 16 m
-cells only show ridges, gullies and benches, and the footer says so.
+cells only show ridges, gullies and benches, and the footer says so. Troll's terrain
+comes from 30 m elevation data, so fine ground features are approximate. Its tree
+positions and heights are estimates from satellite imagery.
 
 Turn on **Avalanche forecasts** to read the current Avalanche Canada bulletin
 for a hill or choose another region. Tap a region for its bulletin. An area

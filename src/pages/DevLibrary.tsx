@@ -346,7 +346,7 @@ const devEntries: DevEntry[] = [
   {
     title: 'Ski Hills',
     description:
-      'Runs, lifts and the boundary of a ski hill on a winter map in 3D or flat: choosing a run turns the map to face up it and fits it clear of the panels. Hart Ski Hill also has a drawn trail map, a route planner and a ride on skis or a snowboard.',
+      'Explore Troll Resort, Hart Ski Hill and Revelstoke in 3D. Choose a run, plan a route or ride the mountain on skis or a snowboard.',
     href: '/dev/ski-hills',
     icon: MountainSnow,
     color: 'bg-sky-700',

@@ -10,7 +10,7 @@ import { build } from 'esbuild'
 const root = resolve(import.meta.dirname, '../..')
 const page = (name) => JSON.stringify(resolve(root, 'src/pages/dev-ski-hills', name))
 const folder = resolve(root, 'apps/mobile/assets/ski')
-const hills = ['hart', 'revelstoke']
+const hills = ['hart', 'revelstoke', 'troll']
 const { outputFiles } = await build({
   stdin: {
     contents: `
@@ -26,7 +26,9 @@ const { outputFiles } = await build({
   format: 'iife',
 })
 
-const browser = await chromium.launch({ channel: 'chrome' })
+const browser = await chromium.launch(
+  process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
+)
 try {
   const tab = await browser.newPage({ offline: true })
   await tab.addScriptTag({ content: outputFiles[0].text })

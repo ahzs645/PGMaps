@@ -10,7 +10,7 @@
 Run it after build_hills.py, and for a hill with a ride package after that package is rebuilt
 (--trees-only then reads nothing over the network but the terrain tiles not yet kept). The canopy is
 the 1 m surface less the 1 m ground of Natural Resources Canada's HRDEM mosaic (Open Government
-Licence - Canada), read over HTTP and never downloaded whole.
+Licence - Canada), unless the ride package supplies a satellite canopy raster. Both are read in windows.
 
 The single trees are found once, by the ride's detector (vendor/hart-ski-hill/scripts/treetops.py),
 so the map and the ride agree about where a hill's trees are. A hill with a ride package (one under
@@ -45,17 +45,17 @@ from rasterio.warp import transform as warp_transform
 from rasterio.windows import from_bounds
 from scipy import ndimage
 
-from build_hills import CACHE, HILLS, OUT, OVERPASS, ROOT, Terrain, get
+from build_hills import CACHE, GAME, HILLS, OUT, OVERPASS, Terrain, get
 
-GAME = ROOT / "vendor" / "hart-ski-hill"
 sys.path.insert(0, str(GAME / "scripts"))
-from treetops import HRDEM, package_trees, trees_in  # noqa: E402
+from treetops import HRDEM, package_trees, read_canopy, trees_in  # noqa: E402
 
 # How far past the boundary, in metres: the cover, which fades out there, and the single trees.
 # `cell` is what trees are found in, and the map's own filters drawn in: 1 m where every tree is
 # kept, 2 m where most are thinned out.
 FOREST = {
     "revelstoke": {"cover_margin": 3000, "cover_cell": 9, "tree_margin": 900, "cell": 2},
+    "troll": {"cover_margin": 1400, "cover_cell": 6, "tree_margin": 800, "cell": 2},
     "hart": {"cover_margin": 2000, "cover_cell": 5, "tree_margin": 900, "cell": 1},
 }
 MOST_TREES = 48_000
@@ -139,12 +139,17 @@ def build(hill_id, trees_only=False):
         return min(xs) - m, min(ys) - m, max(xs) + m, max(ys) + m
 
     print(hill_id)
+    folder = ride_package(hill["boundary"])
     box = box_past(how["cover_margin"])
     if not trees_only:
         size = how["cover_cell"] * stretch
         shape = (round((box[3] - box[1]) / size), round((box[2] - box[0]) / size))
         # Measured three times finer than it is drawn: a cell is part trees, part gap.
-        fine = canopy_in(box, (shape[0] * 3, shape[1] * 3))
+        source = None
+        if folder and (config := GAME / "scripts/hills" / (folder.name + ".json")).is_file():
+            source = json.loads(config.read_text()).get("trees", {}).get("canopy")
+        fine_shape = (shape[0] * 3, shape[1] * 3)
+        fine = read_canopy(source, "EPSG:3857", box, fine_shape) if source else canopy_in(box, fine_shape)
         cover = (fine > 2.5).reshape(shape[0], 3, shape[1], 3).mean(axis=(1, 3))
         path = OUT / f"{hill_id}-cover.webp"
         Image.fromarray(np.round(cover * 255).astype("u1")).save(path, quality=72, method=6)
@@ -154,7 +159,7 @@ def build(hill_id, trees_only=False):
     cell = how["cell"] * stretch
     shape = (round((near[3] - near[1]) / cell), round((near[2] - near[0]) / cell))
     grid = transform_from_bounds(*near, shape[1], shape[0])
-    tx, ty, heights, crowns = found_trees(how, near, ride_package(hill["boundary"]))
+    tx, ty, heights, crowns = found_trees(how, near, folder)
     # The map's own filters are drawn on a grid of `cell`; each tree is looked up in its cell.
     cols, rows = (np.floor(v).astype(int) for v in ~grid * (tx, ty))
     rows, cols = np.clip(rows, 0, shape[0] - 1), np.clip(cols, 0, shape[1] - 1)

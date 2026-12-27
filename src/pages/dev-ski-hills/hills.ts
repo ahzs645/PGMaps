@@ -1,6 +1,9 @@
 import { skiDestinations } from './skiDestinations'
 import type { ForestZone } from './rideForest'
 import type { TerrainBand } from './terrainOptions'
+import trollUrl from './data/troll.json?url'
+import trollCoverUrl from './data/troll-cover.webp?url'
+import trollTreesUrl from './data/troll-trees.bin?url'
 import hartUrl from './data/hart.json?url'
 import revelstokeUrl from './data/revelstoke.json?url'
 import revelstokeReportUrl from './data/revelstoke-report.json?url'
@@ -36,6 +39,15 @@ export const HILLS = [
     reportUrl: null,
     // Every tree found is in its file.
     treesShown: null,
+  },
+  {
+    ...skiDestinations.troll,
+    url: trollUrl,
+    coverUrl: trollCoverUrl,
+    treesUrl: trollTreesUrl,
+    reportUrl: null,
+    // 48,000 of 122,048 detections clear of the trails and buildings.
+    treesShown: 'about two in five of them',
   },
 ] as const satisfies ReadonlyArray<
   Record<string, unknown> & { ride: RideEntry | null; terrainBand: TerrainBand | null }

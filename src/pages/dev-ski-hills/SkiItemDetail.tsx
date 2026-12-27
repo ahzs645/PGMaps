@@ -123,6 +123,7 @@ export function SkiItemDetail({
     ]
     rows = [
       { label: 'Type', value: liftLabel(lift) },
+      ...(!lift.runs.length ? [{ label: 'Descent', value: 'No runs mapped from the top' }] : []),
       { label: 'Elevation', value: heights(lift.bottomM, lift.topM) },
     ]
     links = (

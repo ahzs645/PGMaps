@@ -197,6 +197,7 @@ function SkiScene({
       exaggeration={entry.exaggeration}
       shading={entry.shading}
       winter={!satellite}
+      treeSource={entry.treeSource}
       coverUrl={entry.coverUrl}
       treesUrl={entry.treesUrl}
       treesBeforeId={SKI_TREES_BELOW}
@@ -732,10 +733,14 @@ function SkiHillMap({
           </ul>
         </ListState>
         <p className="p-4 text-xs text-muted-foreground">
-          Runs, lifts and the boundary are from OpenStreetMap ({hill.osmDate}), not the resort. Figures are measured on
-          the terrain map. Trees are from LiDAR (NRCan)
-          {entry.treesShown && `, ${entry.treesShown}`}. The width of the groomed snow is drawn by rating, not surveyed.
-          Not for finding your way on the mountain.
+          Runs and lifts come from OpenStreetMap ({hill.osmDate}).{' '}
+          {hill.approximateExtent && 'The dashed outline shows the approximate extent of the model. '}
+          Elevations come from the terrain map.{' '}
+          {entry.treeSource === 'chmv2'
+            ? 'Tree positions and heights are estimates from Meta and WRI’s satellite canopy map'
+            : 'Trees come from NRCan LiDAR'}
+          {entry.treesShown && `. The map shows ${entry.treesShown}`}. Trail widths reflect difficulty. This map is for
+          simulation only. Follow posted signs on the mountain.
           {report && (
             <>
               {' '}

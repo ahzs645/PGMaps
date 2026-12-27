@@ -63,6 +63,8 @@ export interface SkiHill {
   id: string
   osmDate: string
   licence: string
+  /** A footprint around mapped trails where the ski area has no mapped boundary. */
+  approximateExtent?: boolean
   boundary: GroundPoint[]
   runs: SkiRun[]
   lifts: SkiLift[]
@@ -99,6 +101,8 @@ const LIFT_LABELS: Record<LiftKind, string> = {
 }
 export const AREA_LABELS: Record<AreaKind, string> = { glade: 'Gladed area', park: 'Terrain park', slope: 'Open slope' }
 
+const boundaryLabel = (hill: SkiHill) => (hill.approximateExtent ? 'Approximate model extent' : 'Ski area boundary')
+
 /** Use each part of a run, including changes in difficulty along the way. */
 export function skiLegend(hill: SkiHill, route: boolean): LegendSection[] {
   const ratings = new Set(hill.runs.flatMap((run) => run.parts.map((part) => part.rating)))
@@ -116,7 +120,7 @@ export function skiLegend(hill: SkiHill, route: boolean): LegendSection[] {
   if (hill.runs.some((run) => run.slow)) features.push({ label: 'Slow zone', color: SLOW_COLOR, symbol: 'area' })
   if (route) features.push({ label: 'Planned route', color: ROUTE_COLOR, symbol: 'line' })
   if (hill.boundary.length)
-    features.push({ label: 'Ski area boundary', color: BOUNDARY_COLOR, symbol: 'line', dashed: true })
+    features.push({ label: boundaryLabel(hill), color: BOUNDARY_COLOR, symbol: 'line', dashed: true })
   return [
     { title: 'Trail difficulty', entries: runs },
     { title: 'On the hill', entries: features },
@@ -169,11 +173,14 @@ export function hillItems(hill: SkiHill, name: string): SkiItem[] {
   const runNames = numbered(
     hill.runs.filter((run) => !run.name),
     (run) => {
+      if (run.park) return 'Terrain Park'
       const rating = hardestRating(run)
       return rating ? `${PLAIN_RATING[rating]} run` : 'Unrated run'
     },
     (run) => run.parts[0].way,
   )
+  const parks = hill.runs.filter((run) => run.park)
+  if (parks.length === 1 && !parks[0].name) runNames.set(parks[0], 'Terrain Park')
   const liftNames = numbered(
     hill.lifts.filter((lift) => !lift.name),
     (lift) => LIFT_LABELS[lift.kind],
@@ -207,7 +214,7 @@ export function hillItems(hill: SkiHill, name: string): SkiItem[] {
       points: area.polygons.flatMap(([outline]) => outline),
       area,
     })),
-    { type: 'boundary', id: 'boundary', title: name, subtitle: 'Ski area boundary', points: hill.boundary },
+    { type: 'boundary', id: 'boundary', title: name, subtitle: boundaryLabel(hill), points: hill.boundary },
   ]
 }
 
@@ -382,6 +389,7 @@ const SIGN_ORDER = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15]
 
 /** Where the boundary's signs stand: evenly round it and just outside, so they cover no run. */
 export function boundarySigns(hill: SkiHill): GeoJSON.FeatureCollection<GeoJSON.Point> {
+  if (hill.approximateExtent) return { type: 'FeatureCollection', features: [] }
   const ring = hill.boundary
   const [lng0, lat0] = ring[0]
   const north = 111_195

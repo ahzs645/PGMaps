@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { frameOnTerrain, heightNear, screenProjector, uphillView, type GroundPoint } from '@/lib/geo/terrainFraming'
 import {
   areaHectares,
+  boundarySigns,
   evenProfile,
   hardestRating,
   hillItems,
@@ -22,7 +23,7 @@ import { HILLS as ENTRIES } from './hills'
 import { reliefPlace, WINTER, winterStyle } from './winterStyle'
 
 const read = (id: string) => JSON.parse(readFileSync(new URL(`./data/${id}.json`, import.meta.url), 'utf8')) as SkiHill
-const HILLS = [read('revelstoke'), read('hart')]
+const HILLS = ENTRIES.map(({ id }) => read(id))
 
 describe.each(HILLS.map((hill) => [hill.id, hill] as const))('%s', (id, hill) => {
   const drawnHeights = ENTRIES.find((entry) => entry.id === id)!.exaggeration
@@ -80,6 +81,23 @@ describe.each(HILLS.map((hill) => [hill.id, hill] as const))('%s', (id, hill) =>
       expect(center[1] + up, item.id).toBeLessThan(north)
     }
   })
+})
+
+it('frames all of Troll without posting patrol signs or promising a descent from Black', () => {
+  const hill = read('troll')
+  expect(hill.approximateExtent).toBe(true)
+  expect(boundarySigns(hill).features).toEqual([])
+  expect(hill.lifts.map((lift) => lift.name).sort()).toEqual(['Black', 'Red', 'Silver Lift', 'Yellow'])
+  expect(hill.lifts.find((lift) => lift.name === 'Black')?.runs).toEqual([])
+  const items = hillItems(hill, 'Troll')
+  expect(items.find((item) => item.type === 'run' && item.run.park)?.title).toBe('Terrain Park')
+  for (const item of items) {
+    if (item.type === 'run' || item.type === 'lift')
+      expect(
+        item.points.every((point) => mostlyInside([point], hill.boundary)),
+        item.id,
+      ).toBe(true)
+  }
 })
 
 describe('reading a run', () => {

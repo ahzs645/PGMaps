@@ -104,6 +104,7 @@ describe('Ski Hills in Field', () => {
   })
   it('searches places and remembers the hill and the recent map', () => {
     for (const term of ['Prince George', 'hart ski']) expect(matchingHills(term).map((h) => h.id)).toEqual(['hart'])
+    for (const term of ['Troll', 'Quesnel']) expect(matchingHills(term).map((h) => h.id)).toEqual(['troll'])
     expect(matchingHills('Revelstoke').map((h) => h.id)).toEqual(['revelstoke'])
     expect(matchingHills('snowboard')).toEqual(hills)
     expect(matchingHills('forestry')).toEqual([])

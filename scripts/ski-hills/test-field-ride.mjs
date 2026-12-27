@@ -15,6 +15,11 @@ const script = files.find((f) => f.endsWith('.js') && readFileSync(join(bundle, 
 const pageFile = files.find((f) => f.endsWith('.html') && readFileSync(join(bundle, f), 'utf8').includes(script))
 assert(script && pageFile, 'Missing exported ski ride')
 const pin = JSON.parse(readFileSync(join(root, 'apps/mobile/src/ski/packages.json'), 'utf8'))
+const hills = [
+  ['hart', 'hart-highlands'],
+  ['revelstoke', 'revelstoke'],
+  ['troll', 'troll'],
+]
 // Read the bytes from the release export so a missing Metro require or
 // an unshipped binary fails even when a developer has the vendor checkout.
 const { fileMetadata } = JSON.parse(readFileSync(join(output, 'metadata.json'), 'utf8'))
@@ -22,7 +27,7 @@ const shipped = new Map()
 for (const [platform, { assets }] of Object.entries(fileMetadata)) {
   if (!['ios', 'android'].includes(platform)) continue
   const elevation = assets.filter((a) => a.ext === 'pmtiles')
-  assert.equal(elevation.length, 2, platform + ' requires both elevation archives')
+  assert.equal(elevation.length, hills.length, platform + ' requires an elevation archive for each hill')
   for (const asset of elevation)
     assert.equal(readFileSync(join(output, asset.path)).subarray(0, 7).toString(), 'PMTiles')
   const files = new Map(
@@ -41,14 +46,11 @@ for (const [platform, { assets }] of Object.entries(fileMetadata)) {
 }
 assert(shipped.size, 'No hill packages in export')
 const browser = await chromium.launch({
-  channel: 'chrome',
+  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
   args: ['--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
 })
 try {
-  for (const [id, folder] of [
-    ['hart', 'hart-highlands'],
-    ['revelstoke', 'revelstoke'],
-  ]) {
+  for (const [id, folder] of hills) {
     const hill = JSON.parse(readFileSync(join(root, 'src/pages/dev-ski-hills/data', id + '.json'), 'utf8'))
     const run = hill.runs.find((r) => r.name)
     const page = await browser.newPage({

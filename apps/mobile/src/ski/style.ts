@@ -52,6 +52,9 @@ import hartBuildings from '../../../../vendor/hart-ski-hill/public/hills/hart-hi
 import revForest from '../../../../vendor/hart-ski-hill/public/hills/revelstoke/forest.geojson?raw'
 import revRoads from '../../../../vendor/hart-ski-hill/public/hills/revelstoke/roads.geojson?raw'
 import revBuildings from '../../../../vendor/hart-ski-hill/public/hills/revelstoke/buildings.geojson?raw'
+import trollForest from '../../../../vendor/hart-ski-hill/public/hills/troll/forest.geojson?raw'
+import trollRoads from '../../../../vendor/hart-ski-hill/public/hills/troll/roads.geojson?raw'
+import trollBuildings from '../../../../vendor/hart-ski-hill/public/hills/troll/buildings.geojson?raw'
 import { trails } from './trails'
 import type { SkiId } from './catalogue'
 
@@ -59,6 +62,7 @@ import type { SkiId } from './catalogue'
 const AREA_NAME_COLOR = '#4b3596'
 
 const surroundings = {
+  troll: [trollForest, trollRoads, trollBuildings],
   hart: [hartForest, hartRoads, hartBuildings],
   revelstoke: [revForest, revRoads, revBuildings],
 }

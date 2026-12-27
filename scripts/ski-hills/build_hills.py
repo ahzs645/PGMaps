@@ -25,6 +25,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "tmp" / "ski-hills"
+GAME = ROOT / "vendor" / "hart-ski-hill"
 OUT = ROOT / "src" / "pages" / "dev-ski-hills" / "data"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 TERRAIN = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"
@@ -40,6 +41,8 @@ HILLS = {
         "boundary": 475720359,
         "slow": {"The Last Spike", "The Last Spike (Lower)", "Greenhorn", "Sally Alley", "Over Easy"},
     },
+    # Without a winter_sports polygon use the ride's model extent and exclusions from the same OSM extract.
+    "troll": {"box": (53.04, -121.987, 53.104, -121.902), "model": "troll"},
     "hart": {"box": (53.97, -122.80, 54.03, -122.64), "boundary": 103619373},
 }
 
@@ -296,6 +299,13 @@ def build(hill_id, refresh):
     source = overpass(hill_id, refresh)
     terrain = Terrain()
     boundary, groups, areas, lifts = None, {}, [], []
+    excluded = set()
+    if "model" in hill:
+        config = json.loads((GAME / "scripts/hills" / (hill["model"] + ".json")).read_text())
+        excluded.update(config["osm"].get("excludeWays", []))
+        footprint = json.loads((GAME / config["out"] / "boundary.geojson").read_text())
+        ring = footprint["features"][0]["geometry"]["coordinates"][0]
+        boundary = [[round(x, 6), round(y, 6), round(terrain.height(x, y), 1)] for x, y in ring]
     stations = [
         [(p["lon"], p["lat"]) for p in way["geometry"]]
         for way in source["elements"]
@@ -305,7 +315,9 @@ def build(hill_id, refresh):
     for way in sorted(source["elements"], key=lambda e: e["id"]):
         tags = way.get("tags", {})
         points = [(p["lon"], p["lat"]) for p in way.get("geometry") or []]
-        if way["id"] == hill["boundary"]:
+        if way["type"] == "way" and way["id"] in excluded:
+            continue
+        if way["id"] == hill.get("boundary"):
             boundary = [[round(x, 6), round(y, 6), round(terrain.height(x, y), 1)] for x, y in points]
             continue
         name = (tags.get("piste:name") or tags.get("name") or "").strip() or None
@@ -427,6 +439,9 @@ def build(hill_id, refresh):
         "lifts": lifts,
         "areas": areas,
     }
+    if "model" in hill:
+        result["approximateExtent"] = True
+        result["licence"] = "Runs, lifts and derived model extent © OpenStreetMap contributors, ODbL 1.0. Heights: Mapterhorn."
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{hill_id}.json"
     path.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n")
