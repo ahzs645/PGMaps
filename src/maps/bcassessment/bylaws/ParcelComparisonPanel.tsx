@@ -5,6 +5,7 @@ import type { Shape } from '@/lib/geo/albersOverlay'
 import {
   captureLabel,
   compareParcelLayers,
+  defaultComparisonFrom,
   historicalExhibit,
   observedParcelExtent,
   readLiveComparison,
