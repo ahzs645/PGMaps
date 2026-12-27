@@ -112,6 +112,32 @@ lifts, names, signs and closures over them. It is not the resort's map and copie
 - Areas are not filled, as the picture has its own woods; one chosen from the list is. Picking a route's start or finish
   shows the ground map until it is picked. The library, offline areas, sun and avalanche layers are the ground map's only.
 
+#### The poster
+
+**Poster** (`picture=poster`, beside Whole hill and Closer look) is a tall sheet laid out as resorts print theirs: names
+along the runs with the rating at the start, heights in black boxes, a key, and an inset for the runs the hill hides. It is
+painted in the reader's browser, by a worker (`src/pages/dev-ski-hills/poster/`), so it can look any way they choose and be
+exported. Nothing in it is taken from a resort's map.
+
+- `view.ts` picks where to look from as `build_trail_map.py` does, for a taller page; **Best view** can be changed to one of
+  eight directions. `page.ts` says where each line falls and what is hidden, in the same form as `<hill>-trail-map.json`.
+- `paint.ts` paints the ground, woods, roads and buildings from the page's own files, the ride package and Mapterhorn's tiles.
+  `sheet.ts` draws the lines and names in the colours of `skiHill.ts`. `poster.worker.ts` puts the sheet together.
+- **Export** is the printed map sheets' own form and writer (`MapSheetOutput`, `sheetFile` in `src/lib/mapSheet`): PDF, SVG or
+  PNG at 24 by 27 inches (16 by 18 from a phone). `pen.ts` writes down everything it draws as the sheet's operations, so a
+  PDF or SVG has the runs, lifts, names and key as lines and text, in named layers, over the painted ground as a picture.
+  Its text is Helvetica, as on every sheet; the PNG is the painting itself, in Inter.
+- Lines lie on the painted ground, not at their own heights, which are true only at their corners. Land that stands above a
+  low hill moves the hill down the page until the title has sky behind it.
+- The inset is made only for runs that are hidden or too crowded to tell apart. Those runs are pressed and framed there.
+- Black boxes are the named buildings OpenStreetMap has, or the top of the highest lift and the base. Summits and
+  services are not marked: the page has no data for them.
+- The names are in the picture, so the page puts only the chosen run, a planned route and the profile's marker over it
+  (`PosterMarks`). A filter or a closure does not change it, and the sheet says it shows no closures. If a run has no room
+  for its name, the page says which.
+- It takes about 5 s for Hart and 10 s for Revelstoke on a laptop-sized machine without a graphics card, and needs
+  Mapterhorn's tiles, so it is not there offline. The last one painted is kept until the page is closed.
+
 ### Sun
 
 - **Sun today**, on a run's or lift's details (`SunToday.tsx`, `sunHours.ts`): a bar from 8:00 to 17:00 on the hill's
@@ -258,7 +284,14 @@ The full unit suite and `check:changed` run the catalogue test when applicable. 
 Unnamed lines OpenStreetMap tags as backcountry and that lie past the boundary are left out (17 at
 Revelstoke): they are not patrolled, and the resort's own maps do not show them.
 
-Known gaps: OpenStreetMap names only one of Hart's runs (the terrain park).
+Known gaps, all in OpenStreetMap, seen on 27 December 2026:
+
+- Only one of Hart's runs has a name (Terrain Park) and none of its lifts. The page numbers the rest ("Easy run 4"); the
+  poster leaves them unnamed. The club's site (hartskihill.com) publishes no run or lift names and no trail map.
+- Terrain Park is mapped as an ordinary run (`piste:type=downhill`), so it is not coloured as a park.
+- The club's site mentions a magic carpet; all three lifts are mapped as drag lifts.
+- Hart's one advanced run averages 17% and its steepest 100 m is 19%, gentler than an intermediate run beside the longest
+  lift (24% and 30%). One of the ratings may be wrong.
 
 ### Checked against the resort, 16 December 2026
 

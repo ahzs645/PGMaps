@@ -24,7 +24,8 @@ export type PictureStyle = (typeof PICTURE_STYLES)[number]['value']
 export const pictureStyle = (value: string | null): PictureStyle => (value === 'simple' ? 'simple' : 'painted')
 
 export interface TrailPicture {
-  id: 'hill' | 'closer'
+  /** `poster` is painted in the browser (`poster/`), with its lines and names in the picture. */
+  id: 'hill' | 'closer' | 'poster'
   w: number
   h: number
   /** The way it looks, from north. */
@@ -66,14 +67,19 @@ export function pictureCorners(picture: TrailPicture): [Place, Place, Place, Pla
 
 const PIXELS_AT_ZERO = 512 / 360
 
-/** Keeps the picture across the whole width of the map, and most of its height in it: no one can lose it. */
+/**
+ * Keeps the picture across the whole width of the map, and most of its height in it: no one can lose it. A poster is a
+ * page (`whole`), so it may be seen in full with room beside it.
+ */
 export function withinPicture(
   { w, h }: TrailPicture,
   center: { lng: number; lat: number },
   zoom: number,
-  view: { width: number; height: number; slack: number; maxZoom: number },
+  view: { width: number; height: number; slack: number; maxZoom: number; whole?: boolean },
 ): { center: { lng: number; lat: number }; zoom: number } {
-  const least = Math.log2(view.width / (WIDE * PIXELS_AT_ZERO))
+  const fitsAcross = view.width / WIDE
+  const fitsUp = view.height / ((WIDE * h) / w)
+  const least = Math.log2((view.whole ? Math.min(fitsAcross, fitsUp) * 0.94 : fitsAcross) / PIXELS_AT_ZERO)
   const to = Math.min(Math.max(zoom, least), Math.max(least, view.maxZoom))
   const degree = PIXELS_AT_ZERO * 2 ** to
   const across = Math.max(0, (WIDE - view.width / degree) / 2)
@@ -104,6 +110,16 @@ export function pageBands(picture: TrailPicture, colors: { sky: string; foot: st
   return { type: 'FeatureCollection', features: [band(colors.foot, -1, bottom), band(colors.sky, top, 1)] }
 }
 
+/** The whole of a picture, for a poster to open on. `headroom`: room left above it, as a share of its height. */
+export const wholePicture = (picture: TrailPicture, headroom = 0): GroundPoint[] =>
+  pictureCorners(picture).map(([x, y]): GroundPoint => [x, y > 0 ? y * (1 + 2 * headroom) : y, 0])
+
+/** Which of a poster's copies, each half the one before, to draw at a zoom: the smallest that is still sharp. */
+export function copyFor(picture: TrailPicture, zoom: number, dots: number, screenDots: number, copies: number): number {
+  const shown = (WIDE * PIXELS_AT_ZERO * 2 ** zoom * screenDots) / picture.w
+  return Math.max(0, Math.min(copies - 1, Math.floor(Math.log2(dots / shown) + 0.15)))
+}
+
 /** The box round the picture's runs and lifts, or its middle `share`: a narrow screen opens on that, large enough to read. */
 export function pictureMiddle(picture: TrailPicture, share = 1): GroundPoint[] {
   const { w, h } = picture
@@ -130,6 +146,8 @@ export function pictureMiddle(picture: TrailPicture, share = 1): GroundPoint[] {
 
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
 export const looking = (bearing: number) => `looking ${COMPASS[Math.round(bearing / 45) % 8]}`
+/** The ways to look at a poster, from north. */
+export const WAYS = COMPASS.map((name, i) => ({ value: `${i * 45}`, label: `Looking ${name}` }))
 
 const pointsOf = (picture: TrailPicture, xy: readonly number[]): Place[] =>
   Array.from({ length: xy.length / 2 }, (_, i) => placeOn(picture, xy[i * 2] / 10, xy[i * 2 + 1] / 10))
@@ -275,6 +293,37 @@ export function pictureShows(picture: TrailPicture, { type, id }: Pick<SkiItem, 
   return (picture.runs[id]?.parts ?? []).some(({ xy, off }) => inSight(xy.length / 2, off).length > 0)
 }
 
+/** What is chosen, as lines to light under a poster's own drawing of it. */
+export function chosenLines(picture: TrailPicture, item: SkiItem | null): GeoJSON.FeatureCollection {
+  const lines =
+    item?.type === 'run'
+      ? (picture.runs[item.id]?.parts ?? [])
+      : item?.type === 'lift' && picture.lifts[item.id]
+        ? [picture.lifts[item.id]]
+        : item?.type === 'boundary' && picture.boundary
+          ? [picture.boundary]
+          : []
+  return {
+    type: 'FeatureCollection',
+    features: lines.flatMap(({ xy, off }) => {
+      const points = pointsOf(picture, xy)
+      return inSight(points.length, off).map(({ from, to }) => ({
+        type: 'Feature' as const,
+        properties: { id: item?.id },
+        geometry: { type: 'LineString' as const, coordinates: points.slice(from, to) },
+      }))
+    }),
+  }
+}
+
+/** Every run and lift that can be pressed on a poster. */
+export const pressLines = (picture: TrailPicture, items: readonly SkiItem[]): GeoJSON.FeatureCollection => ({
+  type: 'FeatureCollection',
+  features: items.flatMap((item) =>
+    item.type === 'run' || item.type === 'lift' ? chosenLines(picture, item).features : [],
+  ),
+})
+
 /** The hill for a picture's legend: only what that picture draws. */
 export const legendHill = (hill: SkiHill, picture: TrailPicture): SkiHill => ({
   ...hill,
@@ -286,7 +335,7 @@ export const legendHill = (hill: SkiHill, picture: TrailPicture): SkiHill => ({
 
 /** The picture to open for a choice: the closer one for the runs it was made for, else the open one if it has it. */
 export function pictureFor(map: TrailMap, item: string | null, open: TrailPicture['id']): TrailPicture['id'] {
-  if (item === null) return open
+  if (item === null || open === 'poster') return open
   const closer = map.pictures.find(({ clearer }) => clearer?.includes(item))
   if (closer) return closer.id
   const now = map.pictures.find(({ id }) => id === open)

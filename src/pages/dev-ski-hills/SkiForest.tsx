@@ -14,6 +14,9 @@ export const TREE_CREDIT = {
   hrdem: 'Trees: <a href="https://open.canada.ca/data/en/dataset/0fe65119-e96e-4a57-8bfe-9d9245fba06b">© NRCan</a>',
 }
 
+/** The same credit without its links, for a picture. */
+export const TREE_CREDIT_PLAIN = { chmv2: 'Meta & WRI CHMv2 (CC BY 4.0)', hrdem: '© NRCan' }
+
 interface Woods {
   trees: Uint8Array
   box: Box

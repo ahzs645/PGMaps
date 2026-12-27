@@ -96,6 +96,7 @@ import { diveSubject, placeFromAddress, placeInAddress } from './dev-ski-hills/d
 import { SkiDive } from './dev-ski-hills/SkiDive'
 import { lookStyle, reliefShading, skiLook, skiRelief, type ReliefId, type SkiLook } from './dev-ski-hills/looks'
 import { SkiLookOptions } from './dev-ski-hills/SkiLookOptions'
+import { TREE_CREDIT_PLAIN } from './dev-ski-hills/SkiForest'
 import { PICTURE_STYLES, pictureStyle } from './dev-ski-hills/trailMap'
 import { SunTimeBar } from './dev-ski-hills/SunTimeBar'
 import { SkiRelief } from './dev-ski-hills/SkiRelief'
@@ -421,6 +422,16 @@ function SkiHillMap({
   const [conditions, setConditions] = useStoredConditions(RIDE_CONDITIONS_KEY, RIDE_DEFAULT_CONDITIONS)
   // Where the hill is, for its clock and its sun.
   const hillPlace = useMemo(() => skiHillPlace(hill), [hill])
+  const posterSource = useMemo(
+    () => ({
+      hill,
+      name: entry.name,
+      credit: TREE_CREDIT_PLAIN[entry.treeSource],
+      files: { land: entry.landUrl, cover: entry.coverUrl, trees: entry.treesUrl },
+      ridePackage: entry.ride.package,
+    }),
+    [hill, entry],
+  )
   // What draws the ride and its light and weather: in the sidebar, and over the ride itself.
   const rideSettings = rideable ? (
     <>
@@ -453,7 +464,7 @@ function SkiHillMap({
     setCursor(null)
     setRouteCursor(null)
     setDivePicture(null)
-    setParams({ show: next === 'map' ? null : next, from: null })
+    setParams({ show: next === 'map' ? null : next, from: null, picture: null })
   }
   const startDive = useCallback(
     (at: GroundPoint, bearing: number | null) => {
@@ -701,7 +712,7 @@ function SkiHillMap({
               aria-label="Ski hill"
               value={hill.id}
               onChange={(event) =>
-                setParams({ hill: event.target.value, item: null, show: null, table: null, row: null })
+                setParams({ hill: event.target.value, item: null, show: null, picture: null, table: null, row: null })
               }
             >
               {HILLS.map((entry) => (
@@ -991,6 +1002,9 @@ function SkiHillMap({
             margin={isMobile ? PHONE_PICTURE_MARGIN : DESKTOP_MARGIN}
             deferResize={table.deferResize}
             controls={trailButton}
+            posterSource={posterSource}
+            posterOpen={params.get('picture') === 'poster'}
+            onPoster={(open) => setParams({ picture: open ? 'poster' : null })}
             options={
               <div className="space-y-1.5 text-xs">
                 <p className="font-semibold uppercase tracking-wide text-foreground">Picture style</p>
