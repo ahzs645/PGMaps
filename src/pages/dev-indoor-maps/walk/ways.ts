@@ -27,6 +27,8 @@ export function facing({ kind, at, to }: IndoorWay, before: number) {
 
 /** The doors as someone outside comes to them. */
 export const waysIn = (floor: IndoorWay['to']['floor'], ways: readonly IndoorWay[]): IndoorWay[] =>
-  ways.flatMap(({ kind, at, y, to }) =>
-    kind === 'door' && floor !== 'outdoors' ? [{ kind, at: to.at, y: to.y, to: { floor, at, y }, label: 'Go in' }] : [],
+  ways.flatMap(({ kind, at, y, to, exit }) =>
+    kind === 'door' && !exit && floor !== 'outdoors'
+      ? [{ kind, at: to.at, y: to.y, to: { floor, at, y }, label: 'Go in' }]
+      : [],
   )

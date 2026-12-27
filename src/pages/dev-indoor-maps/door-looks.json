@@ -38,12 +38,96 @@
     "11-1": {
       "seen": "yes",
       "leaves": 1,
+      "wide": 0.95,
+      "sides": [0.35, 0.35],
+      "over": 0.4,
+      "frame": "pale-frame",
+      "glass": "greenhouse-glass"
+    },
+    "11-1 west": {
+      "seen": "yes",
+      "leaves": 1,
       "wide": 1.0,
       "solid": "tan-paint",
       "frame": "tan-paint",
       "glass": "blue-glass",
       "handle": "left"
     },
-    "14-2": { "seen": "partly", "leaves": 2, "wide": 0.92, "over": 0.36, "glass": "blue-glass" }
+    "11-1 yard": {
+      "seen": "no",
+      "leaves": 1,
+      "wide": 0.95,
+      "solid": "tan-paint",
+      "frame": "tan-paint",
+      "glass": "blue-glass"
+    },
+    "14-1 field house stair": {
+      "seen": "partly",
+      "leaves": 1,
+      "wide": 0.92,
+      "solid": "pale-panel",
+      "frame": "pale-frame",
+      "glass": "blue-glass"
+    },
+    "14-1 gymnasium": {
+      "seen": "yes",
+      "leaves": 4,
+      "wide": 0.92,
+      "solid": "pale-panel",
+      "frame": "pale-frame",
+      "glass": "blue-glass"
+    },
+    "14-1 gymnasium stair": {
+      "seen": "yes",
+      "leaves": 1,
+      "wide": 0.92,
+      "solid": "pale-panel",
+      "frame": "pale-frame",
+      "glass": "blue-glass"
+    },
+    "14-2": { "seen": "partly", "leaves": 4, "wide": 0.87, "over": 0.36, "glass": "blue-glass" },
+    "14-2 clinic": { "seen": "no", "leaves": 2, "wide": 0.92, "frame": "pale-frame", "glass": "blue-glass" },
+    "14-2 clinic south": { "seen": "yes", "leaves": 2, "wide": 0.92, "frame": "pale-frame", "glass": "blue-glass" },
+    "14-2 offices": {
+      "seen": "yes",
+      "leaves": 1,
+      "wide": 0.95,
+      "sides": [0.4, 0.4],
+      "frame": "pale-frame",
+      "glass": "blue-glass"
+    },
+    "14-2 south lobby": { "seen": "partly", "leaves": 4, "wide": 0.87, "over": 0.36, "glass": "blue-glass" },
+    "14-2 terrace": {
+      "seen": "yes",
+      "leaves": 1,
+      "wide": 0.85,
+      "sides": [0.9, 0],
+      "frame": "pale-frame",
+      "glass": "blue-glass"
+    },
+    "14-2 terrace south": {
+      "seen": "yes",
+      "leaves": 1,
+      "wide": 0.85,
+      "sides": [0.9, 0],
+      "frame": "pale-frame",
+      "glass": "blue-glass"
+    },
+    "14-2 training": {
+      "seen": "yes",
+      "leaves": 2,
+      "wide": 0.92,
+      "solid": "pale-panel",
+      "frame": "pale-frame",
+      "glass": "blue-glass"
+    },
+    "14-2 west stair": {
+      "seen": "yes",
+      "leaves": 2,
+      "wide": 0.85,
+      "over": 0.9,
+      "frame": "pale-frame",
+      "glass": "blue-glass"
+    }
   }
 }

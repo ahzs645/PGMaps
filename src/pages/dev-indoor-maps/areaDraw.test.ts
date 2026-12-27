@@ -32,7 +32,7 @@ import { readDetails } from './roomAreas'
 import { floorOf, lineOf } from './routeGraph'
 import { shippedRules } from './shippedRules'
 import { campus, graph } from './visitorNetwork.testing'
-import { readVisitorFloors } from './visitorFloors'
+import { readFacilityFloors } from './visitorFloors'
 
 const read = (name: string) => readFileSync(new URL('./' + name, import.meta.url))
 const tiles = unzipSync(read('../../../scripts/indoor-maps/visitor.zip'), {
@@ -225,7 +225,7 @@ describe('the floors as they are drawn', () => {
     expect(shapeAt([{ ring: square }, { ring: square.map(([x, z]): XZ => [x * 2, z * 2]) }], [1, 1])!.ring).toBe(square)
   })
   it('include the Sport Centre and the labs', () => {
-    const packet = readVisitorFloors(JSON.parse(read('facility-floors.json').toString()))
+    const packet = readFacilityFloors(JSON.parse(read('facility-cells.json').toString()))
     for (const floor of packet.buildings.flatMap((b) => b.floors)) {
       const { walls, openings } = facilityShapes(floor)
       expect(walls.length).toBeGreaterThan(20)

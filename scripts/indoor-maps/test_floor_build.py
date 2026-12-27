@@ -13,7 +13,7 @@ import shapely as sh
 
 from door_display import panel_corners, room_opening
 from entrance_surfaces import corridor_posts, post_outline
-from facility_rooms import facility_outlines
+from facility_rooms import facility_outlines, polygon
 from floor_details import EMBEDDED_COLUMNS, drawing_xy, rings, slab_top
 from lower_levels import SLAB, library, lower_numbers, medical, surfaces, treads
 from floor_patches import DEFAULT, apply_changes, changed_floors, compare, payload, read_patches
@@ -663,36 +663,38 @@ class FloorBuild(unittest.TestCase):
             '11-2': [(750, -16100), (750, -14100)],
         }
         self.assertEqual(details, json.loads((PAGE / 'facility-cells.json').read_bytes()))
-        for plan in json.loads((PAGE / 'facility-floors.json').read_bytes())['floors']:
-            level = plan['id']
-            patch = details[level]
-            source = np.reshape(plan['walls'], (-1, 8))
-            keep = np.delete(source, np.asarray(patch.get('omitWalls', []), dtype=int), axis=0)
-            walls = sh.union_all(sh.polygons(np.reshape(keep.ravel().tolist() + patch['walls'], (-1, 4, 2)) * 100))
-            doors = sh.linestrings(np.reshape(plan['doors'] + patch['doors'], (-1, 2, 2)) * 100)
-            symbols = sh.polygons(np.reshape(plan['stairs'], (-1, 3, 2)) * 100)
+        for level, patch in details.items():
+            def shapes(name):
+                return [polygon(shape['rings']) for shape in patch[name]]
+
+            floor, walls, counters = (sh.union_all(shapes(name)) for name in ('floor', 'walls', 'counters'))
+            doors = sh.linestrings(np.reshape(patch['doors'], (-1, 2, 2)))
             tops = np.array(patch['steps']['tops'])
             steps = sh.polygons(tops[:, 1:].reshape((-1, 4, 2)))
-            stair_area = sh.union_all([*symbols, *steps])
             # The north landing on Main is above the through passage.
-            wells = sh.union_all([*symbols, *steps[tops[:, 0] <= 0]])
-            passages = sh.union_all(sh.polygons(np.reshape(patch['passages'], (-1, 3, 2))))
-            self.assertEqual(passages.intersection(walls).area, 0, level)
-            self.assertEqual(passages.intersection(wells).area, 0, level)
-            if level in crossings:
-                floor = sh.polygons(np.reshape(plan['fill'], (-1, 3, 2)) * 100)
-                walk = sh.union_all([*floor, passages])
-                # The fill and repair triangles round independently to mm.
-                self.assertTrue(walk.buffer(1).covers(sh.LineString(crossings[level])), level)
-            if level.startswith('11-'):
-                self.assertLessEqual(sh.length(sh.intersection(doors, walls)).max(), 100, level)
+            wells = sh.union_all(steps[tops[:, 0] <= 0])
+            self.assertLess(floor.intersection(wells).area, 2000, level)
+            # The floor goes under every wall, so none shows a gap at its foot.
+            self.assertLess(walls.difference(floor.union(wells).buffer(5)).area, 1000, level)
+            walk = floor.difference(sh.union_all([walls, counters]))
+            self.assertTrue(walk.buffer(1).covers(sh.LineString(crossings[level])), level)
+            # A door runs from one jamb to the other and through no wall.
+            self.assertLessEqual(sh.length(sh.intersection(doors, walls)).max(), 100, level)
+            solid = sh.union_all([walls, counters, *steps])
             for cell in patch['cells']:
-                outer, *holes = [np.reshape(r, (-1, 2)) for r in cell['rings']]
-                top = sh.Polygon(outer, holes)
-                self.assertEqual(top.intersection(walls).area, 0, level)
-                self.assertEqual(top.intersection(stair_area).area, 0, level)
-                self.assertEqual(top.intersection(passages).area, 0, level)
-                self.assertEqual(top.intersection(sh.union_all(doors)).length, 0, level)
+                top = polygon(cell['rings'])
+                self.assertLess(top.difference(floor).area, 5000, (level, cell['at']))
+                self.assertLess(top.intersection(solid).area, 5000, (level, cell['at']))
+                self.assertLess(top.intersection(sh.union_all(doors)).length, 20, (level, cell['at']))
+
+    def test_facility_walls_meet_at_their_corners(self):
+        for level, plan in json.loads((PAGE / 'facility-cells.json').read_bytes()).items():
+            walls = sh.union_all([polygon(shape['rings']) for shape in plan['walls']])
+            doors = sh.union_all(sh.linestrings(np.reshape(plan['doors'], (-1, 2, 2)))).buffer(150)
+            # A slit between two walls is one that closing it by 3 cm from each side fills.
+            slits = walls.buffer(30, join_style='mitre').buffer(-30, join_style='mitre').difference(walls.buffer(2))
+            found = [p for p in sh.get_parts(slits.difference(doors)) if p.area > 2000]
+            self.assertEqual([(round(p.centroid.x), round(p.centroid.y)) for p in found], [], level)
 
     def test_only_reviewed_horizontal_finishes_can_be_adjusted(self):
         source, expected = triangle(), triangle(0xf7f7f5)

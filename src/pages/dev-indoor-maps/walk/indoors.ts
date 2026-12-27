@@ -11,7 +11,6 @@ import { addFloor, around, plates, type Drawings } from './indoorFloor'
 import { clearOfHalls, hallRoofs, roofsOver } from './indoorRoofs'
 import { addShell, isGlass, shellFaces } from './indoorShell'
 import type { Part } from './part'
-import { withPartitions } from './partitions'
 import { CELL, heightGrid, SLAB, slabOf, storeyDrop, storeysWith, zeroOf, type HeightGrid } from './storeys'
 import { isLevel, STOREY } from './venueFloor'
 
@@ -44,8 +43,7 @@ export function indoorParts({ floor, drawings, closed, dark = false }: IndoorInp
   const small = isLevel(floor)
   const faces = collector(venueOf(floor), zeroOf(floor), dark)
   const stack = storeysWith(floor).flatMap((name) => {
-    const known = drawings[name]
-    const drawing = known && 'regions' in known ? withPartitions(known) : known
+    const drawing = drawings[name]
     if (!drawing) return []
     /** How far a floor over or under this one is from where its own drawing has it. */
     const shift = (x: number, z: number) => (name === floor ? 0 : storeyDrop(name, x, z) - storeyDrop(floor, x, z))

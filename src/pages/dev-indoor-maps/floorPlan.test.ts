@@ -20,9 +20,10 @@ import {
 } from './floorPlan'
 import { planPdf, planSvgs } from './floorPlanFile'
 import { planExits, planSite } from './floorPlanSource'
-import { facilityFloorScene, mainFloorScene, venueFrame, type DisplayStorey } from './mapFloors'
+import { facilityFloorScene, mainFloorScene, venueFrame, venueOf, type DisplayStorey } from './mapFloors'
 import { modelRooms } from './modelNumbers'
-import { readDetails, readFacilityFloors } from './roomAreas'
+import { readDetails } from './roomAreas'
+import { readFacilityFloors } from './visitorFloors'
 import visitor from './visitor.json'
 import { createWalking } from './walking'
 
@@ -62,7 +63,7 @@ beforeAll(async () => {
     ),
     exits,
   )
-  const packet = readFacilityFloors(json('./facility-floors.json'), json('./facility-cells.json'))
+  const packet = readFacilityFloors(json('./facility-cells.json'))
   const level = packet.buildings.flatMap(({ floors }) => floors).find(({ id }) => id === '14-2')!
   facility = readPlan(facilityFloorScene('14-2', level, venueFrame('14', fit), false), exits)
   site = planSite({ network, modelRooms: numbers }, fit, json('./unbc-roads.geojson'))
@@ -139,8 +140,8 @@ describe('the campus page', () => {
         id,
       ).toHaveLength(1)
     expect(all.replace(/\n/g, ' ')).toContain(PLAN_NOTICE)
-    // Every door outdoors, those of the Sport Centre and the Forestry Laboratory too.
-    expect(site.exits).toHaveLength(exits.length)
+    // Every door of the main building, and the front doors of the other two.
+    expect(site.exits).toHaveLength(exits.filter(({ floor }) => venueOf(floor) === 'main').length + 2)
     for (const { name } of site.exits) expect(all, name).toContain(name)
     for (const id of ['11', '14']) expect(site.exits.filter(({ name }) => name.startsWith(id + ', '))).toHaveLength(1)
   })

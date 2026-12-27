@@ -71,7 +71,7 @@ for z in (back, end):
     mesh.wall((west, z), (right, z), eave, crest, 0x8a9da9, mesh.surfaces, fall)
 mesh.wall((right, back), (right, end), eave, fall, 0x92abb8, mesh.surfaces)
 
-# Glazing on the outboard wall, the office window bays and the entry.
+# Glazing on the outboard wall, and the office window bays.
 for a, b in zip(bays, bays[1:]):
     for z in np.linspace(a, b, 6)[:-1]:
         mesh.wall((left - .02, z + .07), (left - .02, z + (b - a) / 5 - .04),
@@ -79,6 +79,4 @@ for a, b in zip(bays, bays[1:]):
 for z in (-15.9, -12.6, -9.3):
     for y in (0, upper):
         mesh.wall((east + .02, z), (east + .02, z + 1.7), y + .9, y + 2.35, 0x617e91, mesh.surfaces)
-for x in (.1, .57):
-    mesh.wall((x, front - .02), (x + .43, front - .02), .03, 2.25, 0x4e8794, mesh.surfaces)
 mesh.write('lab-exterior.bin')

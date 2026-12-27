@@ -12,7 +12,8 @@ import { fromHall } from '../hallFrames'
 import { halls } from '../indoorMaterials'
 import { venueOf, type Storey } from '../mapFloors'
 import { floorOf, lineOf } from '../routeGraph'
-import { readDetails, readFacilityFloors } from '../roomAreas'
+import { readDetails } from '../roomAreas'
+import { readFacilityFloors } from '../visitorFloors'
 import { stepFronts } from '../stepFronts'
 import { graph } from '../visitorNetwork.testing'
 import { createWalking } from '../walking'
@@ -176,9 +177,7 @@ describe('a theatre', () => {
 })
 
 describe('the Northern Sport Centre and the Forestry Laboratory', () => {
-  const levelsOf = readFacilityFloors(json('facility-floors.json'), json('facility-cells.json')).buildings.flatMap(
-    ({ floors }) => floors,
-  )
+  const levelsOf = readFacilityFloors(json('facility-cells.json')).buildings.flatMap(({ floors }) => floors)
   const plans = Object.fromEntries(levelsOf.map((level) => [level.id, level])) as Drawings
   const names = Object.keys(plans) as Storey[]
   const built = new Map(
@@ -244,9 +243,11 @@ describe('the Northern Sport Centre and the Forestry Laboratory', () => {
   it('have ways to every level and to the outside, with a floor at both ends and a way back', () => {
     const ways = new Map(names.map((floor) => [floor, indoorWays(network, floor, undefined, plans)]))
     const list = (floor: Storey) => ways.get(floor)!.map(({ kind, to }) => kind + ' ' + to.floor)
-    expect(list('11-1').sort()).toEqual(['door outdoors', 'stairs 11-2'])
+    expect([...new Set(list('11-1'))].sort()).toEqual(['door outdoors', 'stairs 11-2'])
     expect(list('11-2')).toEqual(['stairs 11-1'])
-    expect(list('14-2').filter((way) => way === 'door outdoors')).toHaveLength(1)
+    const doors = (level: '11-1' | '14-1' | '14-2') => list(level).filter((way) => way === 'door outdoors').length
+    // Nobody comes to the one at the turn of the court stair: it is over the ceiling of its level.
+    expect([doors('11-1'), doors('14-1'), doors('14-2')]).toEqual([3, 2, 9])
     for (const to of ['lift 14-2', 'lift 14-3', 'stairs 14-2', 'stairs 14-3']) expect(list('14-1')).toContain(to)
     for (const [floor, off] of ways)
       for (const { kind, at, y, to } of off) {

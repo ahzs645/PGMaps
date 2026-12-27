@@ -9,25 +9,23 @@ import {
   levels,
   type FacilityLevel,
 } from './facilityRoutes'
-import { readVisitorFloors, type VisitorFloors } from './visitorFloors'
+import { readFacilityFloors, type FacilityPlans } from './visitorFloors'
 import { createWalking } from './walking'
 import { readRoute, routeParams } from './routeLink'
 import { campusJourney, searchCampus, type CampusMapData } from './campusJourney'
 import type { Visitor } from './campus'
 import { shellHash } from './alignment'
 
-const packet: VisitorFloors = JSON.parse(readFileSync(new URL('./facility-floors.json', import.meta.url), 'utf8'))
+const packet: FacilityPlans = JSON.parse(readFileSync(new URL('./facility-cells.json', import.meta.url), 'utf8'))
 const network = createWalking(JSON.parse(readFileSync(new URL('./trails.json', import.meta.url), 'utf8')))
 const campus = { network, outlineHash: shellHash } as CampusMapData
 
 describe('UNBC visitor floors', () => {
-  it('ships only decimetre display primitives, with no drawing metadata or directory', () => {
-    expect(Object.keys(packet).sort()).toEqual(['floors', 'format', 'version'])
-    for (const plan of packet.floors) {
-      expect(Object.keys(plan).sort()).toEqual(['doors', 'fill', 'id', 'stairs', 'treads', 'walls'])
-      expect(Object.keys(levels)).toContain(plan.id)
-    }
-    const floors = readVisitorFloors(packet).buildings.flatMap((b) => b.floors)
+  it('ships only shapes to draw, with no drawing metadata or directory', () => {
+    expect(Object.keys(packet).sort()).toEqual(Object.keys(levels).sort())
+    for (const plan of Object.values(packet))
+      expect(Object.keys(plan).sort()).toEqual(['cells', 'counters', 'doors', 'floor', 'roomDoors', 'steps', 'walls'])
+    const floors = readFacilityFloors(packet).buildings.flatMap((b) => b.floors)
     expect(floors).toHaveLength(5)
     expect(floors.flatMap((f) => f.rooms)).toHaveLength(32)
     for (const f of floors) {
@@ -35,7 +33,8 @@ describe('UNBC visitor floors', () => {
       expect(f.walls.length % 9).toBe(0)
       expect(f.strokes.length % 6).toBe(0)
     }
-    expect(() => readVisitorFloors({ ...packet, floors: packet.floors.slice(1) })).toThrow()
+    const rest = { ...packet, '14-1': undefined }
+    expect(() => readFacilityFloors(rest as unknown as FacilityPlans)).toThrow()
   })
   it('finds the brochure areas by name and routes to their public side without inventing room numbers', () => {
     const data = { ...campus, directory: { search: () => [] } } as unknown as CampusMapData

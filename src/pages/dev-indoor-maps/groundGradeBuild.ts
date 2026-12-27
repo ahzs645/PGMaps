@@ -345,8 +345,8 @@ export function buildGrade(
   const onGround: DoorHeights = { doors: {}, leaves: [] }
   const doors = drawnDoors.map((drawn) => {
     const door = { ...drawn }
-    // The Sport Centre's way in is over a bridge, which already meets the ground.
-    if (door.venue !== '14') door.lift = liftOf(outOf(door), doorSill(door), LOWER[door.id])
+    // The Sport Centre's main way in is over a bridge, which already meets the ground.
+    if (door.id !== '14-2') door.lift = liftOf(outOf(door), doorSill(door), LOWER[door.id])
     if (door.lift) onGround.doors[door.id] = door.lift
     return door
   })
@@ -454,7 +454,7 @@ export function buildGrade(
   for (const tread of treads) tread()
 
   for (const door of doors) {
-    if (door.venue === '14') continue
+    if (door.id === '14-2') continue
     const out = outOf(door)
     if (landings.some(([x, y]) => Math.hypot(x - out(0)[0], y - out(0)[1]) < 4)) continue
     const sill = doorSill(door) - UNDER_SILL

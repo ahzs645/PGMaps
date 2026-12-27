@@ -211,11 +211,9 @@ def facilities():
         slab = footprint(plan['fill'])
         walls = footprint(plan['walls'], 4)
         steps = footprint(plan['stairs'])
-        kept = np.delete(np.reshape(plan['walls'], (-1, 8)), data.get('omitWalls', []), axis=0)
-        new_walls = footprint(kept.ravel().tolist() + data['walls'], 4)
-        doors = sh.linestrings(np.reshape(plan['doors'] + data['doors'], (-1, 2, 2)) * 100)
-        revised = data['steps']
-        stair_area = sh.union_all(sh.polygons(np.array(revised['tops'])[:, 1:].reshape((-1, 4, 2))))
+        new_walls = sh.union_all([as_polygon(wall['rings']) for wall in data['walls']])
+        doors = sh.linestrings(np.reshape(data['doors'], (-1, 2, 2)))
+        stair_area = sh.union_all(sh.polygons(np.array(data['steps']['tops'])[:, 1:].reshape((-1, 4, 2))))
         obstacles = sh.union_all([new_walls, stair_area, *sh.buffer(doors, 95)])
         rooms = [as_polygon(c['rings']) for c in data['cells']]
         labels = [[c['number'], *c['at']] for c in data['cells'] if c.get('number')]
@@ -224,10 +222,8 @@ def facilities():
             for hole in holes(room):
                 state, note = classify(hole, room, slab, obstacles)
                 mark(view, key, hole, 'cutout', state, note, owner=cell.get('number') or cell['use'].capitalize(), finish='room')
-        remaining = np.delete(np.reshape(plan['fill'], (-1, 3, 2)), revised['omit'], axis=0)
-        passages = sh.polygons(np.reshape(data['passages'] + revised['fill'], (-1, 3, 2)))
         view_layers(view, dict(walkway=slab, wall=walls, stairs=steps),
-                    dict(walkway=sh.union_all([*sh.polygons(remaining * 100), *passages]), room=sh.union_all(rooms),
+                    dict(walkway=sh.union_all([as_polygon(plate['rings']) for plate in data['floor']]), room=sh.union_all(rooms),
                          wall=new_walls, stairs=stair_area))
         yield key, view
 
