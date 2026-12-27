@@ -339,6 +339,10 @@ Use the following local examples for review.
 - `/dev/indoor-maps?from=07-240&to=10-1060&via=outside&instruction=4`
 - `/dev/indoor-maps?from=06-350&to=07-148&instruction=2`
 
+A link can also carry `out`, once for each lift or stair that is closed: `out=lift:Lift+04`. The page and PGMaps
+Field then plan around it as if it were in `out-of-service.json`, for that visit only. A kiosk writes it, so that a
+phone counts the same steps. `closureLink.ts` reads and writes it.
+
 The selected outdoor line is emphasized.
 For a trip wholly inside, **Follow steps** advances through the same
 floors without adding outdoor warnings.
@@ -3284,8 +3288,9 @@ What a group can have besides a name, a kind and a page:
 - **`hours`**: when it is open, in the format of `openHours.ts`, which doors use too. `week` has a list of
   times for each day, `dates` has days or runs of days with other hours or none, and `source` and `checked`
   say where they come from and when someone last looked. Both are needed. Times are the campus's own.
-  Its card says "Open now" or when it opens next. No hours are kept yet: add only what a
-  page or a sign says.
+  Its card says "Open now" or when it opens next. Add only what a page or a sign
+  says. NUGSS, the Bookstore, the Thirsty Moose and Security have theirs.
+- **`phone`**: the number of its public desk, written 250-960-5555. Never a person's own.
 - **`icon`**: a picture from `placeIcons.ts` for a group without a logo.
 - **`show`**: what stands for it on the map at its main room: `logo`, `icon` or `name`. Without it, a group
   with an icon and no logo has the icon, and any other keeps its rooms' own labels.
@@ -3921,6 +3926,27 @@ With the default build and the development server running, test the integration 
 ```sh
 PGMAPS_E2E_BASE_URL=http://127.0.0.1:42173 npx playwright test tests/e2e/indoor-maps.spec.ts --workers=1
 ```
+
+## A venue package for other screens
+
+`npm run indoor:venue -- <folder>` writes `venue.zip` and `venue-source.json`: everything a kiosk needs to show the
+campus as this page does, without asking PGMaps anything while it runs. Campus Hub Cloud keeps a copy.
+
+| In the package         | What it is                                                                                                                                                                    |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `campus.js`, `assets/` | The packaged visitor, with `drawRoute` added so that it can show a walk it did not find itself. GeoToolkit's `/indoor` has the same method, for the next visitor              |
+| `venue.js`             | `openVenue(campus, worker)`: `planTrip.ts` with the shipped rules, paths, obstacles and landmarks inside it, and the helpers for hours                                        |
+| `venue.json`           | Every organization, mark and room as one flat list, with its hours, phone, logo and the key directions know it by, and every lift, stair and ramp that can be named as closed |
+| `logos/`               | The logos that the list uses. `venue-source.json` says where each came from                                                                                                   |
+
+- `plan` gives the page's own steps. `link(index)` opens this page at the same step, with the closures of that moment.
+  `venue.test.ts` plans trips both ways and compares every message.
+- `outages` takes the items of an `out-of-service.json`, from whoever runs the kiosk. They are added to the
+  campus's own. One that cannot be read is left out.
+- No person is in the package. A mark with no known way to it has no `walk`, so nobody is sent there.
+- The same commit always gives the same bytes. `venue-source.json` names the commit, and says `-changed` when it was
+  made from files that are not committed.
+- Raise `version` in `venue/places.ts` when a reader of the old list would misread the new one.
 
 ## Ownership and distribution
 
