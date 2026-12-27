@@ -3,6 +3,7 @@ import { exteriorWalls, terrainOffset, venueOf, type DisplayFloor } from './mapF
 import type { Outline } from './campus'
 import { behindBuildings } from './behindBuildings'
 import { floorMesh, type FloorProjection } from './floorMesh'
+import type { FloorSurround } from './floorSurround'
 
 const FADE = 220
 
@@ -117,8 +118,8 @@ export interface FloorLayer extends CustomLayerInterface, FloorProjection {
  * One floor, drawn over everything already on the map. The ground round the building is higher than
  * some floors and the map's own surface would otherwise cover them, so the floor starts from a clear
  * depth buffer. In a tilted view the perimeter below the cut still hides lower flights. `standing`
- * gives what stands outdoors beside the rooms, which the floor would otherwise paint over, and `whole`
- * the buildings without this floor.
+ * gives what stands outdoors beside the rooms, which the floor would otherwise paint over, `whole`
+ * the buildings without this floor, and `around` the ground beside it.
  */
 export function floorLayer(
   id: string,
@@ -126,6 +127,7 @@ export function floorLayer(
   shell: Outline,
   standing?: () => Float32Array | undefined,
   whole?: () => Float32Array | undefined,
+  around?: () => FloorSurround | undefined,
 ): FloorLayer {
   const venue = venueOf(scene.storey)
   let map: MapGL | undefined
@@ -168,6 +170,7 @@ export function floorLayer(
         standing?.(),
         scene.look?.halls && focus(map),
         whole?.(),
+        around?.(),
       )
       dropTileSides(map)
     },

@@ -61,6 +61,15 @@ const LAWN_WALL = {
   foot: [2.5, 2.42],
   head: [3.86, 4.29],
 }
+/** The lawn beside the light well at the north end of 04, on the drawing's plan. The survey goes from it down into the well. */
+const WELL_LAWN = {
+  ends: [
+    [-35.2, -71.77],
+    [-33.85, -67.06],
+  ] as const,
+  heights: [4.8, 4.87],
+  half: 1.9,
+}
 /** A place in the court between 04, 05, 08 and 09, and the corner of the slot under a bridge that leads out of it. */
 const COURT = cellAt([-122.81385, 53.8933])
 const SLOT = cellAt([-122.81362, 53.89332])
@@ -672,6 +681,11 @@ export function buildGrade(
     high[cell] = Math.min(high[cell], height)
     low[cell] = Math.min(low[cell], high[cell])
   })
+  const [lawnFrom, lawnTo] = WELL_LAWN.heights.map((height) => floor1 + height)
+  const [lawnWest, lawnEast] = WELL_LAWN.ends.map(([x, z]) => cellAt(main.at(x, z)))
+  strip(lawnWest, lawnEast, WELL_LAWN.half, lawnFrom, lawnTo, (cell, height) => {
+    low[cell] = high[cell] = height
+  })
   // Steps down to a door between walls, below all that the survey saw, and the floor at their foot.
   const sink = (cell: number, height: number) => {
     for (const row of [-1, 0, 1])
@@ -691,7 +705,8 @@ export function buildGrade(
       strip(at(from), at(to), flight.width / 2, under, under, sink)
     }
   }
-  underParts('residence-1-middle', ({ what }) => what.startsWith('Sunken '), sink)
+  for (const id of ['residence-1-middle', '04-north-pit', '04-north-court'])
+    underParts(id, ({ what }) => what.startsWith('Sunken '), sink)
   underParts(
     'residence-1-middle',
     ({ what }) => what === 'Wall under the upper walk',

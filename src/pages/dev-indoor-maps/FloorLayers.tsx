@@ -11,6 +11,7 @@ import {
   type RefObject,
 } from 'react'
 import { useAtomValue } from '@effect/atom-react'
+import type { Map as MapGL } from 'maplibre-gl'
 import { Button } from '@/components/ui/button'
 import { useMap } from '@/components/ui/map'
 import { HANDOFF_NOTE_DELAY_MS } from '@/components/ui/map-raster-handoff'
@@ -26,6 +27,7 @@ import type { FacilityLevel } from './facilityRoutes'
 import { withOutsideNow } from './floorOutside'
 import { outsideOf } from './outsideGroups'
 import { floorLayer, floorReplaced, type FloorLayer } from './floorLayer'
+import { beside, besideWell, edgePoints, evened, floorSurround, type FloorSurround } from './floorSurround'
 import { tapsAt, type Tap } from './editorMapView'
 import { campusShells } from './closedBuildings'
 import { markPath } from './campusMarkIcons'
@@ -249,7 +251,7 @@ export function FloorLayers({
   const open = useRef(false)
 
   // Each building keeps its last floor until the next one is here, then shows the new one over it.
-  useVenueLayer('main', shown, mainScene, steps, strength, drawn, standing, whole)
+  useVenueLayer('main', shown, mainScene, steps, strength, drawn, standing, whole, night)
   useVenueLayer('14', shown, sportScene, false, strength, drawn)
   useVenueLayer('11', shown, labScene, false, strength, drawn)
 
@@ -535,6 +537,52 @@ function wholeOn(whole: ReadonlyRef<WholeBuildings>, storey: DisplayStorey) {
   }
 }
 
+/** The ground beside a floor of the joined buildings, read again whenever the map has settled. */
+function groundBesideFloor(map: MapGL, { storey, frame }: DisplayFloor, dark: boolean) {
+  const pieces = edgePoints(storey)
+  const places = pieces.map((piece) => piece.map((point) => frame.at(...beside(point))))
+  let heights: number[][] = []
+  let around: FloorSurround | undefined
+  const update = () => {
+    // Zero is ground that is not here yet.
+    const next = places.map((pair, i) => pair.map((at, k) => map.queryTerrainElevation(at) || (heights[i]?.[k] ?? 0)))
+    if (around && next.every((pair, i) => pair.every((h, k) => Math.abs(h - heights[i][k]) < 0.02))) return
+    heights = next
+    around = floorSurround(
+      frame,
+      storey,
+      dark,
+      pieces,
+      evened(pieces, next as [number, number][], (point) => besideWell(storey, point)),
+    )
+    map.triggerRepaint()
+  }
+  // A slow map is busy for long after its ground is there.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const early = () => {
+    timer ??= setTimeout(() => {
+      timer = undefined
+      update()
+    }, 400)
+  }
+  const settled = () => {
+    map.off('render', early)
+    clearTimeout(timer)
+    update()
+  }
+  update()
+  map.on('render', early)
+  map.on('idle', settled)
+  return {
+    current: () => around,
+    stop() {
+      map.off('render', early)
+      map.off('idle', settled)
+      clearTimeout(timer)
+    },
+  }
+}
+
 function useVenueLayer(
   venue: Venue,
   shown: boolean,
@@ -544,23 +592,26 @@ function useVenueLayer(
   held: RefObject<Map<Venue, DrawnFloor>>,
   standing?: ReadonlyRef<Float32Array | undefined>,
   whole?: ReadonlyRef<WholeBuildings>,
+  dark = false,
 ) {
   const { map, isLoaded } = useMap()
   const count = useRef(0)
   useEffect(() => {
     if (!map || !isLoaded || !scene) return
     const drawn = held.current
+    const ground = whole && groundBesideFloor(map, scene, dark)
     const layer = floorLayer(
       `unbc-floor-${venue}-${count.current++}`,
       scene,
       campusShells[venue],
       () => standing?.current ?? undefined,
       whole && wholeOn(whole, scene.storey),
+      ground?.current,
     )
     const current = { scene, layer, previous: drawn.get(venue)?.layer }
     map.addLayer(layer)
     drawn.set(venue, current)
-    if (!current.previous) return
+    if (!current.previous) return ground?.stop
     // Only a change of drawing retires a layer. Zooming back out keeps the buffers ready.
     const retire = () => {
       map.off('render', clear)
@@ -572,8 +623,11 @@ function useVenueLayer(
       if (!current.previous || floorReplaced(layer, current.previous)) retire()
     }
     map.on('render', clear)
-    return retire
-  }, [map, isLoaded, scene, venue, held, standing, whole])
+    return () => {
+      ground?.stop()
+      retire()
+    }
+  }, [map, isLoaded, scene, venue, held, standing, whole, dark])
   useEffect(() => {
     const floor = held.current.get(venue)
     floor?.layer.setShown(shown)

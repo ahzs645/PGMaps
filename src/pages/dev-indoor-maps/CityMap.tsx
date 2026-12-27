@@ -4,7 +4,7 @@ import { ShutEntrances } from './ShutEntrances'
 import type { ShutPlace } from './shutPlaces'
 import type { IndoorPaths } from './indoorPaths'
 import { belowToolbar, cameraTop, SHORT } from './mobileToolbar'
-import { doorWalks } from './deckWalk'
+import { deckWalk, doorWalks, type DeckWalk } from './deckWalk'
 import type { EditorMapView } from './editorMapView'
 import { campusFlight, type CampusFlight } from './campusFlight'
 import { outdoorRoute, pathsShown } from './outdoorVisibility'
@@ -503,18 +503,36 @@ export interface ShownStats {
 /** The trip on the map: its outdoor part, if any, and its floors. */
 export type ShownTrip = Partial<Pick<Journey, 'overview'>> & { floors: JourneyFloors }
 /** Whether rooms are on show, and whose. */
-export type Seen = { inside: boolean; venue: Venue; agora?: boolean; outside?: boolean }
+export type Seen = {
+  inside: boolean
+  venue: Venue
+  agora?: boolean
+  outside?: boolean
+  /** The map is close enough for a floor, whether or not one is open. */
+  close?: boolean
+}
 
 const noAreas: readonly ClosedArea[] = []
 const noSigns: readonly CampusMark[] = []
 const noFences: readonly FencedArea[] = []
 const nothingShut: readonly ShutPlace[] = []
 const noLabels: ReadonlySet<LabelGroup> = new Set()
+/** While the buildings are off, a floor has none to stay behind. */
+const noneWhole: { readonly current: WholeBuildings } = { current: {} }
 /** The access editor's own drawings and taps, over whatever part of campus is on show. */
 export interface AccessOnMap {
   layers: (view: AccessView) => ReactNode
   /** The badge of something shut was tapped. */
   onTap: (id: string) => void
+}
+
+/** The same deck for as long as the lines on it are the same: with another one the whole model is built again. */
+function useSameDeck(deck?: DeckWalk) {
+  const key = useMemo(() => deck && JSON.stringify([deck.approaches, ...deck.segments]), [deck])
+  const [kept, setKept] = useState({ key, deck })
+  if (kept.key === key) return kept.deck
+  setKept({ key, deck })
+  return deck
 }
 
 export default function CityMap({
@@ -675,10 +693,13 @@ export default function CityMap({
     all.reduce((from, own) => (joined.set(own, from), from + own.length), 0)
     standing.current = all.length ? joined : undefined
   }, [])
-  // They are left out until they are asked for, but their own editors always show them.
-  const edited = placeEditor ? 'signs' : accessEditor ? 'fences' : undefined
-  const signsShown = useAtomValue(signsShownAtom) || edited === 'signs'
-  const fencesShown = useAtomValue(fencesShownAtom) || edited === 'fences'
+  // A visitor's are left out until they are asked for. The editor has its own switches, in its Layers menu.
+  const ownShown = {
+    signs: useAtomValue(signsShownAtom),
+    fences: useAtomValue(fencesShownAtom),
+    trees: useAtomValue(treesShownAtom),
+  }
+  const { signs: signsShown, fences: fencesShown, trees: treesShown } = editorView ?? ownShown
   // A visitor's choice. The editors always show what there is to edit.
   const ownOff = useAtomValue(labelsOffAtom)
   const labelsOff = editorView ? noLabels : ownOff
@@ -695,7 +716,7 @@ export default function CityMap({
     ],
     [signs, fences, signsShown, fencesShown, early, past, look],
   )
-  const treeList = useTrees(useAtomValue(treesShownAtom) && !early)
+  const treeList = useTrees(treesShown && !early)
   const trees = useMemo(() => treeList?.map((tree) => treeThing(tree, look)), [treeList, look])
   const bumps = useMemo(() => signs.filter(isBump), [signs])
   // An aerial photo shows its own curbs and speed bumps.
@@ -713,6 +734,11 @@ export default function CityMap({
     () => createTrailData(network, planner?.slopes?.steepest, deckFit),
     [network, planner?.slopes, deckFit],
   )
+  const editingPaths = !!pathEditor
+  // The buildings hide the edited lines under the raised decks, so the model draws those there.
+  const editedDeck = useSameDeck(
+    useMemo(() => (editingPaths ? deckWalk(network, fit) : undefined), [editingPaths, network, fit]),
+  )
   const paths = useMemo(() => {
     try {
       const rows = reviewEntrances({ ...visitor, network }, fit)
@@ -728,7 +754,6 @@ export default function CityMap({
   const doorways = paths?.doorways
   // Over terrain the map keeps its picture of the ground once a source has nothing there any more, so a door that
   // was taken out stayed in view until the map moved. A new layer draws the ground again.
-  const editingPaths = !!pathEditor
   const doorwaysDrawn = useMemo(() => (editingPaths ? JSON.stringify(doorways) : undefined), [editingPaths, doorways])
   const sportFocus = aim.at === 'sport'
   // Fitting the campus again from the map's own button holds until the page asks for something else.
@@ -740,8 +765,11 @@ export default function CityMap({
   const step = arrival && storeys[venueOf(arrival.storey)] === arrival.storey ? arrival : leave
   // A trip that stays indoors is drawn on its floors however far out the map has to go to show it.
   // So are rooms coloured by distance, which are read as a whole floor.
+  // The editor's buildings stay whole until a floor is asked for.
+  const opens = editorView ? editorView.floors || !!trip : !planner
+  const bare = !!editorView && !editorView.buildings
   const inside =
-    (!planner || pathView === 'floor') &&
+    opens &&
     !review &&
     !planEditor &&
     !sportFocus &&
@@ -760,11 +788,12 @@ export default function CityMap({
   // A floor change only switches the visibility filter on the same sources.
   const modeled = covered ? walks : undefined
   const working = useMemo(() => {
-    if (!modeled) return data.working
-    const hidden = new globalThis.Map<string, unknown>(data.upperWalk?.segments)
-    for (const walk of modeled) for (const id of walk.edges ?? []) hidden.set(id, true)
+    if (!modeled && !bare) return data.working
+    // With the buildings off nothing holds the raised strips up, so the ground has those lines too.
+    const hidden = new globalThis.Map<string, unknown>(bare ? undefined : data.upperWalk?.segments)
+    for (const walk of modeled ?? []) for (const id of walk.edges ?? []) hidden.set(id, true)
     return groundTraces(network, data.levels, hidden)
-  }, [data, network, modeled])
+  }, [data, network, modeled, bare])
   const filter = useMemo(
     () => (inside && covered ? ['<=', ['get', 'level'], pathsShown(covered)] : undefined),
     [inside, covered],
@@ -793,9 +822,9 @@ export default function CityMap({
   const numbersAt = useMemo(() => numbers.map((n) => n.at), [numbers])
   const venue = step ? venueOf(step.storey) : seen.venue
   useEffect(() => {
-    onSeen({ inside, venue, agora, outside: shell })
+    onSeen({ inside, venue, agora, outside: shell, close: seen.inside })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the page's setter; only what is seen matters
-  }, [inside, venue, agora, shell])
+  }, [inside, venue, agora, shell, seen.inside])
   const dark = useDark()
   const palette = campusPalette(dark)
   const drawn = new Set<string>()
@@ -948,7 +977,7 @@ export default function CityMap({
               <div className="relative z-10 order-first">
                 <MapBasemapControl choices={IMAGERY_BASEMAPS} value={base} onChange={editorView?.onBase ?? setBase}>
                   <BuildingLookChoice />
-                  <StandingChoice editing={edited} />
+                  {!editorView && <StandingChoice />}
                 </MapBasemapControl>
               </div>
               <div ref={setFitSlot} className="contents" />
@@ -982,18 +1011,18 @@ export default function CityMap({
               flight={flight}
             />
           )}
-          {((campus && !outline) || (planner && !flat)) && (
+          {((campus && !outline) || (planner && (!flat || !!pathEditor))) && (
             <CampusModel
               fit={fit}
               floors={floors}
               onStanding={keepStanding}
               onWhole={keepWhole}
               dark={dark && base === 'map'}
-              upperWalk={data.upperWalk}
-              outdoorPaths={outdoorPaths || !!planner}
+              upperWalk={data.upperWalk ?? editedDeck}
+              outdoorPaths={(outdoorPaths || !!planner) && !bare}
               walks={outdoorPaths ? walks : undefined}
               entrances={network}
-              strength={editorView?.outside}
+              strength={bare ? 0 : editorView?.outside}
               then={then}
               site={past?.read.site}
               areas={past?.read.history.areas}
@@ -1004,11 +1033,12 @@ export default function CityMap({
               trees={trees}
             />
           )}
-          {(seen.near || inside) && !planEditor && (
+          {/* Without the buildings, a floor that waits would leave its own walls standing. */}
+          {((seen.near && !bare) || inside) && !planEditor && (
             <FloorLayers
               ref={floors}
               standing={standing}
-              whole={whole}
+              whole={bare ? noneWhole : whole}
               campus={visitor}
               fit={fit}
               dark={dark}
@@ -1070,7 +1100,7 @@ export default function CityMap({
               onStep={onStep}
             />
           ) : null}
-          {!campus && !planEditor && (
+          {(!campus || bare) && !planEditor && (
             <MapLineLayer
               data={outlines}
               layerOrder={10}
@@ -1113,7 +1143,9 @@ export default function CityMap({
               <PlaceEditLayers floors={floors} onChoose={placeEditor.onChoose} />
             </Suspense>
           ) : (
-            campus && !trip && marks && <OutdoorMarks marks={marks} chosen={chosenMark} onMark={onMark} />
+            (campus || pathEditor) &&
+            !trip &&
+            marks && <OutdoorMarks marks={marks} chosen={chosenMark} onMark={onMark} passive={editorView?.quietMarks} />
           )}
           {numbered && !labelsOff.has('buildings') && (
             <BuildingNumbers

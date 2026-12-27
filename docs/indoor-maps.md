@@ -1550,7 +1550,13 @@ The measures come from photographs taken on the ground: the places they were tak
   The high wall north of the tower ends at 22.5 and its glass roof runs from 21.4 to 22.1. The north glass bay is where the
   drawing has a solid block.
 - 04, court side: the drawing has a bay of four storeys (`04-north-court`, cut). The survey shows an open light well with a
-  low wall and a rail there, and a straight wall behind it. No photo shows that wall's windows, so it has none.
+  low wall and a rail there, and a straight wall behind it. No photo shows that wall's windows, so it has none. Its floor is
+  at Floor 1's level, so the ground is dug out there too.
+- 04, north end: a second light well, 3.3 by 3.9 m and 4.6 m deep, against the wall of 04-215 (`04-north-pit`). The survey
+  of 2023 has its floor at Floor 1's level. A street photo shows its concrete edge and the brown rail with four bars.
+  The two yellow posts in front are placed by eye from the same photo.
+  `groundGradeBuild.ts` digs the ground out under the parts named "Sunken". What is in the wall below the ground is not
+  known, so that is plain.
 - 04, south wing: the roof lies 1.3 m below its edges, at 17.95. West: the glass of the atrium ends 3 m before the tower,
   with a flat roof (16.7) between.
 - 04, rest: the west glass runs from 19.7 down to 16.35 beside a block of 20.1, the canopy
@@ -1674,7 +1680,7 @@ conifer was right about 2 times in 3, so nothing on the page names a kind.
 The campus model builds the signs and fences from what the editor holds, so moving, turning or adding one shows at once. They
 are a layer of their own (`useThings` in `CampusModel.tsx`), each standing on the map's own ground. They are off
 until somebody turns on **Signs** or **Fences** under the basemaps, and the browser remembers both (`state/standing.ts`).
-The Places editor always shows the signs and the Access editor the fences, so neither has a switch for its own. The campus of a year before 2024
+The campus editor starts with both on, with its own switches under **Layers**. The campus of a year before 2024
 has neither: nobody wrote down when each was put up, and the photos are from then.
 
 This goes for signs, fences, flagpoles and trees alike: while the map loads, its ground can read many metres off (746 m in place of 764 m at the bus loop). Until the map is first
@@ -1990,6 +1996,13 @@ Buildings 05, 09 and 10 open.
   The phone app has no closed exterior and keeps the drawing's pieces.
 - `basement-slab.json` is Floor 1 of the three buildings with a basement, as a plain slab round its rooms. The map's
   grass is higher than the basement and showed there without it.
+- The ground is up to a storey above some floors, and a floor is drawn over it. `floorSurround.ts` gives an open floor its
+  sides: walls of earth from the floor up to the ground outside, read from the map's own terrain. From inside they are
+  what you see beside the rooms. From outside, half a metre out, they only hold their depth, so the ground hides the rooms behind it and the
+  floor no longer slides over the grass as the map turns. It also closes the shafts and wells that a floor's drawing
+  leaves open, where the grass showed inside the building. The lines and gaps are in `floor-outlines.json`, made from the
+  rooms and slabs of each floor less the parts that stand whole. Make it again when a floor's outline changes. Its
+  `wells` are dug places beside a floor, where the ground's height is taken from past them.
 - `behindBuildings.ts` leaves out the names, lifts and marks of an open floor that are behind a standing building, and
   a click on that building does not reach the room behind it.
 - On the basement, the upper walks and the outdoor paths on them stay on show (`pathsShown`).
@@ -2753,10 +2766,15 @@ What serves every step:
 - **Check the map** (`C`) lists what may need fixing, with a count, why it matters,
   **Show on map** and **Open**. The checks run in slices of about 8 ms, so the page
   stays usable, and run again after a change.
-- **Layers** (`L`) shows or hides labels, indoor walking lines, outdoor paths, doors, marks,
-  blocked areas and the photo, and makes the floor or the outside of the buildings
-  see-through. A step's own things stay on. The browser remembers it; a visitor's
-  map does not read it.
+- **Whole buildings.** Every step opens on the full 3D buildings, seen from above or tilted, and zooming in never cuts
+  them open. A floor opens only when somebody picks one: in the floor menu, by choosing a room, or with **Open floor**
+  under **Layers**. **Whole buildings** in the floor menu closes it. The campus plan is the exception: it is a flat
+  drawing with the buildings in its own colours.
+- **Layers** (`L`) shows or hides the buildings, marks, safety points and reserved parking, signs, fences, trees,
+  outdoor paths, doors and blocked areas, then the open floor, labels and indoor walking lines, and
+  has the photo and makes the floor or the outside of the buildings see-through. What visitors have to ask for starts on, except the trees,
+  which cover the paths and doors. With the buildings off their outlines stay. A step's own things stay on. The browser
+  remembers it; a visitor's map does not read it, and the editor does not change the visitor's switches.
 - A tap on several things at once gives a list to choose from.
 - The position of what is chosen is above its form: latitude and longitude, and the
   drawing's metres on a floor. Right-click or long-press the map for any other spot.
@@ -3760,7 +3778,7 @@ says what kinds there are and checks the file.
 - **Road signs** need more than `sign`, such as `stop sign`, `parking sign` or `road sign`, and directions never lead to one.
 - **Outdoors on the map** they show from zoom 16, so the whole campus stays clear.
   A `landmark` kind (a parking lot, a building without a floor plan) has its name
-  under it. The editor always shows them all.
+  under it. The editor shows them all unless **Layers** hides them.
 
 The bike shelters, repair stand, showers, parking lots, residences and other outer
 buildings come from PGPIRG's cycling map of May 2013. Its picture was fitted to the
@@ -3850,10 +3868,11 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   `keepOnGround` keeps them before the floors and buildings.
 - **How many there are** `stallsOf` in `parkingStalls.ts` counts the stalls of a lot from its lines, so the count follows
   the drawing. A stall is the space between two lines side by side, or between two short ticks along a kerb. In December
-  2026 there were 1,567: Lot A 471, Lot B 414, Lot C 187, Sport Centre south 182, Residence 154, Sport Centre west 86, by
-  McCaffray Hall 33, by the library 10, Lab Parking 9, Residence Court 8, the Childcare Centre 6, by the Power Plant 4 and at
-  the Building 10 loop 3. The last two have no mark on the map: the loop's are accessible stalls, which visitors see only when
-  they ask. A search for
+  2026 there were 1,574: Lot A 471, Lot B 414, Lot C 187, Sport Centre south 182, Residence 154, Sport Centre west 86, by
+  McCaffray Hall 33, by the library 10, Lab Parking 9, Residence Court 8, the Childcare Centre 6, the courtesy parking by the
+  Library 5, by the Power Plant 4, at the Building 10 loop 3 and on the Ring Road near Neyoh 2. The last three have no mark on
+  the map: the loop's are accessible stalls, which visitors see only when they ask, and a red parking sign stands by those near
+  Neyoh. A search for
   `parking` gives each lot's number, and a lot that is chosen has a number in every stall from zoom 18
   (`StallNumbers.tsx`), to count on the map. They are not numbers painted on the ground.
 - **Residence Court and the Childcare Centre** have a row each, two of its stalls accessible. Their lines come from the
@@ -3864,6 +3883,12 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   closes a row. `notStalls` marks a gap that is no stall (the ramp in Lot A's north kerb), `alsoStalls` a stall with a line on
   one side only (the two ends of the Power Plant row), and `yellow` the striped patches painted yellow, which Real materials
   shows in yellow. The Power Plant row was there by 2006, the Building 10 loop's by 2010.
+- **Stalls along the Ring Road** are in two places only: five by the Library (20 minutes at most, says the sign; painted by
+  2006) and two near Neyoh, south of the road to the Power Plant (by 2018). Each is closed by short white lines from the kerb with a T
+  or L at the outer end. They were measured on the City's photos of 2018, 2020, 2023 and 2026, which agree to about 0.1 m. Every
+  other campus road was looked over on the photo of 2026 and has none outside the lots. Not drawn, as no line marks a stall: the
+  blue kerb south of the courtesy parking (about 11 m, with an accessible parking sign), and the cars that stand on the gravel
+  beside the road to the Forestry Laboratory.
 - **Striped ground where nobody parks** is `hatched`, its corners in order round it, four or more. `hatchLines` paints it,
   its stripes 45 degrees anticlockwise from the first side, so the first side is the one that gives the painted lean. Neither
   it nor the room across it counts as a stall. In December 2026 every lot was gone over on the City's photo of 2026, with
@@ -3879,6 +3904,8 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
     between zoom 17.6 and 17. Each zoom has its own layers, and each layer names its own picture at every whole zoom:
     MapLibre draws a picture that a tile lacks as the last one it used, which once put the court's pavers on Parking Lot A.
   - Sidewalk joints (`groundLines.ts`) run straight across each walk, every 1.5 m, by eye from photographs.
+    At the west crossing the joints were traced on the photo of 2023 (`joint` in `campus-paving.json`): the sidewalk, the half
+    round of concrete and the fan beside it. The two paths that start there are asphalt from the edge of the concrete.
   - `campus-paving.json` says what the paving is made of: pavers and their direction, border bands, old concrete, slab joints,
     wheel tracks, patches and cracks. `shapes` holds facts about whole shapes, by name. Only Real materials loads it.
   - Its kind `centre` is the yellow line along the middle of Campus Ring Road, from zoom 16.5. It was traced on the aerial

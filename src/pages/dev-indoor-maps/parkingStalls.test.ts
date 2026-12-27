@@ -80,6 +80,7 @@ describe('the parking stalls', () => {
       '03': 33,
       Lab: 9,
       Library: 10,
+      Courtesy: 5,
       Residence: 154,
       // Two of each are accessible, with the striped ground between them.
       Residences: 8,
@@ -87,11 +88,12 @@ describe('the parking stalls', () => {
       South: 182,
       West: 86,
     })
-    // These have no mark: the first three are accessible stalls, which stay out of sight until they are asked for.
-    const others = site.lots.filter(({ id }) => id === '10' || id === 'Plant')
+    // These have no mark: the loop's are accessible stalls, which stay out of sight until they are asked for.
+    const others = site.lots.filter(({ id }) => ['10', 'Plant', 'Neyoh'].includes(id))
     expect(others.map((lot) => [lot.id, stallsOf(lot).length])).toEqual([
       ['10', 3],
       ['Plant', 4],
+      ['Neyoh', 2],
     ])
     expect(lotAt(site, site.origin)?.id).not.toBe('A')
   })

@@ -28,7 +28,7 @@ import { SportPlans, SportPanel } from './dev-indoor-maps/SportReview'
 import { sportRoom, sportStop } from './dev-indoor-maps/sportCentre'
 import { studyRooms } from './dev-indoor-maps/studyRooms'
 import { useAtom, useAtomSet } from '@effect/atom-react'
-import { layerShown, type EditorLayer } from './dev-indoor-maps/editor/layers'
+import { layerShown, marksPassive, marksShown, switchLayer, type EditorLayer } from './dev-indoor-maps/editor/layers'
 import type { Tap } from './dev-indoor-maps/editorMapView'
 import { editorLayersAtom, pickListAtom, type PickItem } from './dev-indoor-maps/state/editorView'
 import { MarkPicture } from './dev-indoor-maps/MarkPicture'
@@ -774,8 +774,9 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     [campus, editedNetwork],
   )
   const pathEditor = editor === 'paths' || editor === 'doors'
-  // The paths are edited from above, without the buildings, until a floor is asked for.
-  const [pathFloors, setPathFloors] = useState<'floor' | 'outdoors'>()
+  // The editor's buildings are whole until a floor is asked for.
+  const [floorAsked, setFloorAsked] = useState<'floor' | 'outdoors'>()
+  const floorsOpen = floorAsked === 'floor' || inLayers('floors')
   const [opened, setOpened] = useState<OfficeRef | undefined>(() => {
     const [group, person] = [params.get('group'), params.get('person')]
     return !browsing ? undefined : group ? { group } : person ? { person } : undefined
@@ -821,6 +822,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const visible = useMemo(
     () => marks && plainMarks(marks, keptMark, safety, labelsOff),
     [marks, keptMark, safety, labelsOff],
+  )
+  const [marksOn, reservedOn] = [inLayers('marks'), inLayers('reserved')]
+  const editorMarks = useMemo(
+    () => (editor && marks ? marksShown(marks, { marks: marksOn, reserved: reservedOn }, keptMark) : undefined),
+    [editor, marks, marksOn, reservedOn, keptMark],
   )
   const { endOf, waiting: measuringEnd } = useMarkEnds(routing || (!!mark && !placing), walkingCampus)
   const markStop = mark && endOf(mark)
@@ -899,6 +905,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   /** Shows a floor on the map, coming closer when the map is too far out to see inside. */
   function look(next: Extract<Aim, { storey: DisplayStorey }>) {
     setStoreys((all) => ({ ...all, [venueOf(next.storey)]: next.storey }))
+    setFloorAsked('floor')
     setAim(next)
   }
   const distances = useCampusStats(measuring, statsLink, (storey, points) =>
@@ -944,7 +951,9 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     setSelection(walk?.to)
     setViaOutside(walk?.via ?? false)
     setProfile(walk?.profile ?? 'walk')
-    if (step !== 'paths' && step !== 'doors') setPathFloors(undefined)
+    // A floor stays open between the steps that work on one. The paths frame themselves outdoors.
+    const outdoors = (own?: EditorStep) => own === 'paths' || own === 'doors' || own === 'plan'
+    if (!editor || outdoors(editor) !== outdoors(step) || step === 'plan') setFloorAsked(undefined)
     setRouting(step === 'walk')
     setOpened(undefined)
     setAsVisitor(false)
@@ -1196,7 +1205,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     goOutside()
   }
   function openBuilding(id: string) {
-    if (seen.outside) {
+    // A building opens in the editor only with a floor.
+    if (seen.outside || (editor && !floorsOpen)) {
       setAim({ at: 'outside', building: id })
       return snap('collapsed')
     }
@@ -1406,7 +1416,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   }
   const outsideLabel = seen.agora ? 'Agora steps' : seen.outside ? 'Buildings from outside' : 'Campus outdoors'
   function goOutside() {
-    if (pathFloors) setPathFloors('outdoors')
+    if (floorAsked) setFloorAsked('outdoors')
     if (!measuring && !browsing && !studying) switchView('map')
     setIndex(undefined)
     setFlatStep(undefined)
@@ -1414,7 +1424,6 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     snap('collapsed')
   }
   function showFloor(value: DisplayStorey, building?: FifthBuilding) {
-    if (pathEditor) setPathFloors('floor')
     if ((mode !== 'map' && !measuring && !browsing && !studying) || review || sport) switchView('map')
     const spot = located ?? mark
     if (spot && spot.floor !== value) setSelection(undefined)
@@ -1423,6 +1432,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
     if (value === '5' && (building || (here !== '4' && here !== '5'))) look(fifthAim(building ?? '04'))
     else look({ at: 'floor', storey: value })
     snap('collapsed')
+  }
+  /** Opens a floor in the editor, or puts the walls and roofs back on where the map is. */
+  function openFloors(open: boolean) {
+    if (open && !seen.close) return showFloor(storey)
+    setFloorAsked(open ? 'floor' : 'outdoors')
   }
   function hit(target: FloorHit) {
     // The places' own editor takes what is tapped on the map.
@@ -1515,10 +1529,20 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       id: 'campus',
       label: 'Campus outdoors',
       radio: true,
-      checked: !here && !seen.agora && !seen.outside,
+      checked: !here && !seen.agora && !(seen.outside && !editor),
       onSelect: goOutside,
     },
   ]
+  if (editor && here && !trip)
+    floorItems.push({
+      id: 'whole',
+      label: 'Whole buildings',
+      description: 'Close the floor and stay here',
+      onSelect: () => {
+        setLayers((now) => switchLayer(now, 'floors', false))
+        openFloors(false)
+      },
+    })
   if (!trip && !routing && !editor)
     floorItems.push({
       id: 'outside',
@@ -2590,15 +2614,21 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                   </Suspense>
                 )
               }
-              pathView={pathEditor ? pathFloors : undefined}
+              pathView={pathEditor ? floorAsked : undefined}
               editorView={
                 editor && {
+                  buildings: inLayers('buildings'),
+                  floors: floorsOpen,
+                  signs: inLayers('signs'),
+                  fences: inLayers('fences'),
+                  trees: inLayers('trees'),
                   labels: inLayers('labels'),
                   floor: layers.floor,
                   outside: layers.outside,
                   base: layers.base,
                   onBase: (base) => setLayers({ ...layers, base }),
                   quietPaths: editor !== 'walk',
+                  quietMarks: marksPassive(editor),
                   onSeveral: several,
                 }
               }
@@ -2671,14 +2701,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               tint={studyMap?.tint}
               tintKey={studyMap?.legend}
               buildingNotes={studyMap?.notes}
-              // What a visitor sees of the offices has the marks a visitor sees.
-              marks={
-                measuring || !inLayers('marks', editor === 'offices' && !inEditor ? 'walk' : editor)
-                  ? undefined
-                  : editor
-                    ? marks
-                    : visible
-              }
+              marks={measuring ? undefined : placing ? marks : editor ? editorMarks : visible}
               chosenMark={mark?.id}
               onMark={(item) => {
                 if (routing) walkToMark(item)
@@ -2748,7 +2771,13 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                         {here ? storeyBadge(here) : <MapIcon className="size-3.5" aria-hidden="true" />}
                       </span>
                       <span className="truncate">
-                        {here ? storeyName(here) : seen.agora ? 'Agora steps' : seen.outside ? 'Outside' : 'Campus'}
+                        {here
+                          ? storeyName(here)
+                          : seen.agora
+                            ? 'Agora steps'
+                            : seen.outside && !editor
+                              ? 'Outside'
+                              : 'Campus'}
                       </span>
                       <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
                     </>
@@ -2768,7 +2797,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               )}
               {editor && (
                 <Suspense fallback={null}>
-                  <EditorLayersMenu step={editor} className={cn(mapControl, editor === 'plan' && 'min-h-9')} />
+                  <EditorLayersMenu
+                    step={editor}
+                    floor={{ open: floorsOpen, onOpen: openFloors }}
+                    className={cn(mapControl, editor === 'plan' && 'min-h-9')}
+                  />
                 </Suspense>
               )}
               {showFifth && !trip && editor !== 'plan' && (here === '4' || here === '5') && (
@@ -2879,6 +2912,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
                 if (group) openOffices({ group })
               },
             }}
+            floorOpen={floorsOpen}
             places={{ floor: here === '5' ? undefined : here, onShow: lookAt, onFloor: showFloor }}
             visitor={!inEditor && officeDirectory}
             walk={directionsSection}

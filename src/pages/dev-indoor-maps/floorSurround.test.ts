@@ -1,0 +1,122 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { fitCampus, original } from './alignment'
+import grid from './campus-ground.json'
+import { groundReader } from './campusGround'
+import { beside, besideWell, edgePoints, evened, floorSurround } from './floorSurround'
+import outlines from './floor-outlines.json'
+import { storeyElevation, venueFrame } from './mapFloors'
+
+const frame = venueFrame('main', fitCampus(original))
+const survey = groundReader(grid, new Uint8Array(readFileSync(new URL('./campus-ground.bin', import.meta.url))))
+const floors = ['1', '2', '3', '4'] as const
+
+describe('the ground beside an open floor', () => {
+  it('reads the ground square to each side', () => {
+    for (const storey of floors) {
+      const pieces = edgePoints(storey)
+      expect(pieces.length).toBeGreaterThan(200)
+      for (const [a, b] of pieces) {
+        expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeLessThan(1.6)
+        expect(Math.hypot(...a.out)).toBeCloseTo(1, 6)
+        expect((b.x - a.x) * a.out[0] + (b.z - a.z) * a.out[1]).toBeCloseTo(0, 6)
+      }
+    }
+  })
+
+  it('goes up to the ground where that is higher than the floor, and nowhere else', () => {
+    const pieces = edgePoints('1')
+    const level = storeyElevation('1')
+    const ground = pieces.map(
+      (piece) => piece.map((point) => survey(frame.at(...beside(point))) ?? 0) as [number, number],
+    )
+    const { vertices, sides } = floorSurround(frame, '1', false, pieces, ground)
+    const high = ground.filter((pair) => Math.max(...pair) > level + 0.25)
+    // The north and west of the campus stand a storey over Floor 1.
+    expect(high.length).toBeGreaterThan(200)
+    expect(sides).toBe(high.length * 6)
+    const tops = Array.from({ length: sides }, (_, i) => vertices[i * 6 + 2] / frame.metre)
+    expect(Math.max(...tops)).toBeCloseTo(Math.max(...high.flat()), 1)
+    expect(
+      floorSurround(
+        frame,
+        '1',
+        false,
+        pieces,
+        pieces.map(() => [0, 0] as const),
+      ).sides,
+    ).toBe(0)
+  })
+
+  it('turns the front of a side to the floor', () => {
+    const line = edgePoints('1').slice(0, 1)
+    const { vertices } = floorSurround(frame, '1', false, line, [[770, 770]])
+    const [a, b, c] = [0, 1, 2].map((i) => [...vertices.slice(i * 6, i * 6 + 3)])
+    const [u, v] = [b.map((n, i) => n - a[i]), c.map((n, i) => n - a[i])]
+    const front = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2]]
+    const [[p]] = line
+    const [from, to] = [frame.put(p.x, p.z, 0), frame.put(p.x + p.out[0], p.z + p.out[1], 0)]
+    const outwards = front[0] * (to[0] - from[0]) + front[1] * (to[1] - from[1])
+    // South is down the map, so the map draws its shapes mirrored: this side of them is the front.
+    expect(Math.sign(outwards)).toBe(1)
+  })
+
+  it('hides the floor from half a metre outside the walls, also at a corner', () => {
+    const point = (x: number, z: number, out: readonly [number, number]) => ({ x, z, out })
+    const pieces = [
+      [point(0, 0, [0, 1]), point(1, 0, [0, 1])],
+      [point(1, 0, [1, 0]), point(1, -1, [1, 0])],
+    ] as const
+    const { vertices, sides } = floorSurround(frame, '1', false, pieces, [
+      [770, 770],
+      [770, 770],
+    ])
+    const at = (corner: number) => [...vertices.slice(corner * 6, corner * 6 + 2)]
+    const place = (x: number, z: number) => frame.put(x, z, 0).slice(0, 2)
+    const near = (corner: number, x: number, z: number) =>
+      at(corner).forEach((v, i) => expect(Math.abs(v - place(x, z)[i]) / frame.metre).toBeLessThan(0.05))
+    expect(sides).toBe(12)
+    near(1, 1, 0)
+    near(sides, 0, 0.5)
+    near(sides + 1, 1.5, 0.5)
+    near(sides + 6, 1.5, 0.5)
+    near(sides + 7, 1.5, -1)
+  })
+
+  it('evens the small steps of the ground and keeps a wall', () => {
+    const line = Array.from({ length: 8 }, (_, i) => [i, i + 1].map((x) => ({ x, z: 0, out: [0, -1] as const })))
+    const pieces = line.map(([a, b]) => [a, b] as const)
+    const at = (x: number) => (x > 5 ? 764 : 762 + (x % 2) * 0.2)
+    const even = evened(
+      pieces,
+      pieces.map(([a, b]) => [at(a.x), at(b.x)] as const),
+    )
+    even.slice(0, 5).forEach((pair) => pair.forEach((height) => expect(height).toBeCloseTo(762.2, 5)))
+    expect(even[7]).toEqual([764, 764])
+  })
+
+  it('goes on past a well dug beside the floor', () => {
+    const pieces = Array.from({ length: 9 }, (_, i) => [i, i + 1].map((x) => ({ x, z: 0, out: [0, -1] as const }))).map(
+      ([a, b]) => [a, b] as const,
+    )
+    const well = (x: number) => x > 3 && x < 7
+    const even = evened(
+      pieces,
+      pieces.map(([a, b]) => [well(a.x) ? 760 : 765, well(b.x) ? 760 : 765] as const),
+      ({ x }) => well(x),
+    )
+    even.flat().forEach((height) => expect(height).toBeCloseTo(765, 5))
+    const beside04 = edgePoints('1').filter(([a]) => besideWell('1', a))
+    expect(beside04.length).toBeGreaterThan(10)
+    expect(edgePoints('2').some(([a]) => besideWell('2', a))).toBe(false)
+  })
+
+  it('closes the gaps under the floor', () => {
+    for (const storey of floors) {
+      const { vertices, sides } = floorSurround(frame, storey, false, [], [])
+      expect(sides).toBe(0)
+      expect(vertices.length).toBe(outlines[storey].gaps.length * 18)
+      expect(vertices[2] / frame.metre).toBeCloseTo(storeyElevation(storey) - 0.35, 1)
+    }
+  })
+})
