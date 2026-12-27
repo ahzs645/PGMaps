@@ -1001,6 +1001,11 @@ every 3 m, so a row of windows sits in one band. `wall-storeys.json` holds each
 block's outline and real floors, and `storeyWalls` in `exteriorShell.ts` colours
 the walls by it when the page loads. The drawing itself is not changed, because the
 cutaways need its bands. 06 has its upper floor at 9.1 m in the model itself.
+A wall cut there keeps the middle and the height of the whole wall (`walls`), and its
+building, finish and cuts go by those, so its pieces never get two finishes. The
+storeys were drawn a few centimetres off each other: `wallLedges` gives the tops of
+those steps, under 0.35 m wide, the colour of the wall instead of the roof's. An
+`area` in `building-materials.json` must be convex, or some faces are left out.
 Write the file again after changing the exterior or a measured roof:
 
 ```bash
@@ -1393,10 +1398,19 @@ in street photos. The heights are in metres above Floor 1.
 - Only in Real materials: baskets, lamps on the piers, bollard lights, litter bins, paving stones, cobbles, the row of boulders on the north stair, the strips of block and the letters on the Library's front.
 - Three sign shapes: `wall-map`, `wall-board`, `rail-board`.
 - `groundGradeBuild.ts` lowers the ground under the round stair and under the Library's low roofs (`lower`), where it stood through them.
+- A walk up to 0.4 m and a lawn up to 0.8 m over a deck come down under it within one cell of its edge (`FLUSH`), and all ground within three cells
+  inside the walls beside it (`WALL_CELLS`). Drawn evenly from cell to cell, it hid the deck's edge and the wall feet in teeth of grass.
 - `noSpikes` in `groundGradeBuild.ts` takes away ground that stands up as a thin spike under the edge of a raised walk.
 
 **Weller Library.** The west front has its own group (`05-west`): block end walls, the recessed glass between them, the
 porch roof and the round roof edge. The long roof strips follow the curve (`05-vault`).
+`05-walls` has the outside walls: it cuts the drawing's stepped pieces and puts straight walls in their place. The pink
+panels are only on the top floor's east front and its corners, and the edges from 5 to 16.9 m are block.
+
+A cut whose border lies on a drawn wall or window leaves a strip of it standing, so let it go a few centimetres past.
+Where one opens the side of a terrace over a low roof, close it with a face from the roof up to the deck.
+A cut without `of` also cuts walls and windows: to take away old floor plates, name `roof`, `deck`, `edge` and `slope`.
+Where a lower roof meets a hipped roof, carry it on to where the hip's ridge starts, or its open end shows.
 
 **Dining Hall.** `dining-glass` is the glass hall: white posts, panes and bars, sloping stone piers and the stepped roofs
 with timber edges. `dining-tower` is the round tower with its glass room, balcony and rail. `dining-hall-wall` is the low
@@ -3186,7 +3200,9 @@ is filled in, and a door has a wall over it only where walls stand on
 both sides. The drawings leave out some walls of the Sport Centre, such as
 the fronts of the offices and the bowed walls of Main. `partitions.ts` puts
 one where two floors have a gap of 8 to 50 cm between them, clear of the
-doors. They are plain: what they are made of is not known. Only one outside door of each is known.
+doors. They are plain: what they are made of is not known. Only one outside door
+of each is known. The ground outdoors is left out where a floor has rooms
+(`roomsOf`), and stays under the roof of a porch.
 
 The fronts of the theatres' steps come from `stepFronts.ts`, for the map
 and the walk. A front stands 2 cm behind its step's edge, so a wall that
@@ -3608,6 +3624,7 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
     seen, none is drawn.
   - The aerial and the map differ by about 0.65 m east and 0.7 m north (0.8 and 1.0 m round the Agora court). The paving is
     moved to fit the map.
+  - Under the two entrance roofs of the Sport Centre the court is taken to run on to the walls. No picture shows that ground.
   - Border bands are 0.42 m wide. The herringbone is sure at the Agora court and the Sport Centre's front, and likely
     elsewhere. The rotunda terrace, `lab-court` and `health-plaza` were seen from the air only.
   - Colours come from photographs, with white paint as the reference. In street photos asphalt has 0.80 to 0.92 of the walk's

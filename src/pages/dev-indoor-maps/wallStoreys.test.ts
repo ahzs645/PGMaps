@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
 import { expect, it } from 'vitest'
-import { storeyWalls } from './exteriorShell'
+import { storeyWalls, wallLedges } from './exteriorShell'
 import storeys from './wall-storeys.json'
 
 const drawing = decodeOpenIndoorDrawing(
@@ -52,4 +52,52 @@ it('starts a new wall colour just under the windows of each floor', () => {
     )
     expect(own.some((f) => f.colour === bands[floors.length - 1])).toBe(true)
   }
+})
+
+it('keeps the pieces of one wall together', () => {
+  const [{ ring, floors }] = storeys
+  const [x, z] = [0, 1].map((k) => ring.reduce((sum, q) => sum + q[k], 0) / ring.length)
+  const wall = {
+    positions: new Float32Array([x, 4.4, z, x + 1, 4.4, z, x + 1, 20, z, x, 20, z]),
+    colors: new Uint8Array([...Array(4)].flatMap(() => [0x8a, 0x9d, 0xa9])),
+    indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+    common: 6,
+    solidEnd: 6,
+  }
+  const { walls, indices } = storeyWalls({ ...drawing, ...wall }, [
+    {
+      building: 'x',
+      floors,
+      ring: [
+        [x - 2, z - 2],
+        [x + 2, z - 2],
+        [x + 2, z + 2],
+        [x - 2, z + 2],
+      ],
+    },
+  ])
+  // Each piece knows the middle of the whole wall, so all of them get the same building.
+  expect(walls.size).toBe(indices.length / 3)
+  expect(walls.size).toBeGreaterThan(2)
+  for (const [middle, , height] of walls.values()) {
+    expect(middle).toBeCloseTo(x + 0.5, 3)
+    expect(height).toBeCloseTo(15.6, 3)
+  }
+})
+
+it('gives the narrow steps between two storeys the colour of their wall', () => {
+  const walled = storeyWalls({ ...drawing, hidden: 0 }, storeys)
+  const done = wallLedges(walled, storeys)
+  expect(done.indices.length).toBe(walled.indices.length)
+  const [before, after] = [faces(walled), faces(done)]
+  const changed = after.filter((_, i) => done.indices[3 * i] !== walled.indices[3 * i])
+  expect(changed.length).toBeGreaterThan(100)
+  for (const { low, high, colour } of changed) {
+    expect(high - low).toBeLessThan(0.01)
+    expect(bands).toContain(colour)
+  }
+  expect(area(after)).toBeCloseTo(area(before), 3)
+  // Roofs keep theirs.
+  expect(area(changed)).toBeLessThan(0.05 * area(before))
+  for (const i of done.walls.keys()) if (!walled.walls.has(i)) expect(done.walls.get(i)![2]).toBe(Infinity)
 })

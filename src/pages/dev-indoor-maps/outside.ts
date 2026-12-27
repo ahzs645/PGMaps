@@ -412,7 +412,7 @@ const cutOf = (group: OutsideGroup, { area, from = -Infinity, to = Infinity, of 
 }
 
 /** What the cuts leave of the triangle whose corners start at `i`, or nothing where none of them touches it. */
-function cutTriangle({ positions: p, colors, indices }: Shell, cuts: Cut[], i: number) {
+function cutTriangle({ positions: p, colors, indices, walls }: Shell, cuts: Cut[], i: number) {
   const three = indices.subarray(i, i + 3)
   const spots = [...three].map((k): Spot => [p[3 * k], p[3 * k + 1], p[3 * k + 2]])
   const [xs, ys, zs] = [0, 1, 2].map((k) => spots.map((q) => q[k]))
@@ -431,7 +431,9 @@ function cutTriangle({ positions: p, colors, indices }: Shell, cuts: Cut[], i: n
   const [u, v] = [b, c].map((q) => q.map((value, k) => value - a[k]))
   const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
   const rgb = (colors[3 * three[0]] << 16) | (colors[3 * three[0] + 1] << 8) | colors[3 * three[0] + 2]
-  const kind = kindOf(rgb, Math.abs(cross[1]) / (Math.hypot(...cross) || 1), range[5] - range[4], range[4])
+  const wall =
+    walls?.get(three[0]) ?? ([(range[0] + range[1]) / 2, (range[2] + range[3]) / 2, range[5] - range[4]] as const)
+  const kind = kindOf(rgb, Math.abs(cross[1]) / (Math.hypot(...cross) || 1), wall[2], range[4])
   let rest = [spots]
   let changed = false
   for (const { planes, of } of near) {
@@ -449,7 +451,7 @@ function cutTriangle({ positions: p, colors, indices }: Shell, cuts: Cut[], i: n
       return outer
     })
   }
-  return changed ? { rest, wall: kind === 'wall' } : undefined
+  return changed ? { rest, wall: kind === 'wall' || walls?.has(three[0]) ? wall : undefined } : undefined
 }
 
 const cutsOf = (groups: readonly OutsideGroup[], look: Look) =>
@@ -468,15 +470,14 @@ export function cutTriangles(shell: Shell, groups: readonly OutsideGroup[], look
   return found
 }
 
-/** The drawing without what the cuts take out of it. `walls` has the first corner of each piece of a wall, which can be
- * as low as an edge. */
-function cutShell<T extends Shell>(shell: T, cuts: Cut[]): T & { walls?: ReadonlySet<number> } {
+/** The drawing without what the cuts take out of it. */
+function cutShell<T extends Shell>(shell: T, cuts: Cut[]): T {
   if (!cuts.length) return shell
   const { positions: p, colors, indices } = shell
   const points: number[] = []
   const tints: number[] = []
   const next: number[] = []
-  const walls = new Set<number>()
+  const walls = new Map(shell.walls)
   const ends = [shell.common, shell.solidEnd, shell.hidden ?? 0, shell.rooted ?? 0]
   const moved = [0, 0, 0, 0]
   const first = p.length / 3
@@ -486,7 +487,7 @@ function cutShell<T extends Shell>(shell: T, cuts: Cut[]): T & { walls?: Readonl
     else
       for (const shape of cut.rest) {
         const start = first + points.length / 3
-        if (cut.wall) walls.add(start)
+        if (cut.wall) walls.set(start, cut.wall)
         for (const spot of shape) {
           points.push(...spot)
           tints.push(...colors.subarray(3 * indices[i], 3 * indices[i] + 3))
@@ -530,7 +531,7 @@ export function withOutside<T extends Shell>(
   shell: T,
   groups: readonly OutsideGroup[],
   look: Look,
-): T & { own: OwnFaces; walls?: ReadonlySet<number> } {
+): T & { own: OwnFaces } {
   const base = cutShell(shell, cutsOf(groups, look))
   const first = base.positions.length / 3
   const points: number[] = []

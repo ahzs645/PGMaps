@@ -61,8 +61,8 @@ describe('the ground of campus', () => {
 
   it('keeps walks and plazas off the buildings', () => {
     const buildings = site.buildings.flatMap(({ parts }) => parts)
-    // These two go under a canopy, which the drawing has as part of the building.
-    const covered = ['library-walk', 'health-plaza']
+    // These go under a canopy, which the drawing has as part of the building.
+    const covered = ['library-walk', 'health-plaza', 'sport-plaza']
     // The drawing's outline is larger than the building here: photographs show open pavement inside it.
     const open = ['lab-court', 'lab-east-walk', 'lab-lot-walk', 'teaching-lab-east-walk', 'teaching-north']
     const walked = of('walk', 'plaza', 'gravel').filter(({ id }) => ![...covered, ...open].includes(id))

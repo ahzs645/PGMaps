@@ -10,6 +10,7 @@ import type { Outline } from './campus'
 import data from './building-materials.json'
 import { RAISED_FLOOR, type Venue } from './mapFloors'
 import type { OwnFaces } from './outside'
+import type { WallPieces } from './shellFaces'
 import { holds, kindOf, split, turned, type Point, type SurfaceKind } from './shellSurfaces'
 import { materialPatterns, patternShader, type MaterialPattern } from './materialPatterns'
 
@@ -121,8 +122,7 @@ type Shell = Outline & {
   hidden?: number
   rooted?: number
   own?: OwnFaces
-  /** Pieces of a cut wall, by their first corner. */
-  walls?: ReadonlySet<number>
+  walls?: WallPieces
 }
 
 /** How much light a face gets, by the way it looks. */
@@ -170,14 +170,18 @@ export function dressShell(shell: Shell, model: Venue): DressedShell {
       close()
       continue
     }
-    // The two halves of a wall are of one building. Cut at different heights, a gap opened between them.
-    const [x, z] = [0, 2].map((k) =>
-      ny < 0.2 ? (Math.min(a[k], b[k], c[k]) + Math.max(a[k], b[k], c[k])) / 2 : (a[k] + b[k] + c[k]) / 3,
-    )
+    const wall = shell.walls?.get(indices[i])
+    // The two halves of a wall are of one building, and so are its pieces. Cut at different heights, a gap opened
+    // between them, and the edge of two buildings ran up the wall in teeth.
+    const [x, z] =
+      wall ??
+      [0, 2].map((k) =>
+        ny < 0.2 ? (Math.min(a[k], b[k], c[k]) + Math.max(a[k], b[k], c[k])) / 2 : (a[k] + b[k] + c[k]) / 3,
+      )
     const heights = [a[1], b[1], c[1]]
     const low = Math.min(...heights)
-    const height = shell.walls?.has(indices[i]) ? Infinity : Math.max(...heights) - low
-    const kind = kindOf((rgb[0] << 16) | (rgb[1] << 8) | rgb[2], ny, height, low)
+    const height = wall?.[2] ?? Math.max(...heights) - low
+    const kind = kindOf((rgb[0] << 16) | (rgb[1] << 8) | rgb[2], wall ? 0 : ny, height, low)
     const building = own.find(({ outline }) => !outline || holds(outline, x, z))!
     const level = Math.hypot(nx, nz)
     // A wall's pattern runs along it. A slope's runs down it, and a flat roof's as its building does.

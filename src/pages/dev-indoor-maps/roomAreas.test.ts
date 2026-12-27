@@ -12,6 +12,7 @@ import type { XY } from './walking'
 import { exactModelNumber, findModelRooms, modelRooms, placeDescription } from './modelNumbers'
 import { drawingColours } from './presentation'
 import { selectedRoomLabel } from './roomLabels'
+import { stepFronts } from './stepFronts'
 import visitor from './visitor.json'
 import { containsPoint, floorPoint, readDetails, roomArea, roomAt, type RoomAreas } from './roomAreas'
 
@@ -613,9 +614,11 @@ describe('room surfaces on the public floor drawings', () => {
     const caps = mesh.indices.subarray(mesh.common, mesh.solidEnd)
     expect(caps.length).toBeGreaterThan(0)
     expect(caps.every((index) => mesh.positions[index * 3 + 1] === 3)).toBe(true)
+    // The theatre's steps leave out what nobody can see between and under them.
+    const hidden = [...new Set([...drawing.details.overhead, ...stepFronts(drawing).unseen])]
     const retained = (end: number) =>
       end -
-      3 * drawing.details.overhead.filter((i) => i < end).length +
+      3 * hidden.filter((i) => i < end).length +
       (drawing.details.roomSills?.length ?? 0) +
       // Two triangles for the floor of each lift's car.
       6 * scene.lifts.length

@@ -8,7 +8,7 @@ export interface Footprint {
   cell: number
   across: number
   down: number
-  /** 255 where there is a floor or a ceiling, row by row from the north. */
+  /** 255 where it covers the ground, row by row from the north. */
   cells: Uint8Array
 }
 
@@ -47,4 +47,42 @@ export function footprint(parts: readonly Pick<Solid, 'positions' | 'indices'>[]
       }
     }
   return { corner: [west, north], cell: CELL, across, down, cells }
+}
+
+/** Gaps in a floor up to twice this wide, such as those under walls, still belong to its rooms. */
+const NEAR = 1
+/** Gives `value` to the squares that have it within `NEAR`, along the rows and then along the columns. */
+function spread(cells: Uint8Array, across: number, value: number) {
+  const reach = Math.round(NEAR / CELL)
+  const down = cells.length / across
+  const pass = (from: Uint8Array, lines: number, length: number, at: (line: number, k: number) => number) => {
+    const to = from.slice()
+    for (let line = 0; line < lines; line++) {
+      let last = -Infinity
+      for (let k = 0; k < length + reach; k++) {
+        if (k < length && from[at(line, k)] === value) last = k
+        const here = k - reach
+        if (here >= 0 && last >= here - reach) to[at(line, here)] = value
+      }
+    }
+    return to
+  }
+  const rows = pass(cells, down, across, (line, k) => line * across + k)
+  return pass(rows, across, down, (line, k) => k * across + line)
+}
+
+/** Where the rooms of a floor are: under its ceilings, but not under the roof of a porch, which has no floor. */
+export function roomsOf(parts: readonly Pick<Solid, 'id' | 'positions' | 'indices'>[]): Footprint {
+  const of = (...ids: string[]) => parts.filter(({ id }) => ids.includes(id))
+  const all = footprint(of('floor', 'ceiling'))
+  const floor = footprint(of('floor'))
+  if (!floor.cells.some(Boolean)) return all
+  const [right, below] = [0, 1].map((k) => Math.round((floor.corner[k] - all.corner[k]) / CELL))
+  const cells = new Uint8Array(all.cells.length)
+  for (let row = 0; row < floor.down; row++)
+    for (let k = 0; k < floor.across; k++)
+      if (floor.cells[row * floor.across + k] && row + below < all.down && k + right < all.across)
+        cells[(row + below) * all.across + k + right] = 255
+  const near = spread(spread(cells, all.across, 255), all.across, 0)
+  return { ...all, cells: all.cells.map((cell, i) => cell && (near[i] || cells[i])) }
 }

@@ -11,7 +11,7 @@ import type { IndoorFiles } from '../state/walk'
 import trailsUrl from '../trails.json?url'
 import { createWalking } from '../walking'
 import { footholds, type Footholds } from './footing'
-import { footprint, type Footprint } from './footprint'
+import { roomsOf, type Footprint } from './footprint'
 import { indoorParts, indoorWays, outdoorsDrop, type Drawings, type IndoorWay } from './indoors'
 import { solids, type Solid } from './solid'
 import { buffersOf } from './world'
@@ -64,7 +64,7 @@ async function build(floor: Storey) {
     footholds: footholds(parts),
     ways: indoorWays(network, floor, files?.graph, drawings),
     drop: outdoorsDrop(floor),
-    covered: footprint(parts.filter(({ id }) => id === 'floor' || id === 'ceiling')),
+    covered: roomsOf(parts),
   }
   postMessage({ indoors } satisfies IndoorAnswer, { transfer: buffersOf(indoors) })
 }

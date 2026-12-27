@@ -28,6 +28,11 @@ const WALL = 1.7
 const EDGE = 0.8
 /** The ground stays this far under what stands on it, so the two never flicker. */
 const UNDER = 0.05
+/** Cells in from the outside of a building over which the ground stays under a deck beside it. */
+const WALL_CELLS = 3
+/** The most that a walk is brought down to the deck it meets, and that a lawn is. */
+const FLUSH = 0.4
+const LAWN_FLUSH = 0.8
 /** A cell in a flight can have the next lower step in it. */
 const STEP = 0.15
 /** Cells that a walk's edge is smeared over in the survey. */
@@ -526,6 +531,30 @@ export function buildGrade(
   const open = paving.map((height, cell) => (pads[cell] > height + 0.3 ? NaN : height))
   layPaving({ paving: open, pads, plain, low, high }, stands)
   noSpikes(low, high, heights)
+  // The ground is drawn evenly from cell to cell, so what rises under a building showed over the deck along its wall.
+  for (const [cell, height] of top)
+    for (let row = -WALL_CELLS; row <= WALL_CELLS; row++)
+      for (let column = -WALL_CELLS; column <= WALL_CELLS; column++) {
+        const other = cell + row * columns + column
+        if (!inside[other] || top.has(other) || Number.isFinite(pads[other])) continue
+        high[other] = Math.min(high[other], height - UNDER)
+        low[other] = Math.min(low[other], high[other])
+      }
+  // What is a little over a deck it meets comes down to it at the edge, or grass hid the edge in teeth.
+  const edges = new Map<number, number>()
+  for (const [cell, height] of top)
+    if (Number.isNaN(open[cell]))
+      for (const other of [-1, 0, 1].flatMap((row) => [-1, 0, 1].map((column) => cell + row * columns + column))) {
+        if (Number.isFinite(pads[other]) || (Number.isNaN(open[other]) && (top.has(other) || inside[other]))) continue
+        const ground = Number.isNaN(open[other]) ? Math.min(heights[other], high[other]) : open[other]
+        const over = ground - height + UNDER
+        if (over > 0 && over < (Number.isNaN(open[other]) ? LAWN_FLUSH : FLUSH))
+          edges.set(other, Math.min(edges.get(other) ?? Infinity, height - UNDER))
+      }
+  for (const [cell, height] of edges) {
+    high[cell] = height
+    low[cell] = Number.isNaN(open[cell]) ? Math.min(low[cell], height) : height
+  }
   // The hill up to the Dining Hall's terrace is as surveyed, up to the walls on two sides of it.
   const [a, b, c, d] = hillCorners.map(([east, north]) => {
     const place = terracePlace(east, north)

@@ -7,7 +7,11 @@ export type Shell = Outline & {
   hidden?: number
   /** The end of what the ground hides while the building is closed (`rootedWalls`). */
   rooted?: number
+  walls?: WallPieces
 }
+/** For each piece of a wall that was cut, by the number of its first corner: the middle of the whole wall in the
+ * drawing's metres, and how high that is. The pieces of one wall keep one building and one kind by it. The top of a step in a wall is one too. */
+export type WallPieces = ReadonlyMap<number, readonly [x: number, z: number, height: number]>
 /** Metres in the drawing: across, up from Floor 1, and to the south. */
 export type Spot = [x: number, y: number, z: number]
 /** A flat face of four corners in order. The last two may be the same place. */

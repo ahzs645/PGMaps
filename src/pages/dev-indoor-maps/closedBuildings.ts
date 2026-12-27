@@ -8,7 +8,7 @@ import { withTerrace } from './diningTerrace'
 import { doorGroup } from './doorShapes'
 import exteriorPiers from './exterior-walls.json?raw'
 import { wallDoors, type WallDoor } from './exteriorDoors'
-import { hideWalls, plainShell, rootedWalls, storeyWalls } from './exteriorShell'
+import { hideWalls, plainShell, rootedWalls, storeyWalls, wallLedges } from './exteriorShell'
 import { leavesOnGround } from './groundDoors'
 import labUrl from './lab-exterior.bin?url&inline'
 import { withLawn } from './labLawn'
@@ -29,7 +29,8 @@ const decodeShell = (url: string) =>
   decodeOpenIndoorDrawing(gunzipSync(Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))))
 const exterior = withLawn(hideWalls(plainShell(decodeShell(exteriorUrl), JSON.parse(exteriorPiers)), buried))
 /** The closed buildings. The floors keep the walls as drawn, which end at their own slabs. */
-const coloured = rootedWalls(leavesOnGround(withTerrace(withLoadingBay(storeyWalls(exterior, storeys)))))
+const walled = wallLedges(storeyWalls(exterior, storeys), storeys)
+const coloured = rootedWalls(leavesOnGround(withTerrace(withLoadingBay(walled))))
 const sport = decodeShell(sportUrl)
 const forestry = decodeShell(labUrl)
 export const campusShells = { main: exterior, '11': forestry, '14': sport }

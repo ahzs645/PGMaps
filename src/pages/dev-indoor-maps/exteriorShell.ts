@@ -1,4 +1,5 @@
 import type { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
+import type { WallPieces } from './shellFaces'
 
 type Drawing = ReturnType<typeof decodeOpenIndoorDrawing>
 
@@ -167,7 +168,10 @@ function outline(ring: number[][]) {
 
 /** Change the colour of the outside walls at the floors the windows stand on. The drawing keeps
  * the model's 3 m storeys, which the cutaways need, so this is for the closed exterior only. */
-export function storeyWalls<T extends Drawing & { hidden?: number }>(shell: T, blocks: WallStoreys): T {
+export function storeyWalls<T extends Drawing & { hidden?: number }>(
+  shell: T,
+  blocks: WallStoreys,
+): T & { walls: WallPieces } {
   const { positions: p, colors, indices } = shell
   const count = p.length / 3
   const levels = blocks.map((b) => ({ holds: outline(b.ring), floors: b.floors.map((f) => f / 1000) }))
@@ -175,6 +179,7 @@ export function storeyWalls<T extends Drawing & { hidden?: number }>(shell: T, b
   const tints: number[] = []
   // Cut walls take the place of their triangle, so what the ranges below count stays in order.
   const cuts: { at: number; order: number[] }[] = []
+  const walls = new Map<number, readonly [number, number, number]>()
   for (let i = 0; i < indices.length; i += 3) {
     const at = 3 * indices[i]
     const colour = (colors[at] << 16) | (colors[at + 1] << 8) | colors[at + 2]
@@ -191,16 +196,19 @@ export function storeyWalls<T extends Drawing & { hidden?: number }>(shell: T, b
     // The penthouses stand on the roof and keep their own colour.
     if (!block || (colour === 0x758c9d && low > 14 && !block.floors.some((f) => f > low))) continue
     const order: number[] = []
+    const own = [(a[0] + far[0]) / 2, (a[2] + far[2]) / 2, Math.max(a[1], b[1], c[1]) - low] as const
     let rest = [a, b, c]
     block.floors.forEach((floor, n) => {
       const next = block.floors[n + 1] ?? Infinity
       const part = clip(clip(rest, floor, 1), next, -1)
-      for (let k = 1; k + 1 < part.length; k++)
+      for (let k = 1; k + 1 < part.length; k++) {
+        walls.set(count + points.length / 3, own)
         for (const corner of [part[0], part[k], part[k + 1]]) {
           order.push(count + points.length / 3)
           points.push(...corner)
           tints.push(storeyColours[n] >> 16, (storeyColours[n] >> 8) & 255, storeyColours[n] & 255)
         }
+      }
       rest = clip(rest, next, 1)
     })
     cuts.push({ at: i, order })
@@ -224,6 +232,7 @@ export function storeyWalls<T extends Drawing & { hidden?: number }>(shell: T, b
   const moved = (end: number) => cuts.reduce((sum, { at, order }) => (at < end ? sum + order.length - 3 : sum), end)
   return {
     ...shell,
+    walls,
     positions,
     colors: tinted,
     indices: next,
@@ -231,6 +240,75 @@ export function storeyWalls<T extends Drawing & { hidden?: number }>(shell: T, b
     solidEnd: moved(shell.solidEnd),
     ...(shell.hidden === undefined ? {} : { hidden: moved(shell.hidden) }),
   }
+}
+
+/** Metres. The top of a step in a wall is narrower than this, and a roof is wider. */
+const LEDGE = 0.35
+/** The heights of the storeys as they were drawn, 3 m each. */
+const drawnStoreys = [DECK, DECK + 3, DECK + 6, DECK + 9]
+
+/** The storeys were drawn one by one, a few centimetres off each other. The tops of those steps have a roof's colour, a
+ * thin pale line on a plain wall. They take their wall's colour and count as a piece of it. */
+export function wallLedges<T extends Drawing & { walls?: WallPieces }>(
+  shell: T,
+  blocks: WallStoreys,
+): T & { walls: WallPieces } {
+  const { positions: p, colors, indices } = shell
+  const levels = blocks.map((b) => ({ holds: outline(b.ring), floors: b.floors.map((f) => f / 1000) }))
+  const found: { at: number; n: number; spots: number[][]; joins: string[] }[] = []
+  const parent = new Map<string, string>()
+  const top = (key: string): string => {
+    const up = parent.get(key) ?? key
+    return up === key ? key : top(up)
+  }
+  const wide = new Map<string, number>()
+  for (let i = 0; i < indices.length; i += 3) {
+    const spots = [0, 1, 2].map((k) => [...p.subarray(3 * indices[i + k], 3 * indices[i + k] + 3)])
+    const [a, b, c] = spots
+    if (a[1] < DECK - 0.01 || Math.abs(a[1] - b[1]) > 1e-3 || Math.abs(a[1] - c[1]) > 1e-3) continue
+    const [x, z] = [0, 2].map((k) => (a[k] + b[k] + c[k]) / 3)
+    if (!drawnStoreys.some((y) => Math.abs(y - a[1]) < 0.02)) continue
+    // The colour is that of the wall below the step.
+    const n = levels.find(({ holds }) => holds(x, z))?.floors.filter((f) => f < a[1] - 0.02).length ?? 0
+    const joins = spots.map((q) => q.map((v) => Math.round(v * 1000)).join())
+    for (const key of joins.slice(1)) parent.set(top(key), top(joins[0]))
+    found.push({ at: i, n, spots, joins })
+  }
+  for (const {
+    spots: [a, b, c],
+    joins,
+  } of found) {
+    const area = Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]))
+    const long = Math.max(
+      ...[
+        [a, b],
+        [b, c],
+        [c, a],
+      ].map(([q, r]) => Math.hypot(q[0] - r[0], q[2] - r[2])),
+    )
+    const key = top(joins[0])
+    wide.set(key, Math.max(wide.get(key) ?? 0, long && area / long))
+  }
+  const ledges = found.filter(({ joins }) => wide.get(top(joins[0]))! < LEDGE)
+  const count = p.length / 3
+  const positions = new Float32Array(p.length + 9 * ledges.length)
+  positions.set(p)
+  const tinted = new Uint8Array(positions.length)
+  tinted.set(colors)
+  const next = indices.slice()
+  const walls = new Map(shell.walls)
+  ledges.forEach(({ at, n, spots }, i) => {
+    const rgb = storeyColours[Math.max(n - 1, 0)]
+    spots.forEach((spot, k) => {
+      const v = count + 3 * i + k
+      next[at + k] = v
+      positions.set(spot, 3 * v)
+      tinted.set([rgb >> 16, (rgb >> 8) & 255, rgb & 255], 3 * v)
+    })
+    const middle = (k: number) => spots.reduce((sum, spot) => sum + spot[k], 0) / 3
+    walls.set(count + 3 * i, [middle(0), middle(2), Infinity])
+  })
+  return { ...shell, walls, positions, colors: tinted, indices: next }
 }
 
 /** The walls, and the rooms' slabs and seats, which only show from outside where the ground is wrongly drawn over them. */
