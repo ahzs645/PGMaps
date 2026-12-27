@@ -1,8 +1,7 @@
 import { MAX_VERTICES, normaliseContent } from '@/lib/library/model'
 import { SKI_PATH, type SkiSelection } from '@/pages/dev-ski-hills/fieldMap'
 import { skiDestinations, type SkiId } from '@/pages/dev-ski-hills/skiDestinations'
-import { panLimits } from '@/pages/dev-ski-hills/skiHill'
-import { trails } from './trails'
+import { panLimits, type SkiHill } from '@/pages/dev-ski-hills/skiHill'
 
 /** Only the configured Ski Hills document can report a selection or offer a
  * planned route for review. A message can never write to the library itself. */
@@ -26,10 +25,17 @@ export function readSkiMessage(site: string, event: { url: string; data: string 
     const route = normaliseContent(value.route)
     if (route?.kind !== 'route' || route.geometry?.type !== 'LineString' || !route.title || !route.tags.includes(hill))
       return
-    const [[west, south], [east, north]] = panLimits(trails(hill).data)
-    if (route.geometry.coordinates.some(([x, y]) => x < west || x > east || y < south || y > north)) return
     return { type: 'route', hill, route } as const
   } catch {
     return
   }
+}
+
+/** A planned route has to lie on its own hill before the person is asked to save it. */
+export function onHill(route: { geometry?: GeoJSON.Geometry | null }, data: SkiHill) {
+  const [[west, south], [east, north]] = panLimits(data)
+  return (
+    route.geometry?.type === 'LineString' &&
+    route.geometry.coordinates.every(([x, y]) => x >= west && x <= east && y >= south && y <= north)
+  )
 }

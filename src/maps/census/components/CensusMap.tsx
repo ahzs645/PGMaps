@@ -1,3 +1,4 @@
+import { areaOpacity } from '@/lib/mapApps/explorer'
 import type { censusLegend } from '@/lib/mapApps/censusLegend'
 import { useEffect, useMemo, useRef } from 'react'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
@@ -148,7 +149,7 @@ export function CensusMap({
         <MapFillLayer
           data={featureCollection}
           fillColor={['coalesce', ['get', 'color'], '#475569']}
-          fillOpacity={0.72}
+          fillOpacity={areaOpacity.census}
           lineColor="#0f172a"
           lineWidth={0.6}
           lineOpacity={0.55}

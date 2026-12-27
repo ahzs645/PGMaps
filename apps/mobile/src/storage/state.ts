@@ -33,6 +33,7 @@ import {
   type DefaultMap,
   type RecentMap,
 } from '../indoor/catalogue'
+import { readSkiChoices, type SkiChoices } from '../ski/choices'
 import { readBearingReference, type BearingReference } from '../location/compass'
 import { readActivitySettings, type ActivitySettings } from '@/lib/activity/settings'
 import { readTemperatureDisplay, type TemperatureDisplay } from '@/lib/weather/forecastUnits'
@@ -73,6 +74,8 @@ export interface AppState extends FieldPreferences {
   forecast?: StoredForecast
   /** How the UNBC campus is drawn, and the labels left off it. */
   campus?: CampusChoices
+  /** How the ski hills are drawn and ridden, where it is not as they come. */
+  ski?: SkiChoices
   /** What the person's shares leave out (library/SharePrivacy.tsx); everything is shared when unset. */
   sharePrivacy?: SharePrivacy
   version: typeof STATE_VERSION
@@ -204,6 +207,7 @@ export function parseAppState(text: string): AppState {
   const temperatureDisplay = readTemperatureDisplay(raw.temperatureDisplay)
   const forecast = readStoredForecast(raw.forecast)
   const campus = readCampusChoices(raw.campus)
+  const ski = readSkiChoices(raw.ski)
   const sharePrivacy = readSharePrivacy(raw.sharePrivacy)
   const outdoorsPlan = normalizeOutdoorsPlan(raw.outdoorsPlan)
   return {
@@ -230,6 +234,7 @@ export function parseAppState(text: string): AppState {
     ...(temperatureDisplay ? { temperatureDisplay } : {}),
     ...(forecast ? { forecast } : {}),
     ...(campus ? { campus } : {}),
+    ...(ski ? { ski } : {}),
     ...(outdoorsPlan ? { outdoorsPlan } : {}),
     ...(isPrivate(sharePrivacy) ? { sharePrivacy } : {}),
     ...(raw.scale ? { scale: scaleSettings(raw.scale) } : {}),

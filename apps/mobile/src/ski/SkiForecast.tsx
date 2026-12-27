@@ -21,8 +21,7 @@ import {
 type Place = { lng: number; lat: number }
 type Result = { place: Place; attempt: number; data?: HillForecast }
 
-export function useHillForecast(place: Place) {
-  const [enabled, setEnabled] = useState(false)
+export function useHillForecast(place: Place, enabled: boolean, setEnabled: (on: boolean) => void) {
   const [now, setNow] = useState(Date.now)
   const [selection, select] = useState<{ place: Place; id: string }>()
   const selected = selection?.place === place ? selection.id : null

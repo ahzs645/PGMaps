@@ -30,8 +30,6 @@ export interface SheetProps {
   searchAccessory?: ReactNode
   /** Story reader with its own chapter heading directly beneath the toolbar. */
   reader?: 'story' | 'project'
-  /** The form opens with controls directly below the navigation title. */
-  compactHeader?: boolean
   /** The close button, and a drag down unless `locked`. */
   onClose(): void
   /** FieldGroup sections by default. A view with its own scrolling can opt out of the form. */
@@ -56,8 +54,6 @@ export interface SheetProps {
   compactHeight?: number
   /** Pin the selected height and form while an embedded control owns a drag. */
   holdPosition?: boolean
-  /** Override the system backdrop when content behind the sheet competes with its text. */
-  containerColor?: string
   /** Search lives in the navigation area on iOS and above the results on Android. */
   search?: Pick<FilterSearchProps, 'value' | 'prompt' | 'onChange' | 'hasText'>
 }

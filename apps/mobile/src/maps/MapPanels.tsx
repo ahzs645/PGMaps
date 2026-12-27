@@ -379,10 +379,6 @@ function PanelContent({ workspace: w, pages: { resultsSearch, overlay, placesPag
       sideWidth={w.presentation.sideWidth}
       peek={reader?.peek}
       reader={reader ? (w.selected?.facts?.story ? 'story' : 'project') : undefined}
-      compactHeader={
-        w.panel === 'tool' &&
-        (w.tool?.id === 'food-spinner' || !!(reader && !w.selected?.facts?.story && !w.projectFrame?.explorer))
-      }
       expanded={
         reader ? reader.mode === 'full' : w.panel === 'legend' ? legendExpanded : !!table && w.presentation.expanded
       }

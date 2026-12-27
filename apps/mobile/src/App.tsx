@@ -114,6 +114,7 @@ import { MiniAppViewer, type MiniMapHandle } from './miniapps/MiniAppViewer'
 import { useMapLibrary, type MiniMapRequest } from './miniapps/useMapLibrary'
 import { hills as skiHills } from './ski/catalogue'
 import { SkiMap } from './ski/SkiMap'
+import { readSkiChoices } from './ski/choices'
 import { isIndoorDefault, readCampusChoices } from './indoor/catalogue'
 import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 import { useAppStore } from './storage/useAppStore'
@@ -1174,8 +1175,14 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         setSheet('library')
       }}
       dark={dark}
-      skiCopies={workspace.skiCopies}
-      refreshSki={workspace.refreshSki}
+      skiFiles={workspace.skiFiles}
+      choices={state.ski}
+      choose={(edit) =>
+        // The record's own reader keeps only what differs from the map as it comes.
+        void update((s) => ({ ...s, ski: readSkiChoices(edit(s.ski ?? {})) })).catch((error) =>
+          Alert.alert('Could not save the ski map options', String(error)),
+        )
+      }
       openSki={workspace.openSki}
       active={!workspace.panel && !sheet}
       sideWidth={sideWidth}

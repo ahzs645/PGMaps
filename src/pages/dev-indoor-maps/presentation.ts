@@ -13,6 +13,9 @@ export const indoorMap = {
 
 export type IndoorView = 'campus' | '3d' | 'plan'
 
+/** The map opens outdoors unless a link names a floor, a room or a trip. */
+export const DEFAULT_INDOOR_VIEW: IndoorView = 'campus'
+
 /**
  * Outdoors, and a floor at an angle or from above. The phone offers the three as one control; the web
  * puts Campus in a bar with the floors and the two angles beside it. Both use these labels.

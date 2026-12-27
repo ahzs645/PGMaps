@@ -1,7 +1,5 @@
-import { ShareFigure } from '../widgets/ShareFigure'
-import { profileFigure } from '@/lib/mapApps/seriesFigure'
 import { useSyncExternalStore } from 'react'
-import { FieldGroup, ListItem, RNHostView, Text } from '@expo/ui'
+import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { Marker } from '@maplibre/maplibre-react-native'
 import { View } from 'react-native'
 import { createTrailCursor } from '@/components/map/useTrailCursor'
@@ -21,8 +19,7 @@ import {
 import { reportDate, reportedState, type RunReport } from '@/pages/dev-ski-hills/runReport'
 import { useTheme } from '../components/theme'
 import { Supporting } from '../components/native/Supporting'
-import { ProfileTouch } from '../location/ActivityPanel'
-import TrailProfileDOM from '../widgets/TrailProfileDOM'
+import { ProfileSummary } from '../components/ProfileSummary'
 
 export function details(item: SkiItem) {
   if (item.type === 'run') return [item.subtitle, metres(item.run.lengthM), rise(item.run.dropM) + ' drop'].join(' · ')
@@ -52,34 +49,32 @@ export function SkiMarker({ profile }: { profile: Profile }) {
   )
 }
 
-export function SkiChart({ profile, routeKey }: { profile: Profile; routeKey: string }) {
+/** A profile for the shared summary. Black, the colour of an advanced run, cannot be seen on a dark sheet. */
+export function useSkiChart(profile: Profile | undefined, routeKey: string) {
   const theme = useTheme()
-  return (
-    <>
-      <RNHostView matchContents={{ vertical: true }}>
-        <ProfileTouch style={{ height: 146 }} collapsable={false} testID="ski-profile">
-          <TrailProfileDOM
-            routeKey={routeKey}
-            samples={profile.samples}
-            onScrub={profile.cursor.move}
-            color={theme.dark && profile.color === ratingColor('advanced') ? theme.tint : profile.color}
-            reversed={false}
-            distance={profile.distance}
-            relative={false}
-            dark={theme.dark}
-            dom={{
-              style: { height: 146, width: '100%', backgroundColor: 'transparent' },
-              scrollEnabled: false,
-              nestedScrollEnabled: true,
-              bounces: false,
-              unstable_useExpoModulesBridge: false,
-            }}
-          />
-        </ProfileTouch>
-      </RNHostView>
-      <ShareFigure build={() => profileFigure(profile.samples, profile.distance)} />
-    </>
-  )
+  if (!profile) return
+  const { samples, distance, cursor, color } = profile
+  const seen = theme.dark && color === ratingColor('advanced') ? theme.tint : color
+  return { routeKey, samples, distance, onScrub: cursor.move, color: seen, testID: 'ski-profile' }
+}
+
+/** The figures the website's card leads with (`SkiItemDetail.tsx`). */
+function figures(item: SkiItem): [string, string][] {
+  if (item.type === 'run') {
+    const { lengthM, dropM, averageGrade, steepestGrade } = item.run
+    return [
+      ['Length', metres(lengthM)],
+      ['Drop', rise(dropM)],
+      ['Average', averageGrade + '%'],
+      ...(steepestGrade == null ? [] : [['Steepest', steepestGrade + '%'] as [string, string]]),
+    ]
+  }
+  if (item.type === 'lift')
+    return [
+      ['Length', metres(item.lift.lengthM)],
+      ['Climb', rise(item.lift.topM - item.lift.bottomM)],
+    ]
+  return []
 }
 
 export function SkiDetails({
@@ -99,20 +94,13 @@ export function SkiDetails({
 }) {
   const run = item.type === 'run' ? item.run : undefined
   const lift = item.type === 'lift' ? item.lift : undefined
+  const stats = figures(item)
+  const chart = useSkiChart(profile, item.id)
   const related = connections(item, hill, new Map(items.map((i) => [i.id, i])))
   return (
     <>
       <FieldGroup.Section>
-        <Text>{details(item)}</Text>
-        {profile && <SkiChart profile={profile} routeKey={item.id} />}
-        {run && (
-          <Text>
-            {'Average grade ' +
-              run.averageGrade +
-              '%' +
-              (run.steepestGrade == null ? '' : ' · Steepest 100 m ' + run.steepestGrade + '%')}
-          </Text>
-        )}
+        <ProfileSummary subtitle={stats.length ? item.subtitle : details(item)} stats={stats} chart={chart} />
         {run?.slow && <Text>Slow zone on the resort trail map</Text>}
         {run?.gladed && <Text>Gladed</Text>}
         {run?.groomed != null && <Text>{run.groomed ? 'Mapped as groomed' : 'Mapped as ungroomed'}</Text>}

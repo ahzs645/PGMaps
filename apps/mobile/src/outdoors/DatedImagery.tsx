@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FieldGroup, ListItem, Picker, Slider, Switch, Text } from '@expo/ui'
-import { TILED_IMAGERY_FEEDS } from '@/lib/imageryFeeds'
+import { DEFAULT_DATED_FEED, TILED_IMAGERY_FEEDS } from '@/lib/imageryFeeds'
 import { captureText, imageryPlace, useImageryTimelineAt } from '@/lib/imageryFeeds/timeline'
 import { useLabelAnchor } from '../maps/labelAnchor'
 import { RasterFrames, useRasterFrames } from '../maps/RasterFrames'
@@ -8,7 +8,7 @@ import type { regionalCamera } from './regional'
 
 export function useDatedImagery(live: boolean) {
   const [enabled, setEnabled] = useState(false)
-  const [feed, setFeed] = useState(TILED_IMAGERY_FEEDS[0])
+  const [feed, setFeed] = useState(DEFAULT_DATED_FEED)
   const [opacity, setOpacity] = useState(100)
   const [playing, play] = useState(false)
   const [position, settle] = useState<{ lon: number; lat: number; zoom: number }>()

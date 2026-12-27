@@ -4,7 +4,7 @@ import { WINTER, type WinterPalette } from '@/pages/dev-ski-hills/winterStyle'
 
 /**
  * The country round the hill from the online street map, in the hill's own colours, as `winterStyle.ts` recolours the
- * website's. The ground's shape is bundled, so with no signal these are simply not drawn and the mountains remain.
+ * website's. A saved hill has its own ground, so with no signal these are simply not drawn and the mountains remain.
  * OpenFreeMap's tiles are OpenMapTiles': its layer and class names, not CARTO's.
  */
 export const AROUND = 'ski-around'

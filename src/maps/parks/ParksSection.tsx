@@ -13,7 +13,7 @@ import { toggleArrayItem } from '@/hooks/useToggleArray'
 import { ParksMap } from './components/ParksMap'
 import { ParksSidebar } from './components/ParksSidebar'
 import { useParksData } from './hooks/useParksData'
-import { AMENITY_COLOR, getClassificationColor, getTrailColor } from './constants'
+import { AMENITY_COLOR, DEFAULT_PARK_LAYERS, getClassificationColor, getTrailColor } from './constants'
 import type { Park, Trail, ParkClassification, TrailUserClass, ActiveLayer } from './types'
 import { geometryBounds } from '@/lib/geo'
 import { formatArea, formatLength, formatNumber } from '@/lib/format'
@@ -67,7 +67,7 @@ export default function ParksSection() {
   const isMobileViewport = useIsMobile()
   const [activeLayers, setActiveLayers] = useState<ActiveLayer[]>(() => {
     const layers = (searchParams.get('layers') || '').split(',').filter(Boolean) as ActiveLayer[]
-    return layers.length ? layers : ['parks', 'trails']
+    return layers.length ? layers : [...DEFAULT_PARK_LAYERS]
   })
   const { parks, trails, amenities, cityOverlays, overlaySummary, loading, error } = useParksData(activeLayers)
   // null means "no explicit selection yet" and resolves to every option, so
@@ -127,7 +127,7 @@ export default function ParksSection() {
     urlSelectionPending
       ? null
       : {
-          layers: activeLayers.join(',') === 'parks,trails' ? null : activeLayers.join(','),
+          layers: activeLayers.join(',') === DEFAULT_PARK_LAYERS.join(',') ? null : activeLayers.join(','),
           q: searchQuery.trim(),
           park: visibleSelectedPark ? String(visibleSelectedPark.id) : null,
           trail: visibleSelectedTrail ? String(visibleSelectedTrail.id) : null,

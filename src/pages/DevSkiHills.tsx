@@ -101,6 +101,7 @@ import { PICTURE_STYLES, pictureStyle } from './dev-ski-hills/trailMap'
 import { SunTimeBar } from './dev-ski-hills/SunTimeBar'
 import { SkiRelief } from './dev-ski-hills/SkiRelief'
 import { SkiTerrainAnalysis, SkiTerrainLegend } from './dev-ski-hills/SkiTerrain'
+import { SKI_DEFAULTS } from './dev-ski-hills/skiDefaults'
 import { SKI_TERRAIN_KINDS, skiMapDefaults, skiTerrainLabels } from './dev-ski-hills/terrainOptions'
 import { useWinterHill } from './dev-ski-hills/useWinterHill'
 import { sunPosition } from '@/lib/geo/solarPosition'
@@ -143,7 +144,10 @@ const readChoice = (key: string) => {
     return null
   }
 }
-const readSwitch = (key: string) => readChoice(key) === '1'
+const readSwitch = (key: string, unset = false) => {
+  const kept = readChoice(key)
+  return kept === null ? unset : kept === '1'
+}
 const writeSwitch = (key: string, on: boolean) => writeChoice(key, on ? '1' : '0')
 const writeChoice = (key: string, value: string) => {
   try {
@@ -388,13 +392,13 @@ function SkiHillMap({
   const bearingReference = mapOptions.bearingReference
   const essentials = useMemo(() => ({ bearingReference }), [bearingReference])
   // The Avalanche Canada forecast overlay, and the region whose forecast is open over the list.
-  const [avalancheOn, setAvalancheOn] = useState(() => readSwitch(AVALANCHE_KEY))
+  const [avalancheOn, setAvalancheOn] = useState(() => readSwitch(AVALANCHE_KEY, SKI_DEFAULTS.avalanche))
   // The single trees are off until asked for; the woods' colour, which the cut runs show against, is always there.
-  const [trees, setTrees] = useState(() => readSwitch(TREES_KEY))
+  const [trees, setTrees] = useState(() => readSwitch(TREES_KEY, SKI_DEFAULTS.trees))
   const [sharperTrees, setSharperTrees] = useState(() => readSwitch(SHARPER_KEY))
   // One look for every hill, never a hill's own.
-  const [look, setLook] = useState(() => skiLook(readChoice(LOOK_KEY)))
-  const [relief, setRelief] = useState(() => skiRelief(readChoice(RELIEF_KEY)))
+  const [look, setLook] = useState(() => skiLook(readChoice(LOOK_KEY) ?? SKI_DEFAULTS.look))
+  const [relief, setRelief] = useState(() => skiRelief(readChoice(RELIEF_KEY) ?? SKI_DEFAULTS.relief))
   const [picture, setPicture] = useState(() => pictureStyle(readChoice(PICTURE_KEY)))
   // The look the map opens in; every later one is painted over it. The style can arrive after a ride has opened.
   const [firstLook] = useState(look)

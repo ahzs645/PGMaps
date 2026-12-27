@@ -452,6 +452,7 @@ export function MiniAppViewer({
       subtitle={local ? 'Offline background' : undefined}
     />
   )
+  const sheetOpen = info || planner.open || (!!selected && (!!selected.trail || isParking(chosen)))
   return (
     <FullScreen dark={dark} onClose={drawing ? onCancel : close}>
       <MapSurface dark={dark}>
@@ -713,9 +714,19 @@ export function MiniAppViewer({
                     <RoundButton symbol="info" label="Mini map information" onPress={showInfo} />
                   </View>
                 </View>
+                {/* A sheet at rest covers these in part: they come back when it closes. */}
                 <View
-                  pointerEvents="box-none"
-                  style={{ position: 'absolute', bottom, right, gap: 10, flexDirection: short ? 'row' : 'column' }}
+                  pointerEvents={sheetOpen ? 'none' : 'box-none'}
+                  accessibilityElementsHidden={sheetOpen}
+                  importantForAccessibility={sheetOpen ? 'no-hide-descendants' : 'auto'}
+                  style={{
+                    position: 'absolute',
+                    bottom,
+                    right,
+                    gap: 10,
+                    flexDirection: short ? 'row' : 'column',
+                    opacity: sheetOpen ? 0 : 1,
+                  }}
                 >
                   <RoundButton
                     symbol="area"

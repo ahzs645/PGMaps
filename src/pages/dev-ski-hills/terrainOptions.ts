@@ -91,7 +91,7 @@ export function skiMapDefaults(band: TerrainBand | null): Partial<MapOptions> {
 export const showsHillBand = (options: Pick<MapOptions, 'minElevation' | 'maxElevation'>, band: TerrainBand | null) =>
   !!band && options.minElevation === band.minElevation && options.maxElevation === band.maxElevation
 
-/** Inputs shared by the web tiles and Field’s bundled hill grid. */
+/** Inputs shared by the web tiles and Field’s hill grid. */
 export const skiTerrainFilter = (options: MapOptions) => ({
   minElevation: options.minElevation,
   maxElevation: options.maxElevation,

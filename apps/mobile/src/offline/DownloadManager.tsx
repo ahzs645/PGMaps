@@ -1,4 +1,5 @@
 import { FieldGroup, ListItem, Picker, Text } from '@expo/ui'
+import { DangerButton } from '../components/native/DangerButton'
 import { Progress } from '../components/native/Progress'
 import { checkSummary } from './progress'
 import { Alert } from 'react-native'
@@ -248,9 +249,7 @@ export function useDownloadPages(w: Workspace) {
           {files?.records ? <Text>{'Data · ' + sizeLabel(files.records)}</Text> : null}
           {files?.basemap ? <Text>{'Basemap and labels · ' + sizeLabel(files.basemap)}</Text> : null}
           {files?.pack ? <Text>{'Terrain and conditions · ' + sizeLabel(files.pack)}</Text> : null}
-          <ListItem testID="remove-download" onPress={() => confirm(a)}>
-            Remove download…
-          </ListItem>
+          <DangerButton label="Remove download…" testID="remove-download" onPress={() => confirm(a)} />
         </FieldGroup.Section>
       </>
     )
@@ -268,16 +267,15 @@ export function useDownloadPages(w: Workspace) {
           >
             {'Resume ' + job.name}
           </ListItem>
-          <ListItem
+          <DangerButton
+            label="Discard partial files…"
             onPress={() =>
               Alert.alert('Discard partial download?', job.name, [
                 { text: 'Keep', style: 'cancel' },
                 { text: 'Discard', style: 'destructive', onPress: () => w.downloads.discard(job.id) },
               ])
             }
-          >
-            Discard partial files…
-          </ListItem>
+          />
         </FieldGroup.Section>
       ))}
       <FieldGroup.Section title="Storage on this device">
@@ -390,14 +388,14 @@ export function SkiDownloads({ w, search = '' }: { w: Pick<Workspace, 'skiCopies
           key={h.id}
           testID={'saved-ski-' + h.id}
           leading={<RowIcon name={ROW_ICONS.offline} />}
-          supportingText={<Supporting>{'Trail map and ride · ' + sizeLabel(h.bytes)}</Supporting>}
+          supportingText={<Supporting>{'Trail map, 3D terrain and ride · ' + sizeLabel(h.bytes)}</Supporting>}
           onPress={() => w.openSki(h.id)}
         >
           {h.name}
         </ListItem>
       ))}
       <FieldGroup.SectionFooter>
-        <Text>Open a hill to ride or manage its download.</Text>
+        <Text>Open a hill to ride it. Tap its name on the map to update or remove the saved copy.</Text>
       </FieldGroup.SectionFooter>
     </FieldGroup.Section>
   )

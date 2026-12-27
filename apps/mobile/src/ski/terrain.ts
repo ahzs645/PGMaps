@@ -1,16 +1,11 @@
 import type { Hill } from '@hart-ski-hill/loader'
 import { sunAngleAt, terrainAnalysisRgba } from '@pgmaps/geo-toolkit/terrain/analysis'
 import { softenRounding } from '@pgmaps/geo-toolkit/terrain/relief'
-import { DEFAULT_MAP_OPTIONS, shadeInstant, type MapOptions } from '@/lib/mapOptions/mapOptions'
+import { shadeInstant, type MapOptions } from '@/lib/mapOptions/mapOptions'
 import { encodePng } from '@/lib/offlinePacks/png'
-import { skiMapDefaults, skiTerrainFilter } from '@/pages/dev-ski-hills/terrainOptions'
-import { skiDestinations, type SkiId } from '@/pages/dev-ski-hills/skiDestinations'
+import { skiTerrainFilter } from '@/pages/dev-ski-hills/terrainOptions'
 import { WINTER_INTERVALS } from '@/pages/dev-ski-hills/winterStyle'
 import type { Quad, ReliefGrid } from '../relief/picture'
-
-export function hillOptions(id: SkiId): MapOptions {
-  return { ...DEFAULT_MAP_OPTIONS, ...skiMapDefaults(skiDestinations[id].terrainBand) }
-}
 
 /** The hill files keep heights to the nearest decimetre. */
 const HEIGHT_STEP = 0.1

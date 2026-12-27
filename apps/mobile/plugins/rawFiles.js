@@ -1,14 +1,11 @@
 // The files Field imports with Vite's `?raw`: text kept outside the native JS bundle, each with the name of the module
 // metro.config.js writes for it. Metro resolves no other `?raw` import; scripts/check-shared-paths.mjs reads this list
 // too, and names one the app imports that is not here.
-const path = require('node:path')
-const fs = require('node:fs')
-const SKI = 'src/pages/dev-ski-hills/data/'
 const SPATIAL = 'packages/legal-rules/spatial/'
 const INDOOR = 'src/pages/dev-indoor-maps/'
 const RIDE = 'vendor/hart-ski-hill/'
 
-const named = (folder, names, prefix = '') => names.map((name) => ({ file: folder + name, name: prefix + name }))
+const named = (folder, names) => names.map((name) => ({ file: folder + name, name }))
 
 module.exports = [
   ...named(SPATIAL, ['prince-george-bia-9507.geojson', 'prince-george-schedule-j.geojson']),
@@ -31,17 +28,6 @@ module.exports = [
     'campus-marks.json',
     'route-obstacles.json',
   ]),
-  // Trail files stay text until Ski Hills opens. The DOM ride uses the game's own scoped stylesheet.
-  ...named(
-    SKI,
-    fs.readdirSync(path.resolve(__dirname, '../../..', SKI)).filter((name) => name.endsWith('.json')),
-    'ski-',
-  ),
+  // The DOM ride's own scoped stylesheet. The hills themselves load from the website (src/ski/storage.ts).
   { file: RIDE + 'src/ride.css', name: 'ski-ride.css' },
-  ...Object.keys(require('../src/ski/packages.json').packages).flatMap((folder) =>
-    ['forest', 'roads', 'buildings'].map((name) => ({
-      file: RIDE + 'public/hills/' + folder + '/' + name + '.geojson',
-      name: 'ski-' + folder + '-' + name,
-    })),
-  ),
 ]

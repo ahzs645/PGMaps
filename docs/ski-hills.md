@@ -277,7 +277,7 @@ npm run ski:generate
 npm run ski:check
 ```
 
-The generator writes the typed destinations, Metro imports and Field package pins. Vite matches map assets by ID. Metro builds the terrain, tree, package and day/night references from the same catalogue. A report is optional and must be dated. Check in the generated files with the source entry. To verify an Expo export made in the same checkout, run `npm run ski:check -- --export apps/mobile/dist`.
+The generator writes the typed destinations and Field's package pins. Vite matches map assets by ID. `npm run ski:field-files` builds the files Field downloads from the same catalogue. A report is optional and must be dated. Check in the generated files with the source entry. To verify an Expo export made in the same checkout, run `npm run ski:check -- --export apps/mobile/dist`.
 
 The full unit suite and `check:changed` run the catalogue test when applicable. Unknown IDs, missing assets, inconsistent ratings, repeated choices, missing default trips, mismatched route results and changes in disconnected endpoints fail the check. Compare the OSM way IDs and direction to source geometry before updating `build.reviewedGaps`. Both newly missing and newly connected ways require review. `npm run ski:check -- --strict` returns 2 for any remaining gap, even one already reviewed.
 
@@ -418,27 +418,32 @@ its force and direction. Trees also catch a low-flying rider. You can fly over t
 
 ### Ski Hills in PGMaps Field
 
-**Maps → Ski Hills** opens a native trail map for Hart, Revelstoke or Troll. Field includes
-each hill's trails, woods, buildings and roads. See [Field's guide](../apps/mobile/README.md#ski-hills)
-for choosing a launch hill, finding a run and managing saved rides.
+**Maps → Ski Hills** opens a native trail map for Hart, Revelstoke or Troll. Field loads
+a hill from the website when it is opened and keeps a copy only when the person chooses
+**Save for offline**. See [Field's guide](../apps/mobile/README.md#ski-hills)
+for choosing a launch hill, finding a run and managing saved hills.
 
-| Feature                                                   | Website                                                                                     | PGMaps Field                                                                                            |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Runs, lifts, slow zones, search, profiles and connections | Available on the hill map                                                                   | Included in the app and available offline                                                               |
-| Map looks, single trees, sun today                        | Six looks and three strengths of shading; trees off until asked for; sun bar and sun button | Day and night colours only; trees on until turned off; no sun hours                                     |
-| Terrain and names                                         | Relief, 3D terrain and labels                                                               | Included elevation, hillshade, lettering and mountains for about 50 km around                           |
-| Signs, difficulty badges, lift stations                   | Drawn on the map                                                                            | The same drawings, included as pictures                                                                 |
-| Lakes, forest, roads and place names around the hill      | Basemap                                                                                     | Online, with **… → Lakes, forest and roads nearby**. The hill and mountains stay without a connection   |
-| Ski or snowboard                                          | Start a free ride or choose a run                                                           | All three hills included with touch controls                                                            |
-| 3D terrain and trees                                      | GL JS and the game's standing trees                                                         | Native Metal by default on iOS. The in-app online map provides backup 3D                                |
-| Satellite imagery                                         | Esri World Imagery                                                                          | Native online raster layer using the same tile source, credit and maximum zoom                          |
-| Contours and slope filters                                | Map layers, to the horizon                                                                  | **… → Terrain**, from included data, on the hill's own ground only. Contours start on                   |
-| Avalanche forecasts                                       | Map layer                                                                                   | **… → Avalanche forecasts**, online                                                                     |
-| Connect runs and lifts, ride a route and save it          | Route planner and map library                                                               | **… → Plan a route** uses the shared planner offline. **Save to Field** saves a copy after confirmation |
-| Renderer, light and weather                               | Ride settings                                                                               | **… → Ride with advanced settings** opens the online game inside Field                                  |
-| Revelstoke closure markings                               | Based on the dated resort report above                                                      | The same report, with its date in the legend and in a run's details. Neither map has live status        |
+| Feature                                                   | Website                                                                                     | PGMaps Field                                                                                               |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Runs, lifts, slow zones, search, profiles and connections | Available on the hill map                                                                   | Loaded from the website, or from a saved copy                                                              |
+| Map looks, single trees, sun today                        | Six looks and three strengths of shading; trees off until asked for; sun bar and sun button | Day and night colours only; trees off until asked for; no sun hours                                        |
+| Terrain and names                                         | Relief, 3D terrain and labels                                                               | Online elevation, or the saved copy's own with mountains for about 50 km around. Lettering included        |
+| Signs, difficulty badges, lift stations                   | Drawn on the map                                                                            | The same drawings, included as pictures                                                                    |
+| Lakes, forest, roads and place names around the hill      | Basemap                                                                                     | Online, with **… → Lakes, forest and roads nearby**. A saved hill keeps its mountains without a connection |
+| Ski or snowboard                                          | Start a free ride or choose a run                                                           | The same rides with touch controls, online or from a saved copy                                            |
+| 3D terrain and trees                                      | GL JS and the game's standing trees                                                         | Native Metal by default on iOS. The in-app online map provides backup 3D                                   |
+| Satellite imagery                                         | Esri World Imagery                                                                          | Native online raster layer using the same tile source, credit and maximum zoom                             |
+| Contours and slope filters                                | Map layers, to the horizon                                                                  | **… → Terrain**, on the hill's own ground only. Contours start on                                          |
+| Avalanche forecasts                                       | Map layer                                                                                   | **… → Avalanche forecasts**, online                                                                        |
+| Connect runs and lifts, ride a route and save it          | Route planner and map library                                                               | **… → Plan a route** plans on the phone. **Save to Field** saves a copy after confirmation                 |
+| Renderer, light and weather                               | Ride settings                                                                               | **… → Ride with advanced settings** opens the online game inside Field                                     |
+| Revelstoke closure markings                               | Based on the dated resort report above                                                      | The same report, with its date in the legend and in a run's details. Neither map has live status           |
 
 #### Native map and planner
+
+Both clients start from `SKI_DEFAULTS` (`skiDefaults.ts`). A default that differs between them goes there
+with its reason, never in a page or screen. The website remembers a choice in the browser and Field in its
+state document (`apps/mobile/src/ski/choices.ts`).
 
 The native map follows **Map appearance** (**System** follows the phone). `WINTER_NIGHT` in
 `winterStyle.ts` holds the dark colours for every hill. Runs, lifts and the boundary keep their
@@ -449,14 +454,14 @@ shared `RoundButton`, whose glass follows the map. `RideButton` follows the phon
 The website and **Full online map** stay light.
 
 `mapSigns.ts` draws the boundary signs, difficulty badges and lift stations for both clients. Field
-bundles them as pictures, with each hill's snow and woods by day and night. Run
+bundles the signs as pictures. Each hill's snow and woods by day and night are among its published files. Run
 `node scripts/ski-hills/field-map-images.mjs` to compare the pictures with the website's code, and add
 `--write` after changing the drawings or colours. Line widths, dashes and sizes shared by both are in
 `trailPaint.ts`. MapLibre Native draws nothing for a size that is a `step` from 0, so use `sizeFrom` there.
 
-`apps/mobile/src/ski/around.ts` draws the streamed surroundings from OpenFreeMap. The mountains are
-packed instead of streamed, so the ground keeps its height when the signal comes and goes. The lettering
-is packed too (`bundledGlyphs.ts`). Satellite hides the drawn surroundings.
+`apps/mobile/src/ski/around.ts` draws the streamed surroundings from OpenFreeMap. A hill opened online
+stands on Mapterhorn's tiles, as on the website. A saved hill brings its own mountains, so the ground keeps
+its height with no signal. The lettering is packed in the app (`bundledGlyphs.ts`). Satellite hides the drawn surroundings.
 
 Field keeps the trail GeoJSON mounted through camera and layer changes. Both
 clients use `skiDestinations.ts`, `hillView`, `uphillView` and `frameOnTerrain`.
@@ -485,7 +490,7 @@ instance layout, scale and density. See the [simulator measurements](map-layer-l
 boundary. It calls the game's `buildHill` and the web map's `joinWinterHill`.
 React Native uses the same `useRoutePlan` hook, travel-time calculation and
 library conversion. The sheet reuses Field's local profile chart. Choosing a
-route to ride passes the two endpoints to the bundled simulator.
+route to ride passes the two endpoints to the simulator.
 
 All iOS variants request [MapLibre Native's terrain branch](https://github.com/maplibre/maplibre-native/tree/48d173f2f73c5247f4d6e4091082aa4a9694fd6a).
 The revision in `apps/mobile/app.config.ts` is part of the native fingerprint.
@@ -496,10 +501,9 @@ warning and uses the standard SDK. For an explicit rollback, set
 `PGMAPS_FIELD_STABLE_MAPLIBRE=1` in the build environment and do a clean
 native rebuild. Android keeps its standard SDK.
 
-All three hills draw local trails immediately. Field attempts native 3D on entry
-and respects **2D map** across hill switches. It waits up to eight seconds
-for the elevation asset and up to five seconds for the bridge to attach
-and read elevation under the centre of the map. A failure leaves the local
+Field attempts native 3D on entry and respects **2D map** across hill switches.
+It waits up to five seconds for the bridge to attach and read elevation under the
+centre of the map for a saved hill, and 20 seconds for one whose ground is streamed. A failure leaves the local
 map flat. **3D online** opens the in-app viewer with the current hill and
 selection. A failed explicit request for 3D goes there directly. A missing
 forest leaves the terrain in place. Reopening the hill retries native 3D.
@@ -530,30 +534,40 @@ and bounds, then asks before saving. The online page cannot read Field's library
 Ship the page with the app update for the planner shortcut, selection return
 and native save prompt. Earlier pages can still display the map and ride.
 
-The bundled ride uses PGMaps graphics. The online ride also offers SmartImposter
+Field's own ride uses PGMaps graphics. The online ride also offers SmartImposter
 in **Ride settings → Ride drawn by**. Auto skips SmartImposter on touch devices.
 A manual choice needs a worker with a WebGPU adapter and canvas support.
 On adapters without BC texture compression the engine unpacks tree textures
 into RGBA8 and RG8. The iPhone 17 simulator had no compatible adapter and continued
 with PGMaps. A successful desktop test does not establish physical iPhone support.
 
-#### Bundled hills and rides
+#### Hill files and saved copies
 
-At Metro startup `plugins/skiAssets.js` verifies the pinned game assets. It
-resamples each game's elevation and surroundings grids into a local Terrarium
-PMTiles archive using the same writer and source definition as Field's offline
-areas. It uses the package's own UTM projection. Outside that ground the archive
-holds `<hill>-land.bin`: 98 km of Mapterhorn elevation at about 48 m, built by
-`scripts/ski-hills/build_land.py`. The elevation archives total about 44 MB
-(Hart 10.2, Revelstoke 21.0, Troll 12.4) before installation compression. Regenerate the manifest
-with `npm run ski:generate` after publishing updated data.
-Restart Metro after changing inputs. The development server supplies assets
-to the simulator. A release export includes them in the application.
+`npm run ski:field-files` (`scripts/ski-hills/build-field-files.mjs`) writes each hill's files to
+`public/data/ski-hills/`, about 56 MB for the three. It runs before `npm run dev` and `npm run build`, so
+every deployment publishes them; the folder is ignored by git. `index.json` lists each hill's version and
+files with their length and SHA-256. A file's name starts with its hash, so a new version never replaces
+bytes an older app is reading. Raise `format` in the index when an older app could not read the new files.
 
-**Free ride** and **Ride this run** read the built-in files. Field checks length
-and SHA-256 before handing bytes to the game. A failed start offers an explicit
-online retry with a 90-second timeout. Users can remove previous downloads in
-the hill menu. Field never deletes them during an upgrade.
+The elevation archive (`elevation-archive.mjs`) resamples the game's elevation and surroundings grids into a
+Terrarium PMTiles archive, using the same writer and source definition as Field's offline areas and the
+package's own UTM projection. Outside that ground it holds `<hill>-land.bin`: 98 km of Mapterhorn elevation
+at about 48 m, built by `scripts/ski-hills/build_land.py`. The archives are most of a hill's size (Hart
+10.2 MB, Revelstoke 21.0, Troll 12.4) and are fetched only for a saved copy.
+
+Until December 2026 the app carried every hill, about 55 MB, so that 3D and the ride worked offline. Now
+`apps/mobile/src/ski/storage.ts` does this:
+
+- **Open.** Uses the saved copy if there is one. Otherwise it reads the index, then the map's files, checks
+  length and hash, and keeps them in the system cache, which iOS and Android may clear. Without the site it
+  opens from that cache when every file is still there.
+- **Save for offline.** Fetches what the cache lacks into a new folder in the app's documents and swaps it in
+  when every file is there. Cancelling or failing leaves an existing copy as it was.
+- **Update.** The hill list compares the copy's version with the index. A copy is never updated unasked.
+- **Ride.** Reads the saved copy or the same published files. A failed start offers a retry.
+
+Downloads of the ride alone, from before the hills were packed in the app, are removed the first time Ski
+Hills opens.
 
 The Expo DOM component bundles the game's WebGL renderer, controls and sound. It
 reads verified files through a bridge restricted to the selected
@@ -588,9 +602,9 @@ The test opens the exported game in offline Chrome with a simulated native file
 bridge, starts a named run on each hill, checks the toolbar clearance, switches,
 hold and cancel events, wing and return to the map. It also checks the fallback
 controls. The UIKit views themselves need an installed iOS build.
-On a release device, open each hill in airplane mode without a previous
-download. Plan and ride a route, pause and resume, and return to the map.
-The export test checks both platforms' asset lists, reads the bytes by hash
+On a release device, save each hill, then open it in airplane mode. Plan and
+ride a route, pause and resume, and return to the map.
+The export test checks that neither platform's asset list holds a hill, serves the published files by hash
 and exercises the game with HTTP disabled in Chromium. It cannot exercise
 device graphics drivers, the native asset loader or the system keyboard.
 

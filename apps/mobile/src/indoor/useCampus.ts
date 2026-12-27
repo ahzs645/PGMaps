@@ -3,6 +3,7 @@ import { ARRIVE_AFTER } from '@/pages/dev-indoor-maps/stepCamera'
 import type { NetworkSlopes } from '@/pages/dev-indoor-maps/campusGround'
 import { lowerHall } from '@/pages/dev-indoor-maps/lowerFloors'
 import { exactModelNumber, type ModelRoom } from '@/pages/dev-indoor-maps/modelNumbers'
+import { DEFAULT_INDOOR_VIEW } from '@/pages/dev-indoor-maps/presentation'
 import type { FigureTarget } from '@/pages/dev-indoor-maps/campusStatsLink'
 import type { NativeFloor } from './nativeFloor'
 import { haptic } from '../components/haptics'
@@ -61,7 +62,7 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
   const [studyId, setStudyId] = useState<number>()
   const [leaving, setLeaving] = useState<string>()
   const [building, focusBuilding] = useState<string>()
-  const [mode, setMode] = useState<Mode>('3d')
+  const [mode, setMode] = useState<Mode>(DEFAULT_INDOOR_VIEW)
   const [inside, setInside] = useState<'plan' | '3d'>('3d')
   const [floor, setFloor] = useState<Floor>('1')
   const [rooms, setRooms] = useState(false)

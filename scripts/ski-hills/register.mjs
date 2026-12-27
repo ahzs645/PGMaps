@@ -1,5 +1,4 @@
-// Generate the static imports required by Metro and the literal types used by
-// both clients. The ride owns its projection, forest zone and OSM boundary.
+// Generate the literal types used by both clients. The ride owns its projection, forest zone and OSM boundary.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { format, resolveConfig } from 'prettier'
@@ -8,8 +7,6 @@ const read = (file) => JSON.parse(readFileSync(file, 'utf8'))
 const page = 'src/pages/dev-ski-hills'
 const registry = read('scripts/ski-hills/hills.json')
 const destinations = {}
-const imports = []
-const entries = []
 const packages = new Set()
 const valid = (id) => /^[a-z][a-z0-9-]*$/.test(id)
 for (const [id, { package: folder, build, sampleRun, ...fields }] of Object.entries(registry)) {
@@ -19,24 +16,12 @@ for (const [id, { package: folder, build, sampleRun, ...fields }] of Object.entr
   assert.equal(config.id, folder)
   assert.equal(config.out, 'public/hills/' + folder)
   assert(build.forest && fields.name && fields.place && config.forest.zone, 'Incomplete settings for ' + id)
-  const report = existsSync(page + '/data/' + id + '-report.json')
   destinations[id] = {
     id,
     ...fields,
     treeSource: config.trees.canopy ? 'chmv2' : 'hrdem',
     ride: { package: folder, forest: config.forest.zone },
   }
-  const raw = (path) => {
-    const local = 'asset' + imports.length
-    imports.push(`import ${local} from '${path}?raw'`)
-    return local
-  }
-  const map = raw('@/pages/dev-ski-hills/data/' + id + '.json')
-  const reportFile = report ? raw('@/pages/dev-ski-hills/data/' + id + '-report.json') : null
-  const scenery = ['forest', 'roads', 'buildings'].map((name) =>
-    raw('../../../../vendor/hart-ski-hill/' + config.out + '/' + name + '.geojson'),
-  )
-  entries.push(`'${id}': {map: ${map}, report: ${reportFile}, surroundings: [${scenery.join(',')}]} `)
 }
 assert(packages.size, 'Register at least one ski hill')
 
@@ -54,12 +39,5 @@ export const skiDestinations = ${JSON.stringify(destinations)} as const
 export type SkiId = keyof typeof skiDestinations
 export type TreeSource = (typeof skiDestinations)[SkiId]['treeSource']
 export type BoundarySign = (typeof skiDestinations)[SkiId]['boundarySign']
-`,
-)
-await generate(
-  'apps/mobile/src/ski/trailAssets.ts',
-  `
-${imports.join('\n')}
-export const trailAssets = {${entries.join(',\n')}} as const
 `,
 )

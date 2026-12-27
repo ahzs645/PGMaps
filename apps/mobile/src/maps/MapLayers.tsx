@@ -30,7 +30,7 @@ import { openingViews } from '@/lib/mapApps/defaults'
 import { CANUE_BOUNDARY_FILL_OPACITY } from '@/maps/pgdata/canue/paint'
 import { parcels } from '@/lib/mapApps/legend'
 import { droughtPaint } from '@/maps/drought/constants'
-import { explorerPaint } from '@/lib/mapApps/explorer'
+import { areaOpacity, areaOpacityOf, explorerPaint, parkTrailPaint } from '@/lib/mapApps/explorer'
 import { memo, useMemo, useRef, useState } from 'react'
 import { useLiveAction } from '../components/useLiveAction'
 import { ClusterImages, categoryBands, clusterBands, carrierBands, ringPalettes } from './ClusterImages'
@@ -433,7 +433,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
             beforeId={above.shapes}
             type="fill"
             layout={{ visibility }}
-            paint={{ 'fill-color': ['get', 'color'], 'fill-opacity': 0.85 }}
+            paint={{ 'fill-color': ['get', 'color'], 'fill-opacity': areaOpacity.walkabilityGrid }}
           />
         </GeoJSONSource>
       ) : null}
@@ -464,7 +464,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
                   ? droughtPaint.fillOpacity
                   : w.shown === 'canue'
                     ? CANUE_BOUNDARY_FILL_OPACITY
-                    : 0.58,
+                    : areaOpacityOf(w.shown ?? ''),
             'fill-outline-color':
               w.contrast && !drought ? '#475569' : w.shown === 'canue' ? 'rgba(51,65,85,0.38)' : color,
           }}
@@ -478,8 +478,16 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
           filter={['==', ['geometry-type'], drought ? 'Polygon' : 'LineString']}
           paint={{
             'line-color': drought ? (w.colours?.basinLine ?? droughtPaint.lineColor) : color,
-            'line-width': drought ? droughtPaint.lineWidth : explorer ? explorerPaint.lineWidth : 3,
-            'line-opacity': drought ? droughtPaint.lineOpacity : explorer ? explorerPaint.lineOpacity : 0.85,
+            'line-width': drought
+              ? droughtPaint.lineWidth
+              : explorer
+                ? explorerPaint.lineWidth
+                : parkTrailPaint.lineWidth,
+            'line-opacity': drought
+              ? droughtPaint.lineOpacity
+              : explorer
+                ? explorerPaint.lineOpacity
+                : parkTrailPaint.lineOpacity,
           }}
         />
       </GeoJSONSource>

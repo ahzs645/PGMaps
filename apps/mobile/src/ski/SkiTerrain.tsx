@@ -22,7 +22,8 @@ import { useMinuteClock } from '../weather/useForecast'
 import type { useSkiPlanner } from './SkiPlanner'
 import { AROUND } from './around'
 import { hillContours, contourLayers, SKI_CONTOURS } from './contours'
-import { analysisPng, hillOptions, skiGrid, skiReliefGrid } from './terrain'
+import { hillDefaults, hillOptions, withHillOptions, type ChooseSki, type SkiChoices } from './choices'
+import { analysisPng, skiGrid, skiReliefGrid } from './terrain'
 
 /** Lines on the snow, under the lakes, streams and roads. */
 const CONTOURS_BELOW = AROUND + '-water'
@@ -58,17 +59,16 @@ function useContours(grid: Grid | undefined, enabled: boolean, palette: WinterPa
 type HillRelief = { on: boolean; state?: ReliefLensState }
 const NO_RELIEF: HillRelief = { on: false }
 
-export function useHillOptions(id: SkiId) {
-  const [settings, set] = useState<Partial<Record<SkiId, MapOptions>>>({})
+export function useHillOptions(id: SkiId, choices: SkiChoices, choose: ChooseSki) {
   const [reliefs, setReliefs] = useState<Partial<Record<SkiId, HillRelief>>>({})
-  const options = useMemo(() => settings[id] ?? hillOptions(id), [id, settings])
+  const options = useMemo(() => hillOptions(id, choices), [id, choices])
   return {
     options,
     /** The relief picture, in place of a terrain filter. Its settings start with the hill's own grid. */
     relief: reliefs[id] ?? NO_RELIEF,
     changeRelief: (patch: Partial<HillRelief>) =>
       setReliefs((prev) => ({ ...prev, [id]: { ...(prev[id] ?? NO_RELIEF), ...patch } })),
-    change: (patch: Partial<MapOptions>) => set((prev) => ({ ...prev, [id]: { ...(prev[id] ?? options), ...patch } })),
+    change: (patch: Partial<MapOptions>) => choose((now) => withHillOptions(now, id, patch)),
   }
 }
 
@@ -91,7 +91,7 @@ export function useSkiTerrain(
         ? Math.floor(now / 300000) * 300000
         : new Date(now).setHours(0, 0, 0, 0)
   const [loaded, setLoaded] = useState<{ id: SkiId; grid: Grid }>()
-  const id = planner.pack.id
+  const id = planner.hill.id
   const hill = planner.winter?.hill
   if (loaded && loaded.id !== id) setLoaded(undefined)
   const grid = loaded?.id === id ? loaded.grid : undefined
@@ -132,7 +132,7 @@ export function useSkiTerrain(
     ...(kind && analysis.ready ? terrainAnalysisLegend(kind, { filter }) : []),
     ...(relief.on ? picture.legend : []),
   ]
-  return { ...settings, analysis, picture, reliefState, contour, entries, grid, error, waiting, id: planner.pack.id }
+  return { ...settings, analysis, picture, reliefState, contour, entries, grid, error, waiting, id: planner.hill.id }
 }
 type State = ReturnType<typeof useSkiTerrain>
 
@@ -323,7 +323,7 @@ export function SkiTerrainControls({ state, satellite }: { state: State; satelli
         </Picker>
       )}
       {kind && (
-        <ListItem onPress={() => change({ ...hillOptions(id), contours: o.contours, terrainAnalysis: kind })}>
+        <ListItem onPress={() => change({ ...hillDefaults(id), contours: o.contours, terrainAnalysis: kind })}>
           Reset terrain filters
         </ListItem>
       )}
@@ -334,7 +334,7 @@ export function SkiTerrainControls({ state, satellite }: { state: State; satelli
             waiting ? 'Preparing terrain…' : '',
             relief.on && grid ? groundNote(grid.raster.cellSizeMeters) : '',
             grid && (kind || relief.on || (!satellite && o.contours))
-              ? 'Bundled hill terrain · ' + grid.raster.cellSizeMeters + ' m grid.'
+              ? 'Hill terrain · ' + grid.raster.cellSizeMeters + ' m grid.'
               : '',
             satellite ? 'Contours are available on the winter map.' : '',
             !satellite && o.contours ? 'Zoom in for finer contours and their heights.' : '',

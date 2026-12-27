@@ -5,7 +5,7 @@
 
 Reads 16 of Mapterhorn's elevation tiles a hill (https://mapterhorn.com/attribution) at zoom 10, about 48 m to a
 cell and 98 km across, and writes `src/pages/dev-ski-hills/data/<hill>-land.bin`. Metro lays the ride package's own
-finer ground over it (`apps/mobile/plugins/skiAssets.js`), so Field's hill stands among its mountains with no network.
+finer ground over it (`scripts/ski-hills/elevation-archive.mjs`), so Field's hill stands among its mountains with no network.
 Run it again only to add a hill or take newer elevation.
 
 The file: six little-endian int32 (1, the zoom of a 256-pixel tile, its first column and row, columns, rows), then
