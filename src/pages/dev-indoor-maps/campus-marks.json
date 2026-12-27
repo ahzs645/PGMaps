@@ -286,6 +286,15 @@
       "source": "Street photos, July 2024"
     },
     {
+      "id": "pay-station-neyoh",
+      "kind": "pay-station",
+      "name": "Parking pay station, Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8162933, 53.8916746],
+      "note": "Inside the lower entrance, between the two pairs of glass doors.",
+      "source": "Photographs, December 2026"
+    },
+    {
       "id": "pay-station-sport-west",
       "kind": "pay-station",
       "name": "Parking pay station",
@@ -1306,6 +1315,28 @@
       "source": "A photograph and lidar, 2024"
     },
     {
+      "id": "sign-office-neyoh-canopy",
+      "kind": "sign",
+      "name": "Office sign under the canopy, Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8162468, 53.8916655],
+      "note": "An arrow to the left.",
+      "faces": 78,
+      "shape": "office-hung",
+      "source": "Photographs, December 2026"
+    },
+    {
+      "id": "sign-office-neyoh-wall",
+      "kind": "sign",
+      "name": "Office sign on the wall, Neyoh",
+      "floor": "outdoors",
+      "at": [-122.8162346, 53.8916326],
+      "note": "An arrow to the left.",
+      "faces": 78,
+      "shape": "office-wall",
+      "source": "Photographs, December 2026"
+    },
+    {
       "id": "sign-ring-road-west",
       "kind": "sign",
       "name": "Sign on the lawn west of Campus Ring Road",
@@ -1370,6 +1401,26 @@
       "note": "In memory of Dr. Geoffrey Weller, founding president of UNBC, 1990–1995. On the block wall west of the door to the plaza.",
       "faces": 195,
       "shape": "wall-plaque",
+      "source": "Photographs, December 2026"
+    },
+    {
+      "id": "sign-stand-plaza",
+      "kind": "sign",
+      "name": "Dark stand by the planters, plaza",
+      "floor": "outdoors",
+      "at": [-122.8127276, 53.8926157],
+      "note": "What is on its top has not been read.",
+      "faces": 187,
+      "shape": "stand",
+      "source": "Photographs, December 2026, and aerial photo, 2026"
+    },
+    {
+      "id": "artwork-the-16000",
+      "kind": "artwork",
+      "name": "The 16,000, names on the Winter Garden glass",
+      "floor": "outdoors",
+      "at": [-122.8139075, 53.8923405],
+      "note": "It lists the people who joined the Interior University Society in the late 1980s. Read it from the deck.",
       "source": "Photographs, December 2026"
     },
     {
@@ -1837,6 +1888,17 @@
       "bothSides": true,
       "shape": "crossing",
       "source": "Street photos, July 2024"
+    },
+    {
+      "id": "road-charging-1",
+      "kind": "road-sign",
+      "name": "Electric vehicle charging sign, crosswalk by the Library, east side",
+      "floor": "outdoors",
+      "at": [-122.8120769, 53.8931892],
+      "note": "Under the crossing sign on the lamp post, with an arrow to the right.",
+      "faces": 200,
+      "shape": "charging",
+      "source": "Photographs, December 2026"
     },
     {
       "id": "road-crossing-14",

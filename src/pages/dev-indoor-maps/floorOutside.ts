@@ -5,114 +5,23 @@
  * the railings: `prepare-exterior.py` took it from the first exterior. `outside/` draws those anew. Without this, both
  * show as soon as a floor is open. The groups marked `whole` take the place of their copy.
  *
- * The closed exterior is cut at the open floor's height. A building without that floor can have a roof higher than
- * that. It stays whole: `withoutFloor` has where, and what of the closed exterior is over the cut there is drawn too.
+ * A building without that floor stays whole (`buildingParts.ts`), and the closed exterior draws all of it. The floor's
+ * drawing then gives up what it has there.
  */
 import type { IndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import ground from './campus-ground.json'
 import type { Floor, Outline } from './campus'
+import { partAt, standsWhole } from './buildingParts'
 import { storeyElevation, type OwnMaterials } from './mapFloors'
-import { cutTriangles, emptyShell, fromPlan, join, withOutside, type Look, type OutsideGroup } from './outside'
+import { cutTriangles, emptyShell, join, toPlan, withOutside, type Look, type OutsideGroup } from './outside'
 import type { FloorDetails } from './roomAreas'
-import { holds, split, turned, type Point } from './shellSurfaces'
+import { holds, split, type Point } from './shellSurfaces'
 
 type Exterior = Outline & { common: number; solidEnd: number }
 type Drawing = IndoorDrawing & { details?: FloorDetails }
 
 /** Metres above Floor 1 of the walk outside Floor 2. */
 const DECK = 4.4
-
-/** A flat convex area of the main plan. */
-type Area = readonly (readonly [x: number, z: number])[]
-const agora: Area = [
-  [-33, 46.5],
-  [-4, 40.8],
-  [18, 55],
-  [10.5, 93.9],
-  [-17, 101.5],
-]
-const conferenceCentre: Area = [
-  [-95, 104],
-  [-17, 101.5],
-  [10.5, 93.9],
-  [24, 96],
-  [24, 175],
-  [-95, 175],
-]
-const teachingLearning: Area = [
-  [25, -112],
-  [95, -112],
-  [95, -57],
-  [41, -57],
-  [25, -64],
-]
-const diningHall: Area = [
-  [40, 60],
-  [88, 60],
-  [88, 97],
-  [66, 100.8],
-  [40, 104],
-]
-/** Where a building, or a wing of one, has nothing on a floor. No room of the floor may lie in one of these (a test). */
-export const withoutFloor: Partial<Record<Floor, readonly Area[]>> = {
-  '3': [
-    agora,
-    teachingLearning,
-    diningHall,
-    // The way from 08 to 10.
-    [
-      [-20.3, -148.3],
-      [-12, -146.3],
-      [-4, -140],
-      [-4, -131.5],
-      [-19, -133],
-    ],
-    [
-      [-12.3, -132.4],
-      [-9.4, -132.4],
-      [-9.4, -127.5],
-      [-10.7, -127.5],
-    ],
-    // The Library's lower roof, to the east.
-    [
-      [78.3, -16.5],
-      [90, -13.5],
-      [80, 26],
-      [67.5, 22.5],
-    ],
-  ],
-  '4': [
-    agora,
-    conferenceCentre,
-    teachingLearning,
-    diningHall,
-    // The bridge from 04 to 08.
-    [
-      [-34.6, -68.3],
-      [-10.8, -75],
-      [-10, -71.2],
-      [-33.3, -64.5],
-    ],
-    [
-      [72.5, -26.5],
-      [83, -23.5],
-      [70, 24.5],
-      [60, 21],
-    ],
-  ],
-}
-/** Each one's planes, positive inside it. */
-const planesOf = (area: Area) => {
-  const way = turned(area.map((p) => [...p]))
-  return area.map(([ax, az], i) => {
-    const [bx, bz] = area[(i + 1) % area.length]
-    const run = Math.hypot(bx - ax, bz - az)
-    return ([x, , z]: Point) => (way * ((bx - ax) * (z - az) - (bz - az) * (x - ax))) / run
-  })
-}
-/** The part of a flat shape inside the planes. */
-const inside = (shape: Point[], planes: ((p: Point) => number)[]) =>
-  planes.reduce<Point[]>((rest, plane) => (rest.length > 2 ? split(rest, plane)[0] : rest), shape)
 
 /** A triangle by its three corners together, to the centimetre and in any order. One number, as a floor has 150,000. */
 function keyOf({ positions: p, indices }: Pick<Outline, 'positions' | 'indices'>, i: number) {
@@ -134,8 +43,15 @@ function cutOut(exterior: Exterior, groups: readonly OutsideGroup[], look: Look)
   return cut
 }
 
-/** The closed exterior, with the name of what each corner is made of where the look has materials. */
-export type ClosedFaces = Pick<Outline, 'positions' | 'colors' | 'indices'> & { material?: (index: number) => string }
+/** What `outside/` has in place of the copies. It is the same for every floor. */
+const drawn = new WeakMap<readonly OutsideGroup[], Map<Look, ReturnType<typeof withOutside>>>()
+function redrawn(all: readonly OutsideGroup[], groups: readonly OutsideGroup[], look: Look) {
+  let looks = drawn.get(all)
+  if (!looks) drawn.set(all, (looks = new Map()))
+  let now = looks.get(look)
+  if (!now) looks.set(look, (now = withOutside(emptyShell(), groups, look)))
+  return now
+}
 
 /** The drawing of a floor for `mainFloorScene`, and the materials of what it was given. */
 export function withOutsideNow<T extends Drawing>(
@@ -144,8 +60,8 @@ export function withOutsideNow<T extends Drawing>(
   exterior: Exterior,
   all: readonly OutsideGroup[],
   look: Look,
-  /** The closed exterior as it is drawn, for the buildings without this floor. */
-  closed?: ClosedFaces,
+  /** Whether the closed exterior is drawn too, with the buildings without this floor. */
+  closed = false,
 ): { drawing: T; own?: OwnMaterials } {
   const { details } = drawing
   const mesh = details?.mesh
@@ -173,61 +89,61 @@ export function withOutsideNow<T extends Drawing>(
   }
   const ends = [mesh.common, mesh.solidEnd, details.depth ?? 0]
   const moved = [0, 0, 0]
-  const feet = groups.filter((group) => group.feet)
+  const feet = groups
+    .filter((group) => group.feet)
+    .map((group) => {
+      const ring = group.feet!.map((at) => toPlan(group, at))
+      const [xs, zs] = [ring.map(([x]) => x), ring.map(([, z]) => z)]
+      return { ring, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] }
+    })
   /** Whether a triangle is one of theirs, `base` being the drawing's height. The closed exterior has the deck there. */
   const isFoot = ({ positions, indices }: Pick<Outline, 'positions' | 'indices'>, base: number, i: number) => {
-    const corners = [0, 1, 2].map((k) => 3 * indices[i + k])
-    if (Math.max(...corners.map((v) => positions[v + 1])) + base < DECK - 0.005) return false
-    const middle = [0, 2].map((c) => corners.reduce((sum, v) => sum + positions[v + c], 0) / 3)
-    return feet.some((group) => holds(group.feet!, ...fromPlan(group, middle)))
+    if (!feet.length) return false
+    const [a, b, c] = [3 * indices[i], 3 * indices[i + 1], 3 * indices[i + 2]]
+    if (Math.max(positions[a + 1], positions[b + 1], positions[c + 1]) + base < DECK - 0.005) return false
+    const x = (positions[a] + positions[b] + positions[c]) / 3
+    const z = (positions[a + 2] + positions[b + 2] + positions[c + 2]) / 3
+    return feet.some(({ ring, box }) => x > box[0] && x < box[1] && z > box[2] && z < box[3] && holds(ring, x, z))
   }
-  const areas = closed ? (withoutFloor[floor] ?? []).map(planesOf) : []
+  const whole = (x: number, z: number) => closed && standsWhole(partAt(x, z), floor)
   const cornersOf = ({ positions, indices }: Pick<Outline, 'positions' | 'indices'>, i: number) =>
     [0, 1, 2].map((k): Point => {
       const v = 3 * indices[i + k]
       return [positions[v], positions[v + 1], positions[v + 2]]
     })
-  /** Whether a triangle is over the cut where the closed exterior stays whole. */
-  const isUnder = (i: number) => {
-    const corners = cornersOf(mesh, i)
-    if (Math.max(...corners.map(([, y]) => y)) < from - 0.005) return false
-    const middle = [0, 1, 2].map((k) => (corners[0][k] + corners[1][k] + corners[2][k]) / 3) as Point
-    return areas.some((planes) => planes.every((plane) => plane(middle) > 0))
+  /** Whether a triangle is where the closed exterior stays whole. */
+  const isUnder = (own: Pick<Outline, 'positions' | 'indices'>, base: number, i: number) => {
+    const [a, b, c] = [3 * own.indices[i], 3 * own.indices[i + 1], 3 * own.indices[i + 2]]
+    const p = own.positions
+    if (Math.max(p[a + 1], p[b + 1], p[c + 1]) + base < from - 0.005) return false
+    return whole((p[a] + p[b] + p[c]) / 3, (p[a + 2] + p[b + 2] + p[c + 2]) / 3)
   }
   // By number, as others count the drawing's own triangles.
   const plates: number[] = []
-  for (let i = 0; i < drawing.indices.length; i += 3) if (isFoot(drawing, from, i)) plates.push(i)
+  for (let i = 0; i < drawing.indices.length; i += 3)
+    if (isFoot(drawing, from, i) || isUnder(drawing, from, i)) plates.push(i)
   for (let i = 0; i < old.length; i += 3) {
-    const rest = isFoot(mesh, 0, i) || isUnder(i) ? [] : cut.get(keyOf(mesh, i))
+    const rest = isFoot(mesh, 0, i) || isUnder(mesh, 0, i) ? [] : cut.get(keyOf(mesh, i))
     if (rest) for (const shape of rest) put(shape, mesh.colors.subarray(3 * old[i], 3 * old[i] + 3), '')
     else kept.push(old[i], old[i + 1], old[i + 2])
     ends.forEach((end, k) => {
       if (i + 3 <= end) moved[k] = kept.length
     })
   }
-  if (kept.length === old.length && !areas.length) return { drawing }
+  if (kept.length === old.length && !plates.length && !closed) return { drawing }
 
-  const now = withOutside(emptyShell(), groups, look)
+  const now = redrawn(all, groups, look)
+  const heights = now.positions
   for (let i = 0; i < now.indices.length; i += 3) {
-    let [above] = split(cornersOf(now, i), ([, y]) => y - from)
+    const [a, b, c] = [3 * now.indices[i] + 1, 3 * now.indices[i + 1] + 1, 3 * now.indices[i + 2] + 1]
+    if (Math.max(heights[a], heights[b], heights[c]) <= from + 1e-4) continue
+    const [above] = split(cornersOf(now, i), ([, y]) => y - from)
     if (above.length < 3) continue
     const middle = [0, 1, 2].map((k) => above.reduce((sum, p) => sum + p[k], 0) / above.length) as Point
     // The closed exterior brings its own.
-    if (areas.some((planes) => planes.every((plane) => plane(middle) > 0))) above = []
+    if (whole(middle[0], middle[2])) continue
     put(above, now.colors.subarray(3 * now.indices[i], 3 * now.indices[i] + 3), now.own.materials[now.indices[i]])
   }
-  if (closed && areas.length)
-    for (let i = 0; i < closed.indices.length; i += 3) {
-      const corners = cornersOf(closed, i)
-      if (Math.max(...corners.map(([, y]) => y)) <= from) continue
-      const index = closed.indices[i]
-      // The areas share no more than their sides.
-      for (const planes of areas) {
-        const shape = inside(corners, [([, y]) => y - from, ...planes])
-        if (shape.length > 2)
-          put(shape, closed.colors.subarray(3 * index, 3 * index + 3), closed.material?.(index) ?? '')
-      }
-    }
   return {
     drawing: {
       ...drawing,

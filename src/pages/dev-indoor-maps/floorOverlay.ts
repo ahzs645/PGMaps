@@ -247,6 +247,7 @@ function drawFloor(
   const on = (at: readonly number[]) => layer.project(at, width, height)
   const visible = ([x, y]: Point, margin = 40) =>
     x > -margin && y > -margin && x < width + margin && y < height + margin
+  const behind = (at: readonly number[]) => !!layer.behind?.(at)
   const free = (box: Box) => taken.every((t) => box.x1 < t.x0 || box.x0 > t.x1 || box.y1 < t.y0 || box.y0 > t.y1)
   const around = ([x, y]: Point, w: number, h: number): Box => ({
     x0: x - w / 2,
@@ -617,7 +618,7 @@ function drawFloor(
   if (scale >= LIFTS_FROM)
     for (const lift of scene.lifts) {
       const at = on(lift.at)
-      if (!at || !visible(at)) continue
+      if (!at || !visible(at) || behind(lift.at)) continue
       const box = around(at, 18, 18)
       if (!free(box)) continue
       context.beginPath()
@@ -650,7 +651,7 @@ function drawFloor(
     const tooSmall = left || (!shown && scale < showsFrom[words.rank])
     if (tooSmall && scale < ROOMS_FROM) continue
     const at = on(label.at)
-    if (!at || !visible(at, 0)) continue
+    if (!at || !visible(at, 0) || behind(label.at)) continue
     const [x, y] = at
     // A room is as easy to pick without its label on show.
     if (storey !== '5' && !label.caption && scale >= ROOMS_FROM && !scene.rooms.has(label.id)) {
@@ -663,7 +664,7 @@ function drawFloor(
   // Marks come after the rooms' own labels, so a washroom's sign stays where the two meet.
   const badges = marks.flatMap(({ mark, at }) => {
     const spot = mark.id !== chosen?.id && (!along || along.near(at)) && on(at)
-    if (!spot || !visible(spot, 0)) return []
+    if (!spot || !visible(spot, 0) || behind(at)) return []
     const key = storey + ' mark ' + mark.id
     const rank: LabelRank = markKinds[mark.kind].group === 'feature' ? 'room' : 'amenity'
     // Two of a kind may stand side by side, so each has a text of its own.

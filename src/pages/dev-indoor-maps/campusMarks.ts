@@ -240,6 +240,8 @@ export const signShapes = {
   'wall-map': 'Map in a frame on a wall',
   'wall-board': 'Pay parking board on a wall',
   'wall-plaque': 'Bronze plaque on a wall',
+  'office-hung': 'Green office sign under a canopy',
+  'office-wall': 'Green office sign on a wall',
   'rail-board': 'Green board on a deck’s railing',
   pillar: 'Pillar with a plaque',
   // Of the road. Those on a lamp post stand at its middle, so their own post is inside it.
@@ -247,6 +249,7 @@ export const signShapes = {
   'stop-plate': 'Stop sign with a small plate',
   yield: 'Yield sign',
   crossing: 'Pedestrian crossing',
+  charging: 'Blue electric vehicle charging sign over an arrow',
   speed: 'Speed limit, 30 km/h',
   'speed-board': 'Board that shows your speed',
   arrow: 'Keep right',

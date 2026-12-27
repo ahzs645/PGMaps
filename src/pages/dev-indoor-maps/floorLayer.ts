@@ -1,6 +1,7 @@
 import type { CustomLayerInterface, Map as MapGL } from 'maplibre-gl'
 import { exteriorWalls, terrainOffset, venueOf, type DisplayFloor } from './mapFloors'
 import type { Outline } from './campus'
+import { behindBuildings } from './behindBuildings'
 import { floorMesh, type FloorProjection } from './floorMesh'
 
 const FADE = 220
@@ -116,13 +117,15 @@ export interface FloorLayer extends CustomLayerInterface, FloorProjection {
  * One floor, drawn over everything already on the map. The ground round the building is higher than
  * some floors and the map's own surface would otherwise cover them, so the floor starts from a clear
  * depth buffer. In a tilted view the perimeter below the cut still hides lower flights. `standing`
- * gives what stands outdoors beside the rooms, which the floor would otherwise paint over.
+ * gives what stands outdoors beside the rooms, which the floor would otherwise paint over, and `whole`
+ * the buildings without this floor.
  */
 export function floorLayer(
   id: string,
   scene: DisplayFloor,
   shell: Outline,
   standing?: () => Float32Array | undefined,
+  whole?: () => Float32Array | undefined,
 ): FloorLayer {
   const venue = venueOf(scene.storey)
   let map: MapGL | undefined
@@ -134,6 +137,14 @@ export function floorLayer(
     return { at: scene.frame.locate([lng, lat], 0), zoom: map.getZoom() }
   }
   const mesh = floorMesh(scene, () => map!.getCanvas(), exteriorWalls(shell, scene.frame, scene.storey, scene))
+  let covered: { from: Float32Array; hides: ReturnType<typeof behindBuildings> } | undefined
+  const behind = (at: readonly number[]) => {
+    const from = whole?.()
+    const eye = from?.length && mesh.eye()
+    if (!from || !eye) return false
+    if (covered?.from !== from) covered = { from, hides: behindBuildings(from, scene.frame.metre) }
+    return covered.hides(at, eye)
+  }
   return {
     id,
     type: 'custom',
@@ -156,6 +167,7 @@ export function floorLayer(
         map.getPitch() > 0,
         standing?.(),
         scene.look?.halls && focus(map),
+        whole?.(),
       )
       dropTileSides(map)
     },
@@ -164,7 +176,13 @@ export function floorLayer(
       map = undefined
     },
     project: mesh.project,
-    room: mesh.room,
+    room(x, y) {
+      const id = mesh.room(x, y)
+      const height = id === undefined ? undefined : scene.rooms.get(id)?.height
+      const at = height !== undefined && mesh.under(x, y, height)
+      return at && behind([...at, height]) ? undefined : id
+    },
+    behind,
     setSteps(shown) {
       steps = shown
       map?.triggerRepaint()

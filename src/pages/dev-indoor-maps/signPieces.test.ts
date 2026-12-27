@@ -20,7 +20,7 @@ const reach = (points: Vector[], axis: 0 | 1 | 2) => {
 }
 
 it('builds every sign that is on the map, on the ground', () => {
-  expect(signs).toHaveLength(143)
+  expect(signs).toHaveLength(147)
   for (const mark of signs) {
     const points = drawn(mark)
     expect(points.length % 3, mark.id).toBe(0)
@@ -62,7 +62,16 @@ it('paints the back only where it can be read', () => {
 })
 
 it('goes on below ground that slopes', () => {
-  const hung: SignShape[] = ['plate', 'on-post', 'wall-map', 'wall-board', 'wall-plaque', 'rail-board']
+  const hung: SignShape[] = [
+    'plate',
+    'on-post',
+    'wall-map',
+    'wall-board',
+    'wall-plaque',
+    'rail-board',
+    'office-hung',
+    'office-wall',
+  ]
   for (const shape of Object.keys(signShapes) as SignShape[]) {
     const low = Math.min(...drawn(sign({ shape }), 0.6).map((p) => p[2]))
     if (hung.includes(shape)) expect(low, shape).toBeGreaterThan(0.3)

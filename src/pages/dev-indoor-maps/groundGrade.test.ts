@@ -150,8 +150,9 @@ describe('the ground round the buildings', () => {
     expect(cells).toBeGreaterThan(500_000)
     // 276 m², all of it that plaza.
     expect(repaved.size).toBeLessThan(1300)
+    // 160 of these are under the landing and the low steps west of the Library, which stand on the court's pavers.
+    expect(off).toBeLessThan(560)
     // Uneven by over 5 cm within a metre, or steeper than 1:4: next to none.
-    expect(off).toBeLessThan(500)
     expect(uneven).toBeLessThan(500)
     expect(steps).toBeLessThan(1500)
   })

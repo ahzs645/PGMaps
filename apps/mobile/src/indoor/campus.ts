@@ -1,5 +1,6 @@
 import { outdoorLevels, outdoorRuns } from '@/pages/dev-indoor-maps/outdoorVisibility'
 import { withLowerFloors } from '@/pages/dev-indoor-maps/lowerFloors'
+import { withoutHiddenPlaces } from '@/pages/dev-indoor-maps/hiddenPlaces'
 import { withRoomNames } from '@/pages/dev-indoor-maps/roomNames'
 import type { Campus, Outline, Visitor } from '@/pages/dev-indoor-maps/campus'
 import { floorName } from '@/pages/dev-indoor-maps/campus'
@@ -48,7 +49,7 @@ export function located(place: CampusPlace): Destination {
 export function loadCampus(campus: Campus): CampusMapData {
   if (campus.outlineHash !== shellHash) throw Error('Campus placement needs updating.')
   return {
-    ...withRoomNames(withLowerFloors(campus)),
+    ...withRoomNames(withoutHiddenPlaces(withLowerFloors(campus))),
     network: createWalking(JSON.parse(trails), JSON.parse(paths), JSON.parse(approaches), JSON.parse(pathEdits)),
   }
 }

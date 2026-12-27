@@ -25,6 +25,7 @@ import {
   maxEntranceGap,
   type Entrance,
 } from './entrances'
+import { isBetween, isPassage } from './hiddenPlaces'
 import { fitCampus, original, pixel, shellHash } from './alignment'
 import { draftKey, readLocalDraft } from '../dev-georeference/drafts'
 import { groundDistance, type FittedTransformation } from '../dev-georeference/transforms'
@@ -44,12 +45,11 @@ export function searchCampus(campus: CampusMapData, query: string): Destination[
   const { choices, anchor, nameOf } = campus.network
   const q = query.trim().toLowerCase()
   const matches = choices
-    .filter(
-      (id) =>
-        id.toLowerCase() === q ||
-        nameOf(id).toLowerCase().includes(q) ||
-        campus.network.walks.paths[id]?.originalName.toLowerCase().includes(q),
-    )
+    .filter((id) => {
+      const names = [nameOf(id), campus.network.walks.paths[id]?.originalName ?? ''].map((name) => name.toLowerCase())
+      if (id.toLowerCase() === q || names.includes(q)) return true
+      return !isBetween(nameOf(id)) && names.some((name) => name.includes(q))
+    })
     .map(anchor)
   if (q && sportLabels.some((label) => label.toLowerCase().includes(q))) matches.unshift(sportStop)
   if (
@@ -63,7 +63,9 @@ export function searchCampus(campus: CampusMapData, query: string): Destination[
     ? destinations.flatMap((item) => {
         const code = item.id.startsWith('14') ? '14' : '11'
         const text = [item.id, item.name, facilityName(code), code === '11' ? 'efl' : 'nsc'].join(' ').toLowerCase()
-        return text.includes(q) ? [facilityPlace(campus.network, item.id)!] : []
+        return text.includes(q) && (/\d/.test(q) || !isPassage({ description: item.name }))
+          ? [facilityPlace(campus.network, item.id)!]
+          : []
       })
     : []
   return [

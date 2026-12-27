@@ -14,6 +14,12 @@ export function pathCeiling(storey?: DisplayStorey) {
   return !storey || storey.includes('-') ? 4 : storey === 'B' ? 0 : Number(storey)
 }
 
+/** The last of the levels of `outdoorLevels` that shows. The buildings with the raised decks stand whole over the
+ * basement, with the paths on them. */
+export function pathsShown(storey?: DisplayStorey) {
+  return storey === 'B' ? 4 : pathCeiling(storey)
+}
+
 export interface DoorJoin {
   threshold: FloorLine
   ground: XY

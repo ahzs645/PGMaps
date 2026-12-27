@@ -27,7 +27,7 @@ import { withOutsideNow } from './floorOutside'
 import { outsideOf } from './outsideGroups'
 import { floorLayer, floorReplaced, type FloorLayer } from './floorLayer'
 import { tapsAt, type Tap } from './editorMapView'
-import { campusShells, closedDoors, closedFaces } from './closedBuildings'
+import { campusShells } from './closedBuildings'
 import { markPath } from './campusMarkIcons'
 import type { CampusMark } from './campusMarks'
 import {
@@ -61,8 +61,7 @@ import { belowToolbar } from './mobileToolbar'
 import type { ShutPlace } from './shutPlaces'
 import { fifthFloorScene } from './fifthFloor'
 import { logoOverlayAtom } from './state/logoPictures'
-import { useBuildingMaterials, useIndoorMaterials } from './state/buildingLook'
-import type { Walking } from './walking'
+import { useIndoorMaterials } from './state/buildingLook'
 import { fifthCampusAtom, fifthCampusIdle, floorAtom, interiorAtom } from './state/web'
 
 export type Storeys = Record<Venue, DisplayStorey>
@@ -125,8 +124,8 @@ export function FloorLayers({
   onCover,
   venue,
   onOpen,
-  entrances,
   standing,
+  whole,
   labels,
   without,
   strength = 1,
@@ -164,10 +163,10 @@ export function FloorLayers({
   venue: Venue
   /** Whether that building shows a floor in place of its roof yet. */
   onOpen: (open: boolean) => void
-  /** The paths whose ways in have a door on the outside walls. */
-  entrances: Walking
   /** What stands in the courtyard, from the campus model. */
   standing: ReadonlyRef<Float32Array | undefined>
+  /** The buildings that stay whole, from the campus model. */
+  whole: ReadonlyRef<WholeBuildings>
   /** False leaves the rooms' names out. */
   labels?: boolean
   /** Labels of these ranks are left out. */
@@ -189,21 +188,9 @@ export function FloorLayers({
   // The materials are found by the drawing's light colours, and have dark ones of their own.
   const night = dark && !materials
   const outside = materials ? 'real' : 'simple'
-  const closedLook = useBuildingMaterials()
-  const walls = useMemo(() => closedDoors(entrances), [entrances])
   const plan = useMemo(
-    () =>
-      main.data &&
-      withOutsideNow(
-        main.data,
-        level,
-        campusShells.main,
-        outsideOf('main'),
-        outside,
-        // The floor's own materials can be here first.
-        outside === 'real' && !closedLook ? undefined : closedFaces(walls, outside === 'real' ? closedLook : undefined),
-      ),
-    [main.data, level, outside, walls, closedLook],
+    () => main.data && withOutsideNow(main.data, level, campusShells.main, outsideOf('main'), outside, true),
+    [main.data, level, outside],
   )
   const drawing = useMemo(
     () =>
@@ -262,7 +249,7 @@ export function FloorLayers({
   const open = useRef(false)
 
   // Each building keeps its last floor until the next one is here, then shows the new one over it.
-  useVenueLayer('main', shown, mainScene, steps, strength, drawn, standing)
+  useVenueLayer('main', shown, mainScene, steps, strength, drawn, standing, whole)
   useVenueLayer('14', shown, sportScene, false, strength, drawn)
   useVenueLayer('11', shown, labScene, false, strength, drawn)
 
@@ -525,6 +512,29 @@ function OpeningFloor({ storey }: { storey: DisplayStorey }) {
   )
 }
 
+/** The closed buildings, for the floors to stay behind those without them. */
+export interface WholeBuildings {
+  /** Those of the joined buildings that stand whole on a floor. */
+  joined?: (storey: DisplayStorey) => Float32Array
+  /** The ones that stand apart, which have no floors here. */
+  apart?: Float32Array
+}
+
+/** Both together. They change with the look, the year and the doors, so rarely. */
+function wholeOn(whole: ReadonlyRef<WholeBuildings>, storey: DisplayStorey) {
+  let from: WholeBuildings = {}
+  let all: Float32Array | undefined
+  return () => {
+    const { joined, apart } = whole.current ?? {}
+    if (joined === from.joined && apart === from.apart) return all
+    from = { joined, apart }
+    const parts = [joined?.(storey), apart].filter((part) => !!part?.length) as Float32Array[]
+    all = new Float32Array(parts.reduce((sum, { length }) => sum + length, 0))
+    parts.reduce((at, part) => (all!.set(part, at), at + part.length), 0)
+    return all
+  }
+}
+
 function useVenueLayer(
   venue: Venue,
   shown: boolean,
@@ -533,6 +543,7 @@ function useVenueLayer(
   strength: number,
   held: RefObject<Map<Venue, DrawnFloor>>,
   standing?: ReadonlyRef<Float32Array | undefined>,
+  whole?: ReadonlyRef<WholeBuildings>,
 ) {
   const { map, isLoaded } = useMap()
   const count = useRef(0)
@@ -544,6 +555,7 @@ function useVenueLayer(
       scene,
       campusShells[venue],
       () => standing?.current ?? undefined,
+      whole && wholeOn(whole, scene.storey),
     )
     const current = { scene, layer, previous: drawn.get(venue)?.layer }
     map.addLayer(layer)
@@ -561,7 +573,7 @@ function useVenueLayer(
     }
     map.on('render', clear)
     return retire
-  }, [map, isLoaded, scene, venue, held, standing])
+  }, [map, isLoaded, scene, venue, held, standing, whole])
   useEffect(() => {
     const floor = held.current.get(venue)
     floor?.layer.setShown(shown)
