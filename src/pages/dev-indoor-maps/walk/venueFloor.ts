@@ -12,6 +12,7 @@ import { facilityFloorScene, venueOf, type Storey } from '../mapFloors'
 import type { FacilityLevel } from '../facilityRoutes'
 import { outline, type Collector, type Spot } from './indoorFaces'
 import { isGlass, openWalls, type Face } from './indoorShell'
+import { threes, topsOf, wallsOf } from './planShapes'
 import { CELL, heightGrid, slabOf, zeroOf } from './storeys'
 import { frameOf } from './venueFrames'
 
@@ -51,34 +52,6 @@ export function levelOpenings({ doors, walls }: DrawingFloor): Opening[] {
   return found
 }
 
-const threes = (list: readonly number[], up: number) =>
-  Array.from({ length: list.length / 9 }, (_, i) =>
-    [0, 3, 6].map((k): Spot => [list[9 * i + k], list[9 * i + k + 1] + up, list[9 * i + k + 2]]),
-  )
-/** The tops of the walls, which the drawings cut at one height. */
-const topsOf = (walls: readonly number[]) => threes(walls, 0).filter((shape) => shape.every(([, y]) => y > CUT))
-const CUT = 2.6
-const inside = ([a, b, c]: readonly Spot[], x: number, z: number) => {
-  const side = (p: Spot, q: Spot) => (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - p[0])
-  const [r, s, t] = [side(a, b), side(b, c), side(c, a)]
-  return (r > 0 && s > 0 && t > 0) || (r < 0 && s < 0 && t < 0)
-}
-/** Tells whether a place is in a wall. */
-function wallsOf(tops: readonly (readonly Spot[])[]) {
-  const squares = new Map<number, (readonly Spot[])[]>()
-  const key = (i: number, j: number) => i * 10000 + j
-  for (const shape of tops) {
-    const [[west, east], [north, south]] = [0, 2].map((k) =>
-      [Math.min, Math.max].map((of) => Math.floor(of(...shape.map((p) => p[k])))),
-    )
-    for (let i = west; i <= east; i++)
-      for (let j = north; j <= south; j++) squares.set(key(i, j), [...(squares.get(key(i, j)) ?? []), shape])
-  }
-  const inWall = (x: number, z: number) =>
-    !!squares.get(key(Math.floor(x), Math.floor(z)))?.some((shape) => inside(shape, x, z))
-  return { inWall }
-}
-
 /** The largest gap in a floor that is taken for one of the drawing, square metres. Larger, it is open to the hall below. */
 const GAP = 60
 
@@ -109,6 +82,28 @@ function toWalls(plates: readonly Spot[][], tops: readonly (readonly Spot[])[]) 
   })
 }
 
+/** Floor in the doorways that the drawing leaves without: from the floors on each side to the door. */
+function inDoorways(doors: readonly number[], plates: readonly Spot[][], y: number) {
+  const { inWall: onFloor } = wallsOf(plates)
+  return Array.from({ length: doors.length / 18 }, (_, i) => doors.slice(18 * i, 18 * i + 6)).flatMap(
+    ([x, , z, u, , v]) => {
+      const run = Math.hypot(u - x, v - z)
+      const [nx, nz] = [(v - z) / run, (x - u) / run]
+      const on = (by: number) => onFloor((x + u) / 2 + nx * by, (z + v) / 2 + nz * by)
+      if (!run || on(0)) return []
+      const reach = (way: number) => {
+        for (let far = 0.05; far < DOORWAY; far += 0.05) if (on(far * way)) return (far + 0.05) * way
+        return 0.1 * way
+      }
+      const [from, to] = [reach(-1), reach(1)]
+      const at = (px: number, pz: number, by: number): Spot => [px + nx * by, y, pz + nz * by]
+      return [[at(x, z, from), at(u, v, from), at(u, v, to), at(x, z, to)]]
+    },
+  )
+}
+/** The floor is at most this far from a door in the middle of a doorway. */
+const DOORWAY = 1.5
+
 /** The floor of a level, and squares over the gaps that its drawing leaves in it: under walls, and where rooms are not named. */
 export const levelPlates = (drawing: DrawingFloor, level: FacilityLevel): Spot[][] => [
   ...floorOf(drawing, level),
@@ -127,7 +122,7 @@ function findGaps(drawing: DrawingFloor, level: FacilityLevel): Spot[][] {
   const up = slabOf(level)
   const plates = floorOf(drawing, level)
   const tops = topsOf(drawing.walls)
-  const extra = toWalls(plates, tops)
+  const extra = [...toWalls(plates, tops), ...inDoorways(drawing.doors, plates, up - 0.01)]
   /** A gap ends at floors and at walls. */
   const floor = heightGrid()
   for (const plate of [...plates, ...extra, ...tops]) floor.add(plate, 'high')

@@ -183,8 +183,8 @@ export function addFloor(
     const k = 3 * a
     const key = (drawn[k] << 16) | (drawn[k + 1] << 8) | drawn[k + 2]
     if (key === PANE_TOP || key === DOOR) continue
-    // The laboratory's drawing has one far from any floor.
-    if (own && key === SILL && around.every(([dx, dz]) => !slabs.has(x + dx, z + dz))) continue
+    // A mark on the plan for a door. The floor goes on under it.
+    if (own && key === SILL) continue
     const [ya, yb, yc] = [at[k + 1], at[3 * b + 1], at[3 * c + 1]]
     const [low, high] = [Math.min(ya, yb, yc), Math.max(ya, yb, yc)]
     const by = shift(x, z)

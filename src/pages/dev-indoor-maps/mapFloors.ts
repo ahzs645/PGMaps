@@ -528,11 +528,12 @@ export function mainFloorScene(
   colours.set(cars.colours, carOffset)
   // The visitor's horizontal door faces share the exact depth of the
   // walkway. Give the plate, walking tint and threshold distinct heights.
-  const fronts = stepFronts(drawing)
+  const steps = stepFronts(drawing)
   for (let i = 0; i < source.length; i += 3) {
     const rgb = (colors[i] << 16) | (colors[i + 1] << 8) | colors[i + 2]
     const offset = rgb === 0x9ecbf1 ? 0.018 : rgb === 0xf7f7f5 ? -0.01 : 0
-    frame.write(positions, i, source[i], source[i + 2], base + (fronts.get(i) ?? source[i + 1]) + offset)
+    const [x, y, z] = steps.corners.get(i) ?? [source[i], source[i + 1], source[i + 2]]
+    frame.write(positions, i, x, z, base + y + offset)
   }
   trimThresholds(drawing, frame, base, positions)
   if (mesh) {
@@ -546,6 +547,7 @@ export function mainFloorScene(
   // Copy runs between retired triangles. The GPU and the native contour
   // builder can then skip the old room edges, stairs and walls entirely.
   const hidden = new Set(details?.overhead)
+  for (const offset of steps.unseen) hidden.add(offset)
   if (doors && !doors.showRooms) for (const offset of details?.roomDoors ?? []) hidden.add(offset)
   const sills = doors && !doors.showRooms ? [] : (details?.roomSills ?? [])
   const panels = doors?.framePassages ? details?.passageDoors : undefined

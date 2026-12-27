@@ -3183,10 +3183,15 @@ same way, from their own drawings (`walk/venueFloor.ts`,
 reads their files itself. Only the building that someone is in is left
 out of the outdoors (`hides`). Floor missing between a room and its wall
 is filled in, and a door has a wall over it only where walls stand on
-both sides. Only one outside door of each is known.
+both sides. The drawings leave out some walls of the Sport Centre, such as
+the fronts of the offices and the bowed walls of Main. `partitions.ts` puts
+one where two floors have a gap of 8 to 50 cm between them, clear of the
+doors. They are plain: what they are made of is not known. Only one outside door of each is known.
 
 The fronts of the theatres' steps come from `stepFronts.ts`, for the map
-and the walk.
+and the walk. A front stands 2 cm behind its step's edge, so a wall that
+ends there covers it, and each step runs on 8 cm under the next. The
+drawing's faces between two wedges and under the plates are left out.
 
 The ground there is the survey shaped to the buildings
 (`campus-grade.bin`), not the map's terrain. Colours of lawns are a

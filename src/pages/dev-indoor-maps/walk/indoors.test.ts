@@ -16,6 +16,7 @@ import { readDetails, readFacilityFloors } from '../roomAreas'
 import { stepFronts } from '../stepFronts'
 import { graph } from '../visitorNetwork.testing'
 import { createWalking } from '../walking'
+import type { DrawingFloor } from '../interiorDrawing'
 import { footing } from './footing'
 import { indoorParts, indoorWays, outdoorsDrop, type Drawings } from './indoors'
 import { mainFrame } from './outdoors'
@@ -155,13 +156,21 @@ describe('the Rotunda', () => {
 describe('a theatre', () => {
   it('has fronts under its steps', () => {
     for (const floor of ['1', '2', '3'] as const) {
-      const fronts = stepFronts(drawings[floor])
-      expect(fronts.size).toBeGreaterThan(100)
-      for (const [corner, height] of fronts) {
-        const lower = drawings[floor].positions[corner + 1] - height
-        expect(lower).toBeGreaterThan(0)
-        expect(lower).toBeLessThan(1)
-      }
+      const { positions: p } = drawings[floor]
+      const { corners, unseen } = stepFronts(drawings[floor])
+      const moved = [...corners].map(([corner, [x, y, z]]) => ({
+        down: p[corner + 1] - y,
+        back: Math.hypot(x - p[corner], z - p[corner + 2]),
+      }))
+      const fronts = moved.filter(({ down }) => down > 0.1)
+      expect(fronts.length).toBeGreaterThan(100)
+      expect(Math.max(...moved.map(({ down }) => down))).toBeLessThan(1)
+      expect(Math.min(...moved.map(({ down }) => down))).toBeGreaterThan(-0.001)
+      // The fronts stand a little behind their edges, and the backs run on under the next step.
+      const far = fronts.filter((front) => front.back > 0.05).length / fronts.length
+      expect(far).toBeGreaterThan(0.1)
+      expect(far).toBeLessThan(0.7)
+      expect(unseen.length).toBeGreaterThan(50)
     }
   })
 })
@@ -202,6 +211,18 @@ describe('the Northern Sport Centre and the Forestry Laboratory', () => {
       for (const { positions } of parts)
         expect(positions.length % 9 === 0 && positions.every(Number.isFinite)).toBe(true)
       expect(outdoorsDrop(floor)).toBe(0)
+    }
+  })
+  it('have a floor in their doorways', () => {
+    for (const floor of names) {
+      const { doors } = plans[floor] as DrawingFloor
+      const without: string[] = []
+      for (let i = 0; i < doors.length; i += 18) {
+        const middle = [(doors[i] + doors[i + 3]) / 2, (doors[i + 2] + doors[i + 5]) / 2] as const
+        const at = campusSpot(venueOf(floor), middle)
+        if (feet.get(floor)!.under(...at, base(floor), 0.3, 0.3) === undefined) without.push(middle.join())
+      }
+      expect(without, floor).toEqual([])
     }
   })
   it('have a ceiling over rooms, and only a roof over the halls', () => {
