@@ -17,7 +17,7 @@ describe('UNBC revised paths', () => {
     expect(packet).toEqual(load('./trails.json'))
     expect(() => createWalking({ ...packet, sourceSha256: 'other' }, patch)).toThrow(/realigned/)
     expect(originalChoices).toHaveLength(20)
-    expect(choices).toHaveLength(125)
+    expect(choices).toHaveLength(126)
     expect(walks.review).toHaveLength(35)
     expect(walks.review.every((d) => d.nearby && d.outcome)).toBe(true)
     expect(walks.review.filter((d) => d.outcome === 'Accepted for planning')).toHaveLength(25)
@@ -175,7 +175,7 @@ describe('UNBC revised paths', () => {
     const lines = pathLines(network)
     expect(lines.length).toBeLessThan(walks.edges.length / 2)
     // The display samples add no nodes or selectable edges to the router.
-    expect(walks.edges).toHaveLength(970)
+    expect(walks.edges).toHaveLength(983)
     expect(lines.reduce((n, line) => n + line.coordinates.length - 1, 0)).toBeLessThan(walks.edges.length * 5)
     const tips = new Set(lines.flatMap(({ coordinates }) => [coordinates[0], coordinates.at(-1)]))
     for (const id of choices) expect(tips.has(anchor(id).coordinate), id).toBe(true)

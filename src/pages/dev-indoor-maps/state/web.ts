@@ -49,6 +49,7 @@ import type { BuildingSearch, BuildingView } from '@/lib/photoMatching/buildingF
 import { afterQuiet } from '@/lib/state/quiet'
 import { toolRuntime } from '@/lib/state/runtime'
 import { withLowerFloors } from '../lowerFloors'
+import { withoutHiddenPlaces } from '../hiddenPlaces'
 import { withRoomNames } from '../roomNames'
 import type { Campus, Floor } from '../campus'
 import { otherWay, planTrip, type PlannedTrip, type TripRequest } from '../planTrip'
@@ -83,7 +84,7 @@ export const campusAtom = toolRuntime
             typeof campus.selectIndoorJourney !== 'function'
           )
             throw new Error('Rebuild the indoor viewer with GeoToolkit support.')
-          const connected = withRoomNames(withLowerFloors(campus))
+          const connected = withRoomNames(withoutHiddenPlaces(withLowerFloors(campus)))
           return {
             ...connected,
             network: createWalking(packet, paths, approaches, edits),

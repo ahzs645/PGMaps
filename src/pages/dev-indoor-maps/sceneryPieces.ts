@@ -37,6 +37,10 @@ export const scenery = raw as unknown as {
   /** Longitude, latitude and metres to its top. */
   bollards: RowPole[]
   hedges: { height: number; outline: XY[] }[]
+  /** The first year of the red posts by a crosswalk. They may stand there in winter only. */
+  redSince: number
+  /** Longitude, latitude, metres to its top, and metres across its black foot: 0 for none. */
+  redPosts: [...RowPole, foot: number][]
 }
 /** Posts with a pipe along their tops and one halfway down. */
 export interface PipeRail {
@@ -159,6 +163,35 @@ export const bollardThing = ([lng, lat, height]: RowPole): StandingThing => ({
   },
 })
 
+/** A slim post of red plastic with two white bands. One in the road has a heavy black foot. */
+export const redPostThing = ([lng, lat, height, foot]: (typeof scenery.redPosts)[number]): StandingThing => ({
+  places: [[lng, lat]],
+  draw(start, [ground], buried) {
+    const add = start([lng, lat], ground)
+    const [red, white]: RGB[] = [
+      [206, 46, 48],
+      [232, 230, 226],
+    ]
+    const part = (low: number, high: number, colour: RGB, reach = 0.05) =>
+      turned(
+        add,
+        [
+          [reach, low],
+          [reach, high],
+          [0, high],
+        ],
+        colour,
+        10,
+      )
+    if (foot) part(0, 0.08, [44, 46, 48], foot / 2)
+    part(buried ? -BURIED : 0, height - 0.3, red)
+    part(height - 0.3, height - 0.22, white)
+    part(height - 0.22, height - 0.16, red)
+    part(height - 0.16, height - 0.08, white)
+    part(height - 0.08, height, red)
+  },
+})
+
 const HEDGE: Record<Look, RGB> = { simple: [168, 192, 156], real: [62, 88, 58] }
 /** A clipped block of green, its top in a little from its foot. Each corner stands on its own ground. */
 export const hedgeThing = ({ height, outline }: (typeof scenery.hedges)[number], look: Look): StandingThing => ({
@@ -183,7 +216,7 @@ export const hedgeThing = ({ height, outline }: (typeof scenery.hedges)[number],
 
 /** All of it and what the gardens hold, or what was there in a past year. */
 export function sceneryThings(look: Look, year = Infinity) {
-  const { polesSince, poles, boxes, restSince, rails, stones, bollards, hedges } = scenery
+  const { polesSince, poles, boxes, restSince, rails, stones, bollards, hedges, redSince, redPosts } = scenery
   return [
     ...(polesSince <= year ? poles.map((pole, i) => rowPoleThing(pole, armBearing(poles, i), look)) : []),
     ...boxes.filter(({ since }) => since <= year).map((box) => boxThing(box, look)),
@@ -195,6 +228,7 @@ export function sceneryThings(look: Look, year = Infinity) {
           ...hedges.map((hedge) => hedgeThing(hedge, look)),
         ]
       : []),
+    ...(redSince <= year ? redPosts.map(redPostThing) : []),
     ...gardenThings(look, year),
     ...(look === 'real' ? walls.map(hillBlocksThing) : []),
   ]

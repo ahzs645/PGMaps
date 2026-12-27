@@ -230,11 +230,11 @@ export const fallbackGround = { base: ground.floor1, foot: storeyElevation('B') 
 export const deckElevation = (base = ground.floor1) => base + (storeyElevation('2') - ground.floor1)
 
 /** Cut the main shell at the corresponding slab. Floor 1's drawing
- * includes a one-metre local offset. The basement has no exterior below
- * it in this model. Other venues already use surveyed absolute heights. */
+ * includes a one-metre local offset. Around the basement the open buildings
+ * are cut at Floor 1's slab. Other venues already use surveyed absolute heights. */
 export function exteriorCut(storey: DisplayStorey | undefined, base = ground.floor1) {
-  if (!storey || storey === 'B') return undefined
-  const height = storey === '1' ? ground.floor1 : storeyElevation(storey)
+  if (!storey) return undefined
+  const height = storey === '1' || storey === 'B' ? ground.floor1 : storeyElevation(storey)
   // A small tolerance retains a coplanar terrace through GPU interpolation.
   return height + (venueOf(storey) === 'main' ? base - ground.floor1 : 0) + 0.005
 }

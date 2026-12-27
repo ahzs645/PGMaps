@@ -16730,6 +16730,7 @@
         },
         {
           "what": "Hanging cloths: red",
+          "shown": false,
           "shape": "box",
           "material": "red-rail",
           "inward": [0, 0],
@@ -16740,6 +16741,7 @@
         },
         {
           "what": "Hanging cloths: yellow",
+          "shown": false,
           "shape": "box",
           "material": "safety-yellow",
           "inward": [0, 0],
@@ -16750,6 +16752,7 @@
         },
         {
           "what": "Hanging cloths: white",
+          "shown": false,
           "shape": "box",
           "material": "white-smooth",
           "inward": [0, 0],
@@ -16760,6 +16763,7 @@
         },
         {
           "what": "Hanging cloths: blue",
+          "shown": false,
           "shape": "box",
           "material": "blue-wall",
           "inward": [0, 0],
@@ -16770,6 +16774,7 @@
         },
         {
           "what": "Hanging cloths: green",
+          "shown": false,
           "shape": "box",
           "material": "green-fabric",
           "inward": [0, 0],
@@ -16780,6 +16785,7 @@
         },
         {
           "what": "Hanging cloths: orange",
+          "shown": false,
           "shape": "box",
           "material": "leaf-orange",
           "inward": [0, 0],

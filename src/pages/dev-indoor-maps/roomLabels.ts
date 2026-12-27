@@ -37,7 +37,7 @@ export const pinLabel = (id: string, own?: RoomLabel, named?: RoomLabel) =>
 
 // Passages and plant. Their numbers are for the search, not for the map.
 const never =
-  /corridor|circulation|hallway|stair|ves[t]?ibule|janitor|utilidor|alcove|\bcomm\b|comm closet|elevator|unnamed|^open |native ramp|catwalk|bridge|^link$|elect\b|electrical|mech\b|\bmech\b|mech room|sprinkler|fire |server|closet|entrance$|hopper/i
+  /corridor|circulation|hallway|stair|ves[t]?ibule|janitor|utilidor|alcove|\bcomm\b|comm closet|elevator|unnamed|^no name|^open |^native |catwalk|bridge|^link$|elect\b|electrical|mech\b|\bmech\b|mech room|sprinkler|fire |server|closet|entrance$|hopper/i
 // Rooms with a purpose but no visitors: the number is the useful label.
 const behind =
   /storage|stores?\b|office|chem stor|chemical|gas|solvent|acids?\b|hazard|radio active|spill|receiving|recycl|filing|file|print|copy|kitchen|dish|caterer|freezer|autoclave|cold room|equipment|water|support|processing|isolation|acquisitions|in process|control|projection|work ?station|workspace|work area|admin|reception$|waiting|wait room|mailroom|prep|exam|respite|sectionalizing|repair|observation|tele room|data, map|closet/i

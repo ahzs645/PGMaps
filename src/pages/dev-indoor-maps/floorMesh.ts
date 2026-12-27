@@ -1,4 +1,5 @@
 import type { DisplayFloor } from './mapFloors'
+import { eyeOf } from './behindBuildings'
 import { floorPoint, roomAt } from './roomAreas'
 
 /** The floor's vertex shader. `declare` and `also` add what another look of the same floor takes. */
@@ -51,10 +52,18 @@ export interface FloorLook {
   }
 }
 
+interface Uploaded {
+  from: Float32Array
+  vao: WebGLVertexArrayObject
+  buffer: WebGLBuffer
+}
+
 export interface FloorProjection {
   /** CSS pixels as of the last drawn frame, or null behind the camera. */
   project(at: readonly number[], width: number, height: number): [number, number] | null
   room(x: number, y: number): string | undefined
+  /** Whether a building without this floor stands in front of a place. */
+  behind?(at: readonly number[]): boolean
 }
 
 /**
@@ -75,7 +84,8 @@ export function floorMesh(
         program: WebGLProgram
         vao: WebGLVertexArrayObject
         exterior?: WebGLVertexArrayObject
-        standing?: { from: Float32Array; vao: WebGLVertexArrayObject; buffer: WebGLBuffer }
+        standing?: Uploaded
+        whole?: Uploaded
         halls?: ReturnType<NonNullable<FloorLook['halls']>['upload']>
         buffers: WebGLBuffer[]
         precisionStep: number
@@ -98,12 +108,13 @@ export function floorMesh(
   let corners = cover(positions)
   const distance = (p: readonly number[]) => matrix[3] * p[0] + matrix[7] * p[1] + matrix[11] * p[2] + matrix[15]
   /** Interleaved position and colour, uploaded again only when it is a different array. */
-  function outdoors(gl: WebGL2RenderingContext, from?: Float32Array) {
-    if (!gpu || gpu.standing?.from === from) return
-    if (gpu.standing) {
-      gl.deleteVertexArray(gpu.standing.vao)
-      gl.deleteBuffer(gpu.standing.buffer)
-      gpu.standing = undefined
+  function outdoors(gl: WebGL2RenderingContext, kind: 'standing' | 'whole', from?: Float32Array) {
+    if (!gpu || gpu[kind]?.from === from) return
+    const last = gpu[kind]
+    if (last) {
+      gl.deleteVertexArray(last.vao)
+      gl.deleteBuffer(last.buffer)
+      gpu[kind] = undefined
     }
     if (!from?.length) return
     // Taller than a cut floor. Keep the near plane clear of it.
@@ -122,7 +133,7 @@ export function floorMesh(
       gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 24, offset)
     }
     gl.bindVertexArray(null)
-    gpu.standing = { from, vao, buffer }
+    gpu[kind] = { from, vao, buffer }
   }
   return {
     upload(gl: WebGL2RenderingContext) {
@@ -199,9 +210,12 @@ export function floorMesh(
       tilted = false,
       standing?: Float32Array,
       focus?: FloorFocus,
+      /** The buildings that stand whole, as the outside drew them. The floor stays behind. */
+      whole?: Float32Array,
     ) {
       if (!gpu) return
-      outdoors(gl, standing)
+      outdoors(gl, 'standing', standing)
+      outdoors(gl, 'whole', whole)
       const [x, y] = frame.origin
       const z = offset * frame.metre
       for (let i = 0; i < 12; i++) matrix[i] = projection[i]
@@ -239,6 +253,12 @@ export function floorMesh(
         gl.drawArrays(gl.TRIANGLES, 0, walls.length / 3)
         gl.colorMask(true, true, true, true)
       }
+      if (gpu.whole) {
+        gl.bindVertexArray(gpu.whole.vao)
+        gl.colorMask(false, false, false, false)
+        gl.drawArrays(gl.TRIANGLES, 0, gpu.whole.from.length / 6)
+        gl.colorMask(true, true, true, true)
+      }
       gl.bindVertexArray(gpu.vao)
       const draw = (from: number, to: number) => {
         if (to > from) gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4)
@@ -262,7 +282,8 @@ export function floorMesh(
     },
     dispose(gl: WebGL2RenderingContext) {
       if (!gpu) return
-      outdoors(gl)
+      outdoors(gl, 'standing')
+      outdoors(gl, 'whole')
       gpu.halls?.dispose(gl)
       for (const buffer of gpu.buffers) gl.deleteBuffer(buffer)
       gl.deleteVertexArray(gpu.vao)
@@ -277,6 +298,12 @@ export function floorMesh(
       const u = (2 * x) / clientWidth - 1
       const v = 1 - (2 * y) / clientHeight
       return roomAt(scene.rooms, (height) => floorPoint(matrix, u, v, height))
+    },
+    /** Where the camera is, and the place on a height that is under a point of the canvas. */
+    eye: () => (drawn ? eyeOf(matrix) : undefined),
+    under(x: number, y: number, height: number) {
+      const { clientWidth, clientHeight } = canvas()
+      return floorPoint(matrix, (2 * x) / clientWidth - 1, 1 - (2 * y) / clientHeight, height)
     },
     project(at: readonly number[], width: number, height: number): [number, number] | null {
       if (!drawn) return null
