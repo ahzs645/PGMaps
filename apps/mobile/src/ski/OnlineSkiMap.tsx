@@ -3,7 +3,7 @@ import { ActivityIndicator, Modal, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { DomWebView } from '@expo/dom-webview'
 import { skiMapPath, type SkiSelection, type SkiTool } from '@/pages/dev-ski-hills/fieldMap'
-import { skiDestinations } from '@/pages/dev-ski-hills/skiDestinations'
+import { hasRide, skiMaps } from '@/pages/dev-ski-hills/skiDestinations'
 import { confirmRoute } from './saveRoute'
 import { ActionButton, mapHeader, RoundButton } from '../components/MapChrome'
 import { useTheme } from '../components/theme'
@@ -108,7 +108,7 @@ export function OnlineSkiMap({ initial, tool, close }: Props) {
               numberOfLines={1}
               style={{ flex: 1, textAlign: 'center', color: theme.label, fontWeight: '600', fontSize: 17 }}
             >
-              {skiDestinations[selection.hill].name}
+              {skiMaps[selection.hill].name}
             </Text>
             <RoundButton symbol="retry" label="Reload ski map" onPress={retry} />
           </View>
@@ -145,13 +145,19 @@ export function OnlineSkiMap({ initial, tool, close }: Props) {
                 ) : (
                   <>
                     <Text style={{ color: theme.label, textAlign: 'center' }}>
-                      Couldn’t open the online map. Check your connection or return to the trail map for offline trails
-                      and profiles.
+                      Couldn’t open the online map.{' '}
+                      {hasRide(initial.hill)
+                        ? 'Check your connection or return to the trail map for offline trails and profiles.'
+                        : 'This Nordic trail map requires a connection.'}
                     </Text>
                     <ActionButton label="Try again" symbol="retry" onPress={retry} />
                   </>
                 )}
-                <ActionButton label="Back to trail map" symbol="pack" onPress={back} />
+                <ActionButton
+                  label={hasRide(initial.hill) ? 'Back to trail map' : 'Back to maps'}
+                  symbol="pack"
+                  onPress={back}
+                />
               </View>
             )}
           </View>

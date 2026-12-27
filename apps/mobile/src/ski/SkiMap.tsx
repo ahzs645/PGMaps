@@ -38,7 +38,8 @@ import { CompactLegend } from '../maps/Legend'
 import type { SkiSelection, SkiTool } from '@/pages/dev-ski-hills/fieldMap'
 import type { Workspace } from '../maps/useMapWorkspace'
 import { sizeLabel } from '../offline/area'
-import { hills } from './catalogue'
+import { hills, type SkiId } from './catalogue'
+import { hasRide, nordicDestinations } from '@/pages/dev-ski-hills/skiDestinations'
 import { OnlineSkiMap } from './OnlineSkiMap'
 import { openRideFiles, removeRide, type RideSource } from './storage'
 import {
@@ -75,8 +76,25 @@ type Props = Pick<Workspace, 'skiCopies' | 'refreshSki' | 'openSki'> & {
   /** The map's own appearance, which the phone's menus need not share. */
   dark: boolean
 }
-/** The first map of all waits a moment for its bundled lettering to be put in place. */
+/** Nordic terrain and conditions live on the hosted map. Never ask Metro for a downhill package for it. */
 export function SkiMap(props: Props) {
+  const { id } = props.hill
+  if (!hasRide(id))
+    return (
+      <MapDark value={undefined}>
+        <OnlineSkiMap
+          initial={{ hill: id }}
+          tool="conditions"
+          close={({ hill }) => (hasRide(hill) ? props.openSki(hill) : props.close())}
+        />
+      </MapDark>
+    )
+  return <BundledMap {...props} hill={{ ...props.hill, id }} />
+}
+
+type BundledProps = Props & { hill: { id: SkiId } }
+/** The first map of all waits a moment for its bundled lettering to be put in place. */
+function BundledMap(props: BundledProps) {
   const [glyphs, setGlyphs] = useState(bundledGlyphs)
   useEffect(() => {
     if (glyphs) return
@@ -100,7 +118,7 @@ function HillMap({
   active,
   dark,
   glyphs,
-}: Props & { glyphs: string }) {
+}: BundledProps & { glyphs: string }) {
   const { id } = hill
   const palette = dark ? WINTER_NIGHT : WINTER
   // The first paint is already the right colour. After that only `snowLayer` changes.
@@ -235,6 +253,7 @@ function HillMap({
     setPrefer3D(!raised)
   }
   const pendingTool = useRef<SkiTool | undefined>(undefined)
+  const pendingNordic = useRef<keyof typeof nordicDestinations | undefined>(undefined)
   const returning = useRef<SkiSelection | undefined>(undefined)
   const profile = useMemo(
     () => (panel === 'details' && selection ? skiProfile(selection) : undefined),
@@ -385,6 +404,7 @@ function HillMap({
   }
   function returnToTrails(next: SkiSelection) {
     setTool(undefined)
+    if (!hasRide(next.hill)) return
     if (next.hill !== id) {
       returning.current = next
       openSki(next.hill)
@@ -751,6 +771,14 @@ function HillMap({
         <RideWeather conditions={conditions} changeConditions={changeConditions} />
         <FieldGroup.Section title="Online alternatives">
           <ListItem
+            testID="ski-online-conditions"
+            leading={<RowIcon name={ROW_ICONS.online} />}
+            supportingText={<Supporting>Sun, wind, snow maps and the 7-day forecast</Supporting>}
+            onPress={() => openFromOptions('conditions')}
+          >
+            Snow and weather
+          </ListItem>
+          <ListItem
             leading={<RowIcon name={ROW_ICONS.online} />}
             supportingText={<Supporting>Explore the online trail map and alternative terrain coverage</Supporting>}
             onPress={() => openFromOptions('map')}
@@ -782,7 +810,15 @@ function HillMap({
         </FieldGroup.Section>
         <HillCredits id={id} />
       </Sheet>
-      <Sheet visible={panel === 'hills'} title="Ski Hills" onClose={closePanel}>
+      <Sheet
+        visible={panel === 'hills'}
+        title="Ski Hills"
+        onClose={closePanel}
+        onDismiss={() => {
+          if (pendingNordic.current) openSki(pendingNordic.current)
+          pendingNordic.current = undefined
+        }}
+      >
         <FieldGroup.Section title="Choose a hill">
           {hills.map((h) => (
             <ListItem
@@ -793,6 +829,20 @@ function HillMap({
               onPress={() => {
                 if (!hill.downloads) show(null)
                 openSki(h.id, hill.downloads)
+              }}
+            >
+              {h.name}
+            </ListItem>
+          ))}
+          {Object.values(nordicDestinations).map((h) => (
+            <ListItem
+              key={h.id}
+              testID={'ski-hill-' + h.id}
+              leading={<RowIcon name={ROW_ICONS.online} />}
+              supportingText={<Supporting>{h.place + ' · Cross-country · Online'}</Supporting>}
+              onPress={() => {
+                pendingNordic.current = h.id
+                closePanel()
               }}
             >
               {h.name}

@@ -195,6 +195,16 @@ Rules for a run:
 
 ## What was measured
 
+### Ski conditions, 27 December 2026
+
+Revelstoke at zoom 12, 1200 × 780 in software Chromium. The existing `ski-run` baseline had 3, 27
+and 30 sampled frames for drag, zoom in and zoom out. With `setups/ski-conditions.mjs`, the isolated
+`ski-conditions` raster had 131, 1 and 1, plus 3 switching from an hour to the day's sun. Neither run
+recorded a missing layer or an empty gesture frame. The drag and release pictures retained the runs
+or raster. Requests to `api.open-meteo.com` and `api.weather.gc.ca` during each gesture were zero.
+The initial warning request failed upstream. These are presence checks. The single-frame zoom
+samples and software rendering say little about smoothness on a device.
+
 ### Sentinel-2 Lab
 
 The [Lytton comparison](sentinel-lab.md) keeps a georeferenced photograph and its dim surroundings on each map. A change of method, metric or site keeps the previous comparison visible and named until the replacement is ready. The failure test in `tests/e2e/sentinel-lab.spec.ts` checks retry and prevents an export while the requested pair is unavailable.
@@ -1499,6 +1509,9 @@ Cancelling another 093B096 import left the four images and three numeric grids i
 ## Not built
 
 Known gaps, so nobody assumes they are covered.
+
+- Ski conditions use a hill's packaged terrain and a few weather samples. Turning or zooming the map
+  cannot add forecast detail. The sun model ends at the edge of the terrain package.
 
 - Cloudburst needs a connection for new areas. Its WebGL probe checks the
   centre of the relief. It cannot certify coverage along all four cut edges

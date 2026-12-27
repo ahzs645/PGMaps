@@ -701,6 +701,12 @@ or open **Trails** to find one by name or difficulty. Tap the selection at the
 bottom to see the elevation profile and connecting runs or lifts. Drag along the
 profile to find that spot on the map. Check signs at the hill for current closures.
 
+Choose **… → Online alternatives → Snow and weather** for the seven-day forecast, weather
+alerts and snow reports on the selected hill. The online map follows the theme. Choose
+**Sun**, **Wind**, **Powder**, **Snow** or **Surface** to see one layer at a time. **Report**
+separates dated resort readings from model estimates. **Compare** ranks the three hills
+using the same model. These views require a connection.
+
 At **Troll Resort** near Quesnel, choose **Troll’s Face** for a long run to the base.
 The dashed outline shows the approximate extent of the model. There is no mapped
 descent from the Black T-Bar on Pinegrove Mountain. Follow posted signs at the resort.
