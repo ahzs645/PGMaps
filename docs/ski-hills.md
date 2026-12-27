@@ -197,7 +197,8 @@ exported. Nothing in it is taken from a resort's map.
   PNG at 24 by 27 inches (16 by 18 from a phone). `pen.ts` writes down everything it draws as the sheet's operations, so a
   PDF or SVG has the runs, lifts, names and key as lines and text, in named layers, over the painted ground as a picture.
   Its text is Helvetica, as on every sheet; the PNG is the painting itself, in Inter.
-- Lines lie on the painted ground, not at their own heights, which are true only at their corners. Land that stands above a
+- Lines lie on the painted ground, not at their own heights, which are true only at their corners. One less than a tree's height
+  under the crest in front of it is drawn along that crest. Land that stands above a
   low hill moves the hill down the page until the title has sky behind it.
 - The inset is made only for runs that are hidden or too crowded to tell apart. Those runs are pressed and framed there.
 - Black boxes are the named buildings OpenStreetMap has, or the top of the highest lift and the base. Summits and

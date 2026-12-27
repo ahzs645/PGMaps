@@ -237,8 +237,7 @@ async function make(request: PosterRequest) {
 
   stage('Painting the snow and woods')
   const ink: Ink = sketch(W * dots, H * dots)
-  const tree = Math.min(46, Math.max(17, 18 * page.scale * page.view.stretch * 0.6))
-  paintGround(ink, page, sceneryFor(land, built), lines, tree, dots)
+  paintGround(ink, page, sceneryFor(land, built), lines, page.tree, dots)
   const pen = new Pen(ink, (dots * 72) / PRINT_DPI)
   pen.picture(await inFile(ink), { x: 0, y: 0, w: W, h: H }, W * dots, H * dots)
   ink.scale(dots, dots)

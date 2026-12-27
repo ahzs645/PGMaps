@@ -65,6 +65,20 @@ class Spread {
   }
 }
 
+/**
+ * Which places of a line are drawn: those in sight, and stretches always less than `tree` under a crest. The woods along a
+ * ridge are as high, and a boundary there stays whole.
+ */
+export function grazing(seen: boolean[], under: readonly number[], tree: number): boolean[] {
+  const out = [...seen]
+  for (let a = 0, b = 0; a < out.length; a = b) {
+    let deepest = 0
+    for (b = a; b < out.length && out[b] === out[a]; b++) deepest = Math.max(deepest, under[b])
+    if (!out[a] && deepest < tree) out.fill(true, a, b)
+  }
+  return out
+}
+
 /** Leaves no scrap of a line, seen or hidden, shorter than `ISLAND_PX`. */
 function tidy(seen: boolean[], xy: ReadonlyArray<readonly [number, number]>): boolean[] {
   const out = [...seen]
@@ -142,6 +156,10 @@ export class Page {
       strips(view, Math.round(h * 0.8), Math.round(h * 0.42)),
     )
   }
+  /** How high a tree is painted on the page. */
+  get tree(): number {
+    return Math.min(46, Math.max(17, 18 * this.scale * this.view.stretch * 0.6))
+  }
   px(x: number): number {
     return this.x.at(x)
   }
@@ -153,6 +171,13 @@ export class Page {
   }
   rowAt(py: number): number {
     return this.y.back(py)
+  }
+  /** How many pixels of the page a place lies out of sight under a crest. Past the page's edge, no crest is known. */
+  private under(at: Spot): number {
+    const [x, y, off] = this.view.project(at)
+    const [px, py] = [this.px(x), this.py(y)]
+    if (px <= 0 || py <= 0 || px >= this.w || py >= this.h) return Infinity
+    return py - this.py(this.skyline.before(x, off, 2) - this.slack)
   }
   /** A place on the page, how far off it is, and whether it can be seen. */
   place(at: Spot): { x: number; y: number; off: number; seen: boolean } {
@@ -177,14 +202,26 @@ export class Page {
   }
   line(points: readonly GroundPoint[], straight = false): PictureLine & { share: number } {
     return straight
-      ? this.path(points.map(this.frame.local), true)
-      : this.path(this.laid(points, this.frame.extent / 1200))
+      ? this.path(points.map(this.frame.local), true, true)
+      : this.path(this.laid(points, this.frame.extent / 1200), false, true)
   }
-  /** The same of a line already in the hill's metres. */
-  path(points: readonly Spot[], straight = false): PictureLine & { share: number } {
+  /** The same of a line already in the hill's metres. `graze`: one that only grazes a crest is drawn along it. */
+  path(points: readonly Spot[], straight = false, graze = false): PictureLine & { share: number } {
     const ground = evenly(points, this.frame.extent / 1200)
     const on = ground.map((p) => this.place(p))
     const last = on.length - 1
+    if (graze) {
+      const under = ground.map((p) => this.under(p))
+      const kept = grazing(
+        on.map((p) => p.seen),
+        under,
+        this.tree,
+      )
+      // It goes along the crest: drawn at its own place it would seem to cross the slope in front.
+      on.forEach((p, i) => {
+        if (!p.seen && kept[i]) on[i] = { ...p, y: p.y - Math.max(0, under[i]), seen: true }
+      })
+    }
     if (straight)
       on.forEach((p, i) => {
         p.x = on[0].x + ((on[last].x - on[0].x) * i) / last
