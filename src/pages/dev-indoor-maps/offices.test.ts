@@ -8,13 +8,14 @@ import {
   officeDirectory,
   officeName,
   placeNumber,
+  placeParams,
   type OfficeGroup,
   type OfficePacket,
   type Offices,
   type WalkPlace,
 } from './offices'
 import { pinLabel } from './roomLabels'
-import { placeParams, readPlace, routeParams } from './routeLink'
+import { readPlace, routeParams } from './routeLink'
 import visitor from './visitor.json'
 import { createWalking } from './walking'
 

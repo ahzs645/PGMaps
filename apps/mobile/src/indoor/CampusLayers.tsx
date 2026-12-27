@@ -1,13 +1,31 @@
 import { memo, useEffect, useMemo, useRef, useSyncExternalStore, type RefObject } from 'react'
-import { Text, useWindowDimensions, View } from 'react-native'
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { SymbolView } from 'expo-symbols'
-import { GeoJSONSource, Layer, Marker, type CameraRef, type ViewState } from '@maplibre/maplibre-react-native'
-import { onScreen, spreadNumbers } from '@/pages/dev-indoor-maps/campusLabels'
+import {
+  GeoJSONSource,
+  Layer,
+  Marker,
+  type CameraRef,
+  type LayerProps,
+  type ViewState,
+} from '@maplibre/maplibre-react-native'
+import { buildingNames, nameSides, onScreen, spreadNumbers } from '@/pages/dev-indoor-maps/campusLabels'
+import { markKinds, OUTDOOR_ZOOM, type LabelGroup } from '@/pages/dev-indoor-maps/campusMarks'
+import { groundLook, STALL_ZOOM, stallColours, stallPaint, stallWidth } from '@/pages/dev-indoor-maps/groundLook'
+import { groundTones } from '@/pages/dev-indoor-maps/groundTones'
 import { stepCamera } from '@/pages/dev-indoor-maps/stepCamera'
 import { pathCeiling } from '@/pages/dev-indoor-maps/outdoorVisibility'
-import { campusPalette, drawnColour, drawingColours, slopeColours } from '@/pages/dev-indoor-maps/presentation'
+import {
+  campusPalette,
+  drawingAppearance,
+  drawnColour,
+  drawingColours,
+  slopeColours,
+} from '@/pages/dev-indoor-maps/presentation'
 import type { NetworkSlopes } from '@/pages/dev-indoor-maps/campusGround'
+import { useRoadLabelAnchor } from '../maps/labelAnchor'
 import { ROW_ICONS } from '../components/native/RowIcon'
+import { tiltZoom } from '../components/native/tiltZoom'
 import { FloorLayers } from './FloorLayers'
 import { routeBadges } from './floorInteractions'
 import type { NativeFloor } from './nativeFloor'
@@ -20,6 +38,14 @@ const emptyGrades: NetworkSlopes['lines'] = { type: 'FeatureCollection', feature
 export type CampusOverlay = {
   data?: CampusData
   grades?: NetworkSlopes['lines']
+  /** The drawing of the grounds, as GeoJSON text. */
+  grounds?: string
+  /** The buildings and the ground in what they are made of. */
+  real: boolean
+  /** Whether the walking paths show, and answer a tap. */
+  paths: boolean
+  /** The labels left off the map. */
+  labelsOff: ReadonlySet<LabelGroup>
   visible: boolean
   floor?: NativeFloor
   plan: boolean
@@ -67,18 +93,25 @@ export const CampusLayers = memo(function CampusLayers({
   view,
   reduced,
   dark,
+  basemap,
 }: {
   overlay: CampusOverlay
   camera: RefObject<CameraRef | null>
   view: CampusCamera
   reduced: boolean
   dark: boolean
+  /** The live map's style, which says whether there are streets for the ground to replace. */
+  basemap: string | object
 }) {
-  const { data, enter, path, trip, index, target, reset, padding, cards, visible, floor, plan } = overlay
+  const { data, enter, path, paths, trip, index, target, reset, padding, cards, visible, floor, plan } = overlay
   const mesh = !!overlay.mesh
   const { width, height } = useWindowDimensions()
   const palette = campusPalette(dark)
   const { badge } = palette
+  const { grounds, real } = overlay
+  // The ground lies over the streets it takes the place of and under their names. A photograph shows its own.
+  const underNames = useRoadLabelAnchor(basemap, campusAbove.ground)
+  const theme = dark ? 'dark' : 'light'
   const source = campusSource(dark)
   const overview = !floor ? trip?.overview : undefined
   const lines = useMemo(() => {
@@ -150,6 +183,8 @@ export const CampusLayers = memo(function CampusLayers({
     }
     const points = section ?? extent
     const pitch = !plan ? 42 : 0
+    const before = view.snapshot()
+    const zoomTo = (zoom: number) => tiltZoom(zoom, before.pitch, pitch)
     // Keep the user's pan/zoom on a return from Plan or 3D. Reframe for
     // another place, route section, orientation or an explicit Fit.
     const last = previous.current
@@ -170,7 +205,9 @@ export const CampusLayers = memo(function CampusLayers({
     ) {
       if (last.pitch !== pitch) {
         last.pitch = pitch
-        void viewCamera.setStop({ pitch, duration: reduced ? 0 : 300, easing: 'ease' }).catch(interrupted)
+        void viewCamera
+          .setStop({ pitch, zoom: zoomTo(before.zoom), duration: reduced ? 0 : 300, easing: 'ease' })
+          .catch(interrupted)
       }
       return
     }
@@ -188,9 +225,11 @@ export const CampusLayers = memo(function CampusLayers({
     }
     if (section && top !== undefined && bottom !== undefined) {
       // The way ahead is up the screen, as on the floors.
-      const view = { width, height, top, bottom, side: padding.right + 20 }
-      const { center, ...look } = stepCamera(section, view, { min: 15.5, max: floor ? 21 : 19.5 })
-      viewCamera.setStop({ easing: 'ease', center, ...look, pitch, duration: reduced ? 0 : 600 }).catch(interrupted)
+      const screen = { width, height, top, bottom, side: padding.right + 20 }
+      const { center, zoom, bearing } = stepCamera(section, screen, { min: 15.5, max: floor ? 21 : 19.5 })
+      viewCamera
+        .setStop({ easing: 'ease', center, zoom: zoomTo(zoom), bearing, pitch, duration: reduced ? 0 : 600 })
+        .catch(interrupted)
       return
     }
     const options = { pitch, bearing: 0, padding, duration: reduced ? 0 : 380 }
@@ -212,7 +251,7 @@ export const CampusLayers = memo(function CampusLayers({
         { min, max, heightShare: 0.83 },
         0,
       )
-      return { center, zoom }
+      return { center, zoom: zoomTo(zoom) }
     }
     if (!points?.length) {
       if (target && !(floor && last?.reset !== reset && last?.target === target))
@@ -220,13 +259,14 @@ export const CampusLayers = memo(function CampusLayers({
           .setStop({
             easing: 'ease',
             center: target,
-            zoom: floor ? (overlay.building ? 18.7 : 19.05) : 17.8,
+            // In real materials a hall stands at its full height from 19.35 (`hallMesh.ts`).
+            zoom: zoomTo(floor ? (overlay.building ? 18.7 : overlay.real ? 19.4 : 19.05) : 17.8),
             ...options,
           })
           .catch(interrupted)
       else if (floor)
         viewCamera.setStop({ easing: 'ease', ...options, ...framed(floor.bounds, 15.5, 20) }).catch(interrupted)
-      else viewCamera.setStop({ ...options, bounds: campusBounds, easing: 'fly' }).catch(interrupted)
+      else viewCamera.setStop({ ...options, ...framed(campusBounds, 13, 20), easing: 'fly' }).catch(interrupted)
       return
     }
     const xs = points.map((p) => p[0]),
@@ -241,7 +281,7 @@ export const CampusLayers = memo(function CampusLayers({
       .setStop({
         ...options,
         easing: 'fly',
-        ...(pitch ? framed(box, 13, 20) : { bounds: [...box] }),
+        ...framed(box, 13, 20),
       })
       .catch(interrupted)
   }, [
@@ -260,6 +300,8 @@ export const CampusLayers = memo(function CampusLayers({
     floor,
     plan,
     overlay.building,
+    overlay.real,
+    view,
   ])
   if (!data) return null
   const ceiling = pathCeiling(floor?.level)
@@ -270,6 +312,36 @@ export const CampusLayers = memo(function CampusLayers({
           <Layer key={id} type="circle" id={id} />
         ))}
       </GeoJSONSource>
+      {grounds && underNames ? (
+        <GeoJSONSource id="campus-grounds" data={grounds} tolerance={0}>
+          {groundLook(groundTones[real ? 'real' : 'simple'][theme], 'campus-grounds', 13.5).map((layer) => (
+            <Layer key={layer.id} {...(layer as LayerProps)} beforeId={underNames} />
+          ))}
+          <Layer
+            key="campus-stalls"
+            id="campus-stalls"
+            beforeId={underNames}
+            type="line"
+            minzoom={STALL_ZOOM}
+            filter={['==', ['get', 'kind'], 'stall']}
+            paint={{
+              'line-color': real ? stallPaint[theme] : stallColours[theme],
+              'line-width': real ? stallWidth : 1,
+            }}
+          />
+          <Layer
+            key="campus-other-buildings"
+            id="campus-other-buildings"
+            beforeId={campusAbove.ground}
+            type="fill"
+            filter={['==', ['get', 'kind'], 'building']}
+            paint={{
+              'fill-color': real ? palette.built.fill : palette.building,
+              'fill-outline-color': real ? palette.built.line : palette.buildingOutline,
+            }}
+          />
+        </GeoJSONSource>
+      ) : null}
       <GeoJSONSource
         key={source('campus')}
         id={source('campus')}
@@ -282,21 +354,14 @@ export const CampusLayers = memo(function CampusLayers({
         }}
       >
         <Layer
-          id="campus-roads"
-          beforeId={campusAbove.ground}
-          type="line"
-          filter={['!', ['has', 'kind']]}
-          paint={{ 'line-color': palette.road, 'line-width': 3, 'line-opacity': 0.55 }}
-        />
-        <Layer
           id="campus-buildings"
           beforeId={campusAbove.ground}
           type="fill"
           filter={['==', ['get', 'kind'], 'building']}
           paint={{
-            'fill-color': palette.building,
-            'fill-opacity': 0.8,
-            'fill-outline-color': palette.buildingOutline,
+            'fill-color': real ? palette.built.fill : palette.building,
+            'fill-opacity': underNames ? 1 : 0.8,
+            'fill-outline-color': real ? palette.built.line : palette.buildingOutline,
           }}
         />
         <Layer
@@ -306,7 +371,11 @@ export const CampusLayers = memo(function CampusLayers({
           filter={['has', 'height']}
           layout={{ visibility: !floor && !plan ? 'visible' : 'none' }}
           paint={{
-            'fill-extrusion-color': ['coalesce', ['get', dark ? 'dark' : 'colour'], palette.building],
+            'fill-extrusion-color': [
+              'coalesce',
+              ['get', real ? (dark ? 'realDark' : 'real') : dark ? 'dark' : 'colour'],
+              real ? palette.built.fill : palette.building,
+            ],
             'fill-extrusion-height': ['get', 'height'],
           }}
         />
@@ -315,13 +384,14 @@ export const CampusLayers = memo(function CampusLayers({
           beforeId={campusAbove.ground}
           type="line"
           filter={['==', ['get', 'kind'], 'approach']}
-          layout={{ visibility: !floor && !trip ? 'visible' : 'none' }}
+          layout={{ visibility: paths && !floor && !trip ? 'visible' : 'none' }}
           paint={{ 'line-color': palette.path, 'line-width': 2.5, 'line-dasharray': [1.5, 1.4] }}
         />
         <Layer
           id="campus-path-targets"
           beforeId={campusAbove.ground}
           type="line"
+          layout={{ visibility: paths ? 'visible' : 'none' }}
           filter={['all', ['==', ['get', 'kind'], 'walk-target'], ['<=', ['get', 'level'], ceiling]]}
           paint={{ 'line-opacity': 0, 'line-width': 3 }}
         />
@@ -329,7 +399,7 @@ export const CampusLayers = memo(function CampusLayers({
           id="campus-paths"
           beforeId={campusAbove.ground}
           type="line"
-          layout={{ 'line-join': 'round', 'line-cap': 'round' }}
+          layout={{ visibility: paths ? 'visible' : 'none', 'line-join': 'round', 'line-cap': 'round' }}
           filter={['all', ['==', ['get', 'kind'], 'walk'], ['<=', ['get', 'level'], ceiling]]}
           paint={{ 'line-color': overlay.grades ? slopeColours.unmeasured : palette.path, 'line-width': 2.5 }}
         />
@@ -368,6 +438,7 @@ export const CampusLayers = memo(function CampusLayers({
         room={overlay.room}
         number={overlay.number}
         fills={overlay.fills}
+        labelsOff={overlay.labelsOff}
         route={trip?.floors}
       />
       <GeoJSONSource key={source('campus-journey')} id={source('campus-journey')} data={linework} tolerance={0}>
@@ -419,12 +490,21 @@ export const CampusLayers = memo(function CampusLayers({
           level={floor?.level}
           chosen={overlay.mark}
           place={overlay.mark || trip || overlay.building ? undefined : target}
-          numbers={!trip && !floor ? data.buildings : undefined}
+          numbers={!trip && !floor && !overlay.labelsOff.has('buildings') ? data.buildings : undefined}
           view={view}
           pick={overlay.pickMark}
         />
       ) : null}
-      {!trip && !floor ? <BuildingNumbers buildings={data.buildings} view={view} enter={enter} badge={badge} /> : null}
+      {!trip && !floor && !overlay.labelsOff.has('buildings') ? (
+        <BuildingNumbers
+          buildings={data.buildings}
+          marks={overlay.marks}
+          view={view}
+          enter={enter}
+          badge={badge}
+          dark={dark}
+        />
+      ) : null}
       {!mesh
         ? badges.map(({ key, at, label, colour, transfer, go }) => (
             <Marker
@@ -518,7 +598,8 @@ export const CampusLayers = memo(function CampusLayers({
   )
 })
 
-type CameraView = { zoom: number; bearing: number; pitch: number }
+/** `centre` is where the map last came to rest, so that a pan redraws no labels on the way. */
+type CameraView = { zoom: number; bearing: number; pitch: number; centre?: XY }
 // FieldMap tells it where the camera is, as it tells the transit layers. Only the building numbers
 // need React updates. Only the optional comparison canvas subscribes to raw frames.
 export function campusCamera() {
@@ -539,11 +620,18 @@ export function campusCamera() {
         listeners.delete(listener)
       }
     },
-    update(view: ViewState) {
+    update(view: ViewState, settled = false) {
       frames.forEach((listener) => listener(view))
       const { zoom, bearing, pitch } = view
-      const next = { zoom: Math.round(zoom * 20) / 20, bearing: Math.round(bearing), pitch: Math.round(pitch) }
-      if (next.zoom === now.zoom && next.bearing === now.bearing && next.pitch === now.pitch) return
+      const [lng, lat] = view.center
+      const moved = settled && (lng !== now.centre?.[0] || lat !== now.centre[1])
+      const next = {
+        zoom: Math.round(zoom * 20) / 20,
+        bearing: Math.round(bearing),
+        pitch: Math.round(pitch),
+        centre: moved ? ([lng, lat] satisfies XY) : now.centre,
+      }
+      if (!moved && next.zoom === now.zoom && next.bearing === now.bearing && next.pitch === now.pitch) return
       now = next
       listeners.forEach((listener) => listener())
     },
@@ -554,28 +642,79 @@ export type CampusCamera = ReturnType<typeof campusCamera>
 /** A badge with the space kept round it, in points. */
 const BADGE = { x: 36, y: 28 }
 
-/** Building numbers, kept off each other by the web map's own rule (`campusLabels.ts`). */
+/** Building numbers, each with its name where there is room, both by the web map's own rules (`campusLabels.ts`). */
 function BuildingNumbers({
   buildings,
+  marks,
   view,
   enter,
   badge,
+  dark,
 }: {
   buildings: CampusData['buildings']
+  /** What else stands outdoors, which the names keep clear of. */
+  marks: readonly FieldMark[]
   view: CampusCamera
   enter(id: string): void
   badge: ReturnType<typeof campusPalette>['badge']
+  dark: boolean
 }) {
+  const plate = drawingAppearance(dark).surface
+  const ink = drawnColour(drawingColours.labelText, dark)
   const now = useSyncExternalStore(view.subscribe, view.snapshot, view.snapshot)
-  const { fontScale } = useWindowDimensions()
-  const moves = useMemo(() => {
+  const { fontScale, width } = useWindowDimensions()
+  const outdoors = useMemo(() => marks.filter((mark) => !mark.level), [marks])
+  const { moves, sides } = useMemo(() => {
     const homes = buildings.map(({ at }) => onScreen(now)(at))
     const spots = spreadNumbers(homes, { x: BADGE.x * fontScale, y: BADGE.y * fontScale })
-    return spots.map(
-      (spot, i): XY | undefined => spot && [Math.round(spot.x - homes[i].x), Math.round(spot.y - homes[i].y)],
+    // `onScreen` measures from the campus. Where the map last came to rest says where the screen's edges are.
+    const shift = now.centre ? width / 2 - onScreen(now)(now.centre).x : 0
+    const sides = nameSides(
+      buildings.map(({ id }, i) => ({
+        at: spots[i] && { x: spots[i].x + shift, y: spots[i].y },
+        name: buildingNames[id],
+      })),
+      {
+        stops: (now.zoom < OUTDOOR_ZOOM ? [] : outdoors).map((mark) => {
+          const { x, y } = onScreen(now)(mark.place)
+          return { x: x + shift, y, under: markKinds[mark.kind].landmark ? mark.name : undefined }
+        }),
+        width: now.centre ? width : Infinity,
+      },
     )
-  }, [buildings, now, fontScale])
-  return buildings.map(({ id, at }, i) =>
+    return {
+      sides,
+      moves: spots.map(
+        (spot, i): XY | undefined => spot && [Math.round(spot.x - homes[i].x), Math.round(spot.y - homes[i].y)],
+      ),
+    }
+  }, [buildings, now, fontScale, width, outdoors])
+  const names = buildings.map(({ id, at }, i) => {
+    const [move, side] = [moves[i], sides[i]]
+    if (!move || !side) return null
+    const right = side === 'right'
+    return (
+      <Marker
+        key={'name-' + id}
+        id={'campus-name-' + id}
+        lngLat={at}
+        anchor={right ? 'left' : 'right'}
+        offset={[move[0] + (right ? 1 : -1) * ((BADGE.x * fontScale) / 2 - 2), move[1]]}
+        onPress={() => enter(id)}
+      >
+        <View
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          style={[styles.name, { backgroundColor: plate }]}
+        >
+          <Text allowFontScaling={false} numberOfLines={1} style={[styles.nameText, { color: ink }]}>
+            {buildingNames[id]}
+          </Text>
+        </View>
+      </Marker>
+    )
+  })
+  const numbers = buildings.map(({ id, at }, i) =>
     moves[i] ? (
       <Marker
         key={id}
@@ -584,7 +723,9 @@ function BuildingNumbers({
         offset={moves[i]}
         accessible
         accessibilityRole="button"
-        accessibilityLabel={id === 'P01' ? 'Bus shelter' : 'Enter building ' + id}
+        accessibilityLabel={
+          id === 'P01' ? 'Bus shelter' : ['Enter building ' + id, buildingNames[id]].filter(Boolean).join(', ')
+        }
         onPress={() => enter(id)}
       >
         <View
@@ -606,7 +747,13 @@ function BuildingNumbers({
       </Marker>
     ) : null,
   )
+  return [...names, ...numbers]
 }
+
+const styles = StyleSheet.create({
+  name: { opacity: 0.92, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 4 },
+  nameText: { fontSize: 12, fontWeight: '700' },
+})
 
 function Endpoint({ name, at, badge }: { name: string; at: XY; badge: ReturnType<typeof campusPalette>['badge'] }) {
   return (

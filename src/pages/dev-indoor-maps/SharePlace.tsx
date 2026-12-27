@@ -3,9 +3,8 @@ import { Link2, QrCode } from 'lucide-react'
 import { useHref } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
-import { placeNumber, type OfficePlace, type WalkPlace } from './offices'
+import { placeNumber, placeParams, type OfficePlace, type WalkPlace } from './offices'
 import { INDOOR_PATH } from './path'
-import { placeParams } from './routeLink'
 
 const QrDialog = lazy(() => import('./QrDialog'))
 

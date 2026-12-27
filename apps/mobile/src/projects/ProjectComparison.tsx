@@ -13,7 +13,7 @@ import { Map, Camera, GeoJSONSource, Layer, type CameraRef, type ViewState } fro
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, StyleSheet, View, Text } from 'react-native'
 import { sceneCamera, sceneLayers } from '@/lib/mapApps/projectScene'
-import { ONLINE_STYLE_CREDIT, onlineStyleUrl, streetCreditLinks } from '../basemap/styles'
+import { ONLINE_STYLE_CREDIT, onlineStreets, streetCreditLinks } from '../basemap/styles'
 import { above } from '../maps/layerOrder'
 import { reader } from '../maps/source'
 import { useTheme } from '../components/theme'
@@ -62,7 +62,7 @@ function ComparisonMaps({
   const saved = 'saved' in display ? display.saved : undefined
   const { views, book, capture } = 'book' in display ? display : {}
   const style = useMemo(
-    () => (saved ? (offlineStyle ?? localStyle(undefined, '', theme.dark)) : onlineStyleUrl(theme.dark)),
+    () => (saved ? (offlineStyle ?? localStyle(undefined, '', theme.dark)) : onlineStreets(theme.dark)),
     [saved, offlineStyle, theme.dark],
   )
   const [shown, set] = useState<{ frames: [Frame, Frame]; views: LiveComparison['views']; target: MapArea['camera'] }>()

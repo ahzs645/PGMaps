@@ -12,6 +12,7 @@ import { BuildingLookChoice } from './BuildingLookChoice'
 import { StandingChoice } from './StandingChoice'
 import { CampusGround, CampusModel } from './CampusModel'
 import { campusThen, PLANNED } from './campusHistory'
+import { stallColours } from './groundLook'
 import { historyColours } from './historyColours'
 import type { HistoryRead } from './state/history'
 import { approach, sportStop } from './sportCentre'
@@ -104,7 +105,7 @@ import { facilityLegend } from './facilityPalette'
 import { IndoorLegend } from './IndoorLegend'
 import { slopeLegend } from './campusGround'
 import { campusPalette, drawingColours, indoorLegend, type IndoorLegendEntry } from './presentation'
-import type { LabelRank, RoomLabel } from './roomLabels'
+import { ranksWithout, type RoomLabel } from './roomLabels'
 import { snowLegend } from './snow'
 import { useIndoorMaterials } from './state/buildingLook'
 import { headingOf, stepCamera } from './stepCamera'
@@ -510,8 +511,6 @@ const noSigns: readonly CampusMark[] = []
 const noFences: readonly FencedArea[] = []
 const nothingShut: readonly ShutPlace[] = []
 const noLabels: ReadonlySet<LabelGroup> = new Set()
-const roomRanks: readonly LabelRank[] = ['landmark', 'room', 'detail', 'number']
-const washroomRanks: readonly LabelRank[] = ['amenity']
 /** The access editor's own drawings and taps, over whatever part of campus is on show. */
 export interface AccessOnMap {
   layers: (view: AccessView) => ReactNode
@@ -680,10 +679,7 @@ export default function CityMap({
   // A visitor's choice. The editors always show what there is to edit.
   const ownOff = useAtomValue(labelsOffAtom)
   const labelsOff = editorView ? noLabels : ownOff
-  const ranksOff = useMemo(
-    () => new Set([...(labelsOff.has('rooms') ? roomRanks : []), ...(labelsOff.has('washrooms') ? washroomRanks : [])]),
-    [labelsOff],
-  )
+  const ranksOff = useMemo(() => ranksWithout(labelsOff), [labelsOff])
   const early = !!past && past.year < STANDING_SINCE
   const look = useAtomValue(buildingLookAtom)
   const things = useMemo(
@@ -802,7 +798,8 @@ export default function CityMap({
   const dark = useDark()
   const palette = campusPalette(dark)
   const drawn = new Set<string>()
-  if (campus && !outline) drawn.add('building')
+  // In real materials the buildings have no one colour.
+  if (campus && !outline && look !== 'real') drawn.add('building')
   if (campus && !outline && outdoorPaths) drawn.add('path')
   const showDoorways =
     doorways && ((campus && outdoorPaths && !inside && !outline && !trip && !sportFocus) || planner?.mode === 'walk')
@@ -1103,7 +1100,7 @@ export default function CityMap({
           )}
           {!outline && (
             <ParkingStalls
-              colour={base === 'satellite' ? '#ffffff' : dark ? '#7d8f95' : '#98a19d'}
+              colour={base === 'satellite' ? '#ffffff' : stallColours[dark ? 'dark' : 'light']}
               without={then?.lots}
             />
           )}

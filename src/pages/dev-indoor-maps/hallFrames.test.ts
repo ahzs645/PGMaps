@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { awayFrom, beam, fromHall, hallFaces, limb, raisedWalls, toHall, type Face, type Hall } from './hallFrames'
 import { eyeOf, hallRise, planOf } from './hallMesh'
-import { halls, palette } from './indoorMaterials'
+import { halls } from './indoorMaterials'
+import { palette } from './indoorPalette'
 import type { Frame } from './mapFloors'
 
 const hall = (parts: Hall['parts'], more: Partial<Hall> = {}): Hall => ({

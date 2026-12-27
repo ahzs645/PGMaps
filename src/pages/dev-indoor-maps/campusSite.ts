@@ -141,3 +141,29 @@ export function hatchLines(ring: readonly Point[]): Point[][] {
   }
   return [[...ring, ring[0]], ...stripes]
 }
+
+/** Every lot's painted lines, kerbs and stripes. */
+export const stallLines = (
+  site: CampusSite,
+  /** Lots to leave out, by id. */
+  without?: ReadonlySet<string>,
+): GeoJSON.FeatureCollection<GeoJSON.MultiLineString, { lot: string; yellow: boolean }> => ({
+  type: 'FeatureCollection',
+  features: site.lots
+    .filter(({ id }) => !without?.has(id))
+    .flatMap(({ id, name, lines, kerbs, hatched, yellow }) => {
+      const stripes = (isYellow: boolean) =>
+        hatched.filter((_, i) => yellow.includes(i) === isYellow).flatMap((patch) => hatchLines(patch))
+      const feature = (isYellow: boolean, drawn: Point[][]) => ({
+        type: 'Feature' as const,
+        id: isYellow ? id + '-yellow' : id,
+        properties: { lot: name, yellow: isYellow },
+        geometry: {
+          type: 'MultiLineString' as const,
+          coordinates: drawn.map((line) => line.map((point) => siteToMap(site, point))),
+        },
+      })
+      const own = feature(false, [...lines, ...kerbs, ...stripes(false)])
+      return yellow.length ? [own, feature(true, stripes(true))] : [own]
+    }),
+})

@@ -14,9 +14,16 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, Host, RNHostView, Row, Spacer } from '@expo/ui'
 import { placeDescription } from '@/pages/dev-indoor-maps/modelNumbers'
 import { accessNote } from '@/pages/dev-indoor-maps/facilityRoutes'
-import { drawingAppearance, indoorLegend, indoorMap, slopeColours } from '@/pages/dev-indoor-maps/presentation'
+import {
+  drawingAppearance,
+  indoorLegend,
+  indoorMap,
+  slopeColours,
+  type BuildingLook,
+} from '@/pages/dev-indoor-maps/presentation'
 import { slopeLegend } from '@/pages/dev-indoor-maps/campusGround'
-import { markGroups, markKinds, noDirections, plainMarks } from '@/pages/dev-indoor-maps/campusMarks'
+import { markGroups, markKinds, noDirections, plainMarks, type LabelGroup } from '@/pages/dev-indoor-maps/campusMarks'
+import { legendColour } from '@/pages/dev-indoor-maps/indoorPalette'
 import { statTargets } from '@/pages/dev-indoor-maps/campusStatsTypes'
 import { profileName } from '@/pages/dev-indoor-maps/campusStatsView'
 import { studyMap } from '@/pages/dev-indoor-maps/studyMap'
@@ -42,6 +49,7 @@ import type { MapRef } from '@maplibre/maplibre-react-native'
 import type { FloorHit } from '@/pages/dev-indoor-maps/floorOverlay'
 import { followFloorCamera, type FloorHandle } from './meshCamera'
 import type { CampusCamera, CampusOverlay } from './CampusLayers'
+import type { CampusChoices } from './catalogue'
 import { CampusSheet, detail, studyOf } from './CampusSheet'
 import { useStudyTimes, type StudyTimes } from './useStudyTimes'
 import { loadVisitor, loadDetails, loadGround, loadSteps } from './archive'
@@ -78,10 +86,15 @@ export type IndoorShell = {
   active: boolean
   home: boolean
   makeDefault(home: boolean): void
+  /** How the campus is drawn and the labels left off it, which the phone remembers. */
+  choices?: CampusChoices
+  choose(next: { look?: BuildingLook; labelsOff?: LabelGroup[] }): void
 }
 type Props = IndoorShell & {
   map: RefObject<MapRef | null>
   campusView: CampusCamera
+  /** The map's own scale. It goes over the shared floor drawing, and is not for a drawing with a camera of its own. */
+  scaleBar: ReactNode
   publish(overlay?: CampusOverlay): void
   fix: Fix | null
   centre(lon: number, lat: number): void
@@ -98,7 +111,7 @@ export function IndoorMap(props: Props) {
   return <Screen key={attempt} {...props} retry={() => retry((a) => a + 1)} />
 }
 
-function Screen({ close, info, publish, retry, map, campusView, link, ...shell }: Props & { retry(): void }) {
+function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, ...shell }: Props & { retry(): void }) {
   const c = useCampus(link, shell.mapDark)
   const theme = useMapTheme()
   const { height, width } = useWindowDimensions()
@@ -109,7 +122,9 @@ function Screen({ close, info, publish, retry, map, campusView, link, ...shell }
   const integrated = campus || !c.drawing
   const floor = !campus ? c.native : undefined
   const handle = useRef<FloorHandle | null>(null)
-  const webMesh = mode === '3d' && !c.drawing && c.webMesh
+  const real = shell.choices?.look === 'real'
+  // The materials are the web page's own drawing, from above too. The native floor waits under it.
+  const webMesh = !campus && !c.drawing && (real || (mode === '3d' && c.webMesh))
   const covered = webMesh && c.rendered === level && !!floor
   const cameraActive = webMesh && !!data && shell.active
   useEffect(() => {
@@ -117,6 +132,8 @@ function Screen({ close, info, publish, retry, map, campusView, link, ...shell }
     return followFloorCamera(map.current, campusView.watch, (frame) => handle.current?.camera?.(frame))
   }, [cameraActive, map, campusView, width, height])
   const { mark, tinted } = c
+  const { labelsOff: left } = shell.choices ?? {}
+  const labelsOff = useMemo(() => new Set(left), [left])
   const studying = c.panel === 'study' || c.panel === 'room' || tinted === 'study'
   const study = useStudyTimes(shell.active && (studying || !!c.here?.rows.some((row) => row.booking)))
   const studied = useMemo(
@@ -129,8 +146,9 @@ function Screen({ close, info, publish, retry, map, campusView, link, ...shell }
     return own ? [...own] : tinted === 'study' ? [] : c.colours?.rooms.find((r) => r.level === level)?.colours
   }, [studied, tinted, c.colours, level])
   const marks = useMemo(
-    () => (trip ? [] : ((data && plainMarks(data.marks, mark?.id, c.safety)) as FieldMark[] | undefined)) ?? [],
-    [data, trip, mark, c.safety],
+    () =>
+      (trip ? [] : ((data && plainMarks(data.marks, mark?.id, c.safety, labelsOff)) as FieldMark[] | undefined)) ?? [],
+    [data, trip, mark, c.safety, labelsOff],
   )
   const building = !campus && c.building ? data?.buildings.find((b) => b.id === c.building)?.at : undefined
   const number = trip ? undefined : (c.inspection ?? c.location?.number ?? (to && ('key' in to ? to.name : to.id)))
@@ -148,27 +166,36 @@ function Screen({ close, info, publish, retry, map, campusView, link, ...shell }
   const drawing = drawingAppearance(shell.dark)
   // The main campus drawing has a key only once its rooms, not just the outline, are drawn,
   // and marks a current step only while one is followed.
+  const materials = real && covered
+  // Paths stay off the map until they are asked for, as on the web, or something on show is on them.
+  const onPath = !!to && !mark && !levelOf(to)
+  const paths = c.outdoorPaths || !!grades || onPath
   const legend =
     following || (!campus && !c.facility && !floor && !c.rooms)
       ? []
       : indoorLegend(mode, {
-          dark: integrated ? shell.mapDark : shell.dark,
+          dark: !materials && (integrated ? shell.mapDark : shell.dark),
           route: !!trip,
           facility: !!c.facility,
           lockers: floor?.level === '1',
         }).filter(
           (entry) =>
             (entry.id !== 'route-current' || index !== undefined) &&
-            !(grades && entry.id === 'path') &&
-            !(trip && entry.id === 'approach'),
+            !(entry.id === 'path' && (grades || !paths)) &&
+            !(entry.id === 'approach' && (trip || !paths)) &&
+            // In real materials the buildings have no one colour.
+            !(entry.id === 'building' && real),
         )
+  // The materials are found by the drawing's light colours, and have dark ones of their own.
+  if (!following && floor && !fills && c.facility)
+    legend.push(...facilityLegend(c.facility, shell.mapDark && !materials))
+  if (materials) for (const entry of legend) entry.colour = legendColour(entry.colour, shell.mapDark)
   // As on the web, the key of the room colours takes the place of what the rooms are for.
   if (floor && fills) legend.splice(0, legend.length, ...(studied?.legend ?? c.colours?.legend ?? []))
   if (!following && !trip && (campus || floor))
     for (const [group, { label, colour }] of Object.entries(markGroups))
       if (marks.some((item) => item.level === (campus ? undefined : level) && markKinds[item.kind].group === group))
         legend.push({ id: 'marks-' + group, label, colour, symbol: 'point' })
-  if (!following && floor && !fills && c.facility) legend.push(...facilityLegend(c.facility, shell.mapDark))
   if (grades && !following)
     legend.push(...slopeLegend(), {
       id: 'unmeasured',
@@ -207,8 +234,10 @@ function Screen({ close, info, publish, retry, map, campusView, link, ...shell }
   const tap = useLiveAction((point: XY) => {
     if (!c.loading) handle.current?.tap?.(point)
   })
+  const pickMark = useLiveAction((id: string) => c.chooseMark(id))
   const hit = useLiveAction(async (target: FloorHit) => {
-    if ('go' in target) {
+    if ('mark' in target) pickMark(target.mark.id)
+    else if ('go' in target) {
       if (!trip) c.changeLevel(target.go)
       else {
         const step = trip.steps.findIndex((step) => step.level === target.go)
@@ -216,7 +245,6 @@ function Screen({ close, info, publish, retry, map, campusView, link, ...shell }
       }
     } else if ('room' in target && target.storey === level) room(target.room)
   })
-  const pickMark = useLiveAction((id: string) => c.chooseMark(id))
   const path = useLiveAction((edge: string, point: XY) => {
     if (campus && !trip && !c.routing) c.send({ type: 'path', edge, point })
   })
@@ -236,6 +264,10 @@ function Screen({ close, info, publish, retry, map, campusView, link, ...shell }
     if (!campus && !c.drawing && !floor && data) return
     publish({
       data,
+      grounds: c.grounds,
+      real,
+      paths,
+      labelsOff,
       grades,
       trip,
       index,
@@ -262,6 +294,10 @@ function Screen({ close, info, publish, retry, map, campusView, link, ...shell }
   }, [
     publish,
     data,
+    c.grounds,
+    real,
+    paths,
+    labelsOff,
     grades,
     trip,
     index,
@@ -309,10 +345,14 @@ function Screen({ close, info, publish, retry, map, campusView, link, ...shell }
           ref={handle}
           mesh={{
             enabled: webMesh,
+            real,
             dark: shell.mapDark,
             steps: c.theatre,
-            selected: trip ? undefined : number,
+            selected: trip ? undefined : (mark?.id ?? number),
             following: index,
+            marks: webMesh ? marks.flatMap(({ id, level: on }) => (on === level ? [id] : [])).join(' ') : undefined,
+            fills: webMesh && fills ? JSON.stringify(fills) : undefined,
+            labelsOff: left?.join(' '),
           }}
           rendered={async (floor) => c.setRendered(floor)}
           hit={hit}
@@ -337,6 +377,7 @@ function Screen({ close, info, publish, retry, map, campusView, link, ...shell }
           }}
         />
       </Animated.View>
+      {integrated ? scaleBar : null}
       {c.drawing && c.facility ? (
         <Animated.View
           style={[StyleSheet.absoluteFill, { backgroundColor: drawing.surface, opacity: facilityOpacity }]}
@@ -447,6 +488,8 @@ function Screen({ close, info, publish, retry, map, campusView, link, ...shell }
         showAttribution={info.showAttribution}
         home={shell.home}
         makeDefault={shell.makeDefault}
+        choices={shell.choices}
+        choose={shell.choose}
       />
     </View>
   )

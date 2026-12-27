@@ -23,6 +23,28 @@ export const indoorViews = [
   { value: 'plan', label: 'Plan' },
 ] as const satisfies readonly { value: IndoorView; label: string }[]
 
+/** How the buildings and their floors are drawn: in the plan's own colours, or in what each is really built of. */
+export type BuildingLook = 'simple' | 'real'
+export const buildingLooks = [
+  { value: 'simple', label: 'Simple' },
+  { value: 'real', label: 'Real materials' },
+] as const satisfies readonly { value: BuildingLook; label: string }[]
+
+/** What people most often look for, each a search that has results in the directory. */
+export const quickSearches = [
+  { label: 'Library', query: 'library' },
+  { label: 'Food', query: 'dining' },
+  { label: 'Coffee', query: 'coffee' },
+  { label: 'Bookstore', query: 'bookstore' },
+  { label: 'Lecture halls', query: 'lecture' },
+  { label: 'Washrooms', query: 'washroom' },
+  { label: 'Lockers', query: 'lockers' },
+  { label: 'Parking', query: 'parking' },
+  { label: 'Bus', query: 'bus shelter' },
+  { label: 'Bikes', query: 'bike' },
+] as const
+export type QuickSearch = (typeof quickSearches)[number]['label']
+
 /**
  * What the campus map draws over the street basemap. Start and end match the A and B the floor
  * drawings mark, so a trip's ends look the same on the map and inside. Buildings in dark
@@ -35,6 +57,8 @@ export function campusPalette(dark: boolean) {
         road: '#405057',
         building: drawnColour('#bcd6df', true),
         buildingOutline: drawnColour('#86a8b4', true),
+        /** Those without a model of their own, in real materials. */
+        built: { fill: '#55534e', line: '#6d6a64' },
         path: '#72d4cc',
         route: { outdoors: '#6f9bff', indoors: '#b48cf0', current: '#3dbbff' },
         badge: { building: '#173b52', bus: '#087b74', start: '#00665b', end: '#9c3155', text: '#ffffff' },
@@ -44,6 +68,7 @@ export function campusPalette(dark: boolean) {
         road: '#d2d6cd',
         building: '#bcd6df',
         buildingOutline: '#86a8b4',
+        built: { fill: '#c9c5bc', line: '#9b978e' },
         path: '#32998e',
         route: { outdoors: '#2460d3', indoors: '#8851ca', current: '#00a3ff' },
         badge: { building: '#173b52', bus: '#087b74', start: '#00665b', end: '#9c3155', text: '#ffffff' },

@@ -17,6 +17,7 @@ import { campusStats, readStatsPacket } from '@/pages/dev-indoor-maps/campusStat
 import type { PlannedTrip } from '@/pages/dev-indoor-maps/planTrip'
 import obstacles from '@/pages/dev-indoor-maps/route-obstacles.json?raw'
 import { stepMap, type StepMap } from '@/pages/dev-indoor-maps/stepMap'
+import { campusGrounds } from './grounds'
 import { campusMarks } from './marks'
 import { campusOffices } from './offices'
 import { campusWalks } from './walks'
@@ -68,6 +69,8 @@ function mount(
   const marks = campusMarks(campus, located)
   const listed = { offices: offices.browse(), marks: marks.marks }
   send({ type: 'ready', data: campusData(campus, visitorDrawing(drawings.campus), listed) })
+  surface.places(marks.marks)
+  send({ type: 'grounds', source: campusGrounds() })
   // Keep just the active scene. Switching theatre detail or returning from
   // the optional drawing reuses the decoded triangles without a second read.
   let prepared: ReturnType<typeof floorScene> | undefined
@@ -356,10 +359,10 @@ export default function IndoorDOM({
       surface.current = null
     }
   }, [show, choose])
-  const { enabled, steps, selected, following, dark: mapDark } = mesh
+  const { enabled, real, steps, selected, following, dark: mapDark, marks, fills, labelsOff } = mesh
   useEffect(() => {
-    surface.current?.update({ enabled, steps, selected, following, dark: mapDark })
-  }, [enabled, steps, selected, following, mapDark])
+    surface.current?.update({ enabled, real, steps, selected, following, dark: mapDark, marks, fills, labelsOff })
+  }, [enabled, real, steps, selected, following, mapDark, marks, fills, labelsOff])
   const [scene, setScene] = useState<ReturnType<typeof mount>>()
   // The DOM bridge creates new prop wrappers for each update. A new query
   // must not reopen the visitor, decode a floor or repeat a route request.

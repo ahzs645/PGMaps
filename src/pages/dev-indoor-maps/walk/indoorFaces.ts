@@ -1,5 +1,6 @@
 /** Gathers the faces of the first-person view's inside and turns them into the parts of `part.ts`. No DOM, no map. */
-import { GRID, indoorColour, indoorRow, indoorTable, planMetres } from '../indoorMaterials'
+import { GRID, planMetres } from '../indoorMaterials'
+import { indoorColour, indoorRow, indoorTable } from '../indoorPalette'
 import type { Venue } from '../mapFloors'
 import { mainFrame } from './outdoors'
 import type { Part } from './part'

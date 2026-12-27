@@ -1,22 +1,13 @@
 import { Atom } from 'effect/reactivity'
-import type { LabelGroup } from '../campusMarks'
+import { isLabelGroup, type LabelGroup } from '../campusMarks'
 
-/** The labels a visitor can leave off the map, in the order of their switches. */
-export const labelGroups: Readonly<Record<LabelGroup, string>> = {
-  buildings: 'Buildings',
-  rooms: 'Rooms',
-  washrooms: 'Washrooms',
-  parking: 'Parking, bus, bikes',
-  places: 'Other places',
-}
 const KEY = 'pgmaps-campus-labels-off'
-const isGroup = (name: string): name is LabelGroup => name in labelGroups
 
 /** Those left off, remembered in this browser. */
 export const labelsOffAtom = Atom.writable(
   (): ReadonlySet<LabelGroup> => {
     try {
-      return new Set((localStorage.getItem(KEY) ?? '').split(' ').filter(isGroup))
+      return new Set((localStorage.getItem(KEY) ?? '').split(' ').filter(isLabelGroup))
     } catch {
       return new Set()
     }

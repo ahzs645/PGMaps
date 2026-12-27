@@ -159,6 +159,15 @@ export const noDirections = (kind: MarkKind) => !!(markKinds[kind].avoid || mark
 
 /** What a visitor can leave the labels of off the map (`state/mapLabels.ts`). */
 export type LabelGroup = 'buildings' | 'rooms' | 'washrooms' | 'parking' | 'places'
+/** The labels a visitor can leave off the map, in the order of their switches. */
+export const labelGroups: Readonly<Record<LabelGroup, string>> = {
+  buildings: 'Buildings',
+  rooms: 'Rooms',
+  washrooms: 'Washrooms',
+  parking: 'Parking, bus, bikes',
+  places: 'Other places',
+}
+export const isLabelGroup = (name: unknown): name is LabelGroup => typeof name === 'string' && name in labelGroups
 const labelled: Partial<Record<MarkKind, LabelGroup>> = {
   'campus-building': 'buildings',
   washroom: 'washrooms',

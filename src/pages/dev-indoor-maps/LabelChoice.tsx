@@ -1,8 +1,8 @@
 import { useAtom } from '@effect/atom-react'
 import { DisclosureRow } from '@/components/ui/disclosure'
 import { CheckboxField } from '@/components/ui/form-field'
-import type { LabelGroup } from './campusMarks'
-import { labelGroups, labelsOffAtom } from './state/mapLabels'
+import { labelGroups, type LabelGroup } from './campusMarks'
+import { labelsOffAtom } from './state/mapLabels'
 
 /** Which labels the map shows. A place that is chosen or searched for shows whatever is off. */
 export function LabelChoice() {

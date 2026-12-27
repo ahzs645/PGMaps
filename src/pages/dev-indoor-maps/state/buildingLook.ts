@@ -3,13 +3,7 @@ import * as Effect from 'effect/Effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { notAsked } from '@/lib/state/reads'
 import { toolRuntime } from '@/lib/state/runtime'
-
-/** How the buildings and their floors are drawn: in the plan's own colours, or in what each is really built of. */
-export type BuildingLook = 'simple' | 'real'
-export const buildingLooks = [
-  { value: 'simple', label: 'Simple' },
-  { value: 'real', label: 'Real materials' },
-] as const satisfies readonly { value: BuildingLook; label: string }[]
+import type { BuildingLook } from '../presentation'
 
 const key = 'pgmaps-campus-building-colours'
 /** The choice in the Basemap menu, remembered in this browser. */

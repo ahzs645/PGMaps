@@ -24,7 +24,14 @@ import { FIELD_REVIEW_LIMITS } from '../shared/roadDesigner'
 import { categories, type PhoneObservation } from '../observations/model'
 import { scaleSettings, type ScaleSettings } from '@/lib/mapApps/scale'
 import { mapPreferences, type MapPreferences } from '@/lib/mapApps/controls'
-import { readDefaultMap, readRecentMaps, type DefaultMap, type RecentMap } from '../indoor/catalogue'
+import {
+  readCampusChoices,
+  readDefaultMap,
+  readRecentMaps,
+  type CampusChoices,
+  type DefaultMap,
+  type RecentMap,
+} from '../indoor/catalogue'
 import { readBearingReference, type BearingReference } from '../location/compass'
 import { readActivitySettings, type ActivitySettings } from '@/lib/activity/settings'
 import { readTemperatureDisplay, type TemperatureDisplay } from '@/lib/weather/forecastUnits'
@@ -63,6 +70,8 @@ export interface AppState extends FieldPreferences {
   activity?: ActivitySettings
   /** The forecast layer's field, model and opacities (weather/forecastChoice.ts); not whether it is on, nor the hour. */
   forecast?: StoredForecast
+  /** How the UNBC campus is drawn, and the labels left off it. */
+  campus?: CampusChoices
   version: typeof STATE_VERSION
   packs: StoredPack[]
   /** The pack new observations are recorded under. */
@@ -191,6 +200,7 @@ export function parseAppState(text: string): AppState {
   const activity = readActivitySettings(raw.activity)
   const temperatureDisplay = readTemperatureDisplay(raw.temperatureDisplay)
   const forecast = readStoredForecast(raw.forecast)
+  const campus = readCampusChoices(raw.campus)
   const outdoorsPlan = normalizeOutdoorsPlan(raw.outdoorsPlan)
   return {
     version: STATE_VERSION,
@@ -215,6 +225,7 @@ export function parseAppState(text: string): AppState {
     ...(activity ? { activity } : {}),
     ...(temperatureDisplay ? { temperatureDisplay } : {}),
     ...(forecast ? { forecast } : {}),
+    ...(campus ? { campus } : {}),
     ...(outdoorsPlan ? { outdoorsPlan } : {}),
     ...(raw.scale ? { scale: scaleSettings(raw.scale) } : {}),
     ...(Array.isArray(raw.saved)

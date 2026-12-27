@@ -6,16 +6,8 @@ import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
 import type { Campus, Floor } from './campus'
 import data from './indoor-materials.json'
-import {
-  dressFloor,
-  halls,
-  indoorColour,
-  indoorRow,
-  indoorTable,
-  legendColour,
-  materialOf,
-  palette,
-} from './indoorMaterials'
+import { dressFloor, halls } from './indoorMaterials'
+import { indoorColour, indoorRow, indoorTable, legendColour, materialOf, palette } from './indoorPalette'
 import { mainFloorScene, venueFrame } from './mapFloors'
 import { readDetails } from './roomAreas'
 

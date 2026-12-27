@@ -78,6 +78,7 @@
   },
   "include": [
     "../../src/types/lerc.d.ts",
+    "../../src/types/lucide-icons.d.ts",
     "../../src/types/rbush.d.ts",
     "../../src/types/shpjs.d.ts",
     "../../src/types/turf-compat.d.ts",

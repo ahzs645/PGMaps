@@ -3,7 +3,8 @@ import { memo, useMemo } from 'react'
 import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native'
 import { drawingColours, drawnColour, selectedRoomOpacity } from '@/pages/dev-indoor-maps/presentation'
 import { washroomColour } from '@/pages/dev-indoor-maps/mapFloors'
-import { LIFTS_FROM, mapScale, showsFrom } from '@/pages/dev-indoor-maps/roomLabels'
+import type { LabelGroup } from '@/pages/dev-indoor-maps/campusMarks'
+import { LIFTS_FROM, mapScale, ranksWithout, showsFrom } from '@/pages/dev-indoor-maps/roomLabels'
 import { ONLINE_LABEL_FONT } from '../basemap/styles'
 import type { NativeFloor, NativeRoute } from './nativeFloor'
 import { floorPick, nearbyRooms } from './floorInteractions'
@@ -43,6 +44,7 @@ export const FloorLayers = memo(function FloorLayers({
   plan,
   number,
   fills,
+  labelsOff,
   room,
   route,
 }: {
@@ -54,6 +56,7 @@ export const FloorLayers = memo(function FloorLayers({
   plan: boolean
   number?: string
   fills?: [room: string, fill: string][]
+  labelsOff: ReadonlySet<LabelGroup>
   room(id: string): void
   route?: NativeRoute
 }) {
@@ -62,6 +65,7 @@ export const FloorLayers = memo(function FloorLayers({
   const tint = dark ? 'dark' : 'colour'
   const chosen = number ?? ''
   const near = useMemo(() => (floor && route ? nearbyRooms(floor, route) : undefined), [floor, route])
+  const hidden = useMemo(() => new Set([...ranksWithout(labelsOff)].map((rank) => showsFrom[rank])), [labelsOff])
   // More than one directory entry can share the exact same floor polygon.
   const footprint = floor?.footprints[number ?? ''] ?? chosen
   const own: ExpressionSpecification = ['get', tint]
@@ -152,7 +156,7 @@ export const FloorLayers = memo(function FloorLayers({
             near && scale !== 0 && scale !== LIFTS_FROM ? ['in', ['get', 'id'], ['literal', near]] : true,
           ]}
           layout={{
-            visibility,
+            visibility: hidden.has(scale) ? 'none' : visibility,
             'text-field': ['get', 'text'],
             'text-font': ONLINE_LABEL_FONT,
             'text-size': scale === 0 ? 13 : scale === showsFrom.amenity ? 10 : scale === showsFrom.room ? 11.5 : 11,

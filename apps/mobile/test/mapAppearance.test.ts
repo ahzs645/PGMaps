@@ -1,11 +1,14 @@
 import { accents, basemaps, imagery, mapActions, mapPreferences, reference, topographic } from '@/lib/mapApps/controls'
-import { countStyle, onlineStyle } from '../src/basemap/styles'
+import { countStyle, mapImageCredit, ONLINE_STYLE_CREDIT, onlineStyle } from '../src/basemap/styles'
 import { transition } from '../src/navigation/routes'
 import { measureMapScale, scaleClearance } from '../src/maps/mapScale'
 
 import { describe, expect, it } from 'vitest'
 import { localStyle } from '@/lib/fieldNotes/streetStyle'
-import { ONLINE_DARK_STYLE_URL, ONLINE_STYLE_URL, onlineStyleUrl, usesDarkMap } from '../src/basemap/styles'
+import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
+import { paletteContrast } from '@/lib/paletteScale'
+import { DARK_STREETS } from '../src/basemap/darkStreets'
+import { ONLINE_STYLE_URL, onlineStreets, usesDarkMap } from '../src/basemap/styles'
 import { EMPTY_STATE, parseAppState, serializeAppState } from '../src/storage/state'
 
 describe('map appearance', () => {
@@ -71,7 +74,7 @@ describe('map appearance', () => {
     for (const dark of [false, true]) {
       const online = countStyle(onlineStyle('streets', dark), dark)
       expect(online.font).toEqual(['Noto Sans Bold'])
-      expect(onlineStyleUrl(dark)).toBe('https://tiles.openfreemap.org/styles/' + (dark ? 'dark' : 'positron'))
+      expect(onlineStreets(dark)).toBe(dark ? DARK_STREETS : 'https://tiles.openfreemap.org/styles/positron')
       expect(online.ring).toEqual(
         dark ? { center: '#20252e', text: '#f8fafc' } : { center: '#ffffff', text: '#0f172a' },
       )
@@ -93,7 +96,7 @@ describe('map appearance', () => {
     const saved = parseAppState(serializeAppState({ ...EMPTY_STATE, mapAppearance }))
     expect(saved.mapAppearance).toBe(mapAppearance)
     const dark = usesDarkMap(saved.mapAppearance, systemDark)
-    expect(onlineStyleUrl(dark)).toBe(expected ? ONLINE_DARK_STYLE_URL : ONLINE_STYLE_URL)
+    expect(onlineStreets(dark)).toBe(expected ? DARK_STREETS : ONLINE_STYLE_URL)
     const offline = localStyle('file:///streets.pmtiles', 'file:///tiles/', dark)
     expect(offline.layers[0]).toMatchObject({ paint: { 'background-color': expected ? '#20282e' : '#f2efe7' } })
     expect(JSON.stringify(offline)).not.toContain('http')
@@ -114,6 +117,23 @@ describe('map appearance', () => {
   )
 })
 
+describe('dark streets', () => {
+  it('is a valid style from OpenFreeMap that keeps its credit', () => {
+    expect(validateStyleMin(DARK_STREETS)).toEqual([])
+    expect(DARK_STREETS.sources).toEqual({
+      openmaptiles: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
+    })
+    expect(mapImageCredit(DARK_STREETS)).toBe(ONLINE_STYLE_CREDIT)
+  })
+  it('draws every name so it can be read on the ground, the water and the roads', () => {
+    const names = DARK_STREETS.layers.flatMap((l) => (l.type === 'symbol' && l.layout?.['text-field'] ? [l] : []))
+    expect(names.length).toBeGreaterThan(10)
+    for (const { id, paint } of names)
+      for (const under of ['rgb(12,12,12)', 'rgb(27,27,29)', '#181818', '#2a2a2a', String(paint?.['text-halo-color'])])
+        expect(paletteContrast(String(paint?.['text-color']), under), `${id} on ${under}`).toBeGreaterThan(4.5)
+  })
+})
+
 describe('shared map controls', () => {
   it('keeps per-device choices independent of the mini-app and of the downloaded map', () => {
     for (const { value: baseLayer } of basemaps) {
@@ -132,7 +152,7 @@ describe('shared map controls', () => {
     expect(mapPreferences(null)).toEqual({})
   })
   it('shares the imagery source, and adds the reference overlay only for Hybrid', () => {
-    expect(onlineStyle('streets', true)).toBe(ONLINE_DARK_STYLE_URL)
+    expect(onlineStyle('streets', true)).toBe(DARK_STREETS)
     for (const [base, source] of [
       ['satellite', imagery],
       ['hybrid', imagery],
@@ -146,7 +166,9 @@ describe('shared map controls', () => {
         maxzoom: source.maxZoom,
       })
       expect(style.layers.map((l) => l.id)).toEqual(base === 'hybrid' ? ['base', 'reference'] : ['base'])
-      expect(style.sources.reference?.tiles).toEqual(base === 'hybrid' ? [reference.tiles] : undefined)
+      expect(style.sources.reference).toEqual(
+        base === 'hybrid' ? expect.objectContaining({ tiles: [reference.tiles] }) : undefined,
+      )
     }
   })
   it('leaves a newly opened sheet in place if a command sheet dismisses late', () => {

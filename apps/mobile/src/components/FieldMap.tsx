@@ -574,7 +574,7 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       onRegionDidChange={({ nativeEvent: v }) => {
         scale.current?.update(v.pitch)
         transitView.update(v.zoom)
-        campusView.update(v)
+        campusView.update(v, true)
         regionalView.update(v, false)
         if (special) return
         lastCamera.current = { center: v.center, zoom: v.zoom, bearing: v.bearing, pitch: v.pitch }
@@ -613,7 +613,16 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
         <RasterDEMSource {...fieldElevation} />
       ) : null}
       {indoor
-        ? campus && <CampusLayers camera={camera} view={campusView} reduced={reduced} dark={dark} overlay={campus} />
+        ? campus && (
+            <CampusLayers
+              camera={camera}
+              view={campusView}
+              reduced={reduced}
+              dark={dark}
+              basemap={props.mapStyle}
+              overlay={campus}
+            />
+          )
         : fieldLayers}
       <PositionLayer
         fix={props.fix}
@@ -623,27 +632,29 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
       />
     </Map>
   )
+  const scaleBar =
+    !props.workspace.framing && !backgroundHidden ? (
+      <MapScale
+        ref={scale}
+        rightAlign={!!reader?.tour}
+        settings={props.workspace.scale}
+        onChange={props.workspace.setScale}
+        reduced={reduced}
+        map={native}
+        styleRevision={styleRevision}
+        left={Math.max(insets.left, frame.left) + mapControlInset}
+        footer={indoor && campus ? campus.footer : Math.max(insets.bottom, props.footerHeight)}
+        sheetTop={frame.bottom}
+      />
+    ) : null
   return (
     <>
       <MapContainer style={StyleSheet.absoluteFill} collapsable={false} ref={attachSurface}>
         {map}
       </MapContainer>
-      {!props.workspace.framing && !backgroundHidden ? (
-        <MapScale
-          ref={scale}
-          rightAlign={!!reader?.tour}
-          settings={props.workspace.scale}
-          onChange={props.workspace.setScale}
-          reduced={reduced}
-          map={native}
-          styleRevision={styleRevision}
-          left={Math.max(insets.left, frame.left) + mapControlInset}
-          footer={indoor && campus ? campus.footer : Math.max(insets.bottom, props.footerHeight)}
-          sheetTop={frame.bottom}
-        />
-      ) : null}
       {indoor ? (
         <IndoorMap
+          scaleBar={scaleBar}
           map={native}
           campusView={campusView}
           {...props.indoor}
@@ -652,7 +663,9 @@ export const FieldMap = forwardRef<FieldMapHandle, Props>(function FieldMap(prop
           fix={props.fix}
           centre={(lon, lat) => camera.current?.flyTo({ center: [lon, lat], zoom: 17, duration: reduced ? 0 : 600 })}
         />
-      ) : null}
+      ) : (
+        scaleBar
+      )}
     </>
   )
 })

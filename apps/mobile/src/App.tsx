@@ -112,7 +112,7 @@ import { MiniApps } from './miniapps/MiniApps'
 import { MiniAppViewer, type MiniMapHandle } from './miniapps/MiniAppViewer'
 import { useMapLibrary, type MiniMapRequest } from './miniapps/useMapLibrary'
 import { SkiMap } from './ski/SkiMap'
-import { isIndoorDefault } from './indoor/catalogue'
+import { isIndoorDefault, readCampusChoices } from './indoor/catalogue'
 import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 import { useAppStore } from './storage/useAppStore'
 import { useAppUpdates } from './updates/useAppUpdates'
@@ -1176,6 +1176,14 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
             sideWidth,
             active: !workspace.panel && !sheet,
             home: isIndoorDefault(miniMaps.catalogue.home),
+            choices: state.campus,
+            choose: (next) => {
+              // The record's own reader keeps only what differs from the map as it comes.
+              const campus = readCampusChoices({ ...state.campus, ...next })
+              void update((s) => ({ ...s, campus })).catch((error) =>
+                Alert.alert('Could not save the campus display', String(error)),
+              )
+            },
             makeDefault: (home) => miniMaps.catalogue.makeDefault(home ? { indoor: indoorMap.id } : 'explorer'),
           }}
           onIndoorFloor={setIndoorFloor}

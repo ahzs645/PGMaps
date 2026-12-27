@@ -26,7 +26,6 @@ import trails from '@/pages/dev-indoor-maps/trails.json?raw'
 import approaches from '@/pages/dev-indoor-maps/approaches.json?raw'
 import paths from '@/pages/dev-indoor-maps/campus-paths.json?raw'
 import pathEdits from '@/pages/dev-indoor-maps/path-edits.json?raw'
-import roads from '@/pages/dev-indoor-maps/unbc-roads.geojson?raw'
 import sport from '@/pages/dev-indoor-maps/unbc-187677.geojson?raw'
 import lab from '@/pages/dev-indoor-maps/unbc-187629.geojson?raw'
 import {
@@ -139,7 +138,6 @@ export function campusData(
     paths: {
       type: 'FeatureCollection',
       features: [
-        ...JSON.parse(roads).features,
         ...[city, JSON.parse(sport), JSON.parse(lab)].map((feature, i) => ({
           ...feature,
           properties: { kind: 'building', height: i ? feature.properties.BuildingHeight : undefined },

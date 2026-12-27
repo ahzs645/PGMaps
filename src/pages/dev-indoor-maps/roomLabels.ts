@@ -5,6 +5,7 @@
  * the Sport Centre and Forestry Laboratory drawings and PGMaps Field. No DOM.
  */
 
+import type { LabelGroup } from './campusMarks'
 import { roomSigns } from './roomSigns'
 
 /** From what a visitor looks for first to what shows only when it is chosen. */
@@ -108,6 +109,12 @@ export const showsFrom: Record<LabelRank, number> = {
   number: 18,
   never: Infinity,
 }
+/** The ranks of label that a visitor left off the map. */
+export const ranksWithout = (off: ReadonlySet<LabelGroup>): ReadonlySet<LabelRank> =>
+  new Set<LabelRank>([
+    ...(off.has('rooms') ? (['landmark', 'room', 'detail', 'number'] as const) : []),
+    ...(off.has('washrooms') ? (['amenity'] as const) : []),
+  ])
 /** Lifts are landmarks for anyone who needs one. */
 export const LIFTS_FROM = 4
 /** Pixels to a metre on a web Mercator map of 512-pixel tiles. */

@@ -53,7 +53,7 @@ import { TrailSheet } from './TrailSheet'
 import { MiniMapKey } from './MiniMapKey'
 import { miniMapSummary } from '@/lib/mapApps/miniMapPresentation'
 import { PositionLayer } from '../components/PositionLayer'
-import { onlineStyleUrl, streetCreditLinks } from '../basemap/styles'
+import { onlineStreets, streetCreditLinks } from '../basemap/styles'
 import { Glass, MapSurface } from '../components/Glass'
 import { useLoopPlanner } from '@/components/map/useLoopPlanner'
 import {
@@ -423,7 +423,7 @@ export function MiniAppViewer({
               { id: 'paper', type: 'background' as const, paint: { 'background-color': dark ? '#202327' : '#f4f4f2' } },
             ],
           }
-        : onlineStyleUrl(dark),
+        : onlineStreets(dark),
     [dark, local],
   )
 
