@@ -21,6 +21,13 @@ describe('grade by rock', () => {
     ])
   })
 
+  it('shares just the overlap when the same sample also crosses a gap', () => {
+    const hole = { log: [rock(0, 4, 2), rock(2, 3, 3)], assays: [assay(0, 6, 1)] }
+    const result = gradeByRock([hole], GOLD)
+    expect(result.map(({ metres }) => metres)).toEqual([3.5, 0.5])
+    expect(result.map(({ classes }) => classes[4])).toEqual([3.5, 0.5])
+  })
+
   it('counts no metre twice where the log or the samples overlap, and none where either is missing', () => {
     const hole: HoleData = {
       log: [rock(0, 4, 2), rock(0, 4, 3)],

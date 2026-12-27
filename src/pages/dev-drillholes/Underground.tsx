@@ -4,9 +4,11 @@ import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { TilePane } from '@/components/ui/tiled-workspace'
+import { directionOf } from '@/lib/drillholes/checks'
 import { isBorneOut, LIKELY, strideOf } from '@/lib/drillholes/estimate'
 import type { EstimateResult } from '@/lib/drillholes/estimate.worker'
 import {
+  crossSection,
   depthsInSlice,
   frameOf,
   neighbours,
@@ -20,7 +22,7 @@ import { METALS, type HoleData, type Site } from '@/lib/drillholes/sites'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { EstimateNote } from './EstimateNote'
 import { GROUND_OPACITY, mountHolesScene, type HolesScene } from './holesScene'
-import { barsOf, gradeColors, keysOf, type Paint } from './paints'
+import { barsOf, ESTIMATE_COLOR, keysOf, type Paint } from './paints'
 import type { Pointing } from './pointing'
 import { useEstimate, useShells } from './useEstimate'
 import type { Ground } from './useGround'
@@ -52,6 +54,7 @@ const paintOf = (name: string): Paint => {
 
 /** Every hole of a report in 3D, in the ground: coloured by rock or by a metal, whole or as a slice. */
 export function Underground({
+  initial,
   holes,
   selected,
   paint,
@@ -64,6 +67,7 @@ export function Underground({
   pointing,
   onPick,
 }: {
+  initial: { metal: number; reach: number; from: number } | null
   holes: readonly (HoleData & { site: Site })[]
   selected: string
   paint: Paint
@@ -101,6 +105,8 @@ export function Underground({
   )
   const home = placed.find(({ site }) => site.id === selected) ?? placed[0]
   const [slice, setSlice] = useState<Slice | null>(null)
+  // A preset is a camera command. Asking for the same one after orbiting should re-align it.
+  const [camera, setCamera] = useState({ plan: false })
 
   // A hole chosen from the table or map can be outside the slice, and would not show: move the slice to it.
   const [sliceFor, setSliceFor] = useState(selected)
@@ -116,17 +122,20 @@ export function Underground({
   const rock = paint.rock || metal === null
   const colored = useMemo<Paint>(() => ({ rock, metal }), [rock, metal])
 
-  const [estimating, setEstimating] = useState(false)
-  const [reach, setReach] = useState(USUAL_REACH)
-  const [least, setLeast] = useState<{ metal: number; from: number } | null>(null)
+  const [estimating, setEstimating] = useState(!!initial)
+  const [reach, setReach] = useState(initial?.reach ?? USUAL_REACH)
+  const [least, setLeast] = useState<{ metal: number; from: number } | null>(initial)
   const wanted = estimating && !rock ? metal : null
-  const estimate = useEstimate(placed, wanted, reach)
+  const [recordedOnly, setRecordedOnly] = useState(false)
+  const recorded = useMemo(() => placed.filter(({ site }) => directionOf(site).sure), [placed])
+  const estimate = useEstimate(recordedOnly ? recorded : placed, wanted, reach)
   const result = estimate !== null && typeof estimate === 'object' ? estimate : null
   const model = result?.model ?? null
   const opening = useMemo(() => (result ? openingClass(result) : 2), [result])
   const from = least && least.metal === wanted ? least.from : opening
   const solid = !!result && isBorneOut(result.checks[from - 2])
-  const shells = useShells(model, from - 2, surface)
+  const shells = useShells(slice ? null : model, from - 2, surface)
+  const highlight = model?.cells.length ? from : undefined
 
   const pick = useRef(onPick)
   const picked = useRef<string | null>(null)
@@ -164,24 +173,31 @@ export function Underground({
   // The camera moves for a new report, a hole chosen elsewhere, or the slice turning; never for a hole
   // pressed in this view, or the slice's place and width. Runs before the paint, which takes its bar size.
   useEffect(() => scene?.stretch(tall), [scene, tall])
-  const view = useRef<{ scene: HolesScene; selected: string; bearing: number | null } | null>(null)
+  const view = useRef<{ scene: HolesScene; selected: string; bearing: number | null; camera: typeof camera } | null>(
+    null,
+  )
   useEffect(() => {
     if (!scene) return
     const last = view.current
     const bearing = slice?.bearing ?? null
-    view.current = { scene, selected, bearing }
+    view.current = { scene, selected, bearing, camera }
     const chosenElsewhere = last?.selected !== selected && picked.current !== selected
-    if (last?.scene !== scene || chosenElsewhere || (last.bearing === null) !== (bearing === null))
-      scene.frame(selected, slice)
+    if (
+      last?.scene !== scene ||
+      last.camera !== camera ||
+      chosenElsewhere ||
+      (last.bearing === null) !== (bearing === null)
+    )
+      scene.frame(selected, slice, false, camera.plan)
     else if (slice && last.bearing !== bearing) scene.face(slice)
-  }, [scene, selected, slice])
+  }, [scene, selected, slice, camera])
   useEffect(() => scene?.ground(surface, groundOn), [scene, surface, groundOn])
   useEffect(() => scene?.slice(slice), [scene, slice])
   const { colors } = rocks
   const palette = colors.join()
   useEffect(
-    () => scene?.paint(selected, (hole) => barsOf(hole, colored, theme, palette.split(','))),
-    [scene, selected, colored, theme, palette],
+    () => scene?.paint(selected, (hole) => barsOf(hole, colored, theme, palette.split(','), highlight)),
+    [scene, selected, colored, theme, palette, highlight],
   )
   useEffect(() => scene?.mark(mark), [scene, mark])
   useEffect(() => scene?.opacity(opacity), [scene, opacity])
@@ -190,12 +206,12 @@ export function Underground({
     return pointing.subscribe(() => scene.point(pointing.get()))
   }, [scene, pointing])
   useEffect(
-    () => scene?.estimate(model && { model, cutoff: from - 2, color: gradeColors(theme)[from], shells, solid }),
+    () => scene?.estimate(model && { model, cutoff: from - 2, color: ESTIMATE_COLOR[theme], shells, solid }),
     [scene, model, theme, from, shells, solid],
   )
 
   // Asked for in one view: choosing a hole or a slice points the camera at that instead.
-  const framed = `${selected} ${slice !== null}`
+  const framed = `${selected} ${slice !== null} ${camera.plan}`
   const [wholeIn, setWholeIn] = useState<string | null>(null)
   const whole = wholeIn === framed
   const range = slice ? offsetRange(slice, neighbours(placed, selected)) : null
@@ -241,6 +257,9 @@ export function Underground({
                       metal: wanted,
                       from,
                       onFrom: (next) => setLeast({ metal: wanted, from: next }),
+                      recordedOnly,
+                      onRecordedOnly: setRecordedOnly,
+                      hasUncertain: recorded.length < placed.length,
                       reach,
                       onReach: setReach,
                     }
@@ -250,7 +269,22 @@ export function Underground({
               setEstimating(on)
             }}
             slice={slice}
-            onSlicing={(on) => setSlice(on ? sliceThrough(home, USUAL_WIDTH) : null)}
+            onPreset={(preset) => {
+              const width = slice?.width ?? USUAL_WIDTH
+              setCamera({ plan: preset === 'plan' })
+              setWholeIn(null)
+              setSlice(
+                preset === 'along'
+                  ? sliceThrough(home, width)
+                  : preset === 'across'
+                    ? crossSection(home, width, mark?.depth)
+                    : null,
+              )
+            }}
+            onSlicing={(on) => {
+              setCamera({ plan: false })
+              setSlice(on ? sliceThrough(home, USUAL_WIDTH) : null)
+            }}
             onSlice={setSlice}
             onGround={onGround}
             onOnGround={onOnGround}
@@ -300,7 +334,7 @@ export function Underground({
               <ViewButton
                 label={whole || placed.length === 1 ? 'Back to the chosen hole' : 'Show every hole'}
                 onClick={() => {
-                  scene?.frame(selected, slice, !whole)
+                  scene?.frame(selected, slice, !whole, camera.plan)
                   setWholeIn(whole ? null : framed)
                 }}
               >
@@ -317,7 +351,15 @@ export function Underground({
                 Ground © Mapterhorn
               </a>
             )}
-            {wanted !== null && estimate && <EstimateNote metal={wanted} estimate={estimate} from={from} />}
+            {wanted !== null && estimate && (
+              <EstimateNote
+                color={ESTIMATE_COLOR[theme]}
+                metal={wanted}
+                estimate={estimate}
+                from={from}
+                recordedOnly={recordedOnly && recorded.length < placed.length}
+              />
+            )}
             <ViewKey
               name={
                 metal === null

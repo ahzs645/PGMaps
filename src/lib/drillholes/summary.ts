@@ -2,7 +2,7 @@
 import { gradeClass, samplesOf } from './grades'
 import { withoutOverlaps } from './intervals'
 import { PARTS, partOf, type DrillholePackage } from './package'
-import { GROUPS, METALS, type HoleData } from './sites'
+import { assayValue, intervalOf, GROUPS, METALS, type HoleData } from './sites'
 
 const CLASSES = 6
 
@@ -20,16 +20,21 @@ export function gradeByRock(holes: readonly HoleData[], metal: number): RockGrad
   const rocks = GROUPS.map((_, group) => ({ group, metres: 0, classes: Array<number>(CLASSES).fill(0) }))
   for (const { log, assays } of holes) {
     for (const { from, to, value } of withoutOverlaps(samplesOf(assays, metal))) {
-      const inside = log.flatMap((rock) => {
-        const metres = Math.min(to, rock.to) - Math.max(from, rock.from)
-        return metres > 0 ? [{ group: rock.group, metres }] : []
-      })
-      // Where logged rocks overlap, each takes its share: the sample is no longer than it is.
-      const logged = inside.reduce((sum, { metres }) => sum + metres, 0)
-      const share = Math.min(1, (to - from) / logged)
-      for (const { group, metres } of inside) {
-        rocks[group].metres += metres * share
-        rocks[group].classes[gradeClass(metal, value)] += metres * share
+      const inside = log.filter((rock) => rock.from < to && rock.to > from)
+      // Split only the actual overlap. A gap elsewhere in this sample must stay unlogged.
+      const ends = [...new Set(inside.flatMap((rock) => [Math.max(from, rock.from), Math.min(to, rock.to)]))].sort(
+        (a, b) => a - b,
+      )
+      const grade = gradeClass(metal, value)
+      for (let index = 1; index < ends.length; index++) {
+        const start = ends[index - 1]
+        const end = ends[index]
+        const covering = inside.filter((rock) => rock.from < end && rock.to > start)
+        for (const { group } of covering) {
+          const share = (end - start) / covering.length
+          rocks[group].metres += share
+          rocks[group].classes[grade] += share
+        }
       }
     }
   }
@@ -89,11 +94,13 @@ export function highestByHole(data: DrillholePackage): Map<string, (number | nul
     const { at, rows } = data.table(`assays-${partOf(String(part))}`, false)
     const columns = METALS.map(({ column }) => at[column])
     for (const row of rows) {
+      if (!intervalOf(row, at)) continue
       const id = `h${row[at.id]}`
       let most = highest.get(id)
       if (!most) highest.set(id, (most = METALS.map(() => null)))
       columns.forEach((column, metal) => {
-        if (row[column]) most[metal] = Math.max(most[metal] ?? 0, Number(row[column]))
+        const value = assayValue(row[column])
+        if (value !== null) most[metal] = Math.max(most[metal] ?? 0, value)
       })
     }
   }

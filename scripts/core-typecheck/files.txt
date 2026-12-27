@@ -881,6 +881,7 @@ src/lib/drillholes/intervals.ts
 src/lib/drillholes/package.ts
 src/lib/drillholes/sites.ts
 src/lib/drillholes/summary.ts
+src/lib/drillholes/validation.ts
 
 # Relief views: the state the web page shares with Field, and Field's grid-to-picture and file readers
 src/components/map/sheetPadding.ts

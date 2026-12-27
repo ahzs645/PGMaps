@@ -10,6 +10,8 @@ import { Explorer } from './dev-drillholes/Explorer'
 import { PackageGate } from './dev-drillholes/PackageGate'
 
 interface Opened {
+  version: number
+  bytes: Uint8Array
   data: DrillholePackage
   sites: Site[]
 }
@@ -22,9 +24,9 @@ const madeLabel = (made: string | null) => {
 const reasonFor = (error: unknown) =>
   error instanceof PackageError ? error.message : 'The package could not be read. Try choosing it again.'
 
-const open = (bytes: Uint8Array): Opened => {
+const open = (bytes: Uint8Array, version: number): Opened => {
   const data = readPackage(bytes)
-  return { data, sites: readSites(data) }
+  return { data, sites: readSites(data), bytes, version }
 }
 
 /** The BC drillhole explorer, on a data package the person opens (docs/drillhole-explorer.md). */
@@ -46,7 +48,7 @@ export default function DevDrillholes() {
     keptPackage().then(
       (bytes) => {
         try {
-          settle(bytes && open(bytes), null)
+          settle(bytes && open(bytes, mine), null)
         } catch (error) {
           settle(null, reasonFor(error))
         }
@@ -63,7 +65,7 @@ export default function DevDrillholes() {
     setProblem(null)
     try {
       const bytes = await packageBytes(files)
-      const next = open(bytes)
+      const next = open(bytes, mine)
       if (turn.current !== mine) return
       setOpened(next)
       setStatus('idle')
@@ -102,6 +104,8 @@ export default function DevDrillholes() {
   }
   return (
     <Explorer
+      key={opened.version}
+      bytes={opened.bytes}
       data={opened.data}
       sites={opened.sites}
       aside={

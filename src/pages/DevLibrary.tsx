@@ -232,11 +232,12 @@ const devEntries: DevEntry[] = [
   {
     title: 'BC drillhole explorer',
     description:
-      'Mineral drillholes, drilling reports not digitized yet and coal boreholes on a map, with each hole in 3D and its geology and assays by depth. Opens a data package you have; the site includes no drillhole data.',
+      'Open a BC drillhole package to explore geology and assays in 3D, cut sections and check estimates against hidden holes. Includes map views for coal boreholes and reports awaiting digitization.',
     href: '/dev/drillholes',
     icon: Drill,
     color: 'bg-rose-700',
     label: '/dev/drillholes',
+    subpages: [{ label: 'Interpolation checks', href: '/dev/drillholes?check=1' }],
   },
   {
     title: 'Walking distance',

@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { DashboardFrame } from '@/components/ui/dashboard-workspace'
 import { FileDropField } from '@/components/ui/file-drop-field'
 import type { PickedFile } from '@/components/ui/picked-files'
@@ -14,6 +15,7 @@ export function PackageGate({
   onFiles: (files: PickedFile[]) => void
   onError: () => void
 }) {
+  const [params] = useSearchParams()
   return (
     <DashboardFrame className="items-center md:pt-16">
       <section aria-labelledby="drillhole-gate" className="w-full max-w-lg rounded-xl border bg-card p-6">
@@ -21,8 +23,13 @@ export function PackageGate({
           BC drillhole explorer
         </h1>
         <p className="mt-2 text-sm">
-          Open the data package to see the holes on a map, in 3D and down each log. Choose{' '}
-          <strong className="font-medium">bc-drillholes-package.zip</strong>, or its folder if your browser unzipped it.
+          {params.get('check') === '1'
+            ? 'Open your package to compare estimates at 25, 50 and 100 m against measured assays. The checks start automatically.'
+            : 'Pick a hole on the map or in the table to open its 3D view and log. Use Interpolation checks to compare estimates across the package.'}
+        </p>
+        <p className="mt-2 text-sm">
+          Choose <strong className="font-medium">bc-drillholes-package.zip</strong>, or its folder if your browser
+          unzipped it.
         </p>
         <FileDropField
           label="Drillhole data package"
