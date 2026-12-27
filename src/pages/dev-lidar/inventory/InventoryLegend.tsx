@@ -1,3 +1,4 @@
+import { stemThemes, stemPairs } from './stems/themes'
 import { LegendItem, MapLegendNote, MapLegendPanel, MapSteppedLegend } from '@/components/ui/map-panels'
 import { SPECIES_NAMES } from './allometry'
 import {
@@ -19,6 +20,7 @@ export const INVENTORY_COLOUR_OPTIONS = [
   { value: 'texture', label: 'Crown texture' },
   { value: 'structure', label: 'Point-cloud assessment' },
   { value: 'review', label: 'Review status' },
+  ...Object.entries({ ...stemPairs, ...stemThemes }).map(([value, { title }]) => ({ value, label: title })),
 ] as const
 
 const REVIEW_LABELS: Record<keyof typeof INVENTORY_REVIEW_COLOURS, string> = {
@@ -43,7 +45,11 @@ export function InventoryLegend({ colour }: { colour: string }) {
       aria-label="Inventory map legend"
     >
       <div className="space-y-1.5 text-xs text-muted-foreground">
-        {colour === 'species' ? (
+        {stemThemes[colour] ? (
+          stemThemes[colour].legend.map(([label, fill]) => (
+            <LegendItem key={label} color={fill} swatchShape="square" label={label} />
+          ))
+        ) : colour === 'species' ? (
           <>
             {Object.entries(INVENTORY_SPECIES_COLOURS).map(([code, fill]) => (
               <LegendItem key={code} color={fill} swatchShape="square" label={SPECIES_NAMES[code] ?? code} />
@@ -77,7 +83,15 @@ export function InventoryLegend({ colour }: { colour: string }) {
           </>
         ) : null}
         <LegendItem color={INVENTORY_SELECTION_COLOUR} swatchShape="line" label="Selection boundary" />
-        <MapLegendNote>Counts use canopy-apex membership, not fractional crowns.</MapLegendNote>
+        <MapLegendNote>
+          {colour === 'stemInspection'
+            ? 'Review prompts only. Condition and safety are unknown.'
+            : colour === 'stemSupport'
+              ? 'A count alone cannot establish a stem.'
+              : colour.startsWith('stem')
+                ? 'Grey indicates insufficient evidence.'
+                : 'Counts use canopy-apex membership, not fractional crowns.'}
+        </MapLegendNote>
       </div>
     </MapLegendPanel>
   )

@@ -1,3 +1,4 @@
+import { parseCsvRecords } from '@/lib/parseCsv'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
@@ -108,7 +109,7 @@ describe('regional layer assets', () => {
     const rows = inventoryRows(loaded, 'pg-balanced', DEFAULT_RULES, {}, null)
     const csv = inventoryCsv(rows.filter((r) => r.tree.properties.id === first.id))
     expect(csv).toContain('dominant_peaks,peak_span_m,split_peer_labels')
-    expect(csv).toMatch(/"0","","37101"$/)
+    expect(parseCsvRecords(csv)).toMatchObject([{ dominant_peaks: '0', peak_span_m: '', split_peer_labels: '37101' }])
     checks.records[first.id].grouping.peers[0].other++
     expect(() => withStructure(loaded, checks)).toThrow(/split partner/)
     checks.records[first.id].grouping.peers = []

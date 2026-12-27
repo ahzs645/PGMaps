@@ -33,6 +33,12 @@ Each row carries a run/method/core/label ID, canopy-apex location, observed heig
 
 Sources: [Jucker paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC6849852/), [BC TR106](https://www.for.gov.bc.ca/hfd/pubs/docs/TR/TR106.pdf), [ForestTools manual](https://andrew-plowright.r-universe.dev/ForestTools/doc/manual.html), [FORA](https://github.com/fora-platform/fora).
 
+## Compare stems
+
+Open [Stems](/dev/lidar/inventory/?stems=1) for a comparison on the same crowns across all processed cores. **Colour** includes linked diameter and slenderness maps, difference and evidence layers, experimental lower-stem geometry and inspection prompts. **Next change** locates a crown that crosses the H/D threshold when the diameter changes. **Check original returns** reads the full saved samples once, separately from the displayed point subset.
+
+See [Stem measurements, estimates and field checks](lidar-stem-comparison.md) for the model limits, matching an isolated scan, the comparison results and how to reproduce them. The stock calculations keep their existing equations. As before, entering a reviewed DBH in this inventory overrides its modelled diameter.
+
 ## Selection, review and exports
 
 Draw a polygon or import one WGS84 Polygon/MultiPolygon as GeoJSON. Validation rejects unclosed, self-crossing, oversized or invalid-coordinate geometry. Area includes holes and is computed after projection to EPSG:3157. The denominator is intersection with known non-overlapping processing cores, not the whole requested area. Unprocessed land is unknown. Candidate membership uses the observed canopy apex, not fractional crown overlap or measured stem position.

@@ -1,8 +1,10 @@
+import { stemCounts } from '../stems/assessment'
+import { EMPTY_REVIEW } from '../types'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, it, expect } from 'vitest'
 import { examples, exampleShape, unpack, area, inside, rectangle, frame, type Surface } from './grid'
-import { runInventory, defaults } from './inventory'
+import { runInventory, defaults, withStemEvidence } from './inventory'
 import type { Forest } from './model'
 import { terrain, profile, watershed, pixel } from './terrain'
 import { drainageNetwork, pathSample } from './drainage'
@@ -31,6 +33,34 @@ describe('BC property workflow', () => {
         const data = runInventory(s, shape, model, defaults)
         const { cells, stands, property } = data
         const trees = cells.flatMap((c) => c.trees)
+        const stats = stemCounts(trees.map((t) => t.stem))
+        expect([stats.paired, stats.before, stats.after, stats.changed]).toEqual(
+          {
+            quesnel: [1806, 843, 310, 533],
+            thompson: [3835, 1605, 330, 1275],
+            omineca: [4647, 2943, 920, 2023],
+          }[site.value],
+        )
+        expect(
+          trees.every(
+            (t) => t.stem.fit === null && t.stem.lean === null && t.stem.bc === (t.extrapolated ? null : t.dbh),
+          ),
+        ).toBe(true)
+        const first = trees[0]
+        const observed = withStemEvidence(data, {
+          [first.key]: { ...EMPTY_REVIEW, dbh_cm: 32, damage: true, target: true },
+        })
+        const matched = observed.cells.flatMap((c) => c.trees).find((t) => t.key === first.key)!
+        expect(treeRow(matched)).toMatchObject({
+          alternative_dbh_cm: 32,
+          inspection: 'Field concern and target',
+          'DBH cm': first.dbh,
+        })
+        expect(matched.cut).toBe(first.cut)
+        expect(matched.mass).toBe(first.mass)
+        expect(observed.property).toBe(data.property)
+        expect(themes.stemDelta.tree!(first)).toBeTruthy()
+        expect(themes.stemInspection.tree!(matched)).not.toBe(themes.stemInspection.tree!(first))
         const extra = data.review.fine!
         expect(extra.length).toBe({ quesnel: 1025, thompson: 924, omineca: 934 }[site.value])
         expect(new Set(extra.map((d) => d.key)).size).toBe(extra.length)
