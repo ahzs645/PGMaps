@@ -8,10 +8,10 @@ import { halls } from '../indoorMaterials'
 import { venueOf, type Storey } from '../mapFloors'
 import { collector, outline, type Collector, type Spot } from './indoorFaces'
 import { addFloor, around, plates, type Drawings } from './indoorFloor'
-import { clearOfHalls, hallRoofs, roofsOver } from './indoorRoofs'
+import { clearOfFlights, clearOfHalls, hallRoofs, roofsOver } from './indoorRoofs'
 import { addShell, isGlass, shellFaces } from './indoorShell'
 import type { Part } from './part'
-import { addRoundCeiling } from './roundRoom'
+import { clearOfRound, notRound, roundCeiling } from './roundRoom'
 import { CELL, heightGrid, SLAB, slabOf, storeyDrop, storeysWith, zeroOf, type HeightGrid } from './storeys'
 import { isLevel, STOREY } from './venueFloor'
 
@@ -62,7 +62,9 @@ export function indoorParts({ floor, drawings, closed, dark = false }: IndoorInp
   const start = stack.findIndex(({ name }) => name === floor)
   if (start < 0) return []
   const own = hallRoofs(floor)
-  const outside = closed ? clearOfHalls(shellFaces(closed, floor), floor, own) : []
+  const round = floor === '1' ? roundCeiling() : []
+  const cleared = closed ? clearOfFlights(clearOfHalls(shellFaces(closed, floor), floor, own), stack[start].slabs) : []
+  const outside = round.length ? clearOfRound(cleared) : cleared
   /** Their closed models have level plates under each storey, and over the greenhouse's glass roof. */
   const plate = ({ way, material, shape: [a, b, c], high, low }: (typeof outside)[number]) =>
     !way &&
@@ -79,12 +81,12 @@ export function indoorParts({ floor, drawings, closed, dark = false }: IndoorInp
         ),
       ))
   const shell = small ? outside.filter((face) => !plate(face)) : outside
-  const { roofs, ceilings } = roofsOver(shell, stack[start].slabs)
+  const { roofs, ceilings } = roofsOver(round.length ? notRound(shell) : shell, stack[start].slabs)
   const high = heightGrid()
-  for (const { shape } of own)
+  for (const shape of [...own.map((roof) => roof.shape), ...round])
     for (let k = 2; k < shape.length; k++) high.add([shape[0], shape[k - 1], shape[k]], 'high')
   high.each(roofs.set)
-  for (const shape of ceilings) faces.put('ceiling', shape, 'plaster', false)
+  for (const shape of [...ceilings, ...round]) faces.put('ceiling', shape, 'plaster', false)
 
   /** Where a wall of a storey ends: at the slab over it, or at the roof. */
   const topOf = (level: number) => {
@@ -144,7 +146,6 @@ export function indoorParts({ floor, drawings, closed, dark = false }: IndoorInp
   }
 
   const standing = add(start)
-  if (floor === '1') addRoundCeiling(faces)
   // The drawing leaves narrow gaps in the floor, along the edges of ramps and under some walls.
   if (!small)
     standing.gaps().each((x, z, height) => {

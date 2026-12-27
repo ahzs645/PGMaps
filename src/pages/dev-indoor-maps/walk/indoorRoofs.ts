@@ -16,6 +16,8 @@ const UNDER = SLAB - 0.02
 const OVER = UNDER + 0.05
 /** The eaves of a closed roof are at most this far under the lowest of a hall's own. */
 const EAVES = 1
+/** A step's height, and a little. */
+const RISER = 0.18
 /** Whatever lies level over a hall higher than this over its floor is a closed roof or terrace, and is not there inside. */
 const HEAD = 2.2
 /** A hall's own roof is this high over a floor at least at its highest. */
@@ -62,6 +64,21 @@ export function hallRoofs(floor: Storey) {
   })
 }
 
+/** What is left of a face, from the shapes that are. */
+export function leftOf(face: Face, rest: Point[][]): Face[] {
+  if (rest.length === 1 && rest[0] === face.shape) return [face]
+  return rest.flatMap((shape) =>
+    shape.slice(2).map((c, i): Face => {
+      const corners = [shape[0], shape[i + 1], c]
+      const heights = corners.map(([, y]) => y)
+      const { way } = face
+      const along = way ? corners.map(([x, , z]) => x * way[0] + z * way[1]) : [0]
+      const [low, high, from, to] = [heights, along].flatMap((list) => [Math.min(...list), Math.max(...list)])
+      return { ...face, shape: corners, low, high, from, to }
+    }),
+  )
+}
+
 /** The closed buildings without what is under the halls' own roofs. */
 export function clearOfHalls(faces: Face[], floor: Storey, roofs: ReturnType<typeof hallRoofs>): Face[] {
   return faces.flatMap((face) => {
@@ -78,17 +95,48 @@ export function clearOfHalls(faces: Face[], floor: Storey, roofs: ReturnType<typ
         z0 < box[3]
       )
         rest = rest.flatMap((shape) => without(shape, planes))
-    if (rest.length === 1 && rest[0] === face.shape) return [face]
-    return rest.flatMap((shape) =>
-      shape.slice(2).map((c, i): Face => {
-        const corners = [shape[0], shape[i + 1], c]
-        const heights = corners.map(([, y]) => y)
-        const { way } = face
-        const along = way ? corners.map(([x, , z]) => x * way[0] + z * way[1]) : [0]
-        const [low, high, from, to] = [heights, along].flatMap((list) => [Math.min(...list), Math.max(...list)])
-        return { ...face, shape: corners, low, high, from, to }
-      }),
+    return leftOf(face, rest)
+  })
+}
+
+/**
+ * The closed buildings draw a flight and its landing as solid blocks down to one level, with boulders sunk into them,
+ * and all that hangs in the rooms under it. Over a floor only the top of it stays, down to the ceiling that `roofsOver`
+ * makes under each step.
+ */
+export function clearOfFlights(faces: readonly Face[], floors: HeightGrid): Face[] {
+  const middle = ({ shape: [a, b, c] }: Face) => [(a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3]
+  /** What starts at the floor stands on it. */
+  const hangs = (face: Face) => {
+    const [x, z] = middle(face)
+    const floor = Math.max(
+      ...[[x, z], ...face.shape.map((p) => [(p[0] + x) / 2, (p[2] + z) / 2])].map(
+        ([u, w]) => floors.at(u, w) || -Infinity,
+      ),
     )
+    return face.low > floor + 0.3 && face.low < floor + HEAD && (!face.way || face.high > floor + HEAD)
+  }
+  const deep = ({ way, low, high }: Face) => !!way && high - low > 3 * RISER
+  const bottoms = new Set(
+    faces.filter((face) => face.material === 'steps' && deep(face) && hangs(face)).map(({ low }) => low),
+  )
+  if (!bottoms.size) return [...faces]
+  const isBlock = ({ material, low }: Face) => /^(steps|pavers)$/.test(material) && bottoms.has(low)
+  const tops = heightGrid()
+  const heights = new Set(faces.filter((face) => isBlock(face) && face.way).map(({ high }) => high))
+  for (const { way, material, shape, high } of faces)
+    if (!way && /^(steps|pavers)$/.test(material) && heights.has(high)) tops.add(shape, 'high')
+  return faces.flatMap((face) => {
+    const { shape, way, low, high } = face
+    if (isBlock(face) && hangs(face)) {
+      if (!way) return []
+      const least = high - RISER - UNDER
+      return leftOf({ ...face, step: true }, low < least ? without(shape, [(p) => least - p[1]]) : [shape])
+    }
+    const [x, z] = middle(face)
+    const under = tops.at(x, z) - UNDER
+    if (face.material !== 'concrete' || !(low < under) || !floors.has(x, z)) return [face]
+    return leftOf(face, without(shape, [(p) => under - p[1]]))
   })
 }
 

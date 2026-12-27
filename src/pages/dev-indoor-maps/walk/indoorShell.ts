@@ -30,6 +30,8 @@ export interface Face {
   to: number
   low: number
   high: number
+  /** The front or side of a step over a room, which shows from under it: no wall. */
+  step?: boolean
 }
 
 export function shellFaces(closed: ClosedFaces, floor: Storey): Face[] {
@@ -157,10 +159,10 @@ export function addShell(
   const low = slab - (floor === '1' ? 1 : 0) + 0.1
   const most = slab + 5
   const open = openWalls(shell, low, most)
-  shell.forEach(({ material, way, high, low: under }, i) => {
+  shell.forEach(({ material, way, high, low: under, step }, i) => {
     const glass = isGlass(material)
     const part = glass ? 'outside-glass' : 'outside'
-    if (!way || glass || isBar(material) || high < low || under > most) {
+    if (!way || glass || step || isBar(material) || high < low || under > most) {
       for (const shape of open[i]) faces.put(part, shape, material || 'plaster')
       return
     }

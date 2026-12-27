@@ -132,8 +132,8 @@ assert packed.max() < 65535
 proposal = json.loads((page / 'entrances.json').read_text())
 # `fitCampus(original)` in alignment.ts; campusGround.test.ts fails when the two part.
 fit = [
-    [0.33919074438927316, 0.005736962441702585, -13671766.823822519],
-    [0.005736962441702585, -0.33919074438927316, 7150257.085958667],
+    [0.3391907187783565, 0.0057369614207661195, -13671767.010471782],
+    [0.0057369614207661195, -0.3391907187783565, 7150256.3727715425],
 ]
 back = Transformer.from_crs(3857, 3157, always_xy=True)
 doors = []
