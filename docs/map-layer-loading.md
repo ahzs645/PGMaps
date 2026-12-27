@@ -352,6 +352,27 @@ Equal wheel input covers less ground now. A second check at 1250 × 960 held the
 
 ### Local LiDAR inventory
 
+For the [stem comparison](research/lidar-stem-comparison.md), use
+`--journey zoom-in,zoom-out,drag` in the LiDAR production preview.
+Check the saved inventory with `--layer comparison-output-fill --zoom 20 --host .grid`.
+For Quesnel use the property setup below with `--zoom 19 --host .gz`, following
+`comparison-output-fill` for cells and `comparison-output-tops` for stems.
+The following Chromium software-rendered journeys used 1400 × 900 except
+for the saved stem view, which used 1400 × 1150 to keep the drag start clear
+of the expanded legend. Counts describe layer presence only.
+
+| Route under `/dev/lidar/inventory/` | Frames with layer before | Frames with layer after | Matching requests during gestures |
+| --- | ---: | ---: | ---: |
+| Default crowns | 208/208 | 230/230 | 0 |
+| `?property=1` | 206/206 | 226/226 | 0 |
+| `?stems=1` | New view | 234/234 | 0 |
+| `?property=1&stems=1` | New view | 231/231 | 0 |
+
+Both panes use the existing comparison source and camera link. The saved
+comparison starts without the point panel. **Check original returns** reads
+seven point cores in the worker on demand. Switching colours, selection or
+detector reuses the fits. The property comparison reuses the current run.
+
 For tilt use the four-panel Omineca URL and map selector below. Replace the setup with `--setup scripts/map-loading/setups/inventory-tilt.mjs`, omit the zoom override and use `--journey none` to run the tilt action alone. The setup checks that all four canvases survive. The layer check isolates the D8 relief, so inspect the blue vector paths separately in the ordinary view.
 
 | Tilt | Map canvases replaced | D8 relief | CARTO styles / tiles | Esri tiles | Inventory inputs |
