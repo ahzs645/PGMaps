@@ -5,6 +5,7 @@ export interface Peak {
   pixel: number
   h: number
   area: number
+  clipped?: boolean
   outline: XY[][]
 }
 /** Normalised Gaussian, ignoring nodata, then an eight-connected marker watershed.
@@ -101,7 +102,11 @@ export function delineate({ width: w, height: h, canopy: z }: Surface, sigma: nu
       p.h = z[i]
     }
     p.area++
+    // The property is an apex mask. Only missing raster context or the edge
+    // of the source window clips a basin, not the requested parcel boundary.
+    if (i < w || i >= size - w || i % w === 0 || i % w === w - 1) p.clipped = true
     neighbours(i, (j) => {
+      if (!Number.isFinite(z[j])) p.clipped = true
       if (labels[j] === 0 && z[j] > 3) enqueue(j, p.id)
     })
   }

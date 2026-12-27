@@ -82,7 +82,7 @@ import type { SavedMiniApp } from '../miniapps/files'
 import type { MiniMapView } from '@/lib/mapApps/miniApp'
 import type { MiniMapRow } from '@/lib/mapApps/miniMapIndex'
 import type { SharedSkiRoute } from '@/lib/share/skiRoute'
-import { skiEntry, type SkiId } from '../ski/catalogue'
+import { skiEntry, type SkiMapId } from '../ski/catalogue'
 import { useSkiCopies } from '../ski/useSkiCopies'
 import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 import { shownRecents, withRecent } from '../indoor/catalogue'
@@ -137,12 +137,12 @@ export function useMapWorkspace({
   // Opened from Field, the live map still shows Field's view, so it returns to Explorer's own.
   const [special, setSpecial] = useState<
     | { kind: 'indoor'; returnTo?: TabCamera; link?: IndoorLink }
-    | { kind: 'ski'; id: SkiId; downloads: boolean; shared?: SharedSkiRoute }
+    | { kind: 'ski'; id: SkiMapId; downloads: boolean; shared?: SharedSkiRoute }
   >()
   const indoor = special?.kind === 'indoor' ? special : undefined
   const ski = special?.kind === 'ski' ? special : undefined
   const skiFiles = useSkiCopies()
-  function openSki(id: SkiId, downloads = false, shared?: SharedSkiRoute) {
+  function openSki(id: SkiMapId, downloads = false, shared?: SharedSkiRoute) {
     setMiniMap(undefined)
     setSpecial({ kind: 'ski', id, downloads, shared })
     navigate('explore')

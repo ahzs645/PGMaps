@@ -185,6 +185,8 @@ export function resolveLidarRoute(pathname: string, search: string) {
     const stock = params.get('stock')
     if (stock === 'biomass' || stock === 'carbon') canonical += '&stock=' + stock
   }
+  if (tool?.id === 'inventory' && params.get('stems') === '1' && !canonical.includes('stock='))
+    canonical += (canonical.includes('?') ? '&' : '?') + 'stems=1'
   if (tool?.id === 'forsite') {
     const lesson = params.get('example')
     const site = params.get('site')

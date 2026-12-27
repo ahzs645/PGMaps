@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { hillItems, type SkiHill } from './skiHill'
-import { skiDestinations } from './skiDestinations'
+import { skiMaps } from './skiDestinations'
 import {
   hiddenLines,
   hillOnPicture,
@@ -21,7 +21,7 @@ import {
 
 const data = 'src/pages/dev-ski-hills/data/'
 const read = <T>(file: string) => JSON.parse(readFileSync(data + file, 'utf8')) as T
-const hills = Object.values(skiDestinations).map(({ id, name }) => ({
+const hills = Object.values(skiMaps).map(({ id, name }) => ({
   id,
   name,
   hill: read<SkiHill>(id + '.json'),

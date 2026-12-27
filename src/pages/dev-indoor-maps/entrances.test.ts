@@ -31,7 +31,7 @@ describe('UNBC entrance estimates', () => {
     expect(rows[1].indoorDoor).toBeNull()
     expect(rows[3]).toMatchObject({ floor: '1', level: '1.25', height: 1 })
     const survey = entranceSurvey(rows)
-    expect(survey.features.map((e) => e.properties.gap_m)).toEqual([11.5, 1.8, 11.5, 10.9])
+    expect(survey.features.map((e) => e.properties.gap_m)).toEqual([11.3, 1.5, 11.3, 11.3])
     expect(survey.features.map((e) => e.properties.terrain_cgvd2013_m)).toEqual([765.3, 766.2, null, 761.3])
     for (const { properties: p, geometry: g } of survey.features) {
       expect(g.coordinates).toHaveLength(p.room === '07-211' ? 2 : 3)
@@ -76,7 +76,7 @@ describe('UNBC entrance estimates', () => {
     const sport = paths.find((w) => w.storey === '14-2')!
     expect(sport.path[0]).toEqual(sportTrail(revised).coordinate)
     expect(sport.path.at(-1)).toEqual(sportStop.coordinate)
-    expect(deck.busRamp?.fraction).toBeCloseTo(0.66, 2)
+    expect(deck.busRamp?.fraction).toBeCloseTo(0.675, 2)
     for (const row of rows) {
       const index = row.sill!
       expect(index, row.room).toBeGreaterThan(0)

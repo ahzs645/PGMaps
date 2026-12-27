@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert } from 'react-native'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
-import { skiDestinations } from '@/pages/dev-ski-hills/skiDestinations'
+import { nordicDestinations, skiDestinations } from '@/pages/dev-ski-hills/skiDestinations'
 import { DangerButton } from '../components/native/DangerButton'
 import { Progress } from '../components/native/Progress'
 import { RowContent } from '../components/native/RowContent'
@@ -9,7 +9,7 @@ import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import { Sheet } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
 import { sizeLabel } from '../offline/area'
-import { hillBytes, hills, type SkiId } from './catalogue'
+import { hillBytes, hills, type SkiId, type SkiMapId } from './catalogue'
 import { publishedVersion } from './storage'
 import type { OpenHill } from './useHill'
 import type { SkiCopies } from './useSkiCopies'
@@ -107,6 +107,7 @@ export function HillsSheet({
   visible,
   close,
   choose,
+  openOnline,
 }: {
   id: SkiId
   open?: OpenHill
@@ -114,11 +115,22 @@ export function HillsSheet({
   visible: boolean
   close(): void
   choose(id: SkiId): void
+  /** A map that is only online covers the screen, so it opens once the sheet has gone. */
+  openOnline(id: SkiMapId): void
 }) {
+  const next = useRef<SkiMapId | undefined>(undefined)
   const destination = skiDestinations[id]
   const data = open?.content.data
   return (
-    <Sheet visible={visible} title="Ski Hills" onClose={close}>
+    <Sheet
+      visible={visible}
+      title="Ski Hills"
+      onClose={close}
+      onDismiss={() => {
+        if (next.current) openOnline(next.current)
+        next.current = undefined
+      }}
+    >
       <FieldGroup.Section title="Choose a hill">
         {hills.map((h) => (
           <ListItem
@@ -131,6 +143,20 @@ export function HillsSheet({
               </Supporting>
             }
             onPress={() => choose(h.id)}
+          >
+            {h.name}
+          </ListItem>
+        ))}
+        {Object.values(nordicDestinations).map((h) => (
+          <ListItem
+            key={h.id}
+            testID={'ski-hill-' + h.id}
+            leading={<RowIcon name={ROW_ICONS.online} />}
+            supportingText={<Supporting>{h.place + ' · Cross-country · Online'}</Supporting>}
+            onPress={() => {
+              next.current = h.id
+              close()
+            }}
           >
             {h.name}
           </ListItem>

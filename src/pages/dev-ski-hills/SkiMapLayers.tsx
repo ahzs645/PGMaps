@@ -333,6 +333,8 @@ function addLayers(
       minzoom: 14,
       filter: ['!', CLOSED],
       layout: {
+        // Nordic way order records a survey path, not a permitted travel direction.
+        visibility: hill.nordic ? 'none' : 'visible',
         'symbol-placement': 'line',
         'symbol-spacing': 60,
         'icon-image': 'ski-arrow',

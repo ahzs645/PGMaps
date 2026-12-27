@@ -48,6 +48,9 @@ files are ignored.
   every 0 is a result below the laboratory's limit. About 31, in the eight 1949
   holes of report 44, are zeros the report itself gives. Never label a 0 as a
   grade, or treat an empty result as 0.
+- Drop rows with a missing, negative, equal or reversed depth interval. The map and
+  the log both leave out negative or non-numeric grades (including a qualifier in
+  a numeric column). Show the counts in the hole's warnings. The source stays intact.
 
 ## How the record is worked out
 
@@ -108,24 +111,44 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
   and the ranks placed on a bell curve, so a few rich samples weigh no more than they
   should, and each cell is worked out by simple kriging from the 24 nearest lengths,
   at most 4 from one hole. It is empty unless two holes are in reach. The nugget (0.4)
-  and range (120 m) are fixed. **It must keep its check beside it**: each hole is
-  hidden in turn, and the page says how often what the others called likely (a chance
-  of a half or more) was right, in one line. The counts, and that it is no mineral
-  resource estimate, are behind the (i) on that line: never drop either. **Only an
-  estimate its check bears out (`isBorneOut`: right at least half the time) is drawn
-  solid**; the rest stays faint. It opens on the highest grade, up to the middle one,
-  that passes. Call it an estimate between holes; never use the words resource,
-  reserve, tonnage or value for it. It runs in a worker, phones included.
-- **Why chances** (December 2026, hiding each hole on the real package, gold and
-  copper): no method was much better at telling rich ground from poor. Inverse
-  distance to the first, second or third power, on grades or their logarithms;
-  kriging fitted to each report; a search flattened or stretched along the best
-  direction: all ranked the hidden lengths about alike. Kriging of the ranks was
-  better at saying how sure it is, which is what is drawn: over every report, likely
-  was right for 69% of gold lengths at 0.1 ppm and 81% of copper at 200 ppm, and
-  0.5 ppm gold for 54%. It is still wrong more often than right in about one report
-  and grade in six. Fitting the nugget and range to a report, or to its own check, did
-  no better, so neither was added.
+  and range (120 m) are fixed. **Only recorded directions** leaves out uncertain
+  paths for the calculation and its check. It keeps all traces in view. This does
+  not verify the elevations or supply downhole surveys.
+- **Checking the estimate** (`holdOut`): hide each whole hole before ranking the
+  remaining lengths and locating the cut-offs on that curve. Fit the drawing to
+  all eligible holes separately. A hidden length can be tested only with two
+  other holes in reach. Keep coverage (tested / eligible), precision (correct /
+  likely) and recall (correct / measured hits among tested lengths) together.
+  Likely means a chance of at least half. The (i) gives counts, grid spacing
+  and the statement that this is not a mineral resource estimate. The figures
+  describe this report at the chosen cut-off. Nearby lengths are correlated.
+- **Solid colour** (`isBorneOut`): require 50 tested lengths and 10 likely calls
+  across at least two hidden holes, with half or more of those calls correct.
+  These are display safeguards. Even a passing check may miss most hits. Open
+  on the highest passing grade up to the middle one with enough cells, otherwise
+  the lowest. Keep the others faint. Call it an estimate between holes. Never use
+  resource, reserve, tonnage or value to describe it. It runs in a worker.
+- **Interpolation checks** in the explorer header or the Dev Library
+  (`/dev/drillholes?check=1`) runs `validation.ts` in a worker on the open package.
+  Closing the dialog cancels a run. Completed results remain available until
+  the package changes or the explorer closes. Choose the metal and cut-off to
+  compare search distances. The **3D** button opens the report with the most
+  tested intervals among those meeting the solid colour rule at that setting.
+  If none qualify, it opens the most tested report with faint estimates. The 3D
+  view checks that report alone and may use terrain corrections. The CSV contains
+  aggregate results for all settings. Missing ratios are blank.
+- **Run the same checks from the command line** with
+  `npx tsx scripts/drillholes/check-estimates.ts /path/to/bc-drillholes-package.zip`.
+  This writes aggregate JSON to stdout for every metal, cut-off (ppm) and reach
+  (metres). It uses recorded heights with the flat fallback, no elevation tiles,
+  all directions, and one model per report. Totals pool the lengths, so densely
+  drilled reports count more. A ratio without a denominator is null. The same
+  lengths appear in several settings. Never sum counts across settings.
+- **Why rank kriging**: earlier comparisons on gold and copper found similar
+  rankings with inverse distance and fitted kriging, but better probability
+  estimates from kriging the ranks. Those historical checks used a shared rank
+  transform. Re-run comparisons with the whole-hole exclusion above before
+  choosing a new model. A wider reach changes which intervals can be checked.
 - **Charts** (`summary.ts`): grade by rock counts metres that are both assayed and
   logged, split evenly where rows overlap. Two metals are compared by rank, so one
   very rich sample does not decide it, and only where both were assayed.
@@ -151,6 +174,13 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
   the estimate, and a slice's place. The key is one strip in the corner
   (`ViewKey.tsx`), pressed for every colour by name. Do not add rows above or below
   the view.
+- **Camera shortcuts** in View settings reset the view. Plan opens north up.
+  Along opens the slice through the hole. Across cuts perpendicular to Along
+  through the marked depth, or the midpoint. For near-vertical holes the
+  reference is west to east. Plan and sections use parallel projection,
+  including for picking. The vertical grid follows the slice. The chosen hole
+  keeps a label, and the mark and pointer give downhole depth and the reading.
+  Labels, collars and marks outside the slab stay hidden.
 - **The estimate is drawn as smooth surfaces** (`shells.ts`) round chances of 30%,
   50% and 75%: a haze where the grade is possible round a body where it is likely.
   Smoothing may change how it looks, not where it is: a surface stays between the cell
@@ -158,7 +188,9 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
   would else be full of pinholes), and nothing is drawn above the ground, shown or
   hidden. Do not blur the chances to make it smoother. With a slice on, the surfaces
   give way to the cut itself, fading with the chance and at the edge of the estimate.
-  Holes are drawn at half their width while the estimate is on, or many would hide it.
+  Teal denotes the model. Warm bars keep their measured grades, with wider
+  bars at and above the chosen cut-off. A surface may bridge a pinhole only
+  using a cell with an estimate. Sections skip the 3D surface calculation.
 - **Heights and ground** stretch every height 2, 3 or 5 times and
   set how solid the ground is, down to hidden. Stretching is a matter of drawing only
   (`stretched` in `geometry.ts`): picking, slices and depths stay in true metres, and

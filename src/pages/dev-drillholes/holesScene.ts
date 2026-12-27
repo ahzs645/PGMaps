@@ -5,12 +5,15 @@ import { surfaceReader, type Surface } from '@/lib/drillholes/ground'
 import { directionOf } from '@/lib/drillholes/checks'
 import {
   across,
+  depthsInSlice,
+  fromMiddle,
   neighbours,
   pickHole,
   pointAt,
   stretched,
   type DrawnHole,
   type PlacedHole,
+  type Point,
   type Slice,
 } from '@/lib/drillholes/geometry'
 import { uncovered, type Span } from '@/lib/drillholes/intervals'
@@ -21,6 +24,7 @@ export interface Bar extends Span {
   color: string
   /** Times as thick as usual. */
   width?: number
+  reading?: string
 }
 
 interface Place {
@@ -55,7 +59,7 @@ export interface HolesScene {
   /** The ground the holes start from, which no estimate rises above. Not `drawn`, the grid is flat, as with none. */
   ground: (surface: Surface | null, drawn: boolean) => void
   /** Points the camera at a hole and its neighbours, or at every hole; square to the slice if there is one. */
-  frame: (id: string, slice: Slice | null, whole?: boolean) => void
+  frame: (id: string, slice: Slice | null, whole?: boolean, plan?: boolean) => void
   /** Nearer (under 1) or further, within the limits the wheel has. */
   zoom: (factor: number) => void
   /** Turns the camera square to the slice, from where it is. */
@@ -128,6 +132,10 @@ export function mountHolesScene(
   element.append(renderer.domElement)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(38, 1, 1, 1e5)
+  // OrbitControls keeps the same pan and zoom gestures. In plan and section, use its scale
+  // at the target for every depth, so distant holes do not shrink or shift towards the centre.
+  const parallel = new THREE.OrthographicCamera()
+  let flat = false
   const orbit = new OrbitControls(camera, renderer.domElement)
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 2.6))
   const sun = new THREE.DirectionalLight(0xffffff, 1.4)
@@ -139,7 +147,9 @@ export function mountHolesScene(
   let surface: Surface | null = null
   let level = 0
   let chosen = ''
-  let lastBarsOf: Parameters<HolesScene['paint']>[1] = () => []
+  const intervals = new Map<string, readonly Bar[]>()
+  const intervalAt = (hole: DrawnHole, depth: number) =>
+    intervals.get(hole.site.id)?.find(({ from, to }) => from <= depth && depth < to)
   let shown: Slice | null = null
   let marked: Place | null = null
   let pointed: Place | null = null
@@ -236,7 +246,41 @@ export function mountHolesScene(
   let landMesh: THREE.Mesh | null = null
   const scale = document.createElement('span')
   scale.className = 'pointer-events-none absolute left-1 top-1 rounded-sm bg-card/80 px-1 text-2xs'
-  element.append(scale)
+  const tag = document.createElement('span')
+  tag.className =
+    'pointer-events-none absolute max-w-[65%] truncate rounded-md border bg-card/95 px-1.5 py-0.5 text-2xs font-medium tabular-nums text-foreground shadow-sm'
+  tag.hidden = true
+  element.append(scale, tag)
+  const metres = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 1 })
+
+  // Clip the labels and marks just like the rock, including when the slice misses the collar.
+  const visible = (point: Point) => !shown || Math.abs(fromMiddle(shown, point)) <= shown.width / 2 + 1e-6
+  const label = (view: THREE.Camera, width: number, height: number) => {
+    const selected = holes.find(({ site }) => site.id === chosen)
+    const entry = selected && shown ? depthsInSlice(shown, selected)?.[0] : 0
+    const focus = find(pointed) ?? find(marked)
+    const hole = focus?.hole ?? selected
+    const depth = focus?.depth ?? (hole && entry !== undefined ? entry / hole.perMetre : undefined)
+    if (!hole || depth === undefined) {
+      tag.hidden = true
+      return
+    }
+    const screen = new THREE.Vector3(...pointAt(hole, depth * hole.perMetre)).project(view)
+    tag.hidden = Math.max(Math.abs(screen.x), Math.abs(screen.y), Math.abs(screen.z)) > 1
+    if (tag.hidden) return
+    const text = [
+      hole.site.name,
+      (focus || depth > 0) && metres.format(depth) + ' m',
+      focus && intervalAt(hole, depth)?.reading,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    if (tag.textContent !== text) tag.textContent = text
+    const x = ((screen.x + 1) * width) / 2
+    const y = ((1 - screen.y) * height) / 2
+    tag.style.left = Math.max(0, x + 10 + tag.offsetWidth < width - 44 ? x + 10 : x - tag.offsetWidth - 10) + 'px'
+    tag.style.top = Math.max(0, Math.min(height - tag.offsetHeight, y - tag.offsetHeight / 2)) + 'px'
+  }
 
   const ghosts = segments(
     holes.flatMap((hole) => [...hole.top, ...pointAt(hole, hole.length)]),
@@ -268,7 +312,22 @@ export function mountHolesScene(
     camera.near = Math.max(0.1, distance / 500)
     camera.far = distance + size * 40
     camera.updateProjectionMatrix()
-    renderer.render(scene, camera)
+    if (flat) {
+      const half = distance * Math.tan((camera.fov * Math.PI) / 360)
+      parallel.top = half
+      parallel.bottom = -half
+      parallel.right = half * camera.aspect
+      parallel.left = -parallel.right
+      parallel.near = 0.1
+      parallel.far = orbit.maxDistance * 4
+      parallel.quaternion.copy(camera.quaternion)
+      parallel.position.copy(orbit.target)
+      parallel.translateZ(orbit.maxDistance * 2)
+      parallel.updateProjectionMatrix()
+    }
+    const view = flat ? parallel : camera
+    renderer.render(scene, view)
+    label(view, width, height)
   }
   /** One frame however many things changed: a turn of the slice moves the camera and the planes. */
   let waiting = 0
@@ -284,6 +343,24 @@ export function mountHolesScene(
     scene.remove(grid)
     grid.geometry.dispose()
     grid = null
+  }
+  /** A section needs its own vertical grid. The surface grid would be a single line seen edge-on. */
+  const sectionGrid = (slice: Slice, half: number, step: number) => {
+    const normal = new THREE.Vector3(...across(slice))
+    const along = new THREE.Vector3(normal.z, 0, -normal.x)
+    const centre = orbit.target.clone()
+    centre.addScaledVector(normal, -fromMiddle(slice, centre.toArray()))
+    const points: number[] = []
+    const run = (x: number, y: number) => points.push(centre.x + x * along.x, centre.y + y, centre.z + x * along.z)
+    for (let away = -half; away <= half; away += step) {
+      run(away, -half)
+      run(away, half)
+      if (Math.abs(away * tall) <= half) {
+        run(-half, away * tall)
+        run(half, away * tall)
+      }
+    }
+    return points
   }
   /** Lines a round number of metres apart, on the ground where it is known. */
   const placeGrid = () => {
@@ -307,14 +384,17 @@ export function mountHolesScene(
         if (!line.some(Number.isNaN)) points.push(...line)
       }
     }
-    for (let away = -half; away <= half; away += step) {
-      run([east + away, south - half], [east + away, south + half])
-      run([east - half, south + away], [east + half, south + away])
-    }
-    grid = segments(points, rule)
+    if (!shown)
+      for (let away = -half; away <= half; away += step) {
+        run([east + away, south - half], [east + away, south + half])
+        run([east - half, south + away], [east + half, south + away])
+      }
+    grid = segments(shown ? sectionGrid(shown, half, step) : points, rule)
     grid.frustumCulled = false
     scene.add(grid)
-    scale.textContent = [`Grid ${step} m`, tall !== 1 && `heights ×${tall}`, moved].filter(Boolean).join(' · ')
+    scale.textContent = [`Grid ${step} m`, flat && 'parallel view', tall !== 1 && `heights ×${tall}`, moved]
+      .filter(Boolean)
+      .join(' · ')
   }
   const dropLand = () => {
     if (!landMesh) return
@@ -346,7 +426,7 @@ export function mountHolesScene(
     for (let pass = 0; pass < CENTRING; pass++) {
       const seen = ends.map((end) => {
         const from = end.clone().sub(centre)
-        return { across: from.dot(right), up: from.dot(over), near: from.dot(direction) }
+        return { across: from.dot(right), up: from.dot(over), near: flat ? 0 : from.dot(direction) }
       })
       distance = seen.reduce(
         (most, { across, up, near }) =>
@@ -367,7 +447,8 @@ export function mountHolesScene(
 
   const paint: HolesScene['paint'] = (selected, barsOf) => {
     chosen = selected
-    lastBarsOf = barsOf
+    intervals.clear()
+    for (const hole of placed) intervals.set(hole.site.id, barsOf(hole))
     build()
     draw()
   }
@@ -375,7 +456,7 @@ export function mountHolesScene(
   const build = () => {
     dropBars()
     const parts = holes.flatMap((hole) => {
-      const spans = lastBarsOf(hole).map((span) => ({
+      const spans = (intervals.get(hole.site.id) ?? []).map((span) => ({
         ...span,
         from: span.from * hole.perMetre,
         to: span.to * hole.perMetre,
@@ -418,7 +499,7 @@ export function mountHolesScene(
     cores.frustumCulled = false
     scene.add(bars, cores)
     const home = holes.find(({ site }) => site.id === chosen)
-    chosenCollar.visible = !!home
+    chosenCollar.visible = !!home && visible(home.top)
     if (home) chosenCollar.position.set(...home.top)
     placeMark()
   }
@@ -426,7 +507,9 @@ export function mountHolesScene(
   /** Where a depth is drawn, and in which hole. */
   const find = (place: Place | null) => {
     const hole = place && holes.find(({ site }) => site.id === place.id)
-    return hole ? { hole, at: pointAt(hole, place.depth * hole.perMetre) } : null
+    if (!hole) return null
+    const at = pointAt(hole, place.depth * hole.perMetre)
+    return visible(at) ? { hole, at, depth: place.depth } : null
   }
   const placeMark = () => {
     const mark = find(marked)
@@ -552,8 +635,13 @@ export function mountHolesScene(
       : []
     solid.clippingPlanes = planes
     line.clippingPlanes = planes
+    collarPoints.clippingPlanes = planes
+    const home = holes.find(({ site }) => site.id === chosen)
+    chosenCollar.visible = !!home && visible(home.top)
+    placeMark()
     land.clippingPlanes = planes
     rule.clippingPlanes = planes
+    placeGrid()
     draw()
   }
 
@@ -574,22 +662,25 @@ export function mountHolesScene(
   }
   const holeUnder = (event: PointerEvent) => {
     const box = element.getBoundingClientRect()
-    const ray = new THREE.Vector3(
+    const pointer = new THREE.Vector2(
       ((event.clientX - box.left) / box.width) * 2 - 1,
       1 - ((event.clientY - box.top) / box.height) * 2,
-      0.5,
     )
-      .unproject(camera)
-      .sub(camera.position)
-      .normalize()
-    const slack = ((PICK_PX / box.height) * camera.fov * Math.PI) / 180
+    const caster = new THREE.Raycaster()
+    caster.setFromCamera(pointer, flat ? parallel : camera)
+    const slack = (PICK_PX / box.height) * 2 * Math.tan((camera.fov * Math.PI) / 360)
     const hit = pickHole(
-      camera.position.toArray(),
-      ray.toArray(),
+      caster.ray.origin.toArray(),
+      caster.ray.direction.toArray(),
       holes,
       shown,
       slack,
-      (hole) => radius * Math.min(thickest(hole), hole.site.id === chosen ? RADIUS.chosenBar : RADIUS.bar),
+      (hole, depth) => {
+        const width = intervalAt(hole, depth / hole.perMetre)?.width ?? 1
+        const bar = hole.site.id === chosen ? RADIUS.chosenBar : RADIUS.bar
+        return radius * Math.min(thickest(hole), bar * width * (estimated ? SLIM : 1))
+      },
+      flat ? camera.position.distanceTo(orbit.target) : undefined,
     )
     return hit && { id: hit.hole.site.id, depth: hit.depth / hit.hole.perMetre }
   }
@@ -685,11 +776,17 @@ export function mountHolesScene(
       placeGrid()
       draw()
     },
-    frame: (id, slice, whole = false) => {
+    frame: (id, slice, whole = false, plan = false) => {
+      flat = !!slice || plan
       // By the true distances: stretched, a group would lose the holes above and below it.
       const near = new Set((whole ? placed : neighbours(placed, id)).map(({ site }) => site.id))
       framed = holes.filter(({ site }) => near.has(site.id))
-      if (fit(holes, OPENING_VIEW).distance <= fit(framed, OPENING_VIEW).distance * LITTLE_FURTHER) framed = holes
+      if (!flat && fit(holes, OPENING_VIEW).distance <= fit(framed, OPENING_VIEW).distance * LITTLE_FURTHER)
+        framed = holes
+      if (slice && !whole) {
+        const crossing = framed.filter((hole) => depthsInSlice(slice, hole))
+        if (crossing.length) framed = crossing
+      }
       const box = boxOf(framed)
       size = box.getSize(new THREE.Vector3()).length() || 100
       level = box.max.y
@@ -699,9 +796,16 @@ export function mountHolesScene(
       const above = OPENING_VIEW.clone()
         .setY(Math.max(OPENING_VIEW.y, height / 2 / first + 0.15))
         .normalize()
-      const from = slice ? new THREE.Vector3(...across(slice)) : above
+      // A tiny south component fixes north at the top at the orbit pole.
+      const from = slice
+        ? new THREE.Vector3(...across(slice))
+        : plan
+          ? new THREE.Vector3(0, 1, 1e-6).normalize()
+          : above
       const { centre, distance } = fit(framed, from)
-      look(centre, from, framed.length < holes.length ? distance * STEP_BACK : distance)
+      // The slab can be far from the collars. Keep its grid centred while the camera is square to it.
+      if (slice) centre.addScaledVector(from, -fromMiddle(slice, centre.toArray()))
+      look(centre, from, !flat && framed.length < holes.length ? distance * STEP_BACK : distance)
       placeGrid()
     },
     zoom: (factor) => {
@@ -721,6 +825,7 @@ export function mountHolesScene(
       dropGrid()
       dropLand()
       scale.remove()
+      tag.remove()
       round.dispose()
       collars.geometry.dispose()
       chosenCollar.geometry.dispose()

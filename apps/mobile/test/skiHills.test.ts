@@ -70,6 +70,9 @@ describe('Ski Hills in Field', () => {
     const target = { hill: 'revelstoke', item: 'critical-path' } as const
     expect(skiMapPath({ hill: 'hart' })).toBe('/dev/ski-hills/?field=1&hill=hart')
     expect(skiMapPath(target)).toBe('/dev/ski-hills/?field=1&hill=revelstoke&item=critical-path')
+    expect(skiMapPath(target, 'conditions')).toBe('/dev/ski-hills/?field=1&hill=revelstoke&conditions=1')
+    expect(skiMapPath({ hill: 'otway' }, 'conditions')).toBe('/dev/ski-hills/?field=1&hill=otway&conditions=1')
+    expect(skiMapPath({ hill: 'otway' }, 'ride')).toBe('/dev/ski-hills/?field=1&hill=otway')
     expect(skiMapPath(target, 'plan')).toBe('/dev/ski-hills/?field=1&hill=revelstoke&plan=1')
     expect(skiMapPath(target, 'ride')).toBe(skiMapPath(target) + '&show=ride')
     expect(skiMapPath({ ...target, item: 'abc&hill=hart' })).toContain('item=abc%26hill%3Dhart')
@@ -84,6 +87,10 @@ describe('Ski Hills in Field', () => {
     postToField(host, { type: 'ski-selection', ...selection })
     const read = (data: string, source = url) => readSkiMessage(site, { url: source, data })
     expect(read(messages[0])).toEqual({ type: 'selection', selection })
+    expect(read(JSON.stringify({ type: 'ski-selection', hill: 'otway' }))).toEqual({
+      type: 'selection',
+      selection: { hill: 'otway' },
+    })
     expect(read(messages[0], url.replace('example.org', 'example.org.invalid'))).toBeUndefined()
     expect(read(messages[0], url.replace('ski-hills', 'other'))).toBeUndefined()
     expect(read(messages[0].replace('hart', 'constructor'))).toBeUndefined()
@@ -125,7 +132,10 @@ describe('Ski Hills in Field', () => {
     ])
   })
   it('searches places and remembers the hill and the recent map', () => {
-    for (const term of ['Prince George', 'hart ski']) expect(matchingHills(term).map((h) => h.id)).toEqual(['hart'])
+    expect(matchingHills('Prince George').map((h) => h.id)).toEqual(['hart', 'otway'])
+    expect(matchingHills('hart ski').map((h) => h.id)).toEqual(['hart'])
+    for (const term of ['Otway', 'Caledonia', 'cross country', 'Nordic'])
+      expect(matchingHills(term).map((h) => h.id)).toEqual(['otway'])
     for (const term of ['Troll', 'Quesnel']) expect(matchingHills(term).map((h) => h.id)).toEqual(['troll'])
     expect(matchingHills('Revelstoke').map((h) => h.id)).toEqual(['revelstoke'])
     expect(matchingHills('snowboard')).toEqual(hills)

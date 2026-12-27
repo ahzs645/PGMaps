@@ -92,7 +92,13 @@ export interface InventoryData {
   }
   crowns: FeatureCollection<InventoryGeometry, TreeAttributes>
 }
-export interface TreeReview {
+export interface FieldObservations {
+  recentLean?: boolean
+  rootMovement?: boolean
+  damage?: boolean
+  target?: boolean
+}
+export interface TreeReview extends FieldObservations {
   status: 'unreviewed' | 'accepted' | 'excluded' | 'split' | 'merged'
   species: string
   dbh_cm: number | null

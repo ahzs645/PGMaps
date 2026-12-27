@@ -322,6 +322,46 @@ describe('a hall with a measured roof', () => {
   })
 })
 
+describe('a room under outdoor stairs', () => {
+  /** Metres along the ramps of 07-239 to the east, and north of the walls beside them, from the stairs' centre. */
+  const round = (along: number, north: number) => {
+    const turn = (15.91 * Math.PI) / 180
+    return spot(
+      25.978 + along * Math.cos(turn) + north * Math.sin(turn),
+      83.46 + along * Math.sin(turn) - north * Math.cos(turn),
+    )
+  }
+  it('has only the smooth concrete over the ramps and the hall by 07-239', () => {
+    for (const [along, height] of [
+      [3, 2.54],
+      [4, 2.99],
+      [5, 3.45],
+    ])
+      for (const side of [-1, 1]) {
+        const place = round(side * along, -1.2)
+        const over = levels('ceiling', ...place)
+        expect(over.length).toBeGreaterThan(0)
+        for (const found of over) expect(Math.abs(found - height)).toBeLessThan(0.03)
+        expect(levels('outside', ...place).filter((found) => found > -0.2 && found < height)).toEqual([])
+      }
+  })
+  it('keeps the lower steps on the side of 07-239 where they are', () => {
+    expect(levels('outside', ...round(0, 5)).some((height) => height > 0 && height < 2)).toBe(true)
+  })
+  it('has no blocks of the stairs beside the Cashier hanging in it', () => {
+    for (const [x, z] of [
+      [3.2, 43.5],
+      [4.5, 42],
+      [6, 42],
+      [7.5, 45],
+    ]) {
+      const found = levels('outside', ...spot(x, z))
+      expect(found.some((height) => height > 2.4)).toBe(true)
+      expect(found.filter((height) => height > 0.1 && height < 2.2)).toEqual([])
+    }
+  })
+})
+
 describe('the ways off a floor', () => {
   const floors: Floor[] = ['B', '1', '2', '3', '4']
   it('have both ends', () => {

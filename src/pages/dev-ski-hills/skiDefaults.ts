@@ -1,4 +1,4 @@
-import { LOOK_IDS, type LookId, type ReliefId } from './looks'
+import { type LookId, type ReliefId } from './looks'
 
 /**
  * What a ski hill opens with before a person has chosen anything, on the website and in PGMaps Field alike. Change a
@@ -10,6 +10,7 @@ export const SKI_DEFAULTS = {
   /** The single trees in 3D: the mapped woods read better as a trail map, and draw faster. */
   trees: false,
   avalanche: false,
-  look: LOOK_IDS[0] as LookId,
+  /** The map follows the theme until a look is chosen; Field draws the same two. */
+  look: { light: 'winter', dark: 'night' } as const satisfies Record<string, LookId>,
   relief: 'normal' as ReliefId,
 } as const

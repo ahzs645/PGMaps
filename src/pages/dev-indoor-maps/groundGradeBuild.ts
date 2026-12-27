@@ -55,11 +55,20 @@ const CORNERS = [
 /** The south face of a wall by Building 03, west to east. The survey has a bank there. Metres over Floor 1 at its foot and head. */
 const LAWN_WALL = {
   ends: [
-    [-122.81368, 53.8917129],
-    [-122.8134839, 53.8917456],
+    [-122.8136817, 53.8917091],
+    [-122.8134856, 53.8917418],
   ].map(cellAt),
   foot: [2.5, 2.42],
   head: [3.86, 4.29],
+}
+/** The lawn beside the light well at the north end of 04, on the drawing's plan. The survey goes from it down into the well. */
+const WELL_LAWN = {
+  ends: [
+    [-35.2, -71.77],
+    [-33.85, -67.06],
+  ] as const,
+  heights: [4.8, 4.87],
+  half: 1.9,
 }
 /** A place in the court between 04, 05, 08 and 09, and the corner of the slot under a bridge that leads out of it. */
 const COURT = cellAt([-122.81385, 53.8933])
@@ -321,7 +330,9 @@ export function buildGrade(
   const yard = bayYard()
   const [front, dock] = [yard.from, yard.to].map(([x, z]) => cellAt(main.at(x, z)))
   const apron = heights[cellOf(front)]
+  const underCanopy = new Set<number>()
   strip(front, dock, yard.half, apron, apron, (cell, height) => {
+    underCanopy.add(cell)
     if (heights[cell] > height) heights[cell] = height
     // Behind the wall too, where the survey has nothing and the map's own ground is higher.
     high[cell] = height
@@ -552,10 +563,13 @@ export function buildGrade(
     if (Number.isFinite(h)) stands[cell] = 1
   })
   // The walk ends at the foot of a flight that goes up over it.
-  const open = paving.map((height, cell) => (pads[cell] > height + 0.3 ? NaN : height))
+  // The survey saw no ground under the canopy of the loading docks, so the paving there only guesses.
+  const open = paving.map((height, cell) =>
+    pads[cell] > height + 0.3 ? NaN : underCanopy.has(cell) && !Number.isNaN(height) ? apron : height,
+  )
   // The raised plaza between Buildings 04 and 08 has paving of its own, over what was surveyed there.
   const raised = ({ look }: OutsidePart) => look === 'deck' || look === 'plant'
-  const repaved = new Set<number>()
+  const repaved = new Set(underCanopy)
   underParts('08-upper-plaza', raised, (cell) => {
     if (Number.isNaN(open[cell])) return
     open[cell] = NaN
@@ -667,6 +681,11 @@ export function buildGrade(
     high[cell] = Math.min(high[cell], height)
     low[cell] = Math.min(low[cell], high[cell])
   })
+  const [lawnFrom, lawnTo] = WELL_LAWN.heights.map((height) => floor1 + height)
+  const [lawnWest, lawnEast] = WELL_LAWN.ends.map(([x, z]) => cellAt(main.at(x, z)))
+  strip(lawnWest, lawnEast, WELL_LAWN.half, lawnFrom, lawnTo, (cell, height) => {
+    low[cell] = high[cell] = height
+  })
   // Steps down to a door between walls, below all that the survey saw, and the floor at their foot.
   const sink = (cell: number, height: number) => {
     for (const row of [-1, 0, 1])
@@ -686,7 +705,8 @@ export function buildGrade(
       strip(at(from), at(to), flight.width / 2, under, under, sink)
     }
   }
-  underParts('residence-1-middle', ({ what }) => what.startsWith('Sunken '), sink)
+  for (const id of ['residence-1-middle', '04-north-pit', '04-north-court'])
+    underParts(id, ({ what }) => what.startsWith('Sunken '), sink)
   underParts(
     'residence-1-middle',
     ({ what }) => what === 'Wall under the upper walk',
@@ -695,6 +715,19 @@ export function buildGrade(
       low[cell] = Math.min(low[cell], high[cell])
     },
   )
+  // A terrace's ground, or a bank against a wall, stands over a walk below it from the wall on. Drawn evenly from cell to
+  // cell it came through the foot of the wall in teeth, so it starts a little way in.
+  open.forEach((height, cell) => {
+    if (Number.isNaN(height)) return
+    for (let row = -WALL_CELLS; row <= WALL_CELLS; row++)
+      for (let column = -WALL_CELLS; column <= WALL_CELLS; column++) {
+        const other = cell + row * columns + column
+        if (!inside[other] && !(top.get(other)! > height + 1)) continue
+        if (!Number.isNaN(open[other]) || Number.isFinite(pads[other])) continue
+        high[other] = Math.min(high[other], height)
+        low[other] = Math.min(low[other], high[other])
+      }
+  })
   const pack = (limit: Float32Array) =>
     Uint16Array.from(limit, (h) => (Number.isFinite(h) ? Math.round((h - base) * 100) : 0))
   return { low: pack(low), high: pack(high), onGround, repaved }

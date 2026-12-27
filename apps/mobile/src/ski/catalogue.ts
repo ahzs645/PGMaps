@@ -1,6 +1,6 @@
-import { skiDestinations, type SkiId } from '@/pages/dev-ski-hills/skiDestinations'
+import { skiDestinations, skiMaps, type SkiId, type SkiMapId } from '@/pages/dev-ski-hills/skiDestinations'
 
-export type { SkiId }
+export type { SkiId, SkiMapId }
 export const skiEntry = {
   id: 'ski-hills',
   title: 'Ski Hills',
@@ -8,12 +8,15 @@ export const skiEntry = {
   tone: 'sky',
 } as const
 export const hills = Object.values(skiDestinations)
-export type SkiDestination = (typeof hills)[number]
+export type SkiDestination = (typeof skiMaps)[SkiMapId]
 export const firstHill = hills[0].id
 export function matchingHills(search: string) {
   const words = search.trim().toLowerCase().split(/\s+/)
-  return hills.filter((h) => {
-    const index = [skiEntry.title, skiEntry.summary, 'snowboard lifts runs', h.name, h.place].join(' ').toLowerCase()
+  return Object.values(skiMaps).filter((h) => {
+    const terms = h.ride
+      ? skiEntry.summary + ' snowboard lifts runs'
+      : 'trail maps cross country cross-country grooming online'
+    const index = [skiEntry.title, terms, h.name, h.place].join(' ').toLowerCase()
     return words.every((word) => index.includes(word))
   })
 }

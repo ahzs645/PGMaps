@@ -195,6 +195,16 @@ Rules for a run:
 
 ## What was measured
 
+### Ski conditions, 27 December 2026
+
+Revelstoke at zoom 12, 1200 × 780 in software Chromium. The existing `ski-run` baseline had 3, 27
+and 30 sampled frames for drag, zoom in and zoom out. With `setups/ski-conditions.mjs`, the isolated
+`ski-conditions` raster had 131, 1 and 1, plus 3 switching from an hour to the day's sun. Neither run
+recorded a missing layer or an empty gesture frame. The drag and release pictures retained the runs
+or raster. Requests to `api.open-meteo.com` and `api.weather.gc.ca` during each gesture were zero.
+The initial warning request failed upstream. These are presence checks. The single-frame zoom
+samples and software rendering say little about smoothness on a device.
+
 ### Sentinel-2 Lab
 
 The [Lytton comparison](sentinel-lab.md) keeps a georeferenced photograph and its dim surroundings on each map. A change of method, metric or site keeps the previous comparison visible and named until the replacement is ready. The failure test in `tests/e2e/sentinel-lab.spec.ts` checks retry and prevents an export while the requested pair is unavailable.
@@ -341,6 +351,27 @@ On 20 December 2026 the same 1400 × 900 check compared the original whole-zoom 
 Equal wheel input covers less ground now. A second check at 1250 × 960 held the camera stops fixed at Marguerite, zooms 11.9 → 13.9 → 11.9 → 9.5 → 11.9, using 700 ms native transitions and 2.5 seconds between stops. The full map requested 9 → 5 Hillcrest reads, 108 → 61 AWS terrain tiles, 44 → 45 CARTO requests and one RFC request both times. MapLibre stream source replacements after initial load fell from four to two. The basemap still loads its own tiles as the camera moves. A fast zoom-out can expose ground beyond the buffer before wider coverage arrives. Software rendering and varying network times limit these checks to layer presence and loading work.
 
 ### Local LiDAR inventory
+
+For the [stem comparison](research/lidar-stem-comparison.md), use
+`--journey zoom-in,zoom-out,drag` in the LiDAR production preview.
+Check the saved inventory with `--layer comparison-output-fill --zoom 20 --host .grid`.
+For Quesnel use the property setup below with `--zoom 19 --host .gz`, following
+`comparison-output-fill` for cells and `comparison-output-tops` for stems.
+The following Chromium software-rendered journeys used 1400 × 900 except
+for the saved stem view, which used 1400 × 1150 to keep the drag start clear
+of the expanded legend. Counts describe layer presence only.
+
+| Route under `/dev/lidar/inventory/` | Frames with layer before | Frames with layer after | Matching requests during gestures |
+| --- | ---: | ---: | ---: |
+| Default crowns | 208/208 | 230/230 | 0 |
+| `?property=1` | 206/206 | 226/226 | 0 |
+| `?stems=1` | New view | 234/234 | 0 |
+| `?property=1&stems=1` | New view | 231/231 | 0 |
+
+Both panes use the existing comparison source and camera link. The saved
+comparison starts without the point panel. **Check original returns** reads
+seven point cores in the worker on demand. Switching colours, selection or
+detector reuses the fits. The property comparison reuses the current run.
 
 For tilt use the four-panel Omineca URL and map selector below. Replace the setup with `--setup scripts/map-loading/setups/inventory-tilt.mjs`, omit the zoom override and use `--journey none` to run the tilt action alone. The setup checks that all four canvases survive. The layer check isolates the D8 relief, so inspect the blue vector paths separately in the ordinary view.
 
@@ -1499,6 +1530,9 @@ Cancelling another 093B096 import left the four images and three numeric grids i
 ## Not built
 
 Known gaps, so nobody assumes they are covered.
+
+- Ski conditions use a hill's packaged terrain and a few weather samples. Turning or zooming the map
+  cannot add forecast detail. The sun model ends at the edge of the terrain package.
 
 - Cloudburst needs a connection for new areas. Its WebGL probe checks the
   centre of the relief. It cannot certify coverage along all four cut edges

@@ -60,6 +60,7 @@ describe('the ground of campus', () => {
   })
 
   it('keeps walks and plazas off the buildings', () => {
+    // Outlines from the printed map, up to a metre off the walls that walks go up to.
     const buildings = site.buildings.flatMap(({ parts }) => parts)
     // These go under a canopy, which the drawing has as part of the building.
     const covered = ['library-walk', 'health-plaza', 'sport-plaza']
@@ -89,7 +90,7 @@ describe('the ground of campus', () => {
     const deep = walked.flatMap(({ id, parts }) =>
       parts
         .flat(2)
-        .filter((p) => buildings.some((part) => on(p, [part]) && Math.min(...part.map((r) => toEdge(p, r))) > 0.7))
+        .filter((p) => buildings.some((part) => on(p, [part]) && Math.min(...part.map((r) => toEdge(p, r))) > 1.1))
         .filter((p) => !atEnd(id, p))
         .map((p) => `${id} ${p.map((v) => v.toFixed(1)).join(' ')}`),
     )

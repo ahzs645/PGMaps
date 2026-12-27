@@ -63,6 +63,15 @@ describe('the 3D view’s key', () => {
     expect(labels([hole], { rock: false, metal: GOLD }, 'light', rocks)).toEqual(['Not detected', '2 ppm or more'])
   })
 
+  it('emphasises observed grades at the estimate cut-off without changing the readings or colour', () => {
+    const paint = { rock: false, metal: GOLD }
+    const mixed = { ...hole, assays: [gold(0, 2, 0), gold(2, 3, 0.49), gold(3, 5, 0.5)] }
+    const bars = barsOf(mixed, paint, 'light', rocks, 4)
+    expect(bars.map(({ reading }) => reading)).toEqual(['Not detected', '0.49 ppm', '0.5 ppm'])
+    expect(bars[2].width).toBeGreaterThan(bars[1].width!)
+    expect(bars.map(({ color }) => color)).toEqual(barsOf(mixed, paint, 'light', rocks).map(({ color }) => color))
+  })
+
   it('says where each colour starts, with the unit once', () => {
     const [low, high] = [gold(0, 5, 0.01), gold(5, 10, 0.3)]
     const mixed = { ...hole, assays: [...hole.assays, low, high] }

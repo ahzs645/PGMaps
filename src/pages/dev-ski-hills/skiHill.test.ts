@@ -19,7 +19,7 @@ import {
   stationFeatures,
   type SkiHill,
 } from './skiHill'
-import { HILLS as ENTRIES } from './hills'
+import { SKI_MAPS as ENTRIES } from './hills'
 import { reliefPlace, WINTER, winterStyle } from './winterStyle'
 
 const read = (id: string) => JSON.parse(readFileSync(new URL(`./data/${id}.json`, import.meta.url), 'utf8')) as SkiHill
@@ -35,11 +35,18 @@ describe.each(HILLS.map((hill) => [hill.id, hill] as const))('%s', (id, hill) =>
     for (const lift of hill.lifts) for (const id of lift.runs) expect(runs.has(id)).toBe(true)
   })
 
-  it('draws runs downhill and lifts uphill', () => {
-    for (const run of hill.runs)
-      for (const part of run.parts) expect(part.line[0][2]).toBeGreaterThanOrEqual(part.line[part.line.length - 1][2])
-    for (const lift of hill.lifts) expect(lift.topM).toBeGreaterThan(lift.bottomM)
-  })
+  if (hill.nordic) {
+    it('keeps cross-country climbs and avoids showing a downhill grooming width', () => {
+      expect(hill.runs.some(({ parts: [{ line }] }) => line[0][2] < line[line.length - 1][2])).toBe(true)
+      expect(runFeatures(hill).features.every((feature) => feature.properties?.width === 0)).toBe(true)
+    })
+  } else {
+    it('draws runs downhill and lifts uphill', () => {
+      for (const run of hill.runs)
+        for (const part of run.parts) expect(part.line[0][2]).toBeGreaterThanOrEqual(part.line[part.line.length - 1][2])
+      for (const lift of hill.lifts) expect(lift.topM).toBeGreaterThan(lift.bottomM)
+    })
+  }
 
   it.each([
     ['desktop', 1100, 800, { top: 30, right: 30, bottom: 30, left: 30 }],

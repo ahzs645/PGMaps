@@ -1,3 +1,5 @@
+import type { Fits } from './stems/scan'
+import { stemCounts } from './stems/assessment'
 import { useMemo, type ReactNode } from 'react'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
@@ -74,7 +76,9 @@ export function MethodTable({
   rules,
   reviews,
   polygon,
+  fits,
 }: {
+  fits?: Fits
   data: InventoryData
   method: string
   rules: InventoryRules
@@ -86,14 +90,14 @@ export function MethodTable({
       new Map(
         data.methods.map((m) => [
           m.id,
-          inventoryRows(data, m.id, rules, reviews, polygon).filter(
+          inventoryRows(data, m.id, rules, reviews, polygon, fits).filter(
             (r) =>
               r.review.status !== 'excluded' &&
               (!data.experimental || data.experimental.cores.includes(r.tree.properties.chunk)),
           ),
         ]),
       ),
-    [data, rules, reviews, polygon],
+    [data, rules, reviews, polygon, fits],
   )
   const left = groups.get(method) ?? []
   return (
@@ -108,7 +112,7 @@ export function MethodTable({
         label="About the method comparison"
         about="Greedy nearest canopy-apex matching within 5 m, one-to-one, within each common core. This is cross-method agreement, not accuracy. ForestTools uses 16 m CHM buffers; neural results use their inference buffers; FORA uses core-only returns. Surface crowns and 3D instances are different objects."
       >
-        Nearest-apex matches within 5 m · agreement, not accuracy
+        Nearest apices within 5 m. DBH pairs compare Jucker and the alternative on each method’s own crowns.
       </TableCaption>
       <TableFrame bordered={false}>
         <EngineeringTable>
@@ -122,12 +126,20 @@ export function MethodTable({
               <ColumnHeader label="Height MAE" unit="m" />
               <ColumnHeader label="Mean distance" unit="m" />
               <ColumnHeader label="Other − selected height" unit="m" />
+              <ColumnHeader label="DBH pairs" />
+              <ColumnHeader label="Median change" unit="cm" />
+              <ColumnHeader label="H/D ≥100" unit="Jucker → alternative" />
+              <ColumnHeader label="Changed" />
+              <ColumnHeader label="Fitted DBH" />
+              <ColumnHeader label="Lower axes" />
             </tr>
           </thead>
           <tbody>
             {data.methods.map((m) => {
               const right = groups.get(m.id) ?? [],
                 match = matchInventories(left, right)
+              const stems = stemCounts(right.map((r) => r.stem))
+              const assessed = right.some((r) => r.stem.fit)
               return (
                 <tr key={m.id} aria-selected={method === m.id}>
                   <td className="text-left">
@@ -143,6 +155,12 @@ export function MethodTable({
                   <td>{number(match.heightMae, 2)}</td>
                   <td>{number(match.mean_distance, 2)}</td>
                   <td>{number(match.height_difference, 2)}</td>
+                  <td>{stems.paired}</td>
+                  <td>{number(stems.median, 2)}</td>
+                  <td>{stems.paired ? stems.before + ' → ' + stems.after : '—'}</td>
+                  <td>{stems.paired ? stems.changed : '—'}</td>
+                  <td>{assessed ? stems.direct : '—'}</td>
+                  <td>{assessed ? stems.axes : '—'}</td>
                 </tr>
               )
             })}

@@ -33,8 +33,8 @@ export function SkiLookOptions({
   relief,
   onRelief,
 }: {
-  look: LookId
-  onLook: (look: LookId) => void
+  look: LookId | null
+  onLook: (look: LookId | null) => void
   relief: ReliefId
   onRelief: (relief: ReliefId) => void
 }) {
@@ -43,6 +43,10 @@ export function SkiLookOptions({
     <div className="space-y-3 text-xs">
       <fieldset className="min-w-0">
         <legend className="mb-1.5 font-semibold uppercase tracking-wide text-foreground">Map look</legend>
+        <label className="mb-2 flex cursor-pointer items-center gap-2">
+          <input type="radio" name={name} checked={look === null} onChange={() => onLook(null)} />
+          Follow theme · Winter or Night
+        </label>
         <div className="grid grid-cols-3 gap-1.5">
           {SKI_LOOKS.map((option) => (
             <label

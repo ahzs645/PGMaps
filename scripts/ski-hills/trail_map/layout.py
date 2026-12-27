@@ -6,11 +6,12 @@ import math
 import numpy as np
 
 from ground import GAME, ROOT, Hill, blur
-from view import choose, every, seen, silhouette, slices
+from view import choose, crest, every, seen, silhouette, slices
 
 ROADS = {"primary", "secondary", "tertiary", "unclassified", "residential", "service"}
 STEP_PX = 8  # between the points kept of a line
 ISLAND_PX = 16  # a shorter piece of a line, seen or hidden, is not worth a break
+GRAZE_PX = 24  # less than the smallest tree painted near the hill
 
 
 def crowded_more(vals, k, at, page0, down):
@@ -33,6 +34,16 @@ def crowded_more(vals, k, at, page0, down):
     page = np.concatenate([[0], np.cumsum((r[1:] + r[:-1]) / 2 * dx)]) * k
     page -= np.interp(at, g, page)
     return g, (page0 - page if down else page0 + page)
+
+
+def grazing(ok, under):
+    """Keeps a line in view where it only grazes a crest, never GRAZE_PX under it: a boundary along a ridge stays whole."""
+    ok = ok.copy()
+    edge = np.flatnonzero(np.diff(np.r_[True, ok, True]))
+    for a, b in zip(edge[::2], edge[1::2]):
+        if under[a:b].max() < GRAZE_PX:
+            ok[a:b] = True
+    return ok
 
 
 def tidy(ok, x, y):
@@ -89,14 +100,24 @@ class Page:
         return np.interp(y, p.gy, p.Gy)
 
     def place(p, a):
-        """Page x and y of places in the hill's metres, how far off they are, and whether they can be seen."""
+        """Page x and y of places in the hill's metres, how far under the crest in front of them, and if they can be seen."""
         x, y, s = p.v.project(*a.T)
-        return p.px(x), p.py(y), s, seen(p.v, x, y, s, p.xs, p.ss, p.top, p.slack)
+        top = crest(x, s, p.xs, p.ss, p.top)
+        return p.px(x), p.py(y), p.py(y) - p.py(top), y >= top - p.slack
+
+    def laid(p, lnglat, step):
+        """A line at even steps on the painted ground. Its own heights are true only at its corners: between them it would
+        sink under a rise in finer ground and count as hidden."""
+        a = every(p.h.local(lnglat), step)
+        a[:, 2] = p.h.height(a[:, 0], a[:, 1])
+        return a
 
     def line(p, lnglat, straight=False):
         """A line's points at even steps along the ground, in tenths of a pixel, and the stretches that are hidden."""
-        a = every(p.h.local(lnglat), p.h.extent / 1500)
-        x, y, _, ok = p.place(a)
+        step = p.h.extent / 1500
+        a = every(p.h.local(lnglat), step) if straight else p.laid(lnglat, step)
+        x, y, under, ok = p.place(a)
+        ok = grazing(ok, under)
         if straight:
             x, y = np.linspace(x[0], x[-1], len(x)), np.linspace(y[0], y[-1], len(y))
         n = max(2, int(np.hypot(np.diff(x), np.diff(y)).sum() / STEP_PX) + 1)
@@ -145,7 +166,7 @@ class Page:
         ids, world, page, ok = [], [], [], []
         for r in p.h.whole["runs"]:
             for q in r["parts"]:
-                a = every(p.h.local(q["line"]), p.h.extent / 170)
+                a = p.laid(q["line"], p.h.extent / 170)
                 x, y, _, s = p.place(a)
                 ids += [r["id"]] * len(a)
                 world.append(a[:, :2])
@@ -164,9 +185,10 @@ class Page:
 
     def scenery(p):
         """Roads as lines and buildings as outlines, in the hill's metres. From the ride package, so OpenStreetMap's."""
-        folder = (
-            GAME / "public/hills" / json.loads((ROOT / "scripts/ski-hills/hills.json").read_text())[p.h.id]["package"]
-        )
+        packages = json.loads((ROOT / "scripts/ski-hills/hills.json").read_text())
+        if p.h.id not in packages:  # Nordic trail maps have no downhill ride package.
+            return [], []
+        folder = GAME / "public/hills" / packages[p.h.id]["package"]
         read = lambda name: json.loads((folder / f"{name}.geojson").read_text())["features"]
         parts = lambda g: g["coordinates"] if g["type"].startswith("Multi") else [g["coordinates"]]
         roads = [

@@ -61,6 +61,12 @@ Within the drainage map, a click just beside a line can select its nearest highl
 5. Review the assumptions under **Model and log settings**. With no conventional inventory the model can still estimate structure. A species group and BEC override lets you test a hypothetical cut. Overrides apply to the entire area. Verify coverages and inspect the calibration map before relying on a total.
 6. Select cells, stands or treetops on the map or through **Table**. Choose a report for height classes, species cohorts, log breakdowns, structure or winter cover. **Download results** builds CSV and GIS files for the full property, including the settings and source names. A profile, when drawn, is included. Use the same rasters, boundary, settings and model revision for repeats. Online inputs can change.
 
+## Compare stems
+
+Open [Property stem comparison](/dev/lidar/inventory/?property=1&stems=1), run a property and select a crown on either map. You can also choose **Compare stems** after a normal run. The property inventory already uses the BC height and crown equation. The comparison holds the same crowns fixed and shows the alternative minus Jucker in centimetres. **Next change** steps through candidates whose H/D crosses 100.
+
+Surface grids cannot supply a stem cross-section. Under **Match a dense scan**, match one isolated stem in metres with height above its base. **Field observations** and matched fits follow the current run and clear on a new run. Download the results before changing properties. The extra evidence appears in the crown and treetop exports and leaves the current stock, log and stand estimates intact. See [the evidence requirements and examples](research/lidar-stem-comparison.md).
+
 ## Tree dots and hybrid biomass
 
 See [Searching for additional crowns](lidar-crown-search.md) for the **Find more trees** review layer and [Forest inventory](/dev/lidar/forsite/) for the slide index and live property views. The three example runs also request a compact set of peaks extracted from LidarBC returns. A failed peak download leaves the canopy shoulder search available.

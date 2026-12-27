@@ -38,7 +38,7 @@ import { MapDark, useMapTheme, useSurfaceTheme } from '../components/theme'
 import { CompactLegend } from '../maps/Legend'
 import type { SkiSelection, SkiTool } from '@/pages/dev-ski-hills/fieldMap'
 import type { Workspace } from '../maps/useMapWorkspace'
-import { skiDestinations } from '@/pages/dev-ski-hills/skiDestinations'
+import { hasRide, skiDestinations } from '@/pages/dev-ski-hills/skiDestinations'
 import { skiSettings, type ChooseSki, type SkiChoices } from './choices'
 import { HillsSheet } from './HillsSheet'
 import { useHill, type OpenHill } from './useHill'
@@ -85,6 +85,24 @@ type Props = Pick<Workspace, 'skiFiles' | 'openSki'> & {
   choose: ChooseSki
 }
 
+/** Nordic terrain and conditions live on the hosted map. The site publishes no downhill files for them. */
+export function SkiMap(props: Props) {
+  const { id } = props.hill
+  if (!hasRide(id))
+    return (
+      <MapDark value={undefined}>
+        <OnlineSkiMap
+          initial={{ hill: id }}
+          tool="conditions"
+          close={({ hill }) => (hasRide(hill) ? props.openSki(hill) : props.close())}
+        />
+      </MapDark>
+    )
+  return <DownhillMap {...props} hill={{ ...props.hill, id }} />
+}
+
+type DownhillProps = Props & { hill: { id: SkiId } }
+
 /** The first map of all waits a moment for its bundled lettering to be put in place. */
 function useGlyphs() {
   const [glyphs, setGlyphs] = useState(bundledGlyphs)
@@ -99,7 +117,7 @@ function useGlyphs() {
 }
 
 /** Opens the hill, from its saved copy or the website, and keeps the list of hills over whatever is showing. */
-export function SkiMap(props: Props) {
+function DownhillMap(props: DownhillProps) {
   const { hill, skiFiles, openSki, active, choose: keep } = props
   const glyphs = useGlyphs()
   const [busy, setBusy] = useState(false)
@@ -158,6 +176,7 @@ export function SkiMap(props: Props) {
           if (!hill.downloads) list(false)
           openSki(id, hill.downloads)
         }}
+        openOnline={(id) => openSki(id)}
       />
     </>
   )
@@ -258,7 +277,7 @@ function HillMap({
   listed,
   list,
   closeList,
-}: Omit<Props, 'choices'> & {
+}: Omit<DownhillProps, 'choices'> & {
   open: OpenHill
   glyphs: string
   choices: SkiChoices
@@ -552,6 +571,7 @@ function HillMap({
   }
   function returnToTrails(next: SkiSelection) {
     setTool(undefined)
+    if (!hasRide(next.hill)) return
     if (next.hill !== id) {
       arriving.current = next
       openSki(next.hill)
@@ -918,6 +938,14 @@ function HillMap({
         )}
         <RideWeather conditions={conditions} changeConditions={changeConditions} />
         <FieldGroup.Section title="Online alternatives">
+          <ListItem
+            testID="ski-online-conditions"
+            leading={<RowIcon name={ROW_ICONS.online} />}
+            supportingText={<Supporting>Sun, wind, snow maps and the 7-day forecast</Supporting>}
+            onPress={() => openFromOptions('conditions')}
+          >
+            Snow and weather
+          </ListItem>
           <ListItem
             leading={<RowIcon name={ROW_ICONS.online} />}
             supportingText={<Supporting>Explore the online trail map and alternative terrain coverage</Supporting>}
