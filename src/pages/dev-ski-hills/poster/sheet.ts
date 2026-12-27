@@ -68,7 +68,7 @@ export class Taken {
 function hiddenOf(line: PictureLine, w: number, h: number): Point[][] {
   const n = line.xy.length / 2
   const cuts = [...(line.off ?? [])]
-  const flipped = { xy: line.xy, off: [0, ...cuts, n].filter((v, i, all) => all.indexOf(v) === all.lastIndexOf(v)) }
+  const flipped = { xy: line.xy, off: [0, ...cuts, n].filter((v, _, all) => all.indexOf(v) === all.lastIndexOf(v)) }
   return (cuts.length ? stretchesOf(cuts[0] === 0 ? { xy: line.xy, off: cuts.slice(1) } : flipped) : []).map((part) =>
     part.filter(([x, y]) => x > 4 && y > 4 && x < w - 4 && y < h - 4),
   )
@@ -255,7 +255,7 @@ export function writeNames(
     const path = letters.map(({ x, y }): Point => [x, y])
     pen.stroke(path, '#ffffff', size * 1.85)
     pen.stroke(path, LIFT_COLOR, size * 1.5)
-    pen.along(found.lettering, size * 1.05, '#ffffff', null)
+    pen.along(found.lettering, size * 1.05, '#ffffff', false)
     claim(found.lettering)
   })
   const missed: string[] = []
