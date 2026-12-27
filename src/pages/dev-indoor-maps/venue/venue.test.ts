@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { strFromU8, unzipSync } from 'fflate'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { packVenue, withDrawRoute } from '../../../../scripts/indoor-maps/pack-venue.mjs'
+import { packVenue, withBearing, withDrawRoute } from '../../../../scripts/indoor-maps/pack-venue.mjs'
 import type { CampusMapData } from '../campusJourney'
 import { withClosures } from '../closureLink'
 import { planTrip } from '../planTrip'
@@ -195,5 +195,12 @@ describe('the venue package', () => {
     expect(text.split('drawRoute(')).toHaveLength(2)
     expect(withDrawRoute(text)).toBe(text)
     expect(() => withDrawRoute('clearRoute(){}')).toThrow(/has changed/)
+  })
+  it('adds setBearing to the visitor once, and refuses one it does not know', () => {
+    const text = strFromU8(files['campus.js'])
+    expect(text.split('setBearing(e)')).toHaveLength(2)
+    expect(text.split('setBearing:m.setBearing')).toHaveLength(2)
+    expect(withBearing(text)).toBe(text)
+    expect(() => withBearing('setPlan:m.setPlan,')).toThrow(/has changed/)
   })
 })

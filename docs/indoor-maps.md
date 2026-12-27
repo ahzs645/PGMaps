@@ -3934,7 +3934,7 @@ campus as this page does, without asking PGMaps anything while it runs. Campus H
 
 | In the package         | What it is                                                                                                                                                                    |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `campus.js`, `assets/` | The packaged visitor, with `drawRoute` added so that it can show a walk it did not find itself. GeoToolkit's `/indoor` has the same method, for the next visitor              |
+| `campus.js`, `assets/` | The packaged visitor, with `drawRoute` to show a walk it did not find itself, and `setBearing` for a screen that knows which way its reader faces. GeoToolkit has the same two |
 | `venue.js`             | `openVenue(campus, worker)`: `planTrip.ts` with the shipped rules, paths, obstacles and landmarks inside it, and the helpers for hours                                        |
 | `venue.json`           | Every organization, mark and room as one flat list, with its hours, phone, logo and the key directions know it by, and every lift, stair and ramp that can be named as closed |
 | `logos/`               | The logos that the list uses. `venue-source.json` says where each came from                                                                                                   |

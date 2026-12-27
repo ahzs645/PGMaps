@@ -34,9 +34,13 @@ export interface DrawnRoute {
   edges: { kind: string; pointsFeet: Point[] }[]
 }
 type DrawnStep = { levelId: number; pointsFeet: Point[] }
+/** `bearing` puts a direction at the top of the step's view, in degrees clockwise from the top of the drawing. */
+export type KioskGuide = StepGuide & { bearing?: number }
 /** The mounted visitor, with the packaged way to show a walk it did not work out itself. */
 export interface KioskView extends Pick<Visitor, 'directions'> {
-  drawRoute?(path: DrawnRoute, steps: DrawnStep[]): { show(index?: number, guide?: StepGuide): void }
+  drawRoute?(path: DrawnRoute, steps: DrawnStep[]): { show(index?: number, guide?: KioskGuide): void }
+  /** The same direction at the top of every other view. Left out, the drawing's own. */
+  setBearing?(degrees?: number): void
 }
 export interface KioskAsk {
   view: KioskView
@@ -63,7 +67,7 @@ export interface KioskTrip {
   sets?: number
   /** Part of it is outdoors, or in a building the visitor does not draw. */
   leaves: boolean
-  show(index?: number, guide?: StepGuide): void
+  show(index?: number, guide?: KioskGuide): void
   /** The same trip on a phone, open at a step. */
   link(index?: number): string
 }

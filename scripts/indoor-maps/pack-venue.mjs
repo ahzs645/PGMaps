@@ -58,6 +58,40 @@ export function withDrawRoute(source) {
   return source.replace(route, () => `drawRoute(c,u){return{${found[0][0]}}},` + route)
 }
 
+/**
+ * Lets whoever mounts the visitor say which way is up, as GeoToolkit's own `setBearing` and a guide's `bearing` do:
+ * for a screen that stays where it is, the way somebody looking at it faces. The visitor is pinned by its digest, so
+ * these are its exact words. Any other text stops the package.
+ */
+const bearing = [
+  // The scene keeps the way it is turned, and the drawing's own way, which depends on the shape of the screen.
+  [
+    'let{initial:n,onStatus:a,onSelect:o,onBuilding:s,layout:c=`docked`,',
+    'let turn,own=0,turnBack=()=>p.move({target:g.target.clone(),zoom:_.zoom,tilt:g.getPolarAngle(),azimuth:turn??own},0);$&',
+  ],
+  [
+    'r=(e>n*1.1?t.bearing?.landscape:t.bearing?.portrait)??0;L=',
+    'own=(e>n*1.1?t.bearing?.landscape:t.bearing?.portrait)??0,r=turn??own;L=',
+  ],
+  // A step has its own way at the top, unless its guide names another.
+  ['top:n=0,bottom:r=0,ms:i=600}){', 'top:n=0,bottom:r=0,ms:i=600,bearing:up}){'],
+  ['s=Math.hypot(o.x,o.z)>1?', 's=up!==void 0?-up*Math.PI/180:Math.hypot(o.x,o.z)>1?'],
+  [
+    'p.setPlan(de,.76),k&&_.zoom<=L*1.01&&xe()}},',
+    '$&setBearing(e){turn=e===void 0?void 0:-e*Math.PI/180,k&&!(te&&I)&&(_.zoom<=L*1.01?xe():turnBack())},',
+  ],
+  // After a walk it goes back to that, and not to the way of its last step.
+  ['(z=new Set,p.setPlan(de,.76))', '(z=new Set,p.setPlan(de,.76),turnBack())'],
+  ['setPlan:m.setPlan,', '$&setBearing:m.setBearing,'],
+]
+export function withBearing(source) {
+  if (source.includes('setBearing')) return source
+  return bearing.reduce((text, [from, to]) => {
+    if (text.split(from).length !== 2) throw Error('The visitor has changed. Check setBearing.')
+    return text.replace(from, () => to.replace('$&', () => from))
+  }, source)
+}
+
 export async function packVenue() {
   const { revision, sha256 } = JSON.parse(readFileSync(pin, 'utf8'))
   const visitor = visitorFiles(readFileSync(archive), sha256)
@@ -71,7 +105,7 @@ export async function packVenue() {
     const worker = strFromU8(visitor[Object.keys(visitor).find((name) => name.startsWith('assets/route.worker-'))])
     const venue = venueList(campus, worker, sha256)
 
-    const files = { ...visitor, 'campus.js': strToU8(withDrawRoute(strFromU8(visitor['campus.js']))) }
+    const files = { ...visitor, 'campus.js': strToU8(withBearing(withDrawRoute(strFromU8(visitor['campus.js'])))) }
     files['venue.js'] = await bundle('venue/open.ts', true)
     files['venue.json'] = strToU8(JSON.stringify(venue) + '\n')
     const sources = json('logos/sources.json')
