@@ -81,7 +81,7 @@ test('pauses at TourControl, previews visibility, seeks, resumes and exports cam
   const errors = await openMission(page)
   const button = (name: string) => page.getByRole('button', { name, exact: true }).first()
   const move = (lon: number, seconds: number) =>
-    `<gx:FlyTo><gx:duration>${seconds}</gx:duration><gx:flyToMode>smooth</gx:flyToMode><LookAt><longitude>${lon}</longitude><latitude>53.9</latitude><range>2600</range></LookAt></gx:FlyTo>`
+    `<gx:FlyTo><gx:duration>${seconds}</gx:duration><gx:flyToMode>smooth</gx:flyToMode><LookAt><longitude>${lon}</longitude><latitude>53.9</latitude><tilt>65</tilt><range>2600</range></LookAt></gx:FlyTo>`
   const tour = `<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><Document>
     <Folder id="plots"><name>Plots</name></Folder>
     <gx:Tour><name>Journey</name><gx:Playlist>${move(-122.8, 0)}
@@ -108,12 +108,17 @@ test('pauses at TourControl, previews visibility, seeks, resumes and exports cam
   await expect(button('Play tour · 2 views')).toBeVisible()
   await expect(button('Hide Plots')).toBeVisible()
   await expect.poll(async () => (await readMission(page)).map.camera.center[0]).toBeCloseTo(-122.6, 3)
+  const pitch = async () => ((await readMission(page)).map.camera as { pitch?: number }).pitch
+  await expect.poll(pitch).toBeCloseTo(65)
   await page.getByText('Tour steps and export').click()
   const json = page.waitForEvent('download')
   await button('Download PGMaps tour').click()
   const stops = JSON.parse(await readFile(await (await json).path(), 'utf8')).stops
   expect(stops[0]).toMatchObject({ holdMs: 250, transitionMs: 1500, pose: { lng: -122.8 } })
   expect(stops[1].pose.lng).toBeCloseTo(-122.6)
+  expect(stops[1].pose.pitch).toBeCloseTo(65)
+  await button('Inspect Plots').click()
+  await expect.poll(pitch).toBeCloseTo(60)
   expect(errors).toEqual([])
 })
 

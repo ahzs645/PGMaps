@@ -34,6 +34,18 @@ export function EarthTour({ node, earth }: { node: Place; earth: Earth }) {
     [node],
   )
   const height = map?.getContainer().clientHeight || 768
+  // The workbench can store pitches through 80°. MapLibre starts at 60°.
+  // Only extend the camera for the requested views while this tour is selected.
+  const maxPitch = moves.reduce((limit, step) => Math.max(limit, Math.min(80, step.view!.pitch)), 0)
+  useEffect(() => {
+    if (!map) return
+    const previous = map.getMaxPitch()
+    if (maxPitch <= previous) return
+    map.setMaxPitch(maxPitch)
+    return () => {
+      if (map.getMaxPitch() === maxPitch) map.setMaxPitch(previous)
+    }
+  }, [map, maxPitch])
   const canSave = moves.length <= TOUR_LIMITS.maxStops && moves.length > 0
 
   function startRun() {

@@ -81,6 +81,8 @@ The browser must support the audio format. External sounds stay silent.
 
 MapLibre supplies Camera placement, terrain and roll. The player approximates
 LookAt range, smooth flights and bounce arcs within map pitch and zoom limits.
+Selecting a tour allows the requested pitch up to the workbench limit of 80°.
+Leaving that tour restores the previous camera limit.
 Individual moves, waits and delays are capped at 60 seconds. Other updates
 such as Create, Delete and changes to coordinates remain in the KML.
 
