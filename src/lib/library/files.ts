@@ -1,10 +1,11 @@
 /**
- * Library items to and from files: GeoJSON, GPX and KML in; GeoJSON and GPX out. Reuses the field
+ * Library items to and from files: GeoJSON, GPX, KML, FIT and TCX in; GeoJSON and GPX out. Reuses the field
  * notes' GPX reader (src/lib/fieldNotes/gpx.ts). KML is read by a parser the caller passes in (the
  * web's `parseKmlText`, the phone's `parseKml`), so this file stays free of either's dependencies.
  */
 import { readGpx } from '../fieldNotes/gpx'
 import type { FieldNote } from '../fieldNotes/notebook'
+import { fitTracks, isTcxText, tcxTracks, watchTitle } from '../fieldNotes/watch'
 import {
   LIBRARY_KINDS,
   MAX_LIST_ITEMS,
@@ -142,11 +143,33 @@ export function itemsFromGpx(gpx: string, at: string, source?: LibrarySource): R
   return { items, skipped: Math.max(0, notes.length - MAX_LIST_ITEMS) }
 }
 
+/** A watch's activities, each one track with its heights. The library keeps no times. */
+function itemsFromWatch(tracks: ReturnType<typeof fitTracks>, source: LibrarySource): ReadItems {
+  const items = tracks.slice(0, MAX_LIST_ITEMS).map(
+    (track): LibraryItemInput => ({
+      kind: 'track',
+      title: watchTitle(track),
+      tags: track.type ? [track.type] : [],
+      geometry: {
+        type: 'LineString',
+        coordinates: track.points.map((p) => (p.ele === undefined ? [p.lng, p.lat] : [p.lng, p.lat, p.ele])),
+      },
+      source,
+    }),
+  )
+  return { items, skipped: tracks.length - items.length }
+}
+
+/** Items in a Garmin FIT activity, which is bytes, not text (`isFitFile` tells). */
+export const itemsFromFit = (name: string, data: Uint8Array) =>
+  itemsFromWatch(fitTracks(data), { name: name.slice(0, 200) })
+
 export type KmlParser = (text: string) => unknown
 
-/** Items in a file by its name and text: `.gpx`, `.kml` (with `kml`), or GeoJSON. */
+/** Items in a file by its name and text: `.gpx`, `.tcx`, `.kml` (with `kml`), or GeoJSON. */
 export function itemsFromFile(name: string, content: string, options: { at: string; kml?: KmlParser }): ReadItems {
   const source: LibrarySource = { name: name.slice(0, 200) }
+  if (isTcxText(content)) return itemsFromWatch(tcxTracks(content), source)
   if (/\.gpx$/i.test(name) || /^\s*<\?xml[^>]*>\s*<gpx\b/i.test(content.slice(0, 300)))
     return itemsFromGpx(content, options.at, source)
   if (/\.kml$/i.test(name) || /<kml\b/i.test(content.slice(0, 500))) {
@@ -157,7 +180,7 @@ export function itemsFromFile(name: string, content: string, options: { at: stri
   try {
     parsed = JSON.parse(content)
   } catch {
-    throw Error('Choose a GeoJSON, GPX or KML file.')
+    throw Error('Choose a GeoJSON, GPX, KML, FIT or TCX file.')
   }
   return itemsFromGeoJson(parsed, source)
 }

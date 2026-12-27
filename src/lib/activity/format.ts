@@ -73,7 +73,7 @@ export function statsRows(stats: ActivityStats, autoPause = false): [label: stri
   )
   const e = stats.elevation
   if (e.source) {
-    const from = e.source === 'dem' ? ' (terrain model)' : ' (GPS, filtered)'
+    const from = { dem: ' (terrain model)', barometer: ' (barometer)', gps: ' (GPS, filtered)' }[e.source]
     rows.push(['Climb' + from, formatHeight(e.ascentM, u)], ['Descent' + from, formatHeight(e.descentM, u)])
   }
   return rows

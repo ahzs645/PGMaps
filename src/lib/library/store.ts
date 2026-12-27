@@ -7,8 +7,10 @@
  * A server store later is one more backend or a sync adapter beside one: records already carry
  * ids, `updatedAt`, `revision` and tombstones, and nothing here assumes a single device.
  */
+import { distanceMetres, geometryCentre } from './geometry'
 import { contentHash, sameContent } from './hash'
 import { queryItems, type LibraryQuery } from './query'
+import { restoreRecords } from './restore'
 import { type ListImportPlan } from './share'
 import {
   EMPTY_LIBRARY,
@@ -19,6 +21,7 @@ import {
   cleanText,
   normaliseContent,
   randomId,
+  readVisits,
   type LibraryFolder,
   type LibraryItem,
   type LibraryItemInput,
@@ -74,6 +77,10 @@ export interface LibraryStore {
     options?: { folderId?: string | null; dedupe?: boolean },
   ): Promise<SaveResult[]>
   update(id: string, patch: ItemPatch): Promise<LibraryItem>
+  /** Adds a visit to an item's journal, now unless `at` says when. The item's shared content is untouched. */
+  checkIn(id: string, note?: string, at?: string): Promise<LibraryItem>
+  /** Takes the visit of that moment out of the journal. */
+  removeVisit(id: string, at: string): Promise<LibraryItem>
   move(ids: readonly string[], folderId: string | null): Promise<void>
   /** Tombstones the items and takes them out of every list. */
   delete(ids: readonly string[]): Promise<void>
@@ -99,6 +106,8 @@ export interface LibraryStore {
   shareId(id: string): Promise<string>
   /** Applies a previewed import: new items, matched ones reused, a same-share-id list replaced. */
   importList(plan: ListImportPlan, options?: { folderId?: string | null }): Promise<LibraryList>
+  /** Puts a backup's records back beside these (`restore.ts`); returns how many items changed. */
+  restore(backup: LibraryRecords): Promise<number>
   subscribe(listener: () => void): () => void
 }
 
@@ -107,6 +116,13 @@ function touch<T extends LibraryRecordBase>(record: T, now: string, patch: Parti
 }
 
 const live = <T extends { deleted?: boolean }>(records: readonly T[]) => records.filter((r) => !r.deleted)
+
+/** A corrected copy of the same place: its kind and name, and no more than 500 m away. */
+function samePlace(a: LibraryItem, b: LibraryItem) {
+  if (a.kind !== b.kind || !a.title || a.title.toLowerCase() !== b.title.toLowerCase()) return false
+  const at = geometryCentre(b.geometry)
+  return at ? distanceMetres(at, a.geometry) <= 500 : !a.geometry
+}
 
 export function createLibraryStore(backend: LibraryBackend, context: LibraryContext): LibraryStore {
   const newId = context.newId ?? (() => randomId())
@@ -234,6 +250,21 @@ export function createLibraryStore(backend: LibraryBackend, context: LibraryCont
         return { change: { items: [next] }, result: next }
       })
     },
+    checkIn(id, note = '', at) {
+      return mutate((records, now) => {
+        const item = findItem(records, id)
+        const visits = readVisits([{ at: at ?? now, note }, ...(item.visits ?? [])])
+        const next = touch(item, now, { visits })
+        return { change: { items: [next] }, result: next }
+      })
+    },
+    removeVisit(id, at) {
+      return mutate((records, now) => {
+        const item = findItem(records, id)
+        const next = touch(item, now, { visits: (item.visits ?? []).filter((visit) => visit.at !== at) })
+        return { change: { items: [next] }, result: next }
+      })
+    },
     move(ids, folderId) {
       return mutate((records, now) => {
         const target = checkFolder(records, folderId)
@@ -333,6 +364,12 @@ export function createLibraryStore(backend: LibraryBackend, context: LibraryCont
         return { change: { lists: [list] }, result: undefined }
       })
     },
+    restore(backup) {
+      return mutate((records, now) => {
+        const change = restoreRecords(records, backup, now)
+        return { change, result: change.items.length }
+      })
+    },
     async shareId(id) {
       const current = findList(await load(), id)
       if (current.shareId) return current.shareId
@@ -358,6 +395,13 @@ export function createLibraryStore(backend: LibraryBackend, context: LibraryCont
           itemIds.push(item.id)
         }
         const replaces = plan.replaces && records.lists.find((list) => list.id === plan.replaces!.id && !list.deleted)
+        // The sender corrected a place the person has been to: its journal goes to the new copy too.
+        for (const before of replaces ? replaces.itemIds : []) {
+          const left = itemIds.includes(before) ? undefined : records.items.find((item) => item.id === before)
+          const index = left?.visits?.length ? added.findIndex((item) => samePlace(item, left)) : -1
+          if (index >= 0)
+            added[index] = { ...added[index], visits: readVisits([...(added[index].visits ?? []), ...left!.visits!]) }
+        }
         const fields = {
           name: plan.shared.name,
           description: plan.shared.description,

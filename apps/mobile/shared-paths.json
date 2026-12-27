@@ -48,6 +48,7 @@
       "file": "packages/geo-toolkit/src/stories/readableStoryColor.ts"
     },
     { "id": "@pgmaps/geo-toolkit/calculations/geo", "file": "packages/geo-toolkit/src/calculations/geo.ts" },
+    { "id": "@pgmaps/geo-toolkit/calculations/tracks", "file": "packages/geo-toolkit/src/calculations/tracks.ts" },
     { "id": "@pgmaps/geo-toolkit/calculations/timeline", "file": "packages/geo-toolkit/src/calculations/timeline.ts" },
     {
       "id": "@pgmaps/geo-toolkit/calculations/timelineChange",

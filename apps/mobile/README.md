@@ -137,7 +137,13 @@ For manual lines and polygons, enable snapping from the ruler and use **Edit** t
 
 **Field → Notes → Library** keeps saved places, routes, tracks and areas in folders and lists (`src/library/`). Search, filter by kind and sort by name, kind, date or **Nearest** to the GPS fix. In **Notes**, **Save to library** copies a note, a placed point, a drawn shape or a finished GPS track; saving the same thing twice keeps one copy. An item's page renames it, moves it to a folder, adds it to a list or shows it on the map. A list's page reorders, removes, renames, shares or deletes. **Show on map** draws the list or item, with waypoints grouped when they crowd; close the notice to clear it.
 
-**Share** sends a copy, never a link to your library: a short list goes as a link to the site's `/s#share=v1.…` page (long lines are simplified to the tolerance the notice gives) and a larger one as a `.pgmaps.json` file. A share link or `pgmaps-field://s#…` link that reaches the phone opens a preview, as does **Import file** (a share file, GeoJSON, GPX or KML) and the link box above it, which takes a trip or list link or the address of a site that publishes its trip. A list's page has **Save the map for offline**: the streets round its places, kept with the other **Offline maps** (`src/offline/tripMap.ts`). The preview can **Show on map** without saving; **Save to library** is one optional tap, and items already in the library are matched by content. The library is its own SQLite database, `field-saved-library.db`, separate from `field-library.db`, whose version belongs to the field store. The site origin comes from the repository's `src/config/site.json` (`EXPO_PUBLIC_PGMAPS_SITE` adds one more origin to accept).
+**Share** sends a copy, never a link to your library: a short list goes as a link to the site's `/s#share=v1.…` page (long lines are simplified to the tolerance the notice gives) and a larger one as a `.pgmaps.json` file. A share link or `pgmaps-field://s#…` link that reaches the phone opens a preview, as does **Import file** (a share file, GeoJSON, GPX, KML, or a watch's FIT or TCX) and the link box above it, which takes a trip or list link or the address of a site that publishes its trip. A list's page has **Save the map for offline**: the streets round its places, kept with the other **Offline maps** (`src/offline/tripMap.ts`). The preview can **Show on map** without saving; **Save to library** is one optional tap, and items already in the library are matched by content. The library is its own SQLite database, `field-saved-library.db`, separate from `field-library.db`, whose version belongs to the field store. The site origin comes from the repository's `src/config/site.json` (`EXPO_PUBLIC_PGMAPS_SITE` adds one more origin to accept).
+
+An item's page has a **Journal**: **Check in now** keeps the time and a note, on this phone only. **Private copy**, off by default, leaves places, notes or the ends of tracks out of what you share. **Settings → Backup** writes one encrypted file with your library, notes, photos and trip plan, and puts one back. The code it shows is the only way to open the file.
+
+To send a mini map ZIP, GPX or list from a computer on the same Wi-Fi, run `npm run phone:send -- <file>` in the repository and scan the code with the phone's camera. Android release builds refuse this transfer; use a file or a link there. See [Library and sharing](../../docs/library-and-sharing.md) for all four.
+
+The search on **Saved** covers everything on the phone, including records inside downloaded maps and mini maps ([Searching what is saved](../../docs/offline-packs.md#searching-what-is-saved)). A trip's sheet has [**Before you go**](../../docs/outdoors-planner-layers.md#before-you-go), which checks its offline maps, forecasts and the phone itself.
 
 ## Taking a field map offline
 
@@ -784,6 +790,9 @@ original file stays untouched. Saved copies appear under **Mini maps** in the Ma
 When you import another ZIP with the same map ID, Field compares it locally and offers
 **Update existing** for a newer revision. Choose **Keep both** to save a separate copy.
 An update preserves the default map. Field never polls a download link.
+The version an update replaced is kept until the next one. Choose **Go back to the previous version**
+under **Mini maps** to return to it, or free its space there. If the newest copy is found damaged, Field
+opens the kept one.
 Search by title, description or layer name, or tap a card to open the map directly.
 With two or more saved Mini maps, tap the title to switch between them.
 Field keeps your location on the map, zoom and orientation when the next map covers that point.

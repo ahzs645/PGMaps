@@ -12,7 +12,8 @@
  *    least a minimum time. GPS wanders a few metres while a phone lies still; that wander is not distance.
  *  - A pause is any run of standing still, crawling slower than the activity's moving speed, waiting for the
  *    first fix or waiting after the last, at least `minPauseS` long. Moving time is elapsed time less pauses.
- *  - Climbing and descent come from DEM elevations when the caller supplies them, otherwise from GPS altitude
+ *  - Climbing and descent come from DEM elevations when the caller supplies them, then from a phone's barometer
+ *    set to sea level by its GPS (`barometer.ts`), otherwise from GPS altitude
  *    with altitudes worse than `maxVerticalAccuracyM` dropped, a running median of five, and a hysteresis
  *    larger than GPS altitude noise. There is no unfiltered GPS climb anywhere in the result.
  *
@@ -69,6 +70,10 @@ export interface ActivityStatsOptions {
   gpsElevationNoiseM?: number
   /** Hysteresis for DEM elevations, metres (the toolkit's `profileTravelTime` default). */
   demElevationNoiseM?: number
+  /** The samples' altitudes are a barometer's (`barometricSamples`), not the GPS's own. */
+  barometric?: boolean
+  /** Hysteresis for barometric altitude, metres. */
+  barometerNoiseM?: number
   /** DEM elevations aligned with `samples` (same length, null where there is none). */
   demElevations?: readonly (number | null | undefined)[]
   /** Seconds a speed is averaged over. */
@@ -85,6 +90,7 @@ export const ACTIVITY_STATS_DEFAULTS = Object.freeze({
   maxVerticalAccuracyM: 20,
   gpsElevationNoiseM: 10,
   demElevationNoiseM: 3,
+  barometerNoiseM: 2,
   speedWindowS: 30,
   seriesCount: 120,
 })
@@ -107,7 +113,7 @@ export interface ActivitySplit {
   partial: boolean
 }
 
-export type ElevationSource = 'gps' | 'dem'
+export type ElevationSource = 'gps' | 'barometer' | 'dem'
 
 export interface ActivityElevation {
   source: ElevationSource | null
@@ -459,7 +465,7 @@ export function activityStats(
   const dem = options.demElevations
   const useDem = !!dem && legs.some((leg) => leg.some((k) => finite(dem[k.index])))
   let dropped = 0
-  const noiseM = useDem ? o.demElevationNoiseM : o.gpsElevationNoiseM
+  const noiseM = useDem ? o.demElevationNoiseM : o.barometric ? o.barometerNoiseM : o.gpsElevationNoiseM
   const elevationAt = new Map<number, number>()
   const climbAt = new Map<number, number>()
   let ascentM = 0
@@ -484,7 +490,10 @@ export function activityStats(
       picked.push({ index: k.index, value: v })
     }
     if (!picked.length) continue
-    const values = useDem ? picked.map((p) => p.value) : runningMedian(picked.map((p) => p.value))
+    // GPS altitude spikes for several fixes at a time. Pressure is averaged before it is kept, and a wider
+    // median would shave every hilltop.
+    const read = picked.map((p) => p.value)
+    const values = useDem ? read : runningMedian(read, o.barometric ? 3 : 5)
     const climb = hysteresisClimb(values, noiseM)
     ascentM += climb.ascentM
     descentM += climb.descentM
@@ -493,7 +502,7 @@ export function activityStats(
       if (climb.steps[i]) climbAt.set(p.index, climb.steps[i])
     })
   }
-  const source: ElevationSource | null = elevationAt.size ? (useDem ? 'dem' : 'gps') : null
+  const source: ElevationSource | null = elevationAt.size ? (useDem ? 'dem' : o.barometric ? 'barometer' : 'gps') : null
   const heights = [...elevationAt.values()]
 
   // Grade classes: stretches of about GRADE_STRETCH_M, classed by the smoothed elevation change across them.
@@ -637,8 +646,9 @@ export function activityStats(
       descentM,
       noiseM,
       dropped,
-      minM: heights.length ? Math.min(...heights) : null,
-      maxM: heights.length ? Math.max(...heights) : null,
+      // Reduced, not spread: a long recording has more fixes than a call may have arguments.
+      minM: heights.length ? heights.reduce((a, b) => Math.min(a, b)) : null,
+      maxM: heights.length ? heights.reduce((a, b) => Math.max(a, b)) : null,
     },
     pauses,
     paused,

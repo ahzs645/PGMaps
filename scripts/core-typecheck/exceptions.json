@@ -14,6 +14,10 @@
       "reason": "Toolkit browser download helper (Blob, object URLs, document). Reached through src/branding/presentation.ts's lazy import('@/lib/download') (branding/pdf.ts, viaReport/html.ts); moving that download out of presentation.ts would drop it."
     },
     {
+      "file": "packages/geo-toolkit/src/calculations/tracks.ts",
+      "reason": "Toolkit: parseTrackFile decodes text with TextDecoder. src/lib/fieldNotes/watch.ts, the one core file that reaches it, calls only parseFit (bytes) and parseTcx (text its caller decoded)."
+    },
+    {
       "file": "packages/geo-toolkit/src/terrain/demLoader.ts",
       "reason": "Toolkit (fix upstream, not here): the DEM tile loader decodes PNG tiles with createImageBitmap and OffscreenCanvas and uses AbortSignal.timeout and Blob. Reached through @pgmaps/geo-toolkit/terrain, whose barrel also exports the pure grid code; split /terrain upstream so the grid code no longer imports the browser tile loader."
     },

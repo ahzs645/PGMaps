@@ -36,8 +36,10 @@ import { itemsToGeoJson, itemsToGpx } from '@/lib/library/files'
 import {
   LIBRARY_KINDS,
   LIBRARY_KIND_LABELS,
+  MAX_NOTES_LENGTH,
   itemLabel,
   listItems,
+  visitSummary,
   type LibraryItem,
   type LibraryKind,
   type LibraryList,
@@ -49,6 +51,11 @@ import { itemStats } from '@/lib/library/stats'
 import type { LibraryStore } from '@/lib/library/store'
 import { pendingFromFile, pendingFromLink, useLibraryRecords, type PendingImport } from '@/lib/library/web/useLibrary'
 import { webLibrary } from '@/lib/library/web/indexedDbBackend'
+import { listToShare } from '@/lib/library/privacy'
+import { describeLeftOut, isPrivate } from '@/lib/share/privacy'
+import { useSharePrivacy } from '@/hooks/useSharePrivacy'
+import { PhoneCode } from '@/components/ui/phone-code'
+import { SharePrivacyControl } from '@/components/ui/share-privacy'
 import { cn } from '@/lib/utils'
 import type { MapLibraryItem } from './map-library-layer'
 
@@ -90,6 +97,7 @@ function itemDetail(item: LibraryItem, folders: ReadonlyMap<string, string>): st
   }
   if (item.folderId && folders.get(item.folderId)) parts.push(folders.get(item.folderId)!)
   if (item.tags.length) parts.push(item.tags.map((t) => `#${t}`).join(' '))
+  if (item.visits?.length) parts.push(visitSummary(item.visits))
   return parts.join(' · ')
 }
 
@@ -169,6 +177,65 @@ export function LibraryImportPreview({
   )
 }
 
+/** An item's journal: check in now, with a note, and the visits before it. */
+function LibraryJournal({
+  item,
+  busy,
+  onCheckIn,
+  onRemove,
+}: {
+  item: LibraryItem
+  busy: boolean
+  onCheckIn: (note: string) => Promise<void>
+  onRemove: (at: string) => void
+}) {
+  const [note, setNote] = useState('')
+  return (
+    <div className="w-full space-y-2 border-t border-border pt-2 text-xs" data-testid="library-journal">
+      <form
+        className="space-y-1.5"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void onCheckIn(note).then(() => setNote(''))
+        }}
+      >
+        <textarea
+          className={cn(FORM_INPUT_CLASS, 'min-h-14 text-xs')}
+          value={note}
+          maxLength={MAX_NOTES_LENGTH}
+          placeholder="A note for this visit"
+          aria-label={`Note for a visit to ${itemLabel(item)}`}
+          onChange={(event) => setNote(event.target.value)}
+        />
+        <Button size="xs" type="submit" variant="outline" disabled={busy}>
+          Check in now
+        </Button>
+      </form>
+      {item.visits?.length ? (
+        <ul className="space-y-1.5">
+          {item.visits.map((visit) => (
+            <li key={visit.at} className="flex items-start gap-1.5">
+              <div className="min-w-0 flex-1">
+                <div className="text-2xs text-muted-foreground">{new Date(visit.at).toLocaleString()}</div>
+                {visit.note && <p className="whitespace-pre-line">{visit.note}</p>}
+              </div>
+              <ConfirmRemoveButton
+                label="Delete this visit"
+                question="Delete this visit?"
+                confirmLabel="Delete"
+                onConfirm={() => onRemove(visit.at)}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="text-2xs text-muted-foreground">
+        Your journal stays on this device. Links and exports leave it out.
+      </p>
+    </div>
+  )
+}
+
 export function LibraryPanel({
   store: given,
   near,
@@ -193,7 +260,9 @@ export function LibraryPanel({
   const [pasted, setPasted] = useState('')
   const [busy, setBusy] = useState(false)
   const [newName, setNewName] = useState('')
+  const [journalId, setJournalId] = useState<string | null>(null)
   const { copy } = useClipboardText()
+  const [privacy] = useSharePrivacy()
 
   const pending = localPending ?? incoming ?? null
   const folders = useMemo(() => records?.folders ?? [], [records])
@@ -271,7 +340,12 @@ export function LibraryPanel({
       const file = files[0]
       if (!file || !records) return
       if (file.size > 8 * 1024 * 1024) throw Error('Choose a file up to 8 MB.')
-      const next = pendingFromFile(file.name, await file.text(), records, new Date().toISOString())
+      const next = pendingFromFile(
+        file.name,
+        new Uint8Array(await file.arrayBuffer()),
+        records,
+        new Date().toISOString(),
+      )
       setLocalPending(next)
       onShow(previewItems(next), next.kind === 'share' ? next.plan.shared.name : next.name)
     })
@@ -289,7 +363,9 @@ export function LibraryPanel({
     run(async () => {
       if (!records) return
       const shareId = await store.shareId(list.id)
-      const share = shareList(list, await store.records(), shareId)
+      const shared = listToShare(list, await store.records(), shareId, privacy)
+      if (!shared.items.length) throw Error('A private copy of this list has nothing in it to share.')
+      const share = shareList(shared.list, shared, shared.shareId)
       if (share.kind === 'file') {
         setMessage({
           tone: 'info',
@@ -303,6 +379,7 @@ export function LibraryPanel({
           {copied ? 'Link copied.' : 'Copy the link:'}{' '}
           {share.toleranceM > 0 &&
             `Lines were simplified by ${share.toleranceM} m to fit a link; send the file for full detail. `}
+          {describeLeftOut(shared.left)}
           {!copied && (
             <input
               readOnly
@@ -312,6 +389,7 @@ export function LibraryPanel({
               onFocus={(event) => event.currentTarget.select()}
             />
           )}
+          <PhoneCode link={share.link} />
         </span>
       )
     })
@@ -319,13 +397,21 @@ export function LibraryPanel({
   const shareListFile = (list: LibraryList) =>
     run(async () => {
       const shareId = await store.shareId(list.id)
-      const file = listShareFile(list, await store.records(), shareId)
+      const shared = listToShare(list, await store.records(), shareId, privacy)
+      if (!shared.items.length) throw Error('A private copy of this list has nothing in it to share.')
+      const file = listShareFile(shared.list, shared, shared.shareId)
       downloadText(file.text, file.name, 'application/json')
-      return `Saved ${file.name}. Anyone who opens it in PGMaps gets a copy.`
+      return `Saved ${file.name}. Anyone who opens it in PGMaps gets a copy. ${describeLeftOut(shared.left)}`
     })
 
   const exportList = (list: LibraryList, records: LibraryRecords, format: 'geojson' | 'gpx') => {
-    const shown = listItems(list, records.items)
+    const { items: shown, left } = listToShare(list, records, list.shareId ?? list.id, privacy)
+    const leftOut = describeLeftOut(left)
+    if (!shown.length) {
+      setMessage({ tone: 'info', text: `Nothing to export. ${leftOut}` })
+      return
+    }
+    if (leftOut) setMessage({ tone: 'info', text: leftOut })
     const base = shareFileName(list.name).replace(/\.pgmaps\.json$/, '')
     if (format === 'gpx') downloadText(itemsToGpx(shown, list.name), `${base}.gpx`, 'application/gpx+xml')
     else
@@ -356,6 +442,12 @@ export function LibraryPanel({
   const itemMenu = (item: LibraryItem): ActionMenuItem[] => [
     { id: 'show', label: 'Show on map', onSelect: () => show([item], itemLabel(item)) },
     { id: 'rename', label: 'Rename', onSelect: () => setRenaming({ id: item.id, value: item.title }) },
+    {
+      id: 'journal',
+      label: 'Journal',
+      description: 'When you were here, and notes only you see.',
+      onSelect: () => setJournalId((open) => (open === item.id ? null : item.id)),
+    },
     { type: 'label', id: 'move-label', label: 'Move to' },
     {
       id: 'move-top',
@@ -424,7 +516,7 @@ export function LibraryPanel({
       <li
         key={item.id}
         className={cn(
-          'flex items-center gap-2 rounded-md border px-2 py-1.5',
+          'flex flex-wrap items-center gap-2 rounded-md border px-2 py-1.5',
           selected.has(item.id) ? 'border-primary/60 bg-accent/40' : 'border-border',
         )}
         data-testid="library-item"
@@ -450,6 +542,14 @@ export function LibraryPanel({
         )}
         {extra}
         <ActionMenu label={`Options for ${itemLabel(item)}`} items={itemMenu(item)} />
+        {journalId === item.id && (
+          <LibraryJournal
+            item={item}
+            busy={busy}
+            onCheckIn={(note) => run(async () => void (await store.checkIn(item.id, note)))}
+            onRemove={(at) => void run(async () => void (await store.removeVisit(item.id, at)))}
+          />
+        )}
       </li>
     )
   }
@@ -524,7 +624,8 @@ export function LibraryPanel({
             </Button>
           )}
         </div>
-        {list.shareId && (
+        <SharePrivacyControl />
+        {list.shareId && !isPrivate(privacy) && (
           <p className="text-2xs text-muted-foreground">
             Shared copies of this list update in place when people open a newer link.
           </p>
@@ -834,11 +935,11 @@ export function LibraryPanel({
         <div className="flex flex-wrap gap-1.5">
           <FileButton
             label="Import a file into the library"
-            accept=".json,.geojson,.gpx,.kml"
+            accept=".json,.geojson,.gpx,.kml,.fit,.tcx"
             size="xs"
             onFiles={readFiles}
           >
-            <FileUp /> GPX, KML, GeoJSON or share file
+            <FileUp /> GPX, KML, GeoJSON, FIT, TCX or share file
           </FileButton>
         </div>
         <form
