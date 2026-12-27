@@ -226,7 +226,7 @@ export async function communityData(
     const labels = {
       index: openingViews.labs.index,
       density: 'Monitor density',
-      correlate: 'Population vs crime density',
+      correlate: 'Population density vs park access',
     }
     if (level !== 'communityPolygon') return opening
     return {

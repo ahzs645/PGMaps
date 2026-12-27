@@ -1,13 +1,8 @@
 import { useMemo } from 'react'
 import { scoreScale } from '../lib/scoreScale'
 import { getWalkabilityReportMiColor, type ScorePaletteProfile } from '../constants'
-import {
-  computeCorrelation,
-  topMetricCorrelations,
-  type CorrelationResult,
-  type MetricCorrelation,
-} from '../lib/correlation'
-import { correlationColors, densityColors } from '../lib/lensColors'
+import { computeCorrelation, strongestPairs, type CorrelationResult, type StrongestPairs } from '../lib/correlation'
+import { correlationColors, densityColors, withNoDataColor } from '../lib/lensColors'
 import type { CorrelateVisStyle } from '../lib/labs'
 import type { RegionMetricRow } from '../lib/scoring'
 import type { ScoreSpread } from '../lib/scoreSummaries'
@@ -58,17 +53,21 @@ export function useScoreBuilderMapColors({
     return computeCorrelation(regionMetricRows, correlateMetricX, correlateMetricY)
   }, [correlateMode, correlateMetricX, correlateMetricY, regionMetricRows])
 
-  const correlationTopPairs = useMemo<MetricCorrelation[]>(() => {
-    if (!correlateMode) return []
-    return topMetricCorrelations(regionMetricRows, { limit: 10 })
+  const correlationTopPairs = useMemo<StrongestPairs>(() => {
+    if (!correlateMode) return { pairs: [], compared: 0 }
+    return strongestPairs(regionMetricRows)
   }, [correlateMode, regionMetricRows])
 
   const correlateRegionFillColors = useMemo(
-    () => (correlateMode ? correlationColors(correlateVisStyle, correlationResult) : null),
-    [correlateMode, correlateVisStyle, correlationResult],
+    () =>
+      correlateMode ? withNoDataColor(regionMetricRows, correlationColors(correlateVisStyle, correlationResult)) : null,
+    [correlateMode, correlateVisStyle, correlationResult, regionMetricRows],
   )
   const densityRegionFillColors = useMemo(
-    () => (densityMode ? densityColors(densityMetric, metricRanges, regionMetricRows) : null),
+    () =>
+      densityMode
+        ? withNoDataColor(regionMetricRows, densityColors(densityMetric, metricRanges, regionMetricRows))
+        : null,
     [densityMode, densityMetric, metricRanges, regionMetricRows],
   )
 

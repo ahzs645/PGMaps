@@ -141,7 +141,8 @@ describe('shared map geographies', () => {
         const i = ids.indexOf(row[0])
         expect(c.keys[i].color).toBe(row.at(-1))
         expect(places[i].facts!.lab!.value).toBe(row[1] * (kind === 'density' ? 1000 : 1))
-        if (kind === 'correlate') expect(places[i].facts!.lab!.y).toBe(row[2])
+        // The opening Y is a share, shown in percent.
+        if (kind === 'correlate') expect(places[i].facts!.lab!.y).toBe(Number(row[2]) * 100)
       }
       if (kind === 'index' && level === 'da') expect(c.bins.find((k) => k.noData)?.count).toBe(20)
       if (level === 'communityPolygon') {

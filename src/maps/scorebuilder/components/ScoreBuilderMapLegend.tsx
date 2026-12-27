@@ -1,6 +1,6 @@
 import { LegendItem, MapGradientLegendItem, MapLegendPanel, MapSteppedLegend } from '@/components/ui/map-panels'
 import { MapBivariateLegend } from '@/components/ui/map-bivariate-legend'
-import { COLOR_SCALES } from '@/components/ui/map-styles'
+import { COLOR_SCALES, NULL_COLOR } from '@/components/ui/map-styles'
 import { HEALTHYPLAN_EQUITY_PRIORITY_RAMP } from '@/lib/healthyplan'
 import { useWalkabilityMiBands } from '@/maps/pgdata/useWalkabilityMiBands'
 import { toWalkabilityMiLegendBands } from '@/maps/pgdata/walkabilityMiBands'
@@ -44,6 +44,8 @@ interface ScoreBuilderMapLegendProps {
   /** Rating counts of the restaurant points on the map, when they are drawn. */
   foodRiskCounts?: FoodRiskPoints['counts'] | null
   showMonitors?: boolean
+  /** Regions a density or correlation map has no value for. */
+  noDataCount?: number
 }
 
 /**
@@ -77,6 +79,7 @@ export function ScoreBuilderMapLegend({
   clusterLegend = null,
   foodRiskCounts = null,
   showMonitors = false,
+  noDataCount = 0,
 }: ScoreBuilderMapLegendProps) {
   const walkabilityBands = showWalkabilitySourceSurface || canUseWalkabilitySourceSurface
   // Same resolved MI bands the raster paints with, so a regenerated grid moves
@@ -168,6 +171,11 @@ export function ScoreBuilderMapLegend({
             </div>
           )}
         </>
+      )}
+      {noDataCount > 0 && !clusterLegend && (
+        <div className="mt-2 text-xs">
+          <LegendItem color={NULL_COLOR} swatchShape="square" label="No data" value={String(noDataCount)} />
+        </div>
       )}
       <IndexPointLegend counts={foodRiskCounts} monitors={showMonitors} />
       {sensorDataDate && <div className="mt-1 text-xs text-muted-foreground">Sensor data: {sensorDataDate}</div>}

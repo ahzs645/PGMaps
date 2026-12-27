@@ -314,10 +314,10 @@ export const SCORE_EXAMPLES: ScoreExample[] = [
     label: 'Shade Gap Heat Map (DA)',
     question: 'Where does a one-layer heat-map score show the largest shade and cooling gap?',
     description:
-      'Uses the score builder heat-map lens as a score: high-ranking dissemination areas have lower canopy proxy and weaker cooling access.',
+      'Uses the score builder heat-map lens as a score: high-ranking dissemination areas have lower canopy proxy and weaker cooling access, raised where deprivation is higher.',
     boundarySource: 'census',
     boundaryLevel: 'da',
-    dataSources: ['heatShade'],
+    dataSources: ['heatShade', 'deprivation'],
     networkFilter: 'none',
     weights: {
       ...ZERO_WEIGHTS,

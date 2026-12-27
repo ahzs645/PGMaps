@@ -34,14 +34,14 @@ it('captures the live map at display scale with the web banner, legend and credi
   expect(() => prepareLabImage({ uri: 'AAAA', attribution: '' }, options, 2)).toThrow(/PNG/)
 })
 it('places low Y at the bottom of the bivariate key and uses the selected lens range', () => {
-  const legend = correlationImageLegend('populationDensity', 'crimeDensity', false)
+  const legend = correlationImageLegend('populationDensity', 'parkWalk10Access', false)
   if (legend.kind !== 'bivariate') throw Error('Expected bivariate legend')
   const image = prepareLabImage({ uri, attribution: 'Map' }, { ...options, legend }, 1)
   const grid = image.marks.filter((m) => m.kind === 'fill' && m.width === 16)
   expect(grid).toHaveLength(9)
   expect(grid[0].y).toBeGreaterThan(grid[8].y)
   expect(grid[0]).toMatchObject({ color: legend.palette[0][0] })
-  expect(correlationImageLegend('populationDensity', 'crimeDensity', true)).toMatchObject({
+  expect(correlationImageLegend('populationDensity', 'parkWalk10Access', true)).toMatchObject({
     kind: 'gradient',
     maxLabel: 'Above fit',
   })
@@ -108,14 +108,14 @@ it.each(labLevels)('exports active lens values and local clusters with the drawn
     expect(header).toBe(
       lab === 'density'
         ? '"Name","Code","Area (km²)","Overall Sensor Density"'
-        : '"Name","Code","Area (km²)","Population Density","Crime Density"',
+        : '"Name","Code","Area (km²)","Population Density","10-Minute Park Walk Access"',
     )
     // Opening community values from the web exports, rounded to four decimals.
     if (level === 'communityPolygon')
       expect(csv).toContain(
         lab === 'density'
           ? '"Millar Addition","21","1.3","0.7629"'
-          : '"Millar Addition","21","1.3","1844.6959","920.0592"',
+          : '"Millar Addition","21","1.3","1844.6959","0.8677"',
       )
     const selection = { ...labDefaults, density: 'parkDensity', x: 'parkDensity', y: 'parkAreaRatio' }
     const first = input.model.rows[0]
