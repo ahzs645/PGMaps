@@ -33,6 +33,9 @@ if (flags.export) {
 // Use the production TypeScript readers, including the web URL and Field raw imports.
 const server = await createServer({
   configFile: false,
+  // The clean web checkout has no Expo install. Transform both portable
+  // planners with these aliases without loading Field's Expo tsconfig.
+  oxc: { tsconfig: false },
   logLevel: 'error',
   appType: 'custom',
   publicDir: false,
