@@ -1,0 +1,164 @@
+import { floorColours, storeyElevation, type DisplayStorey, type Frame } from './mapFloors'
+import outlines from './floor-outlines.json'
+
+/**
+ * What is round and under an open floor of the joined buildings. The ground is up to a storey above some floors, and a
+ * floor is drawn over it, so without these it seems to float over the grass and slides against it as the map turns.
+ * The sides go from the floor up to the ground outside: from inside they are the earth beside the floor, and from
+ * outside they only hide what is behind the ground. `floor-outlines.json` has the lines, in decimetres of the main plan with the
+ * inside on the left, and the shafts and wells that a floor's drawing leaves open.
+ */
+interface Outlines {
+  edges: number[][]
+  gaps: number[][]
+  /** Wells dug beside a floor, each with its middle and how far off the ground still goes down to it. */
+  wells?: number[][]
+}
+const floors = outlines as Record<string, Outlines>
+
+/** A place beside the outline whose ground is asked for, and the ones on both sides of it. */
+export interface EdgePoint {
+  x: number
+  z: number
+  /** One metre outwards. */
+  out: readonly [number, number]
+}
+/** No longer than this between two readings of the ground, in metres. */
+const APART = 1
+/** The ground is read just outside the walls, which stand on the line. */
+const OUTSIDE = 0.4
+/** A floor's own slab. The sides start under it. */
+const UNDER = 0.35
+/** Lower than this, the ground is no side: a kerb, or a reading a little off. */
+const LEAST = 0.25
+/** What hides the floor from outside stands this far out, in front of the walls on the line. */
+const CLEAR = 0.5
+/** The ground is not evened over a rise of this much. */
+const STEP = 0.8
+
+const outlineOf = (storey: DisplayStorey): Outlines | undefined => floors[storey]
+
+/** The outline in short pieces: each has a start and an end. */
+export function edgePoints(storey: DisplayStorey): [EdgePoint, EdgePoint][] {
+  return (outlineOf(storey)?.edges ?? []).flatMap((line) => {
+    const pieces: [EdgePoint, EdgePoint][] = []
+    for (let i = 0; i + 3 < line.length; i += 2) {
+      const [ax, az, bx, bz] = line.slice(i, i + 4).map((v) => v / 10)
+      const long = Math.hypot(bx - ax, bz - az)
+      const out = [(bz - az) / long, (ax - bx) / long] as const
+      const count = Math.max(1, Math.round(long / APART))
+      const at = (k: number): EdgePoint => ({ x: ax + ((bx - ax) * k) / count, z: az + ((bz - az) * k) / count, out })
+      for (let k = 0; k < count; k++) pieces.push([at(k), at(k + 1)])
+    }
+    return pieces
+  })
+}
+
+/** Where to read the ground beside a point of the outline. */
+export const beside = ({ x, z, out }: EdgePoint) => [x + out[0] * OUTSIDE, z + out[1] * OUTSIDE] as const
+
+type Pieces = readonly (readonly [EdgePoint, EdgePoint])[]
+/** The piece before this one ends where it starts. */
+const joined = (pieces: Pieces, i: number) =>
+  i > 0 && i < pieces.length && pieces[i - 1][1].x === pieces[i][0].x && pieces[i - 1][1].z === pieces[i][0].z
+
+/** A point of the outline moved out, on a corner to where both sides meet. */
+function clear(point: EdgePoint, next?: EdgePoint): readonly [number, number] {
+  const [x, z] = next ? [point.out[0] + next.out[0], point.out[1] + next.out[1]] : point.out
+  const far = next ? Math.max(0.5, 1 + point.out[0] * next.out[0] + point.out[1] * next.out[1]) : 1
+  return [point.x + (x * CLEAR) / far, point.z + (z * CLEAR) / far]
+}
+
+/** Whether the ground beside a point goes down into a well, which has walls of its own. */
+export const besideWell = (storey: DisplayStorey, { x, z }: EdgePoint) =>
+  !!outlineOf(storey)?.wells?.some(([cx, cz, far]) => Math.hypot(x - cx / 10, z - cz / 10) < far / 10)
+
+/** The readings that `lost` leaves out come from the nearest ones on both sides of them. */
+function bridged(line: readonly number[], lost: readonly boolean[]) {
+  return line.map((own, k) => {
+    if (!lost[k]) return own
+    const [from, to] = [lost.lastIndexOf(false, k), lost.indexOf(false, k)]
+    if (from < 0 || to < 0) return line[Math.max(from, to)] ?? own
+    return line[from] + ((line[to] - line[from]) * (k - from)) / (to - from)
+  })
+}
+
+/** Even along a run of the outline: the map's ground goes up and down in steps at a wall's foot. */
+export function evened(
+  pieces: Pieces,
+  ground: readonly (readonly [number, number])[],
+  lost: (point: EdgePoint) => boolean = () => false,
+): [number, number][] {
+  const runs: number[][] = []
+  pieces.forEach((_, i) => (joined(pieces, i) ? runs[runs.length - 1].push(i) : runs.push([i])))
+  const out: [number, number][] = []
+  for (const run of runs) {
+    // Two readings at a corner, one beside each wall. The higher one holds.
+    const read = [
+      ground[run[0]][0],
+      ...run.map((i, k) => (k + 1 < run.length ? Math.max(ground[i][1], ground[run[k + 1]][0]) : ground[i][1])),
+    ]
+    const line = bridged(read, [lost(pieces[run[0]][0]), ...run.map((i) => lost(pieces[i][1]))])
+    const over = (from: readonly number[], take: (some: number[]) => number) =>
+      from.map((h, k) => {
+        // Not across a wall or a step in the ground.
+        const some = from.slice(Math.max(0, k - 2), k + 3).filter((other) => Math.abs(other - h) < STEP)
+        return take(some)
+      })
+    const high = over(line, (some) => Math.max(...some))
+    const even = over(high, (some) => some.reduce((sum, h) => sum + h, 0) / some.length)
+    run.forEach((i, k) => (out[i] = [even[k], even[k + 1]]))
+  }
+  return out
+}
+
+const grey = (value: number, dark: boolean) =>
+  [...floorColours(Uint8Array.of(value, value - 3, value - 9), dark)].map((c) => c / 255)
+
+/**
+ * Six numbers a corner, a place in the frame and a colour. The first `sides` corners are the sides, whose front faces
+ * the floor. As many follow a little further out, which hide the floor from outside, and the rest close the gaps. `ground` has the height beside the start and the end of each piece.
+ */
+export function floorSurround(
+  frame: Pick<Frame, 'put'>,
+  storey: DisplayStorey,
+  dark: boolean,
+  pieces: Pieces,
+  ground: readonly (readonly [number, number])[],
+) {
+  const level = storeyElevation(storey)
+  const out: number[] = []
+  const corner = (x: number, z: number, height: number, colour: readonly number[]) =>
+    out.push(...frame.put(x, z, height), ...colour)
+  const [low, high] = [grey(176, dark), grey(206, dark)]
+  const side = (from: readonly [number, number], to: readonly [number, number], tops: readonly number[]) => {
+    const foot = level - UNDER
+    corner(...from, foot, low)
+    corner(...to, foot, low)
+    corner(...to, tops[1], high)
+    corner(...from, foot, low)
+    corner(...to, tops[1], high)
+    corner(...from, tops[0], high)
+  }
+  const shown = pieces.flatMap((_, i) =>
+    Math.max(...ground[i]) > level + LEAST ? [{ i, tops: ground[i].map((h) => Math.max(h, level)) }] : [],
+  )
+  for (const { i, tops } of shown) {
+    const [a, b] = pieces[i]
+    side([a.x, a.z], [b.x, b.z], tops)
+  }
+  const sides = out.length / 6
+  for (const { i, tops } of shown) {
+    const [a, b] = pieces[i]
+    side(
+      clear(a, joined(pieces, i) ? pieces[i - 1][1] : undefined),
+      clear(b, joined(pieces, i + 1) ? pieces[i + 1][0] : undefined),
+      tops,
+    )
+  }
+  const floor = grey(168, dark)
+  for (const gap of outlineOf(storey)?.gaps ?? [])
+    for (let i = 0; i < 6; i += 2) corner(gap[i] / 10, gap[i + 1] / 10, level - UNDER, floor)
+  return { vertices: Float32Array.from(out), sides }
+}
+export type FloorSurround = ReturnType<typeof floorSurround>

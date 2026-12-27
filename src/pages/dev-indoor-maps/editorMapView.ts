@@ -4,6 +4,13 @@ import type { XY } from './walking'
 
 /** How the campus editor has the map. A visitor's map has none of this. */
 export interface EditorMapView {
+  /** The walls and roofs. Off leaves the outlines. */
+  buildings: boolean
+  /** Whether a floor opens when the map is close. Until then the buildings stay whole. */
+  floors: boolean
+  signs: boolean
+  fences: boolean
+  trees: boolean
   /** Room numbers and names on the floors. */
   labels: boolean
   /** How solid the floor and the outside of the buildings are, up to 1. */
@@ -13,6 +20,8 @@ export interface EditorMapView {
   onBase: (base: ImageryBasemap) => void
   /** The outdoor paths are there to see, and a tap on one does nothing. */
   quietPaths: boolean
+  /** A tap on a symbol outdoors goes to what is under it. */
+  quietMarks: boolean
   /** Several things were under one tap. False leaves the tap to the first of them. */
   onSeveral: (taps: readonly Tap[], at: XY, openArea: (id: string) => void) => boolean
 }

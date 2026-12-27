@@ -11,7 +11,7 @@ const kinds = [
   /** Parked beside each other. Narrower is a line drawn twice, wider is an aisle. */
   { length: [3, 14], apart: [1.7, 4.6], turn: 0.15 },
   /** Parked one behind the other along a kerb, between short ticks. */
-  { length: [1.5, 3.6], apart: [5, 8], turn: 0.4 },
+  { length: [1.5, 3.6], apart: [5, 8.3], turn: 0.4 },
 ] as const
 /** Nearer than this two stalls are one, beside a line that is drawn twice. */
 const SAME = 1.2
