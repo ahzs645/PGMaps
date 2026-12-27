@@ -101,6 +101,18 @@ describe('changing the places', () => {
     expect([sign.faces, sign.paint, sign.height]).toEqual([90, undefined, undefined])
   })
 
+  it('keeps the look and the number of a help phone on one outdoors only', () => {
+    const plain: CampusMark = { ...rack, id: 'phone-outdoors', kind: 'emergency-phone' }
+    const looks = { paint: 'olive', booth: 8, faces: 90 } as const
+    const own = editMark([plain], plain.id, looks)
+    expect(own[0]).toMatchObject(looks)
+    expect(markChanges([plain], own)[0].parts).toBe('way it faces, colours and number inside')
+    const hydrant = editMark(own, plain.id, { kind: 'hydrant' })[0]
+    expect([hydrant.faces, hydrant.paint, hydrant.booth]).toEqual([90, undefined, undefined])
+    const inside = moveMark(own, plain.id, { floor: '1', building: '07', at: [1, 2] })[0]
+    for (const key of Object.keys(looks)) expect(key in inside, key).toBe(false)
+  })
+
   it('keeps a flag on a flagpole outdoors only', () => {
     const pole: CampusMark = { ...rack, id: 'flagpole-outdoors', kind: 'flagpole' }
     const flown = editMark([pole], pole.id, { flag: 'canada' })

@@ -1,7 +1,7 @@
 /** One photo of the library: its picture, what is known of it, and the ways to place it. */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Footprints, MapPin, ScanLine, Sparkles } from 'lucide-react'
+import { ArrowLeft, Columns2, Footprints, MapPin, ScanLine, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
@@ -10,6 +10,8 @@ import { TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import type { Alike } from './alike'
 import { levelName, levels, standAt, stateOf, states, type LibraryPhoto, type PhotoLevel } from './library'
+import { PhotoThings } from './PhotoThings'
+import type { Thing } from './things'
 
 type Words = 'title' | 'building' | 'set' | 'taken' | 'credit' | 'notes'
 const fields: [Words, string][] = [
@@ -28,6 +30,10 @@ export function PhotoDetails({
   photo,
   url,
   busy,
+  stepper,
+  hint,
+  things,
+  beside,
   placing,
   alike,
   looking,
@@ -36,6 +42,10 @@ export function PhotoDetails({
   onBack,
   onChange,
   onPlacing,
+  onBeside,
+  onMissing,
+  onThing,
+  onThingChange,
   onLook,
   onStop,
   onUse,
@@ -45,6 +55,14 @@ export function PhotoDetails({
   photo: LibraryPhoto
   url?: string
   busy: boolean
+  /** The way to the photos before and after it. */
+  stepper: ReactNode
+  /** The floor that the phone's height suggests. */
+  hint?: { level: PhotoLevel; from: number }
+  /** Everything seen in any photo. */
+  things: readonly Thing[]
+  /** The model is open beside it. */
+  beside: boolean
   placing: boolean
   /** Photos found that show the same things. */
   alike?: readonly Alike[]
@@ -57,6 +75,11 @@ export function PhotoDetails({
   onBack: () => void
   onChange: (patch: Partial<LibraryPhoto>) => void
   onPlacing: (on: boolean) => void
+  onBeside: () => void
+  /** Starts something new for the to-do list. */
+  onMissing: () => void
+  onThing: (id: string) => void
+  onThingChange: (thing: Thing) => void
   onLook: () => void
   onStop: () => void
   onUse: (alike: Alike) => void
@@ -64,7 +87,7 @@ export function PhotoDetails({
   onOpen: () => void
   onRemove: () => void
 }) {
-  const { camera } = photo
+  const { camera, phone } = photo
   const state = stateOf(photo)
   const checked = photo.check === 'checked' && !!camera
   const [edited, setEdited] = useState<Partial<Record<Words, string>>>({})
@@ -73,10 +96,11 @@ export function PhotoDetails({
     <>
       <SidebarSection className="space-y-2">
         {/* The list may have been scrolled down. */}
-        <div ref={toTop}>
+        <div ref={toTop} className="flex items-center justify-between gap-2">
           <TextButton onClick={onBack} className="inline-flex items-center gap-1">
             <ArrowLeft className="size-4" /> All photos
           </TextButton>
+          {stepper}
         </div>
         {url && (
           <button
@@ -92,6 +116,7 @@ export function PhotoDetails({
         <KeyValueRows
           rows={[
             { label: 'File', value: photo.name },
+            photo.time ? { label: 'Taken at', value: photo.time.slice(0, 19).replace('T', ' ') } : null,
             { label: 'Place', value: states[state] },
             photo.how && camera ? { label: 'Found by', value: photo.how } : null,
             camera
@@ -100,6 +125,7 @@ export function PhotoDetails({
                   value: `${compass[Math.round(camera.bearing / 45) % 8]}, ${Math.round(camera.bearing)}°`,
                 }
               : null,
+            phone?.error !== undefined ? { label: 'Phone’s place', value: `within about ${phone.error} m` } : null,
             camera ? { label: 'Lens', value: `${Math.round(camera.hfov)}° across` } : null,
           ]}
         />
@@ -127,6 +153,11 @@ export function PhotoDetails({
               </Link>
             </Button>
           )}
+          {camera && (
+            <Button size="sm" variant={beside ? 'default' : 'outline'} aria-pressed={beside} onClick={onBeside}>
+              <Columns2 /> Beside the model
+            </Button>
+          )}
           {at && (
             <Button size="sm" variant="outline" asChild>
               <Link to={`?view=walk&at=${at}`}>
@@ -147,6 +178,7 @@ export function PhotoDetails({
           />
         )}
       </SidebarSection>
+      <PhotoThings photo={photo} things={things} onAdd={onMissing} onOpen={onThing} onChange={onThingChange} />
       {url && !checked && (
         <SidebarSection title="Find it by photos alike" icon={Sparkles} className="space-y-2">
           {looking !== undefined ? (
@@ -187,6 +219,12 @@ export function PhotoDetails({
             </option>
           ))}
         </SelectField>
+        {hint && !busy && (
+          <p className="text-xs text-muted-foreground">
+            The phone’s height suggests {levelName(hint.level)}, beside {hint.from} photos taken near it.{' '}
+            <TextButton onClick={() => onChange({ level: hint.level })}>Use it</TextButton>
+          </p>
+        )}
         {fields.map(([key, label]) => {
           const Input = key === 'notes' ? 'textarea' : 'input'
           return (
@@ -209,6 +247,7 @@ export function PhotoDetails({
         })}
         <ConfirmRemoveButton
           label="Remove this photo from the library"
+          disabled={busy}
           question="Remove this photo?"
           detail="Its place and notes go with it."
           onConfirm={onRemove}

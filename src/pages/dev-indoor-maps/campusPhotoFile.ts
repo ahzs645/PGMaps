@@ -15,7 +15,31 @@ function drawn(bitmap: ImageBitmap, longSide: number) {
   return { canvas, context }
 }
 
-export async function readCampusPhoto(file: File, bytes: ArrayBuffer, signal?: AbortSignal): Promise<Photo> {
+const written = (canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob> =>
+  new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(Error('A picture of the photo could not be made.'))),
+      type,
+      quality,
+    ),
+  )
+
+/** Only what a photo's file recorded, without opening its picture. */
+export async function readCampusTags(bytes: ArrayBuffer, size: { width: number; height: number }) {
+  const [{ readPhotoTags }, { readExif }] = await Promise.all([
+    import('@/lib/photoMatching/readPhotoTags'),
+    import('@/lib/photoMatching/exifPose'),
+  ])
+  return readExif(await readPhotoTags(bytes), size)
+}
+
+export async function readCampusPhoto(
+  file: File,
+  bytes: ArrayBuffer,
+  signal?: AbortSignal,
+  /** The long side of a JPEG copy to make as well, for a photo that is larger. */
+  copySide?: number,
+): Promise<Photo & { copy?: Blob }> {
   const [{ showablePhoto }, { readPhotoTags }, { readExif }] = await Promise.all([
     import('@/lib/heic/heicDecodeClient'),
     import('@/lib/photoMatching/readPhotoTags'),
@@ -28,7 +52,16 @@ export async function readCampusPhoto(file: File, bytes: ArrayBuffer, signal?: A
   try {
     const { canvas, context } = drawn(bitmap, LONG_SIDE)
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
-    return { blob, width, height, pixels, exif: readExif(tags, { width, height }) }
+    const smaller = copySide && Math.max(width, height) > copySide && drawn(bitmap, copySide).canvas
+    const copy = smaller ? await written(smaller, 'image/jpeg', 0.8) : undefined
+    return {
+      blob,
+      width,
+      height,
+      pixels,
+      exif: readExif(tags, { width, height }),
+      ...(copy && copy.size < file.size && { copy }),
+    }
   } finally {
     bitmap.close()
   }
@@ -40,13 +73,7 @@ export function smallPicture(pixels: ImageData): Promise<Blob> {
   canvas.width = pixels.width
   canvas.height = pixels.height
   canvas.getContext('2d')?.putImageData(pixels, 0, 0)
-  return new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(Error('The small picture could not be made.'))),
-      'image/webp',
-      0.8,
-    ),
-  )
+  return written(canvas, 'image/webp', 0.8)
 }
 /** Its pixels again. */
 export async function picturePixels(picture: Blob): Promise<ImageData> {

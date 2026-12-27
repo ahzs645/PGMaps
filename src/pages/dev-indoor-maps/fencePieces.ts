@@ -21,10 +21,13 @@ const eastNorth = (from: XY, to: XY): XY => [
 ]
 const between = (a: XY, b: XY, t: number): XY => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 
+/** Where each side starts. An open fence has none from the last corner back to the first. */
+const sidesOf = (ring: readonly XY[], open = false) => (open ? ring.slice(0, -1) : ring)
+
 /** The closest place on a fence to a point: which side, how far along it in metres, and the side's length. */
-export function onFence(ring: readonly XY[], at: XY) {
+export function onFence(ring: readonly XY[], at: XY, open = false) {
   let best: { side: number; along: number; length: number; away: number } | undefined
-  ring.forEach((from, side) => {
+  sidesOf(ring, open).forEach((from, side) => {
     const [dx, dy] = eastNorth(from, ring[(side + 1) % ring.length])
     const [px, py] = eastNorth(from, at)
     const length = Math.hypot(dx, dy)
@@ -36,24 +39,24 @@ export function onFence(ring: readonly XY[], at: XY) {
   return best!
 }
 /** That place as a longitude and latitude. */
-export function ontoFence(ring: readonly XY[], at: XY): XY {
-  const { side, along, length } = onFence(ring, at)
+export function ontoFence(ring: readonly XY[], at: XY, open = false): XY {
+  const { side, along, length } = onFence(ring, at, open)
   return between(ring[side], ring[(side + 1) % ring.length], along / length)
 }
-/** So many metres further along the fence, round its corners. */
-export function alongFence(ring: readonly XY[], at: XY, metres: number): XY {
-  const lengths = ring.map((a, i) => Math.hypot(...eastNorth(a, ring[(i + 1) % ring.length])))
+/** So many metres further along the fence, round its corners. An open one stops at its ends. */
+export function alongFence(ring: readonly XY[], at: XY, metres: number, open = false): XY {
+  const lengths = sidesOf(ring, open).map((a, i) => Math.hypot(...eastNorth(a, ring[(i + 1) % ring.length])))
   const all = lengths.reduce((sum, n) => sum + n, 0)
-  const here = onFence(ring, at)
+  const here = onFence(ring, at, open)
   let left = lengths.slice(0, here.side).reduce((sum, n) => sum + n, 0) + here.along + metres
-  left = ((left % all) + all) % all
+  left = open ? Math.max(0, Math.min(all, left)) : ((left % all) + all) % all
   let side = 0
-  while (side < ring.length - 1 && left > lengths[side]) left -= lengths[side++]
+  while (side < lengths.length - 1 && left > lengths[side]) left -= lengths[side++]
   return between(ring[side], ring[(side + 1) % ring.length], left / lengths[side])
 }
 /** The middle of the longest side, where a new gate starts. */
-export function middleOfFence(ring: readonly XY[]): XY {
-  const sides = ring.map((a, i) => [a, ring[(i + 1) % ring.length]] as const)
+export function middleOfFence(ring: readonly XY[], open = false): XY {
+  const sides = sidesOf(ring, open).map((a, i) => [a, ring[(i + 1) % ring.length]] as const)
   const long = ([a, b]: (typeof sides)[number]) => Math.hypot(...eastNorth(a, b))
   const [a, b] = sides.reduce((best, side) => (long(side) > long(best) ? side : best))
   return between(a, b, 0.5)
@@ -62,8 +65,8 @@ export function middleOfFence(ring: readonly XY[]): XY {
 type Stretch = { from: XY; to: XY; gate: boolean }
 /** The fence from post to post, with each gate in one piece. A gate is cut off at the corners. */
 export function stretches({ ring, fence }: Pick<ClosedArea, 'ring'> & { fence: AreaFence }): Stretch[] {
-  const gates = (fence.gates ?? []).map(({ at, width }) => ({ ...onFence(ring, at), width }))
-  return ring.flatMap((a, side) => {
+  const gates = (fence.gates ?? []).map(({ at, width }) => ({ ...onFence(ring, at, fence.open), width }))
+  return sidesOf(ring, fence.open).flatMap((a, side) => {
     const b = ring[(side + 1) % ring.length]
     const length = Math.hypot(...eastNorth(a, b))
     const out: Stretch[] = []

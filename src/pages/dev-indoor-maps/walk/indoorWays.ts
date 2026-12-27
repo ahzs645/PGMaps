@@ -7,6 +7,7 @@ import ground from '../campus-ground.json'
 import { campusClimbs, type Climb } from '../climbs'
 import { campusShells } from '../closedBuildings'
 import { wallDoors, doorSill } from '../exteriorDoors'
+import { facilityDoors } from '../facilityDoors'
 import { connections, type FacilityLevel } from '../facilityRoutes'
 import { liftCar } from '../liftCars'
 import { storeyElevation, storeyName, venueOf, type Storey } from '../mapFloors'
@@ -56,6 +57,8 @@ function heights(graph: RouteGraph, floor: Floor) {
     return best
   }
 }
+
+const onLanding = new Set(facilityDoors.filter(({ up }) => up).map(({ id }) => id))
 
 type End = { at: Spot; y: number }
 /** Puts an end where a person fits, by the floors' drawings. Without a drawing it stays. */
@@ -152,7 +155,10 @@ export function indoorWays(network: Walking, floor: Storey, graph?: RouteGraph, 
     ...doors.flatMap((door): IndoorWay[] => {
       const { at, out, sill, exit } = door
       const beside = (metres: number) => [at[0] + out[0] * metres, at[1] + out[1] * metres]
-      const inside = settle(floor, beside(-CLEAR), zeroOf(floor) + sill)
+      // A stair's landing has the size of its plate, and only the floors are looked through for room.
+      const inside = onLanding.has(door.id)
+        ? { at: campusSpot(venue, beside(-CLEAR)), y: zeroOf(floor) + sill }
+        : settle(floor, beside(-CLEAR), zeroOf(floor) + sill)
       if (!inside) return []
       const to = { floor: 'outdoors' as const, at: campusSpot(venue, beside(CLEAR)), y: doorSill(door) }
       return [{ kind: 'door', ...inside, to, label: 'Go outside', ...(exit && { exit }) }]

@@ -34,7 +34,8 @@ can use them.
 
 ## The map
 
-Every hill is drawn by the same layers in the same colours; only what `hills.ts` lists for it differs.
+Every hill is drawn by the same layers in the same colours; only what `hills.ts` lists for it differs. The reader
+chooses the ground's colours (_Map looks_), for every hill at once.
 
 - The winter base map recolours the basemap in `winterStyle.ts`: snow, pale green woods, grey-blue roads,
   warm grey houses; the basemap's own paths and pistes are hidden. The website's stays light in the dark theme;
@@ -43,8 +44,9 @@ Every hill is drawn by the same layers in the same colours; only what `hills.ts`
 - Relief, contours and 3D come from Mapterhorn tiles. Each hill has its own `exaggeration` (Revelstoke
   1.5 times the height, Hart 2.5) and `shading`: a small hill needs more height, a mountain less shade.
   The legend gives the height drawn. Figures use true heights.
-- The woods are a picture of tree cover laid on the ground (`ski-cover`) with single trees standing on it
-  (`ski-trees`, `treeLayer.ts`), hidden where the ground hides them. All the file's trees are drawn close
+- The woods are a picture of tree cover laid on the ground (`ski-cover`), always there, so the cut runs show. Single
+  trees stand on it (`ski-trees`, `treeLayer.ts`) where the reader asks for them: the tree button by 2D/3D, **off by
+  default**, kept per browser as `pgmaps-ski-hills-trees`. The ground hides those behind it. All the file's trees are drawn close
   up and fewer further out (`shareShown`). They are ordered from far to near again as the map turns.
 - The trees lie under the runs, lifts and boundary, so no tree hides a line, and over the groomed snow.
   `SKI_TREES_BELOW` names the place.
@@ -71,6 +73,30 @@ Every hill is drawn by the same layers in the same colours; only what `hills.ts`
 - Lines are picked within 8 px of a mouse and 18 px of a finger, nearest first.
 - A lift lists and highlights the runs that start within 250 m of its top.
 
+### Map looks
+
+The Layers panel has six looks for the winter map (`looks.ts`): Winter (as it always was, and what a first visit gets),
+Evergreen, Golden hour, Glacier, Paper and Night, kept as `pgmaps-ski-hills-look`, and three strengths of **slope
+shading** (`pgmaps-ski-hills-relief`), which multiply the hill's own `shading`.
+
+- A look is a `WinterPalette` and a sky: the ground only. Runs, lifts, areas and the boundary keep their colours in every
+  look, as they are signs. To add one, add it to `LOOK_IDS` and `LOOKS`; `looks.test.ts` checks its names can be read and
+  its cuts show.
+- The map opens in the stored look. A later one is painted over it (`lookChanges`): a new style would take the hill and
+  its terrain off the map until both had loaded again. `SkiRelief.tsx` paints the basemap, relief and contours,
+  `SkiForest.tsx` the woods and `SkiMapLayers.tsx` the groomed snow.
+- Under imagery there is no look to choose. The palettes are PGMaps' own, never a reference's.
+
+### Sun
+
+- **Sun today**, on a run's or lift's details (`SunToday.tsx`, `sunHours.ts`): a bar from 8:00 to 17:00 on the hill's
+  clock, bright by the share of the line in the sun, and the hours at least half of it is. The ground's shadow only.
+- It reads `<hill>-horizon.json`: for places along each line, how high the ground stands in 72 directions.
+  `uv run scripts/ski-hills/build_horizon.py [hill …]` builds it from Mapterhorn near the hill and `<hill>-land.bin`
+  further out; run it after `build_hills.py` or `build_land.py`. `sunHours.test.ts` fails when a run or lift has none.
+- **The sun button** by 2D/3D turns _Sun and shade_ (below) on and off, with the hour in a bar on the map. After dark it
+  opens on noon, not on a hill that is all shade.
+
 ### Terrain layers and options
 
 The Layers button holds the basemap and the map's options (`MapOptionsPanel`, `docs/map-options.md`), kept in this
@@ -92,7 +118,8 @@ browser for each hill (`pgmaps-ski-hills-map-options-<hill>`): a hill's band mea
   hands the choice to the map's own status bar through `essentials={{ bearingReference }}`.
 - **Sharper trees** (off by default; kept per browser as `pgmaps-ski-hills-sharper-trees`): draws the winter map at two
   device pixels to a CSS pixel (`MapSharpness`), so the forest glitters less as the map turns: 3.1% of pixels down to
-  under 0.1% (`scripts/forestry/shimmer`). Four times the pixels. Offered only on a screen that has fewer than two.
+  under 0.1% (`scripts/forestry/shimmer`). Four times the pixels. Offered only while the single trees are shown, on a
+  screen that has fewer than two.
 - **Avalanche forecast** (off by default; kept per browser as `pgmaps-ski-hills-avalanche`): the Layers control's
   overlay switch adds `SkiAvalanche.tsx`. Areas and their danger ratings come from Avalanche Canada's public forecast
   API (`avcan-services-api.prod.avalanche.ca/forecasts/en/{areas,metadata}`), fetched when the overlay is first switched
@@ -192,6 +219,7 @@ date. Do not schedule it without the resort's agreement.
 python3 scripts/ski-hills/build_hills.py troll
 uv run scripts/ski-hills/build_forest.py troll
 python3 scripts/ski-hills/build_land.py troll
+uv run scripts/ski-hills/build_horizon.py troll
 node scripts/ski-hills/field-map-images.mjs --write
 npm run ski:generate
 npm run ski:check
@@ -338,6 +366,7 @@ for choosing a launch hill, finding a run and managing saved rides.
 | Feature | Website | PGMaps Field |
 | --- | --- | --- |
 | Runs, lifts, slow zones, search, profiles and connections | Available on the hill map | Included in the app and available offline |
+| Map looks, single trees, sun today | Six looks and three strengths of shading; trees off until asked for; sun bar and sun button | Day and night colours only; trees on until turned off; no sun hours |
 | Terrain and names | Relief, 3D terrain and labels | Included elevation, hillshade, lettering and mountains for about 50 km around |
 | Signs, difficulty badges, lift stations | Drawn on the map | The same drawings, included as pictures |
 | Lakes, forest, roads and place names around the hill | Basemap | Online, with **… → Lakes, forest and roads nearby**. The hill and mountains stay without a connection |

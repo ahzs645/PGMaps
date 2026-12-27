@@ -8,7 +8,7 @@ import { GROUND_PERIOD, groundTile, type GroundKind } from '../groundTextures'
 import { patternShader } from '../materialPatterns'
 import { groundColour } from './outdoors'
 import type { Footprint } from './footprint'
-import { lampsBeside, lampsBurn, LAMP_COLOUR, LAMP_FIELDS, LAMP_REACH } from './lamps'
+import { lampsBeside, lampsBurn, lampStrength, LAMP_COLOUR, LAMP_FIELDS, LAMP_REACH, LOW_LAMP } from './lamps'
 import type { Solid } from './solid'
 import type { Looking } from './walker'
 import { drawnAs } from './trees'
@@ -254,13 +254,15 @@ function treeShape(broad: boolean) {
 /** Street lights that light what is round them at once. The others only glow. */
 const LIT = 10
 
-/** A soft glow round each lamp's glass. It is drawn a little before the glass, which would hide it. */
+/**
+ * A soft glow round each lamp's glass. It is drawn a little before the glass, which would hide it. That of a low lamp is
+ * small and close to it: the roof and the walls that it is in have to hide it from outside.
+ */
 function glows(lamps: Float32Array, keep: Keep) {
   const geometry = keep(new THREE.BufferGeometry())
-  geometry.setAttribute(
-    'position',
-    new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(lamps, LAMP_FIELDS), 3, 0),
-  )
+  const fields = new THREE.InterleavedBuffer(lamps, LAMP_FIELDS)
+  geometry.setAttribute('position', new THREE.InterleavedBufferAttribute(fields, 3, 0))
+  geometry.setAttribute('up', new THREE.InterleavedBufferAttribute(fields, 1, 3))
   const share = { value: 0 }
   const high = { value: 1 }
   const material = keep(
@@ -269,10 +271,11 @@ function glows(lamps: Float32Array, keep: Keep) {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       uniforms: { share, high, tint: { value: new THREE.Color(...LAMP_COLOUR) } },
-      vertexShader: `uniform float high; varying float core;
+      vertexShader: `uniform float high; attribute float up; varying float core;
         void main(){ vec4 at=modelViewMatrix*vec4(position,1.); float far=length(at.xyz);
-          at.xyz*=max(.2,1.-.6/far); gl_Position=projectionMatrix*at;
-          float size=projectionMatrix[1][1]*high*2.6/max(far,.5); gl_PointSize=clamp(size,3.,400.);
+          float low=1.-step(${LOW_LAMP.toFixed(2)},up);
+          at.xyz*=max(.2,1.-mix(.6,.1,low)/far); gl_Position=projectionMatrix*at;
+          float size=projectionMatrix[1][1]*high*mix(2.6,.8,low)/max(far,.5); gl_PointSize=clamp(size,3.,400.);
           core=min(1.,size/3.); }`,
       fragmentShader: `uniform float share; uniform vec3 tint; varying float core;
         void main(){ float d=2.*length(gl_PointCoord-.5); if(d>1.) discard;
@@ -455,12 +458,13 @@ export function createWalkStage(
       burn()
       shadedAt = undefined
     },
-    size(width: number, height: number, ratio: number) {
+    /** `fov` is the lens, degrees from top to bottom, for a view that has one of its own. */
+    size(width: number, height: number, ratio: number, fov?: number) {
       renderer.setPixelRatio(ratio)
       renderer.setSize(width, height, false)
       lens.aspect = width / Math.max(1, height)
       // A tall narrow screen would see little to its sides.
-      lens.fov = lens.aspect < 1 ? 78 : 62
+      lens.fov = fov ?? (lens.aspect < 1 ? 78 : 62)
       lens.updateProjectionMatrix()
       if (glow) glow.high.value = (height * ratio) / 2
     },
@@ -519,8 +523,7 @@ export function createWalkStage(
           if (!lamp) return
           bulb.position.fromArray(street, lamp.at)
           bulb.color.setRGB(...LAMP_COLOUR)
-          // A higher lamp is a stronger one, so that the ground under each is about as bright.
-          bulb.intensity = burning * lamp.share * 1.5 * Math.max(3, street[lamp.at + 3]) ** 1.6
+          bulb.intensity = burning * lamp.share * lampStrength(street[lamp.at + 3])
         })
       }
       renderer.render(scene, lens)

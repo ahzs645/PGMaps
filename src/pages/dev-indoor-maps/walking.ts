@@ -1,6 +1,5 @@
 import type { ApproachPacket } from './entrances'
 import { curveSection, pathCurves, revisePaths, stepsAt, type CampusPaths } from './campusPaths'
-import { deckTraces } from './deckTrace'
 import { applyEdits, type PathEdits } from './pathEdits'
 import { createOutdoorRouter } from '@pgmaps/geo-toolkit/indoor'
 export type XY = [number, number]
@@ -90,7 +89,7 @@ export function createWalking(
 
   // The bus loop entrance is in the middle of an edge. Keep that edge straight.
   const busEdge = 'e0236'
-  const curves = patch ? new Map([...pathCurves(walks, busEdge), ...deckTraces(walks)]) : new Map<string, XY[]>()
+  const curves = patch ? pathCurves(walks, busEdge) : new Map<string, XY[]>()
   function drawnSection(id: string, from: number, to: number) {
     const curve = curves.get(id)
     return curve && curveSection(curve, from, to, walks.projection)

@@ -100,7 +100,7 @@ describe('finding a mark', () => {
     for (const query of ['campus map', 'map board'])
       expect(found(query), query).toEqual(expect.arrayContaining(['campus-map-06', 'campus-map-library']))
     expect(found('EV charging')).toEqual(['car-charger-lot-b', 'car-charger-03'])
-    for (const query of ['help phone', 'emergency phone', 'help line']) expect(found(query), query).toHaveLength(6)
+    for (const query of ['help phone', 'emergency phone', 'help line']) expect(found(query), query).toHaveLength(7)
     expect(found('security')).toEqual(['information-desk-07'])
     expect(found('vending')).toHaveLength(2)
     expect(found('fireplace')).toEqual(['fireplace-07'])
@@ -141,7 +141,7 @@ describe('finding a mark', () => {
 
   it('keeps the signs for whoever asks for a sign', () => {
     const signs = marks.filter((mark) => mark.kind === 'sign')
-    expect(signs).toHaveLength(26)
+    expect(signs).toHaveLength(27)
     expect(plainMarks(marks, undefined, true).some((mark) => mark.kind === 'sign')).toBe(false)
     expect(plainMarks(marks, signs[0].id, true)).toContain(signs[0])
     for (const query of ['sign', 'signs', 'signage'])
@@ -199,6 +199,19 @@ describe('finding a mark', () => {
       expect(markProblems({ ...hydrant, ...more }), JSON.stringify(more)).toHaveLength(1)
   })
 
+  it('says how a help phone outdoors looks, which way it faces and its number, and nothing else does', () => {
+    const phone = { id: 'a', kind: 'emergency-phone', name: 'A', floor: 'outdoors', at: [-122.81, 53.89], faces: 90 }
+    const looks = { ...phone, paint: 'olive', booth: 8 }
+    expect(markProblems(phone)).toEqual([])
+    expect(markProblems(looks)).toEqual([])
+    for (const change of [{ paint: 'cream' }, { paint: 'toString' }, { booth: 1.5 }, { booth: '8' }, { height: 1 }])
+      expect(markProblems({ ...looks, ...change }), JSON.stringify(change)).toHaveLength(1)
+    expect(markProblems({ ...phone, kind: 'aed', faces: undefined, booth: 8 })).toHaveLength(1)
+    expect(markProblems({ ...phone, floor: '1', building: '07', at: [1, 2], faces: undefined, booth: 8 })).toHaveLength(
+      1,
+    )
+  })
+
   it('says what a sign or a board outdoors looks like in 3D, and nothing else does', () => {
     const sign = { id: 'a', kind: 'sign', name: 'A', floor: 'outdoors', at: [-122.81, 53.89], shape: 'upright' }
     expect(markProblems(sign)).toEqual([])
@@ -234,6 +247,8 @@ describe('finding a mark', () => {
   it('lists everything for cyclists, and the parking lots', () => {
     expect(found('bike').sort()).toEqual([
       'bike-lockers-10',
+      'bike-rack-04',
+      'bike-rack-08',
       'bike-rack-11',
       'bike-rack-library-stair',
       'bike-repair-09',

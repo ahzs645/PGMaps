@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest'
+import raw from '../campus-marks.json'
+import { readMarks } from '../campusMarks'
 import { lampGlasses, lights } from '../outdoorPieces'
-import { frameLamps, LAMP_FIELDS, lampsBeside, lampsBurn, streetLamps } from './lamps'
+import { BARE_HEIGHT, isPhone } from '../phonePieces'
+import { frameLamps, LAMP_FIELDS, lampsBeside, lampsBurn, lampStrength, LOW_LAMP, streetLamps } from './lamps'
 
 const lamps = streetLamps({ at: () => 760 })
 
@@ -13,6 +16,19 @@ it('has the glass of every lamp over its own ground', () => {
     expect(lamps[i + 3]).toBeLessThan(18.5)
   }
   expect(streetLamps({ at: () => NaN })).toHaveLength(0)
+})
+
+it('has a small lamp under the roof of each help phone that has its lit band', () => {
+  const phones = readMarks(raw).filter(isPhone)
+  const lit = phones.filter(({ paint }) => paint !== 'bare')
+  const more = streetLamps({ at: () => 760 }, phones).subarray(lamps.length)
+  expect(more).toHaveLength(LAMP_FIELDS * lit.length)
+  for (let i = 3; i < more.length; i += LAMP_FIELDS) {
+    expect(more[i]).toBeGreaterThan(1.7)
+    expect(more[i]).toBeLessThan(BARE_HEIGHT)
+    expect(more[i]).toBeLessThan(LOW_LAMP)
+    expect(lampStrength(more[i])).toBeLessThan(lampStrength(LOW_LAMP) / 4)
+  }
 })
 
 it('comes on as the sun sets', () => {

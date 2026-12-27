@@ -12,7 +12,7 @@ import { gradeGrid, likely, unpacked, type Grade } from './groundLimits'
 import type { Frame, Venue } from './mapFloors'
 import { hillCorners, hillHeight, terracePlace, underTerrace, yard as terraceYard } from './diningTerrace'
 import { bayYard } from './loadingBay'
-import { ramps, stairs } from './outdoorPieces'
+import { ramps, stairs, treads as treadsOf } from './outdoorPieces'
 import { outsideFaces, toPlan, type OutsidePart } from './outside'
 import { outsideGroups } from './outsideGroups'
 import type { XY } from './walking'
@@ -22,6 +22,8 @@ const FILL = 0.25
 const CUT = 0.4
 /** The most that a real bank climbs in half a metre. */
 const BANKS = 0.5
+/** Cells under a building past which ground raised on one side of it doesn't come out on the other. */
+const THROUGH = 6
 /** The biggest difference that is a gap between two surveys rather than a wall. */
 const WALL = 1.7
 /** The most that the ground is raised to a terrace or a step. */
@@ -45,8 +47,20 @@ const CELLS = columns * rows
 const cellOf = ([x, y]: XY) => Math.round(y) * columns + Math.round(x)
 /** Column and row of a place, in cells. */
 const cellAt = ([lng, lat]: readonly number[]): XY => [(lng - west) / step[0] - 0.5, (north - lat) / step[1] - 0.5]
-/** At this corner of Building 10 the ground really climbs to the terrace, so it isn't a walk that the survey saw. */
-const BANK = cellAt([-122.81443, 53.894245])
+/** At these corners of Buildings 10 and 03 the ground really climbs along the wall, so it isn't a walk that the survey saw. */
+const CORNERS = [
+  [-122.81443, 53.894245],
+  [-122.812755, 53.8914],
+].map(cellAt)
+/** The south face of a wall by Building 03, west to east. The survey has a bank there. Metres over Floor 1 at its foot and head. */
+const LAWN_WALL = {
+  ends: [
+    [-122.81368, 53.8917129],
+    [-122.8134839, 53.8917456],
+  ].map(cellAt),
+  foot: [2.5, 2.42],
+  head: [3.86, 4.29],
+}
 /** A place in the court between 04, 05, 08 and 09, and the corner of the slot under a bridge that leads out of it. */
 const COURT = cellAt([-122.81385, 53.8933])
 const SLOT = cellAt([-122.81362, 53.89332])
@@ -161,7 +175,7 @@ export function buildGrade(
   entrances: readonly WallDoor[],
   ground: GroundHeight,
   paving: Float32Array,
-): Grade & { onGround: DoorHeights } {
+): Grade & { onGround: DoorHeights; repaved: Set<number> } {
   const survey = surveyed(ground)
   const drawnDoors = entrances.map((door) => ({ ...door, lift: 0 }))
   const { heights, measured } = survey
@@ -285,7 +299,7 @@ export function buildGrade(
   }
   for (const { ends, height } of walls) {
     const face = outward(ends)
-    if (face && Math.hypot(face.out(0)[0] - BANK[0], face.out(0)[1] - BANK[1]) > 12)
+    if (face && CORNERS.every(([x, y]) => Math.hypot(face.out(0)[0] - x, face.out(0)[1] - y) > 12))
       clear(face.out, face.half + 1.5, height, 8, true)
   }
   for (const door of drawnDoors) clear(outOf(door), door.width / 2 + 1, doorSill(door), 6, false)
@@ -345,8 +359,9 @@ export function buildGrade(
   const onGround: DoorHeights = { doors: {}, leaves: [] }
   const doors = drawnDoors.map((drawn) => {
     const door = { ...drawn }
-    // The Sport Centre's main way in is over a bridge, which already meets the ground.
-    if (door.id !== '14-2') door.lift = liftOf(outOf(door), doorSill(door), LOWER[door.id])
+    // The Sport Centre's main way in is over a bridge, which already meets the ground. The link's is on the upper
+    // plaza, which `door-looks.json` lifts it to.
+    if (door.id !== '14-2' && door.id !== '08-260') door.lift = liftOf(outOf(door), doorSill(door), LOWER[door.id])
     if (door.lift) onGround.doors[door.id] = door.lift
     return door
   })
@@ -375,7 +390,12 @@ export function buildGrade(
     ['05-east-wing', slope],
     ['07-north-court', slope],
   ] as const
-  for (const [id, own] of lower)
+  /** Every cell under these parts of a group in `outside/`, with the part's height there. */
+  const underParts = (
+    id: string,
+    own: (part: OutsidePart) => boolean,
+    visit: (cell: number, height: number) => void,
+  ) => {
     for (const group of outsideGroups.filter((one) => one.id === id))
       for (const { corners } of group.parts.filter(own).flatMap((part) => outsideFaces(part, 'simple'))) {
         // Not the upright side of a step.
@@ -384,20 +404,24 @@ export function buildGrade(
         const [a, b, c, d] = corners.map(
           ([t, u, h]) => [...cellAt(main.at(...toPlan(group, [t, u]))), floor1 + h] as [number, number, number],
         )
-        for (const three of [[a, b, c], ...(d ? [[a, c, d]] : [])])
-          fill(three, (cell, height) => {
-            const under = height - UNDER - STEP
-            high[cell] = Math.min(high[cell], under)
-            low[cell] = Math.min(low[cell], under)
-            stands[cell] = 1
-          })
+        for (const three of [[a, b, c], ...(d ? [[a, c, d]] : [])]) fill(three, visit)
       }
+  }
+  for (const [id, own] of lower)
+    underParts(id, own, (cell, height) => {
+      const under = height - UNDER - STEP
+      high[cell] = Math.min(high[cell], under)
+      low[cell] = Math.min(low[cell], under)
+      stands[cell] = 1
+    })
   const landings: XY[] = []
   const treads: (() => void)[] = []
   const atSteps = (cell: number, height: number) => {
     if (sills[cell] > height) sills[cell] = high[cell] = height
   }
   for (const flight of [...stairs, ...ramps]) {
+    // Those have the ground cut for them at the end.
+    if (flight.low !== undefined) continue
     const [foot, head] = [cellAt(flight.foot), cellAt(flight.head)]
     const run = Math.hypot(head[0] - foot[0], head[1] - foot[1])
     /** So many metres on from a place, the way the flight goes up. */
@@ -421,7 +445,7 @@ export function buildGrade(
         ? start + (flight.rise ?? 0.15 * steps)
         : beyond
     // A little wider, as the drawn ground is coarser than these cells.
-    const landing = 'landing' in flight ? (flight.landing as (typeof stairs)[number]['landing']) : undefined
+    const [landing] = 'landing' in flight ? [flight.landing as (typeof stairs)[number]['landing']].flat() : []
     const level = start + ((end - start) * (landing?.after ?? 0)) / (steps || 1) - UNDER
     const [first, second] = landing
       ? [on(foot, (landing.from * run) / 2), on(foot, (landing.to * run) / 2)]
@@ -510,15 +534,12 @@ export function buildGrade(
   }
 
   const caps = high.slice()
-  spread(low, survey, 1, EDGE)
+  // The gentle slope is over and above the real ground's own, so a bank meets it as soon as a lawn does.
+  spread(low, survey, 1, EDGE, Infinity, inside)
   const pads = sills.slice()
-  spread(sills, survey, 1, REACH)
+  spread(sills, survey, 1, REACH, Infinity, inside)
   sills.forEach((h, i) => (low[i] = Math.max(low[i], h)))
-  // Where the real ground climbs more steeply than the limit, it stays as far under it as it was, and no further.
-  const along = high.slice()
-  spread(along, survey, -1, WALL, BANKS)
-  spread(high, survey, -1, WALL)
-  high.forEach((h, i) => (high[i] = Number.isFinite(h) ? Math.max(h, along[i]) : h))
+  spread(high, survey, -1, WALL, BANKS)
   // Ground raised along a wall stays under the steps and windows beside it.
   caps.forEach((h, i) => (low[i] = Math.min(low[i], h)))
   pads.forEach((h, i) => {
@@ -529,6 +550,14 @@ export function buildGrade(
   })
   // The walk ends at the foot of a flight that goes up over it.
   const open = paving.map((height, cell) => (pads[cell] > height + 0.3 ? NaN : height))
+  // The raised plaza between Buildings 04 and 08 has paving of its own, over what was surveyed there.
+  const raised = ({ look }: OutsidePart) => look === 'deck' || look === 'plant'
+  const repaved = new Set<number>()
+  underParts('08-upper-plaza', raised, (cell) => {
+    if (Number.isNaN(open[cell])) return
+    open[cell] = NaN
+    repaved.add(cell)
+  })
   layPaving({ paving: open, pads, plain, low, high }, stands)
   noSpikes(low, high, heights)
   // The ground is drawn evenly from cell to cell, so what rises under a building showed over the deck along its wall.
@@ -592,9 +621,77 @@ export function buildGrade(
         if (low[cell] > height) low[cell] = height
       })
   }
+  // That plaza, the planted roofs north of 07 and the grass round those lie over the ground, and over what rises to
+  // it under their walls.
+  const covers: [string, (part: OutsidePart) => boolean, number?][] = [
+    ['08-upper-plaza', raised],
+    // The grass bank's own rim runs into the ground.
+    ['07-north-terrace', ({ what }) => !what.startsWith('Grass bank')],
+    ['07-north-terrace', ({ what }) => what.startsWith('Grass bank'), 4.8],
+    ['07-planted-roofs', () => true],
+    ['07-west-terrace', () => true],
+    ['07-winter-garden', ({ what }) => what === 'Flat side roof' || what.startsWith('Planted bank')],
+  ]
+  for (const [id, own, least = 0] of covers)
+    underParts(id, own, (cell, height) => {
+      if (height < floor1 + least) return
+      for (let row = -WALL_CELLS; row <= WALL_CELLS; row++)
+        for (let column = -WALL_CELLS; column <= WALL_CELLS; column++) {
+          const other = cell + row * columns + column
+          if (other !== cell && !inside[other]) continue
+          high[other] = Math.min(high[other], height - UNDER)
+          low[other] = Math.min(low[other], high[other])
+        }
+    })
+  // The lawn is level up to the foot of its wall, and the walk up to its head.
+  const [start, end] = LAWN_WALL.ends
+  const long = Math.hypot(end[0] - start[0], end[1] - start[1])
+  const beside = (metres: number) =>
+    LAWN_WALL.ends.map(
+      ([x, y]): XY => [x + ((end[1] - start[1]) / long) * metres * 2, y - ((end[0] - start[0]) / long) * metres * 2],
+    )
+  const [foot, head] = [LAWN_WALL.foot, LAWN_WALL.head].map((pair) => pair.map((height) => floor1 + height))
+  const [headFrom, headTo] = beside(1.6)
+  strip(headFrom, headTo, 0.85, head[0], head[1], (cell, height) => {
+    low[cell] = Math.max(low[cell], height)
+    high[cell] = Math.max(high[cell], height)
+  })
+  const [footFrom, footTo] = beside(-0.7)
+  strip(footFrom, footTo, 1.45, foot[0], foot[1], (cell, height) => {
+    high[cell] = Math.min(high[cell], height)
+    low[cell] = Math.min(low[cell], high[cell])
+  })
+  // Steps down to a door between walls, below all that the survey saw, and the floor at their foot.
+  const sink = (cell: number, height: number) => {
+    for (const row of [-1, 0, 1])
+      for (const column of [-1, 0, 1]) {
+        const other = cell + row * columns + column
+        high[other] = Math.min(high[other], height - UNDER)
+        low[other] = Math.min(low[other], high[other])
+      }
+  }
+  for (const flight of stairs) {
+    if (flight.low === undefined) continue
+    const [foot, head] = [cellAt(flight.foot), cellAt(flight.head)]
+    const at = (t: number): XY => [foot[0] + (head[0] - foot[0]) * t, foot[1] + (head[1] - foot[1]) * t]
+    for (const { from, to, up } of treadsOf(flight)) {
+      // As low as the step before it, which the drawn ground is too coarse to follow.
+      const under = floor1 + flight.low + flight.rise! * (up - 1 / flight.steps)
+      strip(at(from), at(to), flight.width / 2, under, under, sink)
+    }
+  }
+  underParts('residence-1-middle', ({ what }) => what.startsWith('Sunken '), sink)
+  underParts(
+    'residence-1-middle',
+    ({ what }) => what === 'Wall under the upper walk',
+    (cell, height) => {
+      high[cell] = Math.min(high[cell], height - UNDER)
+      low[cell] = Math.min(low[cell], high[cell])
+    },
+  )
   const pack = (limit: Float32Array) =>
     Uint16Array.from(limit, (h) => (Number.isFinite(h) ? Math.round((h - base) * 100) : 0))
-  return { low: pack(low), high: pack(high), onGround }
+  return { low: pack(low), high: pack(high), onGround, repaved }
 }
 
 /** The cells within `BESIDE` of those that have a height, each with the nearest of them and how many metres off it is. */
@@ -667,8 +764,13 @@ function spread(
   { heights, measured }: ReturnType<typeof surveyed>,
   way: 1 | -1,
   most: number,
-  bank = 0,
+  /** The most that it falls or climbs in half a metre where the real ground does. */
+  bank: number,
+  /** The cells under a building, if it stops there. */
+  inside?: Uint8Array,
 ) {
+  /** How many cells under a building each has come through. */
+  const through = new Uint8Array(CELLS)
   const slope = (way === 1 ? FILL : CUT) * 0.5
   let edge: number[] = []
   limit.forEach((h, i) => {
@@ -688,12 +790,16 @@ function spread(
         [i + columns + 1, Math.SQRT2],
       ]) {
         if (j < 0 || j >= CELLS || Math.abs((i % columns) - (j % columns)) > 1) continue
-        const climb = measured[i] && measured[j] ? Math.min(way * (heights[i] - heights[j]), bank * far) : 0
-        const height = limit[i] - way * Math.max(slope * far, climb)
+        const roofed = inside?.[j] && !measured[j] ? through[i] + 1 : 0
+        if (roofed > THROUGH) continue
+        const known = way === 1 || (measured[i] && measured[j])
+        const climb = known ? Math.max(way * (heights[i] - heights[j]) || 0, 0) : 0
+        const height = limit[i] - way * Math.min(slope * far + climb, bank * far)
         const over = way * (height - heights[j])
         // The map guesses where the survey has nothing, so a limit goes on to the first reading.
         if (!(over < most && over > (measured[j] ? -SPARE : -WALL)) || way * (height - limit[j]) < 0.001) continue
         limit[j] = height
+        through[j] = roofed
         next.add(j)
       }
     edge = [...next]

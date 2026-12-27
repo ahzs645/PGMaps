@@ -196,6 +196,12 @@ function Fence({ area, set }: { area: ClosedArea; set: (patch: Partial<ClosedAre
               onValueChange={(height) => change({ height }, 'height')}
             />
           </div>
+          <CheckboxField
+            label="Open on one side"
+            description="Leaves out the side from the last corner back to the first."
+            checked={!!fence.open}
+            onCheckedChange={(on) => change({ open: on ? true : undefined })}
+          />
           {gates.map((gate, i) => (
             <div key={i} className="flex items-end gap-2">
               <NumberField
@@ -220,7 +226,9 @@ function Fence({ area, set }: { area: ClosedArea; set: (patch: Partial<ClosedAre
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setGates([...gates, { at: rounded('outdoors', [middleOfFence(ring)])[0], width: 4 }])}
+            onClick={() =>
+              setGates([...gates, { at: rounded('outdoors', [middleOfFence(ring, fence.open)])[0], width: 4 }])
+            }
           >
             <Plus /> Add a gate
           </Button>

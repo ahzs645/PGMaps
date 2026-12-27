@@ -61,6 +61,16 @@ export function groundSince(at: LngLat) {
   return Math.min(...near.flatMap(({ metres, from }) => (metres <= reach ? from : [])))
 }
 
+/**
+ * The first year of the road, path or lot that a place is on or closest to. For what must not stand there before its own
+ * lot or path did, however old the road beside that is.
+ */
+export function ownGroundSince(at: LngLat) {
+  const near = today.map((feature) => ({ metres: away(at, feature), from: feature.properties.from ?? 0 }))
+  const nearest = Math.min(...near.map(({ metres }) => metres))
+  return Math.max(...near.flatMap(({ metres, from }) => (metres <= nearest ? from : [])))
+}
+
 /** The first year of each light, flight of stairs, ramp and bench, by its id. A piece can have a later year of its own. */
 const standingSince = () =>
   new Map(standingPieces.map(({ id, at, since = 0 }) => [id, Math.max(since, groundSince(at))]))

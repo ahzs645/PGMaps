@@ -824,7 +824,7 @@ describe('Revit campus exterior', () => {
 
   it.each([
     ['L11 bus loop', 0, 'n0246', 765],
-    ['L18 beside 07', 1, 'n0316', 765.5],
+    ['L18 beside 07', 1, 'n0315', 765.5],
     ['L18 beside 06', 2, 'n0329', 765.3],
   ] as const)(
     'joins %s to the deck and keeps every raised segment on exposed grey paving',
@@ -856,11 +856,12 @@ describe('Revit campus exterior', () => {
   it('ties both L18 ends to their L11 junctions and keeps the outdoor part on the map', () => {
     const { approaches, segments } = deckWalk(network)!
     const [main, north, south] = approaches
-    expect(segments.size).toBe(36)
+    expect(segments.size).toBe(65)
     expect(north.points.at(-1)).toEqual(main.points[6])
     expect(south.points.at(-1)).toEqual(main.points[2])
     expect(segments.get('e0299')![0]).toEqual(segments.get('e0242')![0])
-    expect(segments.get('e0340')!.at(-1)).toEqual(segments.get('e0238')![0])
+    expect(segments.get('e0318')!.at(-1)).toEqual(segments.get('e0238')![0])
+    expect(segments.has('e0302')).toBe(false)
     expect(segments.has('e0303')).toBe(false)
     expect(segments.has('e0315')).toBe(false)
     expect(network.walkBetween(network.busLoopEntry, network.anchor('L11'), true)).toBeNull()
@@ -893,7 +894,7 @@ describe('Revit campus exterior', () => {
     },
   )
 
-  it.each(['e0248', 'e0299', 'e0300', 'e0302', 'e0316', 'e0318', 'e0340', 'e4602', 'e4705'])(
+  it.each(['e0248', 'e0299', 'e0300', 'e0301', 'e0316', 'e0318', 'e4602', 'e4705', 'e8824', 'e8830', 'e8839'])(
     'round trips taps on every displayed part of %s through the original routing edge',
     (id) => {
       const walk = deckWalk(network)!

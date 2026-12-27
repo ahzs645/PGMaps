@@ -93,3 +93,14 @@ it('takes the gates along when the whole area moves, not when a corner does', ()
   const bent = withRing(own, [at(5, 5), ...ring.slice(1)])
   expect(bent.fence!.gates).toEqual(own.fence!.gates)
 })
+
+it('leaves the last side of an open fence out, for its posts and its gates', () => {
+  const fence = { ...newFence, open: true as const }
+  const parts = stretches({ ring, fence: { ...fence, gates: [{ at: at(10, 1), width: 6 }] } })
+  expect(far(parts[0].from, ring[0])).toBeLessThan(0.02)
+  expect(far(parts[parts.length - 1].to, ring[ring.length - 1])).toBeLessThan(0.02)
+  expect(parts.filter((p) => p.gate)).toHaveLength(1)
+  // A gate stops at the end, and is never put on the side without a fence.
+  expect(far(alongFence(ring, at(1, 0), -3, true), ring[0])).toBeLessThan(0.02)
+  expect(onFence(ring, at(0, 4), true).side).toBeLessThan(ring.length - 1)
+})

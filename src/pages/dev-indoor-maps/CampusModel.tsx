@@ -530,12 +530,12 @@ export function CampusModel({
     const update = () => {
       const z = map.getCenterElevation()
       const deck = deckElevation(ground?.base)
-      const next = walks.map(({ path, storey, onDeck, sill, ramp }) => {
+      const next = walks.map(({ path, storey, onDeck, rise = 0, sill, ramp }) => {
         if (ramp) {
           const foot = map.queryTerrainElevation(ramp.approach.start) || deck - ramp.approach.rise
           return foot + (deck + 0.01 - foot) * ramp.fraction
         }
-        if (onDeck) return deck + 0.01
+        if (onDeck) return deck + rise + 0.01
         return z ? map.queryTerrainElevation(path[0]) || sill : -terrainOffset(venueOf(storey), 0)
       })
       if (next.every((h, i) => h === heights[i])) return

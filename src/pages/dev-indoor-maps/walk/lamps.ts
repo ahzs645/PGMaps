@@ -1,5 +1,7 @@
-/** The street lights of the first-person view: where each shines from, when they burn, and which are beside the viewer. */
+/** The street lights of the first-person view, and the lamps in the Help Line phones: where each shines from, when they burn, and which are beside the viewer. */
+import type { CampusMark } from '../campusMarks'
 import { lampGlasses } from '../outdoorPieces'
+import { isPhone, phoneGlass } from '../phonePieces'
 import { metres, type WalkGround } from './outdoors'
 import type { Looking } from './walker'
 
@@ -16,8 +18,14 @@ const FADE = 10
 const ENGINE_LAMPS = 4
 const CONE = 72
 
-export function streetLamps(ground: Pick<WalkGround, 'at'>): Float32Array {
-  const lamps = lampGlasses.flatMap(({ post, at, up }) => {
+/** Metres. A lamp no higher than this is a small one under a roof, which lights little more than what it is in. */
+export const LOW_LAMP = 2.5
+/** How strong a light is where an engine has none of its own. A higher lamp is a stronger one, so that the ground under
+ * each is about as bright. */
+export const lampStrength = (up: number) => (up < LOW_LAMP ? 1.2 : 1.5 * Math.max(3, up) ** 1.6)
+
+export function streetLamps(ground: Pick<WalkGround, 'at'>, marks: readonly CampusMark[] = []): Float32Array {
+  const lamps = [...lampGlasses, ...marks.filter(isPhone).flatMap(phoneGlass)].flatMap(({ post, at, up }) => {
     const foot = ground.at(post)
     const [x, z] = metres.at(at)
     return Number.isNaN(foot) ? [] : [x, foot + up, z, up]
@@ -52,7 +60,8 @@ export function frameLamps(
     const [x, y, z, up] = lamps.subarray(at, at + LAMP_FIELDS)
     const [px, py, pz] = Array.from(place([x, y, z]))
     // Strength 1 is for what is about 10 m off.
-    return [px, py, pz, 0, -1, 0, ...LAMP_COLOUR, burning * share * Math.max(0.35, up / 10), LAMP_REACH, CONE]
+    const strength = up < LOW_LAMP ? 0.05 : Math.max(0.35, up / 10)
+    return [px, py, pz, 0, -1, 0, ...LAMP_COLOUR, burning * share * strength, LAMP_REACH, CONE]
   })
   return new Float32Array(out)
 }

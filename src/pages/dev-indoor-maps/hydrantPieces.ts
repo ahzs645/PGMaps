@@ -2,7 +2,7 @@
  * The fire hydrants as solids, each built from its own mark, so moving one in the editor moves what stands there. They
  * always show, as the street lights and the flagpoles do (docs/indoor-maps.md, "Curbs and fire hydrants").
  */
-import type { CampusMark, HydrantPaint } from './campusMarks'
+import { isHydrantPaint, type CampusMark, type HydrantPaint } from './campusMarks'
 import { BURIED } from './courtyard'
 import { bar, keptColour, turned, type Piece, type RGB, type Ring } from './solids'
 import type { StandingThing } from './standing'
@@ -21,6 +21,7 @@ const paints: Record<HydrantPaint, readonly [RGB, RGB]> = {
   cream: [CREAM, RED],
   red: [RED, RED],
   yellow: [YELLOW, YELLOW],
+  'yellow-red': [YELLOW, RED],
 }
 
 // All as for one of the usual height, in metres from the middle of its foot.
@@ -62,18 +63,13 @@ const outlets = [
 
 export const isHydrant = (mark: CampusMark) => mark.kind === 'hydrant' && mark.floor === 'outdoors'
 
-export const hydrantThing = ({
-  at,
-  faces = 0,
-  paint = 'cream',
-  height = HYDRANT_HEIGHT,
-}: CampusMark): StandingThing => ({
+export const hydrantThing = ({ at, faces = 0, paint, height = HYDRANT_HEIGHT }: CampusMark): StandingThing => ({
   places: [at],
   draw(start, [ground], buried) {
     const own = start(at, ground)
     const size = height / HYDRANT_HEIGHT
     const add: Piece = (x, y, up, colour, light) => own(x * size, y * size, up * size, colour, light)
-    const [body, caps] = paints[paint]
+    const [body, caps] = paints[isHydrantPaint(paint) ? paint : 'cream']
     const base: Ring[] = [
       [0.15, buried ? -BURIED / size : 0],
       [0.15, 0.05],

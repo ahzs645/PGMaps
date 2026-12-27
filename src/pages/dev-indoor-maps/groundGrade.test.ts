@@ -15,7 +15,7 @@ import { buildGrade, packed, readPaving, surveyed } from './groundGradeBuild'
 import { withLawn } from './labLawn'
 import { bayPlace } from './loadingBay'
 import { storeyElevation, venueFrame } from './mapFloors'
-import { stairs, standingPlaces } from './outdoorPieces'
+import { stairs, standingPlaces, treads } from './outdoorPieces'
 import { createWalking } from './walking'
 
 vi.mock('maplibre-gl', () => ({ addProtocol: () => {} }))
@@ -42,6 +42,8 @@ let doors: WallDoor[]
 let filled: Float32Array
 let paving: Float32Array
 let onGround: DoorHeights
+/** Paving that was surveyed where the raised plaza now has its own. */
+let repaved: Set<number>
 /** Run with `GRADE=write` after changing the exterior, an entrance or the outdoor stairs. */
 beforeAll(() => {
   doors = wallDoors(
@@ -58,6 +60,7 @@ beforeAll(() => {
   const built = buildGrade(venues, doors, survey, paving)
   grade = built
   onGround = built.onGround
+  repaved = built.repaved
   filled = surveyed(survey).heights
   if (process.env.GRADE === 'write') {
     const [low, high] = [packed(grade.low), packed(grade.high, grade.low)]
@@ -133,7 +136,7 @@ describe('the ground round the buildings', () => {
     let uneven = 0
     let steps = 0
     paving.forEach((height, i) => {
-      if (Number.isNaN(height)) return
+      if (Number.isNaN(height) || repaved.has(i)) return
       cells++
       // Under a deck of a building or at a sill the ground is something else.
       if (Math.abs(low[i] / 100 + gradeGrid.base - height) > 0.02 || low[i] !== high[i]) return off++
@@ -145,6 +148,8 @@ describe('the ground round the buildings', () => {
       }
     })
     expect(cells).toBeGreaterThan(500_000)
+    // 276 m², all of it that plaza.
+    expect(repaved.size).toBeLessThan(1300)
     // Uneven by over 5 cm within a metre, or steeper than 1:4: next to none.
     expect(off).toBeLessThan(500)
     expect(uneven).toBeLessThan(500)
@@ -163,14 +168,40 @@ describe('the ground round the buildings', () => {
   })
 
   it('covers no flight of steps', () => {
-    const covered = stairs.filter(({ foot, head }) => {
+    const covered = stairs.filter(({ foot, head, steps, landing, low: own }) => {
+      // One with a height of its own is below.
+      if (own !== undefined) return false
       const at = (t: number) => drawn([foot[0] + (head[0] - foot[0]) * t, foot[1] + (head[1] - foot[1]) * t])
       // A little past the head, where the ground is level.
       const past = 0.35 / Math.hypot((head[0] - foot[0]) * 65_600, (head[1] - foot[1]) * 111_300)
       const [low, high] = [at(0), at(1 + past)]
-      return [0.3, 0.5, 0.7, 0.85, 1].some((t) => at(t) > low + (high - low) * t + 0.1)
+      // The line up the steps, level on a landing.
+      const line = [
+        [0, 0],
+        ...[landing ?? []].flat().flatMap(({ after, from, to }) => [from, to].map((t) => [t, after / steps])),
+        [1, 1],
+      ]
+      const up = (t: number) => {
+        const i = line.findIndex(([to]) => to >= t)
+        const [[a, b], [c, d]] = [line[i - 1], line[i]]
+        return b + ((d - b) * (t - a)) / (c - a)
+      }
+      return [0.3, 0.5, 0.7, 0.85, 1].some((t) => at(t) > low + (high - low) * up(t) + 0.1)
     })
     expect(covered.map(({ id }) => id)).toEqual([])
+  })
+
+  it('goes down under the steps to the lower doors of Neyoh', () => {
+    const steps = stairs.find(({ id }) => id === 'neyoh-passage')!
+    const { foot, head, low, rise } = steps
+    const at = (t: number) =>
+      drawn([foot[0] + (head[0] - foot[0]) * t, foot[1] + (head[1] - foot[1]) * t]) - grid.floor1 - low!
+    for (const { from, to, up } of [{ from: -0.2, to: 0, up: 0 }, ...treads(steps)]) {
+      expect(at((from + to) / 2)).toBeLessThan(rise! * up)
+      expect(at((from + to) / 2)).toBeGreaterThan(rise! * up - 1)
+    }
+    // And the court is level with their head.
+    expect(Math.abs(at(1.15) - rise!)).toBeLessThan(0.15)
   })
 
   it('leaves the docks of the loading bay over a level yard', () => {

@@ -28,6 +28,7 @@ export const MARK_ICONS: Record<MarkKind, SymbolName> = {
   information: { ios: 'info', android: 'info' },
   'bank-machine': { ios: 'banknote.fill', android: 'local_atm' },
   'pay-station': { ios: 'creditcard.fill', android: 'credit_card' },
+  mailbox: { ios: 'envelope.fill', android: 'mail' },
   'service-window': { ios: 'person.fill', android: 'concierge' },
   food: { ios: 'cup.and.saucer.fill', android: 'local_cafe' },
   vending: { ios: 'takeoutbag.and.cup.and.straw.fill', android: 'local_drink' },

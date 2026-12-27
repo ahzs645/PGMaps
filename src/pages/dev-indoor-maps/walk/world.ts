@@ -49,7 +49,7 @@ export interface World {
   trees: Float32Array
   /** The doors of the main buildings, for going in. */
   doors: IndoorWay[]
-  /** The glass of each street light, as `lamps.ts` has them. */
+  /** The glass of each street light and help phone, as `lamps.ts` has them. */
   lamps: Float32Array
   posts?: Posts
 }
@@ -151,7 +151,7 @@ export function buildWorld(files: WorldFiles, { dark = false, engine = false } =
     parts,
     footholds: footholds(parts),
     trees: new Float32Array(trees),
-    lamps: streetLamps(ground),
+    lamps: streetLamps(ground, files.marks),
     doors: floors.flatMap((floor) => waysIn(floor, indoorWays(files.network, floor))),
     ...(engine && { posts: posts(ground, drawn) }),
   }

@@ -23,7 +23,7 @@ export interface CampusMark {
   /** The room it is in or serves, such as 07-204. Directions end there when they can. */
   room?: string
   note?: string
-  /** Which way the front of a sign, a board or a fire hydrant outdoors looks, in whole degrees clockwise from north. For
+  /** Which way the front of a sign, a board, a fire hydrant or a help phone outdoors looks, in whole degrees clockwise from north. For
    * a speed bump, the way along the road. */
   faces?: number
   /** The back of it can be read too. */
@@ -34,8 +34,10 @@ export interface CampusMark {
   says?: string
   /** What flies from a flagpole outdoors. */
   flag?: Flag
-  /** The colours of a fire hydrant outdoors. Without them it has those of all the campus's own. */
-  paint?: HydrantPaint
+  /** The colours of a fire hydrant outdoors, or how a help phone looks. Without them it is as most of the campus's own. */
+  paint?: HydrantPaint | PhonePaint
+  /** The number on the sticker inside a help phone outdoors. */
+  booth?: number
   /** Metres to the top of a fire hydrant outdoors, where it was measured. */
   height?: number
   /** Metres from one side of the road to the other, of a speed bump outdoors. */
@@ -84,7 +86,13 @@ const kinds = {
   'first-aid': { label: 'First aid', group: 'safety', words: 'kit medical' },
   'fire-extinguisher': { label: 'Fire extinguisher', group: 'safety', noWalk: true },
   'fire-alarm': { label: 'Fire alarm', group: 'safety', words: 'pull station', noWalk: true },
-  'emergency-phone': { label: 'Help phone', group: 'safety', words: 'emergency telephone line booth', quiet: true },
+  'emergency-phone': {
+    label: 'Help phone',
+    group: 'safety',
+    words: 'emergency telephone line booth',
+    quiet: true,
+    turns: true,
+  },
   'assembly-point': { label: 'Assembly point', group: 'safety', words: 'muster evacuation', noWalk: true, quiet: true },
   'refuge-area': { label: 'Refuge area', group: 'safety', words: 'rescue wait evacuation', noWalk: true },
   'evacuation-chair': { label: 'Evacuation chair', group: 'safety', words: 'stairs' },
@@ -94,6 +102,7 @@ const kinds = {
   information: { label: 'Information desk', group: 'service', words: 'help reception' },
   'bank-machine': { label: 'Bank machine', group: 'service', words: 'ATM ABM cash' },
   'pay-station': { label: 'Parking pay station', group: 'service', words: 'meter ticket' },
+  mailbox: { label: 'Mailbox', group: 'service', words: 'Canada Post letters mail box', turns: true },
   'service-window': { label: 'Service window', group: 'service', words: 'counter' },
   food: { label: 'Food and coffee', group: 'service', words: 'cafe counter' },
   vending: { label: 'Vending machines', group: 'service', words: 'snacks drinks pop' },
@@ -230,6 +239,7 @@ export const signShapes = {
   plate: 'Plate on a fence or gate',
   'wall-map': 'Map in a frame on a wall',
   'wall-board': 'Pay parking board on a wall',
+  'wall-plaque': 'Bronze plaque on a wall',
   'rail-board': 'Green board on a deck’s railing',
   pillar: 'Pillar with a plaque',
   // Of the road. Those on a lamp post stand at its middle, so their own post is inside it.
@@ -246,6 +256,7 @@ export const signShapes = {
   accessible: 'Accessible parking',
   words: 'White notice',
   symbol: 'Small white sign with a symbol',
+  idling: 'No idling, yellow over blue',
   'lot-plate': 'Green sign on a parking lot’s lamp post',
   ways: 'Building directions on a lamp post',
   directions: 'Green board on two posts',
@@ -277,10 +288,23 @@ export const hydrantPaints = {
   cream: 'Cream with red caps',
   red: 'Red',
   yellow: 'Yellow',
+  'yellow-red': 'Yellow with red caps',
 } as const
 export type HydrantPaint = keyof typeof hydrantPaints
 export const isHydrantPaint = (value: unknown): value is HydrantPaint =>
   typeof value === 'string' && Object.keys(hydrantPaints).includes(value)
+/** How a help phone looks (`phonePieces.ts`). */
+export const phonePaints = {
+  yellow: 'Yellow',
+  bare: 'Yellow and worn, without the band round its roof',
+  olive: 'Worn olive',
+} as const
+export type PhonePaint = keyof typeof phonePaints
+/** The paints that a kind of mark can have, with their names. */
+export const paintsOf = (kind: unknown): Readonly<Record<string, string>> =>
+  kind === 'hydrant' ? hydrantPaints : kind === 'emergency-phone' ? phonePaints : {}
+export const isPaint = (kind: unknown, value: unknown): value is HydrantPaint | PhonePaint =>
+  typeof value === 'string' && Object.keys(paintsOf(kind)).includes(value)
 /** Metres that a fire hydrant can be tall. */
 export const hydrantHeights = [0.4, 1.5] as const
 /** Metres that a speed bump can be, across the road. */
@@ -318,6 +342,7 @@ const fields = [
   'says',
   'flag',
   'paint',
+  'booth',
   'height',
   'width',
   'logo',
@@ -349,6 +374,7 @@ export function markProblems(value: unknown): string[] {
     says,
     flag,
     paint,
+    booth,
     height,
     width,
     logo,
@@ -380,7 +406,7 @@ export function markProblems(value: unknown): string[] {
     if (!Number.isInteger(faces) || Number(faces) < 0 || Number(faces) > 359)
       problems.push('The way it faces must be whole degrees from north, 0 to 359.')
     if (!outdoors || (isMarkKind(kind) && !canFace(kind)))
-      problems.push('Only a sign, a board, a fire hydrant or a speed bump outdoors faces a way.')
+      problems.push('Only a sign, a board, a fire hydrant, a help phone or a speed bump outdoors faces a way.')
   }
   if (
     bothSides !== undefined &&
@@ -398,15 +424,24 @@ export function markProblems(value: unknown): string[] {
     if (!isFlag(flag)) problems.push(`There is no flag "${String(flag)}".`)
     if (!outdoors || (isMarkKind(kind) && kind !== 'flagpole')) problems.push('Only a flagpole outdoors has a flag.')
   }
-  if (paint !== undefined || height !== undefined) {
-    if (paint !== undefined && !isHydrantPaint(paint)) problems.push(`There is no hydrant "${String(paint)}".`)
-    if (
-      height !== undefined &&
-      !(typeof height === 'number' && height >= hydrantHeights[0] && height <= hydrantHeights[1])
-    )
-      problems.push(`The height must be ${hydrantHeights.join(' to ')} metres.`)
-    if (!outdoors || (isMarkKind(kind) && kind !== 'hydrant'))
-      problems.push('Only a fire hydrant outdoors has colours and a height.')
+  if (paint !== undefined && isMarkKind(kind) && Object.keys(paintsOf(kind)).length && !isPaint(kind, paint))
+    problems.push(`There is no ${markKinds[kind].label.toLowerCase()} "${String(paint)}".`)
+  if (
+    height !== undefined &&
+    !(typeof height === 'number' && height >= hydrantHeights[0] && height <= hydrantHeights[1])
+  )
+    problems.push(`The height must be ${hydrantHeights.join(' to ')} metres.`)
+  const painted = paint === undefined || (isMarkKind(kind) && Object.keys(paintsOf(kind)).length > 0)
+  if (
+    (paint !== undefined || height !== undefined) &&
+    (!outdoors || (isMarkKind(kind) && !(painted && (height === undefined || kind === 'hydrant'))))
+  )
+    problems.push('Only a fire hydrant outdoors has colours and a height, and only a help phone outdoors a look.')
+  if (booth !== undefined) {
+    if (!Number.isInteger(booth) || Number(booth) < 0 || Number(booth) > 99)
+      problems.push('The number in a help phone must be 0 to 99.')
+    if (!outdoors || (isMarkKind(kind) && kind !== 'emergency-phone'))
+      problems.push('Only a help phone outdoors has a number in it.')
   }
   if (width !== undefined) {
     if (!(typeof width === 'number' && width >= bumpWidths[0] && width <= bumpWidths[1]))

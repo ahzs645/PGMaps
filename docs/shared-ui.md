@@ -2001,12 +2001,14 @@ each time. At 60 a second it kept the lesson player, which watches the page for
 changes, from ever placing its card (9 December 2026: the terrain lesson's
 Finish button stayed below the screen).
 
-Two ways out, both in CSS or markup:
+Three ways out, all in CSS or markup:
 
 - A scroller that shows **no bar on purpose** (a tab strip, the ribbon's band, a
   map popup) sets `--overlay-scrollbar: none`, or carries Tailwind's
   `[scrollbar-width:none]`, which the stylesheet reads as the same. The property
   does not inherit, so scrollers inside it keep their bars.
+- A panel that **closes when the pointer leaves it** (the map's Layers panel) sets `--overlay-scrollbar: passive`: the
+  bar is drawn outside the panel, so one that took the pointer would close it. It shows, and wheel and keys scroll.
 - An element that must keep the **browser's own** scrollbar carries
   `data-native-scrollbar` (it and everything in it). None does today.
 

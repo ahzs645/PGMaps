@@ -21,7 +21,10 @@ export const gardens = raw as unknown as {
   stonesSince: number
   stones: Stone[]
   timberBeds: (Dated & { outline: XY[]; boards: [XY, XY][] })[]
-  raisedBeds: (Dated & { outline: XY[]; high: number })[]
+  /** Edged with a stone cap, or with thin boards. */
+  raisedBeds: (Dated & { outline: XY[]; high: number; edge?: 'board' })[]
+  /** Level boards on posts, along a line. */
+  screens: (Dated & { line: XY[]; high: number })[]
   sheds: (Sized & { eave: number; ridge: number })[]
   logFrames: (Sized & { eave: number; ridge: number })[]
   terraces: (Dated & { at: XY; toward: number })[]
@@ -30,7 +33,18 @@ export const gardens = raw as unknown as {
 const paints: Record<
   Look,
   Record<
-    'block' | 'blockToo' | 'cap' | 'stone' | 'stoneToo' | 'timber' | 'board' | 'soil' | 'siding' | 'roof' | 'log',
+    | 'block'
+    | 'blockToo'
+    | 'cap'
+    | 'stone'
+    | 'stoneToo'
+    | 'timber'
+    | 'board'
+    | 'edge'
+    | 'soil'
+    | 'siding'
+    | 'roof'
+    | 'log',
     RGB
   >
 > = {
@@ -38,11 +52,13 @@ const paints: Record<
     ...{ block: [186, 182, 176], blockToo: [186, 182, 176], cap: [172, 168, 162] },
     ...{ stone: [206, 204, 196], stoneToo: [194, 192, 186], timber: [150, 138, 126], board: [196, 176, 150] },
     ...{ soil: [186, 174, 156], siding: [212, 214, 214], roof: [182, 188, 190], log: [196, 162, 128] },
+    edge: [200, 190, 172],
   },
   real: {
     ...{ block: [138, 126, 114], blockToo: [124, 113, 103], cap: [104, 98, 94] },
     ...{ stone: [204, 197, 182], stoneToo: [176, 172, 163], timber: [66, 54, 48], board: [184, 130, 76] },
     ...{ soil: [92, 74, 58], siding: [204, 206, 206], roof: [150, 160, 162], log: [172, 98, 52] },
+    edge: [172, 156, 132],
   },
 }
 
@@ -160,17 +176,40 @@ function block(
   })
 }
 
-const raisedBedThing = ({ outline, high }: (typeof gardens.raisedBeds)[number], look: Look): StandingThing => ({
+const raisedBedThing = ({ outline, high, edge }: (typeof gardens.raisedBeds)[number], look: Look): StandingThing => ({
   places: [outline[0]],
   draw(start, [ground], buried) {
     const add = start(outline[0], ground)
-    const { cap, soil } = paints[look]
+    const paint = paints[look]
     const corners = outline.map((corner) => eastNorth(outline[0], corner))
     const foot = buried ? -DOWN : 0
-    block(add, corners, high - 0.06, foot, soil, paints[look].block)
+    block(add, corners, high - 0.06, foot, paint.soil, edge ? paint.edge : paint.block)
     corners.forEach(([x, y], i) => {
       const [u, v] = corners[(i + 1) % corners.length]
-      bar(add, [x, y, high], [u, v, high], 0.3, 0.12, cap)
+      bar(add, [x, y, high], [u, v, high], edge ? 0.08 : 0.3, 0.12, edge ? paint.edge : paint.cap)
+    })
+  },
+})
+
+/** Boards with gaps between them, `high` metres tall. A plain wall in the simple look. */
+const screenThing = ({ line, high }: (typeof gardens.screens)[number], look: Look): StandingThing => ({
+  places: line,
+  draw(start, grounds, buried) {
+    const [colour, count] = [paints[look].timber, look === 'real' ? 7 : 1]
+    const each = high / count
+    const tall = look === 'real' ? each * 0.68 : each
+    line.forEach((from, i) => {
+      const add = start(from, grounds[i])
+      const deep = buried ? 0.3 : 0
+      if (look === 'real') bar(add, [-0.05, 0, high - 0.02], [0.05, 0, high - 0.02], 0.1, high - 0.02 + deep, colour)
+      if (i === line.length - 1) return
+      const [east, north] = eastNorth(from, line[i + 1])
+      const climb = grounds[i + 1] - grounds[i]
+      for (let board = 0; board < count; board++) {
+        const top = high - board * each
+        const foot = board === count - 1 ? deep : 0
+        bar(add, [0, 0, top], [east, north, climb + top], 0.05, tall + foot, colour)
+      }
     })
   },
 })
@@ -327,6 +366,7 @@ export function gardenThings(look: Look, year = Infinity): StandingThing[] {
     ...(look === 'real' && gardens.stonesSince <= year ? gardens.stones.map((stone) => stoneThing(stone, look)) : []),
     ...then(gardens.timberBeds).map((bed) => timberBedThing(bed, look)),
     ...then(gardens.raisedBeds).map((bed) => raisedBedThing(bed, look)),
+    ...then(gardens.screens).map((screen) => screenThing(screen, look)),
     ...then(gardens.sheds).map((shed) => shedThing(shed, look)),
     ...then(gardens.logFrames).map((frame) => logFrameThing(frame, look)),
     ...then(gardens.terraces).map((terrace) => terraceThing(terrace, look)),

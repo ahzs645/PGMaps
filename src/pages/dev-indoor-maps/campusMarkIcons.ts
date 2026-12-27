@@ -13,6 +13,7 @@ import FirstAid, { __iconNode as firstAid } from 'lucide-react/dist/esm/icons/br
 import Heart, { __iconNode as heart } from 'lucide-react/dist/esm/icons/heart-pulse.js'
 import Lock, { __iconNode as lock } from 'lucide-react/dist/esm/icons/lock-keyhole.js'
 import LogOut, { __iconNode as logOut } from 'lucide-react/dist/esm/icons/log-out.js'
+import Mailbox, { __iconNode as mailbox } from 'lucide-react/dist/esm/icons/mailbox.js'
 import Note, { __iconNode as note } from 'lucide-react/dist/esm/icons/sticky-note.js'
 import Card, { __iconNode as card } from 'lucide-react/dist/esm/icons/credit-card.js'
 import Phone, { __iconNode as phone } from 'lucide-react/dist/esm/icons/phone.js'
@@ -101,6 +102,7 @@ const icons: Record<MarkKind, [LucideIcon, IconNode]> = {
   information: [Info, info],
   'bank-machine': [Banknote, banknote],
   'pay-station': [Card, card],
+  mailbox: [Mailbox, mailbox],
   'service-window': [Counter, counter],
   food: [Coffee, coffee],
   vending: [Vending, vending],
