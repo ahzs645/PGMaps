@@ -80,12 +80,13 @@ function resourceOk(resource: PackResource, file: FileFacts | undefined) {
 }
 
 /** Checks every file the manifest names against its recorded size (and archive magic). */
-export function validatePack(pack: Pack, files: readonly FileFacts[]): PackValidation {
+export function validatePack(pack: Pack, files: readonly FileFacts[], previous?: Pack): PackValidation {
   const byName = new Map(files.map((f) => [f.name, f]))
   const broken = pack.resources.filter((r) => !resourceOk(r, byName.get(r.file))).map((r) => r.source)
   const orphans = orphanFiles(
     pack,
     files.map((f) => f.name),
+    previous,
   )
   return { ok: !broken.length, broken, orphans }
 }

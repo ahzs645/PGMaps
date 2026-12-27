@@ -80,6 +80,7 @@ import { favourites } from '../features/explore/favourites'
 
 import type { SavedMiniApp } from '../miniapps/files'
 import type { MiniMapView } from '@/lib/mapApps/miniApp'
+import type { MiniMapRow } from '@/lib/mapApps/miniMapIndex'
 import type { SharedSkiRoute } from '@/lib/share/skiRoute'
 import { skiEntry, type SkiId } from '../ski/catalogue'
 import { savedRides } from '../ski/storage'
@@ -129,7 +130,9 @@ export function useMapWorkspace({
   const [levels, setLevels] = useState<Partial<Record<MapAppId, AreaLevel>>>({})
   const [online, setActive] = useState<MapAppId>('explorer')
   const active = offline?.mode ?? online
-  const [miniMap, setMiniMap] = useState<SavedMiniApp & { switchedFrom?: MiniMapView; streetsHidden?: boolean }>()
+  const [miniMap, setMiniMap] = useState<
+    SavedMiniApp & { switchedFrom?: MiniMapView; streetsHidden?: boolean; focus?: MiniMapRow }
+  >()
   // The indoor map opens like a mini map: over Explorer, with the tab bar, never as a panel.
   // Opened from Field, the live map still shows Field's view, so it returns to Explorer's own.
   const [special, setSpecial] = useState<
@@ -147,9 +150,10 @@ export function useMapWorkspace({
     navigate('explore')
     recordSpecial(skiEntry.id)
   }
-  function openMiniMap(item: SavedMiniApp) {
+  /** `focus` selects one feature, for a search result; the row is a new object each time, so the same one can be shown again. */
+  function openMiniMap(item: SavedMiniApp, focus?: MiniMapRow) {
     setSpecial(undefined)
-    setMiniMap(item)
+    setMiniMap(focus ? { ...item, focus } : item)
     navigate('explore')
   }
   function openIndoor(link?: IndoorLink) {
@@ -220,6 +224,7 @@ export function useMapWorkspace({
   const [bookmark, setBookmark] = useState<Bookmark>()
   const initialProjectLayer = useRef<string | undefined>(undefined)
   const [requestedGuide, setRequestedGuide] = useState<string>()
+  const [requestedRecord, setRequestedRecord] = useState<{ area: string; place: Place }>()
   const [selectionId, bumpSelection] = useState(0)
   const [ordering, setOrdering] = useState<'original' | 'gps' | 'center'>('original')
   const [contrast, setContrast] = useState(false)
@@ -385,6 +390,11 @@ export function useMapWorkspace({
     } catch (e) {
       Alert.alert('Could not switch maps', String(e))
     }
+  }
+  /** Opens a download on one of its records, for a search result. */
+  async function showRecord(area: Area, place: Place) {
+    setRequestedRecord({ area: area.id, place })
+    await useArea(area)
   }
   async function useArea(area: Area, asField = false) {
     try {
@@ -720,6 +730,17 @@ export function useMapWorkspace({
       setPanel('tool')
     }
   }, [requestedGuide, panel, offline?.id, error, current, pending, places, availableTools, setPanel])
+  const showRequested = useEffectEvent((wanted: Place) => {
+    const shape = JSON.stringify(wanted.geometry)
+    const place = places.find((p) => p.title === wanted.title && JSON.stringify(p.geometry) === shape)
+    if (place) selectResult(place)
+  })
+  useEffect(() => {
+    if (!requestedRecord || offline?.id !== requestedRecord.area) return
+    if (!error && (!current || pending)) return
+    setRequestedRecord(undefined)
+    if (!error) showRequested(requestedRecord.place)
+  }, [requestedRecord, offline?.id, error, current, pending])
   useEffect(() => {
     if (!bookmark || !current || pending) return
     setBookmark(undefined)
@@ -1319,6 +1340,7 @@ export function useMapWorkspace({
     prepareMap,
     prepare: () => prepare(),
     useArea,
+    showRecord,
     inField,
     pinMode: () => setField(inField),
     tab,

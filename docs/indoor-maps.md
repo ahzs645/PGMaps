@@ -361,12 +361,12 @@ trail reading. Keep the measurement at n0304 with its original point.
 
 | Indoor stop | Floor | Trail point | Gap | Trail point relative to City outline |
 | --- | --- | --- | --- | --- |
-| 06-201 | 2 | L11, partway along e0236 | 11.5 m | On the south outline by construction |
-| 07-211 | 1 | L18, n0313 | 1.8 m | 2.6 m inside |
+| 06-201 | 2 | L11, partway along e0236 | 11.3 m | On the south outline by construction |
+| 07-211 | 1 | L18, n0313 | 1.5 m | 2.6 m inside |
 | 04-238 | 2 | L16, n0303 | 7.4 m | 2.9 m outside |
-| 10-1314 | 1 | L04, n0079 | 10.9 m | 4.4 m outside |
+| 10-1314 | 1 | L04, n0079 | 11.3 m | 4.4 m outside |
 
-The four distances use the default fit to City building 187676. At 07-211 both
+The four distances use the default fit to City building 187676, moved to the survey. At 07-211 both
 endpoints fall inside the polygon. The model has an area stop
 here. The other three stops have adjoining indoor door edges. None of
 these observations establishes a public exit. The site diagram is schematic.
@@ -903,7 +903,12 @@ The heights came on 22 December 2026 from 70 aligned photographs taken inside
   with a carpeted back up to 1.3 m.
 - The smooth concrete under the stairs is level at 2.1 m below the middle
   landing. From there it slopes down at the angle of the steps and meets the
-  outer wall at 1.37 m. Only the walk draws it (`walk/roundRoom.ts`).
+  outer wall at 1.37 m. South of the walls beside the ramps, over the ramps and
+  the hall, it rises the same way to 3.73 m at 5.7 m from the centre, then
+  runs nearly level at 4.0 m to the hall's ceiling. That last piece is good to
+  about 0.1 m. Only the walk draws it (`walk/roundRoom.ts`).
+- The exterior model has the lower steps as whole rings, also in the hall and
+  over the ramps. The walk leaves those out indoors.
 
 The original drawing gives the steps, the outer wall and the curved wall by the
 stage one centre. The stage and the bench are drawn round it too. The
@@ -922,6 +927,11 @@ Another one stands in the front wall there and stays a plain wall.
 the Library. The steps below that height are whole. The rest is one level face,
 and nothing stands over a room. On Floor 2, outside and in the walk outdoors
 the stairs are whole.
+
+In the walk on Floor 1, the rooms under the stairs beside the Cashier show only
+the undersides of the steps. The exterior's solid blocks and sunk boulders are
+cut off there (`clearOfFlights` in `walk/indoorRoofs.ts`). What is really over
+those rooms is not measured.
 
 #### Roof heights from photographs
 
@@ -1446,6 +1456,9 @@ in street photos. The heights are in metres above Floor 1.
 - A walk up to 0.4 m and a lawn up to 0.8 m over a deck come down under it within one cell of its edge (`FLUSH`), and all ground within three cells
   inside the walls beside it (`WALL_CELLS`). Drawn evenly from cell to cell, it hid the deck's edge and the wall feet in teeth of grass.
 - `noSpikes` in `groundGradeBuild.ts` takes away ground that stands up as a thin spike under the edge of a raised walk.
+- Where paving ends at a wall, the ground inside the wall and under a deck over it is no higher than the paving for the first 1.5 m
+  (the last step of `buildGrade`). A terrace over the rooms had put 5 m of ground right behind the Winter Garden's doors.
+- The survey saw no ground under the canopy of the loading docks, so `campus-paved.bin` only guesses there. The yard's own level is used.
 
 **Weller Library.** The west front has its own group (`05-west`): block end walls, the recessed glass between them, the
 porch roof and the round roof edge. The long roof strips follow the curve (`05-vault`).
@@ -3279,6 +3292,26 @@ approximately 0.97° counterclockwise with a ground scale near 1.000. The
 default fit has 0.66 m RMS disagreement at the controls and 0.81 m at six
 additional corners excluded from the fit. These are comparisons between
 two drawings. They do not establish survey accuracy or accessibility.
+
+#### Where the main buildings stand
+
+The City's outline is itself drawn a little off the ground. In December 2026 every wall of the main model at least 3 m long was laid
+against the laser survey of July 2024: 156 walls of eight buildings, 1,254 m in all. They stood 0.11 m too far east and 0.42 m
+too far north together, so `TO_SURVEY` in `alignment.ts` moves all twelve points by that before the fit. The mean distance from a wall
+to its surveyed one went from 0.44 to 0.34 m, and no common offset is left (0.01 and 0.03 m).
+
+- A turn or a stretch gained 1 cm at most, so there is none. A place of its own for each building would tear the links between them.
+- What is left by building, in metres, east and north: 03 (-0.24, -0.02), 04 (-0.12, 0.05), 05 (-0.03, 0.05), 06 (-0.71, -0.34),
+  07 (-0.03, -0.06), 08 (0.49, 0.04), 09 (0.13, -0.37), 10 (0.11, 0.39). Building 10 fitted better before, by 0.1 m.
+- What is kept in longitude and latitude and touches these buildings moved with them: roads, walks, paving, curbs and paths in full
+  within 0.8 m of a wall and less and less out to 4 m, and whole what is fixed to a building (the dining hill wall, the Library's east steps, the
+  dock steps and ramp of Building 03, and some seats and marks).
+- Buildings placed on the main plan but standing apart (`on: 'site'` in `outside/*.json`) stay where they were: their `origin` took
+  the opposite of the move. So do Buildings 11 and 14, which have frames of their own.
+- `campus-site.json`, the drawing for the printed map, did not move. Its outlines are up to a metre off the walls.
+- After changing `TO_SURVEY`: the matrix in `prepare-ground.py`, then `prepare-entrances.mjs --write`, `prepare-paving.py`,
+  `prepare-stats.mjs --write`, `buriedWalls.test.ts -u` and `GRADE=write` for `groundGrade.test.ts`.
+
 **Match points** and the footprint comparison below use the original public
 shell, including the filled courtyards. Only the web map's exterior is cut.
 Indoor distances, floor heights and routing are unchanged.

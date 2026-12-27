@@ -172,14 +172,14 @@ export function WalkAlertsSection({
   )
 }
 
-/** The time, every second while `active`, so a running recording's clocks tick between fixes. */
-export function useNow(active: boolean) {
+/** The time, every `seconds` while `active`, so a running recording's clocks tick between fixes. */
+export function useNow(active: boolean, seconds = 1) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!active) return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
+    const timer = setInterval(() => setNow(Date.now()), seconds * 1000)
     return () => clearInterval(timer)
-  }, [active])
+  }, [active, seconds])
   return now
 }
 
@@ -190,6 +190,7 @@ export function useActivityStats(
   units: DistanceUnits,
   policy: FixPolicyId | undefined,
   now: number,
+  barometric = false,
 ) {
   return useMemo(
     () =>
@@ -198,17 +199,20 @@ export function useActivityStats(
             activity,
             units,
             now,
+            barometric,
             liveGapS: liveGapSeconds(fixPolicy(policy)),
           })
         : null,
-    [input, activity, units, policy, now],
+    [input, activity, units, policy, now, barometric],
   )
 }
 
 /** Statistics of a saved or imported track, or null when its fixes carry no times. */
 export function savedTrackStats(s: Survey, units: DistanceUnits) {
   const read = s.kind === 'track' ? samplesFromFixes(s.points, s.fixes) : null
-  return read ? activityStats(read.samples, read.spans, { activity: s.activity, units }) : null
+  return read
+    ? activityStats(read.samples, read.spans, { activity: s.activity, units, barometric: s.barometric })
+    : null
 }
 
 /** A statistics card: rows, splits on request and the two graphs. `id` prefixes every testID. */
@@ -282,9 +286,13 @@ export function ActivityStatsSection({
               ? 'Climb is GPS altitude, smoothed and counted in steps of ' +
                 stats.elevation.noiseM +
                 ' m; a phone without a barometer reads it less well than distance.'
-              : stats.elevation.source
-                ? 'Climb is from the terrain model along the track.'
-                : 'This track has no elevations, so no climb.') +
+              : stats.elevation.source === 'barometer'
+                ? 'Climb is from the phone’s barometer, set to sea level by its GPS and counted in steps of ' +
+                  stats.elevation.noiseM +
+                  ' m.'
+                : stats.elevation.source
+                  ? 'Climb is from the terrain model along the track.'
+                  : 'This track has no elevations, so no climb.') +
             (stats.rejected ? ' ' + stats.rejected + ' GPS jumps left out.' : '')}
         </Text>
       </FieldGroup.SectionFooter>

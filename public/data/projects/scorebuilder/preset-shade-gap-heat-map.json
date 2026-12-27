@@ -8,7 +8,7 @@
   "updated": "Generated",
   "region": "Prince George DA",
   "status": "Ready",
-  "summary": "Single-layer heat-map score: high values mark areas with lower canopy and weaker cooling access.",
+  "summary": "Single-layer heat-map score: high values mark areas with lower canopy and weaker cooling access, raised where deprivation is higher.",
   "sourceNote": "Generated from the score-builder preset \"shadeGapHeatMap\". Opening it in Index Lab loads the same weights, boundary, network, and method settings carried by this package.",
   "details": [
     "Preset package generated from the Index Lab catalog so it can be opened from the Projects workspace.",
@@ -114,7 +114,7 @@
     },
     {
       "label": "Data sources",
-      "detail": "Heat"
+      "detail": "Heat, CIMD"
     }
   ],
   "lab": {

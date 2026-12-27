@@ -1,9 +1,17 @@
-import { getChoroplethColor } from '@pgmaps/geo-toolkit/map/map-styles'
+import { getChoroplethColor, NULL_COLOR } from '@pgmaps/geo-toolkit/map/map-styles'
 import type { CorrelationResult } from './correlation'
 import { buildBivariateBreaks, getBivariateColor, getResidualColor } from './correlationColors'
 import type { CorrelateVisStyle } from './labs'
 import type { RegionMetricRow } from './scoring'
 import type { ScoreMetricKey, ScoreMetricRangeMap } from '../types'
+
+/**
+ * A lens colours every region. One without a value gets the no-data colour, because the map would
+ * otherwise fall back to the region's index colour, which these labs do not show.
+ */
+export function withNoDataColor(rows: RegionMetricRow[], colors: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(rows.map(({ region }) => [region.id, colors[region.id] ?? NULL_COLOR]))
+}
 
 export function correlationColors(
   correlateVisStyle: CorrelateVisStyle,
@@ -33,7 +41,7 @@ export function densityColors(
   regionMetricRows: RegionMetricRow[],
 ): Record<string, string> {
   const range = metricRanges[densityMetric]
-  if (!range || range.max <= range.min) return {}
+  if (!range) return {}
   const colors: Record<string, string> = {}
   for (const row of regionMetricRows) {
     const value = row.metrics[densityMetric]

@@ -290,6 +290,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     bcEnviroScreenRowsByLhaCode: datasets.bcEnviroScreen.rowsByLhaCode,
     climateHealthRowsByDauid: datasets.climateHealthRowsByDauid,
     publishedIndexRowsByCode: datasets.publishedIndexRowsByCode,
+    leaveOutUnmeasured: !isIndexLab,
   })
 
   const results = useScoreBuilderResults({
@@ -507,6 +508,14 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     [isIndexLab, lensMetrics, sb.activeMetricDefinitions, state.methodSettings, state.weights],
   )
 
+  // Regions the lens cannot measure, drawn in the no-data colour.
+  const noDataCount = useMemo(
+    () =>
+      results.scoredRegions.filter((entry) => lensMetrics.some((metric) => !Number.isFinite(entry.metrics[metric])))
+        .length,
+    [lensMetrics, results.scoredRegions],
+  )
+
   const mapImageLegend = useMemo<MapImageLegend | null>(() => {
     if (spatial.imageLegend) return spatial.imageLegend
     if (lab === 'correlate')
@@ -514,14 +523,16 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
         state.correlateMetricX,
         state.correlateMetricY,
         state.correlateVisStyle === 'residual',
+        noDataCount > 0,
       )
-    if (lab === 'density') return densityImageLegend(state.densityMetric, metricRanges)
+    if (lab === 'density') return densityImageLegend(state.densityMetric, metricRanges, noDataCount > 0)
     if (bcEnviroScreenMapActive || sb.canUseWalkabilitySourceSurface) return null
     return indexImageLegend(results.scorePaletteProfile, state.methodSettings, results.scoreSpread)
   }, [
     bcEnviroScreenMapActive,
     lab,
     metricRanges,
+    noDataCount,
     results.scorePaletteProfile,
     results.scoreSpread,
     sb.canUseWalkabilitySourceSurface,
@@ -1164,6 +1175,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
                       clusterLegend={spatial.legend}
                       foodRiskCounts={foodRisk?.counts ?? null}
                       showMonitors={state.showPoints && mapMonitors.length > 0}
+                      noDataCount={noDataCount}
                     />
                   )}
                 </div>

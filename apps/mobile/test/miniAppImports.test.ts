@@ -221,7 +221,7 @@ it('checks the picked ZIP against downloaded copies before replacing only the se
   expect(updated.key).toBe(second.key)
   expect(updated.uri).not.toBe(second.uri)
   expect(updated.manifest.revision).toBe(3)
-  expect(() => readFileSync(second.uri)).toThrow()
+  expect(updated.previous).toMatchObject({ generation: 0, revision: 2 })
   const copies = await savedMiniApps()
   expect(copies).toHaveLength(2)
   expect(copies).toContainEqual(numbered)
@@ -236,9 +236,46 @@ it('checks the picked ZIP against downloaded copies before replacing only the se
   expect(latest.key).toBe(second.key)
   expect(await readMiniMapIndex(latest)).toHaveLength(2)
   expect(get).toHaveBeenCalledTimes(1)
+  // Only one replaced copy is kept: the update before last is gone.
+  expect(() => readFileSync(second.uri)).toThrow()
+  expect(readFileSync(updated.uri).length).toBeGreaterThan(0)
   removeMiniApp(second.key)
   expect(await savedMiniApps()).toEqual([numbered])
   expect(readFileSync(original)).toEqual(revision(4, indexed))
+})
+
+it('goes back to the version an update replaced, by hand or when the update is broken', async () => {
+  const { importMiniApp, savedMiniApps, restorePrevious, removePrevious } = await import('../src/miniapps/files')
+  new Directory(storage, '.').create()
+  const original = join(storage, 'picked.zip')
+  const review = vi.fn()
+  const pick = (n: number, key?: string) => {
+    writeFileSync(original, revision(n))
+    if (key) review.mockResolvedValueOnce({ action: 'update', key })
+    return importMiniApp(undefined, { signal: new AbortController().signal, progress: vi.fn(), review })
+  }
+  const first = (await pick(1))!
+  const second = (await pick(2, first.key))!
+  expect(await savedMiniApps()).toEqual([second])
+  const back = await restorePrevious(second)
+  expect(back.manifest.revision).toBe(1)
+  expect(back.key).toBe(first.key)
+  // Never an address a map may already hold tiles for.
+  expect([first.uri, second.uri]).not.toContain(back.uri)
+  expect(await savedMiniApps()).toEqual([back])
+  await expect(restorePrevious(back)).rejects.toThrow(/no longer/)
+
+  const third = (await pick(3, back.key))!
+  writeFileSync(third.uri, 'cut')
+  const [fallback] = await savedMiniApps()
+  expect(fallback).toEqual(back)
+  const fourth = (await pick(4, back.key))!
+  expect(fourth.previous?.revision).toBe(1)
+  expect(() => readFileSync(third.uri)).toThrow()
+  removePrevious(fourth)
+  const [alone] = await savedMiniApps()
+  expect(alone).toMatchObject({ generation: fourth.generation })
+  expect(alone).not.toHaveProperty('previous')
 })
 
 it('keeps the prior map intact after cancellation or a failed replacement move', async () => {

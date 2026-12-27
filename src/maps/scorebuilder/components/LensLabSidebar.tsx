@@ -12,7 +12,7 @@ import type {
   ScoreMetricKey,
   ScoreMetricWeightMap,
 } from '../types'
-import type { CorrelationResult, MetricCorrelation } from '../lib/correlation'
+import type { CorrelationResult, StrongestPairs } from '../lib/correlation'
 import type { ScoreBuilderExportFormat } from '../lib/exportRegions'
 import { getScoreLab, type CorrelateVisStyle } from '../lib/labs'
 import type { GlobalMoranResult } from '../lib/spatialAutocorrelation'
@@ -42,7 +42,7 @@ interface CorrelateLensProps {
   correlationResult: CorrelationResult
   /** Global Moran's I of the regression residuals; null until it is measured. */
   residualPattern: GlobalMoranResult | null
-  correlationTopPairs: MetricCorrelation[]
+  correlationTopPairs: StrongestPairs
   onApplyTopPair: (metricX: ScoreMetricKey, metricY: ScoreMetricKey) => void
 }
 
@@ -200,8 +200,8 @@ export function LensLabSidebar(props: LensLabSidebarProps) {
         <InlineAlert tone="warning" className="m-4 mb-0 leading-snug">
           Only {lensCoverage.covered.toLocaleString(DEFAULT_LOCALE)} of{' '}
           {lensCoverage.total.toLocaleString(DEFAULT_LOCALE)} regions have data for{' '}
-          {secondaryMetric ? 'these metrics' : 'this metric'}. The rest read as zero, so a smaller study area will say
-          more.
+          {secondaryMetric ? 'these metrics' : 'this metric'}. The rest are zero or left out, so a smaller study area
+          will say more.
         </InlineAlert>
       )}
 

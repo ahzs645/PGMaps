@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { parseKmlText } from '@/lib/geoFileImport'
 import { looksLikeShareFile, readShareFile, readShareLink } from '@/lib/share/envelope'
 import { SITE_CONFIG } from '@/lib/siteConfig'
-import { itemsFromFile } from '../files'
+import { isFitFile } from '@/lib/fieldNotes/watch'
+import { itemsFromFile, itemsFromFit } from '../files'
 import { readShareAsList } from '@/lib/trips/share'
 import { planListImport, type ListImportPlan } from '../share'
 import type { LibraryItemInput, LibraryRecords } from '../model'
@@ -52,10 +53,14 @@ export function pendingFromLink(link: string, records: LibraryRecords): PendingI
   }
 }
 
-export function pendingFromFile(name: string, text: string, records: LibraryRecords, at: string): PendingImport {
+export function pendingFromFile(name: string, data: Uint8Array, records: LibraryRecords, at: string): PendingImport {
+  const fit = isFitFile(name, data)
+  const text = fit ? '' : new TextDecoder().decode(data)
   if (looksLikeShareFile(text))
     return { kind: 'share', from: 'file', plan: planListImport(records, readShareAsList(readShareFile(text))) }
-  const read = itemsFromFile(name, text, { at, kml: (kml) => parseKmlText(kml).collection })
+  const read = fit
+    ? itemsFromFit(name, data)
+    : itemsFromFile(name, text, { at, kml: (kml) => parseKmlText(kml).collection })
   if (!read.items.length) throw Error(`No points, lines or areas in ${name}.`)
   return { kind: 'file', name: name.replace(/\.[^.]+$/, ''), items: read.items, skipped: read.skipped }
 }

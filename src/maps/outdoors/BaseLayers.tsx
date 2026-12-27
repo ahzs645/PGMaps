@@ -44,6 +44,7 @@ import {
   readForestRoads,
   readCutblocks,
   readDepthCharts,
+  loadCampSites,
   loadRecLaunches,
   loadCoastalLaunches,
   loadDepthContours,
@@ -52,6 +53,7 @@ import {
 } from './regionalReads'
 export type { LayerStatus } from './regionalReads'
 import { huntsForHuntArea, loadLehDraws, oddsText, seasonText, type LehHunt } from './leh'
+import { SITE_COLOR, describeCampSite, type CampSiteProperties } from './camping'
 import { describeRailway, fetchRailways, RAILWAY_MIN_ZOOM } from './railways'
 import type { ImageryFeed } from '@/lib/imageryFeeds/feed'
 
@@ -69,11 +71,12 @@ const ORDER = {
   cutblocks: 12,
   forestRoads: 16,
   rail: 20,
+  campsites: 24,
   launches: 26,
 } as const
 export const PLAN_LAYER_ORDER = 40
 
-/** A lake chart outranks the management unit beneath it, so clicking a lake opens its chart without adding the unit. */
+/** A lake chart or a campsite outranks the management unit beneath it, so clicking one opens it without adding the unit. */
 const CHART_PICK_PRIORITY = 1
 
 export const BASE_LAYER_KEYS = [
@@ -85,6 +88,7 @@ export const BASE_LAYER_KEYS = [
   'rail',
   'cutblocks',
   'openness',
+  'campsites',
   'launches',
   'lakeDepth',
 ] as const
@@ -100,6 +104,7 @@ export const DEFAULT_BASE_LAYERS: BaseLayerChoices = {
   rail: false,
   cutblocks: false,
   openness: false,
+  campsites: false,
   launches: false,
   lakeDepth: false,
 }
@@ -365,6 +370,42 @@ function OpennessLayer({ onStatus }: { onStatus: (status: LayerStatus) => void }
   )
 }
 
+const campSiteHoverHtml = (properties: Record<string, unknown>) =>
+  cardHtml(describeCampSite(properties, { brief: true }))
+const campSiteClickHtml = (properties: Record<string, unknown>) => cardContent(describeCampSite(properties))
+
+export type PickedCampSite = Pick<CampSiteProperties, 'id' | 'name' | 'sites'> & { point: [number, number] }
+
+function CampSiteLayer({
+  onStatus,
+  onPick,
+}: {
+  onStatus: (status: LayerStatus) => void
+  onPick?: (site: PickedCampSite) => void
+}) {
+  const sites = useWholeData(loadCampSites, onStatus)
+  return (
+    <MapCircleLayer
+      data={sites}
+      color={SITE_COLOR}
+      radius={6}
+      strokeColor="#ffffff"
+      strokeWidth={1.5}
+      idProperty="id"
+      hoverHtml={campSiteHoverHtml}
+      clickHtml={campSiteClickHtml}
+      pickPriority={CHART_PICK_PRIORITY}
+      onFeatureClick={(id) => {
+        const site = sites.features.find((f) => f.properties.id === id)
+        if (site?.geometry.type !== 'Point') return
+        const [lng, lat] = site.geometry.coordinates
+        onPick?.({ id, name: site.properties.name, sites: site.properties.sites, point: [lng, lat] })
+      }}
+      layerOrder={ORDER.campsites}
+    />
+  )
+}
+
 const boatLaunchHoverHtml = (properties: Record<string, unknown>) => cardHtml(describeBoatLaunch(properties))
 
 function BoatLaunchLayer({ onStatus }: { onStatus: (status: LayerStatus) => void }) {
@@ -559,6 +600,7 @@ export function OutdoorsBaseLayers({
   zoneSpecies,
   onStatus,
   onForestRoads,
+  onCampSite,
 }: {
   choices: BaseLayerChoices
   /** The feed the dated imagery and its timeline show. */
@@ -569,6 +611,8 @@ export function OutdoorsBaseLayers({
   onStatus: (layer: DataLayerKey, status: LayerStatus) => void
   /** The forest road lines read for the view (null while off or zoomed out), for snapping a route to them. */
   onForestRoads?: (collection: ForestRoadCollection | null) => void
+  /** A recreation site the person clicked, for adding it to the trip. */
+  onCampSite?: (site: PickedCampSite) => void
 }) {
   // One stable reporter per layer, so a layer's effects do not restart on every render.
   const report = useMemo(
@@ -578,6 +622,7 @@ export function OutdoorsBaseLayers({
       rail: (status: LayerStatus) => onStatus('rail', status),
       cutblocks: (status: LayerStatus) => onStatus('cutblocks', status),
       openness: (status: LayerStatus) => onStatus('openness', status),
+      campsites: (status: LayerStatus) => onStatus('campsites', status),
       launches: (status: LayerStatus) => onStatus('launches', status),
       lakeDepth: (status: LayerStatus) => onStatus('lakeDepth', status),
     }),
@@ -600,6 +645,7 @@ export function OutdoorsBaseLayers({
       {choices.cutblocks && <CutblockLayer onStatus={report.cutblocks} />}
       {choices.forestRoads && <ForestRoadLayer onStatus={report.forestRoads} onLines={onForestRoads} />}
       {choices.rail && <RailwayLayer onStatus={report.rail} />}
+      {choices.campsites && <CampSiteLayer onStatus={report.campsites} onPick={onCampSite} />}
       {choices.launches && <BoatLaunchLayer onStatus={report.launches} />}
     </>
   )

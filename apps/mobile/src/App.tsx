@@ -50,6 +50,7 @@ import type { Coordinate } from '@/pages/dev-forestry-roads/types'
 import { cableLayoutNative } from '../modules/cable-layout'
 import { onlineStyle, pmtilesStyle, usesDarkMap } from './basemap/styles'
 import { MapAppearanceSection } from './features/settings/MapAppearanceSection'
+import { BackupSection } from './features/settings/BackupSection'
 import { MapSettings } from './features/settings/MapSettings'
 import { BearingSection } from './features/settings/BearingSection'
 import { WeatherSection } from './features/settings/WeatherSection'
@@ -118,8 +119,14 @@ import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 import { useAppStore } from './storage/useAppStore'
 import { useAppUpdates } from './updates/useAppUpdates'
 import { LibrarySheet } from './library/LibrarySheet'
-import { readLibraryAddress, type PendingImport } from './library/actions'
-import type { LibraryMapData } from './library/mapData'
+import { SharePrivacyContext } from './library/SharePrivacy'
+import { SHARE_ALL, type SharePrivacy } from '@/lib/share/privacy'
+import { readLibraryAddress, readLibraryFile, type PendingImport } from './library/actions'
+import { receiveFile } from './library/receive'
+import { isMiniMapFile, type Offer } from '@/lib/transfer'
+import { libraryMapData, type LibraryMapData } from './library/mapData'
+import { itemLabel } from '@/lib/library/model'
+import type { SavedSearch } from './search/SavedResults'
 import { saveToLibrary } from './library/save'
 
 export default function App() {
@@ -156,11 +163,23 @@ function MapWorkspace() {
   useEffect(() => {
     Appearance.setColorScheme(!mode || mode === 'system' ? 'auto' : mode)
   }, [mode])
+  const { update, setNotice } = store
+  const privacy = store.state?.sharePrivacy ?? SHARE_ALL
+  const sharing = useMemo(
+    () => ({
+      privacy,
+      choose: (sharePrivacy: SharePrivacy) =>
+        void update((s) => ({ ...s, sharePrivacy })).catch((e: Error) => setNotice(e.message)),
+    }),
+    [privacy, update, setNotice],
+  )
   return (
     <AccentContext value={store.state?.accent ?? 'blue'}>
       <BearingReferenceContext value={store.state?.bearingReference ?? 'true'}>
         <TemperatureDisplayContext value={store.state?.temperatureDisplay ?? 'air'}>
-          <MapScreen store={store} />
+          <SharePrivacyContext value={sharing}>
+            <MapScreen store={store} />
+          </SharePrivacyContext>
         </TemperatureDisplayContext>
       </BearingReferenceContext>
     </AccentContext>
@@ -304,9 +323,38 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     setSheet(null)
     workspace.openShared(camera)
   }
+  /** A file waiting on a computer: asked first, then opened where that kind of file belongs. */
+  async function receive(offer: Offer) {
+    const agreed = await new Promise<boolean>((resolve) =>
+      Alert.alert(
+        'Receive a file from this computer?',
+        'Only continue if you just scanned the code on your own screen. You can check the file before it is saved.\n\n' +
+          offer.host,
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Receive', onPress: () => resolve(true) },
+        ],
+        { onDismiss: () => resolve(false) },
+      ),
+    )
+    if (!agreed) return
+    setBusy(true)
+    try {
+      const received = await receiveFile(offer, setNotice).finally(() => setNotice(null))
+      if (isMiniMapFile(received.name)) return setMiniApps({ file: received })
+      try {
+        setLibraryPending(await readLibraryFile(received.file, received.name))
+      } finally {
+        received.discard()
+      }
+      setSheet('library')
+    } finally {
+      setBusy(false)
+    }
+  }
   const inbox = useInbox(
     miniApps
-      ? !miniApps.url && miniMapIdle && 'mini-map'
+      ? !miniApps.url && !miniApps.file && miniMapIdle && 'mini-map'
       : !!state &&
           (!sheet || sheet === 'observations') &&
           !busy &&
@@ -320,6 +368,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     async (item) => {
       if (!state) return
       if (item.kind === 'mini-app') return setMiniApps({ url: item.url, packageId: item.packageId })
+      if (item.kind === 'receive') return receive(item.offer)
       workspace.closeMiniMap()
       if (item.kind === 'map') return workspace.openLink(item.destination)
       if (item.kind === 'indoor') return workspace.openIndoor({ query: item.query })
@@ -577,10 +626,33 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     page: (
       <MapSettings prefs={state ?? {}} change={savePreferences}>
         {mapAppearance}
+        {state ? <BackupSection state={state} update={update} /> : null}
       </MapSettings>
     ),
   }
-  const pages = useMapPages(workspace, tabHeight, settings, miniMaps.catalogue, () => showCloudburst(true))
+  const savedSearch: SavedSearch = {
+    miniMaps: miniMaps.catalogue.maps,
+    plan: state?.outdoorsPlan,
+    notes: () => (state ? Array.from(entries(state).values(), (v) => v.note) : []),
+    origin: () => {
+      if (here) return { at: [here.lon, here.lat], phone: true }
+      const centre = workspace.resultCenter()
+      return centre && { at: [centre.lng, centre.lat], phone: false }
+    },
+    showItem: (item) => {
+      workspace.navigate('explore')
+      showDrawing(libraryMapData([item], itemLabel(item)))
+    },
+    showNote: (note) => {
+      workspace.navigate('explore')
+      setShowNotes(true)
+      if (note.points.length > 1) activeCamera.current?.fit(noteBounds([note]))
+      else activeCamera.current?.centre(note.points[0][0], note.points[0][1])
+    },
+    openMiniMap: workspace.openMiniMap,
+    showRecord: workspace.showRecord,
+  }
+  const pages = useMapPages(workspace, tabHeight, settings, miniMaps.catalogue, () => showCloudburst(true), savedSearch)
   // The locate control: off, then follow the position, then the position and the compass heading.
   const [follow, setFollow] = useState<FollowMode>('off')
   const followable = !selectedMap && !indoor && !workspace.ski
@@ -1503,6 +1575,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           initial={state.outdoorsPlan}
           initialStage={tripStage}
           centre={mapCentre}
+          areas={state.areas ?? []}
           close={() => openSpecialist(undefined)}
           save={async (plan, drawing, stage) => {
             await update((s) => ({ ...s, outdoorsPlan: plan }))
@@ -1522,6 +1595,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
         <MiniApps
           url={miniApps.url}
           packageId={miniApps.packageId}
+          file={miniApps.file}
           onIdle={setMiniMapIdle}
           onLibrary={(address) => inbox.add({ kind: 'library', url: address })}
           rows={miniMaps.rows}

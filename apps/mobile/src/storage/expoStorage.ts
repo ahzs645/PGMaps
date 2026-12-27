@@ -53,6 +53,9 @@ export async function storeImage(image: string, id: string) {
   }
   return name
 }
+/** A photo by its stored name; the folder is made if it is not there. */
+export const photoFile = (name: string) => new File(ensure(photosDir()), name)
+
 export function photoUri(name: string): string {
   return new File(photosDir(), name).uri
 }

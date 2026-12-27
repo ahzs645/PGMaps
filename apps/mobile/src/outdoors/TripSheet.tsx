@@ -19,21 +19,28 @@ import { Input } from '../field/Fields'
 import { Menu } from '../components/native/Menu'
 import { Sheet } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
+import { privatePlan } from '@/maps/outdoors/planPrivacy'
+import { describeLeftOut } from '@/lib/share/privacy'
+import { SharePrivacySection, useSharePrivacy } from '../library/SharePrivacy'
 import { useLibrary } from '../library/useLibrary'
 import type { LibraryMapData } from '../library/mapData'
 import { readDocument } from '../native/documents'
 import { writeExport } from '../storage/expoStorage'
+import type { Area } from '../offline/area'
+import { BeforeYouGoSection } from './BeforeYouGo'
+import { CampCheckSection } from './CampCheck'
 import { categories, changeEntry, checkedTrip, placeAtCentre, tripDrawing, type Category } from './trip'
 
 interface TripProps {
   initial?: OutdoorsPlan
   initialStage?: PlanStage
   centre?: { lat: number; lng: number }
+  areas: readonly Area[]
   save(plan: OutdoorsPlan, drawing: LibraryMapData, stage?: PlanStage): Promise<void>
   close(): void
 }
 
-export function TripSheet({ initial, initialStage, centre, save, close }: TripProps) {
+export function TripSheet({ initial, initialStage, centre, areas, save, close }: TripProps) {
   const [start] = useState(() => initial ?? createEmptyPlan())
   const [plan, setPlan] = useState(start)
   const [stage, setStage] = useState(initialStage)
@@ -44,6 +51,7 @@ export function TripSheet({ initial, initialStage, centre, save, close }: TripPr
   const [browse, setBrowse] = useState(false)
   const [filter, search] = useState('')
   const { store, records, error } = useLibrary(browse)
+  const { privacy } = useSharePrivacy()
   const dirty = plan !== start
   const change = (patch: Partial<OutdoorsPlan>) => setPlan((current) => ({ ...current, ...patch }))
   const size = plan.waypoints.length + plan.routes.length + plan.areas.length
@@ -89,7 +97,7 @@ export function TripSheet({ initial, initialStage, centre, save, close }: TripPr
       )
   }
   async function share(geo: boolean) {
-    const trip = checkedTrip(plan)
+    const { plan: trip, left } = privatePlan(checkedTrip(plan), privacy)
     if (!(await Sharing.isAvailableAsync())) throw Error('Sharing is unavailable.')
     const uri = await writeExport(
       planFileName(trip, geo ? 'geojson' : 'plan.json'),
@@ -100,6 +108,8 @@ export function TripSheet({ initial, initialStage, centre, save, close }: TripPr
       UTI: 'public.json',
       dialogTitle: 'Share trip',
     })
+    const leftOut = describeLeftOut(left)
+    if (leftOut) Alert.alert('Private copy shared', leftOut)
   }
   function done() {
     if (busy) return
@@ -244,6 +254,7 @@ export function TripSheet({ initial, initialStage, centre, save, close }: TripPr
           <Input label="Trip notes" lines={3} max={2000} initial={plan.notes} change={(notes) => change({ notes })} />
         </FieldGroup.Section>
       )}
+      {entry && entry.kind === 'camp' && 'lng' in entry ? <CampCheckSection lng={entry.lng} lat={entry.lat} /> : null}
       {!editing && !browse && (
         <>
           <FieldGroup.Section title={'On the map · ' + (stage ? rows.length + ' of ' : '') + size}>
@@ -291,6 +302,7 @@ export function TripSheet({ initial, initialStage, centre, save, close }: TripPr
               </Text>
             </FieldGroup.SectionFooter>
           </FieldGroup.Section>
+          <BeforeYouGoSection plan={plan} areas={areas} />
           <FieldGroup.Section title="Trip files">
             <ListItem onPress={() => void run(importTrip)}>Import plan or GeoJSON</ListItem>
             <ListItem onPress={() => void run(() => share(false))}>Share plan for PGMaps</ListItem>
@@ -309,6 +321,7 @@ export function TripSheet({ initial, initialStage, centre, save, close }: TripPr
             )}
             <ListItem onPress={() => replace(createEmptyPlan(), 'Start a new trip.')}>New trip</ListItem>
           </FieldGroup.Section>
+          <SharePrivacySection id="trip" lines="routes" />
         </>
       )}
     </Sheet>

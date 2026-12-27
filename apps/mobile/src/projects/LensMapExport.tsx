@@ -195,11 +195,13 @@ export function LensMapExport({ w }: { w: Workspace }) {
   const { input, selection, pattern } = w.lab
   const density = input.kind === 'density'
   const { title, subtitle, stem } = labExportDetails(input.kind, input.captured)
+  const drawn = density ? [selection.density] : [selection.x, selection.y]
+  const noData = input.model.rows.some(({ metrics }) => drawn.some((key) => !Number.isFinite(metrics[key])))
   const legend =
     pattern.imageLegend ??
     (density
-      ? densityImageLegend(selection.density, input.model.metricRanges)
-      : correlationImageLegend(selection.x, selection.y, selection.style === 'residual'))
+      ? densityImageLegend(selection.density, input.model.metricRanges, noData)
+      : correlationImageLegend(selection.x, selection.y, selection.style === 'residual', noData))
   return (
     <FieldGroup.Section title={'Export · Inputs ' + input.captured}>
       <LabMapExports

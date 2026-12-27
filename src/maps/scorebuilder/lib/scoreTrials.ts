@@ -36,7 +36,9 @@ export interface RegionStressTest {
 /**
  * The weights each perturbation trial scores with: every non-zero weight moved by up to 15%
  * along a fixed wave, so the same weights always give the same trials. The stress tests and
- * the scenario comparison read the same trials.
+ * the scenario comparison read the same trials. The moved weights stay fractional: rounded to
+ * whole points, a weight of 3 or less never moved, and an index of small weights read as steady
+ * without having been tested.
  */
 export function perturbedTrialWeights(
   weights: ScoreMetricWeightMap,
@@ -48,7 +50,7 @@ export function perturbedTrialWeights(
       const weight = weights[metric.key]
       if (weight === 0) return
       const wave = Math.sin((trial + 1) * (index + 3) * 1.618)
-      perturbedWeights[metric.key] = Math.round(weight * (1 + wave * 0.15))
+      perturbedWeights[metric.key] = weight * (1 + wave * 0.15)
     })
     return perturbedWeights
   })
@@ -208,8 +210,8 @@ export function scenarioComparisonOf({
     referenceTopScore: referenceEligible[0]?.score || 0,
     averageDelta: scoreSpread.average - referenceSpread.average,
     topChanged: (scoredRegions[0]?.region.id || null) !== (referenceEligible[0]?.region.id || null),
-    stableTopShare: trialCount > 0 ? stableTopCount / trialCount : 1,
-    averageRankShift,
+    stableTopShare: trialCount > 0 ? stableTopCount / trialCount : null,
+    averageRankShift: trialCount > 0 ? averageRankShift : null,
     changedMost,
     alwaysHighPriority,
     sensitiveRegions,

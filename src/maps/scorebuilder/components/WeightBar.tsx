@@ -205,7 +205,8 @@ function TermBlock({
   const { metric, effect } = term
   const selected = selectedKey === metric.key
   const related = Boolean(selectedKey && overlapFor(model, selectedKey)?.keys.has(metric.key))
-  const inactive = unavailable?.has(metric.key)
+  const problem = unavailable?.get(metric.key)
+  const inactive = Boolean(problem && problem.reason !== 'partOff')
   const missing = region?.bcEnviroScreen?.missingIndicators.includes(metric.key) ?? false
   const reading = region && !missing ? directedReading(term, region.normalizedMetrics[metric.key] ?? 0) : null
   const share = open ? term.shareOfGroup : term.share
@@ -217,7 +218,7 @@ function TermBlock({
     effect.raises === -1 ? 'lower raises the score' : null,
     reading === null ? null : `this area reads ${Math.round(reading * 100)} of 100`,
     missing ? 'no data for this area' : null,
-    inactive ? unavailable?.get(metric.key)?.message : null,
+    problem?.message ?? null,
   ]
     .filter(Boolean)
     .join(', ')
@@ -325,7 +326,8 @@ function Checklist({ model, selectedKey, onSelect, region, unavailable, classNam
       {equationGroups(model)
         .flatMap((group) => group.terms)
         .map(({ metric }) => {
-          const inactive = unavailable?.has(metric.key)
+          const problem = unavailable?.get(metric.key)
+          const inactive = Boolean(problem && problem.reason !== 'partOff')
           const passed = region ? (region.contributions[metric.key] ?? 0) > 0 : null
           const result = passed === null ? null : passed ? 'passes here' : 'does not pass here'
           return (
@@ -333,9 +335,7 @@ function Checklist({ model, selectedKey, onSelect, region, unavailable, classNam
               key={metric.key}
               onSelect={onSelect && (() => onSelect(metric.key))}
               pressed={selectedKey === metric.key}
-              description={[metric.label, result, inactive ? unavailable?.get(metric.key)?.message : null]
-                .filter(Boolean)
-                .join(', ')}
+              description={[metric.label, result, problem?.message ?? null].filter(Boolean).join(', ')}
               metricKey={metric.key}
               inactive={inactive}
               className={cn(

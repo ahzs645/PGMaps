@@ -634,6 +634,9 @@ src/maps/remediation/snapshot.ts
 src/maps/outdoors/planModel.ts
 src/maps/outdoors/planStages.ts
 src/maps/outdoors/planLibrary.ts
+src/maps/outdoors/camping.ts
+src/maps/outdoors/planPrivacy.ts
+src/maps/outdoors/tripReadiness.ts
 src/maps/outdoors/bcLayers.ts
 src/maps/outdoors/leh.ts
 src/maps/outdoors/railways.ts
@@ -714,6 +717,7 @@ src/maps/scorebuilder/lib/metricOptions.ts
 src/maps/scorebuilder/lib/publishedIndices.ts
 src/maps/scorebuilder/lib/scoredRows.ts
 src/maps/scorebuilder/lib/scoreTrials.ts
+src/maps/scorebuilder/lib/unmeasured.ts
 src/maps/scorebuilder/lib/parseUserDataset.ts
 src/maps/scorebuilder/lib/visibleRankings.ts
 src/maps/scorebuilder/state/controls.ts
@@ -918,3 +922,8 @@ src/lib/engines/drawnTrees.ts
 src/pages/dev-ski-hills/treeSets.ts
 src/pages/dev-forestry/treeSets.ts
 src/lib/forestry/crownRecords.ts
+
+# Offline search, encrypted backups and files from a computer, shared with Field
+src/lib/offlineSearch/index.ts
+src/lib/backup/format.ts
+src/lib/transfer/index.ts

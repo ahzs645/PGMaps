@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useRef } from 'react'
 import { Alert, AppState as Life } from 'react-native'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { Input } from '../field/Fields'
-import { pointLimit, surveyId, type Survey } from '../field/survey'
+import { recordingLimit, surveyId, type Survey } from '../field/survey'
 import { saveToLibrary } from '../library/save'
 import type { AppState } from '../storage/state'
 import {
@@ -24,6 +24,9 @@ import type { ActivitySettings } from '@/lib/activity/settings'
 import { wantsAlerts, type WalkRoute } from '@/lib/activity/walkAlerts'
 import type { DistanceUnits } from '@/lib/activity/trackStats'
 import { ActivityStatsSection, useActivityStats, useNow } from './ActivityPanel'
+
+/** Past this many fixes the screen reads the journal and its statistics less often. */
+const LONG_RECORDING = 5000
 
 type Update = (edit: (s: AppState) => AppState) => Promise<void>
 /** `settings` and `units` are what a new recording starts with; changed alerts also reach a running one. */
@@ -69,13 +72,23 @@ export function useTracking(update: Update, settings?: ActivitySettings, units: 
       socket.close()
     }
   }, [endpoint])
+  const resume = useRef(() => {})
+  const long = (session?.count ?? 0) > LONG_RECORDING
   useEffect(() => {
     let active = true
     async function refresh() {
       try {
         const running = await registered()
         if (!active || working.current) return
-        if (!running) recoverInterrupted()
+        if (!running && recoverInterrupted())
+          Alert.alert(
+            'Recording was interrupted',
+            'Every fix up to then is kept. Resume to carry on in a new section of the same track, or open Measurements to save it.',
+            [
+              { text: 'Not now', style: 'cancel' },
+              { text: 'Resume', onPress: () => resume.current() },
+            ],
+          )
         const route = progress()
         set(route)
         if (running && (!route || route.stopped)) await stopRoute()
@@ -89,16 +102,19 @@ export function useTracking(update: Update, settings?: ActivitySettings, units: 
     })
     const timer =
       session && !session.stopped
-        ? setInterval(() => {
-            if (Life.currentState === 'active') void refresh()
-          }, 5000)
+        ? setInterval(
+            () => {
+              if (Life.currentState === 'active') void refresh()
+            },
+            long ? 15_000 : 5000,
+          )
         : undefined
     return () => {
       active = false
       sub.remove()
       clearInterval(timer)
     }
-  }, [session?.id, session?.stopped])
+  }, [session?.id, session?.stopped, long])
   const alerts = settings?.walkAlerts
   const recording = session?.id
   useEffect(() => {
@@ -123,6 +139,9 @@ export function useTracking(update: Update, settings?: ActivitySettings, units: 
       }
     }
   }
+  useEffect(() => {
+    resume.current = () => void run(() => startRoute(true))
+  })
   return {
     session,
     busy,
@@ -184,7 +203,9 @@ export function useTracking(update: Update, settings?: ActivitySettings, units: 
 function confirmRecording(walk: WalkRoute | undefined, onContinue: () => void) {
   Alert.alert(
     walk ? 'Start this walk?' : 'Record while the screen is locked?',
-    'Phone GPS will record your route on this device until you stop in Measurements or reach 5,000 fixes. This uses more battery. Closing the app can interrupt recording.' +
+    'Phone GPS will record your route on this device until you stop in Measurements or reach ' +
+      recordingLimit.toLocaleString() +
+      ' fixes, about three days of walking. This uses more battery. Closing the app can interrupt recording; what it has is kept.' +
       (walk ? ' Walk alerts can be wrong: check the map and the trail signs.' : ''),
     [{ text: 'Cancel' }, { text: walk ? 'Start' : 'Continue', onPress: onContinue }],
   )
@@ -201,9 +222,9 @@ export function Tracking({
   const [url, write] = useState('')
   const session = t.session
   const running = !!session && !session.stopped
-  const now = useNow(running)
+  const now = useNow(running, (session?.count ?? 0) > LONG_RECORDING ? 15 : 1)
   const input = useMemo(() => (session ? { samples: session.samples, spans: session.spans } : null), [session])
-  const stats = useActivityStats(input, session?.activity, units, session?.policy.id, now)
+  const stats = useActivityStats(input, session?.activity, units, session?.policy.id, now, session?.barometric)
   return (
     <>
       <FieldGroup.Section title="Background track">
@@ -234,7 +255,7 @@ export function Tracking({
                 : 'Waiting for an accurate position'}
             </Text>
             {t.session.stopped ? (
-              t.session.count < pointLimit ? (
+              t.session.count < recordingLimit ? (
                 <ListItem testID="resume-background" onPress={t.busy ? undefined : t.resume}>
                   Resume recording
                 </ListItem>
@@ -246,7 +267,10 @@ export function Tracking({
                 Pause recording
               </ListItem>
             )}
-            <Text>Pauses separate the track into sections. A section needs two fixes to save.</Text>
+            <Text>
+              Pauses separate the track into sections. A section needs two fixes to save, and a long one is saved in
+              parts of 5,000 fixes.
+            </Text>
             <ListItem
               testID="stop-background"
               onPress={

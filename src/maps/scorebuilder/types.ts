@@ -510,8 +510,10 @@ export interface ScenarioComparison {
   referenceTopScore: number
   averageDelta: number
   topChanged: boolean
-  stableTopShare: number
-  averageRankShift: number
+  /** Share of the weight trials that kept the top area; `null` when none were run. */
+  stableTopShare: number | null
+  /** Mean places an area moved across the weight trials; `null` when none were run. */
+  averageRankShift: number | null
   changedMost: Array<{ regionId: string; regionName: string; delta: number }>
   alwaysHighPriority: Array<{ regionId: string; regionName: string }>
   sensitiveRegions: Array<{ regionId: string; regionName: string; rankShift: number }>

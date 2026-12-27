@@ -17,6 +17,7 @@ import {
   HEALTHYPLAN_PAIRWISE_METHOD,
   BC_ENVIRO_SCREEN_METHOD,
 } from './methodSettings'
+import { METRIC_PARTS } from './metricParts'
 import { SCORE_METRICS } from './metrics'
 import { ZERO_WEIGHTS } from './weights'
 import { createBcEnviroScreenWeights } from './bcEnviroScreenMetrics'
@@ -213,7 +214,8 @@ export const SCORE_PRESETS: ScorePreset[] = [
   {
     key: 'shadeGapHeatMap',
     label: 'Shade Gap Heat Map',
-    description: 'Single-layer heat-map score: high values mark areas with lower canopy and weaker cooling access.',
+    description:
+      'Single-layer heat-map score: high values mark areas with lower canopy and weaker cooling access, raised where deprivation is higher.',
     boundarySources: ['census', 'cityPG'],
     recommendedBoundarySource: 'census',
     recommendedBoundaryLevel: 'da',
@@ -983,18 +985,29 @@ function metricCategoryToDataSource(category: string): ScoreDataSource | null {
   return null
 }
 
-// A metric's catalogue category only identifies its primary dataset.
+/** Datasets a metric divides by or joins, that no part in `METRIC_PARTS` names. */
+const JOINED_SOURCES: Readonly<Partial<Record<ScoreMetricKey, readonly ScoreDataSource[]>>> = {
+  crimePerCapita: ['census'],
+}
+
+const PRIMARY_SOURCES: ReadonlyMap<ScoreMetricKey, ScoreDataSource | null> = new Map(
+  SCORE_METRICS.map((metric) => [metric.key, metricCategoryToDataSource(metric.category)]),
+)
+
+/**
+ * The datasets a metric reads besides its own: its catalogue category names only the main one.
+ * Read from the parts the metric is worked out from, so a composite cannot be scored with one of
+ * its datasets silently off.
+ */
 export function additionalMetricSources(key: ScoreMetricKey): readonly ScoreDataSource[] {
-  switch (key) {
-    case 'crimePerCapita':
-      return ['census']
-    case 'parkTransit20Access':
-      return ['transit']
-    case 'serviceAccessComposite':
-      return ['parks', 'heatShade']
-    default:
-      return []
+  const sources = new Set<ScoreDataSource>(JOINED_SOURCES[key])
+  for (const part of METRIC_PARTS[key] ?? []) {
+    const primary = PRIMARY_SOURCES.get(part)
+    if (primary) sources.add(primary)
+    for (const source of additionalMetricSources(part)) sources.add(source)
   }
+  const own = PRIMARY_SOURCES.get(key)
+  return SCORE_DATA_SOURCE_ORDER.filter((source) => sources.has(source) && source !== own)
 }
 
 export function getScoreDataSourcesForWeights(weights: ScoreMetricWeightMap): ScoreDataSource[] {

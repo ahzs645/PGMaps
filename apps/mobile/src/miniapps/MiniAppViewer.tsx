@@ -1,4 +1,13 @@
-import { type ReactNode, type Ref, useImperativeHandle, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  type Ref,
+  useImperativeHandle,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { FieldGroup, Host, ListItem, RNHostView, Text as FormText } from '@expo/ui'
 import { MapEntry } from '../components/native/MapEntry'
 import { LibraryLayers } from '../library/LibraryLayers'
@@ -250,9 +259,11 @@ export function MiniAppViewer({
   const [initial] = useState(() =>
     app.switchedFrom
       ? switchMiniMapView(manifest.bounds, app.switchedFrom)
-      : miniMapCamera(manifest.bounds, fix, Date.now()),
+      : app.focus
+        ? undefined
+        : miniMapCamera(manifest.bounds, fix, Date.now()),
   )
-  const waiting = useRef(!initial && !app.switchedFrom)
+  const waiting = useRef(!initial && !app.switchedFrom && !app.focus)
   async function switchTo(next: SavedMiniApp) {
     if (next.key === app.key) return
     const instance = native.current
@@ -318,6 +329,11 @@ export function MiniAppViewer({
     resetLegend((key) => key + 1)
     fit(row.bounds)
   }
+  // A search result opens this map on one feature, whether the map was already showing or not.
+  const showFocus = useEffectEvent((row: MiniMapRow) => show(row))
+  useEffect(() => {
+    if (app.focus) showFocus(app.focus)
+  }, [app.focus])
   const getTiles = useMemo(() => {
     let pending: ReturnType<typeof openSavedTrailTiles> | undefined
     return () => (pending ??= openSavedTrailTiles(app.uri))

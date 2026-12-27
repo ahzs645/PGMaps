@@ -6,9 +6,11 @@ import type { Workspace } from '../maps/useMapWorkspace'
 import type { useInbox } from '../navigation/useInbox'
 import { isIndoorDefault, miniDefault, type DefaultMap } from '../indoor/catalogue'
 import type { useAppStore } from '../storage/useAppStore'
+import type { Received } from '../library/receive'
 import { removeMiniApp, savedMiniApps, type LibraryItem, type SavedMiniApp } from './files'
 
-export type MiniMapRequest = { url?: string; packageId?: string }
+/** `file`: a ZIP sent from a computer, imported as soon as the sheet opens; `discard` frees it. */
+export type MiniMapRequest = { url?: string; packageId?: string; file?: Received }
 export type MapLibrary = {
   maps: SavedMiniApp[]
   current?: SavedMiniApp

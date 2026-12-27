@@ -14,6 +14,7 @@ import {
   itemLabel,
   listItems,
   normaliseContent,
+  visitSummary,
   type LibraryContent,
   type LibraryItem,
   type LibraryKind,
@@ -33,6 +34,9 @@ import type { useDownloads } from '../offline/useDownloads'
 import { streetsAround } from '@/lib/trips/offline'
 import { pickLibraryFile, readLibraryAddress, shareLibraryFile, shareLibraryList, type PendingImport } from './actions'
 import { libraryMapData, type LibraryMapData } from './mapData'
+import { SharePrivacySection, useSharePrivacy } from './SharePrivacy'
+import { isPrivate } from '@/lib/share/privacy'
+import { CheckInHere, JournalSection } from './Journal'
 import { useLibrary } from './useLibrary'
 import { ProfileTouch } from '../location/ActivityPanel'
 import { useTheme } from '../components/theme'
@@ -62,7 +66,10 @@ interface Props {
 const ALL = '*'
 const TOP = '-'
 
-export function describeItem(item: Pick<LibraryItem, 'kind' | 'geometry' | 'tags'>, rate?: PersonalRates): string {
+export function describeItem(
+  item: Pick<LibraryItem, 'kind' | 'geometry' | 'tags' | 'visits'>,
+  rate?: PersonalRates,
+): string {
   const parts: string[] = [LIBRARY_KIND_LABELS[item.kind]]
   const stats = itemStats(item, 'hike', { rate })
   if (stats) {
@@ -72,6 +79,7 @@ export function describeItem(item: Pick<LibraryItem, 'kind' | 'geometry' | 'tags
     if (time) parts.push(time + (stats.heights === 'none' ? ' on the flat' : ''))
   }
   if (item.tags.length) parts.push(item.tags.join(', '))
+  if (item.visits?.length) parts.push(visitSummary(item.visits))
   return parts.join(' · ')
 }
 
@@ -293,6 +301,8 @@ function HomeView(props: {
         ) : null}
       </FieldGroup.Section>
 
+      <CheckInHere near={props.near} records={records} store={store} run={run} open={props.openItem} />
+
       <FieldGroup.Section title={`Lists (${lists.length})`}>
         {lists.map((list, i) => (
           <ListItem
@@ -409,7 +419,7 @@ function HomeView(props: {
           </ListItem>
         ) : null}
         <ListItem testID="library-import-file" leading={<RowIcon name={ROW_ICONS.open} />} onPress={props.importFile}>
-          Open a shared list or a GPX, KML or GeoJSON file…
+          Open a shared list or a GPX, KML, GeoJSON, FIT or TCX file…
         </ListItem>
         <FieldGroup.SectionFooter>
           <Text>
@@ -515,6 +525,7 @@ function ItemView(props: {
           </FieldGroup.SectionFooter>
         ) : null}
       </FieldGroup.Section>
+      <JournalSection key={item.visits?.length ?? 0} store={store} item={item} run={run} />
       {stats ? <ItemStatsSection item={item} stats={stats} rate={props.rate} /> : null}
       <FieldGroup.Section title="Lists">
         {inLists.map((l, i) => (
@@ -610,6 +621,7 @@ function ListView(props: {
   openSaved: Props['onOpenSaved']
 }) {
   const { store, records, run } = props
+  const { privacy } = useSharePrivacy()
   const list = records.lists.find((l) => l.id === props.id)
   const [name, setName] = useState(list?.name ?? '')
   const [selected, setSelected] = useState<string | null>(null)
@@ -707,24 +719,27 @@ function ListView(props: {
         <ListItem
           testID="library-list-share"
           leading={<RowIcon name={ROW_ICONS.share} />}
-          onPress={() => void run(() => shareLibraryList(store, list))}
+          onPress={() => void run(() => shareLibraryList(store, list, privacy))}
         >
           Share list link…
         </ListItem>
         <ListItem
           testID="library-list-share-file"
           leading={<RowIcon name={ROW_ICONS.share} />}
-          onPress={() => void run(() => shareLibraryFile(store, list))}
+          onPress={() => void run(() => shareLibraryFile(store, list, privacy))}
         >
           Share as a file…
         </ListItem>
         <FieldGroup.SectionFooter>
           <Text>
-            A share is a copy: names, notes and exact places, nothing that links back to this phone. A long list goes as
-            a file, and a link may simplify lines to fit.
+            {(isPrivate(privacy)
+              ? 'A private copy leaves out what you choose below.'
+              : 'A share is a copy: names, notes and exact places, nothing that links back to this phone.') +
+              ' A long list goes as a file, and a link may simplify lines to fit.'}
           </Text>
         </FieldGroup.SectionFooter>
       </FieldGroup.Section>
+      <SharePrivacySection id="library" lines="tracks" />
       <FieldGroup.Section>
         <ListItem
           testID="library-list-delete"

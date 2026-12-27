@@ -4,7 +4,7 @@ import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync, unzipSync } from 'fflate'
 import * as maplibregl from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
-import { fitCampus, modelMetres, original, pixel } from './alignment'
+import { fitCampus, modelMetres, original, pixel, TO_SURVEY } from './alignment'
 import grid from './campus-ground.json'
 import { photoWallBases } from './campusPhoto'
 import placement from './floor-placement.json'
@@ -58,11 +58,19 @@ describe('campus ground file', () => {
     expect(grid.trails).toBe(network.walks.sourceSha256)
     expect(grid.paths).toBe(digest(read('campus-paths.json')))
     expect(() => groundReader(grid, bytes.subarray(2))).toThrow()
-    // The door samples and the 03 canopy use the original City fit.
-    for (const name of ['prepare-ground.py', 'prepare-exterior.py']) {
+    // The door samples use the placement in use, and the 03 canopy the City's outline before it moved to the survey.
+    const [east, north] = [TO_SURVEY[0] / 65_600, TO_SURVEY[1] / 111_250]
+    const unmoved = original.points.map((p) => {
+      const [lng, lat] = p.coordinate
+      return { ...p, coordinate: [lng - east, lat - north] as [number, number] }
+    })
+    for (const [name, project] of [
+      ['prepare-ground.py', original],
+      ['prepare-exterior.py', { ...original, points: unmoved }],
+    ] as const) {
       const script = readFileSync(new URL('../../../scripts/indoor-maps/' + name, import.meta.url), 'utf8')
       const near = [...script.matchAll(/-?\d+\.\d{6,}/g)].map((m) => Number(m[0]))
-      for (const value of fitCampus(original).matrix3857!.flat())
+      for (const value of fitCampus(project).matrix3857!.flat())
         expect(near.some((n) => Math.abs(n - value) <= Math.abs(value) * 1e-9)).toBe(true)
     }
   })

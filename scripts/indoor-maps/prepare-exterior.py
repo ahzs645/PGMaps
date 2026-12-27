@@ -182,8 +182,8 @@ def stair_band(parts):
     ], grid_size=GRID)
 
 
-# The original six-point similarity in alignment.ts. Any later adjustment
-# moves the City canopy and the building together.
+# The six-point similarity of alignment.ts to the City's outline as drawn, without
+# its `TO_SURVEY`: the City canopy and the building move to the survey together.
 FIT = np.array([
     [0.33919074438927316, 0.005736962441702585, -13671766.823822519],
     [0.005736962441702585, -0.33919074438927316, 7150257.085958667],
