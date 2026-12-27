@@ -60,6 +60,9 @@ A reader refuses an unknown kind and says when an envelope comes from a newer PG
 | -------------- | ------------------ | ------------------------------------------------------------------- |
 | `library-list` | A list of items    | The library, web and Field                                          |
 | `trip-plan`    | A trip (see below) | `/trips` on the web; in Field, the library, as a list of its places |
+| `ski-route`    | A ski trip         | Ski Hills on web and Field, or a route in the library               |
+
+A ski route carries a random share ID, the hill key, title, start and finish, directions and line. An end is a public planner place key or a picked point in the hill's local metres. The line starts with longitude and latitude in millionths of a degree followed by differences in the same units. Every vertex travels with the copy. The planner recomputes the trip from its two endpoints and checks the full line before offering a ride. Library imports retain the original route at library precision. Oversized links use the same envelope as a file.
 
 To add a kind: a line in `SHARE_KINDS`, a pure module with its reader (which validates everything) and writer, a pinned link in its tests, a line in `PAGE_FOR` when it has a page, and what a reader without that page does with it (`readShareAsList`).
 

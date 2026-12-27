@@ -1,6 +1,9 @@
 // The files Field imports with Vite's `?raw`: text kept outside the native JS bundle, each with the name of the module
 // metro.config.js writes for it. Metro resolves no other `?raw` import; scripts/check-shared-paths.mjs reads this list
 // too, and names one the app imports that is not here.
+const path = require('node:path')
+const fs = require('node:fs')
+const SKI = 'src/pages/dev-ski-hills/data/'
 const SPATIAL = 'packages/legal-rules/spatial/'
 const INDOOR = 'src/pages/dev-indoor-maps/'
 const RIDE = 'vendor/hart-ski-hill/'
@@ -30,8 +33,8 @@ module.exports = [
   ]),
   // Trail files stay text until Ski Hills opens. The DOM ride uses the game's own scoped stylesheet.
   ...named(
-    'src/pages/dev-ski-hills/data/',
-    ['hart.json', 'troll.json', 'revelstoke.json', 'revelstoke-report.json'],
+    SKI,
+    fs.readdirSync(path.resolve(__dirname, '../../..', SKI)).filter((name) => name.endsWith('.json')),
     'ski-',
   ),
   { file: RIDE + 'src/ride.css', name: 'ski-ride.css' },

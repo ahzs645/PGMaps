@@ -106,3 +106,14 @@ test("the lint plugin's tests are vitest's, never node --test's", () => {
   assert.equal(step(plan, 'node --test'), undefined)
   for (const file of files) assert.ok(step(plan, 'vitest').args.includes(file), file)
 })
+
+test('checks every ski destination for data, generator, Field or ride changes', () => {
+  for (const file of [
+    'scripts/ski-hills/hills.json',
+    'vendor/hart-ski-hill',
+    'apps/mobile/src/ski/trails.ts',
+    'src/pages/dev-ski-hills/data/extra.json',
+  ]) {
+    assert.ok(step(planChecks([file], context), 'vitest').args.includes('src/pages/dev-ski-hills/catalogue.test.ts'))
+  }
+})

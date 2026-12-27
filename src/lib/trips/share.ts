@@ -1,3 +1,4 @@
+import { readSkiRoute } from '../share/skiRoute'
 /**
  * A trip as a share: the `trip-plan` kind of the one envelope (src/lib/share/envelope.ts). The
  * whole trip travels, places included, so any PGMaps opens it without the app that made it.
@@ -118,6 +119,7 @@ export function tripAsList(trip: Trip): SharedList {
 /** Any share a library can take: a list as it is, or a trip as a list of its places. */
 export function readShareAsList(envelope: ShareEnvelope): { list: SharedList; skipped: number } {
   if (envelope.kind === LIBRARY_LIST_SHARE) return readSharedList(envelope)
+  if (envelope.kind === 'ski-route') return { list: readSkiRoute(envelope).list, skipped: 0 }
   const { trip, skipped } = readSharedTrip(envelope)
   return { list: tripAsList(trip), skipped }
 }

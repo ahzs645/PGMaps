@@ -111,6 +111,7 @@ import { MapPanels, useMapPages } from './maps/MapPanels'
 import { MiniApps } from './miniapps/MiniApps'
 import { MiniAppViewer, type MiniMapHandle } from './miniapps/MiniAppViewer'
 import { useMapLibrary, type MiniMapRequest } from './miniapps/useMapLibrary'
+import { hills as skiHills } from './ski/catalogue'
 import { SkiMap } from './ski/SkiMap'
 import { isIndoorDefault, readCampusChoices } from './indoor/catalogue'
 import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
@@ -323,7 +324,13 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       if (item.kind === 'map') return workspace.openLink(item.destination)
       if (item.kind === 'indoor') return workspace.openIndoor({ query: item.query })
       if (item.kind === 'library') {
-        setLibraryPending(await readLibraryAddress(item.url))
+        const pending = await readLibraryAddress(item.url)
+        const route = pending.kind === 'share' && pending.ski
+        if (route) {
+          const hill = skiHills.find((h) => h.id === route.hill)
+          if (hill) return workspace.openSki(hill.id, false, route)
+        }
+        setLibraryPending(pending)
         setSheet('library')
         return
       }
@@ -1085,7 +1092,15 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   )
   const miniViewer = workspace.ski ? (
     <SkiMap
+      key={workspace.ski.shared?.list.id}
       hill={workspace.ski}
+      previewOriginal={() => {
+        const shared = workspace.ski?.shared
+        if (!shared) return
+        workspace.closeSki()
+        setLibraryPending({ kind: 'share', read: { list: shared.list, skipped: 0 } })
+        setSheet('library')
+      }}
       dark={dark}
       skiCopies={workspace.skiCopies}
       refreshSki={workspace.refreshSki}

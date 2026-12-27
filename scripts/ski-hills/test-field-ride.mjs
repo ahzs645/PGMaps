@@ -20,6 +20,7 @@ const shared = (file) => tsImport(join(root, 'src/pages/dev-ski-hills', file), i
 const { skiDestinations } = await shared('skiDestinations.ts')
 const { skiHillPlace } = await shared('skiHill.ts')
 const { RIDE_DEFAULT_CONDITIONS } = await shared('rideEngines.ts')
+const registry = JSON.parse(readFileSync(join(root, 'scripts/ski-hills/hills.json'), 'utf8'))
 const hills = Object.values(skiDestinations).map(({ id, ride }) => [id, ride.package])
 // Read the bytes from the release export so a missing Metro require or
 // an unshipped binary fails even when a developer has the vendor checkout.
@@ -54,7 +55,7 @@ try {
   for (const [id, folder] of hills) {
     const hill = JSON.parse(readFileSync(join(root, 'src/pages/dev-ski-hills/data', id + '.json'), 'utf8'))
     // At a shared lift station the readout names the lift. Choose a start clear of it.
-    const run = hill.runs.find((r) => r.id === { hart: 'terrain-park', revelstoke: '007', troll: 'trolls-face' }[id])
+    const run = hill.runs.find((r) => r.id === registry[id].sampleRun)
     assert(run?.name, 'Missing test run for ' + id)
     const page = await browser.newPage({
       isMobile: true,

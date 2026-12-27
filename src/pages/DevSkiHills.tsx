@@ -1,6 +1,8 @@
 import { LegendSections } from '@/components/ui/legend-sections'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { readShareLink, SHARE_FRAGMENT } from '@/lib/share/envelope'
+import { readSkiRoute, type SharedSkiRoute } from '@/lib/share/skiRoute'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import type { StyleSpecification } from 'maplibre-gl'
 import { ArrowLeft, ChevronDown, Mountain, Snowflake } from 'lucide-react'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
@@ -221,7 +223,35 @@ function itemLeading(item: SkiItem, report: RunReport | null) {
 
 export default function DevSkiHills() {
   const [params] = useSearchParams()
-  const hillEntry = hillById(params.get('hill'))
+  const { hash } = useLocation()
+  const shared = useMemo(() => {
+    if (!hash.startsWith(SHARE_FRAGMENT)) return
+    try {
+      return readSkiRoute(readShareLink(hash))
+    } catch {
+      return null
+    }
+  }, [hash])
+  const hillEntry = hillById(shared?.hill ?? params.get('hill'))
+  if (shared === null || (!hillEntry && shared)) return <Navigate to={{ pathname: '/library', hash }} replace />
+  if (!hillEntry)
+    return (
+      <div className="flex h-full items-center justify-center p-6">
+        <InlineAlert tone="warning" title="This ski hill is unavailable">
+          <Link className="underline" to="/dev/ski-hills">
+            Browse available hills
+          </Link>
+        </InlineAlert>
+      </div>
+    )
+  // Keep the hill in the address when a map interaction clears the share fragment.
+  if (shared && params.get('hill') !== shared.hill)
+    return <Navigate to={{ pathname: '/dev/ski-hills', search: '?hill=' + shared.hill, hash }} replace />
+  return <LoadedSkiHill hillEntry={hillEntry} initialRoute={shared} />
+}
+
+function LoadedSkiHill({ hillEntry, initialRoute }: { hillEntry: HillEntry; initialRoute?: SharedSkiRoute }) {
+  const [params] = useSearchParams()
   const setParams = useSetUrlParams()
   const riding = params.get('show') === 'ride' && !!hillEntry.ride
   // On the way from the map into the ride: its files start now, while the camera goes down.
@@ -281,6 +311,7 @@ export default function DevSkiHills() {
   return (
     <SkiHillMap
       key={hill.id}
+      initialRoute={initialRoute}
       hill={hill}
       report={report.data}
       entry={hillEntry}
@@ -294,6 +325,7 @@ export default function DevSkiHills() {
 }
 
 function SkiHillMap({
+  initialRoute,
   hill,
   report,
   entry,
@@ -303,6 +335,7 @@ function SkiHillMap({
   enginePlan,
   onDiving,
 }: {
+  initialRoute?: SharedSkiRoute
   hill: SkiHill
   report: RunReport | null
   entry: HillEntry
@@ -345,7 +378,8 @@ function SkiHillMap({
   const [divePicture, setDivePicture] = useState<string | null>(null)
   const rideFrom = useMemo(() => placeFromAddress(params.get('from'), hill.boundary), [params, hill.boundary])
   const field = fieldMapHost(params)
-  const [planning, setPlanning] = useState(() => !!field && params.get('plan') === '1')
+  const [shared] = useState(initialRoute)
+  const [planning, setPlanning] = useState(() => !!shared || (!!field && params.get('plan') === '1'))
   // The personal library (docs/library-and-sharing.md): read once opened; what it shows stays on the map.
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [libraryShown, setLibraryShown] = useState<readonly MapLibraryItem[] | null>(null)
@@ -379,7 +413,7 @@ function SkiHillMap({
     error: winterError,
     retry: retryWinter,
   } = useWinterHill(items, ride?.package ?? null, show === 'ride' || planning || !!dive)
-  const plan = useRoutePlan(planning ? winter : null, planning, setPlanning)
+  const plan = useRoutePlan(planning ? winter : null, planning, setPlanning, shared)
   const go = (next: Show, alongRoute = false) => {
     setRidesRoute(alongRoute)
     setCursor(null)
@@ -604,7 +638,7 @@ function SkiHillMap({
         hideTitleOnMobile
         {...inertProps(!isMobile && (selected != null || forecastPick != null))}
       >
-        {field && planner}
+        {(field || shared) && planner}
         <SidebarSection>
           <div className="space-y-3">
             <StyledSelect
@@ -668,7 +702,7 @@ function SkiHillMap({
             )}
           </SidebarSection>
         )}
-        {!field && planner}
+        {!field && !shared && planner}
         <SidebarSection
           title="Library"
           actions={
@@ -836,7 +870,9 @@ function SkiHillMap({
       sidebar={sidebar}
       desktopSidebarWidth={360}
       // Picking a point needs the map the sheet is over.
-      mobileSnapTo={plan.picking ? 'collapsed' : field && planning && params.get('plan') === '1' ? 'half' : undefined}
+      mobileSnapTo={
+        plan.picking ? 'collapsed' : (shared || (field && params.get('plan') === '1')) && planning ? 'half' : undefined
+      }
       mobileSnapKey={plan.picking ?? undefined}
       mobilePeekTitle={name}
       mobilePeekSubtitle={`${hill.runs.length} runs, ${hill.lifts.length} lifts`}

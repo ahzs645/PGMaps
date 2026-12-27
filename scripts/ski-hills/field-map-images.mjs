@@ -10,7 +10,7 @@ import { build } from 'esbuild'
 const root = resolve(import.meta.dirname, '../..')
 const page = (name) => JSON.stringify(resolve(root, 'src/pages/dev-ski-hills', name))
 const folder = resolve(root, 'apps/mobile/assets/ski')
-const hills = ['hart', 'revelstoke', 'troll']
+const hills = Object.keys(JSON.parse(readFileSync(new URL('./hills.json', import.meta.url), 'utf8')))
 const { outputFiles } = await build({
   stdin: {
     contents: `

@@ -33,23 +33,12 @@ export async function standingForest(id: SkiId, dark: boolean) {
   }
 }
 
-const covers: Record<SkiId, { day: number; night: number }> = {
-  troll: {
-    day: require('../../assets/ski/cover-troll.webp'),
-    night: require('../../assets/ski/cover-troll-night.webp'),
-  },
-  hart: { day: require('../../assets/ski/cover-hart.webp'), night: require('../../assets/ski/cover-hart-night.webp') },
-  revelstoke: {
-    day: require('../../assets/ski/cover-revelstoke.webp'),
-    night: require('../../assets/ski/cover-revelstoke-night.webp'),
-  },
-}
 /** The snow and woods of the hill as one picture, so the cut runs show as cuts (`scripts/ski-hills/field-map-images.mjs`). */
 export async function hillCover(id: SkiId) {
   const [bytes, day, night] = await Promise.all([
     hillBytes(id, 'trees'),
-    localUri(covers[id].day),
-    localUri(covers[id].night),
+    localUri(assets()[id].day),
+    localUri(assets()[id].night),
   ])
   const [west, south, east, north] = readCoverBox(bytes)
   const coordinates: [[number, number], [number, number], [number, number], [number, number]] = [

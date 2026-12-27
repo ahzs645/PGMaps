@@ -30,7 +30,7 @@ test('the Field map preserves selection, offers a route to Field and keeps the r
     .poll(() => messages.find((m) => m.type === 'ski-save-route'))
     .toMatchObject({
       hill: 'hart',
-      route: { kind: 'route', title: 'Hart Ski Hill: Summit to Base', geometry: { type: 'LineString' } },
+      route: { kind: 'route', title: 'Hart Ski Hill: Summit lift to Base', geometry: { type: 'LineString' } },
     })
   await page.getByRole('button', { name: 'Ride this route' }).click()
   await expect(page.getByRole('button', { name: 'Ride settings', exact: true })).toBeEnabled({ timeout: 40_000 })

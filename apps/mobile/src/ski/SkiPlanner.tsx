@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FieldGroup, Picker, ListItem, Text } from '@expo/ui'
+import type { SharedSkiRoute } from '@/lib/share/skiRoute'
 import { createTrailCursor } from '@/components/map/useTrailCursor'
 import {
   ENDS,
@@ -17,22 +18,22 @@ import type { RideFiles } from './storage'
 import { plannerHill } from './planner'
 import { Supporting } from '../components/native/Supporting'
 import { SkiChart } from './SkiDetails'
-import { confirmRoute } from './saveRoute'
+import { confirmRoute, shareRoute } from './saveRoute'
 import type { PlannedRide } from './loadRide'
 
-export function useSkiPlanner(files: RideFiles, items: SkiItem[], needsTerrain = false) {
-  const [open, show] = useState(false)
+export function useSkiPlanner(files: RideFiles, items: SkiItem[], needsTerrain = false, shared?: SharedSkiRoute) {
+  const [open, show] = useState(!!shared)
   const [hill, set] = useState<{ files: RideFiles; winter: WinterHill }>()
   const [failed, fail] = useState(false)
   const winter = hill?.files === files ? hill.winter : null
-  const plan = useRoutePlan(winter, open, show)
+  const plan = useRoutePlan(winter, open, show, shared)
   const { reset, drawnRoute } = plan
   useEffect(() => {
-    show(false)
+    show(!!shared)
     reset()
     set(undefined)
     fail(false)
-  }, [files, reset])
+  }, [files, reset, shared])
   const requested = open || needsTerrain
   useEffect(() => {
     if (!requested || winter || failed) return
@@ -58,10 +59,12 @@ export function useSkiPlanner(files: RideFiles, items: SkiItem[], needsTerrain =
 
 export function SkiPlanner({
   state,
+  previewOriginal,
   ride,
   select,
 }: {
   state: ReturnType<typeof useSkiPlanner>
+  previewOriginal(): void
   ride(value: PlannedRide): void
   select(id: string): void
 }) {
@@ -103,6 +106,10 @@ export function SkiPlanner({
           Swap start and finish
         </ListItem>
         {plan.problem && <Text>{plan.problem}</Text>}
+        {plan.changed && <ListItem onPress={previewOriginal}>Preview original route</ListItem>}
+        {plan.alternative && (
+          <ListItem onPress={plan.acceptAlternative}>{'Finish at ' + plan.alternative.label}</ListItem>
+        )}
       </FieldGroup.Section>
       {route && path && start && finish && (
         <>
@@ -129,6 +136,9 @@ export function SkiPlanner({
               }
             >
               Save to Field
+            </ListItem>
+            <ListItem testID="ski-share-route" onPress={() => void shareRoute(plan, pack)}>
+              Share route
             </ListItem>
             <Text>{rise(route.descentM) + ' down · ' + rise(route.ascentM) + ' up'}</Text>
             <SkiChart routeKey={pack.id + JSON.stringify([start.point, finish.point])} profile={path.profile} />

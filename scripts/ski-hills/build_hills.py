@@ -6,7 +6,7 @@
 Shapes, names and ratings come from OpenStreetMap (ODbL) through Overpass; heights come from the
 Mapterhorn terrain tiles the page itself draws, so a run's figures agree with the ground under it.
 Needs Pillow and NumPy. Downloads are kept in tmp/ski-hills; --refresh asks Overpass again.
-To add a hill, add it to HILLS here and to hills.ts beside the page.
+To add a hill, register its ride package in hills.json.
 """
 
 import io
@@ -32,19 +32,21 @@ TERRAIN = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"
 TERRAIN_ZOOM = 15
 USER_AGENT = "ski-hill-map-builder/1.0"
 
-# south, west, north, east: the box Overpass searches. `boundary` is the OSM way of the ski area.
-HILLS = {
-    # `slow`: runs the resort's 2026/27 trail map shades as slow areas from end to end. OpenStreetMap
-    # has no tag for them in use here. Only the fact is taken; the band is drawn along our own line.
-    "revelstoke": {
-        "box": (50.93, -118.20, 51.02, -118.05),
-        "boundary": 475720359,
-        "slow": {"The Last Spike", "The Last Spike (Lower)", "Greenhorn", "Sally Alley", "Over Easy"},
-    },
-    # Without a winter_sports polygon use the ride's model extent and exclusions from the same OSM extract.
-    "troll": {"box": (53.04, -121.987, 53.104, -121.902), "model": "troll"},
-    "hart": {"box": (53.97, -122.80, 54.03, -122.64), "boundary": 103619373},
-}
+# The registry can widen the ride's OSM box for the map. "slow" records
+# the full-length slow zones marked on the 2026/27 resort map (docs/ski-hills.md).
+REGISTRY = json.loads(Path(__file__).with_name("hills.json").read_text())
+
+
+def settings(entry):
+    package = entry["package"]
+    osm = json.loads((GAME / "scripts/hills" / (package + ".json")).read_text())["osm"]
+    build = entry["build"]
+    box = build.get("box") or [osm["bbox"][key] for key in ("south", "west", "north", "east")]
+    extent = {"boundary": osm["boundaryWay"]} if "boundaryWay" in osm else {"model": package}
+    return {"box": box, **extent, "slow": set(build.get("slow", [])), "excluded": osm.get("excludeWays", [])}
+
+
+HILLS = {key: settings(entry) for key, entry in REGISTRY.items()}
 
 RATINGS = {
     "novice": "easy",
@@ -299,10 +301,9 @@ def build(hill_id, refresh):
     source = overpass(hill_id, refresh)
     terrain = Terrain()
     boundary, groups, areas, lifts = None, {}, [], []
-    excluded = set()
+    excluded = set(hill["excluded"])
     if "model" in hill:
         config = json.loads((GAME / "scripts/hills" / (hill["model"] + ".json")).read_text())
-        excluded.update(config["osm"].get("excludeWays", []))
         footprint = json.loads((GAME / config["out"] / "boundary.geojson").read_text())
         ring = footprint["features"][0]["geometry"]["coordinates"][0]
         boundary = [[round(x, 6), round(y, 6), round(terrain.height(x, y), 1)] for x, y in ring]

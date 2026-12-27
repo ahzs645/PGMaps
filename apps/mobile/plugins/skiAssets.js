@@ -216,7 +216,15 @@ module.exports = function skiAssets(output) {
     if (!fs.existsSync(path.join(output, dem))) asset(dem, elevationArchive(files, readLand(far)))
     assets.push('elevation:require("./' + dem + '")')
     assets.push('trees:' + asset(id + '-forest.ski', data('trees.bin')))
-    sets.push(id + ':{' + assets.join(',') + '}')
+    for (const [key, suffix] of [
+      ['day', ''],
+      ['night', '-night'],
+    ]) {
+      const file = path.join(root, 'apps/mobile/assets/ski/cover-' + id + suffix + '.webp')
+      const relative = path.relative(output, file).split(path.sep).join('/')
+      assets.push(key + ':require(' + JSON.stringify(relative) + ')')
+    }
+    sets.push(JSON.stringify(id) + ':{' + assets.join(',') + '}')
   }
   const source = 'module.exports={' + sets.join(',') + '}'
   const file = path.join(output, 'ski-assets.js')

@@ -68,5 +68,5 @@ def build(hill: str) -> None:
     print(f"{out.name}: {out.stat().st_size / 1e6:.2f} MB, {heights.min()} to {heights.max()} m")
 
 
-for name in sys.argv[1:] or ["revelstoke", "hart", "troll"]:
+for name in sys.argv[1:] or json.loads(Path(__file__).with_name("hills.json").read_text()):
     build(name)

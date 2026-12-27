@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowUpDown, BookmarkPlus, ChevronDown, Footprints, MapPin, Snowflake } from 'lucide-react'
+import { ArrowUpDown, BookmarkPlus, ChevronDown, Link2, Footprints, MapPin, Snowflake } from 'lucide-react'
 import { formatDuration, MUNTER_RATES } from '@pgmaps/geo-toolkit/calculations'
 import { RouteProfileChart } from '@/components/route-tools/RouteProfileChart'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,9 @@ import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { ResultRow } from '@/components/ui/result-list'
 import { StatGroup } from '@/components/ui/stat-group'
 import { StyledSelect } from '@/components/ui/styled-select'
+import { Link, useLocation } from 'react-router-dom'
+import { downloadText } from '@/lib/download'
+import { useClipboardText } from '@/hooks/useClipboardText'
 import { webLibrary } from '@/lib/library/web/indexedDbBackend'
 import { cn } from '@/lib/utils'
 import { RatingBadge } from './RatingBadge'
@@ -41,10 +44,30 @@ export function RoutePlanner({
   onSaveToField?: (route: ReturnType<typeof skiRouteItem>) => void
 }) {
   const { route } = plan
+  const { copy } = useClipboardText()
+  const { hash } = useLocation()
   const profile = useMemo(() => (route ? routeToolsProfile(route.profile, route.lengthM) : null), [route])
   const touring = useMemo(() => (route ? touringEstimate(route.profile) : null), [route])
   // What saving said, for the route it was said of.
-  const [saved, setSaved] = useState<{ route: typeof route; text: string } | null>(null)
+  const [saved, setSaved] = useState<{ route: typeof route; text: string; link?: string } | null>(null)
+  const share = async () => {
+    try {
+      const result = plan.share(hill.id, hill.name)
+      if (result.kind === 'file') {
+        downloadText(result.text, result.name, 'application/json')
+        setSaved({ route, text: 'The full route was too large for a link. Send the downloaded PGMaps file.' })
+        return
+      }
+      const copied = await copy(result.link)
+      setSaved(
+        copied
+          ? { route, text: 'Route link copied.' }
+          : { route, text: 'Copy the route link below.', link: result.link },
+      )
+    } catch (error) {
+      setSaved({ route, text: error instanceof Error ? error.message : 'Could not share this route.' })
+    }
+  }
   const save = async (toField = false) => {
     if (!route || !winter) return
     try {
@@ -120,7 +143,7 @@ export function RoutePlanner({
                     >
                       {plan[id]?.place == null && (
                         <option value={PICKED} disabled>
-                          Point on the map
+                          {plan[id]?.label ?? 'Point on the map'}
                         </option>
                       )}
                       {groups.map(({ group, places }) => (
@@ -158,6 +181,16 @@ export function RoutePlanner({
             </Button>
           </div>
           {plan.problem && <InlineAlert tone="warning">{plan.problem}</InlineAlert>}
+          {plan.changed && (
+            <Link className="text-sm underline" to={{ pathname: '/library', hash }}>
+              Preview original route
+            </Link>
+          )}
+          {plan.alternative && (
+            <Button size="sm" variant="outline" onClick={plan.acceptAlternative}>
+              Finish at {plan.alternative.label}
+            </Button>
+          )}
           {route && (
             <>
               <StatGroup
@@ -234,6 +267,10 @@ export function RoutePlanner({
                   <BookmarkPlus className="size-4" aria-hidden="true" />
                   {onSaveToField ? 'Save to map library' : 'Save to library'}
                 </Button>
+                <Button size="sm" variant="outline" className="grow" onClick={() => void share()}>
+                  <Link2 className="size-4" aria-hidden="true" />
+                  Share route
+                </Button>
               </div>
               {onSaveToField && (
                 <Button size="sm" variant="outline" className="w-full" onClick={() => void save(true)}>
@@ -244,6 +281,15 @@ export function RoutePlanner({
               {saved?.route === route && (
                 <p role="status" className="text-xs text-muted-foreground">
                   {saved.text}
+                  {saved.link && (
+                    <input
+                      readOnly
+                      aria-label="Route link"
+                      className="w-full"
+                      value={saved.link}
+                      onFocus={(event) => event.currentTarget.select()}
+                    />
+                  )}
                 </p>
               )}
             </>

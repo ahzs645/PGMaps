@@ -160,6 +160,8 @@
     "typecheck:core": "node scripts/core-typecheck/check.mjs",
     "test:field-pages": "tsx scripts/check-field-pages.ts",
     "setup:check": "node scripts/check-setup.mjs",
+    "ski:generate": "node scripts/ski-hills/register.mjs && node apps/mobile/scripts/ski-packages.mjs",
+    "ski:check": "node scripts/ski-hills/register.mjs --check && node scripts/ski-hills/check.mjs",
     "check:changed": "node scripts/check-changed.mjs",
     "check:all": "node scripts/check-all.mjs",
     "wasm:cable": "node scripts/build-cable-wasm.mjs",

@@ -118,12 +118,9 @@
 !/src/pages/dev-indoor-maps
 !/src/pages/dev-ski-hills
 /src/pages/dev-ski-hills/data/*
-!/src/pages/dev-ski-hills/data/hart.json
-!/src/pages/dev-ski-hills/data/revelstoke.json
-!/src/pages/dev-ski-hills/data/troll.json
+!/src/pages/dev-ski-hills/data/*.json
 !/src/pages/dev-ski-hills/data/*-trees.bin
 !/src/pages/dev-ski-hills/data/*-land.bin
-!/src/pages/dev-ski-hills/data/revelstoke-report.json
 /src/pages/dev-indoor-maps/guide.json
 !/src/components
 /src/components/*

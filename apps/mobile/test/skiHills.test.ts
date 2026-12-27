@@ -4,6 +4,9 @@ import { createRequire } from 'node:module'
 import { describe, expect, it, vi } from 'vitest'
 import { joinWinterHill, rideStart } from '@/pages/dev-ski-hills/joinWinterHill'
 import { fieldMapHost, postToField, skiMapPath } from '@/pages/dev-ski-hills/fieldMap'
+import { readShareLink, phoneShareLink } from '@/lib/share/envelope'
+import { readSkiRoute, shareSkiRoute } from '@/lib/share/skiRoute'
+import { matchesSkiRoute, restorePoint } from '@/pages/dev-ski-hills/routePlan'
 import { skiRouteItem } from '@/pages/dev-ski-hills/routeLibrary'
 import { connections, itemProfile, LABEL_ZOOM, NUMBER_ZOOM } from '@/pages/dev-ski-hills/skiHill'
 import { readSkiMessage } from '../src/ski/online'
@@ -339,6 +342,21 @@ describe('Ski Hills in Field', () => {
         const route = local.plan(from, to)
         expect(route).toBeTruthy()
         expect(route).toEqual(winter.plan(from, to))
+        const shared = shareSkiRoute({
+          hill: hill.id,
+          name: hill.name,
+          start: restorePoint(local, 'hill:summit')!,
+          finish: restorePoint(local, 'hill:base')!,
+          line: route!.geometry.map(local.placeOf),
+          directions: route!.steps.map((step) => step.instruction),
+        })
+        if (shared.kind !== 'link') throw Error('Default ski route did not fit a link')
+        const received = readSkiRoute(readShareLink(phoneShareLink(shared.link)))
+        const trip = winter.plan(
+          restorePoint(winter, received.start)!.point,
+          restorePoint(winter, received.finish)!.point,
+        )!
+        expect(matchesSkiRoute(received, trip.geometry.map(winter.placeOf))).toBe(true)
         const planned = await loadRide(hill.id, null, async (name) => saved.get(name)!, controller.signal, {
           from,
           to,
