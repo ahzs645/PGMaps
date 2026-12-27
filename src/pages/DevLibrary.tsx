@@ -8,6 +8,7 @@ import {
   Recycle,
   Beaker,
   Building2,
+  Satellite,
   CloudRain,
   CloudSun,
   CircleDot,
@@ -37,6 +38,15 @@ import { FOREST_DISTRICT_MAP, TIMBER_SALE_LICENCES, TIMBER_SALES_MAP } from './f
 const AQMAP_SAMPLE_PATH = '/dev/aqmap?lng=-96.0000&lat=56.0000&z=3.10#/3.10/56.0000/-96.0000/B1/L1/L2'
 
 const devEntries: DevEntry[] = [
+  {
+    title: 'Sentinel-2 Lab',
+    description:
+      'Compare satellite imagery and modelled detail around Lytton. Measure where burn and water estimates differ.',
+    href: '/dev/sentinel-lab',
+    label: '/dev/sentinel-lab',
+    icon: Satellite,
+    color: 'bg-sky-700',
+  },
   {
     title: 'Cloudburst',
     description: 'Make it rain on a 3D relief map and follow runoff downhill in Prince George or around the world.',
