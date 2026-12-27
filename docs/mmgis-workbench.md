@@ -16,8 +16,8 @@ touch-phone, landscape and narrow-screen workflows and their verification limits
 - An illustrative Prince George mission with clearly identified example data.
 - Independent vector layers with visibility, stacking, categorical/range/size
   styles, opacity, legends, property filters, tables and feature inspection.
-- Local GeoJSON, zipped shapefile, KML and coordinate CSV import through the
-  existing importer; GeoJSON URL and City of Prince George catalog connections.
+- Local GeoJSON, zipped shapefile and coordinate CSV import, plus GeoJSON URL
+  and City of Prince George catalog connections. KML and KMZ open in Earth.
   Mixed point/line/polygon imports retain every geometry family.
 - Search across visible feature properties. Optional map/table filtering uses
   the same selected categories, mission time and source feature identities.
@@ -45,6 +45,60 @@ touch-phone, landscape and narrow-screen workflows and their verification limits
   `read_mission_workbench` WebMCP tool reporting actual map/layer state.
   Phone map tools collapse the sheet and offer Finish/Undo/Done directly above
   the map. Feature selection opens the inspector; raster inspection accepts taps.
+
+## Google Earth documents
+
+Open **Earth → Open KML or KMZ**, drop a file on the map or use **Add data**.
+The active document draws in the plan and globe views. Each file has its own
+archive, so two field crews can both use `photos/p.jpg`. Switch between files
+with **Active document**. **Save KML** or **Save KMZ** downloads the active file.
+Save before leaving. Mission saves and share links exclude documents, linked
+responses and their attachments.
+
+- Search Places by name, type, description or attribute. The eye changes the
+  saved visibility flag. A hidden folder hides its descendants without changing
+  their flags. Inspect a place to rename it, change its description, see the
+  attributes or edit a geometry part. **Apply changes** saves text to the
+  working document. Vertex handles update the original coordinate lists.
+- **Copy vectors to mission** makes an independent GIS layer from the selected
+  branch. To send drawings the other way, choose a mission layer and **Append
+  layer as KML**. This includes the entire layer, including hidden rows.
+- **Filter by KML time** steps through timestamps and interval starts in UTC.
+  An end-only interval uses its last millisecond. Parent intervals apply too.
+  Styles use the normal StyleMap entry and inline overrides. Ground overlays
+  support rotated boxes and gx quads. Screen overlays use CSS pixel, fractional
+  and inset anchors. The georeferencing tool exports a compatible preview.
+- Inspect a tour to play FlyTo and Wait with the PGMaps recording timeline.
+  Add a saved PGMaps tour or turn mission bookmarks into a gx tour. Camera
+  altitude, range and pitch are approximated for the MapLibre viewport.
+  Roll, sound and animated updates stay in the file without playback.
+- The existing Three.js renderer draws local COLLADA and self-contained GLB
+  models at KML locations, with scale, orientation and terrain height. **Place
+  model at centre** adds a local file to a KMZ. Use COLLADA for Google Earth
+  compatibility. Up to 16 models (16 MiB each) and 256 distinct icons render.
+  The point underneath each model marks its ground location. Vector altitude
+  is retained, with geometry drawn on the map surface.
+- Opening a file never requests its remote resources. Local NetworkLinks use
+  archive paths, Region bounds and Lod pixel limits. The active branch updates
+  at the end of a gesture. A remote link requires **Load HTTPS link**, CORS and
+  a response within 15 seconds and 8 MiB. The request omits credentials,
+  redirects, referring page and map coordinates. Interval refresh is opt-in
+  while selected (30 seconds minimum). The linked response is read only.
+  Nested web links, view templates and remote imagery are left unrequested.
+
+Untouched saves use the input bytes. Editing serializes the affected XML
+entry and rebuilds the ZIP with the other file contents intact. XML spacing,
+ZIP metadata and compression can change. Warnings flag rendering and structure
+problems. They do not certify schema conformance. Unsupported XML, including
+PhotoOverlay and additional tour commands, stays in the saved document.
+
+The viewer accepts UTF-8 KML up to 30 MB and KMZ up to 64 MiB, with 10,000
+entries, 32 MiB per file and 128 MiB expanded. The XML reader rejects DTDs
+and limits depth to 100 and elements to 250,000 per entry. A view indexes
+up to 25,000 places, 512 linked documents and 32 MiB of XML across 16 levels.
+It caches 256 parsed pages per archive. See `src/lib/earth/` for these limits,
+`document.test.ts` for round trips and `tests/e2e/mmgis-earth.spec.ts` for
+the browser workflow.
 
 ## Boundaries and limits
 

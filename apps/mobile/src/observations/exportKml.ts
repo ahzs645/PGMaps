@@ -3,7 +3,7 @@
  * (`readObservations` in `src/pages/dev-forestry-roads/fieldReview.ts`, through `parseKml`).
  *
  * Each observation is a point placemark:
- * - `id` is the phone's observation id, which the designer reads as the placemark id (`kmlId`) and
+ * - `id` is the XML-safe form of the phone's observation id, which the designer reads as the placemark id (`kmlId`) and
  *   folds into its own key with the point's content, so importing the same file twice adds nothing;
  * - `<name>` names the issue, the check (or "note") and the UTC minute it was recorded;
  * - `<TimeStamp><when>` is the instant, kept by the reader as `timestamp`;
@@ -16,7 +16,7 @@
  *
  * Pure: no DOM, React Native or network access.
  */
-import type { FieldIssue } from '../shared/roadDesigner'
+import { fieldPlacemarkId, type FieldIssue } from '../shared/roadDesigner'
 import type { PhoneObservation } from './model'
 
 const xml = (value: string) =>
@@ -76,7 +76,7 @@ export function observationsKml({ observations, issues, exportedAt }: ExportInpu
         .map(([k, v]) => `<Data name="${xml(k)}"><value>${xml(v)}</value></Data>`)
         .join('')
       return (
-        `<Placemark id="${xml(o.id)}"><name>${xml(observationName(o, issue))}</name>` +
+        `<Placemark id="${fieldPlacemarkId(o.id)}"><name>${xml(observationName(o, issue))}</name>` +
         `<TimeStamp><when>${xml(o.recordedAt)}</when></TimeStamp><styleUrl>#observation</styleUrl>` +
         `<ExtendedData>${data}</ExtendedData>` +
         `<Point><coordinates>${o.coordinate[0]},${o.coordinate[1]}</coordinates></Point></Placemark>`

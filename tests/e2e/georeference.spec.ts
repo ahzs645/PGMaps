@@ -539,6 +539,16 @@ test('original image edits round-trip, pick/undo, warp the TPS interior and rema
   await expect(page.getByRole('heading', { name: 'Calibration test image', exact: true })).toBeVisible()
   expect((await downloadProject(page)).source).toEqual(saved.source)
   const affineZip = await previewZip(page)
+  const kmzEvent = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Google Earth preview (KMZ)', exact: true }).click()
+  const kmz = await JSZip.loadAsync(await readDownload(await kmzEvent))
+  const kml = await kmz.file('doc.kml')!.async('string')
+  expect(kml).toContain('<GroundOverlay>')
+  expect(kml).toContain('<href>rectified.png</href>')
+  expect(kml).toContain('<LatLonBox>')
+  expect(await kmz.file('rectified.png')!.async('nodebuffer')).toEqual(
+    await affineZip.file('rectified-preview.png')!.async('nodebuffer'),
+  )
   const affineMarker = markerWorld(
     await affineZip.file('rectified-preview.png')!.async('uint8array'),
     await affineZip.file('rectified-preview.pgw')!.async('string'),

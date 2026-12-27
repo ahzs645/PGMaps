@@ -48,6 +48,11 @@ import { ViewportTracker } from './dev-data/MapBehaviors'
 import type { LocalRaster } from './dev-forestry/types'
 import { ViewshedOverlay } from '@/features/terrain-viewshed/ViewshedOverlay'
 import { useViewshed } from '@/features/terrain-viewshed/useViewshed'
+import { EarthLayers } from '@/components/map/EarthLayers'
+import { setGeometry } from '@/lib/earth/edit'
+import { visibleAt } from '@/lib/earth/document'
+import { EarthPanel } from './dev-mmgis/EarthPanel'
+import { useEarth, errorText } from './dev-mmgis/useEarth'
 import { LayersPanel } from './dev-mmgis/LayersPanel'
 import { FeatureInspector } from './dev-mmgis/FeatureInspector'
 import { SearchPanel } from './dev-mmgis/SearchPanel'
@@ -82,6 +87,7 @@ import { withBase } from '@/lib/dataUrl'
 
 const PANELS = [
   ['layers', 'Layers', Layers3],
+  ['earth', 'Earth', Globe2],
   ['search', 'Search', Search],
   ['draw', 'Draw', Pencil],
   ['terrain', 'Terrain', Mountain],
@@ -131,6 +137,8 @@ export default function DevMmgis() {
     [busy, setBusy] = useState(false)
   const [map, setMap] = useState<MapLibreGL.Map | null>(null),
     [pointer, setPointer] = useState<Coordinate | null>(null)
+  const earth = useEarth(map, setError)
+  const { load: loadEarth } = earth
   const [raster, setRaster] = useState<LocalRaster | null>(null),
     [showSidebar, setShowSidebar] = useState(true)
   const [sheet, setSheet] = useState({ state: 'collapsed' as 'collapsed' | 'half' | 'full', key: 0 })
@@ -562,20 +570,43 @@ export default function DevMmgis() {
       setBusy(true)
       setError('')
       const errors: string[] = []
-      const tooLarge = input.filter((file) => file.size > 32 * 1024 * 1024)
-      for (const file of tooLarge) errors.push(`${file.name}: Vector imports are limited to 32 MB.`)
-      // A folder's contents too: a loose shapefile's parts are one layer, ArcGIS's extras passed over.
-      const read = await readGeoFiles(input.filter((file) => !tooLarge.includes(file)))
-      for (const result of read.collections) {
-        addCollection(result.name, result.collection)
-        if (result.skipped) errors.push(`${result.name}: skipped ${result.skipped} features without usable geometry.`)
+      try {
+        const vectors: File[] = []
+        for (const file of input) {
+          if (/\.(kml|kmz)$/i.test(file.name)) {
+            try {
+              await loadEarth(file)
+              setPanel('earth')
+              setSelected(null)
+              setEditing(false)
+              setTool('inspect')
+              showPanel('full')
+            } catch (e) {
+              errors.push(file.name + ': ' + errorText(e))
+            }
+          } else if (file.size > 32 * 1024 * 1024) errors.push(file.name + ': Vector imports are limited to 32 MB.')
+          else vectors.push(file)
+        }
+        const read = await readGeoFiles(vectors)
+        for (const result of read.collections) {
+          try {
+            addCollection(result.name, result.collection)
+            if (result.skipped)
+              errors.push(result.name + ': skipped ' + result.skipped + ' features without usable geometry.')
+          } catch (e) {
+            errors.push(result.name + ': ' + errorText(e))
+          }
+        }
+        errors.push(...read.failures, ...read.unread.map((file) => file.name + ': not a vector file this map reads.'))
+      } catch (e) {
+        errors.push(errorText(e))
+      } finally {
+        setBusy(false)
+        setError(errors.join(' '))
+        if (!errors.length) setLibrary(false)
       }
-      errors.push(...read.failures, ...read.unread.map((file) => `${file.name}: not a vector file this map reads.`))
-      setBusy(false)
-      setError(errors.join(' '))
-      if (!errors.length) setLibrary(false)
     },
-    [addCollection, setError],
+    [addCollection, setError, loadEarth, showPanel],
   )
   const addCatalog = async (entry: CatalogEntry) => {
     setBusy(true)
@@ -762,7 +793,18 @@ export default function DevMmgis() {
           </button>
         </div>
       )}
-      {inspector}
+      {panel !== 'earth' && inspector}
+      {panel === 'earth' && (
+        <EarthPanel
+          earth={earth}
+          files={files}
+          mission={mission}
+          copy={(name, data) => {
+            addCollection(name, data)
+            setPanel('layers')
+          }}
+        />
+      )}
       {panel === 'layers' && (
         <LayersPanel
           mission={mission}
@@ -856,6 +898,24 @@ export default function DevMmgis() {
       )}
     </MapSidebarShell>
   )
+  const earthLayers = earth.book && (
+    <EarthLayers
+      book={earth.book}
+      at={earth.at}
+      onError={setError}
+      onPick={
+        tool === 'inspect' && !editing
+          ? (id) => {
+              earth.pick(id)
+              setPanel('earth')
+              showPanel('full')
+            }
+          : undefined
+      }
+    />
+  )
+  const place = earth.selected
+  const part = earth.part
   const overlays = (
     <>
       <MissionLayers
@@ -865,6 +925,21 @@ export default function DevMmgis() {
         interactive={tool === 'inspect' && !editing}
       />
       {raster && <RasterOverlay raster={raster} />}
+      {earthLayers}
+      {panel === 'earth' &&
+        tool === 'inspect' &&
+        place &&
+        visibleAt(place, earth.at) &&
+        part !== undefined &&
+        place.parts[part] && (
+          <VertexEditor
+            geometry={place.parts[part].geometry}
+            onChange={(g) => {
+              if (g.type === 'Point' || g.type === 'LineString' || g.type === 'Polygon')
+                earth.save(place, (el) => setGeometry(el, part, g))
+            }}
+          />
+        )}
       <DrawingOverlay tool={tool} points={points} pointer={pointer} />
       {profilePoint && (
         <MapMarker longitude={profilePoint[0]} latitude={profilePoint[1]}>
@@ -966,6 +1041,7 @@ export default function DevMmgis() {
         interactive={tool === 'inspect'}
       />
       {raster && <RasterOverlay raster={raster} />}
+      {earthLayers}
     </Map>
   )
   return (

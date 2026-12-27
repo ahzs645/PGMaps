@@ -195,6 +195,23 @@ Rules for a run:
 
 ## What was measured
 
+### Mission workbench KML
+
+The same local polygon was opened with Add data in software-rendered Chromium
+at 1400 × 900. The Earth run made zero HTTPS requests during the gestures.
+Both runs ended every gesture with zero empty share. Software rendering tests
+presence and requests. Frame counts here are sample sizes.
+
+| Import path | Drag frames | Zoom in | Zoom out | Missing layer frames | Fully empty frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vector importer | 60 | 28 | 39 | 0 | 0 |
+| Earth document | 131 | 28 | 38 | 0 | 0 |
+
+Use `scripts/map-loading/setups/mmgis-kml.mjs` with `measure.mjs` at
+`/dev/mmgis` and `--host https://`. The comparison covers polygon continuity.
+The browser test in `tests/e2e/mmgis-earth.spec.ts` separately checks overlay
+visibility, interaction, explicit network access and saving.
+
 ### Sentinel-2 Lab
 
 The [Lytton comparison](sentinel-lab.md) keeps a georeferenced photograph and its dim surroundings on each map. A change of method, metric or site keeps the previous comparison visible and named until the replacement is ready. The failure test in `tests/e2e/sentinel-lab.spec.ts` checks retry and prevents an export while the requested pair is unavailable.

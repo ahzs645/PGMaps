@@ -25,7 +25,6 @@ import {
   nextCheckLabel,
   nextIssueLabel,
   readObservation,
-  readObservations,
   roadCentreline,
   withObservation,
   type CheckDraft,
@@ -34,7 +33,7 @@ import {
   type FieldObservation,
   type FieldReviewState,
 } from './fieldReview'
-import { readSpatialFile } from './surveyInterchange'
+import { readFieldReturn } from './fieldReturn'
 import type { Alignment } from './types'
 import type { RoadWorkspace } from './useRoadWorkspace'
 
@@ -117,20 +116,22 @@ export function FieldReviewSection({
   const importFile = async (picked: File | undefined) => {
     if (!picked) return
     try {
-      let separateFiles = 0
-      const collection = (await readSpatialFile(picked, (count) => {
-        separateFiles = count
-      })) as GeoJSON.FeatureCollection
-      const read = readObservations(project.fieldReview, collection, picked.name)
-      if (read.added.length)
+      const { read, photos, separateFiles } = await readFieldReturn(project.fieldReview, picked)
+      if (read.added.length || photos.size)
         write(
-          (s) => ({ ...s, observations: [...s.observations, ...read.added] }),
+          (s) => ({
+            ...s,
+            observations: [...s.observations, ...read.added].map((o) =>
+              photos.has(o.id) ? { ...o, photoData: photos.get(o.id) } : o,
+            ),
+          }),
           `Imported field observations from ${picked.name}`,
         )
       setMessage(
         [
           `${read.added.length} new observation${read.added.length === 1 ? '' : 's'}`,
           read.duplicates ? `${read.duplicates} already held` : '',
+          photos.size ? `${photos.size} photos saved in project` : '',
           separateFiles
             ? `${separateFiles} embedded file${separateFiles === 1 ? '' : 's'} not saved to this project. Keep the original KMZ for photos or other evidence.`
             : '',
@@ -357,6 +358,21 @@ function ObservationRow({
           {o.decidedOn ? ` ${o.decidedOn}` : ''}
         </span>
       </div>
+      {o.photoData && (
+        <a
+          href={o.photoData}
+          download={o.attributes.photo?.split('/').pop() || 'field-photo'}
+          className="block text-primary underline"
+        >
+          <img
+            loading="lazy"
+            src={o.photoData}
+            alt={`Field photo for ${name}`}
+            className="max-h-36 max-w-full rounded-md"
+          />
+          Download photo
+        </a>
+      )}
       {o.note && <p className="text-muted-foreground">{o.note}</p>}
       <p className="text-2xs text-muted-foreground">
         {o.file}
