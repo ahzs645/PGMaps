@@ -99,6 +99,18 @@ describe('the real materials', () => {
     expect(dressed.indices.length).toBeLessThan(1.25 * main.indices.length)
   })
 
+  it('cuts both halves of a wall that goes from one building to another at the same heights', () => {
+    // By the link between Buildings 08 and 09. A gap opened along its diagonal where its foot was lowered.
+    const tops = [...triangles(dressed)]
+      .map(({ corners }) => corners)
+      .filter((corners) =>
+        corners.every(([x, , z]) => x > 6.8 && x < 13.7 && Math.abs(z + 8.25 + 0.291 * (x - 6.85)) < 0.1),
+      )
+      .filter((corners) => corners.some(([, y]) => y === 0))
+      .map((corners) => Math.max(...corners.map(([, y]) => y)))
+    expect(tops.length).toBeGreaterThan(1)
+    expect(new Set(tops.map((top) => top.toFixed(3))).size).toBe(1)
+  })
   it('keeps apart what the ground may cover, what it may not and what is hidden', () => {
     const area = (drawing: typeof main, from: number, to: number) => {
       let sum = 0

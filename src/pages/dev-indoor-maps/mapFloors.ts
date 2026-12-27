@@ -20,6 +20,7 @@ import type { DrawingFloor } from './interiorDrawing'
 import { drawingColours, drawnRgb } from './presentation'
 import { roomLabel, type RoomLabel } from './roomLabels'
 import { roomArea, mainAreas, type FloorDetails, type RoomAreas } from './roomAreas'
+import { stepFronts } from './stepFronts'
 import type { XY } from './walking'
 
 /** A floor of the main building, or a level of the Sport Centre or the Forestry Laboratory. */
@@ -527,10 +528,11 @@ export function mainFloorScene(
   colours.set(cars.colours, carOffset)
   // The visitor's horizontal door faces share the exact depth of the
   // walkway. Give the plate, walking tint and threshold distinct heights.
+  const fronts = stepFronts(drawing)
   for (let i = 0; i < source.length; i += 3) {
     const rgb = (colors[i] << 16) | (colors[i + 1] << 8) | colors[i + 2]
     const offset = rgb === 0x9ecbf1 ? 0.018 : rgb === 0xf7f7f5 ? -0.01 : 0
-    frame.write(positions, i, source[i], source[i + 2], base + source[i + 1] + offset)
+    frame.write(positions, i, source[i], source[i + 2], base + (fronts.get(i) ?? source[i + 1]) + offset)
   }
   trimThresholds(drawing, frame, base, positions)
   if (mesh) {

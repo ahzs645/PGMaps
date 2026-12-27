@@ -2,33 +2,40 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAtomValue } from '@effect/atom-react'
 import { AsyncResult } from 'effect/reactivity'
-import type { Floor } from '../campus'
+import { venueOf, type Storey } from '../mapFloors'
 import { indoorFilesAtom, indoorFilesIdle } from '../state/walk'
 import type { IndoorAnswer, IndoorAsk, Indoors } from './indoor.worker'
 
-export function useIndoors(floor: Floor | undefined): { indoors?: Indoors; trouble?: string } {
-  const loaded = useAtomValue(floor ? indoorFilesAtom : indoorFilesIdle)
+export function useIndoors(floor: Storey | undefined): { indoors?: Indoors; trouble?: string } {
+  // The other two buildings have files of their own, which the worker reads.
+  const main = !!floor && venueOf(floor) === 'main'
+  const loaded = useAtomValue(main ? indoorFilesAtom : indoorFilesIdle)
   const files = AsyncResult.isSuccess(loaded) ? loaded.value : undefined
   const [answer, setAnswer] = useState<IndoorAnswer>()
   const worker = useRef<Worker>(undefined)
+  const told = useRef(false)
   useEffect(
     () => () => {
       worker.current?.terminate()
       worker.current = undefined
+      told.current = false
     },
     [],
   )
   useEffect(() => {
-    if (!floor || !files) return
+    if (!floor || (main && !files)) return
     const ask = (message: IndoorAsk) => worker.current!.postMessage(message)
     if (!worker.current) {
       worker.current = new Worker(new URL('./indoor.worker.ts', import.meta.url), { type: 'module' })
       worker.current.onmessage = ({ data }: MessageEvent<IndoorAnswer>) => setAnswer(data)
       worker.current.onerror = () => setAnswer({ error: 'The floor could not be built.' })
+    }
+    if (files && !told.current) {
       ask({ files })
+      told.current = true
     }
     ask({ floor })
-  }, [floor, files])
+  }, [floor, files, main])
   if (!floor) return {}
   if (AsyncResult.isFailure(loaded)) return { trouble: 'The floors could not be loaded.' }
   if (answer && 'error' in answer)

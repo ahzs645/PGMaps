@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest'
+import { cameraCase } from '@/lib/photoMatching/matchedCamera'
+import {
+  filtered,
+  joined,
+  libraryFile,
+  libraryTable,
+  merged,
+  noFilter,
+  readLibraryFile,
+  readLibraryTable,
+  recordFor,
+  standAt,
+  stateOf,
+  type LibraryPhoto,
+} from './library'
+
+const camera = { lng: -122.8138, lat: 53.8925, altitudeMeters: 762.5, bearing: 90, pitch: 2, roll: 0, hfov: 66 }
+const photo: LibraryPhoto = {
+  id: 'a',
+  name: 'IMG_1.HEIC',
+  hash: 'abc',
+  set: 'Walk',
+  title: 'The Agora, "lower" court',
+  level: '2',
+  notes: '=1+1',
+  camera,
+  how: 'Placed by hand',
+  check: 'good',
+  changed: '2026-12-01T00:00:00.000Z',
+}
+let n = 0
+const newId = () => `new${++n}`
+
+describe('the library file', () => {
+  it('reads back what it saved', () => {
+    const text = libraryFile([photo, { id: 'b', name: 'b.jpg', spot: { lng: -122.81, lat: 53.89 } }], 'now')
+    const { photos, added } = merged([], readLibraryFile(text), newId)
+    expect(added).toBe(2)
+    expect(photos[0]).toEqual(photo)
+    expect(photos.map(stateOf)).toEqual(['good', 'area'])
+    // Adding it again changes nothing.
+    expect(merged(photos, readLibraryFile(text), newId)).toEqual({ photos, added: 0 })
+  })
+  it('refuses other files and leaves out a place that is not on campus', () => {
+    expect(() => readLibraryFile('{}')).toThrow()
+    expect(() => readLibraryFile('no')).toThrow('not a photo library')
+    const far = libraryFile([{ id: 'c', name: 'c.jpg', spot: { lng: 10, lat: 50 } }], 'now')
+    expect(readLibraryFile(far)[0].spot).toBeUndefined()
+  })
+  it('takes the cameras saved by the match page', () => {
+    const text = JSON.stringify({ cases: [cameraCase({ name: 'IMG_1.jpg', pose: camera })] })
+    const [found] = readLibraryFile(text)
+    expect(found.camera).toEqual(camera)
+    expect(recordFor([photo], found)).toBe(photo)
+  })
+})
+
+describe('the table', () => {
+  it('reads back what it saved, and no cell runs as a formula', () => {
+    const table = libraryTable([photo])
+    expect(table).toContain("'=1+1")
+    const [row] = readLibraryTable(table)
+    expect(row).toMatchObject({
+      name: photo.name,
+      title: photo.title,
+      notes: '=1+1',
+      level: '2',
+      check: 'good',
+      camera,
+    })
+  })
+  it('needs only file names, and gives a place without a direction as an area', () => {
+    expect(readLibraryTable('Photo,File\n1,a.jpg\n2,\n')).toEqual([{ name: 'a.jpg' }])
+    const [row] = readLibraryTable('File,Latitude,Longitude\na.jpg,53.8925,-122.8138')
+    expect(row).toEqual({ name: 'a.jpg', spot: { lng: -122.8138, lat: 53.8925 } })
+    expect(() => readLibraryTable('Photo\n1')).toThrow('File')
+  })
+})
+
+describe('joining records', () => {
+  it('finds a photo by its contents, then by a name only one has', () => {
+    const other = { id: 'b', name: 'IMG_1.jpg' }
+    expect(recordFor([photo, other], { name: 'renamed.jpg', hash: 'abc' })).toBe(photo)
+    expect(recordFor([photo, other], { name: 'IMG_1.jpg', hash: 'def' })).toBeUndefined()
+    expect(recordFor([photo, other], { name: 'IMG_1.jpg', hash: 'def' }, new Set(['a']))).toBe(other)
+  })
+  it('keeps a camera a person checked, and the later of two records', () => {
+    const checked = { ...photo, check: 'checked' as const }
+    const moved = { name: 'IMG_1.jpg', camera: { ...camera, bearing: 10 }, how: 'From a camera file', title: 'New' }
+    expect(joined(checked, moved)).toMatchObject({ camera, check: 'checked', how: 'Placed by hand', title: 'New' })
+    const replaced = joined(photo, moved)
+    expect(replaced.camera?.bearing).toBe(10)
+    expect(replaced.check).toBeUndefined()
+    const older = { ...moved, credit: 'A. Person', changed: '2025-01-01T00:00:00.000Z' }
+    expect(joined(photo, older)).toMatchObject({ camera, title: photo.title, credit: 'A. Person' })
+  })
+})
+
+it('filters by words, floor, side of the walls and state', () => {
+  const photos = [photo, { id: 'b', name: 'b.jpg' }]
+  expect(filtered(photos, { ...noFilter, text: 'agora LOWER' })).toEqual([photo])
+  expect(filtered(photos, { ...noFilter, level: 'unknown' }).map(({ id }) => id)).toEqual(['b'])
+  const outside = { ...photo, id: 'c', level: 'outdoors' as const }
+  const by = (side: string) => filtered([...photos, outside], { ...noFilter, side }).map(({ id }) => id)
+  expect([by('indoors'), by('outdoors'), by('unknown')]).toEqual([['a'], ['c'], ['b']])
+  expect(filtered(photos, { ...noFilter, state: 'none' }).map(({ id }) => id)).toEqual(['b'])
+})
+
+it('stands where a photo was taken', () => {
+  expect(standAt(photo)).toBe('-122.813800,53.892500,90,2')
+  expect(standAt({ ...photo, level: 'outdoors' })).toBe('-122.813800,53.892500,90')
+  expect(standAt({ ...photo, level: '14-3' })).toBe('-122.813800,53.892500,90,14-3')
+  expect(standAt({ ...photo, level: 'indoors' })).toBeUndefined()
+  expect(standAt({ id: 'b', name: 'b' })).toBeUndefined()
+})

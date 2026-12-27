@@ -2,9 +2,9 @@
  * The roofs over a floor from below. Those of the closed buildings get a plain ceiling. A hall that has a roof of its
  * own in `indoor-halls.json`, with boards or a skylight, keeps that one, and theirs goes. No DOM, no map.
  */
-import type { Floor } from '../campus'
 import { fromHall, hallFaces } from '../hallFrames'
 import { halls } from '../indoorMaterials'
+import type { Storey } from '../mapFloors'
 import type { Point } from '../shellSurfaces'
 import type { Spot } from './indoorFaces'
 import { isGlass, without, type Face } from './indoorShell'
@@ -22,7 +22,7 @@ const HEAD = 2.2
 const HIGH = 5
 
 /** The boards and skylights right under the roofs of the halls, as the insides of planes. */
-export function hallRoofs(floor: Floor) {
+export function hallRoofs(floor: Storey) {
   return halls.flatMap((hall) => {
     const shift = hall.floors[floor]
     if (shift === undefined) return []
@@ -63,7 +63,7 @@ export function hallRoofs(floor: Floor) {
 }
 
 /** The closed buildings without what is under the halls' own roofs. */
-export function clearOfHalls(faces: Face[], floor: Floor, roofs: ReturnType<typeof hallRoofs>): Face[] {
+export function clearOfHalls(faces: Face[], floor: Storey, roofs: ReturnType<typeof hallRoofs>): Face[] {
   return faces.flatMap((face) => {
     let rest = [face.shape]
     const [xs, zs] = [0, 2].map((k) => face.shape.map((p) => p[k]))

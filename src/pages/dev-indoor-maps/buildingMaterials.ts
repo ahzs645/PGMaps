@@ -170,7 +170,10 @@ export function dressShell(shell: Shell, model: Venue): DressedShell {
       close()
       continue
     }
-    const [x, z] = [(a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3]
+    // The two halves of a wall are of one building. Cut at different heights, a gap opened between them.
+    const [x, z] = [0, 2].map((k) =>
+      ny < 0.2 ? (Math.min(a[k], b[k], c[k]) + Math.max(a[k], b[k], c[k])) / 2 : (a[k] + b[k] + c[k]) / 3,
+    )
     const heights = [a[1], b[1], c[1]]
     const low = Math.min(...heights)
     const height = shell.walls?.has(indices[i]) ? Infinity : Math.max(...heights) - low

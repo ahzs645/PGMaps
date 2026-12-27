@@ -20,10 +20,11 @@ import {
   type Shapes,
   type WalkGround,
 } from './outdoors'
-import type { Floor } from '../campus'
+import type { Storey } from '../mapFloors'
 import { indoorWays, type IndoorWay } from './indoorWays'
 import { waysIn } from './ways'
 import { groundPaint } from './groundPaint'
+import { streetLamps } from './lamps'
 import { footholds, type Footholds } from './footing'
 import type { Part } from './part'
 import { solids, type Solid } from './solid'
@@ -48,6 +49,8 @@ export interface World {
   trees: Float32Array
   /** The doors of the main buildings, for going in. */
   doors: IndoorWay[]
+  /** The glass of each street light, as `lamps.ts` has them. */
+  lamps: Float32Array
   posts?: Posts
 }
 
@@ -126,7 +129,7 @@ function beside(x: number, z: number, xs: number[], zs: number[], far: number) {
   return Math.abs(sides) === 3
 }
 
-const floors: readonly Floor[] = ['B', '1', '2', '3', '4']
+const floors: readonly Storey[] = ['B', '1', '2', '3', '4', '11-1', '14-2']
 
 /** `engine` adds what only an engine needs. */
 export function buildWorld(files: WorldFiles, { dark = false, engine = false } = {}): World {
@@ -148,6 +151,7 @@ export function buildWorld(files: WorldFiles, { dark = false, engine = false } =
     parts,
     footholds: footholds(parts),
     trees: new Float32Array(trees),
+    lamps: streetLamps(ground),
     doors: floors.flatMap((floor) => waysIn(floor, indoorWays(files.network, floor))),
     ...(engine && { posts: posts(ground, drawn) }),
   }

@@ -8,14 +8,20 @@ import type { Floor } from '../campus'
 import ground from '../campus-ground.json'
 import { closedDoors, closedFaces } from '../closedBuildings'
 import { mainOpenings } from '../doorOpenings'
+import { fromHall } from '../hallFrames'
+import { halls } from '../indoorMaterials'
+import { venueOf, type Storey } from '../mapFloors'
 import { floorOf, lineOf } from '../routeGraph'
-import { readDetails } from '../roomAreas'
+import { readDetails, readFacilityFloors } from '../roomAreas'
+import { stepFronts } from '../stepFronts'
 import { graph } from '../visitorNetwork.testing'
 import { createWalking } from '../walking'
 import { footing } from './footing'
-import { indoorParts, indoorWays, type FloorDrawing } from './indoors'
+import { indoorParts, indoorWays, outdoorsDrop, type Drawings } from './indoors'
 import { mainFrame } from './outdoors'
 import { solids } from './solid'
+import { slabOf, zeroOf } from './storeys'
+import { campusSpot } from './venueFrames'
 import { buffersOf } from './world'
 
 const read = (name: string) => readFileSync(new URL('../' + name, import.meta.url))
@@ -24,7 +30,7 @@ const network = createWalking(json('trails.json'), json('campus-paths.json'), js
 const tiles = unzipSync(new Uint8Array(read('../../../scripts/indoor-maps/visitor.zip')), {
   filter: ({ name }) => /^assets\/[1-4B]-.*\.bin$/.test(name),
 })
-function load(floor: Floor): FloorDrawing {
+function load(floor: Floor) {
   const tile = tiles[Object.keys(tiles).find((path) => path.startsWith(`assets/${floor}-`))!]
   const digest = createHash('sha256').update(tile).digest('hex')
   const details = readDetails(new Uint8Array(read(`floor-details-${floor}.bin`)), digest)
@@ -130,6 +136,116 @@ describe('a floor for someone who stands on it', () => {
   })
 })
 
+describe('the Rotunda', () => {
+  const ramp = halls.find(({ id }) => id === 'ramp-04-123')!
+  const place = (t: number, u: number) => spot(...fromHall(ramp, t, u))
+  it('has a ramp to walk up and down, from side to side', () => {
+    for (const lane of [-2, -1, 0, 0.5]) {
+      const [[east, south], [far, out]] = [place(0.4, lane), place(9, lane)]
+      const top = stand.under(east, south, ground.floor1 + 1.2, 0.2, 0.6)!
+      const down = stand.walk([east, top, south], far - east, out - south)
+      expect(Math.hypot(down[0] - far, down[2] - out)).toBeLessThan(0.6)
+      expect(top - down[1]).toBeGreaterThan(0.8)
+      const up = stand.walk(down, east - down[0], south - down[2])
+      expect(up[1]).toBeCloseTo(top, 1)
+    }
+  })
+})
+
+describe('a theatre', () => {
+  it('has fronts under its steps', () => {
+    for (const floor of ['1', '2', '3'] as const) {
+      const fronts = stepFronts(drawings[floor])
+      expect(fronts.size).toBeGreaterThan(100)
+      for (const [corner, height] of fronts) {
+        const lower = drawings[floor].positions[corner + 1] - height
+        expect(lower).toBeGreaterThan(0)
+        expect(lower).toBeLessThan(1)
+      }
+    }
+  })
+})
+
+describe('the Northern Sport Centre and the Forestry Laboratory', () => {
+  const levelsOf = readFacilityFloors(json('facility-floors.json'), json('facility-cells.json')).buildings.flatMap(
+    ({ floors }) => floors,
+  )
+  const plans = Object.fromEntries(levelsOf.map((level) => [level.id, level])) as Drawings
+  const names = Object.keys(plans) as Storey[]
+  const built = new Map(
+    names.map((floor) => {
+      const closed = closedFaces(closedDoors(network), materials, venueOf(floor))
+      return [floor, indoorParts({ floor, drawings: plans, closed })] as const
+    }),
+  )
+  const feet = new Map(names.map((floor) => [floor, footing(solids(built.get(floor)!))]))
+  const base = (floor: Storey) => zeroOf(floor) + slabOf(floor)
+  /** The lowest thing overhead. */
+  const over = (floor: Storey, x: number, z: number) => {
+    const [east, south] = campusSpot(venueOf(floor), [x, z])
+    let least = Infinity
+    for (const { positions: p } of built.get(floor)!)
+      for (let i = 0; i < p.length; i += 9) {
+        const [ax, az, bx, bz, cx, cz] = [p[i], p[i + 2], p[i + 3], p[i + 5], p[i + 6], p[i + 8]]
+        const size = (bx - ax) * (cz - az) - (cx - ax) * (bz - az)
+        const u = ((east - ax) * (cz - az) - (cx - ax) * (south - az)) / size
+        const v = ((bx - ax) * (south - az) - (east - ax) * (bz - az)) / size
+        const y = p[i + 1] + u * (p[i + 4] - p[i + 1]) + v * (p[i + 7] - p[i + 1]) - base(floor)
+        if (u >= 0 && v >= 0 && u + v <= 1 && y > 1) least = Math.min(least, y)
+      }
+    return least
+  }
+  it('have five levels of whole triangles, which the outdoors need not go down for', () => {
+    expect([...names].sort()).toEqual(['11-1', '11-2', '14-1', '14-2', '14-3'])
+    for (const [floor, parts] of built) {
+      expect(parts.map(({ id }) => id)).toEqual(expect.arrayContaining(['floor', 'walls', 'ceiling', 'outside']))
+      for (const { positions } of parts)
+        expect(positions.length % 9 === 0 && positions.every(Number.isFinite)).toBe(true)
+      expect(outdoorsDrop(floor)).toBe(0)
+    }
+  })
+  it('have a ceiling over rooms, and only a roof over the halls', () => {
+    // A lab, an office on Level 2, a change room, a physiotherapy room.
+    for (const [floor, x, z] of [
+      ['11-1', 0, 5],
+      ['11-2', 3, -8.5],
+      ['14-1', 5, 10],
+      ['14-2', 27, 60],
+    ] as const) {
+      expect(over(floor, x, z)).toBeGreaterThan(2.7)
+      expect(over(floor, x, z)).toBeLessThan(4.2)
+    }
+    // The field house, the gymnasium, and the running track.
+    expect(over('14-1', -38, 0)).toBeGreaterThan(12)
+    expect(over('14-1', 27, 0)).toBeGreaterThan(12)
+    expect(over('14-3', -40, 30)).toBeGreaterThan(4)
+  })
+  it('have ways to every level and to the outside, with a floor at both ends and a way back', () => {
+    const ways = new Map(names.map((floor) => [floor, indoorWays(network, floor, undefined, plans)]))
+    const list = (floor: Storey) => ways.get(floor)!.map(({ kind, to }) => kind + ' ' + to.floor)
+    expect(list('11-1').sort()).toEqual(['door outdoors', 'stairs 11-2'])
+    expect(list('11-2')).toEqual(['stairs 11-1'])
+    expect(list('14-2').filter((way) => way === 'door outdoors')).toHaveLength(1)
+    for (const to of ['lift 14-2', 'lift 14-3', 'stairs 14-2', 'stairs 14-3']) expect(list('14-1')).toContain(to)
+    for (const [floor, off] of ways)
+      for (const { kind, at, y, to } of off) {
+        expect(feet.get(floor)!.under(...at, y, 0.2, 0.2)).toBeDefined()
+        if (to.floor === 'outdoors') continue
+        expect(feet.get(to.floor)!.under(...to.at, to.y, 0.2, 0.2)).toBeDefined()
+        const back = ways.get(to.floor)!.filter((way) => way.kind === kind && way.to.floor === floor)
+        expect(back.some((way) => Math.hypot(way.to.at[0] - at[0], way.to.at[1] - at[1]) < 0.01)).toBe(true)
+      }
+  })
+  it('keep a runner on the track over the halls', () => {
+    const track = feet.get('14-3')!
+    const [from, to] = [campusSpot('14', [-40, 33]), campusSpot('14', [-40, 5])]
+    const start = track.under(...from, base('14-3'), 0.2, 0.2)!
+    const end = track.walk([from[0], start, from[1]], to[0] - from[0], to[1] - from[1])
+    expect(end[1]).toBeCloseTo(start, 1)
+    expect(Math.hypot(end[0] - to[0], end[2] - to[1])).toBeGreaterThan(10)
+  })
+})
+
 describe('a hall with a measured roof', () => {
   it('has no plaster under its boards', () => {
     for (const [x, z] of [
@@ -192,7 +308,7 @@ describe('the ways off a floor', () => {
     for (const floor of floors)
       for (const { at, y, to } of indoorWays(network, floor, graph, drawings)) {
         expect(feet.get(floor)!.under(...at, y, 0.2, 0.2)).toBeDefined()
-        if (to.floor !== 'outdoors') expect(feet.get(to.floor)!.under(...to.at, to.y, 0.2, 0.2)).toBeDefined()
+        if (to.floor !== 'outdoors') expect(feet.get(to.floor as Floor)!.under(...to.at, to.y, 0.2, 0.2)).toBeDefined()
       }
   }, 60_000)
 })

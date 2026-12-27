@@ -72,9 +72,9 @@ export function closedDoors(network: Walking) {
   return own
 }
 
-/** The main buildings from outside, for an open floor to show those that do not have it (`floorOutside.ts`). */
-export function closedFaces(doors: string, materials?: Materials): ClosedFaces {
+/** The main buildings from outside, for an open floor to show those that do not have it (`floorOutside.ts`). Or another. */
+export function closedFaces(doors: string, materials?: Materials, venue: Venue = 'main'): ClosedFaces {
   const { simple, real } = closedWith(doors, materials)
-  if (!materials || !real) return simple.main
-  return { ...real.main, material: (corner) => materials.materialAt(real.main, corner) }
+  if (!materials || !real) return simple[venue]
+  return { ...real[venue], material: (corner) => materials.materialAt(real[venue], corner) }
 }

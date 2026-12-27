@@ -65,6 +65,7 @@ import {
   DoorClosed,
   DoorOpen,
   Footprints,
+  Images,
   PersonStanding,
   Library,
   Link2,
@@ -206,6 +207,7 @@ const PlanEditLayers = lazy(() => import('./dev-indoor-maps/PlanEditLayers'))
 const PathEditLayers = lazy(() => import('./dev-indoor-maps/PathEditLayers'))
 const WalkView = lazy(() => import('./dev-indoor-maps/walk/WalkView'))
 const CampusPhoto = lazy(() => import('./dev-indoor-maps/CampusPhotoWorkspace'))
+const PhotoLibrary = lazy(() => import('./dev-indoor-maps/photos/PhotoLibrary'))
 
 export default function DevIndoorMaps() {
   return (
@@ -239,6 +241,12 @@ function IndoorMaps() {
     return (
       <Suspense fallback={<p role="status">Opening photo tools…</p>}>
         <CampusPhoto />
+      </Suspense>
+    )
+  if (params.get('view') === 'photos')
+    return (
+      <Suspense fallback={<p role="status">Opening the photo map…</p>}>
+        <PhotoLibrary />
       </Suspense>
     )
   return <VisitorMap />
@@ -2248,6 +2256,11 @@ function CampusMap({ campus }: { campus: WebCampus }) {
         <Button size="sm" variant="outline" asChild>
           <Link to="?view=photo">
             <Camera /> Match a campus photo
+          </Link>
+        </Button>
+        <Button size="sm" variant="outline" asChild>
+          <Link to="?view=photos">
+            <Images /> Campus photo map
           </Link>
         </Button>
       </SidebarSection>

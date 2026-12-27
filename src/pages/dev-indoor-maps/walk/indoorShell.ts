@@ -2,9 +2,8 @@
  * The closed buildings for someone inside: the outside walls with their windows open on this storey, and the undersides
  * of the roofs. It takes the place of the closed exterior of `outdoors.ts` while a floor is on show. No DOM, no map.
  */
-import type { Floor } from '../campus'
 import type { ClosedFaces } from '../floorOutside'
-import { fallbackGround } from '../mapFloors'
+import { fallbackGround, venueOf, type Storey } from '../mapFloors'
 import ground from '../campus-ground.json'
 import { split, type Point } from '../shellSurfaces'
 import type { Collector, Spot } from './indoorFaces'
@@ -18,6 +17,8 @@ const isInside = (material: string) => material === 'plaster'
 
 /** A pane lies this close to the wall that it is a window of. */
 const PROUD = 0.2
+/** The Forestry Laboratory's windows are pale plates this wide and high, a little over a floor. */
+const PLATE = 1.2
 
 export interface Face {
   shape: Point[]
@@ -31,13 +32,15 @@ export interface Face {
   high: number
 }
 
-export function shellFaces(closed: ClosedFaces, floor: Floor): Face[] {
+export function shellFaces(closed: ClosedFaces, floor: Storey): Face[] {
+  const venue = venueOf(floor)
   const { positions: p, indices, material } = closed
-  const foot = fallbackGround.foot - ground.floor1
+  const foot = venue === 'main' ? fallbackGround.foot - ground.floor1 : 0
   const faces: Face[] = []
   for (let i = 0; i < indices.length; i += 3) {
     const name = material?.(indices[i]) ?? ''
-    if (isInside(name)) continue
+    // What has no material is a floor of theirs.
+    if (isInside(name) || (venue !== 'main' && !name)) continue
     const v = [3 * indices[i], 3 * indices[i + 1], 3 * indices[i + 2]]
     const drop = outdoorsDrop(floor, (p[v[0]] + p[v[1]] + p[v[2]]) / 3, (p[v[0] + 2] + p[v[1] + 2] + p[v[2] + 2]) / 3)
     const shape = v.map((k): Point => [p[k], (p[k + 1] || foot) - drop, p[k + 2]])
@@ -59,6 +62,14 @@ export function shellFaces(closed: ClosedFaces, floor: Floor): Face[] {
       face.off = a[2] * tx - a[0] * tz
       face.from = Math.min(...along)
       face.to = Math.max(...along)
+      if (
+        venue === '11' &&
+        name === 'pale-frame' &&
+        face.low > 0.5 &&
+        face.to - face.from > PLATE &&
+        face.high - face.low > PLATE
+      )
+        face.material = 'blue-glass'
     }
     faces.push(face)
   }
@@ -78,8 +89,8 @@ export function without(shape: Point[], planes: ((p: Point) => number)[]) {
   return rest
 }
 
-/** Takes the windows that `low` to `high` touches out of the walls they are drawn on. */
-export function openWalls(faces: readonly Face[], low: number, high: number) {
+/** Takes the windows that `low` to `high` touches out of the walls they are drawn on, or that are `proud` of them. */
+export function openWalls(faces: readonly Face[], low: number, high: number, proud = PROUD) {
   const panes = faces.filter(
     (f) => f.way && isGlass(f.material) && f.high > low && f.low < high && f.high - f.low > 0.2 && f.to - f.from > 0.15,
   )
@@ -110,7 +121,7 @@ export function openWalls(faces: readonly Face[], low: number, high: number) {
         hole.from > wall.to - 0.02 ||
         hole.high < wall.low + 0.02 ||
         hole.low > wall.high - 0.02 ||
-        Math.abs(hole.off - wall.off) > PROUD ||
+        Math.abs(hole.off - wall.off) > proud ||
         Math.abs(hole.way![0] * way[0] + hole.way![1] * way[1]) < 0.9995
       )
         continue
@@ -138,7 +149,7 @@ const PIECE = 1.5
 export function addShell(
   faces: Collector,
   shell: readonly Face[],
-  floor: Floor,
+  floor: Storey,
   floors: HeightGrid,
   topAt: (x: number, z: number) => number,
 ) {

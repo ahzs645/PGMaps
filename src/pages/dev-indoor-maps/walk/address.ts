@@ -1,14 +1,14 @@
 /** Where the first-person view opens, and how the address says so. No DOM. */
 
-import type { Floor } from '../campus'
+import type { Storey } from '../mapFloors'
 
 export interface Spot {
   lng: number
   lat: number
   /** Degrees clockwise from north. */
   bearing: number
-  /** In the main buildings. Without it the spot is outdoors. */
-  floor?: Floor
+  /** A floor of a building. Without it the spot is outdoors. */
+  floor?: Storey
 }
 export const spots: readonly (Spot & { id: string; name: string })[] = [
   { id: 'agora', name: 'Agora court', lng: -122.8135, lat: 53.89247, bearing: 350 },
@@ -26,8 +26,19 @@ export const spots: readonly (Spot & { id: string; name: string })[] = [
   { id: 'hall-03', name: 'Building 03 atrium, inside', lng: -122.813172, lat: 53.891762, bearing: 165, floor: '2' },
 ]
 
-const floors: readonly string[] = ['B', '1', '2', '3', '4'] satisfies Floor[]
-const isFloor = (text: string | undefined): text is Floor => floors.includes(text ?? '')
+const floors: readonly string[] = [
+  'B',
+  '1',
+  '2',
+  '3',
+  '4',
+  '11-1',
+  '11-2',
+  '14-1',
+  '14-2',
+  '14-3',
+] satisfies Storey[]
+const isFloor = (text: string | undefined): text is Storey => floors.includes(text ?? '')
 
 /** `at=lng,lat,bearing`, and `,floor` for one indoors. Anything else opens at the first of `spots`. */
 export function readSpot(at: string | null): Spot {

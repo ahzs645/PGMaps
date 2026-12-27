@@ -1,21 +1,30 @@
 /**
- * How high the storeys of the main buildings really are. The floor drawings stand 3 m apart over Floor 2; the closed
- * buildings and the photographs of the halls have their true heights. All in metres. No DOM and no map.
+ * How high the storeys are. The main buildings' floor drawings stand 3 m apart over Floor 2; the closed buildings and
+ * the photographs of the halls have their true heights. All in metres. No DOM and no map.
  *
  * Someone on a floor stands on its drawing, as on the map. So what is really `drop` higher is drawn that much lower.
  */
 import { buildings } from '../buildingMaterials'
-import type { Floor } from '../campus'
 import ground from '../campus-ground.json'
-import { storeyElevation } from '../mapFloors'
+import { storeyElevation, venueOf, type Storey } from '../mapFloors'
 import { holds } from '../shellSurfaces'
 import storeys from '../wall-storeys.json'
 import type { Spot } from './indoorFaces'
 
 /** How thick a slab and its ceiling are taken to be. */
 export const SLAB = 0.3
-/** A floor's nominal slab over Floor 1. Floor 1's own drawing starts a metre under it. */
-export const slabOf = (floor: Floor) => (floor === '1' ? 0 : storeyElevation(floor) - ground.floor1)
+/** What the heights of a building count from, over the sea: Floor 1, or the lowest level of the other two buildings. */
+export function zeroOf(storey: Storey) {
+  const venue = venueOf(storey)
+  return venue === 'main' ? ground.floor1 : storeyElevation(venue === '14' ? '14-1' : '11-1')
+}
+/** A floor's nominal slab over that. Floor 1's own drawing starts a metre under it. */
+export const slabOf = (storey: Storey) => (storey === '1' ? 0 : storeyElevation(storey) - zeroOf(storey))
+/** The floors of the building that a floor is in, from the lowest up. */
+export const storeysWith = (storey: Storey): readonly Storey[] =>
+  (({ main: ['B', '1', '2', '3', '4'], '14': ['14-1', '14-2', '14-3'], '11': ['11-1', '11-2'] }) as const)[
+    venueOf(storey)
+  ]
 
 /** The photographs put the floors of Buildings 09 and 10 this far apart (docs/indoor-maps.md). */
 const PHOTOGRAPHED = 4.05
@@ -25,7 +34,7 @@ const photographed = [
   { ring: outline('09'), first: -1 },
 ]
 const blocks = storeys.map(({ building, floors, ring }) => ({ building, ring, floors: floors.map((mm) => mm / 1000) }))
-const order: Floor[] = ['1', '2', '3', '4']
+const order: readonly Storey[] = ['1', '2', '3', '4']
 /** Which of some outlines a place is in. Looked up once for each metre of the plan. */
 function finder<T extends { ring: number[][] }>(items: readonly T[]) {
   const boxes = items.map((item) => {
@@ -47,10 +56,11 @@ const blockAt = finder(blocks)
 const photographedAt = finder(photographed)
 
 /** Where a building has no storeys of its own on record, it goes down with the others. */
-const usual = { B: 0, '1': 0, '2': 0, '3': 1.5, '4': 3.1 } as const
+const usual: Partial<Record<Storey, number>> = { '3': 1.5, '4': 3.1 }
 
 /** How far the closed buildings, and so the outdoors, go down for someone on a floor: here, or as a rule. */
-export function outdoorsDrop(floor: Floor, x?: number, z?: number) {
+export function outdoorsDrop(floor: Storey, x?: number, z?: number) {
+  if (venueOf(floor) !== 'main') return 0
   const n = order.indexOf(floor)
   const here = x !== undefined && z !== undefined
   // Building 09's own floors are lower than the drawing's.
@@ -59,12 +69,12 @@ export function outdoorsDrop(floor: Floor, x?: number, z?: number) {
   // Building 06's Floor 3 is drawn at its own height, above the others.
   if (block?.building === '06' && n === 2) return 0
   const height = block?.floors[n - 1]
-  return height === undefined ? usual[floor] : height - slabOf(floor)
+  return height === undefined ? (usual[floor] ?? 0) : height - slabOf(floor)
 }
 /** The same for the storeys inside. */
-export function storeyDrop(floor: Floor, x: number, z: number) {
+export function storeyDrop(floor: Storey, x: number, z: number) {
   const n = order.indexOf(floor)
-  if (n === 0) return 0
+  if (n === 0 || venueOf(floor) !== 'main') return 0
   const known = photographedAt(x, z)
   if (known && (n > 0 || known.first < 0)) return known.first + n * PHOTOGRAPHED - slabOf(floor)
   if (n < 0) return 0

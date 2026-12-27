@@ -353,7 +353,7 @@
       "name": "Grass and shrubs",
       "light": "#a5b48a",
       "dark": "#5a664b",
-      "pattern": "gravel"
+      "pattern": "planted"
     },
     "louvres": {
       "name": "Louvres",

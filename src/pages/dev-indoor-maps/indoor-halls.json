@@ -17650,6 +17650,72 @@
           "sure": "medium"
         }
       ]
+    },
+    {
+      "id": "ramp-04-123",
+      "name": "Ramp of the hallway 04-123 beside the Rotunda",
+      "origin": [-24.086, -13.123],
+      "along": [0.97127, 0.23796],
+      "across": [-0.23796, 0.97127],
+      "extent": [-0.2, 9.78, -2.55, 1],
+      "middle": [5, 0.3, 3],
+      "floors": { "1": 0 },
+      "parts": [
+        {
+          "what": "Strips of floor along both sides of the ramp",
+          "shape": "face",
+          "material": "polished-floor",
+          "faces": [
+            [
+              [0, -0.03, 1.025],
+              [6.528, -0.03, 0.358],
+              [6.528, 0.592, 0.358],
+              [0.0, 0.593, 1.025]
+            ],
+            [
+              [6.528, -0.03, 0.358],
+              [9.783, -0.03, 0.025],
+              [9.783, 0.933, 0.025],
+              [7.031, 0.933, 0.306],
+              [6.528, 0.592, 0.358]
+            ],
+            [
+              [0.004, -2.146, 1.025],
+              [9.799, -2.146, 0.023],
+              [9.799, -2.468, 0.023],
+              [0.004, -2.468, 1.025]
+            ]
+          ],
+          "source": "The floor drawing leaves these strips beside the ramp of 04-123 empty. The slope is the drawn ramp's own; what is really there is not known.",
+          "sure": "low"
+        },
+        {
+          "what": "Sides of the ramp up to the floors beside it",
+          "shape": "face",
+          "material": "plaster",
+          "faces": [
+            [
+              [0.0, 0.593, 1.025],
+              [6.528, 0.592, 0.358],
+              [6.528, 0.592, 1.02]
+            ],
+            [
+              [6.528, 0.592, 0.358],
+              [7.031, 0.933, 0.306],
+              [7.031, 0.933, 1.02],
+              [6.528, 0.592, 1.02]
+            ],
+            [
+              [0.004, -2.453, 1.025],
+              [9.799, -2.453, 0.023],
+              [9.799, -2.453, 1.02],
+              [0.004, -2.453, 1.02]
+            ]
+          ],
+          "source": "The floor drawing leaves these strips beside the ramp of 04-123 empty. The slope is the drawn ramp's own; what is really there is not known.",
+          "sure": "low"
+        }
+      ]
     }
   ]
 }

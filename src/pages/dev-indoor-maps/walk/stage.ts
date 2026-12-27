@@ -8,10 +8,11 @@ import { GROUND_PERIOD, groundTile, type GroundKind } from '../groundTextures'
 import { patternShader } from '../materialPatterns'
 import { groundColour } from './outdoors'
 import type { Footprint } from './footprint'
+import { lampsBeside, lampsBurn, LAMP_COLOUR, LAMP_FIELDS, LAMP_REACH } from './lamps'
 import type { Solid } from './solid'
 import type { Looking } from './walker'
 import { drawnAs } from './trees'
-import { TREE_FIELDS } from './world'
+import { TREE_FIELDS, type World } from './world'
 
 /** The picture of each kind of ground. What is not here is drawn in one colour. */
 const pictures: Record<string, GroundKind> = {
@@ -32,8 +33,6 @@ const AGAIN = 6
 /** The size of the squares that a large part is drawn in, so that what is behind the viewer costs nothing. */
 const TILE = 96
 
-/** The closed main buildings among the parts of `outdoors.ts`. */
-const MAIN = 'building-main'
 /** Keeps what the graphics card has to be told to let go of. */
 type Keep = <T extends { dispose: () => void }>(one: T) => T
 
@@ -252,7 +251,47 @@ function treeShape(broad: boolean) {
   return geometry
 }
 
-export function createWalkStage(canvas: HTMLCanvasElement, solids: readonly Solid[], trees?: Float32Array) {
+/** Street lights that light what is round them at once. The others only glow. */
+const LIT = 10
+
+/** A soft glow round each lamp's glass. It is drawn a little before the glass, which would hide it. */
+function glows(lamps: Float32Array, keep: Keep) {
+  const geometry = keep(new THREE.BufferGeometry())
+  geometry.setAttribute(
+    'position',
+    new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(lamps, LAMP_FIELDS), 3, 0),
+  )
+  const share = { value: 0 }
+  const high = { value: 1 }
+  const material = keep(
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { share, high, tint: { value: new THREE.Color(...LAMP_COLOUR) } },
+      vertexShader: `uniform float high; varying float core;
+        void main(){ vec4 at=modelViewMatrix*vec4(position,1.); float far=length(at.xyz);
+          at.xyz*=max(.2,1.-.6/far); gl_Position=projectionMatrix*at;
+          float size=projectionMatrix[1][1]*high*2.6/max(far,.5); gl_PointSize=clamp(size,3.,400.);
+          core=min(1.,size/3.); }`,
+      fragmentShader: `uniform float share; uniform vec3 tint; varying float core;
+        void main(){ float d=2.*length(gl_PointCoord-.5); if(d>1.) discard;
+          float halo=pow(1.-d,3.)*.55+smoothstep(.24,.12,d);
+          gl_FragColor=vec4(mix(tint,vec3(1.),smoothstep(.3,.1,d))*halo*share*core,1.);
+          #include <colorspace_fragment>
+        }`,
+    }),
+  )
+  const points = new THREE.Points(geometry, material)
+  points.frustumCulled = false
+  points.renderOrder = 2
+  return { points, share, high }
+}
+
+export function createWalkStage(
+  canvas: HTMLCanvasElement,
+  { parts: solids, trees, lamps: street }: Pick<World, 'parts'> & Partial<Pick<World, 'trees' | 'lamps'>>,
+) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
@@ -305,7 +344,7 @@ export function createWalkStage(canvas: HTMLCanvasElement, solids: readonly Soli
   /** What is outdoors stays; what is indoors changes with the floor. */
   const [outside, inside] = [new THREE.Group(), new THREE.Group()]
   scene.add(outside, inside)
-  /** The main buildings as they are from outside: closed, so nothing for someone in them. */
+  /** The buildings as they are from outside: closed, so nothing for someone in them. */
   const shut: THREE.Mesh[] = []
   const add = (solid: Solid, group: THREE.Group, keep: Keep) => {
     const { positions, normals, colours, surface, ground, clear } = solid
@@ -336,7 +375,10 @@ export function createWalkStage(canvas: HTMLCanvasElement, solids: readonly Soli
       mesh.castShadow = !ground && !clear
       mesh.receiveShadow = true
       group.add(mesh)
-      if (group === outside && solid.id === MAIN) shut.push(mesh)
+      if (group === outside && solid.id.startsWith('building-')) {
+        mesh.name = solid.id
+        shut.push(mesh)
+      }
     }
   }
   for (const solid of solids) add(solid, outside, keep)
@@ -371,9 +413,22 @@ export function createWalkStage(canvas: HTMLCanvasElement, solids: readonly Soli
     }
   }
 
+  // The street lights: a glow on each, and light from those round the viewer.
+  const glow = street?.length ? glows(street, keep) : undefined
+  const bulbs = Array.from({ length: glow ? LIT : 0 }, () => new THREE.PointLight(0xffffff, 0, LAMP_REACH, 1.6))
+  let burning = 0
+  if (glow) outside.add(glow.points, ...bulbs)
+  const burn = () => {
+    if (!glow) return
+    glow.share.value = burning
+    glow.points.visible = burning > 0
+    // The lights cost time in every material, so by day and in a room there are none.
+    for (const bulb of bulbs) bulb.visible = burning > 0 && !rooms
+  }
+
   const toSun = new THREE.Vector3(0, 1, 0)
   let shadedAt: THREE.Vector3 | undefined
-  let rooms: { parts: readonly Solid[]; drop: number; covered: Footprint } | undefined
+  let rooms: { parts: readonly Solid[]; hides: string; drop: number; covered: Footprint } | undefined
   let used: { dispose: () => void }[] = []
   return {
     /** The floor that the viewer is on, or nothing for the outdoors. */
@@ -396,7 +451,8 @@ export function createWalkStage(canvas: HTMLCanvasElement, solids: readonly Soli
         gone.goneBox.value.set(...corner, across * cell, down * cell)
       }
       outside.position.y = -(next?.drop ?? 0)
-      for (const mesh of shut) mesh.visible = !next
+      for (const mesh of shut) mesh.visible = mesh.name !== next?.hides
+      burn()
       shadedAt = undefined
     },
     size(width: number, height: number, ratio: number) {
@@ -406,6 +462,7 @@ export function createWalkStage(canvas: HTMLCanvasElement, solids: readonly Soli
       // A tall narrow screen would see little to its sides.
       lens.fov = lens.aspect < 1 ? 78 : 62
       lens.updateProjectionMatrix()
+      if (glow) glow.high.value = (height * ratio) / 2
     },
     light({ azimuthDegrees, elevationDegrees, sunColour, skyColour, cloudCover, visibilityKm }: ResolvedLight) {
       const [azimuth, height] = [azimuthDegrees, Math.max(4, elevationDegrees)].map((d) => (d * Math.PI) / 180)
@@ -427,6 +484,8 @@ export function createWalkStage(canvas: HTMLCanvasElement, solids: readonly Soli
       fog.color.copy(horizon.value)
       fog.far = Math.max(150, Math.min(6000, visibilityKm * 600))
       fog.near = fog.far * 0.12
+      burning = lampsBurn(elevationDegrees)
+      burn()
       shadedAt = undefined
     },
     draw({ eye, bearing, pitch }: Looking) {
@@ -451,6 +510,18 @@ export function createWalkStage(canvas: HTMLCanvasElement, solids: readonly Soli
         sun.position.copy(toSun).multiplyScalar(250).add(sun.target.position)
         sun.target.updateMatrixWorld()
         renderer.shadowMap.needsUpdate = true
+      }
+      if (street && bulbs[0]?.visible) {
+        const beside = lampsBeside(street, eye, bearing, LIT)
+        bulbs.forEach((bulb, i) => {
+          const lamp = beside[i]
+          bulb.intensity = 0
+          if (!lamp) return
+          bulb.position.fromArray(street, lamp.at)
+          bulb.color.setRGB(...LAMP_COLOUR)
+          // A higher lamp is a stronger one, so that the ground under each is about as bright.
+          bulb.intensity = burning * lamp.share * 1.5 * Math.max(3, street[lamp.at + 3]) ** 1.6
+        })
       }
       renderer.render(scene, lens)
     },

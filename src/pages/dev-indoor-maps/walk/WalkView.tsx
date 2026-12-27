@@ -32,9 +32,8 @@ import { useIndoors } from './useIndoors'
 import { facing, waysNear } from './ways'
 import type { Indoors } from './indoor.worker'
 import type { IndoorWay } from './indoorWays'
-import { slabOf } from './storeys'
-import grid from '../campus-ground.json'
-import type { Floor } from '../campus'
+import { slabOf, zeroOf } from './storeys'
+import { storeyName, type Storey } from '../mapFloors'
 import { looking, standing, stepped, turned, type Looking, type Walker } from './walker'
 import type { World } from './world'
 import type { WorldAnswer } from './world.worker'
@@ -48,7 +47,7 @@ interface Stage {
 }
 type OwnStage = ReturnType<typeof createWalkStage>
 /** Where someone is on their way to on a floor: the other end of a door, a stair or a lift, or a spot. */
-type Going = { floor: Floor; way: IndoorWay } | { floor: Floor; spot: Spot }
+type Going = { floor: Storey; way: IndoorWay } | { floor: Storey; spot: Spot }
 /** A still picture is drawn again this often, milliseconds, for what an engine has loaded since. */
 const STILL = 500
 const PLACE = { lng: -122.814, lat: 53.8925 }
@@ -76,18 +75,16 @@ function setDown(spot: Spot, world: World, feet: ReturnType<typeof footing>): Wa
   return standing([x, feet.under(x, z, ground.under(x, z, 900, 0, 300) ?? 760, 0.6) ?? 760, z], spot.bearing)
 }
 
-/** The same on a floor of the main buildings. */
+/** The same on a floor of a building. */
 function setInside(going: Going, feet: ReturnType<typeof footing>, bearing: number): Walker {
   if ('way' in going) {
     const { at, y } = going.way.to
     return standing([at[0], feet.under(...at, y, 0.6, 1.2) ?? y, at[1]], facing(going.way, bearing))
   }
   const [x, z] = metres.at([going.spot.lng, going.spot.lat])
-  const slab = grid.floor1 + slabOf(going.floor)
+  const slab = zeroOf(going.floor) + slabOf(going.floor)
   return standing([x, feet.under(x, z, slab, 1.6, 3) ?? slab, z], going.spot.bearing)
 }
-/** What a way says on the floor that it leads to, as a page has a line for it. */
-const nameOf = (floor: Floor) => (floor === 'B' ? 'Basement' : 'Floor ' + floor)
 
 export default function WalkView() {
   const [params, setParams] = useSearchParams()
@@ -138,7 +135,7 @@ export default function WalkView() {
   const here = useRef<{ rooms?: Indoors; feet?: ReturnType<typeof footing>; ways: readonly IndoorWay[] }>({ ways: [] })
   /** Has the stages show where the viewer is now. */
   const arrange = useRef<() => void>(undefined)
-  const [inside, setInsideOf] = useState<Floor>()
+  const [inside, setInsideOf] = useState<Storey>()
   const goOutside = useCallback(
     (to: (feet: ReturnType<typeof footing>, world: World) => Walker) => {
       if (!world || !feet) return
@@ -200,7 +197,7 @@ export default function WalkView() {
           // The last picture gave its context back with its canvas, so this one is new.
           const canvas = document.createElement('canvas')
           canvas.className = 'absolute inset-0 size-full'
-          own = createWalkStage(canvas, world.parts, world.trees)
+          own = createWalkStage(canvas, world)
           host.prepend(canvas)
           drop = () => canvas.remove()
         } catch {
@@ -411,9 +408,9 @@ export default function WalkView() {
           {shutOut ? (
             <p>{shutOut}</p>
           ) : opening ? (
-            <p>Opening {nameOf(going.floor)}…</p>
+            <p>Opening {storeyName(going.floor)}…</p>
           ) : (
-            inside && <p>{nameOf(inside)}</p>
+            inside && <p>{storeyName(inside)}</p>
           )}
         </div>
       )}

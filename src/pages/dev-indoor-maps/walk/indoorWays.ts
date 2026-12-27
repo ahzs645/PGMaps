@@ -1,5 +1,5 @@
 /**
- * The ways off a floor of the main buildings, for someone who walks there: its doors to the outside, and its stairs and
+ * The ways off a floor, for someone who walks there: its doors to the outside, and its stairs and
  * lifts to the other floors. From the network that directions use, with the stairs of the floors' drawings. No DOM, no map.
  */
 import type { Floor } from '../campus'
@@ -7,13 +7,16 @@ import ground from '../campus-ground.json'
 import { campusClimbs, type Climb } from '../climbs'
 import { campusShells } from '../closedBuildings'
 import { wallDoors, doorSill } from '../exteriorDoors'
+import { connections, type FacilityLevel } from '../facilityRoutes'
 import { liftCar } from '../liftCars'
-import { storeyElevation } from '../mapFloors'
+import { storeyElevation, storeyName, venueOf, type Storey } from '../mapFloors'
 import { floorOf, planOf, type RouteGraph } from '../routeGraph'
 import type { Walking } from '../walking'
-import type { FloorDrawing } from './indoorFloor'
-import { mainFrame } from './outdoors'
+import type { Drawings } from './indoorFloor'
 import { settler, stairWells } from './stairWells'
+import { slabOf, storeysWith, zeroOf } from './storeys'
+import { isLevel } from './venueFloor'
+import { campusSpot } from './venueFrames'
 
 type Spot = [east: number, south: number]
 export interface IndoorWay {
@@ -21,7 +24,7 @@ export interface IndoorWay {
   /** The campus's metres of `part.ts`, and the floor's height above the sea there. */
   at: Spot
   y: number
-  to: { floor: Floor | 'outdoors'; at: Spot; y: number }
+  to: { floor: Storey | 'outdoors'; at: Spot; y: number }
   label: string
 }
 
@@ -32,11 +35,9 @@ const CLEAR = 1
 const NEAR = 3
 const floors: readonly string[] = ['B', '1', '2', '3', '4'] satisfies Floor[]
 const isFloor = (storey: string): storey is Floor => floors.includes(storey)
-const nameOf = (floor: Floor) => (floor === 'B' ? 'the basement' : 'Floor ' + floor)
-
-function spotOf([x, z]: readonly number[]): Spot {
-  const [east, south] = mainFrame.put(x, z, 0)
-  return [east / mainFrame.metre, south / mainFrame.metre]
+const nameOf = (floor: Storey) => {
+  if (floor === 'B') return 'the basement'
+  return (venueOf(floor) === '14' ? 'the ' : '') + storeyName(floor)
 }
 
 /** The network's own height of a floor at a place, as parts of a floor are higher or lower than the rest. */
@@ -54,28 +55,30 @@ function heights(graph: RouteGraph, floor: Floor) {
   }
 }
 
-type Drawings = Partial<Record<Floor, FloorDrawing>>
 type End = { at: Spot; y: number }
 /** Puts an end where a person fits, by the floors' drawings. Without a drawing it stays. */
 function settling(drawings: Drawings) {
-  return (floor: Floor, [x, z]: readonly number[], y: number): End | undefined => {
+  return (floor: Storey, [x, z]: readonly number[], y: number): End | undefined => {
     const drawing = drawings[floor]
-    if (!drawing) return { at: spotOf([x, z]), y }
-    const found = settler(drawing, floor)(x, y - ground.floor1, z)
-    return found && { at: spotOf([found[0], found[2]]), y: ground.floor1 + found[1] }
+    const venue = venueOf(floor)
+    if (!drawing) return { at: campusSpot(venue, [x, z]), y }
+    const found = settler(drawing, floor)(x, y - zeroOf(floor), z)
+    return found && { at: campusSpot(venue, [found[0], found[2]]), y: zeroOf(floor) + found[1] }
   }
 }
 type Settle = ReturnType<typeof settling>
 
 /** The label of a way to another floor. */
-const goTo = (kind: 'stairs' | 'lift', from: Floor, to: Floor) =>
-  `${kind === 'lift' ? 'Take the lift' : 'Go'} ${floors.indexOf(to) > floors.indexOf(from) ? 'up' : 'down'} to ${nameOf(to)}`
+const goTo = (kind: 'stairs' | 'lift', from: Storey, to: Storey) => {
+  const order = storeysWith(from)
+  return `${kind === 'lift' ? 'Take the lift' : 'Go'} ${order.indexOf(to) > order.indexOf(from) ? 'up' : 'down'} to ${nameOf(to)}`
+}
 
 /** The stairs that the drawings have. */
 const drawnStairs = (drawings: Drawings, floor: Floor) =>
   stairWells(drawings, floor).map(({ lower, upper, foot, head }): IndoorWay => {
     const [here, there, to] = floor === lower ? [foot, head, upper] : [head, foot, lower]
-    const end = ([x, h, z]: typeof foot): End => ({ at: spotOf([x, z]), y: ground.floor1 + h })
+    const end = ([x, h, z]: typeof foot): End => ({ at: campusSpot('main', [x, z]), y: ground.floor1 + h })
     return { kind: 'stairs', ...end(here), to: { floor: to, ...end(there) }, label: goTo('stairs', floor, to) }
   })
 
@@ -105,6 +108,31 @@ function climbsFrom(graph: RouteGraph, floor: Floor, settle: Settle): IndoorWay[
   })
 }
 
+/** The stairs and the lift of the Northern Sport Centre and the Forestry Laboratory. */
+function connectionsFrom(level: FacilityLevel, settle: Settle): IndoorWay[] {
+  const end = (to: FacilityLevel, id: string) => {
+    const way = connections(to).find((one) => one.id === id)
+    return way && settle(to, way.at, zeroOf(to) + slabOf(to))
+  }
+  /** Each climb with the levels that it stops at. A lift goes to all of them, though each part of it is its own. */
+  const lift = storeysWith(level).flatMap((to) =>
+    isLevel(to)
+      ? connections(to).flatMap(({ id, kind }) => (kind === 'elevator' && to !== level ? [{ to, id }] : []))
+      : [],
+  )
+  const [own] = connections(level).filter(({ kind }) => kind === 'elevator')
+  const lifts = lift.filter(({ to }, i) => own && lift.findIndex((one) => one.to === to) === i)
+  const stairs = connections(level).flatMap(({ id, kind, to }) =>
+    kind === 'stairs' && isLevel(to as Storey) ? [{ to: to as FacilityLevel, id }] : [],
+  )
+  const ways = (kind: 'stairs' | 'lift', climbs: typeof lifts) =>
+    climbs.flatMap(({ to, id }): IndoorWay[] => {
+      const [here, there] = [end(level, kind === 'lift' ? own.id : id), end(to, id)]
+      return here && there ? [{ kind, ...here, to: { floor: to, ...there }, label: goTo(kind, level, to) }] : []
+    })
+  return [...ways('stairs', stairs), ...ways('lift', lifts)]
+}
+
 /** The same stair is no further than this from where the network has it. */
 const SAME = 6
 
@@ -112,18 +140,19 @@ const SAME = 6
  * `graph` is the one in the route worker (`readGraph`). Without it there are no lifts. `drawings` are those of
  * `indoorParts`: with them there are all of the stairs, and both ends of every way are where a person fits.
  */
-export function indoorWays(network: Walking, floor: Floor, graph?: RouteGraph, drawings: Drawings = {}): IndoorWay[] {
+export function indoorWays(network: Walking, floor: Storey, graph?: RouteGraph, drawings: Drawings = {}): IndoorWay[] {
   const settle = settling(drawings)
   const doors = wallDoors(network, campusShells).doors.filter(({ storey }) => storey === floor)
-  const stairs = drawnStairs(drawings, floor)
-  const climbs = graph ? climbsFrom(graph, floor, settle) : []
+  const venue = venueOf(floor)
+  const stairs = isLevel(floor) ? connectionsFrom(floor, settle) : drawnStairs(drawings, floor)
+  const climbs = graph && !isLevel(floor) ? climbsFrom(graph, floor, settle) : []
   return [
     ...doors.flatMap((door): IndoorWay[] => {
       const { at, out, sill } = door
       const beside = (metres: number) => [at[0] + out[0] * metres, at[1] + out[1] * metres]
-      const inside = settle(floor, beside(-CLEAR), ground.floor1 + sill)
+      const inside = settle(floor, beside(-CLEAR), zeroOf(floor) + sill)
       if (!inside) return []
-      const to = { floor: 'outdoors' as const, at: spotOf(beside(CLEAR)), y: doorSill(door) }
+      const to = { floor: 'outdoors' as const, at: campusSpot(venue, beside(CLEAR)), y: doorSill(door) }
       return [{ kind: 'door', ...inside, to, label: 'Go outside' }]
     }),
     ...stairs,

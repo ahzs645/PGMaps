@@ -1,24 +1,31 @@
 /** One floor's drawing for `indoors.ts`: what it stands on, and its cut walls carried up to the ceiling. No DOM, no map. */
 import type { IndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
-import type { Campus, Floor } from '../campus'
-import ground from '../campus-ground.json'
+import type { Campus } from '../campus'
 import { mainOpenings } from '../doorOpenings'
 import { toHall, within } from '../hallFrames'
 import { planOf } from '../hallMesh'
 import { dressFloor, halls, palette } from '../indoorMaterials'
-import { mainFloorScene } from '../mapFloors'
+import type { DrawingFloor } from '../interiorDrawing'
+import { mainFloorScene, venueOf, type Storey } from '../mapFloors'
 import { drawingColours } from '../presentation'
 import type { FloorDetails } from '../roomAreas'
-import type { Collector, Spot } from './indoorFaces'
-import { isGlass } from './indoorShell'
-import { mainFrame } from './outdoors'
-import { heightGrid, slabOf, type HeightGrid } from './storeys'
+import { outline, type Collector, type Spot } from './indoorFaces'
+import { isGlass, type Face } from './indoorShell'
+import { heightGrid, slabOf, zeroOf, type HeightGrid } from './storeys'
+import { addLevelWalls, isClosedRoom, isLevel, levelGaps, levelOpenings, levelPlates, levelScene } from './venueFloor'
+import { frameOf } from './venueFrames'
 
-export type FloorDrawing = IndoorDrawing & { details?: FloorDetails }
+type MainDrawing = IndoorDrawing & { details?: FloorDetails }
+/** A floor of the main buildings, or a level of the Northern Sport Centre or the Forestry Laboratory. */
+export type FloorDrawing = MainDrawing | DrawingFloor
+/** Each floor's drawing by its name, as far as they are here. */
+export type Drawings = Partial<Record<Storey, FloorDrawing>>
 type Heights = (x: number, z: number) => number
 
 /** The drawing's own colours for a cut wall, its top, a cut pane, its top, a door to the outside and a slab. */
 const [WALL, WALL_TOP, PANE, PANE_TOP, DOOR, PLATE] = [0xa3a3a0, 0xdeded9, 0x8bbac7, 0x557e8c, 0x83b9eb, 0xf7f7f5]
+/** The threshold of a door in the other two buildings. */
+const SILL = 0x9ecbf1
 const LOCKERS = [drawingColours.lockers, drawingColours.lockerSide].map((hex) => parseInt(hex.slice(1), 16))
 /** How high the drawing cuts its walls, and what of a locker stands over that. */
 const CUT = 0.605
@@ -48,12 +55,14 @@ function isTop(height: number) {
 }
 const known = new WeakMap<FloorDrawing, Spot[][]>()
 /** The base plates of a drawing, in metres over Floor 1. Together they are all that has a slab. */
-export function plates(drawing: FloorDrawing, floor: Floor) {
-  const shapes = known.get(drawing) ?? findPlates(drawing, floor)
+export function plates(drawing: FloorDrawing, floor: Storey) {
+  const find = () =>
+    'regions' in drawing ? (isLevel(floor) ? levelPlates(drawing, floor) : []) : findPlates(drawing, floor)
+  const shapes = known.get(drawing) ?? find()
   known.set(drawing, shapes)
   return shapes
 }
-function findPlates({ positions, colors, indices, details }: FloorDrawing, floor: Floor) {
+function findPlates({ positions, colors, indices, details }: MainDrawing, floor: Storey) {
   const found: Spot[][] = []
   const gone = new Set(details?.overhead)
   const take = (p: Float32Array, c: Uint8Array, at: Uint32Array, base: number, from: number, all: boolean) => {
@@ -74,23 +83,9 @@ function findPlates({ positions, colors, indices, details }: FloorDrawing, floor
   return found
 }
 
-/** The sides that only one of some flat faces has. */
-export function outline(shapes: readonly (readonly Spot[])[]) {
-  const edges = new Map<string, [Spot, Spot] | undefined>()
-  const key = ([x, , z]: Spot) => Math.round(x * 100) + ' ' + Math.round(z * 100)
-  for (const shape of shapes)
-    shape.forEach((a, i) => {
-      const b = shape[(i + 1) % shape.length]
-      const [p, q] = [key(a), key(b)]
-      const id = p < q ? p + ' ' + q : q + ' ' + p
-      edges.set(id, edges.has(id) ? undefined : [a, b])
-    })
-  return [...edges.values()].filter((edge) => edge !== undefined)
-}
-
 export interface FloorInput {
   drawing: FloorDrawing
-  floor: Floor
+  floor: Storey
   dark: boolean
   /** Where a wall ends, and the slabs of this floor. */
   top: Heights
@@ -101,21 +96,31 @@ export interface FloorInput {
   bare: (x: number, z: number) => boolean
   /** Whether a place is outside, where the closed buildings have the better face of a wall. */
   outdoors: (x: number, z: number) => boolean
+  /** The closed buildings, for the windows in walls that are drawn without. */
+  shell: readonly Face[]
   /** Only what is in this, for a floor that is seen through an open hall, and from where. */
   mask?: HeightGrid
   seen: 'above' | 'below'
 }
 /** A drawing in its real materials, with its corners in metres over Floor 1. Kept, as every floor looks into others. */
 const ready = new WeakMap<FloorDrawing, Map<string, ReturnType<typeof prepare>>>()
-function prepare(drawing: FloorDrawing, floor: Floor, dark: boolean) {
-  const plain = mainFloorScene(floor, drawing, nobody, mainFrame, false, { showRooms: true, framePassages: false })
+function prepare(drawing: FloorDrawing, floor: Storey, dark: boolean) {
+  const frame = frameOf(venueOf(floor))
+  const own = 'regions' in drawing
+  const scene = () => {
+    if ('regions' in drawing && isLevel(floor)) return levelScene(drawing, floor)
+    if (!('regions' in drawing) && !isLevel(floor))
+      return mainFloorScene(floor, drawing, nobody, frame, false, { showRooms: true, framePassages: false })
+    throw Error('This is the drawing of another building: ' + floor)
+  }
+  const plain = scene()
   const { positions, colours, indices, depth = 0, plain: flat, common, look } = dressFloor(plain, dark)
-  const inPlan = planOf(mainFrame)
+  const inPlan = planOf(frame)
   const at = new Float32Array(positions.length)
   for (let i = 0; i < at.length; i += 3) {
     const [x, z] = inPlan(positions[i], positions[i + 1])
     at[i] = x
-    at[i + 1] = positions[i + 2] / mainFrame.metre - ground.floor1
+    at[i + 1] = positions[i + 2] / frame.metre - zeroOf(floor)
     at[i + 2] = z
   }
   return {
@@ -127,10 +132,10 @@ function prepare(drawing: FloorDrawing, floor: Floor, dark: boolean) {
     depth,
     flat,
     common,
-    openings: mainOpenings(drawing),
+    openings: own ? levelOpenings(drawing) : mainOpenings(drawing),
   }
 }
-function prepared(drawing: FloorDrawing, floor: Floor, dark: boolean) {
+function prepared(drawing: FloorDrawing, floor: Storey, dark: boolean) {
   const scenes = ready.get(drawing) ?? new Map<string, ReturnType<typeof prepare>>()
   ready.set(drawing, scenes)
   const key = floor + dark
@@ -142,7 +147,7 @@ function prepared(drawing: FloorDrawing, floor: Floor, dark: boolean) {
 /** Each face of a drawing that can be stood on or run into, by its three corners, and whether it is a stair's tread. */
 export function eachFace(
   drawing: FloorDrawing,
-  floor: Floor,
+  floor: Storey,
   visit: (a: Spot, b: Spot, c: Spot, tread: boolean) => void,
 ) {
   const { at, drawn, kinds, indices, depth, flat, common } = prepared(drawing, floor, false)
@@ -159,13 +164,15 @@ export function eachFace(
 /** Adds the floor. Returns the heights that one stands on. */
 export function addFloor(
   faces: Collector,
-  { drawing, floor, dark, top, slabs, shift, bare, outdoors, mask, seen }: FloorInput,
+  { drawing, floor, dark, top, slabs, shift, bare, outdoors, shell, mask, seen }: FloorInput,
 ) {
   const { at, drawn, colours, kinds, indices, depth, flat, common, openings } = prepared(drawing, floor, dark)
   const spot = (v: number, lift = 0): Spot => [at[3 * v], at[3 * v + 1] + lift, at[3 * v + 2]]
+  const own = isLevel(floor)
   const under = heightGrid()
   const walls: Spot[][] = []
   const panes: [Spot, Spot, number][] = []
+  const sides: [Spot, Spot, number][] = []
   for (let i = depth; i < indices.length; i += 3) {
     // The theatres' steps, not the flat floor that the map can show instead.
     if (i === common) i = flat
@@ -176,6 +183,8 @@ export function addFloor(
     const k = 3 * a
     const key = (drawn[k] << 16) | (drawn[k + 1] << 8) | drawn[k + 2]
     if (key === PANE_TOP || key === DOOR) continue
+    // The laboratory's drawing has one far from any floor.
+    if (own && key === SILL && around.every(([dx, dz]) => !slabs.has(x + dx, z + dz))) continue
     const [ya, yb, yc] = [at[k + 1], at[3 * b + 1], at[3 * c + 1]]
     const [low, high] = [Math.min(ya, yb, yc), Math.max(ya, yb, yc)]
     const by = shift(x, z)
@@ -183,13 +192,15 @@ export function addFloor(
     if (key === WALL_TOP) {
       // The undersides of the walls have the same colour, the other way round.
       const [ux, uz, vx, vz] = [at[3 * b] - x, at[3 * b + 2] - z, at[3 * c] - x, at[3 * c + 2] - z]
-      if (level && ux * vz - vx * uz < 0) walls.push([spot(a, by - CUT), spot(b, by - CUT), spot(c, by - CUT)])
+      if (own) walls.push([spot(a), spot(b), spot(c)])
+      else if (level && ux * vz - vx * uz < 0) walls.push([spot(a, by - CUT), spot(b, by - CUT), spot(c, by - CUT)])
       continue
     }
     if (isCut(high - low) && (key === WALL || key === PANE)) {
       // Each side of a pane is two triangles. The one with the whole upper edge stands for both.
       const upper = [a, b, c].filter((v) => at[3 * v + 1] > low + 0.3)
-      if (key === PANE && upper.length === 2) panes.push([spot(upper[0]), spot(upper[1]), low + by])
+      if ((own || key === PANE) && upper.length === 2)
+        (own ? sides : panes).push([spot(upper[0]), spot(upper[1]), low + by])
       continue
     }
     if (level && !mask && low > slabOf(floor) - 2) under.add([spot(a), spot(b), spot(c)], 'low')
@@ -208,7 +219,7 @@ export function addFloor(
     const material = { row: kinds[a], rgb: [colours[k], colours[k + 1], colours[k + 2]] as const }
     faces.put(isGlass(names[kinds[a]]) ? 'glass' : 'floor', [lifted(a), lifted(b), lifted(c)], material)
     // A room is inside, whether or not the closed buildings have a roof for it.
-    if (level && !mask && isRoom(names[kinds[a]], key) && bare(x, z)) {
+    if (level && (own ? isClosedRoom(key) : !mask && isRoom(names[kinds[a]], key)) && bare(x, z)) {
       const ceiling = (v: number): Spot => [at[3 * v], top(at[3 * v], at[3 * v + 2]), at[3 * v + 2]]
       faces.put('ceiling', [ceiling(a), ceiling(b), ceiling(c)], 'plaster', false)
     }
@@ -221,7 +232,13 @@ export function addFloor(
         : [],
     ),
   )
-  for (const [a, b] of outline(walls)) {
+  if ('regions' in drawing && own && seen === 'above')
+    for (const shape of levelGaps(drawing, floor)) {
+      if (!mask) under.add(shape, 'low')
+      faces.put('floor', shape, 'plate')
+    }
+  if (own) addLevelWalls(faces, { sides, tops: walls, level: floor, top, shell, outdoors })
+  for (const [a, b] of own ? [] : outline(walls)) {
     const run = Math.hypot(b[0] - a[0], b[2] - a[2])
     if (run < 0.02) continue
     const [x, z] = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2]

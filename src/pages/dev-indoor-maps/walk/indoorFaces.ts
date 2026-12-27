@@ -1,10 +1,11 @@
 /** Gathers the faces of the first-person view's inside and turns them into the parts of `part.ts`. No DOM, no map. */
-import ground from '../campus-ground.json'
 import { GRID, indoorColour, indoorRow, indoorTable, planMetres } from '../indoorMaterials'
-import type { Frame } from '../mapFloors'
+import type { Venue } from '../mapFloors'
+import { mainFrame } from './outdoors'
 import type { Part } from './part'
+import { campusSpot, frameOf } from './venueFrames'
 
-/** The drawing's own metres: x, up from Floor 1, z. */
+/** The drawing's own metres: x, up from Floor 1 (`zeroOf` in `storeys.ts`), z. */
 export type Spot = readonly [number, number, number]
 type Rgb = readonly [number, number, number]
 
@@ -31,12 +32,11 @@ function numbers() {
 }
 type Numbers = ReturnType<typeof numbers>
 
-export function collector(frame: Frame, dark: boolean) {
-  const [zero, ax, down] = [frame.put(0, 0, 0), frame.put(1, 0, 0), frame.put(0, 1, 0)]
-  const [xx, xz] = [(ax[0] - zero[0]) / frame.metre, (ax[1] - zero[1]) / frame.metre]
-  const [zx, zz] = [(down[0] - zero[0]) / frame.metre, (down[1] - zero[1]) / frame.metre]
-  const [ox, oz] = [zero[0] / frame.metre, zero[1] / frame.metre]
-  const turn = planMetres(frame, GRID).map((v) => v * frame.metre)
+/** `zero` is what the heights count from, over the sea. */
+export function collector(venue: Venue, zero: number, dark: boolean) {
+  const [[ox, oz], ax, down] = [campusSpot(venue, [0, 0]), campusSpot(venue, [1, 0]), campusSpot(venue, [0, 1])]
+  const [xx, xz, zx, zz] = [ax[0] - ox, ax[1] - oz, down[0] - ox, down[1] - oz]
+  const turn = planMetres(frameOf(venue), venue === 'main' ? GRID : 0).map((v) => v * mainFrame.metre)
   const seen = new Map<string, { row: number; rgb: Rgb }>()
   const materialOf = (name: string) => {
     let known = seen.get(name)
@@ -71,10 +71,10 @@ export function collector(frame: Frame, dark: boolean) {
         const [cx, py, cz] = corners[n && k + n - 1]
         /** East, up over the sea and south. */
         const [px, pz] = [ox + cx * xx + cz * zx, oz + cx * xz + cz * zz]
-        list.at.push(px, py + ground.floor1, pz)
+        list.at.push(px, py + zero, pz)
         list.tint.push(red, green, blue)
         if (level) list.face.push(turn[0] * px + turn[2] * pz, turn[1] * px + turn[3] * pz, row)
-        else list.face.push(px * tx + pz * tz, py + ground.floor1, row)
+        else list.face.push(px * tx + pz * tz, py + zero, row)
       }
   }
   const parts = (clear: Record<string, number>): Part[] =>
@@ -89,3 +89,17 @@ export function collector(frame: Frame, dark: boolean) {
   return { put, parts }
 }
 export type Collector = ReturnType<typeof collector>
+
+/** The sides that only one of some flat faces has. */
+export function outline(shapes: readonly (readonly Spot[])[]) {
+  const edges = new Map<string, [Spot, Spot] | undefined>()
+  const key = ([x, , z]: Spot) => Math.round(x * 100) + ' ' + Math.round(z * 100)
+  for (const shape of shapes)
+    shape.forEach((a, i) => {
+      const b = shape[(i + 1) % shape.length]
+      const [p, q] = [key(a), key(b)]
+      const id = p < q ? p + ' ' + q : q + ' ' + p
+      edges.set(id, edges.has(id) ? undefined : [a, b])
+    })
+  return [...edges.values()].filter((edge) => edge !== undefined)
+}

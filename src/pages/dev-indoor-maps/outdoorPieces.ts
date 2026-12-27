@@ -6,7 +6,7 @@
  */
 import { drawSeats, seats } from './benches'
 import { bridges } from './bridgeDecks'
-import { ball, courtyardPieces, courtyardPlaces, lantern } from './courtyard'
+import { ball, courtyardPieces, courtyardPlaces, LAMP_HEIGHT, lampPosts, lantern } from './courtyard'
 import { arbour, bridge, rotaryPavilion, sculpture } from './gardenPieces'
 import { hillWall, type HillWall } from './hillWall'
 import type { Frame } from './mapFloors'
@@ -31,6 +31,8 @@ import {
 } from './solids'
 
 const HEAD: RGB = [74, 80, 82]
+/** How far a lamp's head reaches back along its arm, metres. */
+const headLength = (arm: number) => Math.min(0.7, arm * 0.8)
 
 /** Metres to the top. An arm is the distance from the pole to the end of its lamp. */
 export const lightKinds = {
@@ -123,6 +125,24 @@ const along = ({ foot, head, steps }: Flight & { steps?: number }): XY[] =>
   })
 const flights = [...stairs, ...ramps]
 
+/** Where each lamp shines from: its post, the place over the ground of the glass itself, and how high that is. */
+export const lampGlasses: readonly { post: XY; at: XY; up: number }[] = [
+  ...lampPosts.map((post) => ({ post, at: post, up: LAMP_HEIGHT - 0.24 })),
+  ...lights.flatMap(({ kind, at: post, toward = 0 }) => {
+    const { height, arm, heads } = lightKinds[kind]
+    if (!heads) return [{ post, at: post, up: height - 0.24 }]
+    return Array.from({ length: heads }, (_, i) => {
+      const angle = ((90 - toward) * Math.PI) / 180 + (i * 2 * Math.PI) / heads
+      const out = arm - headLength(arm) / 2
+      const at: XY = [
+        post[0] + (out * Math.cos(angle)) / (METRE_LAT * Math.cos((post[1] * Math.PI) / 180)),
+        post[1] + (out * Math.sin(angle)) / METRE_LAT,
+      ]
+      return { post, at, up: height - 0.12 }
+    })
+  }),
+]
+
 /** Each light, flight of stairs, ramp and bench by its id, with where it stands. */
 export const standingPieces: readonly { id: string; at: XY; since?: number }[] = [
   ...lights.map(({ at }, i) => ({ id: 'light-' + i, at })),
@@ -178,7 +198,7 @@ function light(add: Piece, kind: LightKind, toward: number, buried: number) {
   for (let i = 0; i < heads; i++) {
     const angle = ((90 - toward) * Math.PI) / 180 + (i * 2 * Math.PI) / heads
     const out = (metres: number, up: number): Vector => [metres * Math.cos(angle), metres * Math.sin(angle), up]
-    const lamp = Math.min(0.7, arm * 0.8)
+    const lamp = headLength(arm)
     if (bend) {
       const curve = Array.from({ length: 5 }, (_, k) => {
         const turn = (Math.PI * k) / 8

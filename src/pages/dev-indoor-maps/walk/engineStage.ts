@@ -8,6 +8,7 @@ import { conditionsEnvironment, type ResolvedLight } from '@/lib/engines/conditi
 import { drawnTrees } from '@/lib/engines/drawnTrees'
 import { DRAW_WAIT_MS, LIVE_FRAMES, SCENE_MESHES, startEngineSession, type LiveMesh } from '@/lib/engines/engineSession'
 import { buildLiveScene, meshToPackage, toPackage, type LiveCamera, type LocalFrame } from '@/lib/engines/liveScene'
+import { frameLamps, lampsBurn } from './lamps'
 import { placeOf } from './outdoors'
 import type { Solid } from './solid'
 import { campusTrees, drawnAs } from './trees'
@@ -71,7 +72,7 @@ function upward(p: Float32Array, indices: Uint32Array) {
 export function createEngineStage(
   plan: Extract<EnginePlan, { engine: string }>,
   box: HTMLElement,
-  { parts, trees, posts }: World,
+  { parts, trees, posts, lamps }: World,
   tell: { drawn: () => void; failed: (reason: string) => void },
 ) {
   if (!posts) throw Error('The ground for the engine was not made.')
@@ -100,9 +101,11 @@ export function createEngineStage(
     return column < 0 || row < 0 || column >= side || row >= side ? NaN : heights[row * side + column]
   }
   let begun = false
+  let burning = 0
   return {
     size() {},
     light(light: ResolvedLight) {
+      burning = lampsBurn(light.elevationDegrees)
       session.setEnvironment(conditionsEnvironment(light, { place: origin, renderer: plan.engine }))
     },
     draw(looking: Looking) {
@@ -125,7 +128,11 @@ export function createEngineStage(
           parts.filter(({ ground }) => ground !== 'woods').map((part) => mesh(part, frame)),
         )
       }
-      session.frame({ camera: camera(looking), near: 0.1 })
+      session.frame({
+        camera: camera(looking),
+        near: 0.1,
+        ...(burning && { lamps: frameLamps(lamps, looking, burning, (at) => toPackage(frame, at)) }),
+      })
     },
     dispose: () => session.dispose(),
   }

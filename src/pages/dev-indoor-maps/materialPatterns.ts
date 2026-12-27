@@ -29,6 +29,8 @@ export const materialPatterns = {
   glazing: { code: 12, size: [1.2, 1.5] },
   /** Carpet tiles: no joint to see, each a little lighter or darker by how it was laid. */
   tiles: { code: 13, size: [0.6, 0.6] },
+  /** Grass and low shrubs, in tufts. */
+  planted: { code: 14, size: [0.09, 0.09] },
 } as const satisfies Record<string, { code: number; size: readonly [number, number] }>
 export type MaterialPattern = keyof typeof materialPatterns
 
@@ -93,6 +95,9 @@ export const patternShader = `
       return mix(tint,vec3(dot(tint,vec3(.35)))+.3,bars*.55*look.w);
     }else if(kind==13){
       tone=s*((hash(floor(p))-.5)*.05+(mod(floor(p.x)+floor(p.y),2.)-.5)*.025);
+    }else if(kind==14){
+      vec2 q=mat2(.8,.6,-.6,.8)*p;
+      tone=s*((cloud(vec2(q.x*2.6,q.y*.8))-.5)*.3+(cloud(vec2(q.x*.7,q.y*2.2)+9.)-.5)*.2)+(cloud(place*1.1)-.5)*.14;
     }
     return tint*(1.+tone*look.w);
   }`

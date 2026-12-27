@@ -10,7 +10,7 @@ import type { GroundHeight } from './campusGround'
 import { doorSill, type DoorHeights, type WallDoor } from './exteriorDoors'
 import { gradeGrid, likely, unpacked, type Grade } from './groundLimits'
 import type { Frame, Venue } from './mapFloors'
-import { hillCorners, hillHeight, terracePlace, yard as terraceYard } from './diningTerrace'
+import { hillCorners, hillHeight, terracePlace, underTerrace, yard as terraceYard } from './diningTerrace'
 import { bayYard } from './loadingBay'
 import { ramps, stairs } from './outdoorPieces'
 import { outsideFaces, toPlan, type OutsidePart } from './outside'
@@ -93,6 +93,30 @@ function fill(corners: readonly (readonly [number, number, number])[], visit: (c
       if (v < -1e-6 || w < -1e-6 || v + w > 1 + 1e-6) continue
       visit(y * columns + x, ah + v * (bh - ah) + w * (ch - ah))
     }
+}
+
+/** Ground this narrow, in cells each way, doesn't stand this far over the rest: it is under the edge of a raised walk. */
+const NARROW = 2
+const SPIKE = 2.5
+/** Takes the limits of such cells down to what is round them. */
+function noSpikes(low: Float32Array, high: Float32Array, heights: Float32Array) {
+  const ground = low.map((h, i) => (Number.isFinite(h) ? h : heights[i]))
+  const pass = (from: Float32Array, pick: (a: number, b: number) => number) => {
+    const out = from.slice()
+    for (const step of [1, columns]) {
+      const now = out.slice()
+      for (let i = NARROW * step; i < CELLS - NARROW * step; i++)
+        for (let k = -NARROW; k <= NARROW; k++) {
+          const near = now[i + k * step]
+          if (!Number.isNaN(near)) out[i] = Number.isNaN(out[i]) ? near : pick(out[i], near)
+        }
+    }
+    return out
+  }
+  const level = pass(pass(ground, Math.min), Math.max)
+  level.forEach((h, i) => {
+    if (Number.isFinite(low[i]) && low[i] - h > SPIKE) low[i] = high[i] = h
+  })
 }
 
 /** What `prepare-exterior.py` paints the outdoor decks, the steps, and the slabs of rooms and roofs. */
@@ -501,6 +525,7 @@ export function buildGrade(
   // The walk ends at the foot of a flight that goes up over it.
   const open = paving.map((height, cell) => (pads[cell] > height + 0.3 ? NaN : height))
   layPaving({ paving: open, pads, plain, low, high }, stands)
+  noSpikes(low, high, heights)
   // The hill up to the Dining Hall's terrace is as surveyed, up to the walls on two sides of it.
   const [a, b, c, d] = hillCorners.map(([east, north]) => {
     const place = terracePlace(east, north)
@@ -524,14 +549,20 @@ export function buildGrade(
     const height = hillHeight(east, norths.get(cell)!)
     if (height !== undefined) low[cell] = high[cell] = height
   }
-  const [p, q, r, s] = terraceYard.corners.map(
-    ([east, north]) => [...cellAt(main.at(...terracePlace(east, north))), terraceYard.height] as const,
-  )
-  for (const three of [
-    [p, q, r],
-    [p, r, s],
-  ])
-    fill(three, (cell, height) => (high[cell] = Math.min(high[cell], height)))
+  // The car park beside it, and the terrace itself: a walk's paving was laid over its west end.
+  for (const { corners, height: most } of [...underTerrace, terraceYard]) {
+    const [p, q, r, s] = corners.map(
+      ([east, north]) => [...cellAt(main.at(...terracePlace(east, north))), most] as const,
+    )
+    for (const three of [
+      [p, q, r],
+      [p, r, s],
+    ])
+      fill(three, (cell, height) => {
+        high[cell] = Math.min(high[cell], height)
+        if (low[cell] > height) low[cell] = height
+      })
+  }
   const pack = (limit: Float32Array) =>
     Uint16Array.from(limit, (h) => (Number.isFinite(h) ? Math.round((h - base) * 100) : 0))
   return { low: pack(low), high: pack(high), onGround }

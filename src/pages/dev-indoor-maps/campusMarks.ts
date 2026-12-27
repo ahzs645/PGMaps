@@ -6,7 +6,7 @@ import { parseDate } from './openHours.ts'
  * nothing only a bundler can load: the local dev server reads it too.
  */
 
-const storeys = ['B', '1', '2', '3', '4', '14-1', '14-2', '14-3', '11-1', '11-2'] as const
+export const storeys = ['B', '1', '2', '3', '4', '14-1', '14-2', '14-3', '11-1', '11-2'] as const
 /** As in `mapFloors.ts`, which only a bundler can load. */
 type Storey = (typeof storeys)[number]
 export type MarkFloor = Storey | 'outdoors'

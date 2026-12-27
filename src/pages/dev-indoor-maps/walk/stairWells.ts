@@ -6,7 +6,8 @@
 import type { Floor } from '../campus'
 import { toHall, within, type Hall } from '../hallFrames'
 import { halls } from '../indoorMaterials'
-import { eachFace, type FloorDrawing } from './indoorFloor'
+import { eachFace, type Drawings, type FloorDrawing } from './indoorFloor'
+import type { Storey } from '../mapFloors'
 import type { Spot } from './indoorFaces'
 import { slabOf } from './storeys'
 
@@ -17,7 +18,6 @@ export interface Well {
   foot: Spot
   head: Spot
 }
-type Drawings = Partial<Record<Floor, FloorDrawing>>
 type Face = [Spot, Spot, Spot]
 
 const floors: Floor[] = ['B', '1', '2', '3', '4']
@@ -37,7 +37,7 @@ const [PACE, AWAY] = [0.2, 1.4]
 const BUCKET = 1
 
 /** How high over its floor's height a part of a floor can be: Floor 1 has three levels, Building 06 is higher. */
-const levels = (floor: Floor) => {
+const levels = (floor: Storey) => {
   const steps = floor === '1' ? [-1, 0, 1] : floor === '3' ? [0, 1.71] : [0]
   return steps.map((step) => slabOf(floor) + step)
 }
@@ -45,12 +45,12 @@ const middle = ([a, b, c]: Face): Spot => [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1
 
 /** The faces of one floor by where they are: what one stands on, what is in the way, and the steps. */
 const surveys = new WeakMap<FloorDrawing, ReturnType<typeof look>>()
-function survey(drawing: FloorDrawing, floor: Floor) {
+function survey(drawing: FloorDrawing, floor: Storey) {
   const seen = surveys.get(drawing) ?? look(drawing, floor)
   surveys.set(drawing, seen)
   return seen
 }
-function look(drawing: FloorDrawing, floor: Floor) {
+function look(drawing: FloorDrawing, floor: Storey) {
   const standing = new Map<number, Face[]>()
   const solid = new Map<number, Face[]>()
   const stepped = new Map<number, Face[]>()
@@ -276,7 +276,7 @@ export const stairWells = (drawings: Drawings, floor: Floor): Well[] =>
     .flatMap((upper) => wellsUnder(upper, drawings))
 
 /** Moves a place on a floor to the nearest one where a person fits, or nowhere when there is none within reach. */
-export function settler(drawing: FloorDrawing, floor: Floor) {
+export function settler(drawing: FloorDrawing, floor: Storey) {
   const { under, free, fits } = survey(drawing, floor)
   return (x: number, y: number, z: number): Spot | undefined => {
     if (free(x, z, y, 0.2) && Math.abs(under(x, z) - y) < 0.6) return [x, under(x, z), z]
