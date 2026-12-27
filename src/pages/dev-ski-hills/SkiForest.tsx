@@ -8,11 +8,14 @@ import { treeLayer } from './treeLayer'
 import { NIGHT_TREES, type WinterPalette } from './winterStyle'
 
 const TREES = 'ski-trees'
-const CREDIT = {
+export const TREE_CREDIT = {
   chmv2:
     'Trees: <a href="https://registry.opendata.aws/dataforgood-fb-forestsv2/">Meta &amp; WRI CHMv2</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)',
   hrdem: 'Trees: <a href="https://open.canada.ca/data/en/dataset/0fe65119-e96e-4a57-8bfe-9d9245fba06b">© NRCan</a>',
 }
+
+/** The same credit without its links, for a picture. */
+export const TREE_CREDIT_PLAIN = { chmv2: 'Meta & WRI CHMv2 (CC BY 4.0)', hrdem: '© NRCan' }
 
 interface Woods {
   trees: Uint8Array
@@ -112,7 +115,7 @@ export function SkiForest({
       opacity={1}
       beforeId={beforeId}
       visible={visible}
-      attribution={CREDIT[treeSource]}
+      attribution={TREE_CREDIT[treeSource]}
     />
   )
 }
