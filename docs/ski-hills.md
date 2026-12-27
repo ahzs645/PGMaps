@@ -87,6 +87,31 @@ shading** (`pgmaps-ski-hills-relief`), which multiply the hill's own `shading`.
   `SkiForest.tsx` the woods and `SkiMapLayers.tsx` the groomed snow.
 - Under imagery there is no look to choose. The palettes are PGMaps' own, never a reference's.
 
+### The trail map
+
+**Trail map** (`show=trail`; in the sidebar's View, and the signpost button by 2D/3D) is the hill standing up on one page,
+as a resort's painted map shows it: sky, snow, woods, roads and buildings from our own data, with the page's own runs,
+lifts, names, signs and closures over them. It is not the resort's map and copies nothing from one.
+
+- **The picture** is made by `uv run scripts/ski-hills/build_trail_map.py [hill …]` (`scripts/ski-hills/trail_map/`) from the
+  hill's own files, Mapterhorn's ground and the ride package's roads and buildings (OpenStreetMap). It tries where to look
+  from and keeps the view that shows the most run, best spread, with lifts going up the page; a low hill is drawn taller;
+  the page gives more room where runs are crowded. So it is not to scale, and the legend says so and which way it looks.
+  There are no settings for a hill. Run it after `build_hills.py`, `build_forest.py` or `build_land.py`, or when the ride package
+  changes; `trailMap.test.ts` fails when the runs have changed and the picture has not.
+- **A second picture**, "Closer look", is made only where the first hides runs or crowds them too closely to tell apart
+  (Revelstoke's north and Greely bowls). Choosing one of those runs opens it; the switch over the map goes between them.
+- **The lines are the map's.** `<hill>-trail-map.json` holds where each line falls on the page and which stretches a ridge
+  hides. `hillOnPicture` (`trailMap.ts`) gives `SkiMapLayers` the same hill in the picture's places, so ratings, closures,
+  search, filters, the table, details, the profile's marker and a planned route all work there. A hidden stretch is dotted.
+  A choice no part of which can be seen says so.
+- The picture lies on a flat map round 0, 0 with no basemap, north up and untilted; `withinPicture` keeps it across the
+  width. The camera is still `useTerrainFraming`'s. A phone opens on the middle of the hill, large enough to read.
+- **Picture style** in the Layers panel, Painted or Simple, is kept as `pgmaps-ski-hills-trail-map`. Each style is a file of
+  its own (0.2 to 1 MB), fetched when shown; the next picture is decoded before it and its lines replace the last.
+- Areas are not filled, as the picture has its own woods; one chosen from the list is. Picking a route's start or finish
+  shows the ground map until it is picked. The library, offline areas, sun and avalanche layers are the ground map's only.
+
 ### Sun
 
 - **Sun today**, on a run's or lift's details (`SunToday.tsx`, `sunHours.ts`): a bar from 8:00 to 17:00 on the hill's
@@ -220,6 +245,7 @@ python3 scripts/ski-hills/build_hills.py troll
 uv run scripts/ski-hills/build_forest.py troll
 python3 scripts/ski-hills/build_land.py troll
 uv run scripts/ski-hills/build_horizon.py troll
+uv run scripts/ski-hills/build_trail_map.py troll
 node scripts/ski-hills/field-map-images.mjs --write
 npm run ski:generate
 npm run ski:check
@@ -267,18 +293,18 @@ own package (the project's README).
 - The ride's own buttons and panels take PGMaps' colours, corners and font through the `--ride-*` names set in
   `SkiRide.tsx`. On a phone the ride covers the page's header; its map button, or M, goes back to the map.
 - The route planner (`routePlan.ts`, `RoutePlanner.tsx`) starts at the highest lift station and ends at the lowest. An end is a place on the hill
-  or a point picked on the map. The route is drawn in violet and framed by the same camera. *Ride this route*
+  or a point picked on the map. The route is drawn in violet and framed by the same camera. _Ride this route_
   starts on the first run or lift. A hike is a planning step on foot. The ride does not simulate walking.
 - Named runs offer one highest top and lowest bottom across sections. Each unnamed way stays separate. The router accepts lift transfers only at stations. Short straight transfers are labelled **Not on a mapped trail**.
 - Revelstoke includes three OSM `piste:type=hike` paths from inside the boundary. The router omits backcountry hikes. It can reach 65 of 71 starts from base, and offers a separate lower entry on Unlimited Assets and Advanced run 4. Brake Check has no mapped trip to base in either direction. Four section ends have no return.
 - At Troll the three glade starts above the lift network have descents with no mapped ascent. The planner warns before a trip up Black because its return is missing. No route result establishes safe access or current conditions.
 - A route that climbs 20 m or more (`TOURING_LEAST_ASCENT_M`) also shows _On skins, without the lifts_: the Munter
   method's time over the route's own profile (`touringEstimate`, the shared route tools' `routeTravelTime(profile,
-  'ski-tour')`, `docs/route-tools.md`), every climb skinned at 4 units an hour, lift lines included, and every
+'ski-tour')`, `docs/route-tools.md`), every climb skinned at 4 units an hour, lift lines included, and every
   descent steeper than 5 % skied at 10. The planner routes by lift, so a route that only goes down shows the
   lift-served time alone. It counts no breaks, route finding or conditions, and a resort sets its own rules for
   going uphill. The profile chart is the route tools' `RouteProfileChart`.
-- *Save to library* keeps the planned route in the personal library (`routeLibrary.ts`,
+- _Save to library_ keeps the planned route in the personal library (`routeLibrary.ts`,
   `docs/library-and-sharing.md`) as a route named for the hill and its two ends, tagged `ski` and the hill's id;
   saving it again finds the one already kept. The sidebar's **Library** section is the shared `LibraryPanel`, read
   only once opened; what it shows is drawn by `MapLibraryLayer`, which stays mounted from then on. Showing an item
@@ -313,7 +339,7 @@ A ride link starts the hill package, the game code and the engine together: the 
 the hill grows (`rideForest.ts`), fetches their models and compiles its shaders while the hill is read
 (`docs/engine-live-scenes.md`, **Starting early**). Field does the same beside its own hill files. A free ride skips building the route graph and
 finding the summit. On a large hill the first scene starts at the rider’s chosen position. The loader shows
-the current step and the number of forest files loaded when available. *Back to map* works during loading.
+the current step and the number of forest files loaded when available. _Back to map_ works during loading.
 The rider and timer wait for the first picture. Later changes of scenery leave the ride in progress.
 
 To measure startup, open `?show=ride&hill=hart&measure` or `?show=ride&hill=revelstoke&measure` in a fresh
@@ -331,11 +357,11 @@ own cache. Measured that way on 22 December 2026 (Hart, from opening the page to
 9.5 and 9.8 seconds to 5.0 and 4.4; in WebKit, one run each, from 21.5 to 17.1. A repeat ride with files and shaders
 kept was about the same, 2.9 seconds in Chrome and 4.2 in WebKit. No phone was timed.
 
-Tap `Space` or *Jump* for a hop. Hold until the ring fills (0.65 seconds) and release for more height, or hold
+Tap `Space` or _Jump_ for a hop. Hold until the ring fills (0.65 seconds) and release for more height, or hold
 through a lip for an automatic takeoff. The push follows the slope and carries the rider’s speed through the
 jump.
 
-Press `G` or tap *Wing* to launch or to open the canopy in midair. Bank with `A` and `D`, dive with `W`
+Press `G` or tap _Wing_ to launch or to open the canopy in midair. Bank with `A` and `D`, dive with `W`
 and flare with `S` just before landing. On a touchscreen, steer with the stick, push up to dive and pull
 down to flare. A steep bank costs height. A flare trades speed for lift, so pulling back too early leaves
 less lift for landing. Landing, pressing `G` again or switching to the faster wingsuit (`F`) folds the
@@ -363,21 +389,21 @@ its force and direction. Trees also catch a low-flying rider. You can fly over t
 each hill's trails, woods, buildings and roads. See [Field's guide](../apps/mobile/README.md#ski-hills)
 for choosing a launch hill, finding a run and managing saved rides.
 
-| Feature | Website | PGMaps Field |
-| --- | --- | --- |
-| Runs, lifts, slow zones, search, profiles and connections | Available on the hill map | Included in the app and available offline |
-| Map looks, single trees, sun today | Six looks and three strengths of shading; trees off until asked for; sun bar and sun button | Day and night colours only; trees on until turned off; no sun hours |
-| Terrain and names | Relief, 3D terrain and labels | Included elevation, hillshade, lettering and mountains for about 50 km around |
-| Signs, difficulty badges, lift stations | Drawn on the map | The same drawings, included as pictures |
-| Lakes, forest, roads and place names around the hill | Basemap | Online, with **… → Lakes, forest and roads nearby**. The hill and mountains stay without a connection |
-| Ski or snowboard | Start a free ride or choose a run | All three hills included with touch controls |
-| 3D terrain and trees | GL JS and the game's standing trees | Native Metal by default on iOS. The in-app online map provides backup 3D |
-| Satellite imagery | Esri World Imagery | Native online raster layer using the same tile source, credit and maximum zoom |
-| Contours and slope filters | Map layers, to the horizon | **… → Terrain**, from included data, on the hill's own ground only. Contours start on |
-| Avalanche forecasts | Map layer | **… → Avalanche forecasts**, online |
-| Connect runs and lifts, ride a route and save it | Route planner and map library | **… → Plan a route** uses the shared planner offline. **Save to Field** saves a copy after confirmation |
-| Renderer, light and weather | Ride settings | **… → Ride with advanced settings** opens the online game inside Field |
-| Revelstoke closure markings | Based on the dated resort report above | The same report, with its date in the legend and in a run's details. Neither map has live status |
+| Feature                                                   | Website                                                                                     | PGMaps Field                                                                                            |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Runs, lifts, slow zones, search, profiles and connections | Available on the hill map                                                                   | Included in the app and available offline                                                               |
+| Map looks, single trees, sun today                        | Six looks and three strengths of shading; trees off until asked for; sun bar and sun button | Day and night colours only; trees on until turned off; no sun hours                                     |
+| Terrain and names                                         | Relief, 3D terrain and labels                                                               | Included elevation, hillshade, lettering and mountains for about 50 km around                           |
+| Signs, difficulty badges, lift stations                   | Drawn on the map                                                                            | The same drawings, included as pictures                                                                 |
+| Lakes, forest, roads and place names around the hill      | Basemap                                                                                     | Online, with **… → Lakes, forest and roads nearby**. The hill and mountains stay without a connection   |
+| Ski or snowboard                                          | Start a free ride or choose a run                                                           | All three hills included with touch controls                                                            |
+| 3D terrain and trees                                      | GL JS and the game's standing trees                                                         | Native Metal by default on iOS. The in-app online map provides backup 3D                                |
+| Satellite imagery                                         | Esri World Imagery                                                                          | Native online raster layer using the same tile source, credit and maximum zoom                          |
+| Contours and slope filters                                | Map layers, to the horizon                                                                  | **… → Terrain**, from included data, on the hill's own ground only. Contours start on                   |
+| Avalanche forecasts                                       | Map layer                                                                                   | **… → Avalanche forecasts**, online                                                                     |
+| Connect runs and lifts, ride a route and save it          | Route planner and map library                                                               | **… → Plan a route** uses the shared planner offline. **Save to Field** saves a copy after confirmation |
+| Renderer, light and weather                               | Ride settings                                                                               | **… → Ride with advanced settings** opens the online game inside Field                                  |
+| Revelstoke closure markings                               | Based on the dated resort report above                                                      | The same report, with its date in the legend and in a run's details. Neither map has live status        |
 
 #### Native map and planner
 

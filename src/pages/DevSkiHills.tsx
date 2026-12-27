@@ -1,10 +1,10 @@
 import { LegendSections } from '@/components/ui/legend-sections'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react'
 import { readShareLink, SHARE_FRAGMENT } from '@/lib/share/envelope'
 import { readSkiRoute, type SharedSkiRoute } from '@/lib/share/skiRoute'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import type { StyleSpecification } from 'maplibre-gl'
-import { ArrowLeft, ChevronDown, Mountain, Snowflake, Sun, TreePine } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Mountain, Signpost, Snowflake, Sun, TreePine } from 'lucide-react'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
@@ -96,6 +96,7 @@ import { diveSubject, placeFromAddress, placeInAddress } from './dev-ski-hills/d
 import { SkiDive } from './dev-ski-hills/SkiDive'
 import { lookStyle, reliefShading, skiLook, skiRelief, type ReliefId, type SkiLook } from './dev-ski-hills/looks'
 import { SkiLookOptions } from './dev-ski-hills/SkiLookOptions'
+import { PICTURE_STYLES, pictureStyle } from './dev-ski-hills/trailMap'
 import { SunTimeBar } from './dev-ski-hills/SunTimeBar'
 import { SkiRelief } from './dev-ski-hills/SkiRelief'
 import { SkiTerrainAnalysis, SkiTerrainLegend } from './dev-ski-hills/SkiTerrain'
@@ -104,14 +105,16 @@ import { useWinterHill } from './dev-ski-hills/useWinterHill'
 import { sunPosition } from '@/lib/geo/solarPosition'
 
 const RoutePlanner = lazy(() => import('./dev-ski-hills/RoutePlanner').then((m) => ({ default: m.RoutePlanner })))
+const TrailMapView = lazy(() => import('./dev-ski-hills/TrailMapView').then((m) => ({ default: m.TrailMapView })))
 const LibraryPanel = lazy(() => import('@/components/ui/library-panel').then((m) => ({ default: m.LibraryPanel })))
 const loadRide = () => import('./dev-ski-hills/SkiRide').then((m) => ({ default: m.SkiRide }))
 const SkiRide = lazy(loadRide)
 
-/** The ways to see a hill: its map, or riding it. The address holds which, in `show`. */
-type Show = 'map' | 'ride'
+/** The ways to see a hill: its map, its painted trail map, or riding it. The address holds which, in `show`. */
+type Show = 'map' | 'trail' | 'ride'
 const SHOWS = [
   { value: 'map', label: 'Map', icon: Mountain },
+  { value: 'trail', label: 'Trail map', icon: Signpost },
   { value: 'ride', label: 'Ride', icon: Snowflake },
 ] as const satisfies ReadonlyArray<{ value: Show; label: string; icon: unknown }>
 
@@ -121,6 +124,8 @@ const NO_RATINGS: ReadonlySet<Rating> = new Set()
 /** Clear of the map's buttons on the right and, on a phone, the page's name above and the credits below. */
 const DESKTOP_MARGIN = { top: 48, right: 64, bottom: 48, left: 48 }
 const PHONE_MARGIN = { top: 72, right: 64, bottom: 52, left: 24 }
+/** The trail map has the choice of picture under the page's name too. */
+const PHONE_PICTURE_MARGIN = { ...PHONE_MARGIN, top: 116 }
 /** Whatever is open over the page and closes on Escape itself. */
 const OPEN_LAYERS =
   '[data-floating-layer], [data-map-layers-control][data-state="open"], [role="dialog"], [role="menu"], [role="listbox"]'
@@ -129,6 +134,7 @@ const SHARPER_KEY = 'pgmaps-ski-hills-sharper-trees'
 const TREES_KEY = 'pgmaps-ski-hills-trees'
 const LOOK_KEY = 'pgmaps-ski-hills-look'
 const RELIEF_KEY = 'pgmaps-ski-hills-relief'
+const PICTURE_KEY = 'pgmaps-ski-hills-trail-map'
 const readChoice = (key: string) => {
   try {
     return localStorage.getItem(key)
@@ -388,6 +394,7 @@ function SkiHillMap({
   // One look for every hill, never a hill's own.
   const [look, setLook] = useState(() => skiLook(readChoice(LOOK_KEY)))
   const [relief, setRelief] = useState(() => skiRelief(readChoice(RELIEF_KEY)))
+  const [picture, setPicture] = useState(() => pictureStyle(readChoice(PICTURE_KEY)))
   // The look the map opens in; every later one is painted over it. The style can arrive after a ride has opened.
   const [firstLook] = useState(look)
   const firstStyle = useMemo(() => style && { base: style, look: firstLook }, [style, firstLook])
@@ -397,7 +404,8 @@ function SkiHillMap({
   const terrainLabels = skiTerrainLabels(mapOptions)
   const terrainKind = mapOptions.terrainAnalysis
   const flat = params.get('view') === '2d'
-  const show: Show = rideable && params.get('show') === 'ride' ? 'ride' : 'map'
+  const asked = params.get('show')
+  const show: Show = asked === 'trail' || (rideable && asked === 'ride') ? asked : 'map'
   const [routeCursor, setRouteCursor] = useState<number | null>(null)
   const [ridesRoute, setRidesRoute] = useState(false)
   const [dive, setDive] = useState<{ at: GroundPoint; bearing: number | null } | null>(null)
@@ -702,7 +710,12 @@ function SkiHillMap({
                 </option>
               ))}
             </StyledSelect>
-            {rideable && <SegmentedControl label="View" options={SHOWS} value={show} onChange={(next) => go(next)} />}
+            <SegmentedControl
+              label="View"
+              options={SHOWS.filter(({ value }) => rideable || value !== 'ride')}
+              value={show}
+              onChange={(next) => go(next)}
+            />
             {rideSettings}
             <SearchInput
               icon
@@ -751,34 +764,39 @@ function SkiHillMap({
           </SidebarSection>
         )}
         {!field && !shared && planner}
-        <SidebarSection
-          title="Library"
-          actions={
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-expanded={libraryOpen}
-              aria-label={libraryOpen ? 'Close the library' : 'Open the library'}
-              onClick={() => setLibraryOpen(!libraryOpen)}
+        {/* Both work on the ground map. */}
+        {show !== 'trail' && (
+          <>
+            <SidebarSection
+              title="Library"
+              actions={
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-expanded={libraryOpen}
+                  aria-label={libraryOpen ? 'Close the library' : 'Open the library'}
+                  onClick={() => setLibraryOpen(!libraryOpen)}
+                >
+                  {libraryOpen ? 'Close' : 'Open'}
+                  <ChevronDown
+                    className={cn('size-4 transition-transform', libraryOpen && 'rotate-180')}
+                    aria-hidden="true"
+                  />
+                </Button>
+              }
+              className={libraryOpen ? undefined : 'py-2 [&>div]:mb-0'}
             >
-              {libraryOpen ? 'Close' : 'Open'}
-              <ChevronDown
-                className={cn('size-4 transition-transform', libraryOpen && 'rotate-180')}
-                aria-hidden="true"
-              />
-            </Button>
-          }
-          className={libraryOpen ? undefined : 'py-2 [&>div]:mb-0'}
-        >
-          {libraryOpen && (
-            <Suspense fallback={<p className="text-xs text-muted-foreground">Opening your library…</p>}>
-              <LibraryPanel near={[hillPlace.lng, hillPlace.lat]} onShow={(items) => setLibraryShown(items)} />
-            </Suspense>
-          )}
-        </SidebarSection>
-        <SidebarSection title="Offline area">
-          <OfflinePacksPanel packs={offlinePacks} routes={offlineRoutes} snapshots={['weather', 'avalanche']} />
-        </SidebarSection>
+              {libraryOpen && (
+                <Suspense fallback={<p className="text-xs text-muted-foreground">Opening your library…</p>}>
+                  <LibraryPanel near={[hillPlace.lng, hillPlace.lat]} onShow={(items) => setLibraryShown(items)} />
+                </Suspense>
+              )}
+            </SidebarSection>
+            <SidebarSection title="Offline area">
+              <OfflinePacksPanel packs={offlinePacks} routes={offlineRoutes} snapshots={['weather', 'avalanche']} />
+            </SidebarSection>
+          </>
+        )}
         <ListHeader count={shown.length} noun={['run, lift or area', 'runs, lifts and areas']} aside="Drop or climb" />
         <ListState
           empty={!shown.length}
@@ -913,19 +931,106 @@ function SkiHillMap({
       </div>
     )
 
-  return (
-    <MapSectionLayout
-      sidebar={sidebar}
-      desktopSidebarWidth={360}
-      // Picking a point needs the map the sheet is over.
-      mobileSnapTo={
-        plan.picking ? 'collapsed' : (shared || (field && params.get('plan') === '1')) && planning ? 'half' : undefined
-      }
-      mobileSnapKey={plan.picking ?? undefined}
-      mobilePeekTitle={name}
-      mobilePeekSubtitle={`${hill.runs.length} runs, ${hill.lifts.length} lifts`}
-      table={table}
+  // A point is picked on the ground, so the ground map stands in while one is.
+  const onTrailMap = show === 'trail' && !plan.picking
+  const trailButton = (
+    <MapControlButton
+      label="Trail map"
+      pressed={onTrailMap}
+      onClick={() => go(onTrailMap ? 'map' : 'trail')}
+      testId="ski-trail-toggle"
     >
+      <Signpost className="size-4" aria-hidden="true" />
+    </MapControlButton>
+  )
+  const layout = {
+    sidebar,
+    desktopSidebarWidth: 360,
+    // Picking a point needs the map the sheet is over.
+    mobileSnapTo: plan.picking
+      ? 'collapsed'
+      : (shared || (field && params.get('plan') === '1')) && planning
+        ? 'half'
+        : undefined,
+    mobileSnapKey: plan.picking ?? undefined,
+    mobilePeekTitle: name,
+    mobilePeekSubtitle: `${hill.runs.length} runs, ${hill.lifts.length} lifts`,
+    table,
+  } satisfies Partial<ComponentProps<typeof MapSectionLayout>>
+  const ratingSwatch = ({ label }: { label: string }) => {
+    const rating = RATINGS.find((r) => r.label === label)
+    return rating ? <RatingBadge rating={rating.id} /> : undefined
+  }
+  const closedKey = report && (
+    <LegendItem
+      color={RATINGS[1].color}
+      swatch={<RatingBadge rating="intermediate" closed />}
+      label={`Closed on ${reportDate(report)}`}
+    />
+  )
+
+  if (onTrailMap)
+    return (
+      <MapSectionLayout {...layout}>
+        <Suspense fallback={<div className="h-full" role="status" aria-label="Loading the trail map" />}>
+          <TrailMapView
+            url={entry.trailMapUrl}
+            hill={hill}
+            items={items}
+            selected={selected}
+            report={report}
+            boundarySign={boundarySign}
+            ratings={ratings}
+            cursor={marked}
+            route={drawnRoute}
+            onSelect={select}
+            style={picture}
+            glyphs={style?.glyphs}
+            treeSource={entry.treeSource}
+            isMobile={isMobile}
+            margin={isMobile ? PHONE_PICTURE_MARGIN : DESKTOP_MARGIN}
+            deferResize={table.deferResize}
+            controls={trailButton}
+            options={
+              <div className="space-y-1.5 text-xs">
+                <p className="font-semibold uppercase tracking-wide text-foreground">Picture style</p>
+                <SegmentedControl
+                  label="Picture style"
+                  options={PICTURE_STYLES}
+                  value={picture}
+                  onChange={(next) => {
+                    setPicture(next)
+                    writeChoice(PICTURE_KEY, next)
+                  }}
+                />
+              </div>
+            }
+            legend={(facing, shown) =>
+              !(isMobile && selected) && (
+                <MapLegendPanel
+                  title="Legend"
+                  description={`Painted from the terrain, ${facing}. Not to scale.`}
+                  width="fit"
+                  collapsible
+                  // Closed until asked for: the foot of the picture under it is the base, where the lifts start.
+                  defaultCollapsed
+                  className="md:max-h-[calc(100%-13rem)]"
+                >
+                  <LegendSections sections={skiLegend(shown, !!route)} swatch={ratingSwatch} />
+                  {closedKey}
+                </MapLegendPanel>
+              )
+            }
+          >
+            <MapTableBridge table={table} />
+            {card}
+          </TrailMapView>
+        </Suspense>
+      </MapSectionLayout>
+    )
+
+  return (
+    <MapSectionLayout {...layout}>
       <MapView
         styles={styles}
         center={[hill.boundary[0][0], hill.boundary[0][1]]}
@@ -945,6 +1050,7 @@ function SkiHillMap({
             >
               <span className="text-xs font-semibold">{flat ? '3D' : '2D'}</span>
             </MapControlButton>
+            {trailButton}
             <MapControlButton
               label="Single trees"
               pressed={trees && basemap !== 'satellite'}
@@ -1062,22 +1168,10 @@ function SkiHillMap({
             collapsible
             defaultCollapsed="mobile"
             // Clear of the map's own buttons above it, however short the window.
-            className="md:max-h-[calc(100%-18.5rem)]"
+            className="md:max-h-[calc(100%-20.5rem)]"
           >
-            <LegendSections
-              sections={skiLegend(hill, !!route)}
-              swatch={({ label }) => {
-                const rating = RATINGS.find((r) => r.label === label)
-                return rating ? <RatingBadge rating={rating.id} /> : undefined
-              }}
-            />
-            {report && (
-              <LegendItem
-                color={RATINGS[1].color}
-                swatch={<RatingBadge rating="intermediate" closed />}
-                label={`Closed on ${reportDate(report)}`}
-              />
-            )}
+            <LegendSections sections={skiLegend(hill, !!route)} swatch={ratingSwatch} />
+            {closedKey}
             {terrainKind && (
               <SkiTerrainLegend
                 options={mapOptions}
