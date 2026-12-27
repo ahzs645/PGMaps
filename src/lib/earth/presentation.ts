@@ -151,6 +151,12 @@ export function inRegion(
   return pixels >= box.min && (box.max < 0 || pixels < box.max)
 }
 
+export function modelElements(parent: Xml): Xml[] {
+  return children(parent).flatMap((el) =>
+    el.localName === 'Model' ? [el] : el.localName === 'MultiGeometry' ? modelElements(el) : [],
+  )
+}
+
 export function placement(el: Xml) {
   const location = child(el, 'Location'),
     rotation = child(el, 'Orientation'),
@@ -165,5 +171,9 @@ export function placement(el: Xml) {
     roll: numeric(rotation, 'roll'),
     scale: ['x', 'y', 'z'].map((key) => numeric(scale, key, 1)),
     href: value(child(el, 'Link'), 'href'),
+    aliases: children(child(el, 'ResourceMap'), 'Alias').map((a) => ({
+      source: value(a, 'sourceHref'),
+      target: value(a, 'targetHref'),
+    })),
   }
 }

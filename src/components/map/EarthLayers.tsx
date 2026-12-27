@@ -4,8 +4,9 @@ import type * as MapLibreGL from 'maplibre-gl'
 import { addSymbolImage, type SymbolImage } from '@/lib/mapSheet/mapSymbols'
 import { useMap } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer, MapCircleLayer, MapImageLayer } from '@/components/ui/map-layers'
-import { visibleAt, type Book, type Place } from '@/lib/earth/document'
-import { imageBlob, imageMime } from '@/lib/earth/archive'
+import { pictureBytes, visibleAt, type Book, type Place } from '@/lib/earth/document'
+import type { EarthModelSource } from '@/lib/earth/modelResources'
+import { imageBlob, imageMime, assetPath } from '@/lib/earth/archive'
 import { overlayOpacity, screenStyle } from '@/lib/earth/presentation'
 
 export function usePicture(bytes?: Uint8Array) {
@@ -25,20 +26,53 @@ export function usePicture(bytes?: Uint8Array) {
   return image?.bytes === bytes ? image?.url : undefined
 }
 
-function Overlay({ node, visible }: { node: Place; visible: boolean }) {
-  const { map } = useMap()
-  const url = usePicture(node.archive.files.get(node.asset!))
-  if (!url || !map) return null
-  if (node.corners)
-    return (
-      <MapImageLayer
-        url={url}
-        coordinates={node.corners}
-        opacity={overlayOpacity(node.el)}
-        visible={visible}
-        layerOrder={10 + node.order / 1000}
-      />
+// A refreshed NetworkLink can replace both the coordinates and the pixels.
+// Keep the same MapLibre image source while the new pair is being decoded.
+function GroundImage({ node, visible, onError }: { node: Place; visible: boolean; onError: (s: string) => void }) {
+  const [ready, setReady] = useState<{ image: ImageBitmap; corners: NonNullable<Place['corners']>; opacity: number }>()
+  const bytes = pictureBytes(node)
+  const corners = node.corners
+  const opacity = overlayOpacity(node.el)
+  const name = node.name
+  useEffect(() => {
+    const blob = imageBlob(bytes)
+    if (!blob || !corners) return
+    let live = true
+    void createImageBitmap(blob).then(
+      (image) => {
+        if (!live) image.close()
+        else setReady({ image, corners, opacity })
+      },
+      () => {
+        if (live) onError('Could not decode the image for ' + name + '.')
+      },
     )
+    return () => {
+      live = false
+    }
+  }, [bytes, corners, opacity, name, onError])
+  useEffect(
+    () => () => {
+      if (ready) setTimeout(() => ready.image.close(), 1000)
+    },
+    [ready],
+  )
+  if (!ready || !bytes) return null
+  return (
+    <MapImageLayer
+      image={ready.image}
+      coordinates={ready.corners}
+      opacity={ready.opacity}
+      visible={visible}
+      layerOrder={10 + node.order / 1000}
+    />
+  )
+}
+
+function ScreenImage({ node, visible }: { node: Place; visible: boolean }) {
+  const { map } = useMap()
+  const url = usePicture(pictureBytes(node))
+  if (!url || !map) return null
   if (node.kind === 'ScreenOverlay')
     return createPortal(
       <img
@@ -52,7 +86,14 @@ function Overlay({ node, visible }: { node: Place; visible: boolean }) {
     )
   return null
 }
-function EarthModel({ node, onError }: { node: Place; onError: (message: string) => void }) {
+function EarthModel({
+  archive,
+  path,
+  model,
+  id,
+  name,
+  onError,
+}: EarthModelSource & { onError: (message: string) => void }) {
   const { map, isLoaded } = useMap()
   const error = useRef(onError)
   useEffect(() => {
@@ -64,7 +105,7 @@ function EarthModel({ node, onError }: { node: Place; onError: (message: string)
       cleanup: (() => void) | undefined
     void import('./earthModel')
       .then(({ mountModel }) => {
-        if (live) cleanup = mountModel(map, node, (m) => error.current(m))
+        if (live) cleanup = mountModel(map, { archive, path, model, id, name }, (m) => error.current(m))
       })
       .catch(() => {
         if (live) error.current('Could not load the 3D model viewer.')
@@ -73,7 +114,7 @@ function EarthModel({ node, onError }: { node: Place; onError: (message: string)
       live = false
       cleanup?.()
     }
-  }, [map, isLoaded, node])
+  }, [map, isLoaded, archive, path, model, id, name])
   return null
 }
 
@@ -92,8 +133,8 @@ function renderData(places: Place[]) {
       const data = geometry.type === 'Point' ? points : geometry.type === 'Polygon' ? polygons : lines
       data.features.push({ type: 'Feature', geometry, properties })
     }
-    if (n.model)
-      points.features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: n.model.center }, properties })
+    for (const model of n.models)
+      points.features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: model.center }, properties })
   }
   return { points, lines, polygons, icons }
 }
@@ -201,13 +242,17 @@ export function EarthLayers({
   )
   const common = { filter, layerOrder: 40, onFeatureClick: onPick, idProperty: 'id' }
   const images = book.places
-    .filter((n) => n.active && n.asset && (n.corners || n.kind === 'ScreenOverlay'))
+    .filter((n) => n.active && pictureBytes(n) && (n.corners || n.kind === 'ScreenOverlay'))
     .sort((a, b) => a.order - b.order)
   return (
     <>
-      {images.map((n) => (
-        <Overlay key={n.id} node={n} visible={visibleAt(n, at)} />
-      ))}
+      {images.map((n) =>
+        n.corners ? (
+          <GroundImage key={n.id} node={n} visible={visibleAt(n, at)} onError={onError} />
+        ) : (
+          <ScreenImage key={n.id} node={n} visible={visibleAt(n, at)} />
+        ),
+      )}
       <MapFillLayer
         {...common}
         data={data.polygons}
@@ -229,10 +274,21 @@ export function EarthLayers({
       />
       <Symbols points={data.points} icons={data.icons} filter={filter} onPick={onPick} />
       {book.places
-        .filter((n) => n.model && n.asset && visibleAt(n, at))
+        .flatMap((n) =>
+          visibleAt(n, at)
+            ? n.models.map((model, i) => ({
+                id: n.id + (i ? '-' + i : ''),
+                model,
+                name: n.name,
+                path: n.path,
+                archive: n.archive,
+              }))
+            : [],
+        )
+        .filter((item) => item.archive.files.has(assetPath(item.path, item.model.href) ?? ''))
         .slice(0, 16)
-        .map((n) => (
-          <EarthModel key={n.id} node={n} onError={onError} />
+        .map((item) => (
+          <EarthModel key={item.id} {...item} onError={onError} />
         ))}
     </>
   )

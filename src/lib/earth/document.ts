@@ -1,7 +1,15 @@
 import type { FeatureCollection } from 'geojson'
 import { assetPath, imageMime, kmlText, type Archive } from './archive'
 import { attributes, child, children, enabled, numeric, parseXml, parts, value, type Xml } from './xml'
-import { groundCorners, placement, regionFor, symbolFor, type Coordinate, type Region } from './presentation'
+import {
+  groundCorners,
+  modelElements,
+  placement,
+  regionFor,
+  symbolFor,
+  type Coordinate,
+  type Region,
+} from './presentation'
 import { checkElements } from './validate'
 import { playlist, timeFor, viewFor } from './time'
 
@@ -20,14 +28,11 @@ function readFeature(el: Xml, styles: Map<string, Xml>, route: number[], path: s
   const kind = el.localName!
   const shapes = parts(el)
   const symbol = symbolFor(el, styles)
-  const model = child(el, 'Model') ?? child(child(el, 'MultiGeometry'), 'Model')
+  const models = el.localName === 'Placemark' ? modelElements(el).map(placement) : []
+  const model = models[0]
   const link = child(el, 'Link') ?? child(el, 'Url')
   const href =
-    kind === 'NetworkLink'
-      ? value(link, 'href')
-      : model
-        ? value(child(model, 'Link'), 'href')
-        : value(child(el, 'Icon'), 'href') || symbol.icon
+    kind === 'NetworkLink' ? value(link, 'href') : model ? model.href : value(child(el, 'Icon'), 'href') || symbol.icon
   const data = attributes(el)
   return {
     kind,
@@ -45,6 +50,9 @@ function readFeature(el: Xml, styles: Map<string, Xml>, route: number[], path: s
     asset: assetPath(path, href),
     photo: assetPath(path, data.photo ?? ''),
     order: numeric(el, 'drawOrder'),
+    viewRefresh: value(link, 'viewRefreshMode'),
+    onExpire: value(link, 'refreshMode') === 'onExpire',
+    viewDelay: Math.min(60000, Math.max(1000, 1000 * numeric(link, 'viewRefreshTime', 4))),
     refresh:
       value(link, 'refreshMode') === 'onInterval'
         ? Math.min(86400, Math.max(30, numeric(link, 'refreshInterval', 30)))
@@ -54,7 +62,8 @@ function readFeature(el: Xml, styles: Map<string, Xml>, route: number[], path: s
     time: timeFor(el),
     region: regionFor(el),
     corners: kind === 'GroundOverlay' ? groundCorners(el) : undefined,
-    model: model ? placement(model) : undefined,
+    model: models.length ? model : undefined,
+    models,
   }
 }
 type Entry = ReturnType<typeof readFeature>
@@ -89,25 +98,34 @@ function page(archive: Archive, path: string) {
       const next = [...route, i]
       const entry = readFeature(el, styles, next, path)
       if (entry.invalid) warnings.add('Invalid coordinates or open rings.')
+      for (const m of entry.models) {
+        if (!archive.files.has(assetPath(path, m.href) ?? ''))
+          warnings.add('Missing or external model saved without preview.')
+        if (!/\.(dae|glb|gltf)$/i.test(m.href)) warnings.add('Unsupported model format saved without preview.')
+      }
       if (entry.kind === 'Placemark' && !entry.parts.length && !entry.model)
         warnings.add('Placemarks without supported geometry.')
       if (entry.kind === 'PhotoOverlay') warnings.add('PhotoOverlay saved without preview.')
       if (entry.kind === 'GroundOverlay' && !entry.corners) warnings.add('Ground overlay has invalid bounds.')
       if ((child(el, 'TimeSpan') || child(el, 'TimeStamp')) && !entry.time) warnings.add('Invalid time bounds.')
-      if (entry.kind === 'Tour' && entry.steps.some((step) => !['Wait', 'FlyTo'].includes(step.kind!)))
-        warnings.add('Only FlyTo and Wait play here.')
-      if (
-        entry.href &&
-        entry.kind !== 'NetworkLink' &&
-        !(entry.asset && (entry.model ? archive.files.has(entry.asset) : imageMime(archive.files.get(entry.asset))))
-      )
-        warnings.add('External or missing assets saved without preview.')
+      if (entry.kind === 'Tour') {
+        if (entry.steps.some((step) => !step.supported))
+          warnings.add('Some tour commands are preserved without playback.')
+        if (entry.steps.some((step) => step.sound && !archive.files.has(assetPath(path, step.sound) ?? '')))
+          warnings.add('Only sounds bundled in the KMZ can play.')
+      }
       entries.push(entry)
       walk(el, next)
     })
   }
   walk(root, [])
-  return { entries, warnings }
+  const control = child(root, 'NetworkLinkControl')
+  return {
+    entries,
+    warnings,
+    minimum: Math.max(0, numeric(control, 'minRefreshPeriod')) * 1000,
+    expires: Date.parse(value(control, 'expires')),
+  }
 }
 
 // A large SuperOverlay can have thousands of KML tiles. Index only the current region,
@@ -130,8 +148,9 @@ function getPage(archive: Archive, path: string) {
 export interface Options {
   inView?: (box: Region) => boolean
   remote?: ReadonlyMap<string, Archive>
+  preview?: { archive: Archive; path: string; flags: ReadonlyMap<string, boolean> }
 }
-export function indexDocument(archive: Archive, { inView, remote }: Options = {}) {
+export function indexDocument(archive: Archive, { inView, remote, preview }: Options = {}) {
   const places: Place[] = []
   const lookup = new Map<string, Place>()
   const warnings = new Set<string>()
@@ -162,9 +181,14 @@ export function indexDocument(archive: Archive, { inView, remote }: Options = {}
         else if (Number.isFinite(entry.time.end)) times.add(entry.time.end - 1)
       }
       if (entry.region) hasRegions = true
-      const active = (parent?.active ?? true) && entry.visible && (!entry.region || !inView || inView(entry.region))
+      const target = entry.el.getAttribute('id')
+      const visible =
+        (target && preview?.archive === source && preview.path === path ? preview.flags.get(target) : undefined) ??
+        entry.visible
+      const active = (parent?.active ?? true) && visible && (!entry.region || !inView || inView(entry.region))
       const node: Place = {
         ...entry,
+        visible,
         id,
         parent: parent?.id,
         depth: parent ? parent.depth + 1 : 0,
@@ -173,11 +197,13 @@ export function indexDocument(archive: Archive, { inView, remote }: Options = {}
         from,
         until,
       }
+      if (entry.href && !entry.model && entry.kind !== 'NetworkLink' && !imageMime(pictureBytes(node)))
+        warnings.add('External or missing assets saved without preview.')
       lookup.set(id, node)
       places.push(node)
       if (entry.kind !== 'NetworkLink' || !active) continue
       const local = entry.asset && /\.kml$/i.test(entry.asset) && source.files.has(entry.asset)
-      const loaded = remote?.get(id)
+      const loaded = source.linked?.documents.get(entry.href) ?? remote?.get(id)
       try {
         if (local) add(source, entry.asset!, node, [...stack, path])
         else if (loaded) add(loaded, loaded.root, node, [])
@@ -188,13 +214,25 @@ export function indexDocument(archive: Archive, { inView, remote }: Options = {}
     }
   }
   add(archive, archive.root)
-  if (places.filter((p) => p.model && p.asset && p.active).length > 16)
+  if (places.reduce((count, p) => count + (p.active ? p.models.length : 0), 0) > 16)
     warnings.add('Only the first 16 visible models render in 3D.')
   if (new Set(places.map((p) => p.symbol.icon).filter(Boolean)).size > 256)
     warnings.add('Only the first 256 different icons are drawn.')
   if (!places.length) warnings.add('No supported places. The original document is retained.')
-  return { archive, places, lookup, warnings: [...warnings], times: [...times].sort((a, b) => a - b), hasRegions }
+  const { minimum, expires } = getPage(archive, archive.root)
+  return {
+    archive,
+    places,
+    lookup,
+    minimum,
+    expires,
+    warnings: [...warnings],
+    times: [...times].sort((a, b) => a - b),
+    hasRegions,
+  }
 }
+export const pictureBytes = (node: Place) =>
+  (node.asset ? node.archive.files.get(node.asset) : undefined) ?? node.archive.linked?.images.get(node.href)
 export type Book = ReturnType<typeof indexDocument>
 export const visibleAt = (node: Place, at?: number) =>
   node.active && (at === undefined || (node.from <= at && at < node.until))
@@ -230,7 +268,7 @@ export function extent(nodes: Place[]) {
   }
   for (const n of nodes) {
     n.corners?.forEach(add)
-    if (n.model) add(n.model.center)
+    for (const model of n.models) add(model.center)
     for (const { geometry: g } of n.parts) {
       if (g.type === 'Point') add(g.coordinates)
       else if (g.type === 'LineString') g.coordinates.forEach(add)

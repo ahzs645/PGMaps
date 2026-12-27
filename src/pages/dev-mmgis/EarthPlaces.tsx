@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronRight, File, Folder, Image as ImageIcon, MapPin, ZoomIn } from 'lucide-react'
+import { StyledSelect } from '@/components/ui/styled-select'
 import { Button } from '@/components/ui/button'
 import { LayerBranch, LayerEye } from '@/components/map-layers/LayerTree'
 import { usePicture } from '@/components/map/EarthLayers'
 import { SidebarSection } from '@/components/ui/map-panels'
-import { visibleAt, subtree, vectors, type Place } from '@/lib/earth/document'
-import { fetchLink, networkUrl } from '@/lib/earth/network'
+import { visibleAt, subtree, vectors, pictureBytes, type Place } from '@/lib/earth/document'
+import { LinkedDocument } from './LinkedDocument'
 import { updateModel } from '@/lib/earth/edit'
 import { setField } from '@/lib/earth/xml'
 import { errorText, focusEarth, type Earth } from './useEarth'
@@ -141,98 +142,75 @@ export function Places({ earth }: { earth: Earth }) {
   )
 }
 
-function LinkedDocument({ earth, node }: { earth: Earth; node: Place }) {
-  const [busy, setBusy] = useState(false)
-  const [auto, setAuto] = useState(false)
-  const controller = useRef<AbortController | null>(null)
-  const loaded = earth.session?.remote.has(node.id)
-  const url = networkUrl(node.href)
-  const request = async () => {
-    if (controller.current) return
-    const current = new AbortController()
-    controller.current = current
-    setBusy(true)
-    try {
-      const archive = await fetchLink(node.href, current.signal)
-      if (!current.signal.aborted) earth.remote(node.id, archive)
-    } catch (e) {
-      if (!current.signal.aborted) {
-        setAuto(false)
-        earth.onError(errorText(e))
-      }
-    } finally {
-      if (controller.current === current) {
-        setBusy(false)
-        controller.current = null
-      }
-    }
+type Model = Place['models'][number]
+function values(m: Model): Record<string, number> {
+  return {
+    longitude: m.center[0],
+    latitude: m.center[1],
+    altitude: m.altitude,
+    heading: m.heading,
+    tilt: m.tilt,
+    roll: m.roll,
+    x: m.scale[0],
+    y: m.scale[1],
+    z: m.scale[2],
   }
-  const refresh = useRef(request)
-  useEffect(() => {
-    refresh.current = request
-  })
-  useEffect(() => () => controller.current?.abort(), [])
-  useEffect(() => {
-    if (!auto || !node.active || !node.refresh) return
-    const timer = setInterval(() => void refresh.current(), node.refresh * 1000)
-    return () => clearInterval(timer)
-  }, [auto, node.active, node.refresh])
+}
+
+function ModelFields({ model, index, earth }: { model: Model; index: number; earth: Earth }) {
+  const [mode, setMode] = useState(model.mode)
+  const modes = ['clampToGround', 'relativeToGround', 'absolute']
   return (
-    <div className="space-y-2 text-xs">
-      <p className="break-all">{node.href}</p>
-      {url && node.archive === earth.book!.archive && (
-        <>
-          <p>Loading contacts {url.host}. Remote content is read only and stays out of your saved file.</p>
-          <div className="mm-button-row">
-            <Button size="xs" disabled={busy || !node.active} onClick={() => void request()}>
-              {busy ? 'Loading…' : loaded ? 'Refresh link' : 'Load HTTPS link'}
-            </Button>
-            {loaded && (
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={busy}
-                onClick={() => {
-                  setAuto(false)
-                  earth.remote(node.id)
-                }}
-              >
-                Unload
-              </Button>
-            )}
-          </div>
-          {loaded && node.refresh > 0 && (
-            <label className="mm-check">
-              <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Refresh every{' '}
-              {node.refresh}s while selected
-            </label>
-          )}
-        </>
-      )}
-    </div>
+    <details className="space-y-2 text-xs">
+      <summary>Model placement · {model.href.split('/').at(-1)}</summary>
+      <label className="mm-field">
+        Altitude mode
+        <StyledSelect value={mode} onValueChange={setMode}>
+          {!modes.includes(model.mode) && <option value={model.mode}>{model.mode}</option>}
+          <option value="clampToGround">On the ground</option>
+          <option value="relativeToGround">Above terrain</option>
+          <option value="absolute">Absolute elevation</option>
+        </StyledSelect>
+      </label>
+      <input type="hidden" name={index + '-mode'} value={mode} />
+      <div className="grid grid-cols-2 gap-x-2">
+        {Object.entries(values(model)).map(([key, v]) => (
+          <label className="mm-field" key={key}>
+            {key.length === 1 ? 'Scale ' + key : key}
+            <input type="number" required name={index + '-' + key} step="any" defaultValue={v} />
+          </label>
+        ))}
+      </div>
+      <Button
+        type="button"
+        disabled={!earth.map}
+        size="xs"
+        variant="outline"
+        onClick={(event) => {
+          const center = earth.map?.getCenter().wrap()
+          const form = event.currentTarget.form
+          if (!center || !form) return
+          for (const [axis, n] of Object.entries({ longitude: center.lng, latitude: center.lat })) {
+            const field = form.elements.namedItem(index + '-' + axis)
+            if (field instanceof HTMLInputElement) field.value = String(n)
+          }
+        }}
+      >
+        Use map centre
+      </Button>
+      <p className="mm-help">
+        Apply changes to move the model. Use metres for altitude and degrees for angles. Tilt runs from 0 to 180°.
+      </p>
+    </details>
   )
 }
 
 export function PlaceDetails({ earth, node, copy }: { earth: Earth; node: Place; copy: Copy }) {
   const book = earth.book!
   const writable = node.archive === book.archive
-  const photo = usePicture(node.archive.files.get(node.photo ?? node.asset ?? ''))
+  const photo = usePicture(node.photo ? node.archive.files.get(node.photo) : pictureBytes(node))
   const entries = subtree(book, node)
   const hasVectors = entries.some((n) => n.parts.length)
-  const m = node.model
-  const placement: Record<string, number> = m
-    ? {
-        longitude: m.center[0],
-        latitude: m.center[1],
-        altitude: m.altitude,
-        heading: m.heading,
-        tilt: m.tilt,
-        roll: m.roll,
-        x: m.scale[0],
-        y: m.scale[1],
-        z: m.scale[2],
-      }
-    : {}
   return (
     <SidebarSection title={node.kind}>
       {!visibleAt(node, earth.at) && <p className="mm-help">Hidden by visibility, region or time.</p>}
@@ -244,15 +222,15 @@ export function PlaceDetails({ earth, node, copy }: { earth: Earth; node: Place;
           const name = String(data.get('name')),
             description = String(data.get('description'))
           earth.save(node, (el) => {
-            if (m)
-              updateModel(
-                el,
-                Object.fromEntries(
-                  Object.entries(placement).flatMap(([key, current]) =>
-                    Number(data.get(key)) === current ? [] : [[key, Number(data.get(key))]],
-                  ),
-                ),
-              )
+            node.models.forEach((model, i) => {
+              const fields = Object.entries(values(model)).flatMap(([key, current]) => {
+                const next = Number(data.get(i + '-' + key))
+                return next === current ? [] : [[key, next]]
+              })
+              const mode = String(data.get(i + '-mode'))
+              if (fields.length || model.mode !== mode)
+                updateModel(el, Object.fromEntries(fields), model.mode === mode ? undefined : mode, i)
+            })
             if (name !== node.name) setField(el, 'name', name)
             if (description !== node.description) setField(el, 'description', description)
           })
@@ -266,22 +244,7 @@ export function PlaceDetails({ earth, node, copy }: { earth: Earth; node: Place;
           Place description
           <textarea readOnly={!writable} name="description" defaultValue={node.description} rows={2} />
         </label>
-        {m && writable && (
-          <details className="text-xs">
-            <summary>Model placement</summary>
-            <div className="grid grid-cols-2 gap-x-2">
-              {Object.entries(placement).map(([key, v]) => (
-                <label className="mm-field" key={key}>
-                  {key.length === 1 ? 'Scale ' + key : key}
-                  <input type="number" required name={key} step="any" defaultValue={v} />
-                </label>
-              ))}
-            </div>
-            <p className="mm-help">
-              Use degrees for angles and metres for altitude. The model keeps its original altitude mode.
-            </p>
-          </details>
-        )}
+        {writable && node.models.map((model, i) => <ModelFields model={model} index={i} earth={earth} key={i} />)}
         {writable && (
           <Button type="submit" size="xs">
             Apply changes
@@ -308,12 +271,12 @@ export function PlaceDetails({ earth, node, copy }: { earth: Earth; node: Place;
         </p>
       )}
       {node.kind === 'NetworkLink' && <LinkedDocument earth={earth} node={node} />}
-      {node.kind === 'Tour' && <EarthTour node={node} map={earth.map} />}
-      {node.model && (
-        <p className="mm-help">
-          {node.model.href} · {node.model.altitude} m · {node.model.mode} · heading {node.model.heading}°
+      {node.kind === 'Tour' && <EarthTour node={node} earth={earth} />}
+      {node.models.map((m, i) => (
+        <p key={i} className="mm-help">
+          {m.href} · {m.altitude} m · {m.mode} · heading {m.heading}°
         </p>
-      )}
+      ))}
       <div className="mm-button-row">
         {writable &&
           node.parts.map(({ geometry, altitudeMode }, i) => {

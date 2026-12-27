@@ -9,6 +9,9 @@
   Rebuilding the source on each frame makes a large time series disappear
   while MapLibre tiles it again. Re-evaluate local SuperOverlay regions on
   move end and retain the parent image as more detailed tiles load.
+  Keep the image layer mounted on a NetworkLink refresh. Decode the new
+  pixels before swapping them with their corners. Removing the previous
+  layer broke the refresh in `scripts/map-loading/setups/mmgis-linked-overlay.mjs`.
 
 - In Sentinel-2 Lab, keep the last complete scene and comparison together while a replacement loads. Identify the displayed choice and withhold the download until the new pair is ready so an export cannot describe the wrong map. Check both layers with `scripts/map-loading/setups/sentinel-lab.mjs`.
 

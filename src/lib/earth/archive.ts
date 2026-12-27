@@ -6,11 +6,14 @@ export interface Archive {
   files: Map<string, Uint8Array>
   original?: Uint8Array
   zipped: boolean
+  // Transient resources of a read-only HTTPS response. Never serialized to a KMZ.
+  timing?: { loadedAt: number; expires: number; minimum: number }
+  linked?: { documents: Map<string, Archive>; images: Map<string, Uint8Array> }
 }
 
 const MiB = 1024 * 1024
 export const MAX_IMPORT = 64 * MiB
-export async function readArchive(name: string, bytes: Uint8Array, field = false): Promise<Archive> {
+export async function readArchive(name: string, bytes: Uint8Array, field = false, remote = false): Promise<Archive> {
   const zipped = /\.kmz$/i.test(name) || (bytes[0] === 80 && bytes[1] === 75)
   const maxCompressedBytes = field ? 120_000_000 : MAX_IMPORT
   if (bytes.length > maxCompressedBytes) throw Error('File exceeds the import size limit.')
@@ -18,7 +21,7 @@ export async function readArchive(name: string, bytes: Uint8Array, field = false
   const files = await readBoundedLocalZip(bytes, {
     maxCompressedBytes,
     maxFileBytes: 32 * MiB,
-    maxTotalBytes: 128 * MiB,
+    maxTotalBytes: (remote ? 32 : 128) * MiB,
     maxEntries: 10000,
   })
   const candidates = [...files.keys()]

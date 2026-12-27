@@ -115,25 +115,42 @@ function AddContent({ earth, mission }: Pick<Props, 'earth' | 'mission'>) {
           Turn bookmarks into tour
         </Button>
       </div>
+      <p className="mm-help">
+        Select one DAE, glTF or GLB with its local BIN files and raster textures (16 MiB total). Use COLLADA for Google
+        Earth.
+      </p>
       <input
         type="file"
+        multiple
         ref={model}
         hidden
         aria-label="Choose local 3D model"
-        accept=".glb,.dae"
+        accept=".glb,.gltf,.dae,.bin,.jpg,.jpeg,.png,.gif,.webp"
         onChange={async (e) => {
-          const file = e.target.files?.[0]
+          const files = Array.from(e.target.files ?? [])
           e.target.value = ''
-          if (!file || !earth.map) return
+          if (!files.length || !earth.map) return
           try {
-            if (file.size > 16 * 1024 * 1024) throw Error('Choose a model up to 16 MiB.')
+            const models = files.filter((f) => /\.(dae|gltf|glb)$/i.test(f.name))
+            if (models.length !== 1) throw Error('Choose one model and its supporting files.')
+            if (files.length > 65 || files.reduce((sum, f) => sum + f.size, 0) > 16 * 1024 * 1024)
+              throw Error('Choose a model and up to 64 resources within 16 MiB.')
+            const file = models[0]
+            const resources = new Map<string, Uint8Array>()
             const center = earth.map.getCenter().wrap()
-            earth.update(
-              addModel(earth.book!.archive, file.name, new Uint8Array(await file.arrayBuffer()), [
-                center.lng,
-                center.lat,
-              ]),
+            for (const item of files) {
+              if (item === file) continue
+              if (resources.has(item.name)) throw Error('Duplicate model resource filename.')
+              resources.set(item.name, new Uint8Array(await item.arrayBuffer()))
+            }
+            const next = addModel(
+              earth.book!.archive,
+              file.name,
+              new Uint8Array(await file.arrayBuffer()),
+              [center.lng, center.lat],
+              resources,
             )
+            earth.update(next)
           } catch (e) {
             earth.onError(errorText(e))
           }

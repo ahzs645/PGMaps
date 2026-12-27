@@ -900,6 +900,7 @@ export default function DevMmgis() {
   )
   const earthLayers = earth.book && (
     <EarthLayers
+      key={earth.session?.key}
       book={earth.book}
       at={earth.at}
       onError={setError}

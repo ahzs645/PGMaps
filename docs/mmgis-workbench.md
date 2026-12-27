@@ -68,23 +68,68 @@ responses and their attachments.
   Styles use the normal StyleMap entry and inline overrides. Ground overlays
   support rotated boxes and gx quads. Screen overlays use CSS pixel, fractional
   and inset anchors. The georeferencing tool exports a compatible preview.
-- Inspect a tour to play FlyTo and Wait with the PGMaps recording timeline.
-  Add a saved PGMaps tour or turn mission bookmarks into a gx tour. Camera
-  altitude, range and pitch are approximated for the MapLibre viewport.
-  Roll, sound and animated updates stay in the file without playback.
-- The existing Three.js renderer draws local COLLADA and self-contained GLB
-  models at KML locations, with scale, orientation and terrain height. **Place
-  model at centre** adds a local file to a KMZ. Use COLLADA for Google Earth
-  compatibility. Up to 16 models (16 MiB each) and 256 distinct icons render.
-  The point underneath each model marks its ground location. Vector altitude
-  is retained, with geometry drawn on the map surface.
-- Opening a file never requests its remote resources. Local NetworkLinks use
-  archive paths, Region bounds and Lod pixel limits. The active branch updates
-  at the end of a gesture. A remote link requires **Load HTTPS link**, CORS and
-  a response within 15 seconds and 8 MiB. The request omits credentials,
-  redirects, referring page and map coordinates. Interval refresh is opt-in
-  while selected (30 seconds minimum). The linked response is read only.
-  Nested web links, view templates and remote imagery are left unrequested.
+
+### Play a tour
+
+Inspect a tour and choose **Play tour**. Pause, resume or drag **Tour position**
+to review a particular view. The player follows FlyTo and Wait, stops at a
+TourControl pause and applies local AnimatedUpdate visibility changes at the
+end of their duration. Seeking back or stopping removes temporary changes.
+Saving during playback keeps the original visibility in the document.
+**Play bundled sounds** enables up to 16 local SoundCue entries from the KMZ.
+The browser must support the audio format. External sounds stay silent.
+
+MapLibre supplies Camera placement, terrain and roll. The player approximates
+LookAt range, smooth flights and bounce arcs within map pitch and zoom limits.
+Individual moves, waits and delays are capped at 60 seconds. Other updates
+such as Create, Delete and changes to coordinates remain in the KML.
+
+Import PGMaps tour JSON or turn mission bookmarks into a gx tour. **Tour steps
+and export** lists the commands. **Download PGMaps tour** writes up to 200
+destinations and the waits and travel times between them. Use the KML or KMZ
+to keep the opening flight, roll, pauses, sounds and scene changes.
+
+### Place 3D models
+
+Choose **Place model at centre** and select one COLLADA (.dae), .glb or .gltf
+file together with any adjacent .bin buffers and raster textures. Include at
+most 64 supporting files and 16 MiB total. For nested texture folders, open a
+KMZ with the original paths or ResourceMap aliases. The model stays local.
+Use COLLADA when the KMZ also needs to open in Google Earth Pro.
+
+Inspect the placemark, expand **Model placement**, then adjust the location,
+heading, tilt, roll, scale or altitude mode. **Use map centre** fills in the
+current location. **Apply changes** saves the coordinates in the document.
+Each model in a MultiGeometry has its own controls. Three.js displays up to
+16 models at once. Geometry and textures depend on the installed Three.js
+loaders. The ground point marks the location. Vector heights survive edits,
+with geometry drawn on the surface. Up to 256 distinct icons render.
+
+### NetworkLinks and SuperOverlays
+
+Opening a file keeps web resources offline. Local NetworkLinks resolve inside
+the KMZ. The view selects tiles by Region bounds and Lod pixel limits after
+each gesture. To contact a server, inspect a link and choose **Load HTTPS link**.
+Requests use CORS and omit credentials, redirects and the referring page.
+Linked responses are read only. **Unload** clears the response.
+
+- **Load visible links and images** allows child KML, KMZ and overlay images
+  from that same HTTPS origin. Tile selection can reveal the viewed area.
+  While the link is selected, movement updates the tiles after 500 ms of rest,
+  reusing files from the last view. A tree can load up to four levels of child
+  documents and 64 resources, with three reads at once, 32 MiB expanded and
+  a 30-second limit for the child reads. Each response is limited to 8 MiB
+  and 15 seconds. Keep relative KMZ assets inside the archive.
+- **Send map bounds** separately enables the root link's viewFormat and
+  httpQuery parameters. Supported values include bounding box edges, map
+  dimensions, centre, heading, tilt, client name and KML version.
+- Automatic refresh is optional while the link is selected. It supports
+  intervals (30 seconds to one day), expiry (KML or HTTP), entering a region
+  and stopping the camera (1 to 60 seconds). A server's minimum refresh
+  period can increase the delay. An unsuccessful refresh leaves the last
+  successful response on display.
+
+### Saving and limits
 
 Untouched saves use the input bytes. Editing serializes the affected XML
 entry and rebuilds the ZIP with the other file contents intact. XML spacing,
@@ -97,8 +142,8 @@ entries, 32 MiB per file and 128 MiB expanded. The XML reader rejects DTDs
 and limits depth to 100 and elements to 250,000 per entry. A view indexes
 up to 25,000 places, 512 linked documents and 32 MiB of XML across 16 levels.
 It caches 256 parsed pages per archive. See `src/lib/earth/` for these limits,
-`document.test.ts` for round trips and `tests/e2e/mmgis-earth.spec.ts` for
-the browser workflow.
+`document.test.ts` and `compatibility.test.ts` for round trips and
+`tests/e2e/mmgis-earth.spec.ts` for the browser workflows.
 
 ## Boundaries and limits
 

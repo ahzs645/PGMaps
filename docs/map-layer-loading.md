@@ -212,6 +212,23 @@ Use `scripts/map-loading/setups/mmgis-kml.mjs` with `measure.mjs` at
 The browser test in `tests/e2e/mmgis-earth.spec.ts` separately checks overlay
 visibility, interaction, explicit network access and saving.
 
+The linked imagery check uses `scripts/map-loading/setups/mmgis-linked-overlay.mjs`
+with `--host example.invalid` and the same route. A mocked HTTPS link returns
+a KMZ containing a regional child KML and a blue raster. The next response
+is delayed by 350 ms and replaces the image with a green one. The previous
+implementation removed the tracked image layer and added a different one.
+The replacement now passes the decoded bitmap and corners to the same
+`MapImageLayer`. The browser test also checks a failed refresh.
+
+| Linked imagery | Drag frames | Zoom in | Zoom out | Refresh frames | Missing during refresh | Requests during gestures / refresh |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original layer | 169 | 34 | 46 | 6 | 6 | 0 / 1 |
+| In-place image update | 161 | 34 | 50 | 5 | 0 | 0 / 1 |
+
+The second run had zero fully empty frames in all four phases. The test
+tracks the same feature path across responses. Frame times on this
+software renderer do not predict device performance.
+
 ### Sentinel-2 Lab
 
 The [Lytton comparison](sentinel-lab.md) keeps a georeferenced photograph and its dim surroundings on each map. A change of method, metric or site keeps the previous comparison visible and named until the replacement is ready. The failure test in `tests/e2e/sentinel-lab.spec.ts` checks retry and prevents an export while the requested pair is unavailable.
@@ -1514,6 +1531,11 @@ On 21 December 2026, an iPhone 17 simulator running iOS 27.2 opened these real f
 Cancelling another 093B096 import left the four images and three numeric grids intact. Readings on reduced grids use the nearest original cell to the saved cell centre. Comparisons use that source location, which can differ from the precise tap location. The 512 MiB input limit is a guardrail. The largest file exercised here was 397.8 MB.
 
 ## Not built
+
+- Earth image refresh keeps a layer when its document path and drawing
+  order stay stable. A server that rearranges its feature tree can still
+  replace individual layers. Remote SuperOverlay requests follow explicit
+  consent and a settled map view to limit requests to public servers.
 
 Known gaps, so nobody assumes they are covered.
 
