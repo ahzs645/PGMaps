@@ -83,11 +83,13 @@ export function AnalysisPanel({
       {analysis ? (
         <>
           <Text>
-            {'First place held in ' +
-              Math.round(100 * analysis.scenario.stableTopShare) +
-              '% of weight trials. Mean rank change ' +
-              analysis.scenario.averageRankShift.toFixed(1) +
-              '.'}
+            {analysis.scenario.stableTopShare === null || analysis.scenario.averageRankShift === null
+              ? 'Weight trials not tested.'
+              : 'First place held in ' +
+                Math.round(100 * analysis.scenario.stableTopShare) +
+                '% of weight trials. Mean rank change ' +
+                analysis.scenario.averageRankShift.toFixed(1) +
+                '.'}
           </Text>
           <Supporting>Rank and score ranges for the highest scores</Supporting>
           {analysis.scoredRegions.slice(0, 5).map(({ region, rankInterval, scoreInterval, rankConfidence }) => (

@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { SCORE_BUILDER_EXAMPLES, getScoreDataSourcesForWeights, ZERO_WEIGHTS } from '../constants'
+import {
+  SCORE_BUILDER_EXAMPLES,
+  SCORE_METRICS,
+  SCORE_PRESETS,
+  getScoreDataSourcesForWeights,
+  ZERO_WEIGHTS,
+} from '../constants'
+import { METRIC_PARTS } from '../constants/metricParts'
 import {
   createInitialScoreBuilderState,
   getSelectedRegionLevel,
   scoreBuilderReducer,
 } from '../hooks/scoreBuilderReducer'
+import { getUnavailableWeightedMetrics, metricToDataSource } from './metrics'
 import { exampleCatalogue, exampleGroups } from './recipeCatalogue'
 
 describe('Index Lab recipes', () => {
@@ -40,6 +48,27 @@ describe('Index Lab recipes', () => {
     for (const value of [10, 0]) {
       state = scoreBuilderReducer(state, { type: 'setWeight', metric: 'parkDensity', value })
       expect(state.enabledDataSources).toEqual(expect.arrayContaining(required))
+    }
+  })
+  it('switches on every dataset the parts of a metric come from', () => {
+    const sourceOf = (key: string) => metricToDataSource(SCORE_METRICS.find((metric) => metric.key === key)!.category)!
+    for (const [key, parts] of Object.entries(METRIC_PARTS)) {
+      const sources = getScoreDataSourcesForWeights({ ...ZERO_WEIGHTS, [key]: 10 })
+      expect(sources, key).toEqual(expect.arrayContaining([sourceOf(key), ...parts!.map(sourceOf)]))
+    }
+    expect(getScoreDataSourcesForWeights({ ...ZERO_WEIGHTS, shadeGap: 100 })).toEqual(['heatShade', 'deprivation'])
+  })
+  it('opens every preset and example with no dataset missing', () => {
+    const recipes = [
+      ...SCORE_BUILDER_EXAMPLES,
+      ...SCORE_PRESETS.map((preset) => ({ ...preset, dataSources: getScoreDataSourcesForWeights(preset.weights) })),
+    ]
+    for (const { key, weights, dataSources } of recipes) {
+      // Boundary mismatches are not about sources: a preset is offered where its metrics exist.
+      const off = [...getUnavailableWeightedMetrics(SCORE_METRICS, weights, dataSources, 'census')]
+        .filter(([, problem]) => problem.source)
+        .map(([metric, problem]) => `${metric} needs ${problem.source}`)
+      expect(off, key).toEqual([])
     }
   })
 })

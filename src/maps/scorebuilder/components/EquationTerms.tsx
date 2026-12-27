@@ -53,7 +53,7 @@ export function EquationTerms({
       term,
       group,
       note: overlapFor(model, key)?.note ?? null,
-      inactive: Boolean(unavailable) || !term.effect.counted,
+      inactive: Boolean(unavailable && unavailable.reason !== 'partOff') || !term.effect.counted,
       onChange: (value: number) => onWeightChange(key, value),
       onRemove: () => onWeightChange(key, 0),
     }

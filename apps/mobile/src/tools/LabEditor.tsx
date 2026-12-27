@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { Text as Label, View } from 'react-native'
 import Svg, { Circle, Line } from 'react-native-svg'
 import { cameraFor } from '@/lib/mapApps/places'
-import { describeAssociation, type CorrelationResult } from '@/maps/scorebuilder/lib/correlation'
+import { bothPerLandArea, describeAssociation, type CorrelationResult } from '@/maps/scorebuilder/lib/correlation'
 import { formatMetricValue, getMetricDescription, getMetricLabel } from '@/maps/scorebuilder/lib/metrics'
 import type { ScoreMetricKey } from '@/maps/scorebuilder/types'
 import { SegmentedPicker } from '../components/native/SegmentedPicker'
@@ -213,7 +213,13 @@ function Scatter({ series, locate }: { series: CorrelationResult; locate: (id: s
       <ListItem onPress={() => locate(picked.regionId.split(':').at(-1)!)}>Show area on map</ListItem>
       <FieldGroup.SectionFooter>
         <Text>
-          {[association.strength + ' association.', association.note, 'Correlation does not establish cause.']
+          {[
+            association.strength + ' association.',
+            association.note,
+            bothPerLandArea(metricX, metricY) &&
+              'Both measures are divided by land area, so small areas read high on both and this looks stronger than it is.',
+            'Correlation does not establish cause.',
+          ]
             .filter(Boolean)
             .join(' ')}
         </Text>

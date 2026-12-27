@@ -42,6 +42,13 @@ describe('getMetricUnavailability', () => {
     expect(result?.source).toBeUndefined()
   })
 
+  it('says when a dataset a metric is partly worked out from is off', () => {
+    const result = getMetricUnavailability(metric('shadeGap'), ['heatShade'], 'census')
+    expect(result).toMatchObject({ reason: 'partOff', source: 'deprivation' })
+    expect(getMetricUnavailability(metric('shadeGap'), ['heatShade', 'deprivation'], 'census')).toBeNull()
+    expect(getMetricUnavailability(metric('crimePerCapita'), ['crime'], 'census')?.source).toBe('census')
+  })
+
   it('treats custom metrics with no backing source as always available', () => {
     const custom: ScoreMetricDefinition = { ...metric('parkDensity'), key: 'custom_thing', category: 'custom' }
     expect(getMetricUnavailability(custom, [], 'census')).toBeNull()

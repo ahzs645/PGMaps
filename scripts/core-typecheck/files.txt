@@ -714,6 +714,7 @@ src/maps/scorebuilder/lib/metricOptions.ts
 src/maps/scorebuilder/lib/publishedIndices.ts
 src/maps/scorebuilder/lib/scoredRows.ts
 src/maps/scorebuilder/lib/scoreTrials.ts
+src/maps/scorebuilder/lib/unmeasured.ts
 src/maps/scorebuilder/lib/parseUserDataset.ts
 src/maps/scorebuilder/lib/visibleRankings.ts
 src/maps/scorebuilder/state/controls.ts

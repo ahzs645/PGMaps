@@ -143,6 +143,8 @@ function ProjectScoreMapPreviewContent({
     bcEnviroScreenRowsByLhaCode: datasets.bcEnviroScreen.rowsByLhaCode,
     climateHealthRowsByDauid: datasets.climateHealthRowsByDauid,
     publishedIndexRowsByCode: datasets.publishedIndexRowsByCode,
+    // The preview draws a score, which needs a value for every area.
+    leaveOutUnmeasured: false,
   })
 
   const results = useScoreBuilderResults({
