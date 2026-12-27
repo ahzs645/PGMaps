@@ -40,8 +40,7 @@ export function SkiLookOptions({
 }) {
   const name = useId()
   return (
-    // Focusable, so a press on a picture keeps the focus in the Layers panel, which closes when it goes elsewhere.
-    <div className="space-y-3 text-xs outline-none" tabIndex={-1}>
+    <div className="space-y-3 text-xs">
       <fieldset className="min-w-0">
         <legend className="mb-1.5 font-semibold uppercase tracking-wide text-foreground">Map look</legend>
         <div className="grid grid-cols-3 gap-1.5">
