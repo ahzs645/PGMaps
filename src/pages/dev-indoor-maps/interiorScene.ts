@@ -92,7 +92,8 @@ export function interiorScene(
   })
   twoTone(floor.stairs, colours.stairs, tints.treads)
   const walls = twoTone(floor.walls, colours.wallTop, colours.wallSide)
-  walls.scale.y = plan ? 0.003 : 1
+  const counters = twoTone(floor.counters ?? [], colours.counter, colours.counterSide)
+  for (const mesh of [walls, counters]) mesh.scale.y = plan ? 0.003 : 1
   if (!plan) faces(floor.doors, colours.opening)
   if (floor.openings) faces(openingFaces(floor, plan, false), colours.opening)
   const roomDoors = floor.openings && faces(openingFaces(floor, plan, true), colours.opening)

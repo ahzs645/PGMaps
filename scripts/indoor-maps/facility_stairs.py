@@ -2,37 +2,6 @@
 import numpy as np
 import shapely as sh
 
-from sport_stairs import doorway_walls
-
-
-def stair_walls(plan):
-    """Omit CAD tread pairs interpreted as solid walls, including the break
-    across the west return. Keep the divider and outside walls at both ends.
-    The north partition is below the run at the break on Lower.
-    """
-    level = plan['id']
-    if level == '14-3':
-        # The far cross rails on Upper are above the first return tread.
-        # Cut them back to the extent of the divider on the Lower plan.
-        return [273, 291]
-    if level == '11-2':
-        # The upper divider is repeated one grid cell across the landing.
-        return [28]
-    if level not in ('14-1', '14-2'):
-        return []
-    lower = level == '14-1'
-    omit = doorway_walls(plan) if lower else []
-    x0, z0, x1, z1 = sh.bounds(sh.polygons(np.reshape(plan['walls'], (-1, 4, 2)))).T
-    west = (x0 >= -124) & (x1 <= -86) & (z0 >= 399) & (z1 <= 419)
-    if lower:
-        west |= (x0 >= -116) & (x1 <= -102) & (z0 >= 374) & (z1 <= 394)
-        # Leave the east wall enclosing the west return.
-        west &= x1 <= -102
-        west |= (x0 >= -24) & (x1 <= -17) & (z0 >= -257) & (z1 <= -235)
-    else:
-        west |= (x0 == -106) & (x1 == -97) & (z0 == 396) & (z1 == 410)
-    return sorted(omit + np.flatnonzero(west).tolist())
-
 
 def stair_runs(level):
     """Each run includes its first and last cross sections. Use the same
@@ -130,8 +99,8 @@ def stair_runs(level):
         # S103 / S303 and S104 / S304. Both start on the right even
         # though their entry doors are mirrored. The centre return is
         # common to the two cutaways. There is no stop on Main.
-        for a, b, c, d in [(-719, -708, -704, -694), (446, 456, 460, 470)]:
-            left, right = (a, d + 1) if a < 0 else (a - 1, d)
+        for a, b, c, d in [(-719, -708, -704, -693), (445, 456, 460, 470)]:
+            left, right = a, d
             if lower:
                 landing(0, left, 42, right, 54)
                 along(10, 0, 2667, c, d, 54, 86)
@@ -153,20 +122,19 @@ def stair_runs(level):
 # Each repair is confined to the well or the surveyed doorway returns.
 WELL_FILLS = {
     '14-1': [(-146, 373, -86, 419), (-34, 378, 16, 417)],
-    '14-2': [(-146, 373, -86, 419), (-34, 376, 32, 418), (18, -256, 37, -235)],
+    '14-2': [(-146, 373, -86, 419), (-34, 376, 32, 418), (18, -256, 56, -203)],
     '14-3': [(-33, 373, 23, 418), (-719, 42, -693, 97), (445, 42, 470, 97)],
     '11-2': [(-43, -166, -10, -145), (-10, -166, 13, -150)],
 }
 
 
-def stair_details(plan):
+def stair_details(level):
     """Store top quads and only exposed vertical faces, all in millimetres.
 
     Splitting the edges at every junction lets one long landing meet both
     flights, including offset or splayed ones. Neighbouring steps share
     one riser. Return the outside edges to the floor to close each well.
     """
-    level = plan['id']
     tops, edges = [], []
     for count, start, end, *coords in stair_runs(level):
         stations = np.linspace(*np.reshape(coords, (2, 2, 2)) * 100, count + 1).round().astype(int)
@@ -217,14 +185,4 @@ def stair_details(plan):
                     if soffit(lo) < soffit(hi):
                         sides.append([soffit(lo), soffit(hi), *edge])
 
-    # Keep untouched CAD triangles intact. Replace only around the wells.
-    wells = sh.union_all([step for row, step in zip(tops, steps) if row[0] <= 0])
-    slab = sh.polygons(np.reshape(plan['fill'], (-1, 3, 2))*100)
-    omitted = np.flatnonzero(sh.area(sh.intersection(slab, wells)) > 0)
-    patch = sh.union_all(slab[omitted])
-    landings = sh.union_all([sh.box(*np.multiply(rect, 100)) for rect in WELL_FILLS.get(level, [])])
-    patch = patch.union(landings.difference(sh.union_all(slab)))
-    changed = sh.difference(patch, wells, grid_size=1)
-    fill = [int(v) for t in sh.get_parts(sh.constrained_delaunay_triangles(changed))
-            for p in t.exterior.coords[:-1] for v in p]
-    return dict(tops=tops, sides=sides, thickness=thickness, edges=edges, omit=omitted.tolist(), fill=fill)
+    return dict(tops=tops, sides=sides, thickness=thickness, edges=edges)

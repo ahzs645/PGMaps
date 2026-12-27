@@ -26,6 +26,8 @@ export interface IndoorWay {
   y: number
   to: { floor: Storey | 'outdoors'; at: Spot; y: number }
   label: string
+  /** Only out: `waysIn` leaves it away. */
+  exit?: true
 }
 
 const FOOT = 0.3048
@@ -148,12 +150,12 @@ export function indoorWays(network: Walking, floor: Storey, graph?: RouteGraph, 
   const climbs = graph && !isLevel(floor) ? climbsFrom(graph, floor, settle) : []
   return [
     ...doors.flatMap((door): IndoorWay[] => {
-      const { at, out, sill } = door
+      const { at, out, sill, exit } = door
       const beside = (metres: number) => [at[0] + out[0] * metres, at[1] + out[1] * metres]
       const inside = settle(floor, beside(-CLEAR), zeroOf(floor) + sill)
       if (!inside) return []
       const to = { floor: 'outdoors' as const, at: campusSpot(venue, beside(CLEAR)), y: doorSill(door) }
-      return [{ kind: 'door', ...inside, to, label: 'Go outside' }]
+      return [{ kind: 'door', ...inside, to, label: 'Go outside', ...(exit && { exit }) }]
     }),
     ...stairs,
     ...climbs.filter(

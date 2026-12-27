@@ -568,22 +568,12 @@ try {
     open.push(outlines())
   }
   const facilityCells = local('facility-cells.json')
-  for (const { id: level, fill: slab, walls, doors: openings } of local('facility-floors.json').floors) {
-    const { cells, walls: added, doors: addedDoors, passages, omitWalls } = facilityCells[level]
+  for (const [level, { floor, walls, counters, doors: spans, cells }] of Object.entries(facilityCells)) {
     const { fill, rings: outlines, at } = grid(level)
-    const shapes = (flat, corners, unit) =>
-      Array.from({ length: flat.length / (2 * corners) }, (_, i) =>
-        flat.slice(2 * corners * i, 2 * corners * (i + 1)).map((v) => unit * v),
-      )
-    // Plans are in decimetres and the reviewed fills at their doorways in millimetres.
-    for (const triangle of shapes(slab, 3, 100)) fill([triangle], 1)
-    for (const { rings, use: purpose } of cells) if (purpose === 'walkway') fill(rings, 1)
-    const standing = shapes(walls, 4, 100).filter((_, i) => !omitWalls.includes(i))
-    for (const wall of [...standing, ...shapes(added, 4, 100)]) fill([wall], 0)
-    for (const triangle of shapes(passages, 3, 1)) fill([triangle], 1)
+    for (const { rings } of floor) fill(rings, 1)
+    for (const { rings } of [...walls, ...counters]) fill(rings, 0)
     const closed = []
     // Doors as [middle, a step to one side, a step to the other], and the closed rooms beside them.
-    const spans = [...openings, ...addedDoors].map((v) => 100 * v)
     const sills = Array.from({ length: spans.length / 4 }, (_, i) => {
       const [x, z, u, v] = spans.slice(4 * i, 4 * i + 4)
       const [dx, dz] = [((v - z) / Math.hypot(u - x, v - z)) * 500, ((x - u) / Math.hypot(u - x, v - z)) * 500]

@@ -91,8 +91,8 @@ describe('the doors on the closed buildings', () => {
   it('has its sill on its own floor', () => {
     for (const door of doors) {
       const above = doorSill({ ...door, lift: 0 }) - storeyElevation(door.storey)
-      // Building 08, 09 and 10 have split levels.
-      expect(Math.abs(above), door.id).toBeLessThan(2.3)
+      // Building 08, 09 and 10 have split levels, and one door is at the turn of a stair.
+      expect(Math.abs(above), door.id).toBeLessThan(door.id === '14-1 gymnasium stair' ? 2.7 : 2.3)
       expect(door.width >= 1.5 && door.width <= 2.4, door.id).toBe(true)
     }
   })

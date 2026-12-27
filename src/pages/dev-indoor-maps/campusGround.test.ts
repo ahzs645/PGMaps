@@ -1159,7 +1159,7 @@ describe('Northern Sport Centre CAD exterior', () => {
     expect(visible.some((index) => positions[index * 3 + 1] === 0)).toBe(false)
     // Without the buried part of the end walls in the depth mask, a strip
     // of terrain runs between the visible wall and the court in 3D.
-    for (const end of [-72.2, 47.4]) {
+    for (const end of [-72.22, 47.4]) {
       expect(visible.some((i) => Math.abs(positions[i * 3] - end) < 0.01 && positions[i * 3 + 1] === 4)).toBe(true)
     }
     for (const x of [-40, 25]) {
