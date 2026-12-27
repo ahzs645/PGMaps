@@ -55,16 +55,17 @@ precision mediump float;
 in vec2 v_at;
 in float v_alpha;
 uniform sampler2D u_trees;
+uniform vec3 u_tint;
 out vec4 colour;
 void main() {
-  colour = texture(u_trees, v_at) * v_alpha;
+  colour = texture(u_trees, v_at) * vec4(u_tint, 1.0) * v_alpha;
   if (colour.a < 0.01) discard;
 }`
 
 const CORNERS = new Float32Array([-0.5, 0, 0.5, 0, -0.5, 1, 0.5, 1])
 
-/** Every tree as one small picture standing on the ground, in a single draw. */
-export function treeLayer(id: string, forest: Forest): CustomLayerInterface {
+/** Every tree as one small picture standing on the ground, in a single draw. `tint` is what the picture is multiplied by. */
+export function treeLayer(id: string, forest: Forest, tint = '#ffffff'): CustomLayerInterface {
   let map: MapLibreMap | null = null
   let program: WebGLProgram | null = null
   let vao: WebGLVertexArrayObject | null = null
@@ -74,6 +75,7 @@ export function treeLayer(id: string, forest: Forest): CustomLayerInterface {
   const uniforms = new Map<string, WebGLUniformLocation | null>()
   const instances = new Float32Array(forest.count * FLOATS)
   const matrix = new Float32Array(16)
+  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(tint.slice(at, at + 2), 16) / 255)
 
   const compile = (gl: WebGL2RenderingContext, type: number, source: string) => {
     const shader = gl.createShader(type)!
@@ -107,7 +109,7 @@ export function treeLayer(id: string, forest: Forest): CustomLayerInterface {
       if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost())
         throw new Error(gl.getProgramInfoLog(program) ?? 'The tree shader did not link')
       for (const shader of shaders) gl.deleteShader(shader)
-      for (const name of ['matrix', 'right', 'up', 'metre', 'heights', 'least', 'centre', 'shown', 'trees'])
+      for (const name of ['matrix', 'right', 'up', 'metre', 'heights', 'least', 'centre', 'shown', 'trees', 'tint'])
         uniforms.set(name, gl.getUniformLocation(program, `u_${name}`))
 
       vao = gl.createVertexArray()
@@ -183,6 +185,7 @@ export function treeLayer(id: string, forest: Forest): CustomLayerInterface {
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, texture)
       gl.uniform1i(uniforms.get('trees')!, 0)
+      gl.uniform3f(uniforms.get('tint')!, red, green, blue)
       if (heights) {
         gl.enable(gl.DEPTH_TEST)
         gl.depthFunc(gl.LEQUAL)

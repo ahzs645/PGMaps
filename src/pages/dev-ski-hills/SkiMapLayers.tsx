@@ -7,7 +7,7 @@ import { addSymbolImage } from '@/lib/mapSheet/mapSymbols'
 import { routeFeatures, type DrawnRoute } from './routePlan'
 import type { GroundPoint } from '@/lib/geo/terrainFraming'
 import { IMAGE_RATIO, MAP_SIGNS } from './mapSigns'
-import { WINTER } from './winterStyle'
+import { WINTER, type WinterPalette } from './winterStyle'
 import {
   AREA_NAME_SIZE,
   ARROW_OPACITY,
@@ -577,6 +577,7 @@ export function SkiMapLayers({
   selected,
   ratings,
   winter,
+  palette,
   cursor,
   route,
   onSelect,
@@ -591,6 +592,7 @@ export function SkiMapLayers({
   ratings: ReadonlySet<Rating>
   /** The winter map, not imagery, which has the cut runs in it already. */
   winter: boolean
+  palette: WinterPalette
   /** A place on the chosen line the profile is pointing at. */
   cursor: [number, number] | null
   route: DrawnRoute | null
@@ -752,6 +754,12 @@ export function SkiMapLayers({
     for (const id of ['ski-groomed-edge', 'ski-groomed'])
       map.setLayoutProperty(id, 'visibility', winter ? 'visible' : 'none')
   }, [map, isLoaded, hill, report, winter])
+
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    map.setPaintProperty('ski-groomed-edge', 'line-color', palette.groomedEdge)
+    map.setPaintProperty('ski-groomed', 'line-color', palette.groomed)
+  }, [map, isLoaded, hill, report, boundarySign, palette])
 
   const picking = onPick != null
   useEffect(() => {

@@ -9,7 +9,7 @@ import type { TerrainBand } from './terrainOptions'
  */
 export type RideEntry = { package: string; forest: ForestZone }
 
-/** The hills on the page. `build_hills.py` and `build_forest.py` build their files and `read_report.py` the resort's report, in `scripts/ski-hills`. */
+/** The hills on the page. `build_hills.py`, `build_forest.py` and `build_horizon.py` build their files and `read_report.py` the resort's report, in `scripts/ski-hills`. */
 const assets = import.meta.glob<string>(['./data/*.json', './data/*-cover.webp', './data/*-trees.bin'], {
   query: '?url',
   import: 'default',
@@ -26,6 +26,8 @@ export const HILLS = Object.values(skiDestinations).map((hill) => ({
   url: required(hill.id + '.json'),
   coverUrl: required(hill.id + '-cover.webp'),
   treesUrl: required(hill.id + '-trees.bin'),
+  /** When each run and lift is in the sun (`sunHours.ts`). */
+  horizonUrl: required(hill.id + '-horizon.json'),
   reportUrl: assets['./data/' + hill.id + '-report.json'] ?? null,
 })) satisfies ReadonlyArray<{ ride: RideEntry; terrainBand: TerrainBand }>
 
