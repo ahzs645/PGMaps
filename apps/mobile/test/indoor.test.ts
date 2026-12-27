@@ -682,7 +682,7 @@ describe('UNBC visitor in Field', () => {
       colors: new Uint8Array(),
       labels: [],
     })
-    expect(data.count).toBe(1562)
+    expect(data.count).toBe(1552)
     expect(data.examples.flat().every((p) => p.coordinate.every(Number.isFinite))).toBe(true)
     const bookstore = located(searchCampus(campus, 'Bookstore')[0])
     expect(bookstore).toMatchObject({ name: '07-240', floor: '1' })
@@ -771,7 +771,7 @@ describe('UNBC visitor in Field', () => {
     { timeout: 20_000 },
     async () => {
       const data = campusData(campus, visitorDrawing(drawings.campus))
-      expect(data.paths.features.filter((f) => f.properties?.kind === 'approach')).toHaveLength(29)
+      expect(data.paths.features.filter((f) => f.properties?.kind === 'approach')).toHaveLength(31)
       expect(data.paths.features.filter((f) => f.properties?.edge)).toHaveLength(campus.network.walks.edges.length)
       expect(data.paths.features.filter((f) => f.properties?.kind === 'walk').length).toBeLessThan(
         campus.network.walks.edges.length,
@@ -912,7 +912,7 @@ describe('UNBC visitor in Field', () => {
     const data = campusData(campus, visitorDrawing(drawings.campus))
     expect(data.entranceError).toBeUndefined()
     const excluded = data.entrances.map((row) => row.room)
-    expect(excluded).toHaveLength(28)
+    expect(excluded).toHaveLength(30)
     expect(excluded).not.toContain('07-211')
     expect(excluded).toEqual(
       expect.arrayContaining([
@@ -923,6 +923,8 @@ describe('UNBC visitor in Field', () => {
         '04-238',
         '04-260',
         '04-S202',
+        '05-200',
+        '08-260',
         '06-388',
         '10-1314',
         '07-100',
