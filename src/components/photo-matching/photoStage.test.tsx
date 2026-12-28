@@ -26,6 +26,9 @@ const camera = {
   vfov: 50,
   width: 400,
   height: 300,
+  focalPx: 322,
+  k1: 0,
+  k2: 0,
 }
 const comparison = {
   zoomView: FIT_VIEW,
