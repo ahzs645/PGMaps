@@ -12,8 +12,10 @@ The [iPhone 17 simulator walkthrough](#simulator-run-11-december-2026) covers li
 Physical camera, GPS, sharing and airplane mode checks for both platforms are listed under
 [First device run](#first-device-run).
 
-Use the **Release** workflow in Xcode Cloud for [TestFlight releases](TESTFLIGHT.md).
-Start it manually on `main` to distribute to both TestFlight groups. The Mac mini (`ios-mini`) is the fallback
+To [release a beta from main](TESTFLIGHT.md#release-from-main-with-a-git-tag), push a new
+`field-testflight-` tag on the tested commit. Xcode Cloud runs **Release** and distributes
+the build to both TestFlight groups. [Manual starts on main](TESTFLIGHT.md#manual-release)
+remain available. The Mac mini (`ios-mini`) is the fallback
 for releases and the default for simulator tests. Do not use EAS Build.
 
 ## What this version does
@@ -134,6 +136,14 @@ On a new point choose **Site visit** to link an inspection, see the UTC date and
 For manual lines and polygons, enable snapping from the ruler and use **Edit** to select a vertex. Cycle to a different vertex, tap the map to move it, or choose **Remove**. In Notes, choose **Edit vertices** to reopen a saved drawing. Recorded tracks keep their original geometry. Both clients import GPX tracks, routes and waypoints and export GPX waypoints and tracks. Use **Open field notes** to select simple 2D layers in a WGS84 or BC Albers GeoPackage or a Shapefile ZIP with projection and attribute files. Imported copies use WGS84. Export a new GeoPackage in Explorer. Under **Team revisions**, merge a file manually or keep copies of matching IDs and save a new snapshot. Each snapshot includes all notes, photos and exact locations.
 
 ### Library
+
+**Field → Notes → Trails** shows saved routes and recordings. Paste a direct HTTPS address ending in `.gpx` or a [Hiking Prince George trail page](https://hiking.princegeorge.tech/garvins-canyon-bc/) with an embedded Waymark track. Choose **Open link** to preview. For a private Google Drive file, save the `.pgmaps.json` list or GPX to Files and choose **Open GPX or shared list…**. On iOS you can also use **Share → PGMaps Field** on a GPX in Files. Choose **Save to library** to keep a copy. A GPX and a shared list of the same walk can create different items, so choose one format.
+
+Filter by **Loop**, **Out and back**, **Point to point** or **Viewpoints**. The app estimates the trail type from the path. Correcting the label keeps its geometry and length. Open a trail to see nearby places, show it on the main map or save street tiles along the route for offline use. While within 100 m of the line, choose **Save viewpoint here** to save a GPS point locally. You can also mark an existing library waypoint as a viewpoint.
+
+On a point-to-point trail, **Save out-and-back copy** creates a planned route that retraces the same line. The original stays in your library. The option appears when the complete return route fits within 5,000 vertices.
+
+Choose **Export GPX…** on an item or a list, then **Save to Files** or a share destination. A trail also offers an export with its nearby places. Check **Private copy** and the names before sharing. A GPX keeps waypoints, route lines and recorded track heights. Use a PGMaps list to keep the full library labels, colours and sources.
 
 **Field → Notes → Library** keeps saved places, routes, tracks and areas in folders and lists (`src/library/`). Search, filter by kind and sort by name, kind, date or **Nearest** to the GPS fix. In **Notes**, **Save to library** copies a note, a placed point, a drawn shape or a finished GPS track; saving the same thing twice keeps one copy. An item's page renames it, moves it to a folder, adds it to a list or shows it on the map. A list's page reorders, removes, renames, shares or deletes. **Show on map** draws the list or item, with waypoints grouped when they crowd; close the notice to clear it.
 
