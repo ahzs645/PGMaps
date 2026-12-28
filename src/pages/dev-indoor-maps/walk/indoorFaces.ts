@@ -10,6 +10,14 @@ import { campusSpot, frameOf } from './venueFrames'
 export type Spot = readonly [number, number, number]
 type Rgb = readonly [number, number, number]
 
+/** Twice the area of a triangle that nobody sees, square metres: 3 mm by 3 mm. The drawings have thousands. */
+const SPECK = 2e-5
+/** Twice the area of a triangle. */
+const areaOf = (a: Spot, b: Spot, c: Spot) => {
+  const [ux, uy, uz, vx, vy, vz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2], c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+  return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx)
+}
+
 /** How much light a face gets. The map lights the same materials this way, but it never looks up at one. */
 const lightOf = (nx: number, ny: number, nz: number, up: boolean) =>
   Math.abs(ny) > 0.75 ? (up ? 1 : 0.9) : 0.86 + 0.1 * nx * nx - 0.08 * nz * nz
@@ -76,7 +84,8 @@ export function collector(venue: Venue, zero: number, dark: boolean) {
     // Along a wall whichever way round its corners are, so the joints of its two triangles meet.
     let [tx, tz] = [z / run, -x / run]
     if (tx < 0 || (tx === 0 && tz < 0)) [tx, tz] = [-tx, -tz]
-    for (let k = 1; k + 1 < corners.length; k++)
+    for (let k = 1; k + 1 < corners.length; k++) {
+      if (areaOf(a, corners[k], corners[k + 1]) < SPECK) continue
       for (let n = 0; n < 3; n++) {
         const at = n && k + n - 1
         const [cx, py, cz] = corners[at]
@@ -88,6 +97,7 @@ export function collector(venue: Venue, zero: number, dark: boolean) {
         else if (level) list.face.push(turn[0] * px + turn[2] * pz, turn[1] * px + turn[3] * pz, row)
         else list.face.push(px * tx + pz * tz, py + zero, row)
       }
+    }
   }
   const parts = (clear: Record<string, number>): Part[] =>
     [...lists].map(([id, { at, tint, face }]) => ({

@@ -12,11 +12,14 @@ import { outdoorsDrop, slabOf, type HeightGrid } from './storeys'
 /** What one can look through. */
 export const isGlass = (material: string) => /glass|pane$|window$|curtain|skylight/.test(material)
 const isBar = (material: string) => /frame|rail|trim|silver-metal|glulam/.test(material)
+/** A bar is slender. What is wider and higher than this is a sheet behind the panes, and has holes for them as a wall has. */
+const SHEET = 1
+const isSheet = ({ from, to, low, high }: Face) => to - from > SHEET && high - low > SHEET
 /** Rooms' own walls and slabs that show in the closed exterior. The floors have better ones. */
 const isInside = (material: string) => material === 'plaster'
 
-/** A pane lies this close to the wall that it is a window of. */
-const PROUD = 0.2
+/** A pane lies this close to the wall that it is a window of. The stone by the courtyard stands 0.24 m before its glass. */
+const PROUD = 0.3
 /** The Forestry Laboratory's windows are pale plates this wide and high, a little over a floor. */
 const PLATE = 1.2
 
@@ -113,40 +116,78 @@ export function without(shape: Point[], planes: ((p: Point) => number)[]) {
   return rest
 }
 
+/** Bars between two panes are at most this wide, and the band between two rows this high. */
+const [BETWEEN, BAND] = [0.25, 0.4]
+/** Panes this close to one plane are of one window, metres. */
+const PLANE = 0.06
+export type Window = Pick<Face, 'off' | 'from' | 'to' | 'low' | 'high'> & { way: [number, number] }
+export const parallel = (a: readonly number[], b: readonly number[]) => Math.abs(a[0] * b[0] + a[1] * b[1]) > 0.9995
+/** How far a window's glass is from a wall beside it. Not from their distances to the middle of the campus: a tenth of a degree is much there. */
+export function apart({ way, off, from, to }: Window, wall: readonly (readonly [number, number, number])[]) {
+  const middle = (from + to) / 2
+  let [sum, all] = [0, 0]
+  for (const [x, , z] of wall) {
+    // The wall's own height off the plane at the window, from its corners on both sides of that.
+    const weight = 1 / (0.1 + Math.abs(x * way[0] + z * way[1] - middle))
+    sum += weight * (off - (z * way[0] - x * way[1]))
+    all += weight
+  }
+  return sum / all
+}
+
+/** Metres to a side of the squares that windows are looked up by, and how far beside a wall they are looked for. */
+const [SQUARE, REACH] = [4, 1]
+/** Windows by where they are on the plan. */
+export function byPlace<W extends Window>(windows: readonly W[]) {
+  const squares = new Map<string, W[]>()
+  const each = (xs: number[], zs: number[], by: number, visit: (key: string) => void) => {
+    const [x0, x1, z0, z1] = [Math.min(...xs) - by, Math.max(...xs) + by, Math.min(...zs) - by, Math.max(...zs) + by]
+    for (let i = Math.floor(x0 / SQUARE); i <= Math.floor(x1 / SQUARE); i++)
+      for (let k = Math.floor(z0 / SQUARE); k <= Math.floor(z1 / SQUARE); k++) visit(i + ' ' + k)
+  }
+  for (const one of windows) {
+    const { way, off, from, to } = one
+    const [xs, zs] = [
+      [from, to].map((at) => at * way[0] - off * way[1]),
+      [from, to].map((at) => at * way[1] + off * way[0]),
+    ]
+    each(xs, zs, 0, (key) => {
+      const list = squares.get(key)
+      if (list) list.push(one)
+      else squares.set(key, [one])
+    })
+  }
+  return (wall: readonly (readonly [number, number, number])[]) => {
+    const found = new Set<W>()
+    const [xs, zs] = [wall.map(([x]) => x), wall.map(([, , z]) => z)]
+    each(xs, zs, REACH, (key) => squares.get(key)?.forEach((one) => found.add(one)))
+    return found
+  }
+}
+
 /** Takes the windows that `low` to `high` touches out of the walls they are drawn on, or that are `proud` of them. */
 export function openWalls(faces: readonly Face[], low: number, high: number, proud = PROUD) {
   const panes = faces.filter(
     (f) => f.way && isGlass(f.material) && f.high > low && f.low < high && f.high - f.low > 0.2 && f.to - f.from > 0.15,
   )
-  const seen = new Set<string>()
-  /** By how far their walls are off the middle, to the metre. */
-  const holes = new Map<number, Face[]>()
-  for (const pane of panes) {
-    const { way, off, from, to, low, high } = pane
-    // Two triangles make a pane, and share its rectangle.
-    const key = [way![0], off, from, to, low, high].map((v) => v.toFixed(2)).join()
-    if (seen.has(key)) continue
-    seen.add(key)
-    const metre = Math.round(off)
-    for (const near of [metre - 1, metre, metre + 1]) {
-      const list = holes.get(near)
-      if (list) list.push(pane)
-      else holes.set(near, [pane])
-    }
-  }
+  const once = new Map<string, Face>()
+  // Two triangles make a pane, and share its rectangle.
+  for (const pane of panes)
+    once.set([pane.way![0], pane.off, pane.from, pane.to, pane.low, pane.high].map((v) => v.toFixed(2)).join(), pane)
+  const holes = byPlace([...once.values()].map((pane) => ({ ...pane, way: pane.way! })))
   return faces.map((wall) => {
-    if (!wall.way || isGlass(wall.material) || isBar(wall.material) || wall.high < low || wall.low > high)
-      return [wall.shape]
+    const bar = isBar(wall.material) && !isSheet(wall)
+    if (!wall.way || isGlass(wall.material) || bar || wall.high < low || wall.low > high) return [wall.shape]
     const { way } = wall
     let rest = [wall.shape]
-    for (const hole of holes.get(Math.round(wall.off)) ?? []) {
+    for (const hole of holes(wall.shape)) {
       if (
         hole.to < wall.from + 0.02 ||
         hole.from > wall.to - 0.02 ||
         hole.high < wall.low + 0.02 ||
         hole.low > wall.high - 0.02 ||
-        Math.abs(hole.off - wall.off) > proud ||
-        Math.abs(hole.way![0] * way[0] + hole.way![1] * way[1]) < 0.9995
+        !parallel(hole.way, way) ||
+        Math.abs(apart(hole, wall.shape)) > proud
       )
         continue
       const along = ([x, , z]: Point) => x * way[0] + z * way[1]
@@ -161,6 +202,43 @@ export function openWalls(faces: readonly Face[], low: number, high: number, pro
     }
     return rest
   })
+}
+
+/**
+ * The panes that `low` to `high` touches, each once, and what is between those that only bars part. A wall some way
+ * inside the glass has one opening for them all.
+ */
+export function windowsOf(faces: readonly Face[], low: number, high: number): Window[] {
+  const once = new Map<string, Window>()
+  for (const { way, material, off, from, to, low: foot, high: head } of faces) {
+    if (!way || !isGlass(material) || head < low || foot > high || head - foot < 0.2 || to - from < 0.15) continue
+    const key = [way[0], off, from, to, foot, head].map((v) => v.toFixed(2)).join()
+    once.set(key, { way, off, from, to, low: foot, high: head })
+  }
+  const panes = [...once.values()].sort((a, b) => a.off - b.off)
+  /** What lies between each two of a window that `gap` finds something between. */
+  const between = (list: readonly Window[], gap: (a: Window, b: Window) => Window | undefined) => {
+    const found: Window[] = []
+    for (let i = 0; i < list.length; i++)
+      for (let k = i + 1; k < list.length && list[k].off - list[i].off < PLANE; k++)
+        if (parallel(list[i].way, list[k].way)) {
+          const one = gap(list[i], list[k]) ?? gap(list[k], list[i])
+          if (one) found.push(one)
+        }
+    return found
+  }
+  const beside = between(panes, (a, b) => {
+    const [foot, head] = [Math.max(a.low, b.low), Math.min(a.high, b.high)]
+    if (b.from - a.to < 0.005 || b.from - a.to > BETWEEN || head - foot < 0.2) return
+    return { ...a, from: a.to, to: b.from, low: foot, high: head }
+  })
+  const rows = [...panes, ...beside].sort((a, b) => a.off - b.off)
+  const over = between(rows, (a, b) => {
+    const [from, to] = [Math.max(a.from, b.from), Math.min(a.to, b.to)]
+    if (b.low - a.high < 0.005 || b.low - a.high > BAND || to - from < 0.02) return
+    return { ...a, from, to, low: a.high, high: b.low }
+  })
+  return [...rows, ...over]
 }
 
 /** The longest piece of a wall that is taken to have the same floor beside it. */

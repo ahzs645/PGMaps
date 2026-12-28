@@ -436,6 +436,42 @@ describe('the Northern Sport Centre and the Forestry Laboratory', () => {
   })
 })
 
+describe('a window that the closed building has and the floor drawing has not', () => {
+  const second = indoorParts({ floor: '2', drawings, closed, doors })
+  /** The parts that a level line from one place to another goes through, `up` over Floor 1. */
+  function across(of: readonly Part[], up: number, [ax, az]: number[], [bx, bz]: number[]) {
+    const y = ground.floor1 + up
+    const [dx, dz] = [bx - ax, bz - az]
+    return of.flatMap(({ id, positions: p }) => {
+      for (let i = 0; i < p.length; i += 9) {
+        if (Math.min(p[i + 1], p[i + 4], p[i + 7]) > y || Math.max(p[i + 1], p[i + 4], p[i + 7]) < y) continue
+        const [ux, uy, uz] = [0, 1, 2].map((k) => p[i + 3 + k] - p[i + k])
+        const [vx, vy, vz] = [0, 1, 2].map((k) => p[i + 6 + k] - p[i + k])
+        const [hx, hy, hz] = [-dz * vy, dz * vx - dx * vz, dx * vy]
+        const size = ux * hx + uy * hy + uz * hz
+        if (Math.abs(size) < 1e-9) continue
+        const [sx, sy, sz] = [ax - p[i], y - p[i + 1], az - p[i + 2]]
+        const m = (sx * hx + sy * hy + sz * hz) / size
+        const [qx, qy, qz] = [sy * uz - sz * uy, sz * ux - sx * uz, sx * uy - sy * ux]
+        const n = (dx * qx + dz * qz) / size
+        const t = (vx * qx + vy * qy + vz * qz) / size
+        if (m >= 0 && n >= 0 && m + n <= 1 && t >= 0 && t <= 1) return [id]
+      }
+      return []
+    })
+  }
+  // From photos 228 to 440 of 21 December 2026, whose cameras look out through these.
+  it.each([
+    ['the main hall', '1', 1.7, [14, 33.5], [15.6, 39.3]],
+    ['the hallway by the courtyard', '1', 1.1, [9.2, 75], [14.6, 76.54]],
+    ['Floor 2 of Building 06', '2', 5.7, [0.9, 107.3], [3.2, 108.6]],
+  ] as const)('is open from inside, but for its glass: %s', (_, floor, up, from, to) => {
+    const met = across(floor === '1' ? parts : second, up, [...from], [...to])
+    expect(met).toContain('outside-glass')
+    expect(met.filter((id) => id === 'walls' || id === 'outside')).toEqual([])
+  })
+})
+
 describe('a hall with a measured roof', () => {
   it('has no plaster under its boards', () => {
     for (const [x, z] of [
