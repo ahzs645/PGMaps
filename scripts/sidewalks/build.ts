@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import type { CityAccess } from '../../src/lib/cityAccess/types'
 import { gradePieces, type GradePiece } from '../../src/lib/sidewalks/grade'
 import { metresByVerdict, TRAVELLERS } from '../../src/lib/sidewalks/travellers'
-import type { Kerb, Piece, SidewalkCity, Walk } from '../../src/lib/sidewalks/types'
+import type { Curb, Piece, SidewalkCity, Survey, Walk } from '../../src/lib/sidewalks/types'
 import { accepted, type Visit } from '../../src/lib/visits/visits'
 import { metresBetween, metresToLine, PointIndex } from '../../src/lib/cityAccess/geo'
 import { readFeatures, readJson, root } from '../city-access/inputs'
@@ -35,6 +35,8 @@ type Config = {
   openStreetMap: string
   people: string
   visits: string
+  /** A survey on foot, where the city has one. */
+  survey?: string
   surfaces: Record<string, string>
   /** People within 400 m for a street without a sidewalk to count. */
   lived: number
@@ -131,6 +133,8 @@ async function buildCity(config: Config) {
   const pointOf = ({ geometry }: GeoJSON.Feature) => (geometry as GeoJSON.Point).coordinates.slice(0, 2) as LonLat
   const stopIndex = new PointIndex(allStops.map(pointOf))
 
+  const survey = config.survey ? readJson<Survey>(config.survey) : null
+  const walked = new Set(survey?.walked)
   const walks: Walk[] = []
   const pieces: Piece[] = []
   const shapes: LonLat[][] = []
@@ -144,10 +148,11 @@ async function buildCity(config: Config) {
       width: widthOf(Width),
       surface: config.surfaces[SurfaceMaterial] ?? 'Not recorded',
       built: InstallDate === null ? null : new Date(InstallDate).getUTCFullYear(),
+      surveyed: walked.has(String(AssetID)),
     })
     for (const line of lines(feature)) {
       const at = stations(line, projection)
-      // The middle of three heights, on the line and a metre to each side, so a kerb edge does not count.
+      // The middle of three heights, on the line and a metre to each side, so a curb edge does not count.
       const heights = at.map(({ x, y, across: [ax, ay] }) => {
         const three = [height(x, y), height(x + ax, y + ay), height(x - ax, y - ay)].filter(Number.isFinite)
         return three.length ? three.sort((a, b) => a - b)[three.length >> 1] : NaN
@@ -217,15 +222,25 @@ async function buildCity(config: Config) {
     }
   }
 
-  const kerbs = accepted(readJson<Visit[]>(config.visits))
+  // The piece within 10 m: on the path the survey named where it can be, or else the nearest.
+  const pieceAt = (point: LonLat, id: string | null) => {
+    const near = shapes.flatMap((shape, piece) => {
+      if (metresBetween(point, pieces[piece].center) > pieces[piece].metres + 20) return []
+      const metres = metresToLine(point, shape)
+      return metres <= 10 ? [{ piece, metres, other: walks[pieces[piece].walk].id === id ? 0 : 1 }] : []
+    })
+    return near.sort((a, b) => a.other - b.other || a.metres - b.metres)[0]?.piece ?? null
+  }
+
+  const curbs = accepted(readJson<Visit[]>(config.visits))
   const crossings = readFeatures(config.crossings).map((feature) => {
     const { tags, signals } = feature.properties!
     const point = pointOf(feature)
-    const visit = kerbs.findLast((one) => metresBetween(one.point, point) < 12)
-    const said = visit?.answers.kerb ?? tags.kerb
-    const kerb: Kerb =
+    const visit = curbs.findLast((one) => metresBetween(one.point, point) < 12)
+    const said = visit?.answers.curb ?? tags.kerb
+    const curb: Curb =
       said === 'raised' ? 'raised' : ['lowered', 'flush'].includes(String(said)) ? 'lowered' : 'unknown'
-    return { point: point.map((value) => round(value, 5)) as LonLat, kerb, signal: signals === true }
+    return { point: point.map((value) => round(value, 5)) as LonLat, curb, signal: signals === true }
   })
 
   const city: SidewalkCity = {
@@ -240,6 +255,15 @@ async function buildCity(config: Config) {
     bbox: config.bbox,
     walks,
     pieces,
+    survey: survey && {
+      when: survey.when,
+      source: survey.source,
+      found: survey.found.map(({ kind, point, walk }) => ({
+        kind,
+        point: point.map((value) => round(value, 5)) as LonLat,
+        piece: pieceAt(point, walk),
+      })),
+    },
     crossings,
     stops: allStops
       .filter(({ properties }) => properties?.Sidewalk === 0)

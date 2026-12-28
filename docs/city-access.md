@@ -164,7 +164,7 @@ Built 29 December 2026 with the timetable for 7 October 2026. Shares of people w
 ## Limits
 
 - **Crossing waits and winter speeds are assumed**, not measured here. Darkness, cold, windrows left at the
-  kerb and late buses are not in them.
+  curb and late buses are not in them.
 - **Clinics.** The two open ones are the Urgent and Primary Care Centre and the Salveo walk-in, from Northern
   Health's guides. Soonats'ooneh, on 4th Avenue, also sees people without a doctor, and is left out because it serves
   particular groups by appointment. Family doctors' clinics are addresses from the city's business

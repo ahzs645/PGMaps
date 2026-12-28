@@ -13,6 +13,7 @@
   "openStreetMap": "scripts/flatten-pg-source.json.gz",
   "people": "public/data/city-access/prince-george.json",
   "visits": "scripts/sidewalks/visits/prince-george.json",
+  "survey": "scripts/sidewalks/survey/prince-george-2017.json",
   "surfaces": {
     "CON": "Concrete",
     "HMAC": "Asphalt",

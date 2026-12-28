@@ -54,15 +54,23 @@ describe('grade pieces', () => {
 })
 
 describe('verdicts', () => {
-  const [chair, powered, pram] = TRAVELLERS
-  const walk: Walk = { id: '1', kind: 'sidewalk', name: '', width: 1.8, surface: 'Concrete', built: null }
+  const [chair, powered, stroller] = TRAVELLERS
+  const walk: Walk = {
+    id: '1',
+    kind: 'sidewalk',
+    name: '',
+    width: 1.8,
+    surface: 'Concrete',
+    built: null,
+    surveyed: true,
+  }
   const piece: Piece = { walk: 0, metres: 100, grade: 2, people: 0, stops: 0, center: [0, 0] }
   it('takes the worst thing recorded', () => {
     expect(verdictOf(piece, walk, chair)).toEqual({ verdict: 'clear' })
     expect(verdictOf({ ...piece, grade: 9 }, walk, chair)).toEqual({ verdict: 'barrier', reason: 'grade' })
     expect(verdictOf({ ...piece, grade: 9 }, walk, powered)).toEqual({ verdict: 'harder', reason: 'grade' })
     expect(verdictOf({ ...piece, grade: 6 }, { ...walk, width: 1 }, chair).reason).toBe('width')
-    expect(verdictOf(piece, { ...walk, width: 1 }, pram).verdict).toBe('harder')
+    expect(verdictOf(piece, { ...walk, width: 1 }, stroller).verdict).toBe('harder')
   })
   it('says unknown rather than clear where nothing was measured', () => {
     const bridge: Piece = { ...piece, grade: null, why: 'bridge' }

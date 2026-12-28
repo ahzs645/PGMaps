@@ -43,10 +43,10 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     id: 'visits',
     title: 'Visits',
     description:
-      'Read the kerb and tree visits people bring back from PGMaps Field, accept or reject each one, and save the list the Sidewalks and Tree change maps use.',
+      'Read the curb and tree visits people bring back from PGMaps Field, accept or reject each one, and save the list the Sidewalks and Tree change maps use.',
     path: '/dev/visits',
     stage: 'lab',
-    tags: ['field', 'visits', 'review', 'kerbs', 'trees', 'prince george'],
+    tags: ['field', 'visits', 'review', 'curbs', 'trees', 'prince george'],
   },
   {
     id: 'bike-parking',
@@ -61,10 +61,10 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     id: 'sidewalks',
     title: 'Sidewalks',
     description:
-      'How steep and how wide each Prince George sidewalk is for a wheelchair, power chair, pram or walker, where main streets and bus stops have none, and where kerbs are not recorded.',
+      'How steep and how wide each Prince George sidewalk is for a wheelchair, power chair, stroller or walker, where main streets and bus stops have none, and the missing curb ramps, cross slopes and obstacles the city’s 2017 survey found.',
     path: '/dev/sidewalks',
     stage: 'lab',
-    tags: ['sidewalks', 'accessibility', 'wheelchair', 'slope', 'kerbs', 'walking', 'prince george'],
+    tags: ['sidewalks', 'accessibility', 'wheelchair', 'slope', 'curbs', 'walking', 'prince george'],
   },
   {
     id: 'tree-change',

@@ -1,7 +1,7 @@
 /**
  * Adds the visits in a file shared from PGMaps Field to a list, each waiting for someone to read it.
  *
- *   npm run visits:add -- kerb_visit notes.geojson scripts/sidewalks/visits/prince-george.json
+ *   npm run visits:add -- curb_visit notes.geojson scripts/sidewalks/visits/prince-george.json
  *
  * Then set each new visit's "decision" to "accepted" or "rejected", with a "note" saying why, and build the map.
  */

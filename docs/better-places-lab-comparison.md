@@ -16,7 +16,7 @@ all rights reserved: ideas and published formulas only.
 | **SPAN**                    | Which cycling upgrades first?                            | Build order in City access, and your own link    | Costs, ridership                 |
 | **ALTO**                    | Where is every tree, and is the canopy changing?         | [Tree change](tree-change.md), the whole city    | Single trees in deep woods       |
 | **KYTE**                    | Can people correct the tree map?                         | A tree visit form in Field, with a review page   | Anyone using it yet              |
-| **MATE**                    | Is this footpath usable in a wheelchair or with a pram?  | [Sidewalks](sidewalks.md)                        | Kerbs, poles, cross slope        |
+| **MATE**                    | Is this sidewalk usable in a wheelchair or with a stroller? | [Sidewalks](sidewalks.md)                     | Curbs and poles since 2017       |
 | **PULSE**                   | How is the city moving now?                              | Scheduled buses                                  | Any counter in Prince George     |
 | **STAND**                   | Where should secure bike parking go?                     | [Bike parking](bike-parking.md), four centres    | Any count of riders              |
 | **SHADE**, **ALTO Effects** | Shaded routes; heat and runoff (both due 2027)           | Heat and shade layers, calm routes with grades   | Nothing to compare yet           |
@@ -72,7 +72,8 @@ runs do test the rank, and mark each link firm, likely or dependent on assumptio
 in twos and threes, and no three turned out to depend on each other. Anyone can draw their own link and see what it would
 do beside the plan's.
 
-_Missing, and why._ Costs: the plan gives none, and a guess would decide the order. Ridership: 2021 commute
+_Missing, and why._ Costs: the plan gives none, the city's 2017 study prices only sidewalk repairs, and a guess would
+decide the order. Ridership: 2021 commute
 counts are too few and were taken in the pandemic.
 
 ### ALTO: every tree
@@ -98,19 +99,20 @@ measurement, or a tree that is missing or gone. Someone reviews it before it is 
 _Ours._ PGMaps Field works offline with maps, photos and notes, and now has a tree visit form that takes the tree's
 number. A visit waits until someone reads it on the [visits page](sidewalks.md#visits) and accepts it.
 
-### MATE: footpaths for everyone
+### MATE: sidewalks for everyone
 
-_Theirs._ A proof of concept that judges each footpath for seven kinds of traveller. For a manual
-wheelchair a barrier is a slope over 1:12 for more than 12 m, steps, a raised kerb or under 1.2 m of
+_Theirs._ A proof of concept that judges each sidewalk for seven kinds of traveller. For a manual
+wheelchair a barrier is a slope over 1:12 for more than 12 m, steps, a raised curb or under 1.2 m of
 width. What is not recorded shows as unknown, and the page says how much is recorded.
 
 _Ours._ [Sidewalks](sidewalks.md) judges 222.8 km of sidewalks and walkways for three kinds of traveller, by
 slope from LiDAR and recorded width. For a manual wheelchair 5.7% is a barrier. It adds what theirs does not:
-main streets with no sidewalk, 37.4 km of them.
+main streets with no sidewalk, 37.4 km of them, and
+[what the city's 2017 survey found on foot](sidewalks.md#the-citys-2017-survey): 288 curb ramps missing or below standard, 26 places with a steep
+slope across the path, and 389 poles, signs and hydrants in the way.
 
-_Missing, and why._ Kerbs are recorded at 5 of 388 crossings, and only 12 flights of steps are mapped, which the page can
-show. Nobody has recorded poles. Slope across the path cannot be read from heights a metre apart. A Field form collects
-kerbs, steps and widths.
+_Missing, and why._ Anything newer than 2017 on those, so they are shown and not judged. OpenStreetMap has the curb at 5
+of 388 crossings and 12 flights of steps. A Field form collects curbs, steps and widths.
 
 ### PULSE: how the city moves
 
@@ -147,7 +149,8 @@ repository's history.
 
 1. Check all four with people who know the city: the clinic list, the top ten links, a few steep sidewalks, the
    first three bike parking sites.
-2. Collect kerbs with the Field form, starting around the hospital and downtown.
+2. Go back to the 288 curb ramps the 2017 survey noted with the Field form, starting around the hospital and downtown, or
+   ask the city which it has fixed.
 3. Ask the city for counter data. PULSE, ridership in the build order and the second stage of bike parking all
    wait on it.
 4. Check a few dozen trees called gone or new on site with the Field form. So far they have only been checked by eye on

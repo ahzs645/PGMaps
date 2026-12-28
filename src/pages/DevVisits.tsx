@@ -55,7 +55,7 @@ export default function DevVisits() {
       try {
         const more = openVisits(await file.text())
         if (more.length) found.push(...more)
-        else refused.push(`${file.name} holds no kerb or tree visits.`)
+        else refused.push(`${file.name} holds no curb or tree visits.`)
       } catch {
         refused.push(`${file.name} is not a file of notes from Field or a list of visits.`)
       }

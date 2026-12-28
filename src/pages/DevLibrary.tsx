@@ -260,7 +260,7 @@ const devEntries: DevEntry[] = [
   {
     title: 'Visits',
     description:
-      'Read the kerb and tree visits people bring back from the field, accept or reject each one, and save the list the maps use.',
+      'Read the curb and tree visits people bring back from the field, accept or reject each one, and save the list the maps use.',
     href: '/dev/visits',
     icon: ClipboardCheck,
     color: 'bg-emerald-700',
@@ -278,7 +278,7 @@ const devEntries: DevEntry[] = [
   {
     title: 'Sidewalks',
     description:
-      'How steep and how wide each Prince George sidewalk is for a wheelchair, a pram or a walker, where there is none, and what nobody has recorded.',
+      'How steep and how wide each Prince George sidewalk is for a wheelchair, a stroller or a walker, where there is none, and the missing curb ramps and obstacles a 2017 survey found.',
     href: '/dev/sidewalks',
     icon: Accessibility,
     color: 'bg-red-700',
