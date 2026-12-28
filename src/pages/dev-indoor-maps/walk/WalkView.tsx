@@ -33,8 +33,9 @@ import { useWorld } from './useWorld'
 import { doorAhead, facing, waysNear } from './ways'
 import type { Indoors } from './indoor.worker'
 import type { IndoorWay } from './indoorWays'
-import { slabOf, zeroOf } from './storeys'
-import { storeyName, type Storey } from '../mapFloors'
+import { standsAt } from './storeys'
+import { drawnSpot } from './venueFrames'
+import { storeyName, venueOf, type Storey } from '../mapFloors'
 import { looking, standing, stepped, turned, type Looking, type Walker } from './walker'
 import type { World } from './world'
 
@@ -69,7 +70,7 @@ function setInside(going: Going, feet: ReturnType<typeof footing>, bearing: numb
     )
   }
   const [x, z] = metres.at([going.spot.lng, going.spot.lat])
-  const slab = zeroOf(going.floor) + slabOf(going.floor)
+  const slab = standsAt(going.floor, ...drawnSpot(venueOf(going.floor), [x, z]))
   return standing([x, feet.under(x, z, slab, 1.6, 3) ?? slab, z], going.spot.bearing)
 }
 
