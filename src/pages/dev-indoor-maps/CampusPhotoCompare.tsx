@@ -206,7 +206,7 @@ export function CampusPhotoCompare({
       {pose && (
         <div className="flex max-h-40 flex-wrap items-center gap-2 overflow-y-auto border-t px-3 py-2 text-xs text-muted-foreground">
           <SegmentedControl<ModelLook>
-            ariaLabel="Model"
+            label="Model"
             size="sm"
             value={look}
             onChange={onLook}
