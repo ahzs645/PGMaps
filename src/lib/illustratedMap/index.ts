@@ -12,9 +12,10 @@ import {
   smoothPath,
   VANCOUVER_ISLAND,
 } from './layout'
-import { escapeXml, lettering } from './lettering'
+import { lettering } from './lettering'
 import { ELEMENT_CATALOG as DRAWN_ELEMENTS, type ElementDef } from './symbols'
 import { TITLE_STUDY } from './title'
+import { escapeXml } from '@/lib/escapeXml'
 
 export { buildHatchSwatchSvg, DEFAULT_HATCH_OPTIONS, type HatchOptions }
 export {

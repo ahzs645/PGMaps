@@ -20,6 +20,7 @@
  */
 import { noticeKindOf } from './noticeKinds'
 import type { WaterNoticeRow } from './types'
+import { haversineKm } from '@/lib/geo'
 
 export const INTERIOR_HEALTH = 'Interior Health'
 export const INTERIOR_HEALTH_MAP_URL = 'https://drinkingwaterforeveryone.ca/advisorymap/'
@@ -196,14 +197,6 @@ export function distinctiveWords(text: string): Set<string> {
   return words
 }
 
-export function distanceKm(aLat: number, aLon: number, bLat: number, bLon: number): number {
-  const rad = Math.PI / 180
-  const dLat = (bLat - aLat) * rad
-  const dLon = (bLon - aLon) * rad
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(dLon / 2) ** 2
-  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)))
-}
-
 function sources(notice: WaterNoticeRow): Record<string, unknown>[] {
   return Array.isArray(notice.source.sources) ? notice.source.sources.filter(isRecord) : []
 }
@@ -262,7 +255,7 @@ function candidate(ours: Side, theirs: Side): Omit<Candidate, 'advisory' | 'noti
   // HealthSpace is Northern Health's list; only WaterToday overlaps Interior Health's.
   if (!sources(notice).some((source) => source.source === 'WaterToday')) return null
   if (sources(notice).some((source) => source.source === INTERIOR_HEALTH)) return null
-  const km = distanceKm(advisory.latitude, advisory.longitude, notice.latitude, notice.longitude)
+  const km = haversineKm(advisory.latitude, advisory.longitude, notice.latitude, notice.longitude)
   if (km > SAME_DATE_MAX_KM) return null
 
   const named = namesSystem(ours, theirs)

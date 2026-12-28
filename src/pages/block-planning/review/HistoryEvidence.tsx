@@ -14,6 +14,7 @@ import { historyGroundAtom, type GroundReadState } from '../state/ground'
 import { currentBlockRead } from './LandOffers'
 import type { HistoryEntry } from './history'
 import { historyCatalogue, matchesEvent } from './historyGround'
+import { localDayOf } from '@/lib/localDay'
 
 const idle: GroundReadState = { status: 'idle' }
 
@@ -117,7 +118,7 @@ function MapEvidence({ plan, block, entry }: { plan: Plan; block: Block; entry: 
                 block,
                 schedule: entry.schedule,
                 event: entry,
-                asOf: groundReadFor(date, new Date().toISOString().slice(0, 10)),
+                asOf: groundReadFor(date, localDayOf()),
               })
             }
           >

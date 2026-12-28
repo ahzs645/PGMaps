@@ -1,6 +1,7 @@
 // Ported from the supplied TRACE fixtures and domain.js. Keep the v1 project
 // fields so the cooperative can also open an export in the original workspace.
 import { parseCsvRows } from '@/lib/parseCsv'
+import { csvRows } from '@pgmaps/geo-toolkit/export/csv'
 
 export const materials = ['paper', 'plastic', 'glass', 'metal'] as const
 export type Material = (typeof materials)[number]
@@ -280,20 +281,7 @@ export function importManifests(p: Project, text: string) {
 }
 
 export function csv(rows: (string | number | null)[][]) {
-  return (
-    '\uFEFF' +
-    rows
-      .map((row) =>
-        row
-          .map((cell) => {
-            const value = typeof cell === 'string' && /^\s*[=+@-]/.test(cell) ? "'" + cell : String(cell ?? '')
-            return '"' + value.replace(/"/g, '""') + '"'
-          })
-          .join(','),
-      )
-      .join('\r\n') +
-    '\r\n'
-  )
+  return csvRows(rows, { bom: true }) + '\r\n'
 }
 export const publicCsv = (p: Project) =>
   csv([

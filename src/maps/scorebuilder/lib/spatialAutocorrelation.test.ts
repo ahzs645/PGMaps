@@ -5,10 +5,10 @@ import {
   globalMoran,
   localMoran,
   normalUpperTail,
-  seededRandom,
   summariseSpatialPattern,
 } from './spatialAutocorrelation'
 import { buildQueenContiguity, weightsForValues, type ContiguityRegion } from './spatialWeights'
+import { seededRandom } from '@/lib/seededRandom'
 
 type Square = [number, number, number, number]
 

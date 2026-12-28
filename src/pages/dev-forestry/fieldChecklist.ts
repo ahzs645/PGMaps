@@ -94,12 +94,6 @@ export const EMPTY_FIELD_CHECKLIST: FieldChecklist = {
   boundary: { note: '', by: '', on: '' },
 }
 
-/** Today as `YYYY-MM-DD` in local time, which is the date a crew writes down. */
-export function localIsoDate(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 function text(value: unknown, max: number): string {

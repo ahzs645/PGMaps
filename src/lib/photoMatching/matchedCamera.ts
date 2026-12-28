@@ -1,3 +1,4 @@
+import { haversineKm } from '@/lib/geo'
 /**
  * A camera matched outside the page, by the photo-matching bench (`scripts/forestry/photo-matching/`), read from its
  * case file so the road view can stand exactly there: position, absolute altitude, heading, pitch, roll and lens.
@@ -9,8 +10,6 @@
  *
  * Free of DOM and network access: the file's text is passed in.
  */
-
-const RAD = Math.PI / 180
 
 export type MatchedCamera = {
   lng: number
@@ -100,12 +99,8 @@ export function parseMatchedCamera(text: string): MatchedCamera {
 }
 
 /** Metres between two lon/lat points (haversine). */
-function metresBetween(a: { lng: number; lat: number }, b: { lng: number; lat: number }): number {
-  const dLat = (b.lat - a.lat) * RAD,
-    dLng = (b.lng - a.lng) * RAD
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(dLng / 2) ** 2
-  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)))
-}
+const metresBetween = (a: { lng: number; lat: number }, b: { lng: number; lat: number }) =>
+  haversineKm(a.lat, a.lng, b.lat, b.lng) * 1000
 
 /** A matched camera moves tens of metres from a phone's GPS fix; past this it is likely another photo's. */
 export const MATCHED_CAMERA_MAX_SHIFT_METERS = 300

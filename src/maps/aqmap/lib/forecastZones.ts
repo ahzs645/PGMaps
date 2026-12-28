@@ -1,6 +1,7 @@
 import type { AirMonitor } from '@/maps/airquality'
 import { isFemMonitor } from '@/maps/airquality/lib/monitorPopup'
 import type { ForecastZoneFeatureProperties } from './aqMapTypes'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export type ForecastZoneFeature = GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon, ForecastZoneFeatureProperties>
 type ForecastZoneBounds = [minLng: number, minLat: number, maxLng: number, maxLat: number]
@@ -10,19 +11,6 @@ export const FORECAST_ZONE_COLUMNS = ['FEM', 'PA', 'EGG', 'ALL'] as const
 export type ForecastZoneColumn = (typeof FORECAST_ZONE_COLUMNS)[number]
 
 const forecastZoneBoundsCache = new WeakMap<ForecastZoneFeature, ForecastZoneBounds>()
-
-function pointInRing(lng: number, lat: number, ring: GeoJSON.Position[]): boolean {
-  let inside = false
-  for (let index = 0, previous = ring.length - 1; index < ring.length; previous = index, index += 1) {
-    const xi = Number(ring[index][0])
-    const yi = Number(ring[index][1])
-    const xj = Number(ring[previous][0])
-    const yj = Number(ring[previous][1])
-    const intersects = yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi
-    if (intersects) inside = !inside
-  }
-  return inside
-}
 
 function pointInPolygonCoordinates(lng: number, lat: number, rings: GeoJSON.Position[][]): boolean {
   if (!rings.length || !pointInRing(lng, lat, rings[0])) return false

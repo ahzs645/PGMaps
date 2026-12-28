@@ -11,7 +11,7 @@
 import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
-import { isoNow } from '@/lib/state/clock'
+import { localDay } from '@/lib/state/clock'
 import { toolRuntime } from '@/lib/state/runtime'
 import { noWorker, workerCall, type WorkerStarter } from '@/lib/state/worker'
 import type { BoardCheck } from '../boardCheck'
@@ -54,7 +54,7 @@ export const boardCheckRunAtom = toolRuntime
   .fn((plan: Plan, get) =>
     Effect.gen(function* () {
       const key = boardCheckKey(plan)
-      const ranOn = (yield* isoNow).slice(0, 10)
+      const ranOn = yield* localDay
       const answer = yield* workerCall<{ result?: BoardCheck | null; error?: string }>(
         get(boardCheckWorkerAtom).start,
         { plan: { ...plan, reviews: {}, landscape: {}, packs: [], zones: undefined, checks: undefined } },

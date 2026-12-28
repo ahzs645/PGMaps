@@ -22,6 +22,7 @@ import {
 } from './library'
 import { readThings, type Thing } from './things'
 import { zipEntries } from './zipEntries'
+import { sha256Hex } from '@/lib/sha256'
 
 const PHOTO = /\.(jpe?g|png|webp|heic|heif)$/i
 const WRITTEN = /\.(json|csv)$/i
@@ -71,8 +72,7 @@ async function unpacked(files: readonly File[], problems: string[]): Promise<Sou
 }
 
 async function hashOf(bytes: ArrayBuffer) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
-  return Array.from(digest.subarray(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return (await sha256Hex(bytes)).slice(0, 32)
 }
 
 /** What the phone recorded, and when: for the record, whatever its place becomes later. */

@@ -24,7 +24,6 @@ import { RiggingSetPicker } from '../RiggingSetPicker'
 import { cableGroundSource } from '../dline/fieldProfile'
 import { applyRiggingSetToLine, lineLimits } from '../dline/riggingSets'
 import { jobStandardsOf, standardVehicleCheck, withJobStandards } from '../jobStandards'
-import { isoDate } from '../projectIssue'
 import { CrossingRegisterList, ReadinessList } from '../ReadinessPanel'
 import { projectReadiness, type ReadinessRow } from '../readiness'
 import { HaulPanel } from '../HaulPanel'
@@ -33,6 +32,7 @@ import { RoadLegalSection } from '../legal/RoadLegalSection'
 import { CrossDrainGuideSection } from '../CrossDrainGuideSection'
 import { Icesat2Section } from '../canopy/Icesat2Section'
 import { icesat2Key, useIcesat2Run } from '../canopy/icesat2Store'
+import { localDayOf } from '@/lib/localDay'
 
 /** The settings with the curvature correction applied, or back to report only (the field left out). */
 const withCurvatureCorrection = (settings: RoadSettings, apply: boolean): RoadSettings => {
@@ -202,7 +202,7 @@ export function ReviewTab(
               update((x) =>
                 withJobStandards(x, {
                   ...jobStandardsOf(x),
-                  standards: { ...jobStandardsOf(x).standards, confirmedOn: isoDate(new Date()) },
+                  standards: { ...jobStandardsOf(x).standards, confirmedOn: localDayOf(new Date()) },
                 }),
               )
             }

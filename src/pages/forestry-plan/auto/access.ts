@@ -17,6 +17,7 @@ import {
   polygonParts,
   roundPoint,
 } from '../../block-planning/crossings/geometry'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 type Shape = GeoJSON.Polygon | GeoJSON.MultiPolygon
 type Point = [number, number]
@@ -331,12 +332,7 @@ function touching(block: Shape, roads: readonly AtlasRoad[], within: number): To
   return found.sort((a, b) => a.metres - b.metres)
 }
 function insideRing(p: Position, ring: Position[]) {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [a, b] = [ring[i], ring[j]]
-    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside
-  }
-  return inside
+  return pointInRing(p[0], p[1], ring)
 }
 
 /** Both ways off a road from a point part way along it. */

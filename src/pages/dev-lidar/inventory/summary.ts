@@ -5,6 +5,7 @@ import type { FeatureCollection } from 'geojson'
 import { estimatedDbh, stemVolume, volumeGroup, INTERIOR_VOLUME, MODEL_SOURCES } from './allometry'
 import { containsTree, scopeArea, type InventoryPolygon } from './geometry'
 import { EMPTY_REVIEW, type InventoryData, type InventoryRules, type InventoryTree, type TreeReview } from './types'
+import { csvCell } from '@pgmaps/geo-toolkit/export/csv'
 export function checkInventoryData(data: InventoryData, source?: string) {
   if (
     data.schema_version !== 1 ||
@@ -333,10 +334,6 @@ export function inventoryExport(
     })),
   }
 }
-const csvEscape = (v: unknown) => {
-  const text = String(v ?? '')
-  return `"${(typeof v === 'string' && /^[\t\r ]*[=+\-@]/.test(text) ? "'" + text : text).replace(/"/g, '""')}"`
-}
 const stemColumns = Object.keys(
   stemFields(assessStem({ height: 0, area: null, width: null, boundary: false, review: EMPTY_REVIEW })),
 )
@@ -394,7 +391,7 @@ export function inventoryCsv(rows: EstimatedTree[]) {
         r.review.target || null,
         ...Object.values(stemFields(r.stem)),
       ]
-        .map(csvEscape)
+        .map((value) => csvCell(value))
         .join(','),
     ),
   ].join('\n')
@@ -405,7 +402,7 @@ export function standCsv(rows: EstimatedTree[], areaHa: number) {
     'species,dbh_class_cm,candidates,candidates_per_ha,known_basal_area_m2_per_ha,known_total_stem_m3,known_merchantable_stem_m3_per_ha,volume_known_candidates,supported_hectares',
     ...standTable(rows, areaHa).map((g) =>
       [g.species, g.diameter, g.n, g.n_ha, g.basal_ha, g.known ? g.total : '', g.merchant_ha, g.known, areaHa]
-        .map(csvEscape)
+        .map((value) => csvCell(value))
         .join(','),
     ),
   ].join('\n')

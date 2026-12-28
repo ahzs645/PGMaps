@@ -5,6 +5,7 @@
  * policy (25 m, 5 m apart). Seeded, so every run is the same.
  */
 import type { ActivitySample } from '../trackStats'
+import { seededRandom } from '@/lib/seededRandom'
 
 export type Leg = { kind: 'walk'; metres: number; speed: number; climb: number } | { kind: 'stop'; seconds: number }
 
@@ -22,21 +23,10 @@ export interface NoisyTrackOptions {
   everyFix?: boolean
 }
 
-function random(seed: number) {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
 const M_PER_DEG_LAT = 111_195
 
 export function noisyTrack(options: NoisyTrackOptions) {
-  const next = random(options.seed ?? 1)
+  const next = seededRandom(options.seed ?? 1)
   const gauss = () => Math.sqrt(-2 * Math.log(next() || 1e-12)) * Math.cos(2 * Math.PI * next())
   const start = options.start ?? Date.parse('2026-07-01T16:00:00Z')
   const lat0 = 53.91

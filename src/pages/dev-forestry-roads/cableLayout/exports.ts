@@ -4,6 +4,7 @@
  * Pure.
  */
 import type { CableLayoutResult } from './cableLayout'
+import { csvPlain } from '@/lib/csv'
 
 const COLUMNS = [
   'record',
@@ -43,7 +44,6 @@ const COLUMNS = [
 type Column = (typeof COLUMNS)[number]
 
 const num = (v: number | null | undefined, digits = 2) => (v === null || v === undefined ? '' : v.toFixed(digits))
-const text = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
 const yes = (v: boolean) => (v ? 'yes' : 'no')
 const row = (values: Partial<Record<Column, string>>) => COLUMNS.map((c) => values[c] ?? '').join(',')
 
@@ -56,13 +56,13 @@ export function cableLayoutCsv(
   result: CableLayoutResult,
   labels?: readonly { name?: string; category?: string }[],
 ): string {
-  const name = text(lineName)
+  const name = csvPlain(lineName)
   const rows = [labels ? [...COLUMNS, 'support_name', 'support_category'].join(',') : COLUMNS.join(',')]
   let labelled = 0
   const extra = (s: CableLayoutResult['supports'][number] | null) => {
     if (!labels) return ''
     const l = s && s.kind !== 'anchor' ? labels[labelled++] : undefined
-    return `,${text(l?.name ?? '')},${l?.category ?? ''}`
+    return `,${csvPlain(l?.name ?? '')},${l?.category ?? ''}`
   }
   for (const s of result.supports)
     rows.push(

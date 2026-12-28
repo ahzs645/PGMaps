@@ -4,22 +4,7 @@
  * Opaque images are written as RGB, so the PDF needs no soft mask for them. No DOM access.
  */
 import type { DrawOp, RasterImage } from './drawOps'
-
-const CRC_TABLE = (() => {
-  const table = new Uint32Array(256)
-  for (let n = 0; n < 256; n++) {
-    let c = n
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
-    table[n] = c >>> 0
-  }
-  return table
-})()
-
-function crc32(bytes: Uint8Array) {
-  let c = 0xffffffff
-  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8)
-  return (c ^ 0xffffffff) >>> 0
-}
+import { toBase64, crc32 } from '@/lib/bytes'
 
 function chunk(type: string, data: Uint8Array) {
   const out = new Uint8Array(12 + data.length)
@@ -79,19 +64,13 @@ export async function encodePng(rgba: Uint8ClampedArray, width: number, height: 
   return out
 }
 
-function base64(bytes: Uint8Array) {
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(binary)
-}
-
 /** An RGBA image as a PNG data URL; encoded images pass through. */
 export async function encodedImage(image: RasterImage): Promise<RasterImage> {
   if (image.kind !== 'rgba') return image
   const png = await encodePng(image.data, image.width, image.height)
   return {
     kind: 'url',
-    url: `data:image/png;base64,${base64(png)}`,
+    url: `data:image/png;base64,${toBase64(png)}`,
     format: 'PNG',
     width: image.width,
     height: image.height,

@@ -1,5 +1,6 @@
 import { gunzipSync, strFromU8 } from 'fflate'
 import packet from './campusPhotoEdges.bin?url&inline'
+import { dataUrlBytes } from '@/lib/bytes'
 
 type Point = [number, number, number]
 
@@ -23,7 +24,7 @@ function decode([kind, id, x, y, z, u, v, w]: Row): CampusPhotoEdge {
  * coordinates in metres until the active campus fit is applied. */
 export function campusPhotoEdges(layer: 'edges' | 'revit' = 'edges'): CampusPhotoEdge[] {
   if (!cached) {
-    const bytes = Uint8Array.from(atob(packet.split(',')[1]), (c) => c.charCodeAt(0))
+    const bytes = dataUrlBytes(packet)
     const { edges, revit }: { edges: Row[]; revit: Row[] } = JSON.parse(strFromU8(gunzipSync(bytes)))
     cached = { edges: edges.map(decode), revit: revit.map(decode) }
   }

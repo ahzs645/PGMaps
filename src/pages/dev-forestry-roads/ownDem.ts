@@ -13,6 +13,7 @@
  */
 import { MAX_ROAD_RASTER_CELLS } from './terrain'
 import type { LocalRaster } from '@/lib/forestry/terrain/localRaster'
+import { sha256Hex } from '@/lib/sha256'
 
 /** Bytes the import reads whole; a larger file is read by window. */
 export const OWN_DEM_WHOLE_READ_BYTES = 64_000_000
@@ -275,8 +276,6 @@ export function ownDemExtension(
   return { box: best.box, cellM, width: best.width, height: best.height, roadsOnly: true }
 }
 
-const hex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('')
-
 /**
  * The file's fingerprint: SHA-256 of its size and its first and last `OWN_DEM_FINGERPRINT_BYTES`. A
  * GeoTIFF's header, tile offsets and byte counts sit in those ends, so another file of the same size
@@ -293,7 +292,7 @@ export async function ownDemFingerprint(file: Blob): Promise<string> {
   joined.set(size)
   joined.set(new Uint8Array(head), size.length)
   joined.set(new Uint8Array(tail), size.length + head.byteLength)
-  return hex(await crypto.subtle.digest('SHA-256', joined))
+  return await sha256Hex(joined)
 }
 
 export const OWN_DEM_FINGERPRINT_RULE =

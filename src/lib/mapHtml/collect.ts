@@ -38,6 +38,7 @@ import {
   type SavedGroup,
   type SavedTiles,
 } from './model'
+import { toBase64 } from '@/lib/bytes'
 
 /** Most tiles kept for one source, and bytes for all of them. A WMS draws each tile afresh, so it is asked for few. */
 const MOST_TILES = 400
@@ -86,12 +87,6 @@ const addressesIn = (tiles: unknown): string[] =>
   Array.isArray(tiles) ? tiles.filter((url): url is string => typeof url === 'string') : []
 /** Lets the page draw between stretches of work. */
 const breathe = () => new Promise<void>((resolve) => setTimeout(resolve))
-
-export function toBase64(bytes: Uint8Array): string {
-  let text = ''
-  for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
-  return btoa(text)
-}
 
 const blobUrl = async (blob: Blob) =>
   `data:${blob.type || 'application/octet-stream'};base64,${toBase64(new Uint8Array(await blob.arrayBuffer()))}`

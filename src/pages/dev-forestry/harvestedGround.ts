@@ -32,18 +32,7 @@ import {
   type TreeInstance,
 } from './forest'
 import type { ForestMesh } from './forest'
-
-/** Deterministic noise, seeded per cell so a pile never moves as the camera does. */
-function mulberry32(seed: number): () => number {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let t = state
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
+import { seededRandom } from '@/lib/seededRandom'
 
 function cellSeed(x: number, y: number, seed: number): number {
   return (Math.imul(x, 73_856_093) ^ Math.imul(y, 19_349_663) ^ Math.imul(seed, 83_492_791)) >>> 0
@@ -59,7 +48,7 @@ export function debrisMesh(seed = 1): ForestMesh {
   const normals: number[] = []
   const bark: number[] = []
   const indices: number[] = []
-  const random = mulberry32(seed * 2_654_435_761)
+  const random = seededRandom(seed * 2_654_435_761)
   /**
    * A six-sided log or stump from a to b, its far end capped (a cut face).
    * Six sides are enough to read as round at the size a pile is seen.
@@ -161,7 +150,7 @@ export function placeDebris(
   const piles: TreeInstance[] = []
   for (let cy = Math.floor(south / stepLat); cy * stepLat < north; cy += 1) {
     for (let cx = Math.floor(west / stepLng); cx * stepLng < east; cx += 1) {
-      const random = mulberry32(cellSeed(cx, cy, seed))
+      const random = seededRandom(cellSeed(cx, cy, seed))
       const lng = (cx + 0.5 + (random() - 0.5) * 0.9) * stepLng
       const lat = (cy + 0.5 + (random() - 0.5) * 0.9) * stepLat
       if (lng < west || lng >= east || lat < south || lat >= north) continue
@@ -251,7 +240,7 @@ export function placeEdgeTrees({
       const nx = -dy / length
       const ny = dx / length
       for (let k = 0; k < steps; k += 1) {
-        const random = mulberry32(cellSeed(ringIndex * 100_003 + i, k, seed))
+        const random = seededRandom(cellSeed(ringIndex * 100_003 + i, k, seed))
         const t = (k + 0.5 + (random() - 0.5) * 0.4) / steps
         const baseLng = x0 + (x1 - x0) * t
         const baseLat = y0 + (y1 - y0) * t

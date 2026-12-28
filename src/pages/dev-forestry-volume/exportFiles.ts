@@ -12,11 +12,8 @@ import {
 import type { VriPieceResult } from '@/lib/forestry/timberVolume/vriArea'
 import type { BestChoice } from '@/lib/forestry/timberVolume/methods'
 import type { CompiledPlot, CompiledTree } from '@/lib/forestry/timberVolume/fieldSample'
+import { csvPlain } from '@/lib/csv'
 
-const cell = (v: unknown) => {
-  const s = v === null || v === undefined ? '' : String(v)
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
 const fixed = (v: number | null, d: number) => (v === null ? '' : v.toFixed(d))
 
 /** Keep the chosen estimate's definition and support attached to a note sent back to planning. */
@@ -90,7 +87,7 @@ export function estimatesCsv(areaName: string, estimates: readonly VolumeEstimat
     fixed(e.uncertainty?.ci95[0] ?? null, 1),
     fixed(e.uncertainty?.ci95[1] ?? null, 1),
   ])
-  return [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
+  return [header, ...rows].map((r) => r.map(csvPlain).join(',')).join('\r\n') + '\r\n'
 }
 
 export function piecesGeoJson(pieces: readonly VriPieceResult[]) {
@@ -172,7 +169,7 @@ export function fieldTreesCsv(trees: readonly CompiledTree[]) {
     t.merchM3ha.toFixed(3),
     t.problem ?? '',
   ])
-  return [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
+  return [header, ...rows].map((r) => r.map(csvPlain).join(',')).join('\r\n') + '\r\n'
 }
 
 export function fieldPlotsCsv(plots: readonly CompiledPlot[]) {
@@ -198,5 +195,5 @@ export function fieldPlotsCsv(plots: readonly CompiledPlot[]) {
     p.merchM3ha.toFixed(2),
     p.wholeStemM3ha.toFixed(2),
   ])
-  return [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
+  return [header, ...rows].map((r) => r.map(csvPlain).join(',')).join('\r\n') + '\r\n'
 }

@@ -8,25 +8,9 @@
     "owns the pattern) is a rule's `ignores` in SCOPES, with the reason beside it."
   ],
   "excused": {
-    "geotiff-through-shared-modules": ["src/components/raster-data/saveRasterForGis.ts", "src/lib/geotiffBlob.ts"],
-    "no-base-url-data": [
-      "src/pages/DevFlatten.tsx",
-      "src/pages/DevForestryCastor.tsx",
-      "src/pages/DevLidar.tsx",
-      "src/pages/dev-forestry-roads/terrain.test.ts",
-      "src/pages/dev-forestry-roads/terrain.ts"
-    ],
     "no-forestry-map-layers": [
       "src/pages/dev-forestry-roads/PlanNotes.tsx",
       "src/pages/dev-forestry-roads/PlanTools.tsx"
-    ],
-    "no-native-scrollbar-styles": [
-      "src/components/layout/SectionTabsBar.tsx",
-      "src/maps/scorebuilder/components/RecipesDialog.tsx"
-    ],
-    "no-native-select": [
-      "src/maps/bcassessment/bylaws/ParcelComparisonPanel.tsx",
-      "src/maps/bcassessment/bylaws/ZoningHistoryPanel.tsx"
     ],
     "no-plain-add-image": ["src/maps/aqmap/components/AqMapLayers.tsx"]
   }

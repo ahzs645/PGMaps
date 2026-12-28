@@ -18,6 +18,8 @@
  * Parsed by hand, no schema library. Pure: no DOM or network access.
  */
 
+import { object } from '@/lib/jsonGuards'
+
 export interface IdfPoint {
   durationMin: number
   intensityMmPerHr: number
@@ -128,10 +130,6 @@ export function idfLabel(curve: IdfCurve): string {
 
 // ---- Parsing (by hand) --------------------------------------------------------------------
 
-function record(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(`${label} must be an object.`)
-  return value as Record<string, unknown>
-}
 function finite(value: unknown, min: number, max: number, label: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)
     throw Error(`${label} must be between ${min} and ${max}.`)
@@ -147,7 +145,7 @@ export function parseIdfTable(value: unknown): IdfPoint[] {
   if (!Array.isArray(value) || value.length < 2 || value.length > MAX_IDF_POINTS)
     throw Error(`An IDF table needs 2 to ${MAX_IDF_POINTS} durations.`)
   const points = value.map((entry) => {
-    const p = record(entry, 'IDF point')
+    const p = object(entry, 'IDF point')
     return {
       durationMin: finite(p.durationMin, 1, 10_080, 'IDF duration (min)'),
       intensityMmPerHr: finite(p.intensityMmPerHr, 0.01, 2_000, 'IDF intensity (mm/h)'),
@@ -159,12 +157,12 @@ export function parseIdfTable(value: unknown): IdfPoint[] {
 }
 
 export function parseIdfCurve(value: unknown): IdfCurve {
-  const r = record(value, 'IDF curve')
+  const r = object(value, 'IDF curve')
   if (r.use !== 'table' && r.use !== 'equation') throw Error('Choose the IDF table or equation.')
   const table = r.table === undefined ? undefined : parseIdfTable(r.table)
   let equation: IdfEquation | undefined
   if (r.equation !== undefined) {
-    const e = record(r.equation, 'IDF equation')
+    const e = object(r.equation, 'IDF equation')
     equation = {
       coefficientA: finite(e.coefficientA, 0.001, 100_000, 'IDF coefficient A'),
       exponentB: finite(e.exponentB, -2, 0, 'IDF exponent B'),

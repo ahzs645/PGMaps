@@ -8,6 +8,7 @@
  */
 import polygonClipping, { type MultiPolygon, type Polygon } from 'polygon-clipping'
 import type { Box, XY } from './types'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 /** A clip region in page points: non-overlapping polygons with holes, as polygon-clipping returns. */
 export interface ClipRegion {
@@ -35,13 +36,7 @@ const closed = (path: XY[]): XY[] => {
   return ring
 }
 function inside(ring: XY[], p: XY) {
-  let hit = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i],
-      b = ring[j]
-    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit
-  }
-  return hit
+  return pointInRing(p[0], p[1], ring)
 }
 /** A ring that crosses itself paints differently under the two fill rules; its union area tells. */
 const simple = (ring: XY[]) => {

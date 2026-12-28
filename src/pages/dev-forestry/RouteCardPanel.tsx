@@ -37,6 +37,7 @@ import { readRouteCardLayerFile, type LayerFileRead } from './routeCardLayerFile
 import { toFeatures } from './shapeImport'
 import type { TargetPolygon } from './types'
 import type { RouteCardRun } from './useRouteCard'
+import { localDayOf } from '@/lib/localDay'
 
 const TEXTAREA_CLASS = `${FORM_INPUT_CLASS} min-h-24 leading-5`
 
@@ -133,7 +134,7 @@ export function RouteCardPanel({
     changeBlock((current) => ({ ...current, inputs: { ...current.inputs, [key]: value } }))
 
   const subject = useMemo(() => (blockShape ? prepareSubject(blockShape) : null), [blockShape])
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDayOf()
 
   /** Measures one block with a read layer: every row the file names a field of, or the row it was picked for. */
   const measureWith = (layer: SessionLayer, rowId: string | null) => {

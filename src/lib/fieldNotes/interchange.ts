@@ -3,6 +3,7 @@ import { toField } from './roadExchange'
 import { maxFile, largeFile, readNotes, serializeNotes, type FieldNote } from './notebook'
 import { validColor } from './markup'
 import { isTcxText, tcxTracks, watchNotes } from './watch'
+import { escapeXml } from '@/lib/escapeXml'
 
 /** Import only the map notes of a road plan. No engineering data, terrain or links are evaluated. */
 export function openMappingFile(text: string, newId: () => string, at: string): FieldNote[] {
@@ -84,17 +85,17 @@ export function gisCollection(notes: FieldNote[]): GeoJSON.FeatureCollection {
   return fc
 }
 
-const escape = (s: string) =>
-  s
-    .replace(/[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
 export function gpx(notes: FieldNote[]) {
   const coords = ([x, y]: number[]) => 'lat="' + y.toFixed(8) + '" lon="' + (x === 180 ? -180 : x).toFixed(8) + '"'
   const xml = (n: FieldNote) => {
     const label =
-      '<name>' + escape(n.title || n.kind) + '</name><desc>' + escape(n.note) + '</desc><type>' + n.kind + '</type>'
+      '<name>' +
+      escapeXml(n.title || n.kind) +
+      '</name><desc>' +
+      escapeXml(n.note) +
+      '</desc><type>' +
+      n.kind +
+      '</type>'
     if (n.kind === 'point') return '<wpt ' + coords(n.points[0]) + '><time>' + n.at + '</time>' + label + '</wpt>'
     const path = n.kind === 'polygon' ? [...n.points, n.points[0]] : n.points
     return (
@@ -106,7 +107,7 @@ export function gpx(notes: FieldNote[]) {
           const sample = n.fixes?.[i]
           const content =
             (sample?.elevationM !== undefined ? '<ele>' + sample.elevationM.toFixed(3) + '</ele>' : '') +
-            (sample?.time ? '<time>' + escape(sample.time) + '</time>' : '')
+            (sample?.time ? '<time>' + escapeXml(sample.time) + '</time>' : '')
           return '<trkpt ' + coords(p) + (content ? '>' + content + '</trkpt>' : '/>')
         })
         .join('') +

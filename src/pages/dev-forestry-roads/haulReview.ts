@@ -30,6 +30,7 @@ import {
 } from './junctionOrientation'
 import { distance } from './engine'
 import type { ContextFeature, Coordinate } from './types'
+import { object } from '@/lib/jsonGuards'
 
 /** Saved on the project as `haulDestination`. Every field is the project's own input. */
 export interface HaulDestinationSettings {
@@ -52,10 +53,6 @@ export function createHaulSettings(destination: HaulDestination | null = null): 
 /** A road end within this of a loaded road is a junction (the TFL 30 roads met their hosts within 15 m). */
 export const JUNCTION_CONTACT_M = 15
 
-const record = (raw: unknown, label: string) => {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error(`${label} must be an object.`)
-  return raw as Record<string, unknown>
-}
 const ranged = (value: unknown, label: string, [min, max]: readonly [number, number]) => {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)
     throw Error(`${label} must be between ${min} and ${max}.`)
@@ -63,10 +60,10 @@ const ranged = (value: unknown, label: string, [min, max]: readonly [number, num
 }
 
 export function parseHaulSettings(raw: unknown): HaulDestinationSettings {
-  const r = record(raw, 'The haul destination settings')
+  const r = object(raw, 'The haul destination settings')
   let destination: HaulDestination | null = null
   if (r.destination !== null && r.destination !== undefined) {
-    const d = record(r.destination, 'The haul destination')
+    const d = object(r.destination, 'The haul destination')
     if (typeof d.id !== 'string' || !d.id || d.id.length > 100) throw Error('The haul destination needs an id.')
     if (typeof d.name !== 'string' || !d.name.trim() || d.name.length > 200)
       throw Error('The haul destination needs a name of up to 200 characters.')
@@ -78,15 +75,15 @@ export function parseHaulSettings(raw: unknown): HaulDestinationSettings {
       coordinate: [ranged(c[0], 'Destination longitude', [-180, 180]), ranged(c[1], 'Destination latitude', [-85, 85])],
     }
   }
-  const speedsRaw = r.speeds === undefined ? {} : record(r.speeds, 'Haul speeds')
+  const speedsRaw = r.speeds === undefined ? {} : object(r.speeds, 'Haul speeds')
   const speeds = structuredClone(DEFAULT_HAUL_SPEEDS)
   for (const roadClass of HAUL_ROAD_CLASSES) {
     if (speedsRaw[roadClass] === undefined) continue
-    const s = record(speedsRaw[roadClass], `Haul speeds for ${roadClass}`)
+    const s = object(speedsRaw[roadClass], `Haul speeds for ${roadClass}`)
     for (const key of ['loadedKmh', 'emptyKmh'] as const)
       speeds[roadClass][key] = s[key] === null ? null : ranged(s[key], `${roadClass} ${key}`, HAUL_LIMITS.speedKmh)
   }
-  const terminalRaw = r.terminal === undefined ? {} : record(r.terminal, 'Haul terminal times')
+  const terminalRaw = r.terminal === undefined ? {} : object(r.terminal, 'Haul terminal times')
   const terminal = { ...DEFAULT_HAUL_TERMINAL }
   for (const key of ['loadMin', 'unloadMin', 'delayMin'] as const)
     if (terminalRaw[key] !== undefined) terminal[key] = ranged(terminalRaw[key], `Haul ${key}`, HAUL_LIMITS.terminalMin)

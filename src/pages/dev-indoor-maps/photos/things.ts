@@ -8,7 +8,6 @@ import {
   finite,
   levelName,
   onCampus,
-  quoted,
   readLevel,
   words,
   type LibraryPhoto,
@@ -16,6 +15,7 @@ import {
   type PhotoLevel,
 } from './library'
 import { metresBetween, offset, type Place } from './walks'
+import { csvPlain } from '@/lib/csv'
 
 export const kinds = {
   path: 'Path',
@@ -310,7 +310,7 @@ export function thingsTable(things: readonly Thing[], photos: readonly LibraryPh
       names(thing).join(' '),
       thing.changed,
     ]
-      .map(quoted)
+      .map(csvPlain)
       .join(',')
   })
   const titles = 'Id,Kind,State,What it is,Floor,Longitude,Latitude,Line,Facts,Notes,Photos,Changed'

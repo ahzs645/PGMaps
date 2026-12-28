@@ -13,7 +13,6 @@ import {
   fieldChecklistProgress,
   layoutStageLabel,
   layoutStageOf,
-  localIsoDate,
   stampText,
   updateBoundaryNote,
   updateFieldCheck,
@@ -28,6 +27,7 @@ import type { ForestryScene } from './scene'
 import type { AnalysisResult } from './types'
 import type { ViaReview } from './via'
 import type { ViewOfInterest } from './viewsOfInterest'
+import { localDayOf } from '@/lib/localDay'
 
 /** Openings listed for the green-up check in the sidebar; the brief prints fewer. */
 const PANEL_OPENINGS = 12
@@ -131,7 +131,7 @@ export function viewFieldCheck({
         'viewpoints',
         key,
         { answer: entry?.answer ?? null, note: entry?.note ?? '', ...patch },
-        localIsoDate(new Date()),
+        localDayOf(new Date()),
       ),
     })
   return {
@@ -190,7 +190,7 @@ export function RoadFieldCheck({
   const checklist = review.fieldChecklist ?? EMPTY_FIELD_CHECKLIST
   const write = (patch: { answer?: FieldCheckAnswer | null; note?: string }) =>
     onReviewChange({
-      fieldChecklist: updateFieldCheck(checklist, 'viewpoints', road.key, patch, localIsoDate(new Date())),
+      fieldChecklist: updateFieldCheck(checklist, 'viewpoints', road.key, patch, localDayOf(new Date())),
     })
   return (
     <div className="space-y-1" data-field-check="road">
@@ -331,7 +331,7 @@ export function FieldBriefPanel({
     openings: openings.map((opening) => opening.id),
   })
   const stage = layoutStageOf(review)
-  const today = () => localIsoDate(new Date())
+  const today = () => localDayOf(new Date())
   const answer = (group: FieldCheckGroup, key: string, patch: { answer?: FieldCheckAnswer | null; note?: string }) =>
     onReviewChange({ fieldChecklist: updateFieldCheck(checklist, group, key, patch, today()) })
 

@@ -12,9 +12,9 @@ import { roadEngProject, withRoadEngOriginal } from './roadEngProject'
 import { roadEngExportGrid, roadEngProjectExport } from './roadEngProjectExport'
 import { parseProject } from './project'
 import { parseRoadEngTer, readRoadEngTerrainArchive } from './roadEngTerrain'
-import { sha256Hex } from './roadEngTerrainOriginal'
 import { createDemoProject, DEFAULT_ROAD_SETTINGS, DEFAULT_TEMPLATE, exportGrid, terrainFromMetadata } from './terrain'
 import type { Alignment, Coordinate, RoadProject } from './types'
+import { sha256Hex } from '@/lib/sha256'
 
 const utm10 = proj4('EPSG:4326', projectedCrsDefinition(26910)!)
 const lonLat = (x: number, y: number) => utm10.inverse([515_000 + x, 5_975_000 + y]) as Coordinate

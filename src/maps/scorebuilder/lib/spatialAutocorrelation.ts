@@ -18,6 +18,7 @@
  * DOM-free: the unit tests pin it against hand figures and PySAL's esda.
  */
 import type { SpatialWeights } from './spatialWeights'
+import { seededRandom } from '@/lib/seededRandom'
 
 export type LisaClass = 'HH' | 'LL' | 'HL' | 'LH' | 'ns'
 
@@ -25,18 +26,6 @@ export const DEFAULT_PERMUTATIONS = 999
 export const DEFAULT_SIGNIFICANCE = 0.05
 /** Fixed so the same map gives the same clusters on every visit. */
 export const DEFAULT_SEED = 20_261_118
-
-/** mulberry32: a small public-domain 32-bit generator; deterministic for a seed. */
-export function seededRandom(seed: number): () => number {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let t = state
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296
-  }
-}
 
 /** Upper tail of the standard normal, Q(x) = 1 − Φ(x), to about 1e-14 relative. */
 export function normalUpperTail(x: number): number {

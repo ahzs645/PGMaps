@@ -324,16 +324,3 @@ export async function queryFgb(read: ReadRange, rect: Rect): Promise<FgbFeature[
   const header = await readHeader(read)
   return readFeatures(read, header, await searchIndex(read, header, rect))
 }
-
-/** Even-odd test over every ring of every polygon (holes included). */
-export function pointInPolygons(polygons: [number, number][][][], x: number, y: number): boolean {
-  let inside = false
-  for (const polygon of polygons)
-    for (const ring of polygon)
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, yi] = ring[i]
-        const [xj, yj] = ring[j]
-        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-      }
-  return inside
-}

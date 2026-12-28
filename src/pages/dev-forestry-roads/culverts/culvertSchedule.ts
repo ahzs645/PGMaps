@@ -53,6 +53,8 @@ import {
   type CulvertPurpose,
 } from './culvertShape'
 import { CULVERT_MATERIALS } from './engineeringManual'
+import { escapeHtml } from '@/lib/escapeHtml'
+import { csvPlain } from '@/lib/csv'
 
 export interface CulvertScheduleRow {
   id: string
@@ -351,11 +353,7 @@ export function culvertTreatmentSummary(schedule: CulvertSchedule): string {
   return parts.join(' · ') || 'No culverts'
 }
 
-const csvCell = (value: unknown) => {
-  if (value === null || value === undefined) return ''
-  const text = typeof value === 'number' ? String(Number(value.toFixed(6))) : String(value)
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-}
+const csvCell = (value: unknown) => csvPlain(typeof value === 'number' ? Number(value.toFixed(6)) : value)
 
 /** Outlet control's headwater as the checks read it: full flow from 0.75D up, the backwater profile below. */
 function outletRead(h: CulvertHeadwater) {
@@ -541,11 +539,6 @@ export function culvertHydraulicsText(row: CulvertScheduleRow): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-const escapeHtml = (value: unknown) =>
-  String(value ?? '').replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
-  )
 const WHOLE = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 0 })
 const money = (value: number) => '$' + WHOLE.format(value)
 

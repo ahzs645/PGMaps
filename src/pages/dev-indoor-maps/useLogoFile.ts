@@ -23,6 +23,7 @@ import type { LogoSize, Picture } from './logoSizes'
 import { logoNames, ownLogoUrl, type LogoOverlay } from './placeLogos'
 import { logoOpenAtom, logosAtom, saveLogosAtom, type LogoEditing } from './state/logos'
 import { logoOverlayAtom } from './state/logoPictures'
+import { fromBase64 } from '@/lib/bytes'
 
 /** Changed pictures as addresses, for everything that shows a logo. */
 export const overlayOf = (draft: LogoDraft): LogoOverlay =>
@@ -98,10 +99,7 @@ export function useLogoFile(): EditorFile | undefined {
             ? [
                 {
                   name: `logos/${file}.${picture.type}`,
-                  data:
-                    picture.type === 'svg'
-                      ? picture.data
-                      : Uint8Array.from(atob(picture.data), (letter) => letter.charCodeAt(0)),
+                  data: picture.type === 'svg' ? picture.data : fromBase64(picture.data),
                 },
               ]
             : [],

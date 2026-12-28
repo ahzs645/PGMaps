@@ -5,6 +5,8 @@
  * MapLibre can fill. DOM-free.
  */
 
+import { pointInRing } from '@/lib/geo/pointInRing'
+
 type Ring = GeoJSON.Position[]
 
 /** What lies under the live map's hatch, each off when absent; the drawing itself has none. */
@@ -40,13 +42,7 @@ function bounds(ring: Ring): [number, number, number, number] {
 }
 
 function inRing(ring: Ring, x: number, y: number): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]
-    const [xj, yj] = ring[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
+  return pointInRing(x, y, ring)
 }
 
 /** The whole Web Mercator world, the complement's outer edge. */

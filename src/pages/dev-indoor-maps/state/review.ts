@@ -34,6 +34,7 @@ import { readDetails } from '../roomAreas'
 import { flatFaces, readLabels, tileBase, type WallLabel, type WallShape } from '../wallLabels'
 import savedLabels from '../wall-labels.json'
 import { campusAtom, detailUrls, floorAtom, officesAtom } from './web'
+import { sha256Hex } from '@/lib/sha256'
 
 export const reviewFileAtom = Atom.family((queue: 'vestibules' | 'surfaces' | 'floor') =>
   toolRuntime
@@ -148,9 +149,9 @@ const readOrganizationsAtom = toolRuntime
             files.bytes(organizationsUrl, signal),
             files.json<OfficePacket>(directoryUrl, signal),
           ])
-          const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))
+          const hash = await sha256Hex(bytes)
           return {
-            hash: Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join(''),
+            hash,
             reviewed: JSON.parse(new TextDecoder().decode(bytes)) as Reviewed,
             packet,
           }

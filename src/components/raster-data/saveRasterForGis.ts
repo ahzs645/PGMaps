@@ -14,6 +14,7 @@ import { rasterKindOf } from '@/lib/rasterSources/save'
 import { shapeBounds, type ClipShape } from '@/lib/rasterSources/window'
 import { saveFileAs, type SaveFileResult } from '@/lib/saveFile'
 import { rasterDeps } from './rasterDeps'
+import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
 
 /** The most cells read for one area; a larger one is read from an overview, and the README says so. */
 export const RASTER_SAVE_MAX_CELLS = 64_000_000
@@ -54,7 +55,7 @@ export async function saveRasterForGis({
     type: { mime: 'application/zip', extension: 'zip', description: 'ZIP archive' },
     rememberFolderAs: 'pgmaps-raster-data',
     content: async () => {
-      const { writeArrayBuffer, fromArrayBuffer } = await import('geotiff')
+      const { writeArrayBuffer, fromArrayBuffer } = await openGeoTiffModule()
       const codecs = format ? await loadTiffCodecs(formatFor(rasterKindOf(source), format)) : undefined
       const zip: Zippable = {}
       for (const [index, area] of areas.entries()) {

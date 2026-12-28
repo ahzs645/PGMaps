@@ -8,6 +8,7 @@ import {
   type TimelineWindowRange,
 } from '@pgmaps/geo-toolkit/calculations/timeline'
 import type { MapAppId } from './catalogue'
+import { localDayOf } from '@/lib/localDay'
 
 /**
  * What each map's timeline is: its step, its window choices, the window it opens with, and what its bars
@@ -124,9 +125,8 @@ export type TimelineMapId = keyof typeof MAP_TIMELINES
 export const mapTimeline = (id: TimelineMapId): MapTimeline => MAP_TIMELINES[id]
 export const hasTimeline = (id: MapAppId | undefined): id is TimelineMapId => !!id && id in MAP_TIMELINES
 
-const two = (n: number) => String(n).padStart(2, '0')
 /** A local date's calendar day. */
-export const dayOf = (date: Date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
+export const dayOf = (date: Date) => localDayOf(date)
 /** Local midnight at the start of a calendar day. */
 export function dateOf(day: string) {
   const [year, month, date] = day.split('-').map(Number)

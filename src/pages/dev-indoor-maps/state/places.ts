@@ -24,6 +24,7 @@ import {
 } from '../marksDraft'
 import { CAMPUS_ZONE } from '../openHours'
 import { campusAtom, floorAtom, interiorAtom, marksAtom } from './web'
+import { sha256Hex } from '@/lib/sha256'
 
 const failed = (error: unknown) => (error instanceof Error ? error : new Error('The places could not be opened.'))
 type SavedPlaces = { hash: string; marks: Marks }
@@ -36,8 +37,8 @@ const readPlacesAtom = toolRuntime
         try: async (signal): Promise<SavedPlaces> => {
           const bytes = await files.bytes(marksUrl, signal)
           const marks = readMarks(JSON.parse(new TextDecoder().decode(bytes)))
-          const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))
-          return { hash: Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join(''), marks }
+          const hash = await sha256Hex(bytes)
+          return { hash, marks }
         },
         catch: failed,
       })

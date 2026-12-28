@@ -18,6 +18,7 @@ import {
   type PageGeometry,
   type Thinning,
 } from './thinDrawing'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
 export const transform = (m: Matrix, [x, y]: XY): XY => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]
@@ -163,13 +164,7 @@ export function clipLines(path: XY[], box: Box): XY[][] {
 }
 
 function contains(ring: XY[], p: XY) {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i],
-      b = ring[j]
-    if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside
-  }
-  return inside
+  return pointInRing(p[0], p[1], ring)
 }
 /** Rings of a drawing retain holes; nested islands are independent polygons. */
 function polygons(paths: XY[][]): XY[][][] {

@@ -9,6 +9,7 @@
  * Pure: no DOM or network access.
  */
 import { normalTwoSidedP, studentTwoSidedP } from './distributions'
+import { median } from '@/lib/median'
 
 export type AnomalyType = 'absolute' | 'pct_normal' | 'pct_point_diff'
 
@@ -60,12 +61,6 @@ const round = (v: number, digits = 4) => {
 }
 const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v)
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
-
-function median(xs: number[]): number {
-  const s = [...xs].sort((a, b) => a - b)
-  const m = s.length >> 1
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
-}
 
 /** The mean over the baseline years (`cd_baseline()`); NaN when none of them has a value. */
 export function baselineMean(series: YearSeries, baselineYears: [number, number]): number {
@@ -128,8 +123,8 @@ export function senSlope(x: number[], y: number[]): { slope: number; intercept: 
       const m = (y[i] - y[j]) / (x[i] - x[j])
       if (Number.isFinite(m)) slopes.push(m)
     }
-  const slope = median(slopes)
-  return { slope, intercept: median(y.map((v, i) => v - slope * x[i])) }
+  const slope = median(slopes)!
+  return { slope, intercept: median(y.map((v, i) => v - slope * x[i]))! }
 }
 
 export interface Trend {

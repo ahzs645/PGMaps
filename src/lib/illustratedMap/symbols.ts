@@ -10,6 +10,7 @@
  */
 import bcInset from './bcInset.generated.json'
 import { lettering, letteringSize, type LetteringSource } from './lettering'
+import { escapeXml } from '@/lib/escapeXml'
 
 export type ElementCategory = 'illustration' | 'navigation' | 'tree' | 'drafting'
 
@@ -574,10 +575,7 @@ const pin =
   path('M 21,4 C 10,4 4,12 4,22 Q 4,33 21,47 Q 38,32 38,21 C 38,12 31,4 21,4 Z', PIN, 'none', 0) +
   circle(21, 21, 6.5, WHITE)
 const bcBoundaryPaths = bcInset.parts.map((part) => `<path d="${part.d}"/>`).join('')
-const bcBoundaryMetadata = JSON.stringify(bcInset.provenance)
-  .replace(/&/g, '&amp;')
-  .replace(/</g, '&lt;')
-  .replace(/>/g, '&gt;')
+const bcBoundaryMetadata = escapeXml(JSON.stringify(bcInset.provenance))
 /** The authored moss journey accent of the catalogue compass, in inset units. */
 const COMPASS_JOURNEY_ACCENT =
   'M 148,125 L 220,125 L 220,210 L 118,210 L 115,173 L 123,166 L 123,157 L 131,153 L 134,143 Z'

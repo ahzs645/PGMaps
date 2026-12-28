@@ -1,5 +1,6 @@
 /** Lettering composed from the supplied fonts' glyphs, never from the raster map's outlines. */
 import fontData from './fontGlyphs.generated.json'
+import { escapeXml } from '@/lib/escapeXml'
 
 export type LetteringFace = 'smallcaps' | 'regular'
 /** A glyph in font units, y up: outline (M/L/H/V/Q/C/Z), advance width and ink bounds. */
@@ -59,9 +60,6 @@ function fittedOutline(d: string, sx: number, sy: number, tx: number, ty: number
     })
     .join('')
 }
-
-export const escapeXml = (text: string) =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** Measure genuine glyphs at one uniform em size for geographic label placement. */
 export function letteringSize(

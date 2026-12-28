@@ -166,6 +166,38 @@ tester.run('engine-host-no-page-imports', plugin.rules['engine-host-no-page-impo
   ].map((code) => ({ code, filename: 'src/lib/engines/x.test.ts', errors: [{ messageId: 'use' }] })),
 })
 
+run(
+  'no-utc-today',
+  [
+    'const day = localDayOf()',
+    'const at = new Date().toISOString()',
+    'const day = new Date(scene.acquired).toISOString().slice(0, 10)',
+    'const minute = new Date().toISOString().slice(0, 16)',
+  ],
+  [
+    'const day = new Date().toISOString().slice(0, 10)',
+    'const day = new Date(Date.now()).toISOString().substring(0, 10)',
+    "const [day] = new Date().toISOString().split('T')",
+    'const file = `backup-${new Date().toISOString().slice(0, 10)}.json`',
+  ],
+)
+
+run(
+  'no-private-escaper',
+  ['escapeHtml(name)', "text.replace(/&amp;/g, '&')", "const plain = { '&amp;': '&' }", "url.replace(/&/g, ' and ')"],
+  [
+    "text.replace(/&/g, '&amp;').replace(/</g, '&lt;')",
+    "text.replaceAll('&', '&amp;')",
+    "const entities = { '&': '&amp;', '<': '&lt;' }",
+  ],
+)
+
+run(
+  'no-private-csv-cell',
+  ['csvPlain(name)', `text.replace(/"/g, "'")`, `text.replace(/""/g, '"')`],
+  ['`"${text.replace(/"/g, \'""\')}"`', `'"' + text.replaceAll('"', '""') + '"'`],
+)
+
 describe('the plugin', () => {
   it('scopes every rule and has a rule for every scope', () => {
     expect(Object.keys(SCOPES).sort()).toEqual(Object.keys(plugin.rules).sort())

@@ -1,5 +1,6 @@
 import type { ComparisonResult, ComparisonRow, ComparisonSnapshot, ComparisonValue } from './comparison'
 import { escapeHtml } from '@/lib/escapeHtml'
+import { csvPlain } from '@/lib/csv'
 
 export interface ComparisonReport {
   schema: 'cciss-comparison-report-v1'
@@ -36,13 +37,6 @@ export function comparisonDelta(row: ComparisonRow): string {
 
 export function comparisonJson(report: ComparisonReport): string {
   return JSON.stringify(report, null, 2)
-}
-
-/** Keep numbers numeric; neutralize formula-like text from imported labels. */
-function csvCell(value: ComparisonValue | boolean): string {
-  if (value === null) return ''
-  const text = typeof value === 'string' && /^[\s]*[=+\-@\t\r]/.test(value) ? `'${value}` : String(value)
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
 export function comparisonCsv(report: ComparisonReport): string {
@@ -90,7 +84,7 @@ export function comparisonCsv(report: ComparisonReport): string {
       row.rightImputed,
     ]),
   ]
-  return rows.map((row) => row.map(csvCell).join(',')).join('\r\n')
+  return rows.map((row) => row.map(csvPlain).join(',')).join('\r\n')
 }
 
 export function comparisonHtml(report: ComparisonReport): string {

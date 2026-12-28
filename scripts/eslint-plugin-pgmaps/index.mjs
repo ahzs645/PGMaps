@@ -59,6 +59,34 @@ function importsPage(source, filename) {
   return /(^|\/)src\/pages(\/|$)/.test(resolved)
 }
 
+/** What `text.replace(find, …)` looks for, whether `find` is a string or a regular expression of one plain character. */
+function searchedFor(node) {
+  return node?.type === 'Literal' && node.regex ? node.regex.pattern.replace(/^\\/, '') : stringValue(node)
+}
+
+/** `text.replace(find, put)` or `replaceAll`, with both given as they are written. */
+function isReplace(node, find, put) {
+  return (
+    node.callee.type === 'MemberExpression' &&
+    ['replace', 'replaceAll'].includes(propertyName(node.callee.property)) &&
+    searchedFor(node.arguments[0]) === find &&
+    stringValue(node.arguments[1]) === put
+  )
+}
+
+/** `new Date()` or `new Date(Date.now())`: this moment, not a stored one. */
+function isNow(node) {
+  if (node?.type !== 'NewExpression' || propertyName(node.callee) !== 'Date') return false
+  const [at] = node.arguments
+  return (
+    !at ||
+    (at.type === 'CallExpression' &&
+      at.callee.type === 'MemberExpression' &&
+      propertyName(at.callee.object) === 'Date' &&
+      propertyName(at.callee.property) === 'now')
+  )
+}
+
 function rule(message, create) {
   return { meta: { type: 'problem', schema: [], messages: { use: message } }, create }
 }
@@ -194,6 +222,54 @@ const rules = {
     }),
   ),
 
+  'no-utc-today': rule(
+    '`new Date().toISOString().slice(0, 10)` is the day in Greenwich: from 4 or 5 in the afternoon in B.C. it is already tomorrow. Use `localDayOf()` (src/lib/localDay.ts), or `localDay` from src/lib/state/clock.ts in an atom. See AGENTS.md, Traps anywhere.',
+    (context) => ({
+      // The day is cut from the text: `.slice(0, 10)`, `.substring(0, 10)` or `.split('T')`.
+      CallExpression(node) {
+        const cut = node.callee
+        if (cut.type !== 'MemberExpression' || !['slice', 'substring', 'split'].includes(propertyName(cut.property)))
+          return
+        if (
+          propertyName(cut.property) === 'split'
+            ? stringValue(node.arguments[0]) !== 'T'
+            : node.arguments[1]?.value !== 10
+        )
+          return
+        const iso = cut.object
+        if (
+          iso.type === 'CallExpression' &&
+          iso.callee.type === 'MemberExpression' &&
+          propertyName(iso.callee.property) === 'toISOString' &&
+          isNow(iso.callee.object)
+        )
+          context.report({ node, messageId: 'use' })
+      },
+    }),
+  ),
+
+  'no-private-escaper': rule(
+    'Escape text with `escapeHtml` (src/lib/escapeHtml.ts) for a page or `escapeXml` (src/lib/escapeXml.ts) for SVG, KML, GPX and other XML: private copies missed quotes, or control characters that make an XML file unreadable. See AGENTS.md, Traps anywhere.',
+    (context) => ({
+      CallExpression(node) {
+        if (isReplace(node, '&', '&amp;')) context.report({ node, messageId: 'use' })
+      },
+      Property(node) {
+        if (stringValue(node.key) === '&' && stringValue(node.value) === '&amp;')
+          context.report({ node, messageId: 'use' })
+      },
+    }),
+  ),
+
+  'no-private-csv-cell': rule(
+    "Write CSV cells with `csvPlain` or `csvValue` (src/lib/csv.ts), or the toolkit's `csvRows`: a private quote-doubling cell lets a name that starts with `=` run as a formula when the file is opened in a spreadsheet. See AGENTS.md, Traps anywhere.",
+    (context) => ({
+      CallExpression(node) {
+        if (isReplace(node, '"', '""')) context.report({ node, messageId: 'use' })
+      },
+    }),
+  ),
+
   'no-plain-add-image': rule(
     'A plain `map.addImage` disappears on the next `setStyle`. Add map patterns and icons through `keepSymbolImages` (or `mapSymbolImages` with `addSymbolImage`), which also answers `styleimagemissing`. See docs/forestry-block-map-sheets.md and AGENTS.md, Block map sheets.',
     (context) => ({
@@ -305,6 +381,36 @@ export const SCOPES = {
   'no-empty-glyphs': { files: [SRC], ignores: [] },
   'no-use-atom-refresh': { files: [SRC], ignores: [] },
   'no-base-url-data': { files: [SRC], ignores: ['src/lib/dataUrl.ts'] },
+  'no-utc-today': {
+    files: [SRC],
+    // Sources that keep Greenwich days themselves: NEXRAD's daily listings, and Canada's daily fire danger map.
+    ignores: ['src/pages/dev-weather/nexradScan.ts', 'src/maps/aqmap/lib/wmsLayers.ts', ...TESTS],
+  },
+  // The one address compared as the page wrote it, not escaped for output.
+  'no-private-escaper': {
+    files: [SRC],
+    ignores: ['src/lib/escapeHtml.ts', 'src/lib/escapeXml.ts', 'src/lib/mapHtml/collect.ts', ...TESTS],
+  },
+  'no-private-csv-cell': {
+    files: [SRC],
+    ignores: [
+      // Names quoted for SQL and QGIS expressions, which double a quote the same way.
+      'src/lib/fieldNotes/packageReader.ts',
+      'src/lib/floodplain/testing/gpkgRead.ts',
+      'src/lib/gis/geoPackage.ts',
+      'src/lib/styleExchange/qgis/expression.ts',
+      'src/maps/nechako/data/geopaparazzi.ts',
+      'src/pages/dev-forestry/exportFilePreview.ts',
+      // Goes into a saved page by itself, where the shared file cannot follow; it guards formulas the same way.
+      'src/lib/mapHtml/viewer/analysis.js',
+      // Tables read back by a program, which has to find the text as it was: the monitor API, the office
+      // directory's own round trip, and Softree's haul table.
+      'src/maps/aqmap/server/aqmapDataAdapter.ts',
+      'src/pages/dev-indoor-maps/officeTable.ts',
+      'src/pages/dev-forestry-roads/softreeHaulCsv.ts',
+      ...TESTS,
+    ],
+  },
   'no-plain-add-image': { files: [SRC], ignores: ['src/lib/mapSheet/mapSymbols.ts'] },
   'no-forestry-map-layers': {
     files: FORESTRY,

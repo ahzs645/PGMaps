@@ -18,7 +18,7 @@ import {
 import { svgPathRings } from './svgRings'
 import { DEFAULT_COMPOSITION_OPTIONS, type IllustratedMapOptions } from './index'
 import { MAP_PALETTE } from './layout'
-import { escapeXml, lettering, letteringSize, type LetteringFont, type LetteringSource } from './lettering'
+import { lettering, letteringSize, type LetteringFont, type LetteringSource } from './lettering'
 import {
   COMPASS_INSET_FROM_ALBERS,
   compassWithInsetAccent,
@@ -28,6 +28,7 @@ import {
   mossTreeMarkup,
 } from './symbols'
 import { TITLE_STUDY } from './title'
+import { escapeXml } from '@/lib/escapeXml'
 
 export type HatchGaps = 'zones' | 'filled'
 

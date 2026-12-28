@@ -22,6 +22,7 @@ import { prepareBoundaries, suggestPlace, type PlaceSuggestion, type PreparedBou
 import { placeProblem, samePlace, type CostPlace } from './costPlaces/places'
 import type { ProjectCostLocation } from './costPlaces/projectLocation'
 import type { Coordinate } from './types'
+import { localDayOf } from '@/lib/localDay'
 
 const boundaryCache = new Map<string, Promise<PreparedBoundary[]>>()
 
@@ -160,7 +161,7 @@ export function CostLocationControl({
   const offer = !location ? (ready?.place ?? homePlace) : undefined
   const offerBasis = ready ? ready.basis : homePlace ? 'Your home place, from your cost preferences.' : null
   const set = (place: CostPlace, basis: ProjectCostLocation['basis']) =>
-    onSet({ place, basis, setOn: todayIso() }, location ? 'Changed cost location' : 'Set cost location')
+    onSet({ place, basis, setOn: localDayOf() }, location ? 'Changed cost location' : 'Set cost location')
   if (editing) {
     const problem = placeProblem(editing)
     return (
@@ -264,10 +265,4 @@ export function CostLocationControl({
       </InfoTip>
     </div>
   )
-}
-
-function todayIso() {
-  const now = new Date()
-  const two = (value: number) => String(value).padStart(2, '0')
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`
 }

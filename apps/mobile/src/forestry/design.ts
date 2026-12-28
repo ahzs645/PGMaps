@@ -29,7 +29,7 @@ import {
   type CheckDraft,
 } from '@/pages/dev-forestry-roads/fieldReview'
 import { FIELD_REVIEW_LIMITS, type FieldIssue } from '@/pages/dev-forestry-roads/fieldReviewRules'
-import { isoDate } from '@/pages/dev-forestry-roads/projectIssue'
+import { localDayOf } from '@/lib/localDay'
 import { formatStationLabel } from '@/pages/dev-forestry-roads/roadStationing'
 import { regionalBox, REGIONAL_GROUND_MARGIN_M } from '@/pages/dev-forestry-roads/groundLayers'
 import { regionalTerrainSpec } from '@/pages/dev-forestry-roads/regionalTerrainSpec'
@@ -165,7 +165,7 @@ export function issueDraft(road: FieldRoad, held: FieldIssue[], now: Date, id: (
     alignment: road.alignment,
     checks: road.checks,
     label: nextIssueLabel({ issues: [...road.issues, ...held], observations: [] }),
-    issuedOn: isoDate(now),
+    issuedOn: localDayOf(now),
     revision: '',
     terrain: { name: 'Horizontal alignment only', verticalReference: 'No ground read in Field' },
     station: (s) => formatStationLabel(s, road.alignment.stationing),

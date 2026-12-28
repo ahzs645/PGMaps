@@ -53,11 +53,13 @@ import { ToolState } from '@/lib/state/web/ToolState'
 import { useOwnedRun } from '@/lib/state/web/hooks'
 import * as Option from 'effect/Option'
 import { AsyncResult, Atom } from 'effect/reactivity'
+import { sha256Hex } from '@/lib/sha256'
+import { withBase } from '@/lib/dataUrl'
 
 type View = 'setup' | 'results' | 'map' | 'methods'
 type RasterRole = 'salvage' | 'blocks' | 'zone' | 'harvest-period' | 'harvest-schedule'
 const EXAMPLE_SHA = '8d19a48acba51de568d6994b8b41c0d9b6d3533aa6ea8c7a0e3cd95afe23535d'
-const EXAMPLE_URL = `${import.meta.env.BASE_URL}data/forestry-castor/simple_castordb.sqlite?v=${EXAMPLE_SHA}`
+const EXAMPLE_URL = withBase(`/data/forestry-castor/simple_castordb.sqlite?v=${EXAMPLE_SHA}`)
 
 export default function DevForestryCastor(props: { standalone?: boolean } = {}) {
   return (
@@ -235,10 +237,7 @@ function CastorPage({ standalone = false }: { standalone?: boolean }) {
       const bytes = await response.arrayBuffer()
       if (bytes.byteLength !== 696320)
         throw new Error('The example database has an unexpected size. The download was not used.')
-      if (!globalThis.crypto?.subtle) throw new Error('Checking the example database requires HTTPS or localhost.')
-      const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (value) =>
-        value.toString(16).padStart(2, '0'),
-      ).join('')
+      const hash = await sha256Hex(bytes)
       if (hash !== EXAMPLE_SHA)
         throw new Error('The example database does not match its pinned checksum. The download was not used.')
       const next = await importCastorFiles([new File([bytes], 'simple_castordb.sqlite')])

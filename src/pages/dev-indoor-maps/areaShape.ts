@@ -1,15 +1,11 @@
+import { pointInRing } from '../../lib/geo/pointInRing.ts'
+
 /** Lines and the areas they cross. Plain numbers in any flat measure. No DOM. */
 export type XZ = [number, number]
 type Point = readonly number[]
 
 export function isInside([x, z]: Point, ring: readonly Point[]) {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, az] = ring[i]
-    const [bx, bz] = ring[j]
-    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside
-  }
-  return inside
+  return pointInRing(x, z, ring)
 }
 
 /** The length of a line's parts inside a ring, wherever its ends are. A lone point inside counts as a sliver. */

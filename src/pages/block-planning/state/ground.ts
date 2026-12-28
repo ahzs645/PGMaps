@@ -9,7 +9,7 @@
  */
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
-import { isoNow } from '@/lib/state/clock'
+import { localDay } from '@/lib/state/clock'
 import { toolRuntime } from '@/lib/state/runtime'
 import { Fetch } from '@/lib/state/services'
 import type { HistoryEntry } from '../review/history'
@@ -36,7 +36,7 @@ const panelGroundRead = (label: string) =>
         first: { status: 'reading', stage: null } as GroundReadState,
         read: Effect.gen(function* () {
           const { fetch } = yield* Fetch
-          const readOn = (yield* isoNow).slice(0, 10)
+          const readOn = yield* localDay
           const { shape, signature } = groundFootprint(ask.plan, ask.block, ask.schedule)
           const { groundOverlay } = yield* loaded(() => import('../oldForest/oldForest'))
           const { readGroundInstruments } = yield* loaded(() => import('../ground/groundRead'))

@@ -17,6 +17,7 @@ import {
   type LibrarySource,
   type Position,
 } from './model'
+import { escapeXml } from '@/lib/escapeXml'
 
 export interface ReadItems {
   items: LibraryItemInput[]
@@ -226,14 +227,6 @@ export function itemsToGeoJson(items: readonly LibraryItem[], name?: string) {
       })),
   }
 }
-
-const escapeXml = (value: string) =>
-  value
-    .replace(/[^\t\n\r -퟿-�\u{10000}-\u{10ffff}]/gu, '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
 
 const at = ([lng, lat]: Position) => `lat="${lat.toFixed(6)}" lon="${lng.toFixed(6)}"`
 const ele = (p: Position) => (p[2] !== undefined ? `<ele>${p[2].toFixed(1)}</ele>` : '')

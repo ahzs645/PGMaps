@@ -3,6 +3,7 @@ import type { CableRigging } from './cableMechanics'
 import { offsetCoordinate } from './engine'
 import { MAX_RADIAL_RADIUS_M, MAX_RADIAL_SPOKES } from './radialDeflection'
 import type { CableLine, Coordinate, TerrainSource } from './types'
+import { csvValue } from '@/lib/csv'
 
 /**
  * Maximum-reach radial search from a landing: along each bearing, the farthest tailhold (up to a
@@ -336,12 +337,7 @@ export function maxReachGeoJson(result: ReachResult, selectedSpokeId?: string | 
 /** Per-bearing table as CSV, with the settings and model on every row. */
 export function maxReachCsv(result: ReachResult): string {
   const s = result.settings
-  const cell = (value: string | number | null) =>
-    value === null
-      ? ''
-      : typeof value === 'number'
-        ? String(Number(value.toFixed(3)))
-        : `"${value.replace(/"/g, '""')}"`
+  const cell = (value: string | number | null) => csvValue(typeof value === 'number' ? Number(value.toFixed(3)) : value)
   const header = [
     'bearing_deg',
     'status',

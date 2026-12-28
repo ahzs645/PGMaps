@@ -2,6 +2,7 @@ import { strToU8, Zip, ZipDeflate } from 'fflate'
 import { toCsv } from '@pgmaps/geo-toolkit/export'
 import { workbookColumnWidth, workbookSheetName } from '@/lib/mapApps/table'
 import type { Cell, DisplayedColumns, ResultRow } from '@/lib/mapApps/resultTable'
+import { escapeXml, NOT_XML } from '@/lib/escapeXml'
 
 export function resultCsv(rows: ResultRow[], columns: DisplayedColumns) {
   return toCsv<ResultRow>(
@@ -18,14 +19,8 @@ const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.'
 
 function xml(text: string) {
   // Excel reserves _xHHHH_ for encoded characters, even in inline strings.
-  return text
-    .replace(/_(?=x[0-9a-f]{4}_)/gi, '_x005F_')
-    .replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '\uFFFD')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/\r/g, '&#13;')
+  const kept = text.replace(/_(?=x[0-9a-f]{4}_)/gi, '_x005F_').replace(NOT_XML, '\uFFFD')
+  return escapeXml(kept).replace(/\r/g, '&#13;')
 }
 
 function letter(n: number): string {

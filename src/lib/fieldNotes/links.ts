@@ -3,6 +3,7 @@ import { zlibSync, unzlibSync, strToU8, strFromU8 } from 'fflate'
 import { SITE, validCamera, type MapCamera } from '@/lib/mapApps/links'
 import { checkForm, type FieldForm } from './forms'
 import { readNotes, serializeNotes, type FieldNote } from './notebook'
+import { fromBase64Url, toBase64Url } from '@/lib/bytes'
 
 export type FieldShare =
   | { form: FieldForm; notes?: never; camera?: never }
@@ -29,10 +30,7 @@ export function fieldLink(data: FieldShare) {
   if (raw.length > maxBytes) throw Error(large)
   const zipped = zlibSync(raw)
   if (zipped.length > maxChars * 0.75) throw Error(large)
-  const token = btoa(String.fromCharCode(...zipped))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')
+  const token = toBase64Url(zipped)
   return SITE + '/explorer' + fieldFragment + token
 }
 export function readFieldLink(link: string, newId: () => string): FieldShare {
@@ -51,11 +49,7 @@ export function readFieldLink(link: string, newId: () => string): FieldShare {
   )
     throw Error(bad)
   try {
-    const base64 = token[1]
-      .slice(fieldFragment.length - 1)
-      .replace(/-/g, '+')
-      .replace(/_/g, '/')
-    const packed = Uint8Array.from(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')), (s) => s.charCodeAt(0))
+    const packed = fromBase64Url(token[1].slice(fieldFragment.length - 1))
     const bytes = unzlibSync(packed, { out: new Uint8Array(maxBytes + 1) })
     if (bytes.length > maxBytes) throw Error(bad)
     // fflate's synchronous reader doesn't verify the Adler-32 footer.

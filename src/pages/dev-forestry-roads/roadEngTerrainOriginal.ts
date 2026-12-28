@@ -34,6 +34,7 @@ import type { RoadEngFeatureClass, RoadEngTerrainSource } from './roadEngTerrain
 import type { ReferenceFeature } from './referenceFeatures'
 import type { CableLine, ContextFeature } from './types'
 import { screenColour } from '@/lib/screenPage'
+import { escapeHtml } from '@/lib/escapeHtml'
 
 /** Largest `Terrain1.ter` kept in the browser, bytes. Softree's largest sample is 26.3 MB. */
 export const MAX_ROADENG_ORIGINAL_TER_BYTES = 200_000_000
@@ -138,12 +139,6 @@ export function parseRoadEngOriginalTer(value: unknown): RoadEngOriginalTer {
     classes,
     objects,
   }
-}
-
-/** SHA-256 of some bytes, lower-case hex. */
-export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', Uint8Array.from(bytes))
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 // ---- Fingerprints -------------------------------------------------------------------------------------
@@ -332,9 +327,6 @@ const CLASS_LABEL: Record<RoadEngFeatureClass, [string, string]> = {
 export const roadEngClassLabel = (cls: RoadEngFeatureClass, n: number) => CLASS_LABEL[cls][n === 1 ? 0 : 1]
 export const ROADENG_FEATURE_CLASSES = CLASSES
 
-const escape = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-
 const STYLE = `<style>
 body{font:13px/1.45 system-ui,sans-serif;margin:16px;color:${screenColour('fg')};background:${screenColour('bg')}}
 h2{font-size:15px;margin:0 0 4px}h3{font-size:13px;margin:14px 0 4px}
@@ -343,15 +335,15 @@ ul{margin:0;padding-left:18px}li{margin:2px 0}.n{font-variant-numeric:tabular-nu
 </style>`
 
 const itemHtml = (item: RoadEngCarryOverItem) =>
-  `<li>${item.count !== undefined ? `<span class="n">${item.count.toLocaleString('en-CA')}</span> ` : ''}${escape(item.label)}${
-    item.why ? ` <span class="why">— ${escape(item.why)}</span>` : ''
+  `<li>${item.count !== undefined ? `<span class="n">${item.count.toLocaleString('en-CA')}</span> ` : ''}${escapeHtml(item.label)}${
+    item.why ? ` <span class="why">— ${escapeHtml(item.why)}</span>` : ''
   }</li>`
 
 /** The Save & export preview of a RoadEng project: what goes back to RoadEng, then the export's notes. */
 export function roadEngCarryOverHtml(carry: RoadEngCarryOver, notes: readonly string[]): string {
   const list = (title: string, items: readonly RoadEngCarryOverItem[], empty: string, id: string) =>
-    `<section data-carry="${id}"><h3>${escape(title)}</h3>${
-      items.length ? `<ul>${items.map(itemHtml).join('')}</ul>` : `<p class="muted">${escape(empty)}</p>`
+    `<section data-carry="${id}"><h3>${escapeHtml(title)}</h3>${
+      items.length ? `<ul>${items.map(itemHtml).join('')}</ul>` : `<p class="muted">${escapeHtml(empty)}</p>`
     }</section>`
   const ground =
     carry.ground === 'roadeng'
@@ -360,11 +352,11 @@ export function roadEngCarryOverHtml(carry: RoadEngCarryOver, notes: readonly st
         ? `The ground is the project's terrain grid.${carry.why ? ` ${carry.why}` : ''}`
         : 'The project has no ground to write.'
   return `<!doctype html><html><head><meta charset="utf-8">${STYLE}</head><body>
-<h2>What goes back to RoadEng</h2><p class="ground" data-carry="ground">${escape(ground)}</p>
+<h2>What goes back to RoadEng</h2><p class="ground" data-carry="ground">${escapeHtml(ground)}</p>
 ${list('Written back unchanged', carry.unchanged, 'Nothing is written back as read.', 'unchanged')}
 ${list('Rewritten from the project', carry.rewritten, 'Nothing is rewritten.', 'rewritten')}
 ${list('Left out', carry.leftOut, 'Nothing is left out.', 'left-out')}
-${notes.length ? `<h3>Notes</h3><ul>${notes.map((n) => `<li>${escape(n)}</li>`).join('')}</ul>` : ''}
+${notes.length ? `<h3>Notes</h3><ul>${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>` : ''}
 </body></html>`
 }
 

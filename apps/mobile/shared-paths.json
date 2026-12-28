@@ -41,6 +41,7 @@
     },
     { "id": "@pgmaps/geo-toolkit/format", "file": "packages/geo-toolkit/src/format/index.ts" },
     { "id": "@pgmaps/geo-toolkit/export", "file": "packages/geo-toolkit/src/export/csv.ts" },
+    { "id": "@pgmaps/geo-toolkit/export/csv", "file": "packages/geo-toolkit/src/export/csv.ts" },
     { "id": "@pgmaps/geo-toolkit/stories/storyScene", "file": "packages/geo-toolkit/src/stories/storyScene.ts" },
     { "id": "@pgmaps/geo-toolkit/stories/storyLanguage", "file": "packages/geo-toolkit/src/stories/storyLanguage.ts" },
     {

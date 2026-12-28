@@ -1,3 +1,5 @@
+import { pointInRing } from '@/lib/geo/pointInRing'
+
 /**
  * Whether a point lies in a crop region: inside a polygon, within a corridor round a line, or within
  * `reachM` of either. Shared by the road designer's point-cloud crop (`pointCloudCrop.ts`) and the
@@ -10,13 +12,7 @@ export interface CropRegion {
 }
 
 export function inRing(x: number, y: number, ring: ReadonlyArray<readonly [number, number]>) {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [a, b] = ring[i],
-      [c, d] = ring[j]
-    if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a) inside = !inside
-  }
-  return inside
+  return pointInRing(x, y, ring)
 }
 
 export function segmentDistanceSquared(

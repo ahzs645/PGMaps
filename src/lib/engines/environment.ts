@@ -13,6 +13,7 @@
  */
 
 import { sunPosition } from '@/lib/geo/solarPosition'
+import { localDayOf } from '@/lib/localDay'
 
 export type EngineWeather = 'clear' | 'overcast' | 'rain' | 'snow'
 
@@ -187,7 +188,7 @@ const pad = (value: number) => String(Math.trunc(Math.abs(value))).padStart(2, '
 
 /** `YYYY-MM-DD` of a date in this computer's time zone, or in `timeZone` when given. */
 export function localDate(date: Date, timeZone?: string): string {
-  if (!timeZone) return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  if (!timeZone) return localDayOf(date)
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
       .formatToParts(date)

@@ -15,9 +15,10 @@ import {
   roadEngOriginalKey,
   roadEngOriginalsToPrune,
   roadEngOriginalSha,
-  sha256Hex,
   type RoadEngOriginalTer,
 } from './roadEngTerrainOriginal'
+import { sha256Hex } from '@/lib/sha256'
+import { inObjectStore } from '@/lib/storage/objectStore'
 
 const DATABASE = 'pgmaps-forestry-roads-files-v1'
 const STORE = 'files'
@@ -29,37 +30,8 @@ interface Meta {
   storedAt: number
 }
 
-function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => () => T): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 1)
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE)
-    request.onerror = () => reject(request.error)
-    request.onsuccess = () => {
-      const db = request.result
-      let transaction: IDBTransaction, result: () => T
-      try {
-        transaction = db.transaction(STORE, mode)
-        result = work(transaction.objectStore(STORE))
-      } catch (error) {
-        db.close()
-        reject(error)
-        return
-      }
-      transaction.oncomplete = () => {
-        db.close()
-        resolve(result())
-      }
-      transaction.onerror = () => {
-        db.close()
-        reject(transaction.error)
-      }
-      transaction.onabort = () => {
-        db.close()
-        reject(transaction.error ?? Error('The browser did not keep the terrain file.'))
-      }
-    }
-  })
-}
+const withStore = <T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => () => T): Promise<T> =>
+  inObjectStore({ database: DATABASE, store: STORE, refused: 'The browser did not keep the terrain file.' }, mode, work)
 
 /** Keeps a `Terrain1.ter` under its SHA-256 (already computed by the caller). */
 export function storeRoadEngOriginal(sha256: string, bytes: Uint8Array): Promise<void> {

@@ -148,7 +148,7 @@ export function RecipesDialog({
             setActiveTab(tab)
           }}
           label="Recipe sources"
-          className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="[scrollbar-width:none]"
         />
       }
     >

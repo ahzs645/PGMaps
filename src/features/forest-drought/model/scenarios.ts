@@ -2,6 +2,7 @@
 // Explicit, deterministic replacements for legacy yearSelect/asmrFuture preparation.
 import { validateClimate } from './inputs'
 import type { ClimateDay, MonthlyAnomaly } from './types'
+import { seededRandom } from '@/lib/seededRandom'
 
 export interface MonthlyNormal {
   month: number
@@ -79,9 +80,9 @@ export function selectPreferredYears(climate: readonly ClimateDay[], options: Pr
   const count = options.count ?? 10
   const preferred = options.preferred ?? [1961, 1990]
   const allowed = options.allowed ?? [1940, 2000]
-  let state = options.seed ?? 1
+  const seed = options.seed ?? 1
   if (!Number.isInteger(count) || count < 1) throw new Error('Year count must be a positive integer.')
-  if (!Number.isInteger(state) || state < 0 || state > 0xffffffff)
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)
     throw new Error('Sampling seed must be an unsigned 32-bit integer.')
   for (const interval of [preferred, allowed]) {
     if (!interval.every(Number.isInteger) || interval[0] > interval[1])
@@ -92,15 +93,11 @@ export function selectPreferredYears(climate: readonly ClimateDay[], options: Pr
     throw new Error(`Only ${all.length} complete years lie in the allowed window; ${count} requested.`)
   const ideal = all.filter((year) => year >= preferred[0] && year <= preferred[1])
   const outside = all.filter((year) => !ideal.includes(year))
+  const random = seededRandom(seed)
   const sample = (values: number[], length: number) => {
     const shuffled = [...values]
     for (let i = shuffled.length - 1; i > 0; i--) {
-      // Mulberry32 gives reproducible selection even for seed zero.
-      state = (state + 0x6d2b79f5) >>> 0
-      let value = Math.imul(state ^ (state >>> 15), state | 1)
-      value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
-      const fraction = ((value ^ (value >>> 14)) >>> 0) / 4294967296
-      const j = Math.floor(fraction * (i + 1))
+      const j = Math.floor(random() * (i + 1))
       ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
     }
     return shuffled.slice(0, length)

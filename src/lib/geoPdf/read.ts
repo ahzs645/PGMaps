@@ -9,6 +9,7 @@ import { PDF_LIMITS, type PdfImport, type PdfLayer, type PdfSheet } from './type
 import { extractClassRasters, type DecodedPdfImage } from './rasterRead'
 import { extractImageMosaics } from './imageMosaic'
 import type { PdfClassGrid } from './types'
+import { sha256Hex } from '@/lib/sha256'
 
 export interface PdfReadOptions {
   maxFeatures: number
@@ -60,9 +61,7 @@ export async function readGeoPdf(
   options: PdfReadOptions,
 ): Promise<PdfImport> {
   if (bytes.byteLength > PDF_LIMITS.bytes) throw Error('Import a PDF of at most 64 MB.')
-  const sha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))]
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
+  const sha256 = await sha256Hex(bytes)
   const { creator, frames, notices, lossyImages, maskedImages, jpegBytes } = await readMapFrames(bytes)
   const task = runtime.getDocument({
     ...options.configure,

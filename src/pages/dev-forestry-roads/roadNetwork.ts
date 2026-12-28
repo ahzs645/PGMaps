@@ -14,6 +14,8 @@ import type {
   RoadNetworkPathOptions,
   RoadNetworkPolicy,
 } from './roadNetworkTypes'
+import { localDayOf } from '@/lib/localDay'
+import { object } from '@/lib/jsonGuards'
 export type * from './roadNetworkTypes'
 
 export const MAX_NETWORK_ROADS = 500
@@ -25,14 +27,6 @@ export const MAX_NETWORK_PATH_STATES = 50000
 export const MAX_NETWORK_PATH_TRANSITIONS = 1000000
 export const MAX_NETWORK_PAID_GROUP_ENTRIES = 1000000
 
-const today = () => {
-  const date = new Date()
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-const record = (raw: unknown, name: string): Record<string, unknown> => {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error(`${name} must be an object.`)
-  return raw as Record<string, unknown>
-}
 function nullableNumber(raw: unknown, name: string, min: number, max: number) {
   if (raw === null || raw === undefined) return null
   if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < min || raw > max)
@@ -85,7 +79,7 @@ export function createBridgeLoadRatingEvidence(ratedLoadTonnes: number | null = 
 
 export function parseBridgeLoadRatingEvidence(raw: unknown): BridgeLoadRatingEvidence | null {
   if (raw === undefined || raw === null) return null
-  const r = record(raw, 'Bridge load-rating evidence')
+  const r = object(raw, 'Bridge load-rating evidence')
   const optionalText = (rawText: unknown, label: string, max: number) => {
     if (rawText === undefined) return ''
     if (typeof rawText !== 'string' || rawText.length > max)
@@ -128,7 +122,7 @@ export function createRoadNetworkEvidence(): RoadNetworkEvidence {
   }
 }
 export function parseRoadNetworkEvidence(raw: unknown): RoadNetworkEvidence {
-  const r = record(raw, 'Road network evidence'),
+  const r = object(raw, 'Road network evidence'),
     defaults = createRoadNetworkEvidence()
   const access = r.access ?? defaults.access,
     direction = r.direction ?? defaults.direction
@@ -144,7 +138,7 @@ export function parseRoadNetworkEvidence(raw: unknown): RoadNetworkEvidence {
   const junctions = r.junctions ?? []
   if (!Array.isArray(junctions) || junctions.length > 100) throw Error('Use at most 100 declared junctions per road.')
   const parsedJunctions = junctions.map((rawJunction) => {
-    const j = record(rawJunction, 'Road junction'),
+    const j = object(rawJunction, 'Road junction'),
       id = string(j.id, 'Junction ID')
     if (!/^[a-zA-Z0-9_.:-]+$/.test(id))
       throw Error('Junction IDs must use letters, numbers, periods, underscores, colons or hyphens.')
@@ -172,7 +166,7 @@ export function parseRoadNetworkEvidence(raw: unknown): RoadNetworkEvidence {
     junctions: parsedJunctions,
   }
 }
-export function createRoadNetworkPolicy(asOf = today()): RoadNetworkPolicy {
+export function createRoadNetworkPolicy(asOf = localDayOf()): RoadNetworkPolicy {
   return {
     asOf: dateString(asOf),
     requireCurrentConditionEvidence: true,
@@ -192,7 +186,7 @@ export function createRoadNetworkPolicy(asOf = today()): RoadNetworkPolicy {
 }
 export const DEFAULT_ROAD_NETWORK_POLICY = createRoadNetworkPolicy()
 export function parseRoadNetworkPolicy(raw: unknown): RoadNetworkPolicy {
-  const r = record(raw, 'Road network policy'),
+  const r = object(raw, 'Road network policy'),
     defaults = createRoadNetworkPolicy()
   return {
     asOf: r.asOf === undefined ? defaults.asOf : dateString(r.asOf),

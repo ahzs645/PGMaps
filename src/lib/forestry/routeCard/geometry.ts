@@ -10,6 +10,7 @@ import polygonClipping, { type MultiPolygon as ClipMultiPolygon } from 'polygon-
 import proj4 from 'proj4'
 
 import { BC_ALBERS } from '@/lib/geo/projectedCrs'
+import { pointInPolygons } from '@/lib/geo/pointInRing'
 
 export type XY = [number, number]
 export type Ring = XY[]
@@ -122,15 +123,7 @@ const boundsMeet = (a: PlanarBounds, b: PlanarBounds) => a[0] <= b[2] && b[0] <=
 
 /** Even-odd point in polygon over every ring of every part. */
 export function insidePolygons(polygons: readonly Ring[][], [x, y]: XY): boolean {
-  let inside = false
-  for (const polygon of polygons)
-    for (const ring of polygon)
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-        const [xi, yi] = ring[i]
-        const [xj, yj] = ring[j]
-        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-      }
-  return inside
+  return pointInPolygons(x, y, polygons)
 }
 
 function pointSegmentDistance([px, py]: XY, [ax, ay]: XY, [bx, by]: XY): number {

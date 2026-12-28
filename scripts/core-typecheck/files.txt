@@ -936,3 +936,12 @@ src/lib/forestry/crownRecords.ts
 src/lib/offlineSearch/index.ts
 src/lib/backup/format.ts
 src/lib/transfer/index.ts
+
+# Small helpers every page and Field share
+src/lib/bytes.ts
+src/lib/csv.ts
+src/lib/escapeXml.ts
+src/lib/geo/pointInRing.ts
+src/lib/localDay.ts
+src/lib/median.ts
+src/lib/seededRandom.ts

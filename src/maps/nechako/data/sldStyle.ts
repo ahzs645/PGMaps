@@ -12,6 +12,8 @@ import {
   type StyleSymbol,
   type VectorStyle,
 } from './vectorRules'
+import { escapeXml } from '@/lib/escapeXml'
+import { fromBase64, toBase64 } from '@/lib/bytes'
 
 export type StyleDiagnostic = { severity: 'warning' | 'error'; message: string }
 export type ImportedSld = { name: string; originalSld: string; style?: VectorStyle; diagnostics: StyleDiagnostic[] }
@@ -32,13 +34,7 @@ export function xmlText(value: string): string {
     })
   )
     throw new Error('XML text contains unsupported control characters.')
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
-    .replace(/\r/g, '&#13;')
+  return escapeXml(value).replace(/\r/g, '&#13;')
 }
 function directSldProperty(property: string): string {
   if (!/^[\p{L}_][\p{L}\p{N}\p{M}_.-]*$/u.test(property))
@@ -48,13 +44,10 @@ function directSldProperty(property: string): string {
   return property
 }
 function encoded(value: unknown): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(value))
-  return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''))
+  return toBase64(new TextEncoder().encode(JSON.stringify(value)))
 }
 function decoded(value: string): unknown {
-  return JSON.parse(
-    new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(value), (char) => char.charCodeAt(0))),
-  )
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(fromBase64(value)))
 }
 function filterXml(condition: StyleComparison): string {
   const property = '<ogc:PropertyName>' + xmlText(directSldProperty(condition.property)) + '</ogc:PropertyName>'

@@ -24,6 +24,8 @@ import { analysisTin, tinGround, tinTerrainSource, type TinData, type TinGround 
 import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
 
 import { DEFAULT_TEMPLATE, DEFAULT_ROAD_SETTINGS } from './roadDefaults'
+import { sha256Hex } from '@/lib/sha256'
+import { withBase } from '@/lib/dataUrl'
 export { DEFAULT_TEMPLATE, DEFAULT_ROAD_SETTINGS } from './roadDefaults'
 export const MAX_ROAD_RASTER_CELLS = 4_194_304
 export const DEMO_ORIGIN: Coordinate = [-122.72, 53.89]
@@ -579,9 +581,7 @@ export async function loadTerrainMetadata(metadata: TerrainMetadata, signal?: Ab
  */
 export function lidarSampleBases(): string[] {
   const local =
-    typeof location === 'undefined'
-      ? null
-      : new URL(`${import.meta.env.BASE_URL}data/lidar-analysis/bc-093g086/`, location.origin).href
+    typeof location === 'undefined' ? null : new URL(withBase('/data/lidar-analysis/bc-093g086/'), location.origin).href
   return [...new Set([local, ROAD_DESIGN_DEPLOYMENT.lidarSampleMirror].filter((at): at is string => !!at))]
 }
 
@@ -873,9 +873,7 @@ export async function loadRaster(
     // sample's representation so a rounded sentinel cannot become a deep terrain pit.
     noData =
       declaredNoData !== null && rasterValues instanceof Float32Array ? Math.fround(declaredNoData) : declaredNoData
-  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('')
+  const sha256 = await sha256Hex(bytes)
   const raster = validateRoadRaster({
     id: `terrain-${sha256.slice(0, 16)}`,
     name: file.name.slice(0, 200),
@@ -1092,19 +1090,8 @@ export async function loadLas(
   // The files the surface is made from: with a crop, only the tiles it read.
   const readFiles = cropRead ? cropRead.sourceFiles.map((i) => files[i]) : files
   const tinSurface = options.surface === 'tin' && options.breaklines ? await import('./tinSurface') : null
-  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('')
-  const sourceHashes = [
-    sha256,
-    ...(await Promise.all(
-      additionalBytes.map(async (b) =>
-        Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (v) =>
-          v.toString(16).padStart(2, '0'),
-        ).join(''),
-      ),
-    )),
-  ]
+  const sha256 = await sha256Hex(bytes)
+  const sourceHashes = [sha256, ...(await Promise.all(additionalBytes.map(async (b) => await sha256Hex(b))))]
   const terrainHash = await hashPreparation({
     sources: sourceHashes,
     classify: options.classify,
@@ -1387,9 +1374,7 @@ export function pointCloudImportSummary(metadata: TerrainMetadata): Array<{ labe
 
 async function hashPreparation(value: unknown): Promise<string> {
   const bytes = new TextEncoder().encode(JSON.stringify(value))
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('')
+  return await sha256Hex(bytes)
 }
 
 /** Derived terrain carries the checksum of its complete cells, grid and preparation record. */

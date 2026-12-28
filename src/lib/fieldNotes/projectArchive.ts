@@ -1,5 +1,6 @@
-import { crc, storedDirectory, storedZipParts, type ByteRange } from '../storedZip'
+import { storedDirectory, storedZipParts, type ByteRange } from '../storedZip'
 import { maxFile } from './notebook'
+import { crc32 } from '@/lib/bytes'
 
 export const bundleLimit = 256 * 1024 * 1024
 export const maxMaps = 16
@@ -35,7 +36,7 @@ export function* members(size: number): Generator<ByteRange, Entries | Uint8Arra
     if (name === 'maps.json') assert(length <= 64000)
     if (name === 'project.json') assert(length <= maxFile)
     const data = yield { start, end }
-    assert(data.length === length && crc(data) === checksum)
+    assert(data.length === length && crc32(data) === checksum)
     files.set(name, data)
   }
   return files

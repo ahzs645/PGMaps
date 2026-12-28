@@ -24,6 +24,7 @@ import { assumeCrs } from './pointCloud.worker'
 import type { TerrainMetadata } from './types'
 import { analyzeRoad, offsetCoordinate } from './engine'
 import { projectReportHtml } from './project'
+import { withBase } from '@/lib/dataUrl'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -205,7 +206,7 @@ describe('road GeoTIFF sampling', () => {
   it("reads the LiDAR sample from this site's copy first, then the deployment's mirror", () => {
     vi.stubGlobal('location', { origin: 'https://roads.example.org' })
     expect(lidarSampleBases()).toEqual([
-      new URL(`${import.meta.env.BASE_URL}data/lidar-analysis/bc-093g086/`, 'https://roads.example.org').href,
+      new URL(withBase('/data/lidar-analysis/bc-093g086/'), 'https://roads.example.org').href,
       LIDAR_BASE,
     ])
     vi.unstubAllGlobals()

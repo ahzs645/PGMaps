@@ -2,7 +2,8 @@
 // synthetic rows, an independent writer, Hilbert-sorted with a three-level packed R-tree.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { levelBounds, pointInPolygons, queryFgb, readHeader, searchIndex, type ReadRange } from './fgb'
+import { levelBounds, queryFgb, readHeader, searchIndex, type ReadRange } from './fgb'
+import { pointInPolygons } from '@/lib/geo/pointInRing'
 
 function fileRanges(name: string) {
   const bytes = new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)))
@@ -83,10 +84,10 @@ describe('FlatGeobuf reader', () => {
     expect(byLabel.get('SBSmh')!.polygons[0]).toHaveLength(2)
     expect(byLabel.get('SBSdw3')!.polygons).toHaveLength(2)
     const sbs = byLabel.get('SBSmh')!.polygons
-    expect(pointInPolygons(sbs, -122.8, 54.2)).toBe(true)
-    expect(pointInPolygons(sbs, -122.5, 54.5)).toBe(false) // in the hole
-    expect(pointInPolygons(byLabel.get('SBSdw3')!.polygons, -122.5, 54.5)).toBe(true)
-    expect(pointInPolygons(byLabel.get('SBSdw3')!.polygons, -119.5, 54.5)).toBe(true)
+    expect(pointInPolygons(-122.8, 54.2, sbs)).toBe(true)
+    expect(pointInPolygons(-122.5, 54.5, sbs)).toBe(false) // in the hole
+    expect(pointInPolygons(-122.5, 54.5, byLabel.get('SBSdw3')!.polygons)).toBe(true)
+    expect(pointInPolygons(-119.5, 54.5, byLabel.get('SBSdw3')!.polygons)).toBe(true)
   })
 
   it('refuses a file that is not FlatGeobuf', async () => {

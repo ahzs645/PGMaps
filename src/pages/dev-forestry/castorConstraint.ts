@@ -20,6 +20,7 @@ import { findSceneLandform } from './sceneInput'
 import type { AnalysisResult } from './types'
 import type { PolygonGeometry } from './visibility'
 import { visualQualityClass } from './vqo'
+import { csvCell } from '@pgmaps/geo-toolkit/export/csv'
 
 /** The inventory column the zone goes in: Castor reads `zone:<name>` columns as zones. */
 export const CASTOR_VQO_ZONE = 'vqo'
@@ -88,16 +89,14 @@ export function castorVqoConstraint(scene: ForestryScene, result: AnalysisResult
 export const CASTOR_DENOMINATOR_NOTE =
   "Castor divides by the zone's whole area; this page's planimetric figure divides by the landform's treed area (1998 procedure). The percentage is the page's allowance, unconverted: add a denominator condition in Castor, or confirm the zone's land base, before relying on the comparison."
 
-const csvCell = (value: string | number) => {
-  const text = String(value)
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-}
+/** Castor reads this file, so its text is written as it is, without a spreadsheet's formula guard. */
+const cell = (value: string | number) => csvCell(value, { quote: 'needed', guardFormulas: false })
 
 /** `constraints.csv` as Castor imports it: `id,zone,zoneId,type,variable,threshold,percentage`. */
 export function castorConstraintCsv(c: CastorVqoConstraint): string {
   const header = ['id', 'zone', 'zoneId', 'type', 'variable', 'threshold', 'percentage']
   const row = [c.id, c.zone, c.zoneId, c.type, c.variable, c.threshold, c.percentage]
-  return `${header.join(',')}\n${row.map(csvCell).join(',')}\n`
+  return `${header.join(',')}\n${row.map(cell).join(',')}\n`
 }
 
 /**

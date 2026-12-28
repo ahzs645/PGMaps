@@ -13,6 +13,7 @@
 import { resolveConstraint } from './constraints'
 import type { ProjectedRoad, SkidGrid } from './skidReach'
 import type { ContextFeature, Coordinate } from './types'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 type XY = [number, number]
 
@@ -81,13 +82,7 @@ const segmentsCross = (a: XY, b: XY, c: XY, d: XY) => {
   return orient(a, b, c) > 0 !== orient(a, b, d) > 0 && orient(c, d, a) > 0 !== orient(c, d, b) > 0
 }
 const inRing = (p: XY, ring: readonly XY[]) => {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, ay] = ring[i],
-      [bx, by] = ring[j]
-    if (ay > p[1] !== by > p[1] && p[0] < ((bx - ax) * (p[1] - ay)) / (by - ay) + ax) inside = !inside
-  }
-  return inside
+  return pointInRing(p[0], p[1], ring)
 }
 
 /**

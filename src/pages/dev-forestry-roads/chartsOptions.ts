@@ -1,3 +1,5 @@
+import { object } from '@/lib/jsonGuards'
+
 /**
  * What the plot book's profile, grade and mass-haul sheet shows (`chartsSheet.ts`): which panels,
  * the station-axis spacing, the grade axis, the legend, the sheet statistics and the per-interval
@@ -63,10 +65,6 @@ export const DEFAULT_CHARTS_OPTIONS: ChartsOptions = {
   stats: true,
 }
 
-function record(raw: unknown, label: string): Record<string, unknown> {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error(`${label} must be an object.`)
-  return raw as Record<string, unknown>
-}
 const choice = (value: unknown, allowed: readonly number[], label: string) => {
   if (value === null) return null
   if (!allowed.includes(value as number)) throw Error(`${label} must be one of ${allowed.join(', ')}, or automatic.`)
@@ -95,7 +93,7 @@ function panels(raw: unknown): ChartPanel[] {
 
 /** Reads a charts chapter's options. */
 export function parseChartsOptions(raw: unknown): ChartsOptions {
-  const r = record(raw, 'Chart options')
+  const r = object(raw, 'Chart options')
   for (const key of ['legend', 'stats'])
     if (typeof r[key] !== 'boolean') throw Error('Chart legend and statistics must be on or off.')
   return {
@@ -113,7 +111,7 @@ export function parseChartsOptions(raw: unknown): ChartsOptions {
 
 /** Reads a partial set of options, as the report package stores its overrides. */
 export function parseChartsOverride(raw: unknown): Partial<ChartsOptions> {
-  const r = record(raw, 'Package chart options')
+  const r = object(raw, 'Package chart options')
   const out: Partial<ChartsOptions> = {}
   if (r.panels !== undefined) out.panels = panels(r.panels)
   if (r.stationTickM !== undefined)

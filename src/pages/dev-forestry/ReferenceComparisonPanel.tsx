@@ -14,6 +14,7 @@ import {
   type ComparisonBasis,
 } from './referenceComparison'
 import type { ProjectAttachment } from './projectArchive'
+import { sha256Hex } from '@/lib/sha256'
 
 const pct = (v: number | null | undefined) => (v == null ? 'Unavailable' : Number(v.toFixed(3)) + '%')
 function Pick<T extends string>({
@@ -162,8 +163,7 @@ export function ReferenceComparisonPanel({
     setWorking(true)
     setError('')
     try {
-      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.blob.arrayBuffer()))
-      const sha256 = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('')
+      const sha256 = await sha256Hex(await file.blob.arrayBuffer())
       setEvidence((current) => [
         ...current.filter((e) => e.sha256 !== sha256 || e.name !== file.name),
         { name: file.name, sha256 },

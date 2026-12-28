@@ -8,6 +8,7 @@ import type { LetteringSource } from './lettering'
 import { growingRandom, type HatchTileAreas, type LngLatRings } from '@pgmaps/geo-toolkit/patterns'
 import { nameLevelsSooner, NO_LEVEL, peakLevels, STANDARD_DENSITY, type LiveDensity } from './liveDensity'
 import type { LandFilter } from './geographic'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 /** Rings as stored: the first point, then steps, in `1 / unit` degrees. */
 type PackedRing = number[]
@@ -80,13 +81,7 @@ export function ringKm2(ring: LngLatRings[number]): number {
 }
 
 function within([x, y]: readonly [number, number], ring: LngLatRings[number]) {
-  let hit = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]
-    const [xj, yj] = ring[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit
-  }
-  return hit
+  return pointInRing(x, y, ring)
 }
 
 /**

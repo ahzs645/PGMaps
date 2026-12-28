@@ -15,6 +15,7 @@
 import type { GeoTIFF } from 'geotiff'
 import { readLocalDemWindow, type DemTiff, type LocalDemWindow } from './localDemWindow'
 import type { Coordinate } from './types'
+import { sha256Hex } from '@/lib/sha256'
 
 export const GEM15_BASE = 'https://storage.googleapis.com/climate-and-sustainability/gem-15_v1.1.0'
 export const GEM15_STAC = `${GEM15_BASE}/stac/catalog.json`
@@ -99,8 +100,6 @@ export interface Gem15Window extends LocalDemWindow {
   otherZone: string[]
 }
 
-const hex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('')
-
 /**
  * Reads GEM-15's bare-earth DTM around `area` (lon/lat, widened by `bufferM`) at its native 15 m cells.
  * Cells in another UTM zone than the area's centre are left out and named, because one road terrain has
@@ -143,7 +142,7 @@ export async function readGem15Window(
     kept.map(async ({ cell, tiff }) => ({
       name: `GEM-15 v1.1 dtm ${cell.id}`,
       tiff,
-      sha256: hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(cell.dtmUrl))),
+      sha256: await sha256Hex(cell.dtmUrl),
     })),
   )
   const loaded = await readLocalDemWindow(inputs, area, {

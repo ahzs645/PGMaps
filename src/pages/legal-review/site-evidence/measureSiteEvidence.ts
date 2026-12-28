@@ -11,14 +11,15 @@ import {
   PILOT_SITE_ID,
   validSiteId,
 } from './siteEvidenceConfig'
+import { sha256Hex } from '@/lib/sha256'
 
 const METHOD = 'PGMaps JSTS polygon intersection in BC Albers (EPSG:3005), snapped to 1 cm with a 10 cm overlay retry.'
 
 /** Exact revision of the stored WGS84 polygon coordinates and geometry type. */
 async function boundaryVersion(footprint: Shape) {
   const bytes = new TextEncoder().encode(JSON.stringify([footprint.type, footprint.coordinates]))
-  const sha256 = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
-  return `sha256:${Array.from(sha256, (byte) => byte.toString(16).padStart(2, '0')).join('')}`
+  const sha256 = await sha256Hex(bytes)
+  return `sha256:${sha256}`
 }
 
 /** Area-only overlay and a separate geometric predicate so boundary contact can be true at zero hectares. */

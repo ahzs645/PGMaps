@@ -12,6 +12,7 @@ import type { GeoTIFF } from 'geotiff'
 import { blobTiff } from '@/lib/geotiffBlob'
 import { MAX_ROAD_RASTER_CELLS, preparedTerrain, roadProjection } from './terrain'
 import type { Coordinate } from './types'
+import { sha256Hex } from '@/lib/sha256'
 
 /** Files read for one area at most; a terrain preparation records at most 12 sources. */
 export const LOCAL_DEM_MAX_FILES = 12
@@ -31,7 +32,6 @@ export type DemInput = DemFile | DemTiff
 const isDemTiff = (input: DemInput): input is DemTiff => 'tiff' in input
 
 const EPS = 1e-6
-const hex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('')
 
 /**
  * The file's identity for the preparation record. Hashing a 618 MB file would hold it all in memory,
@@ -40,7 +40,7 @@ const hex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer), (b) => b
 async function fileIdentity(file: DemInput) {
   if (isDemTiff(file)) return file.sha256
   const text = `${file.name}|${file.size}|${file.lastModified ?? 0}`
-  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
+  return await sha256Hex(text)
 }
 
 export interface OpenedDem {

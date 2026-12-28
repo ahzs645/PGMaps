@@ -16,6 +16,7 @@ import type { ReportFigure } from './model'
 import type { ReportContext, ReportImages } from './parts'
 import { assembleReportParts, type ReportRecipe } from './recipes'
 import type { ReportEdits } from './edits'
+import { toBase64 } from '@/lib/bytes'
 
 /** One assessment to build a report from, with what the page adds around it. */
 export interface ComparisonCase {
@@ -42,10 +43,7 @@ async function png(w: number, h: number, seed: number): Promise<string> {
       rgba[at + 2] = sky ? 230 : 50
       rgba[at + 3] = 255
     }
-  const bytes = await encodePng(rgba, w, h)
-  let binary = ''
-  for (const b of bytes) binary += String.fromCharCode(b)
-  return `data:image/png;base64,${btoa(binary)}`
+  return `data:image/png;base64,${toBase64(await encodePng(rgba, w, h))}`
 }
 
 interface Pictures {

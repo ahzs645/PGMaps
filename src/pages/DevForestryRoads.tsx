@@ -202,7 +202,7 @@ import {
   savedNotice,
 } from './dev-forestry-roads/exportFiles'
 import { UndoHistoryButton } from './dev-forestry-roads/UndoHistoryMenu'
-import { isoDate, issueLine, issueStamp, PLANNING_CAVEAT } from './dev-forestry-roads/projectIssue'
+import { issueLine, issueStamp, PLANNING_CAVEAT } from './dev-forestry-roads/projectIssue'
 import {
   csvPreview,
   EXPORT_ITEMS,
@@ -507,6 +507,9 @@ import {
   isApplePlatform,
   keepsNativeUndo,
 } from './dev-forestry-roads/historyShortcut'
+import { localDayOf } from '@/lib/localDay'
+import { sha256Hex } from '@/lib/sha256'
+import { fromBase64 } from '@/lib/bytes'
 
 const uid = () => crypto.randomUUID()
 /** What each spatial picker is for; the reader asks about anything in the file outside it. */
@@ -3206,13 +3209,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     if (!target && !collected.terrains.length)
       throw Error('Choose a RoadEng terrain (.terx). Bring a design in with Import line, or open it as a project.')
     const hashes = new Map<Uint8Array, string>()
-    for (const terrain of collected.terrains)
-      hashes.set(
-        terrain.bytes,
-        Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', Uint8Array.from(terrain.bytes))), (b) =>
-          b.toString(16).padStart(2, '0'),
-        ).join(''),
-      )
+    for (const terrain of collected.terrains) hashes.set(terrain.bytes, await sha256Hex(terrain.bytes))
     const plane = !target && isLocalPlane(project.terrain) ? project.terrain.localPlane : undefined
     // Only ground needs a datum: a terrain with no TIN gives drawn features and no levels.
     const { readRoadEngTerrainArchive } = await import('./dev-forestry-roads/roadEngTerrain')
@@ -3253,8 +3250,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
     // RoadEng's own Terrain1.ter goes to this browser's file store, and the project names it by checksum.
     let keptFile = ''
     if (result.originalTer) {
-      const [{ sha256Hex }, { storeRoadEngOriginal }, { withRoadEngOriginal }] = await Promise.all([
-        import('./dev-forestry-roads/roadEngTerrainOriginal'),
+      const [{ storeRoadEngOriginal }, { withRoadEngOriginal }] = await Promise.all([
         import('./dev-forestry-roads/roadEngTerrainStore'),
         import('./dev-forestry-roads/roadEngProject'),
       ])
@@ -3371,8 +3367,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
         `${file.name} is a Softree terrain ASCII file, which states no units, coordinate system or vertical datum.`,
         needs,
       )
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-    const sha256 = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+    const sha256 = await sha256Hex(text)
     const { metadata, notes } = softreeTerrainAsciiGround(text, {
       fileName: file.name,
       unitM: answers.unitM,
@@ -5251,7 +5246,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
   /** A `data:` URL's bytes as a Blob, without fetching it. */
   const dataUrlBlob = (url: string) => {
     const comma = url.indexOf(',')
-    const bytes = Uint8Array.from(atob(url.slice(comma + 1)), (c) => c.charCodeAt(0))
+    const bytes = fromBase64(url.slice(comma + 1))
     return new Blob([bytes], { type: /^data:([^;,]+)/.exec(url)?.[1] ?? 'image/png' })
   }
   /** What the Map PDF can frame: the plan's centre, the road on screen, every road, the block sheet's blocks. */
@@ -6281,7 +6276,7 @@ function RoadDesignerPage({ initialInterface, layouts, layoutsFallback = false }
   }
   function openExport(kind: RoadExport) {
     // The day read on opening is the date its documents print while no date of issue is entered.
-    filesDialog.open(kind, isoDate(new Date()))
+    filesDialog.open(kind, localDayOf(new Date()))
   }
   function openNewProject() {
     // A project of one's own replaces the first visit's example: stop loading it rather than wait.

@@ -9,6 +9,8 @@ import { importWorkspace, normalizeGeojson, type VectorData, type Workspace } fr
 import type { GisExportFormat } from './conversion'
 import type { SmashProjectSummary, SmashExportLayer } from './smashProjectExport'
 import type { VectorStyle } from './vectorRules'
+import { sha256Hex } from '@/lib/sha256'
+import { crc32 } from '@/lib/bytes'
 
 export const LOCAL_BUNDLE_SCHEMA = 'nechako-local-bundle-v1'
 export const LOCAL_BUNDLE_LIMITS = {
@@ -97,12 +99,6 @@ function checkedPath(value: unknown): string {
     throw new Error('The archive contains an unsafe or unsupported path.')
   return value
 }
-export async function localBundleSha256(bytes: Uint8Array): Promise<string> {
-  if (!globalThis.crypto?.subtle)
-    throw new Error('Checksum verification requires HTTPS or localhost in a supported browser.')
-  const digest = await crypto.subtle.digest('SHA-256', Uint8Array.from(bytes).buffer)
-  return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, '0')).join('')
-}
 function layerData(record: LocalWorkbenchRecord): FeatureCollection | undefined {
   if (record.kind !== 'layer') return undefined
   const data = object(record.data)
@@ -184,7 +180,7 @@ export async function createLocalWorkbenchBundle(input: {
       throw new Error(
         'The bundle exceeds the browser limit of 128 MiB per file or 256 MiB unpacked. Export original files separately or select fewer items.',
       )
-    manifest.files.push({ path, role, bytes: bytes.byteLength, sha256: await localBundleSha256(bytes), mime })
+    manifest.files.push({ path, role, bytes: bytes.byteLength, sha256: await sha256Hex(bytes), mime })
     zip.file(path, bytes)
   }
   const addGis = async (vector: VectorData, prefix: string) => {
@@ -611,10 +607,6 @@ export function inspectLocalZip(
   return { entries, uncompressedBytes: total }
 }
 
-const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
-  for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1
-  return value >>> 0
-})
 type ZipStreamFile = import('jszip').JSZipObject & {
   internalStream(type: 'uint8array'): import('jszip').JSZipStreamHelper<Uint8Array>
 }
@@ -645,7 +637,7 @@ export async function readBoundedLocalZip(
       const stream = item.internalStream('uint8array')
       let chunks: Uint8Array[] = []
       let size = 0
-      let crc = 0xffffffff
+      let crc = 0
       let settled = false
       const fail = (reason: unknown) => {
         if (settled) return
@@ -661,13 +653,13 @@ export async function readBoundedLocalZip(
           fail(new Error(`Archive file exceeds its declared expansion bound: ${entry.name}.`))
           return
         }
-        for (const value of chunk) crc = crcTable[(crc ^ value) & 0xff] ^ (crc >>> 8)
+        crc = crc32(chunk, crc)
         chunks.push(chunk)
       })
       stream.on('error', fail)
       stream.on('end', () => {
         if (settled) return
-        if (size !== entry.uncompressedBytes || (crc ^ 0xffffffff) >>> 0 !== entry.crc32) {
+        if (size !== entry.uncompressedBytes || crc !== entry.crc32) {
           fail(new Error(`CRC32 or size verification failed: ${entry.name}.`))
           return
         }
@@ -771,7 +763,7 @@ export async function readLocalWorkbenchBundle(
     onProgress?.(`Verifying file ${index + 1} of ${manifest.files.length}`)
     const content = contents.get(entry.path)
     if (!content) throw new Error(`A required archive file is missing: ${entry.path}`)
-    if (content.byteLength !== entry.bytes || (await localBundleSha256(content)) !== entry.sha256)
+    if (content.byteLength !== entry.bytes || (await sha256Hex(content)) !== entry.sha256)
       throw new Error(`Checksum verification failed: ${entry.path}. No local items were changed.`)
   }
   const json = (path: string) =>

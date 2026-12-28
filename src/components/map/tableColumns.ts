@@ -6,6 +6,7 @@ import {
 } from '@/lib/featureAttributes'
 import { formatDate, formatNumber } from '@/lib/format'
 import type { MapFeatureTableColumn } from './mapTableModel'
+import { localDayOf } from '@/lib/localDay'
 
 /** Starting widths by kind of value; spare table width is shared out on top. */
 export const TABLE_COLUMN_WIDTHS = { text: 170, numeric: 120, datetime: 130 } as const
@@ -62,12 +63,6 @@ export function numberColumn<TRow>(
 
 const BARE_DATE = /^\d{4}-\d{2}-\d{2}$/
 
-/** The calendar day a reader sees in the table, not the UTC day. */
-function isoDay(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
 export function dateColumn<TRow>(
   id: string,
   header: string,
@@ -97,7 +92,7 @@ export function dateColumn<TRow>(
     getSortValue: epoch,
     getExportValue: (row) => {
       const time = epoch(row)
-      return time == null ? '' : isoDay(new Date(time))
+      return time == null ? '' : localDayOf(new Date(time))
     },
     ...options,
   }

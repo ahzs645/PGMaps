@@ -5,15 +5,8 @@ import { projectAttachmentName } from './projectAttachmentName'
 import { parseReferenceRows, importReferenceCase, mergeReferences, readReferenceCase } from './referenceMeasurements'
 import type { OwnPose, OwnPoseSources } from './exifPose'
 import { parseOwnPoseSources, parseOwnSearchSummary, type OwnSearchSummary } from './photoRecords'
-import {
-  fromBase64,
-  MAX_PROJECT_FILE_BYTES,
-  packProject,
-  parseProject,
-  readProject,
-  toBase64,
-  type ProjectState,
-} from './projectFile'
+import { MAX_PROJECT_FILE_BYTES, packProject, parseProject, readProject, type ProjectState } from './projectFile'
+import { toBase64, fromBase64 } from '@/lib/bytes'
 
 /** A file kept with the project; an own photo's original names the field record it belongs to. */
 export type ProjectAttachment = { name: string; blob: Blob; recordId?: string | null }

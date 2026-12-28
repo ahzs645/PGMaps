@@ -17,7 +17,7 @@ import { FspUnitList } from '@/components/legal/FspPlanText'
 import { FSP_BASES, FSP_BASIS_LABELS, recordIdsOf, type FspBasis } from './record'
 import { fspAmendmentsReadAtom, fspStandardsReadAtom, fspUnitsReadAtom } from '../state/fsp'
 import { failureText } from '@/lib/state/results'
-import { localToday } from './RecordsSection'
+import { localDayOf } from '@/lib/localDay'
 
 type Edit = (change: (plan: Plan) => Plan) => void
 type Read<T> =
@@ -66,7 +66,7 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
           const timberSale =
             tenure === 'BC Timber Sales, under a timber sale licence' || (!tenure && Boolean(bctsPlanOf(id)))
           const permitIssued = timberSale ? undefined : ids.permitIssued
-          const h = fspHistory(id, rows.value, permitIssued, localToday())
+          const h = fspHistory(id, rows.value, permitIssued, localDayOf())
           const latest = h.latestApproved
           const mapped = mappedFspAmendment(shownUnits, id)
           const current = latest && mapped && !mapped.previous && mapped.number === String(latest.number)
@@ -336,7 +336,7 @@ export function FspPanel({ plan, edit, block, schedule }: { plan: Plan; edit: Ed
                     amendment: draft.amendment.trim() || undefined,
                     basis: draft.basis,
                     note: draft.note,
-                    statedOn: localToday(),
+                    statedOn: localDayOf(),
                   },
                 }),
               )

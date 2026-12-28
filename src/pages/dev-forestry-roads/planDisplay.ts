@@ -16,6 +16,7 @@ import { parseSymbolStyle, symbolStyleIsEmpty, type SymbolStyle } from '@/lib/ma
 import { CLEARING_LINE_COLOR } from './preparationFootprint'
 import { PLAN_LINE_DASHES } from './planLegendModel'
 import type { PlanLookKind } from './planDisplayLook'
+import { object } from '@/lib/jsonGuards'
 
 /** The road components the plan can draw, in the order the editor lists them. Stored ids: never rename. */
 export const PLAN_COMPONENTS = [
@@ -650,10 +651,6 @@ export const planDisplayIsEmpty = (settings: PlanDisplaySettings | undefined) =>
 
 // ---- Parsing ----------------------------------------------------------------------------------
 
-const record = (value: unknown, label: string): Record<string, unknown> => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(`${label} must be an object.`)
-  return value as Record<string, unknown>
-}
 const list = (value: unknown, label: string, max: number): unknown[] => {
   if (!Array.isArray(value)) throw Error(`${label} must be a list.`)
   if (value.length > max) throw Error(`${label}: at most ${max}.`)
@@ -687,7 +684,7 @@ const codeText = (value: unknown, label: string) => {
 }
 
 function parseComponentStyle(value: unknown, label: string): PlanComponentStyle {
-  const r = record(value, label)
+  const r = object(value, label)
   const { visible, ...look } = r
   return {
     ...parseSymbolStyle(look, label),
@@ -695,7 +692,7 @@ function parseComponentStyle(value: unknown, label: string): PlanComponentStyle 
   }
 }
 function parseStateStyles(value: unknown, label: string): PlanStateStyles {
-  const r = record(value, label)
+  const r = object(value, label)
   const out: PlanStateStyles = {}
   for (const [key, style] of Object.entries(r)) {
     if (!isPlanComponent(key)) throw Error(`${label}: unknown road component "${key}".`)
@@ -705,7 +702,7 @@ function parseStateStyles(value: unknown, label: string): PlanStateStyles {
   return out
 }
 function parseStyleSet(value: unknown, label: string): PlanStyleSet {
-  const r = record(value, label)
+  const r = object(value, label)
   const out: PlanStyleSet = {}
   for (const state of PLAN_DISPLAY_STATES)
     if (r[state] !== undefined) {
@@ -715,7 +712,7 @@ function parseStyleSet(value: unknown, label: string): PlanStyleSet {
   return out
 }
 function parseLabels(value: unknown): PlanLabelSettings {
-  const r = record(value, 'Plan labels')
+  const r = object(value, 'Plan labels')
   const background = r.background
   if (background !== undefined && !['box', 'halo', 'none'].includes(background as string))
     throw Error('Plan label background must be box, halo or none.')
@@ -732,14 +729,14 @@ function parseLabels(value: unknown): PlanLabelSettings {
   })
 }
 function parseShading(value: unknown): PlanShading {
-  const r = record(value, 'Plan shading')
+  const r = object(value, 'Plan shading')
   const mode = r.mode
   if (!PLAN_SHADING_MODES.some((m) => m.value === mode)) throw Error('Unknown plan shading.')
   const intervals =
     r.intervals === undefined
       ? undefined
       : list(r.intervals, 'Attribute intervals', PLAN_DISPLAY_LIMITS.intervals).map((entry, i) => {
-          const e = record(entry, 'Attribute interval')
+          const e = object(entry, 'Attribute interval')
           const min = finiteNumber(e.min, `Interval ${i + 1} from`),
             max = finiteNumber(e.max, `Interval ${i + 1} to`)
           if (max <= min) throw Error(`Interval ${i + 1} must end above where it starts.`)
@@ -760,7 +757,7 @@ function parseShading(value: unknown): PlanShading {
       r.materials === undefined
         ? undefined
         : list(r.materials, 'Material looks', PLAN_DISPLAY_LIMITS.materials).map((entry) => {
-            const e = record(entry, 'Material look')
+            const e = object(entry, 'Material look')
             const style = e.style === undefined ? undefined : parseSymbolStyle(e.style, 'Material look')
             return stripUndefined({
               layer: codeText(e.layer, 'Material layer'),
@@ -772,7 +769,7 @@ function parseShading(value: unknown): PlanShading {
       r.pairs === undefined
         ? undefined
         : list(r.pairs, 'Code pairs', PLAN_DISPLAY_LIMITS.pairs).map((entry) => {
-            const e = record(entry, 'Code pair')
+            const e = object(entry, 'Code pair')
             const style = e.style === undefined ? undefined : parseSymbolStyle(e.style, 'Code pair look')
             const from = codeText(e.from, 'Code pair start'),
               to = codeText(e.to, 'Code pair end')
@@ -791,17 +788,17 @@ function parseShading(value: unknown): PlanShading {
 }
 
 function parseConfiguration(value: unknown, classIds: ReadonlySet<string>): PlanDisplayConfiguration {
-  const r = record(value, 'Plan display configuration')
+  const r = object(value, 'Plan display configuration')
   const name = nameText(r.name, 'A plan display configuration')
   const id = idText(r.id, `Configuration ${name}`)
   if (id === BUILT_IN_CONFIGURATION_ID) throw Error('That configuration id is PGMaps’ own.')
   const styles = r.styles === undefined ? undefined : parseStyleSet(r.styles, name)
   const classStyles: Record<string, PlanClassStyle> = {}
   if (r.classStyles !== undefined)
-    for (const [classId, entry] of Object.entries(record(r.classStyles, `${name} class looks`))) {
+    for (const [classId, entry] of Object.entries(object(r.classStyles, `${name} class looks`))) {
       // A class that is gone leaves no look behind.
       if (!classIds.has(classId)) continue
-      const e = record(entry, `${name} class look`)
+      const e = object(entry, `${name} class look`)
       const set = parseStyleSet({ selected: e.selected, nonSelected: e.nonSelected }, `${name} class look`)
       const labelFormat = e.labelFormat === undefined ? undefined : parseLabels(e.labelFormat)
       const style: PlanClassStyle = {
@@ -815,7 +812,7 @@ function parseConfiguration(value: unknown, classIds: ReadonlySet<string>): Plan
     r.codeLines === undefined
       ? undefined
       : list(r.codeLines, 'Code lines', PLAN_DISPLAY_LIMITS.codeLines).map((entry) => {
-          const e = record(entry, 'Code line')
+          const e = object(entry, 'Code line')
           const style = e.style === undefined ? undefined : parseSymbolStyle(e.style, 'Code line look')
           return { code: codeText(e.code, 'Code line'), ...(style && !symbolStyleIsEmpty(style) ? { style } : {}) }
         })
@@ -839,14 +836,14 @@ function parseConfiguration(value: unknown, classIds: ReadonlySet<string>): Plan
  * active id the project does not hold is dropped. Anything else that does not read is an error.
  */
 export function parsePlanDisplay(value: unknown, alignmentIds: readonly string[]): PlanDisplaySettings {
-  const r = record(value, 'Plan display')
+  const r = object(value, 'Plan display')
   const roads = new Set(alignmentIds)
   const seen = new Set<string>()
   const classes =
     r.classes === undefined
       ? []
       : list(r.classes, 'Display classes', PLAN_DISPLAY_LIMITS.classes).map((entry) => {
-          const e = record(entry, 'Display class')
+          const e = object(entry, 'Display class')
           const name = nameText(e.name, 'A display class')
           const members = list(e.alignmentIds, `${name} roads`, 10_000).filter(
             (id): id is string => typeof id === 'string' && roads.has(id) && !seen.has(id),

@@ -25,8 +25,9 @@ import {
   type TruckCycleParts,
 } from './costEvidence/rateBuildUps'
 import { createBuildUpAdoption } from './costEvidence/rateAdoption'
-import { RateAdoptionContext, TargetSelect, rateValueText, today } from './RateAdoption'
+import { RateAdoptionContext, TargetSelect, rateValueText } from './RateAdoption'
 import { roadFieldClass } from './Controls'
+import { localDayOf } from '@/lib/localDay'
 
 /** A calculator's last row: how the rate is worked out, then the rate, or what it still needs behind an (i). */
 function RateResult({ result, testId, formula }: { result: CostUnitRateResult; testId: string; formula: ReactNode }) {
@@ -118,7 +119,7 @@ function SaveBuildUp({
             kind,
             ...input,
             ...(quote.trim() ? { quote: quote.trim() } : {}),
-            savedOn: today(),
+            savedOn: localDayOf(),
           }
           target.onBuildUps!(withBuildUp(target.project.rateBuildUps, buildUp), `Saved build-up ${buildUp.name}`)
           setSaved(`Saved ${buildUp.name}.`)
@@ -200,7 +201,7 @@ function SavedBuildUps() {
                       try {
                         target.onAdopt(
                           chosen.key,
-                          createBuildUpAdoption(snapshot, chosen, target.currency, today()),
+                          createBuildUpAdoption(snapshot, chosen, target.currency, localDayOf()),
                           chosen.label,
                         )
                         setMessage(

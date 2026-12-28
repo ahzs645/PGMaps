@@ -6,6 +6,7 @@
  * `R/cd_extract.R` and `cd_crop.R` (see `NOTICE-CD.md`). Pure: the raster is passed in.
  */
 import type { YearSeries } from './climateDeparture'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export const CD_CATALOG_URL = 'https://stac-era5-land.s3.us-west-2.amazonaws.com/catalog.json'
 export const cdRasterUrl = (variable: string, period: string) =>
@@ -36,22 +37,14 @@ export function bandYears(gdalMetadata: string, bands: number): number[] {
   return years
 }
 
-function inRing(x: number, y: number, ring: Ring): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i],
-      [xj, yj] = ring[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
-}
-
 const polygonsOf = (area: Area): Ring[][] =>
   area.type === 'Polygon' ? [area.coordinates as Ring[]] : (area.coordinates as Ring[][])
 
 /** Whether a lon/lat point lies inside the area (holes respected). */
 export function inArea(x: number, y: number, area: Area): boolean {
-  return polygonsOf(area).some(([outer, ...holes]) => inRing(x, y, outer) && !holes.some((h) => inRing(x, y, h)))
+  return polygonsOf(area).some(
+    ([outer, ...holes]) => pointInRing(x, y, outer) && !holes.some((h) => pointInRing(x, y, h)),
+  )
 }
 
 /** The area's [west, south, east, north]. */

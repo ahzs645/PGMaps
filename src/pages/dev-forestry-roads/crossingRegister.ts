@@ -17,6 +17,7 @@ import type { DrainageEvidence } from './drainageEvidence'
 import { DEFAULT_CULVERT_SEARCH_M } from './hydrology'
 import { effectiveClass, streamStatus, type RiparianClass, type StreamStatus } from './streamClass'
 import type { Alignment, ContextFeature, Culvert, RoadAnalysis } from './types'
+import { escapeHtml } from '@/lib/escapeHtml'
 
 /** A mapped stream and a modelled flow line this close along the road are the same crossing. */
 export const CROSSING_MATCH_DISTANCE_M = 25
@@ -326,11 +327,6 @@ export const CROSSING_SOURCE_LABELS: Record<CrossingSource, string> = {
   both: 'Mapped and modelled',
 }
 
-const escapeHtml = (value: unknown) =>
-  String(value ?? '').replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
-  )
 const stationText = (chainage: number) => labelStation(chainage)
 
 /** What a register row says about how its two sources agree. */

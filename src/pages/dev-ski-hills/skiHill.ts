@@ -3,6 +3,7 @@ import type { LegendEntry, LegendSection } from '@/lib/mapApps/legend'
 import { formatNumber } from '@/lib/format'
 import { groundMetres, uphillView, type GroundPoint } from '@/lib/geo/terrainFraming'
 import { runPieces, type RunReport } from './runReport'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export type Rating = 'easy' | 'intermediate' | 'advanced' | 'expert'
 export type LiftKind = 'gondola' | 'chair' | 'surface' | 'carpet'
@@ -513,13 +514,7 @@ export function runMatches(run: SkiRun, ratings: ReadonlySet<Rating>): boolean {
 /** Whether most of a line lies within the boundary. OpenStreetMap also has lines skiers take beyond it. */
 export function mostlyInside(line: readonly GroundPoint[], ring: readonly GroundPoint[]): boolean {
   const inside = line.filter(([x, y]) => {
-    let odd = false
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [ax, ay] = ring[i]
-      const [bx, by] = ring[j]
-      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) odd = !odd
-    }
-    return odd
+    return pointInRing(x, y, ring)
   })
   return inside.length * 2 >= line.length
 }

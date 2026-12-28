@@ -132,9 +132,9 @@ describe('the case ground read atom', () => {
     expect(signals.every((s) => s.aborted)).toBe(true)
   })
 
-  it('stamps a gravel pit part with British Columbia’s day and any other case with the UTC day, as before', () => {
+  it('stamps a gravel pit part with British Columbia’s day and any other case with this device’s day', () => {
     const lateEvening = Date.UTC(2026, 11, 11, 3) // 19:00 on the 10th in Vancouver
     expect(groundReadOn({ pitPart: 'pit' }, lateEvening)).toBe('2026-12-10')
-    expect(groundReadOn({}, lateEvening)).toBe('2026-12-11')
+    expect(groundReadOn({}, new Date(2026, 11, 10, 19).getTime())).toBe('2026-12-10')
   })
 })
