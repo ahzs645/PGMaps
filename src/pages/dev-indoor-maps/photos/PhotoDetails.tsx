@@ -43,6 +43,7 @@ export function PhotoDetails({
   backTo,
   onBack,
   onChange,
+  onChecked,
   onPlacing,
   onBeside,
   onMissing,
@@ -78,6 +79,8 @@ export function PhotoDetails({
   backTo: string
   onBack: () => void
   onChange: (patch: Partial<LibraryPhoto>) => void
+  /** Ticks "I checked this place", or takes the tick back. */
+  onChecked: () => void
   onPlacing: (on: boolean) => void
   /** Opens it beside the model there, or closes that. */
   onBeside: (place?: BesidePlace) => void
@@ -187,14 +190,7 @@ export function PhotoDetails({
             {photo.pano && '. The white dot is the middle of the picture'}.
           </p>
         )}
-        {camera && (
-          <ToggleRow
-            label="I checked this place"
-            active={checked}
-            disabled={busy}
-            onClick={() => onChange({ check: checked ? 'good' : 'checked' })}
-          />
-        )}
+        {camera && <ToggleRow label="I checked this place" active={checked} disabled={busy} onClick={onChecked} />}
       </SidebarSection>
       <PhotoThings photo={photo} things={things} onAdd={onMissing} onOpen={onThing} onChange={onThingChange} />
       {url && !checked && !photo.pano && (

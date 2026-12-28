@@ -26,9 +26,11 @@ import {
   eyeHeight,
   filtered,
   isMatched,
+  isTrusted,
   noFilter,
   sideOf,
   stateOf,
+  tickedCheck,
   type LibraryPhoto,
   type PhotoCamera,
 } from './library'
@@ -92,6 +94,8 @@ export default function PhotoLibrary() {
   const [found, setFound] = useState<ReadonlyMap<string, readonly Alike[]>>(new Map())
   /** Cameras worked out while comparing, for photos opened one by one. */
   const solved = useRef(new Map<string, PhotoCamera>())
+  /** Each photo as it was when it was ticked as checked here, for when the tick is taken back. */
+  const ticked = useRef(new Map<string, LibraryPhoto>())
   const [looking, setLooking] = useState<number>()
   const [trying, setTrying] = useState<string>()
   const [trouble, setTrouble] = useState('')
@@ -215,7 +219,7 @@ export default function PhotoLibrary() {
             setFound((was) => new Map(was).set(id, alike))
             if (camera) solved.current.set(id, camera.camera)
             const photo = asked.length > 1 && asked.find((one) => one.id === id)
-            if (photo && alike.length) await settle(photo, alike[0], camera)
+            if (photo && alike.length) await settle(photo, alike, camera)
           },
           progress: setLooking,
           signal: control.signal,
@@ -239,14 +243,23 @@ export default function PhotoLibrary() {
       new AbortController().signal,
     ).catch(() => null)
   }
-  /** Among many, only a camera that the points left out agree with is used without asking. It is still a rough match. */
-  async function settle(photo: LibraryPhoto, alike: Alike, known?: { camera: PhotoCamera; from: LibraryPhoto }) {
-    const onModel = known ? null : await solve(photo, alike)
+  /**
+   * Among many, only a camera that the points left out agree with is used without asking, and only one measured from a
+   * photo that is good itself. It is still a rough match.
+   */
+  async function settle(
+    photo: LibraryPhoto,
+    alike: readonly Alike[],
+    known?: { camera: PhotoCamera; from: LibraryPhoto },
+  ) {
+    const sound = alike.find((one) => isTrusted(one.photo))
+    const onModel = known || !sound ? null : await solve(photo, sound)
     const camera = known?.camera ?? (onModel?.agrees ? onModel.camera : undefined)
-    if (!camera) return
+    const from = known?.from ?? sound?.photo
+    if (!camera || !from) return
     library.change(photo.id, {
       camera,
-      level: photo.level ?? (known?.from ?? alike.photo).level,
+      level: photo.level ?? from.level,
       how: FROM_ALIKE,
       check: 'rough',
       points: undefined,
@@ -618,6 +631,10 @@ export default function PhotoLibrary() {
                 backTo={here ? 'Photos from here' : 'All photos'}
                 onBack={() => choose()}
                 onChange={(patch) => library.change(chosen.id, patch)}
+                onChecked={() => {
+                  library.change(chosen.id, { check: tickedCheck(chosen, ticked.current.get(chosen.id)) })
+                  if (chosen.check !== 'checked') ticked.current.set(chosen.id, chosen)
+                }}
                 onPlacing={(on) => setPicking(on ? { what: 'photo' } : undefined)}
                 onBeside={besideIn}
                 onMissing={() => missing(chosen)}

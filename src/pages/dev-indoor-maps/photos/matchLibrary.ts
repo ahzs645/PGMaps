@@ -3,7 +3,7 @@ import { readCampusPhoto, smallPicture } from '../campusPhotoFile'
 import { isAccepted, type Shot, type ShotSource } from '../campusShot'
 import { venueOf, type Venue } from '../mapFloors'
 import { COPY_SIDE, hashOf } from './importFiles'
-import { BY_PHONE, cameraOf, floorOf, recordFor, sideOf, stateOf, type LibraryPhoto } from './library'
+import { BY_PHONE, cameraOf, floorOf, recordFor, sameCamera, sideOf, stateOf, type LibraryPhoto } from './library'
 import { hasPicture, keepPhotoFile, keepRecords, loadRecords, photoFile } from './libraryStore'
 import { server } from './photoServer'
 
@@ -68,6 +68,20 @@ export async function libraryShots(asked: readonly string[]): Promise<LibrarySho
   }
 }
 
+/** How a camera of the match page was found, and how far it can be relied on, for the photo's record. */
+export function trustOf(
+  known: Pick<LibraryPhoto, 'camera' | 'how' | 'check'> | undefined,
+  shot: Pick<Shot, 'pose' | 'source' | 'accepted'>,
+): Pick<LibraryPhoto, 'how' | 'check'> {
+  const { pose, source } = shot
+  // One that was opened and left as it was keeps how it was found. Another camera from a file has that still to earn.
+  const kept = source === 'saved' && pose && sameCamera(known?.camera, cameraOf(pose)) ? known : undefined
+  return {
+    how: kept?.how ?? (source && found[source]),
+    check: isAccepted(shot) ? 'checked' : (kept?.check ?? 'rough'),
+  }
+}
+
 /** Puts each photo's camera in the library, with the photo itself when it is new there. */
 export async function sendToLibrary(venue: Venue, shots: readonly Shot[], ids?: readonly string[]) {
   const photos = await loadRecords()
@@ -75,7 +89,7 @@ export async function sendToLibrary(venue: Venue, shots: readonly Shot[], ids?: 
   let added = 0
   const sent: string[] = []
   for (const [i, shot] of shots.entries()) {
-    const { file, floor, photo, pose, source, points } = shot
+    const { file, floor, photo, pose, points } = shot
     const known = ids ? photos.find(({ id }) => id === ids[i]) : recordFor(photos, { name: file.name })
     const facts: Partial<LibraryPhoto> = {
       changed,
@@ -83,9 +97,7 @@ export async function sendToLibrary(venue: Venue, shots: readonly Shot[], ids?: 
       ...(photo && { width: photo.width, height: photo.height }),
       ...(pose && {
         camera: cameraOf(pose),
-        // One that was opened and left as it was keeps how it was found.
-        how: source === 'saved' && known?.how ? known.how : source && found[source],
-        check: isAccepted(shot) ? 'checked' : source === 'saved' && known?.check ? known.check : 'rough',
+        ...trustOf(known, shot),
         ...(points?.pairs.length && { points }),
       }),
       ...(venue !== 'main' && !known?.level && { building: known?.building ?? venue }),
