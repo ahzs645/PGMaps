@@ -362,7 +362,7 @@ its samples. Calculated station elevations, sections and routing checks query
 the native terrain adapter directly; they do not read a contour, rendered
 image, 3D mesh or MapLibre terrain LOD.
 
-The 3D view uses a lazily loaded **Three.js 0.186.1 / WebGL2** renderer, with the
+The 3D view uses a lazily loaded **Three.js 0.188.0 / WebGL2** renderer, with the
 existing canvas/SVG preview kept as a compatibility path. Its terrain, road,
 structures, camera and picking share one local frame in the terrain's export CRS.
 **Finished** and **Subgrade** select one exact `designSurface` TIN at a time, with
