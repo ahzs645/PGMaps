@@ -1,0 +1,21 @@
+{
+  "id": "village-of-alert-bay",
+  "name": "Village of Alert Bay",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://alertbay.civicweb.net/document/10915",
+  "sourceDate": "2025",
+  "retrieved": "2026-12-23",
+  "note": "From the Village's 2025 Annual Report (posted as a draft with the SOFI); the source has no closing period.",
+  "statement": "The Village of Alert Bay respectfully acknowledges that we gather and work on the Traditional Unceded Territory of the ‘Namgis First Nation",
+  "statementKind": "exact_statement",
+  "acknowledges": ["‘Namgis First Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 50.58397,
+      "longitude": -126.92773,
+      "acknowledges": ["‘Namgis First Nation"]
+    }
+  ]
+}

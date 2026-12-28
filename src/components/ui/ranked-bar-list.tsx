@@ -1,6 +1,11 @@
+import { Measure } from '@/lib/chartMarks'
+import { FigureMenu } from '@/components/FigureMenu'
+import * as plots from '@/lib/plotExport'
+import { figureText } from './share-bars'
 import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
+import { DEFAULT_LOCALE } from '@/lib/format'
 
 export interface RankedBarListItem {
   id: string
@@ -35,7 +40,18 @@ export function RankedBarList({
   }
 
   return (
-    <div className={cn('space-y-0.5', className)}>
+    <FigureMenu
+      className={cn('space-y-0.5', className)}
+      build={() =>
+        plots.categories(
+          'Ranking',
+          'Value',
+          visibleItems.map((r) => figureText(r.label) || r.id),
+          [{ name: 'Value', values: visibleItems.map((r) => r.value) }],
+          true,
+        )
+      }
+    >
       {visibleItems.map((item) => {
         const content = (
           <>
@@ -43,13 +59,10 @@ export function RankedBarList({
               {item.label}
             </span>
             <span className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted">
-              <span
-                className="block h-full rounded-full bg-primary/50"
-                style={{ width: `${(item.value / maxValue) * 100}%` }}
-              />
+              <Measure value={item.value} min={0} max={maxValue} className="block h-full rounded-full bg-primary/50" />
             </span>
             <span className="w-8 shrink-0 text-right tabular-nums text-muted-foreground">
-              {item.value.toLocaleString()}
+              {item.value.toLocaleString(DEFAULT_LOCALE)}
             </span>
           </>
         )
@@ -95,6 +108,6 @@ export function RankedBarList({
           </div>
         )
       })}
-    </div>
+    </FigureMenu>
   )
 }

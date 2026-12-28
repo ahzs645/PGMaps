@@ -1,171 +1,126 @@
-import { NativeSelect } from '@/components/ui/form-field'
-import { useEffect, useRef, useState } from 'react'
+import { RoadSelect } from './Controls'
+import { Columns3, Download, ListFilter } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { DocumentContents } from '@/components/ui/document-contents'
+import { downloadText } from '@/lib/download'
+import { orderedKeys } from '@/lib/documentContents/contents'
+import { FormField, NumberField } from '@/components/ui/form-field'
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
-import { formatRoadStation } from './Charts'
+import { TableFrame } from '@/components/ui/table-frame'
+import { ActiveFilterChip, ToolbarPopover } from '@/components/ui/toolbar-popover'
+import { formatRoadStation, useChartHeaderControls } from './Charts'
 import { nearestStation } from './engine'
-import type { RoadAnalysis, RoadStation } from './types'
+import {
+  activeStationing,
+  describeStationEquation,
+  equationChainage,
+  hasStationing,
+  resolveTypedStation,
+  stationAtChainage,
+} from './roadStationing'
+import { useScheduleToolbar } from './scheduleToolbar'
+import {
+  availableStationColumns,
+  columnTotal,
+  reportingRows,
+  rowFlags,
+  stationReportCsv,
+  STATION_COLUMNS,
+  tableTotals,
+  totalsNote,
+  type StationColumn,
+  type StationRow,
+} from './stationReport'
+import { stationExtras } from './stationExtras'
+import { exportGrid } from './terrain'
+import type { Alignment, RoadAnalysis, TerrainMetadata } from './types'
 
-const number = (v: number | null | undefined, decimals = 1) =>
-  v == null || !Number.isFinite(v) ? '—' : v.toLocaleString('en-CA', { maximumFractionDigits: decimals })
-const fixed = (v: number | null | undefined, decimals: number) =>
-  v == null || !Number.isFinite(v)
-    ? '—'
-    : v.toLocaleString('en-CA', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
-
-type Row = { station: RoadStation; cutVolume: number | null; fillVolume: number | null; span: number }
-type Column = {
-  id: string
-  label: string
-  unit: string
-  title?: string
-  road?: boolean
-  terrain?: boolean
-  value: (row: Row, analysis: RoadAnalysis) => number | null
-  decimals: number
+// Cached formatters: `toLocaleString` with options builds one per call, and the table formats
+// every cell of every row (153 ms of a single render in a recorded trace).
+const formats = new Map<string, Intl.NumberFormat>()
+const formatter = (min: number, max: number) => {
+  const key = `${min}:${max}`
+  let format = formats.get(key)
+  if (!format)
+    formats.set(
+      key,
+      (format = new Intl.NumberFormat('en-CA', { minimumFractionDigits: min, maximumFractionDigits: max })),
+    )
+  return format
 }
-const COLUMNS: Column[] = [
-  {
-    id: 'ground',
-    label: 'Ground',
-    unit: 'm',
-    road: true,
-    terrain: true,
-    decimals: 2,
-    value: (r) => r.station.groundElevation,
-  },
-  { id: 'formation', label: 'Formation', unit: 'm', road: true, decimals: 2, value: (r) => r.station.designElevation },
-  { id: 'grade', label: 'Grade', unit: '%', road: true, decimals: 1, value: (r) => r.station.gradePercent },
-  {
-    id: 'groundGrade',
-    label: 'Gnd grade',
-    unit: '%',
-    terrain: true,
-    decimals: 1,
-    value: (r) => r.station.groundGradePercent,
-  },
-  { id: 'interval', label: 'Interval', unit: 'm', terrain: true, decimals: 1, value: (r) => r.span },
-  { id: 'cutArea', label: 'Cut A', unit: 'm²', road: true, decimals: 1, value: (r) => r.station.cutAreaM2 },
-  { id: 'fillArea', label: 'Fill A', unit: 'm²', road: true, decimals: 1, value: (r) => r.station.fillAreaM2 },
-  {
-    id: 'cutVolume',
-    label: 'Cut vol',
-    unit: 'm³',
-    road: true,
-    decimals: 1,
-    title: 'Volume since the previous row',
-    value: (r) => r.cutVolume,
-  },
-  {
-    id: 'fillVolume',
-    label: 'Fill vol',
-    unit: 'm³',
-    road: true,
-    decimals: 1,
-    title: 'Volume since the previous row',
-    value: (r) => r.fillVolume,
-  },
-  {
-    id: 'mass',
-    label: 'Mass',
-    unit: 'm³',
-    road: true,
-    decimals: 0,
-    title: 'Cumulative mass ordinate',
-    value: (r) => r.station.massM3,
-  },
-  {
-    id: 'width',
-    label: 'Width L+R',
-    unit: 'm',
-    road: true,
-    decimals: 1,
-    value: (r) => r.station.leftWidth + r.station.rightWidth,
-  },
-  {
-    id: 'longitude',
-    label: 'Longitude',
-    unit: '°',
-    road: true,
-    terrain: true,
-    decimals: 6,
-    value: (r) => r.station.coordinate[0],
-  },
-  {
-    id: 'latitude',
-    label: 'Latitude',
-    unit: '°',
-    road: true,
-    terrain: true,
-    decimals: 6,
-    value: (r) => r.station.coordinate[1],
-  },
-]
-const DEFAULT_HIDDEN = ['mass', 'width', 'longitude', 'latitude']
-const STORAGE = 'pgmaps-road-station-columns'
-const INTERVALS = [0, 20, 50, 100, 200, 500]
+const number = (v: number | null | undefined, decimals = 1) =>
+  v == null || !Number.isFinite(v) ? '—' : formatter(0, decimals).format(v)
+const fixed = (v: number | null | undefined, decimals: number) =>
+  v == null || !Number.isFinite(v) ? '—' : formatter(decimals, decimals).format(v)
 
-function readHidden(): string[] {
+const STORAGE = 'pgmaps-road-station-columns-v2'
+/** The first version kept only the hidden ids, so a column added later could not stay hidden by default. */
+const STORAGE_V1 = 'pgmaps-road-station-columns'
+const ORDER_STORAGE = 'pgmaps-road-station-column-order-v1'
+const INTERVALS = [0, 20, 50, 100, 200, 500]
+const COLUMN_CHOICES = [
+  { value: 'on', label: 'Shown', included: true },
+  { value: 'off', label: 'Hidden', included: false },
+] as const
+
+/** Each column the person has switched on (true) or off (false); others follow their default. */
+function readChoices(): Record<string, boolean> {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(STORAGE) ?? 'null')
-    return Array.isArray(value) && value.every((v) => typeof v === 'string') ? value : DEFAULT_HIDDEN
+    if (value && typeof value === 'object' && Object.values(value).every((v) => typeof v === 'boolean'))
+      return value as Record<string, boolean>
+    const old: unknown = JSON.parse(localStorage.getItem(STORAGE_V1) ?? 'null')
+    if (Array.isArray(old) && old.every((v) => typeof v === 'string'))
+      return Object.fromEntries(STATION_COLUMNS.map((c) => [c.id, !old.includes(c.id)]))
   } catch {
-    return DEFAULT_HIDDEN
+    /* Column choice is a convenience. */
   }
+  return {}
+}
+
+function readOrder(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(ORDER_STORAGE) ?? 'null')
+    if (Array.isArray(value) && value.every((id) => typeof id === 'string')) return [...new Set(value)]
+  } catch {
+    /* Column order is a convenience. */
+  }
+  return []
 }
 
 /**
- * Rows at the chosen reporting interval: the calculated station nearest each multiple, with cut and
- * fill summed since the previous reported row (unknown when any interval in between is incomplete).
+ * Memoized, with memoized rows: the page re-renders on every drainage, sidebar or panel click,
+ * and redrawing every row's formatted numbers took about 85 ms each time (dev build) though
+ * nothing in the table had changed. A station change now re-renders only the two rows whose
+ * selection flips.
  */
-export function reportingRows(analysis: RoadAnalysis, stations: RoadStation[], every: number): Row[] {
-  const picked = every > 0 ? new Set<number>() : null
-  if (picked && stations.length) {
-    const first = stations[0].chainage,
-      last = stations[stations.length - 1].chainage
-    for (let chainage = Math.ceil(first / every) * every; chainage <= last + 1e-6; chainage += every)
-      picked.add(nearestStation(stations, chainage)!.index)
-    picked.add(stations[0].index)
-    picked.add(stations[stations.length - 1].index)
-  }
-  const rows: Row[] = []
-  let previous: RoadStation | null = null
-  for (const s of stations) {
-    if (picked && !picked.has(s.index)) continue
-    let cut: number | null = 0,
-      fill: number | null = 0
-    const from = previous ? previous.index + 1 : s.index
-    for (let i = from; i <= s.index; i++) {
-      const x = analysis.stations[i]
-      cut = cut === null || x.cutVolumeM3 === null ? null : cut + x.cutVolumeM3
-      fill = fill === null || x.fillVolumeM3 === null ? null : fill + x.fillVolumeM3
-    }
-    const span = previous
-      ? s.chainage - previous.chainage
-      : s.index
-        ? s.chainage - analysis.stations[s.index - 1].chainage
-        : 0
-    rows.push({ station: s, cutVolume: cut, fillVolume: fill, span })
-    previous = s
-  }
-  return rows
-}
-
-export function StationTable({
+export const StationTable = memo(function StationTable({
   analysis,
   station,
   onStation,
   terrainOnly = false,
+  roadName,
+  alignment,
+  terrain,
 }: {
   analysis: RoadAnalysis
+  /** With these the table offers the builder's columns: stakes, ditches, clearing, grid E/N. */
+  alignment?: Alignment
+  terrain?: TerrainMetadata
   station: number
   onStation: (value: number) => void
   terrainOnly?: boolean
+  /** Names the CSV file. */
+  roadName?: string
 }) {
   const active = nearestStation(analysis.stations, station)
   const [flagged, setFlagged] = useState(false)
   const [range, setRange] = useState<{ start: number; end: number | null }>({ start: 0, end: null })
   const [every, setEvery] = useState(0)
-  const [hidden, setHidden] = useState<string[]>(readHidden)
+  const [choices, setChoices] = useState<Record<string, boolean>>(readChoices)
+  const [order, setOrder] = useState<string[]>(readOrder)
   const scroller = useRef<HTMLDivElement>(null)
   // Keep the selected row in view inside the table's own scroll port, never scrolling the page.
   useEffect(() => {
@@ -178,99 +133,276 @@ export function StationTable({
     if (target.top < box.top + header) port.scrollTop -= box.top + header - target.top
     else if (target.bottom > box.bottom) port.scrollTop += target.bottom - box.bottom
   }, [active?.index])
-  const toggle = (id: string) => {
-    const next = hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id]
-    setHidden(next)
+  const shown = (c: StationColumn) => choices[c.id] ?? !c.hidden
+  const changeChoices = (changes: Record<string, string>) => {
+    const next = {
+      ...choices,
+      ...Object.fromEntries(Object.entries(changes).map(([id, state]) => [id, state === 'on'])),
+    }
+    setChoices(next)
     try {
       localStorage.setItem(STORAGE, JSON.stringify(next))
     } catch {
       /* Column choice is a convenience. */
     }
   }
+  const changeOrder = (next: string[]) => {
+    setOrder(next)
+    try {
+      localStorage.setItem(ORDER_STORAGE, JSON.stringify(next))
+    } catch {
+      /* Column order is a convenience. */
+    }
+  }
+  const moveColumn = (_key: string, _toIndex: number, next: string[]) => {
+    // Retain the places of columns this road cannot offer (haul, material or builder columns).
+    const present = new Set(next)
+    let index = 0
+    const merged = order.map((id) => (present.has(id) ? next[index++] : id))
+    changeOrder([...merged, ...next.slice(index)])
+  }
   const end = Math.min(analysis.length, range.end ?? analysis.length)
-  const inRange = analysis.stations.filter((s) => s.chainage >= range.start - 0.001 && s.chainage <= end + 0.001)
-  const rows = reportingRows(analysis, inRange, every).filter((r) => !flagged || r.station.flags.length)
-  const available = COLUMNS.filter((c) => (terrainOnly ? c.terrain : c.road))
-  const columns = available.filter((c) => !hidden.includes(c.id))
-  const intervals = inRange.filter(
-    (s) =>
-      s.index > 0 &&
-      analysis.stations[s.index - 1]?.chainage >= range.start - 0.001 &&
-      s.cutVolumeM3 !== null &&
-      s.fillVolumeM3 !== null,
+  const extras = useMemo(() => {
+    if (!alignment || !analysis.stations.length) return null
+    try {
+      const grid = terrain ? exportGrid(terrain, alignment.points[0].coordinate) : null
+      return stationExtras(alignment, analysis, grid?.toGrid)
+    } catch {
+      return null
+    }
+  }, [alignment, analysis, terrain])
+  const reported = useMemo(() => {
+    const inRange = analysis.stations.filter((s) => s.chainage >= range.start - 0.001 && s.chainage <= end + 0.001)
+    return reportingRows(analysis, inRange, every, extras)
+  }, [analysis, range.start, end, every, extras])
+  const rows = useMemo(
+    () => reported.filter((r) => !flagged || r.station.flags.length || (!terrainOnly && r.unknownM > 1e-6)),
+    [reported, flagged, terrainOnly],
   )
-  const field = 'w-20 rounded border bg-background px-1 text-base md:text-xs'
+  // Totals are the sum of the reported rows, whether or not the flag filter is showing them all.
+  const totals = useMemo(() => tableTotals(reported), [reported])
+  const available = useMemo(
+    () => availableStationColumns(analysis, terrainOnly, !!extras),
+    [analysis, terrainOnly, extras],
+  )
+  const ordered = useMemo(() => {
+    const byId = new Map(available.map((column) => [column.id, column]))
+    return orderedKeys(
+      available.map((column) => column.id),
+      order,
+    ).keys.map((id) => byId.get(id)!)
+  }, [available, order])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `shown` reads only `choices`
+  const columns = useMemo(() => ordered.filter(shown), [ordered, choices])
+  const narrowed = range.start > 0.001 || end < analysis.length - 0.001
+  // A road with a start station or equations takes station names in From and To, and marks each
+  // equation between the rows it falls between (`roadStationing.ts`).
+  const stationing = terrainOnly ? undefined : activeStationing()
+  const named = hasStationing(stationing)
+  const toChainage = (n: number) =>
+    named ? resolveTypedStation(n, stationing, analysis.length, { near: range.start }).chainage : n
+  const equationRows = useMemo(() => {
+    if (!named) return new Map<number, string[]>()
+    const at = new Map<number, string[]>()
+    for (const e of stationing.equations) {
+      const c = equationChainage(e, stationing)
+      const before = [...rows].reverse().find((r) => r.station.chainage < c - 1e-6)
+      if (!before || c > analysis.length + 1e-6) continue
+      at.set(before.station.index, [
+        ...(at.get(before.station.index) ?? []),
+        `Station equation: ${describeStationEquation(e, stationing)}${e.description ? ` · ${e.description}` : ''}`,
+      ])
+    }
+    return at
+  }, [named, stationing, rows, analysis.length])
+  const clearRange = () => setRange({ start: 0, end: null })
+  const field = 'w-full min-w-0 rounded-md border bg-background px-1.5 py-1 text-base text-foreground md:text-xs'
+  // In a panel the toolbar buttons join its header; only active filters take a row above the table.
+  // Inside the road data schedule they join its tab row instead.
+  const panelHeader = useChartHeaderControls()
+  const scheduleRow = useScheduleToolbar()
+  const headerControls = panelHeader ?? scheduleRow
+  const popover = panelHeader
+    ? ({ variant: 'ghost', buttonSize: 'field', align: 'end' } as const)
+    : scheduleRow
+      ? ({ buttonSize: 'field', align: 'end' } as const)
+      : ({} as const)
+  const csvName = `${
+    (roadName ?? '')
+      .replace(/[^a-z0-9]+/gi, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 70) || 'road'
+  }-${terrainOnly ? 'profile' : 'volumes'}${every ? `-${every}m` : ''}`
+  const invalidCsv = analysis.invalidInput
+    ? 'Correct the invalid input first: this table leaves it out, and a CSV cannot say so'
+    : undefined
+  const toolbarButtons = (
+    <>
+      <ToolbarPopover
+        {...popover}
+        label="Filter stations"
+        icon={<ListFilter />}
+        count={Number(flagged) + Number(every > 0) + Number(narrowed)}
+      >
+        <div className="grid gap-2.5 p-2.5 text-xs">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={flagged} onChange={(e) => setFlagged(e.target.checked)} />
+            Flagged only
+          </label>
+          <FormField label="Report every" hint={every ? 'Volumes are summed since the previous row.' : undefined}>
+            <RoadSelect
+              ariaLabel="Station table reporting interval"
+              className={field}
+              value={String(every)}
+              onValueChange={(value) => setEvery(Number(value))}
+            >
+              {INTERVALS.map((v) => (
+                <option key={v} value={v}>
+                  {v ? `${v} m` : 'Every station'}
+                </option>
+              ))}
+            </RoadSelect>
+          </FormField>
+          <div className="grid grid-cols-2 gap-2">
+            {/* These commit on blur or Enter: clamping each keystroke would rewrite a half-typed number. */}
+            <NumberField
+              label={named ? 'From (station)' : 'From (m)'}
+              aria-label="Station table range start"
+              inputClassName={field}
+              updateOn="commit"
+              precision={1}
+              min={named ? undefined : 0}
+              max={named ? undefined : end}
+              value={named ? stationAtChainage(range.start, stationing) : range.start}
+              onValueChange={(n) => setRange((r) => ({ ...r, start: Math.max(0, Math.min(end, toChainage(n))) }))}
+            />
+            <NumberField
+              label={named ? 'To (station)' : 'To (m)'}
+              aria-label="Station table range end"
+              inputClassName={field}
+              updateOn="commit"
+              precision={1}
+              min={named ? undefined : range.start}
+              max={named ? undefined : analysis.length}
+              value={named ? stationAtChainage(end, stationing) : end}
+              onValueChange={(n) =>
+                setRange((r) => ({ ...r, end: Math.max(range.start, Math.min(analysis.length, toChainage(n))) }))
+              }
+            />
+          </div>
+        </div>
+      </ToolbarPopover>
+      <ToolbarPopover {...popover} label="Choose columns" icon={<Columns3 />} width={320}>
+        <div className="grid max-h-96 gap-2 overflow-y-auto p-2.5 text-xs">
+          <DocumentContents
+            title="Columns"
+            subject="the station table"
+            parts={ordered.map((c) => ({
+              key: c.id,
+              label: c.label,
+              detail: c.unit,
+              help: c.title,
+              state: shown(c) ? 'on' : 'off',
+            }))}
+            choices={COLUMN_CHOICES}
+            summary={`${columns.length} of ${available.length} shown · Station and Flags stay fixed`}
+            onState={(id, state) => changeChoices({ [id]: state })}
+            onStates={changeChoices}
+            onMove={moveColumn}
+            onResetOrder={order.length ? () => changeOrder([]) : undefined}
+          />
+          {!terrainOnly && !analysis.engineering?.haul.enabled && (
+            <p className="mt-1 whitespace-normal text-2xs text-muted-foreground">
+              Borrow and waste columns appear when haul allocation is on.
+            </p>
+          )}
+        </div>
+      </ToolbarPopover>
+      <ToolbarPopover {...popover} label="Download table as CSV" icon={<Download />} width={264}>
+        {(close) => (
+          <div className="grid gap-2 p-2.5">
+            <Button
+              size="sm"
+              variant="outline"
+              className="justify-start"
+              title={
+                invalidCsv ??
+                `Download ${rows.length} shown rows in the visible column order, with station IDs and quality flags${terrainOnly ? '' : ' and totals for these rows'}`
+              }
+              disabled={!rows.length || !!analysis.invalidInput}
+              onClick={() => {
+                downloadText(
+                  stationReportCsv(
+                    analysis,
+                    rows,
+                    terrainOnly,
+                    stationing,
+                    columns.map((c) => c.id),
+                  ),
+                  `${csvName}-shown.csv`,
+                  'text/csv;charset=utf-8',
+                )
+                close()
+              }}
+            >
+              Shown rows and columns
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="justify-start"
+              title={
+                invalidCsv ??
+                `Download all ${reported.length} rows in the selected range and reporting interval, with every column in its usual order${terrainOnly ? '' : ' and the totals'}`
+              }
+              disabled={!reported.length || !!analysis.invalidInput}
+              onClick={() => {
+                downloadText(
+                  stationReportCsv(analysis, reported, terrainOnly, stationing),
+                  `${csvName}.csv`,
+                  'text/csv;charset=utf-8',
+                )
+                close()
+              }}
+            >
+              All rows and columns
+            </Button>
+          </div>
+        )}
+      </ToolbarPopover>
+    </>
+  )
+  const filtered = flagged || every > 0 || narrowed
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={flagged} onChange={(e) => setFlagged(e.target.checked)} />
-          Flagged only
-        </label>
-        <label className="flex items-center gap-1">
-          Every
-          <NativeSelect
-            aria-label="Station table reporting interval"
-            className="rounded border bg-background px-1 text-base md:text-xs"
-            value={every}
-            onChange={(e) => setEvery(Number(e.target.value))}
-          >
-            {INTERVALS.map((v) => (
-              <option key={v} value={v}>
-                {v ? `${v} m` : 'station'}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-        <label>
-          From{' '}
-          <input
-            aria-label="Station table range start"
-            className={field}
-            type="number"
-            min={0}
-            max={end}
-            value={range.start}
-            onChange={(e) => {
-              const n = Number(e.target.value)
-              if (Number.isFinite(n)) setRange((r) => ({ ...r, start: Math.max(0, Math.min(end, n)) }))
-            }}
-          />
-        </label>
-        <label>
-          To{' '}
-          <input
-            aria-label="Station table range end"
-            className={field}
-            type="number"
-            min={range.start}
-            max={analysis.length}
-            value={end}
-            onChange={(e) => {
-              const n = Number(e.target.value)
-              if (Number.isFinite(n))
-                setRange((r) => ({ ...r, end: Math.max(range.start, Math.min(analysis.length, n)) }))
-            }}
-          />
-        </label>
-        <button className="underline" onClick={() => setRange({ start: 0, end: null })}>
-          Full range
-        </button>
-        <details className="relative">
-          <summary className="cursor-pointer select-none underline">Columns</summary>
-          <div className="absolute right-0 z-20 mt-1 grid min-w-40 gap-1 rounded-md border bg-popover p-2 shadow-md">
-            {available.map((c) => (
-              <label key={c.id} className="flex items-center gap-2 whitespace-nowrap">
-                <input type="checkbox" checked={!hidden.includes(c.id)} onChange={() => toggle(c.id)} />
-                {c.label}
-              </label>
-            ))}
+      {headerControls ? createPortal(toolbarButtons, headerControls) : null}
+      {(!headerControls || filtered) && (
+        <div className="mb-2 flex min-w-0 items-center gap-1.5">
+          {!headerControls && toolbarButtons}
+          <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto overscroll-none [scrollbar-width:none]">
+            {flagged && (
+              <ActiveFilterChip label="Flagged" clearLabel="Show all stations" onClear={() => setFlagged(false)} />
+            )}
+            {every > 0 && (
+              <ActiveFilterChip
+                label={`Every ${every} m`}
+                clearLabel="Report every station"
+                onClear={() => setEvery(0)}
+              />
+            )}
+            {narrowed && (
+              <ActiveFilterChip
+                label={`${formatRoadStation(range.start)} – ${formatRoadStation(end)}`}
+                clearLabel="Show the full range"
+                onClear={clearRange}
+              />
+            )}
           </div>
-        </details>
-      </div>
-      <div ref={scroller} className="min-h-0 flex-1 overflow-auto">
+        </div>
+      )}
+      <TableFrame ref={scroller} label="Station table" fill bordered={false}>
         <EngineeringTable data-testid="road-station-table">
-          <thead className="sticky top-0 z-10">
+          <thead>
             <tr>
               <ColumnHeader label="L-Stn" unit="m" />
               {columns.map((c) => (
@@ -280,58 +412,85 @@ export function StationTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
-              const s = row.station
-              return (
-                <tr key={s.index} aria-selected={active?.index === s.index}>
-                  <td>
-                    <button
-                      className="font-mono underline decoration-dotted"
-                      aria-label={`Select station ${s.chainage.toFixed(1)}`}
-                      onClick={() => onStation(s.chainage)}
-                    >
-                      {formatRoadStation(s.chainage)}
-                    </button>
-                  </td>
-                  {columns.map((c) => (
-                    <td key={c.id}>{fixed(c.value(row, analysis), c.decimals)}</td>
-                  ))}
-                  <td
-                    className="max-w-64 truncate text-left text-amber-700 dark:text-amber-400"
-                    title={s.flags.join('; ')}
-                  >
-                    {s.flags.join('; ') || '—'}
-                  </td>
-                </tr>
-              )
-            })}
+            {rows.map((row) => (
+              <Fragment key={row.station.index}>
+                <StationTableRow
+                  row={row}
+                  columns={columns}
+                  terrainOnly={terrainOnly}
+                  selected={active?.index === row.station.index}
+                  onStation={onStation}
+                />
+                {equationRows.get(row.station.index)?.map((text) => (
+                  <tr key={text} data-testid="road-station-equation-row">
+                    <td colSpan={columns.length + 2} className="text-left font-medium text-info">
+                      {text}
+                    </td>
+                  </tr>
+                ))}
+              </Fragment>
+            ))}
           </tbody>
           {!terrainOnly && (
             <tfoot>
               <tr className="font-semibold">
                 <td className="text-left">Cum. tot.</td>
                 {columns.map((c) => (
-                  <td key={c.id}>
-                    {c.id === 'cutVolume'
-                      ? number(intervals.reduce((sum, s) => sum + (s.cutVolumeM3 ?? 0), 0))
-                      : c.id === 'fillVolume'
-                        ? number(intervals.reduce((sum, s) => sum + (s.fillVolumeM3 ?? 0), 0))
-                        : ''}
-                  </td>
+                  <td key={c.id}>{c.sum || c.materialId ? number(columnTotal(c, totals)) : ''}</td>
                 ))}
-                <td />
+                <td className="text-left font-normal text-warning">{totalsNote(totals)}</td>
               </tr>
             </tfoot>
           )}
         </EngineeringTable>
-      </div>
-      <p className="mt-1 text-[11px] text-muted-foreground">
-        {rows.length} rows
-        {every ? ` every ${every} m; volumes are summed since the previous row` : ''}
-        {terrainOnly
-          ? ' · Ground elevations and sampled interval slopes only; no road quantities assigned.'
-          : ' · totals cover fully supported intervals only.'}
-      </p>
+      </TableFrame>
     </div>
   )
-}
+})
+
+const StationTableRow = memo(function StationTableRow({
+  row,
+  columns,
+  terrainOnly,
+  selected,
+  onStation,
+}: {
+  row: StationRow
+  columns: StationColumn[]
+  terrainOnly: boolean
+  selected: boolean
+  onStation: (value: number) => void
+}) {
+  const s = row.station
+  const flags = terrainOnly ? s.flags : rowFlags(row)
+  const partial = !terrainOnly && row.unknownM > 1e-6
+  return (
+    <tr aria-selected={selected}>
+      <td>
+        <button
+          className="font-mono underline decoration-dotted"
+          aria-label={`Select station ${s.chainage.toFixed(1)}`}
+          onClick={() => onStation(s.chainage)}
+        >
+          {formatRoadStation(s.chainage)}
+        </button>
+      </td>
+      {columns.map((c) => (
+        <td
+          key={c.id}
+          className={partial && (c.sum || c.materialId) ? 'text-warning' : undefined}
+          title={partial && (c.sum || c.materialId) ? flags[0] : undefined}
+        >
+          {fixed(c.value(row), c.decimals)}
+        </td>
+      ))}
+      <td
+        className="max-w-64 truncate text-left text-warning"
+        title={flags.join('; ')}
+        data-partial={partial || undefined}
+      >
+        {flags.join('; ') || '—'}
+      </td>
+    </tr>
+  )
+})

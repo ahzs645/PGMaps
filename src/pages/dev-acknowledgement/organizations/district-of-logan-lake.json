@@ -1,0 +1,21 @@
+{
+  "id": "district-of-logan-lake",
+  "name": "District of Logan Lake",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://loganlake.civicweb.net/document/77117/Regular%20Council%20-%2015%20Dec%202026.pdf",
+  "sourceDate": "2026-12",
+  "retrieved": "2026-12-23",
+  "note": "Regular council agenda of December 15, 2026.",
+  "statement": "We would like to acknowledge that the District of Logan Lake is located on the traditional unceded territories of the Nlaka'pamux, Secwepemc and Syilx Nations on whose traditional territories, we live, we learn, we play, and we do our work. We acknowledge that the historical relationship to the land and territories of these peoples continues to this day.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Nlaka'pamux", "Secwepemc", "Syilx Nations"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 50.49442,
+      "longitude": -120.81337,
+      "acknowledges": ["Nlaka'pamux", "Secwepemc", "Syilx Nations"]
+    }
+  ]
+}

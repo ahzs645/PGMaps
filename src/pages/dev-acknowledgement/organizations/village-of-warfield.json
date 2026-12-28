@@ -1,0 +1,22 @@
+{
+  "id": "village-of-warfield",
+  "name": "Village of Warfield",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://warfieldbc.civicweb.net/document/20322",
+  "sourceDate": "2026-12-14",
+  "retrieved": "2026-12-22",
+  "note": "Printed under Call to Order in the regular council agenda for December 14, 2026; it names no Nation.",
+  "statement": "In the spirit of respect, truth and reconciliation, we honour and thank the Indigenous Peoples on whose traditional and unceded lands we operate. We would also like to acknowledge the enduring presence of the Indigenous Peoples of this region.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "Names no Nation. A shared 2025 accessibility plan names the Syilx, Secwepemc, Sinixt and Ktunaxa Peoples.",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.09411,
+      "longitude": -117.74924,
+      "acknowledges": []
+    }
+  ]
+}

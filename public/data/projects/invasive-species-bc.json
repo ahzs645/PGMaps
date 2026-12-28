@@ -56,11 +56,11 @@
       "focus": "Distinct invasive fish species",
       "visibleLayerIds": ["aquatic-invasive-fish"],
       "legend": [
-        { "label": "No fish records", "color": "#e5e7eb" },
-        { "label": "1–2 fish species", "color": "#bfdbfe" },
-        { "label": "3–5 fish species", "color": "#60a5fa" },
-        { "label": "6–10 fish species", "color": "#2563eb" },
-        { "label": "11 or more fish species", "color": "#1e3a8a" }
+        { "label": "No fish records", "color": "#e5e7eb", "layerId": "aquatic-invasive-fish" },
+        { "label": "1–2 fish species", "color": "#bfdbfe", "layerId": "aquatic-invasive-fish" },
+        { "label": "3–5 fish species", "color": "#60a5fa", "layerId": "aquatic-invasive-fish" },
+        { "label": "6–10 fish species", "color": "#2563eb", "layerId": "aquatic-invasive-fish" },
+        { "label": "11 or more fish species", "color": "#1e3a8a", "layerId": "aquatic-invasive-fish" }
       ],
       "callout": { "label": "Units with fish records", "value": "24 of 36", "detail": "Occurrence records are unevenly distributed and reflect monitoring effort." },
       "camera": { "center": [-123.5, 51.5], "zoom": 4.75 }

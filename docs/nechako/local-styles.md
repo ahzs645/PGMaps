@@ -7,8 +7,8 @@ server permissions.
 
 ## Use
 
-Open **Map Tools → Vectors, drawing and processing → Style [layer]**. The
-advanced editor stages changes until **Apply style to layer**. A style changes
+Open **Vector data → Style [layer]** from the portal map's tool strip (on a
+phone, the map's More menu). The advanced editor stages changes until **Apply style to layer**. A style changes
 display only: feature IDs, attributes, geometry, source provenance and map
 camera remain unchanged.
 

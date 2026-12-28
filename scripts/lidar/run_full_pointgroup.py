@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checkpointed full-source CPU inference; shared tiled adapter for both networks.
+"""Checkpointed full-source CPU or CUDA inference for both networks.
 
 Every original return belongs to one 50 m core. A 16 m halo supplies complete
 8 m windows centred within 8 m of that core. Core coverage is checked per tile.
@@ -16,18 +16,22 @@ from pathlib import Path
 from prepare_full_tile import DTYPE, atomic_json
 
 
-def run(args):
+def run(args, verified_revision=None, owned=None):
     os.environ["OMP_NUM_THREADS"] = str(args.threads)
     os.environ["OPENBLAS_NUM_THREADS"] = "1"
     import numpy as np
+    from pointgroup_cache import choose_encoding, verified_bytes, write_tile
+
+    encoding = choose_encoding(getattr(args, "cache", "auto"))
     from pointgroup_full_runtime import (
-        PointGroupCPU,
+        PointGroup,
         centres_for_core,
         expand_predictions,
         file_sha,
         merge_window,
     )
     from scipy.spatial import cKDTree
+    import torch
 
     manifest = json.loads((args.input / "manifest.json").read_text())
     args.output.mkdir(parents=True, exist_ok=True)
@@ -37,7 +41,12 @@ def run(args):
         "source_sha256": manifest["source_sha256"],
         "point_count": manifest["point_count"],
         "checkpoint_sha256": file_sha(args.weights),
-        "repo_commit": subprocess.check_output(
+        "device": args.device,
+        "torch": str(torch.__version__),
+        "gpu": torch.cuda.get_device_name() if args.device == "cuda" else None,
+        "cuda": torch.version.cuda if args.device == "cuda" else None,
+        "repo_commit": verified_revision
+        or subprocess.check_output(
             ["git", "-C", str(args.repo), "rev-parse", "HEAD"], text=True
         ).strip(),
         "tile_size_m": manifest["tile_size_m"],
@@ -54,6 +63,7 @@ def run(args):
             Path(__file__).with_name("pointgroup_full_runtime.py")
         ),
         "runner_sha256": file_sha(__file__),
+        "cache_sha256": file_sha(Path(__file__).with_name("pointgroup_cache.py")),
         "threads": args.threads,
         "blas_implementation": os.environ.get(
             "PGMAPS_BLAS_IMPLEMENTATION", "system-reference-blas"
@@ -63,8 +73,10 @@ def run(args):
     if run_path.exists() and json.loads(run_path.read_text()) != signature:
         raise ValueError("Existing run uses different source/model/parameters/code")
     atomic_json(run_path, signature)
-    model = PointGroupCPU(args.repo, args.weights, args.threads)
+    model = PointGroup(args.repo, args.weights, args.threads, args.device)
     tiles = {(t["x"], t["y"]): t for t in manifest["tiles"]}
+    if args.only and args.only not in {f"{x}-{y}" for x, y in tiles}:
+        raise ValueError("Requested core is absent from the input")
     size = manifest["tile_size_m"]
     origin = np.asarray(manifest["origin_xy"])
     scales = np.asarray(manifest["scales"])
@@ -76,17 +88,17 @@ def run(args):
     resumed = 0
     for tile in manifest["tiles"]:
         key = f"{tile['x']}-{tile['y']}"
-        result_path = args.output / f"tile-{key}.npz"
+        if owned is not None and key not in owned:
+            continue
         meta_path = args.output / f"tile-{key}.json"
-        if result_path.exists() and meta_path.exists():
+        if meta_path.exists():
             meta = json.loads(meta_path.read_text())
             if (
                 meta.get("stage") != "core_inference_completed"
                 or meta["core_returns"] != tile["returns"]
             ):
                 raise ValueError("Invalid tile checkpoint")
-            if file_sha(result_path) != meta["point_output_sha256"]:
-                raise ValueError("Tile checkpoint checksum mismatch")
+            verified_bytes(meta_path, meta)
             completed += 1
             core_processed += meta["core_returns"]
             resumed += 1
@@ -190,16 +202,15 @@ def run(args):
             )
         semantic = np.full(len(local), -1, dtype=np.int8)
         semantic[seen > 0] = votes[seen > 0].argmax(1).astype(np.int8)
-        temp = result_path.with_suffix(".tmp.npz")
-        np.savez_compressed(
-            temp,
+        payload = write_tile(
+            meta_path,
+            encoding,
             source_rows=source_rows,
             core=core,
             semantic=semantic,
             instance=instances,
             predictions_per_return=seen,
         )
-        temp.replace(result_path)
         meta = {
             "stage": "core_inference_completed",
             "tile": key,
@@ -212,7 +223,7 @@ def run(args):
             "xyz_offset": xyz_offset.tolist(),
             "interpolation_max_m": max_distance,
             "window_inputs": window_records,
-            "point_output_sha256": file_sha(result_path),
+            **payload,
             "backbone_coordinate_order_verified_every_window": True,
         }
         atomic_json(meta_path, meta)
@@ -227,6 +238,7 @@ def run(args):
             "core_returns_processed": core_processed,
             "total_returns": manifest["point_count"],
             "resumed_tiles": resumed,
+            "worker_directory": args.output.name,
             "current_tile": key,
             "last_tile_seconds": meta["seconds"],
             "session_elapsed_seconds": time.monotonic() - start,
@@ -237,6 +249,10 @@ def run(args):
         print(json.dumps(progress), flush=True)
         if args.only:
             break
+    if owned is not None:
+        if completed != len(owned):
+            raise ValueError("Missing core in worker output")
+        return
     if not args.only:
         if completed != len(tiles) or core_processed != manifest["point_count"]:
             raise ValueError("Full input coverage is incomplete")
@@ -264,5 +280,7 @@ if __name__ == "__main__":
     parser.add_argument("--weights", type=Path, required=True)
     parser.add_argument("--model", choices=["sat", "forainet"], required=True)
     parser.add_argument("--threads", type=int, default=2)
+    parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    parser.add_argument("--cache", choices=["auto", "npz", "zstd"], default="auto")
     parser.add_argument("--only")
     run(parser.parse_args())

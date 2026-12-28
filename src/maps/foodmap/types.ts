@@ -6,6 +6,8 @@ export interface Violation {
   corrected_during_inspection?: boolean
   /** Set during normalization when the original row was flagged as a repeat. */
   is_repeat?: boolean
+  /** Set during normalization when HealthSpace marked the row "Critical" in place of its rule text. */
+  is_critical?: boolean
   /** Set during normalization when no real rule text could be recovered for the code. */
   details_unavailable?: boolean
 }
@@ -43,13 +45,14 @@ export interface Inspection {
   type?: string
   inspection_type?: string
   hazard_rating: HazardRating
+  /** Rows HealthSpace marked "Critical", once loaded; the file's own figure is wrong (`withMarkedCounts`). */
   critical_violations_count: number
   non_critical_violations_count: number
   follow_up_required?: 'Yes' | 'No'
   violations?: Violation[]
 }
 
-export type HazardRating = 'Low' | 'Moderate' | 'Unknown'
+export type HazardRating = 'Low' | 'Moderate' | 'High' | 'Unknown'
 export type FacilityType = 'Restaurant' | 'Institutional Kitchen' | 'Store' | 'Unknown' | 'Other'
 export type EstablishmentType =
   | 'Restaurant'
@@ -75,7 +78,6 @@ export type EstablishmentType =
   | 'Unknown'
 export type VisualizationMode = 'violations' | 'hazard'
 export type MarkerStyle = 'classic' | 'rings' | 'glow' | 'badges' | 'heat' | 'cluster'
-export type ViolationTimelineMode = 'period' | 'cumulative'
 export type FoodSortOrder = 'name' | 'violations' | 'recent'
 
 export interface Restaurant {
@@ -125,6 +127,7 @@ export interface TimelineStats {
 export interface HazardStatsAtDate {
   Low: number
   Moderate: number
+  High: number
   Unknown: number
 }
 

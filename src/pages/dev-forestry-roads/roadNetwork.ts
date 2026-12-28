@@ -1,6 +1,7 @@
 /** Bounded connected-road graph. Source linework is evidence, not a verified topology or access right. */
 import { distance } from './engine'
 import { assessRoadCondition, type RoadConditionObservation, type RoadConditionPolicy } from './roadCondition'
+import { deactivatedRoadNeedsReview } from './roadHistory'
 import type { ContextFeature, Coordinate, ExistingRoadEvidence } from './types'
 import type {
   BridgeLoadRatingEvidence,
@@ -13,6 +14,8 @@ import type {
   RoadNetworkPathOptions,
   RoadNetworkPolicy,
 } from './roadNetworkTypes'
+import { localDayOf } from '@/lib/localDay'
+import { object } from '@/lib/jsonGuards'
 export type * from './roadNetworkTypes'
 
 export const MAX_NETWORK_ROADS = 500
@@ -24,14 +27,6 @@ export const MAX_NETWORK_PATH_STATES = 50000
 export const MAX_NETWORK_PATH_TRANSITIONS = 1000000
 export const MAX_NETWORK_PAID_GROUP_ENTRIES = 1000000
 
-const today = () => {
-  const date = new Date()
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-const record = (raw: unknown, name: string): Record<string, unknown> => {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error(`${name} must be an object.`)
-  return raw as Record<string, unknown>
-}
 function nullableNumber(raw: unknown, name: string, min: number, max: number) {
   if (raw === null || raw === undefined) return null
   if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < min || raw > max)
@@ -84,7 +79,7 @@ export function createBridgeLoadRatingEvidence(ratedLoadTonnes: number | null = 
 
 export function parseBridgeLoadRatingEvidence(raw: unknown): BridgeLoadRatingEvidence | null {
   if (raw === undefined || raw === null) return null
-  const r = record(raw, 'Bridge load-rating evidence')
+  const r = object(raw, 'Bridge load-rating evidence')
   const optionalText = (rawText: unknown, label: string, max: number) => {
     if (rawText === undefined) return ''
     if (typeof rawText !== 'string' || rawText.length > max)
@@ -127,7 +122,7 @@ export function createRoadNetworkEvidence(): RoadNetworkEvidence {
   }
 }
 export function parseRoadNetworkEvidence(raw: unknown): RoadNetworkEvidence {
-  const r = record(raw, 'Road network evidence'),
+  const r = object(raw, 'Road network evidence'),
     defaults = createRoadNetworkEvidence()
   const access = r.access ?? defaults.access,
     direction = r.direction ?? defaults.direction
@@ -143,7 +138,7 @@ export function parseRoadNetworkEvidence(raw: unknown): RoadNetworkEvidence {
   const junctions = r.junctions ?? []
   if (!Array.isArray(junctions) || junctions.length > 100) throw Error('Use at most 100 declared junctions per road.')
   const parsedJunctions = junctions.map((rawJunction) => {
-    const j = record(rawJunction, 'Road junction'),
+    const j = object(rawJunction, 'Road junction'),
       id = string(j.id, 'Junction ID')
     if (!/^[a-zA-Z0-9_.:-]+$/.test(id))
       throw Error('Junction IDs must use letters, numbers, periods, underscores, colons or hyphens.')
@@ -171,7 +166,7 @@ export function parseRoadNetworkEvidence(raw: unknown): RoadNetworkEvidence {
     junctions: parsedJunctions,
   }
 }
-export function createRoadNetworkPolicy(asOf = today()): RoadNetworkPolicy {
+export function createRoadNetworkPolicy(asOf = localDayOf()): RoadNetworkPolicy {
   return {
     asOf: dateString(asOf),
     requireCurrentConditionEvidence: true,
@@ -191,7 +186,7 @@ export function createRoadNetworkPolicy(asOf = today()): RoadNetworkPolicy {
 }
 export const DEFAULT_ROAD_NETWORK_POLICY = createRoadNetworkPolicy()
 export function parseRoadNetworkPolicy(raw: unknown): RoadNetworkPolicy {
-  const r = record(raw, 'Road network policy'),
+  const r = object(raw, 'Road network policy'),
     defaults = createRoadNetworkPolicy()
   return {
     asOf: r.asOf === undefined ? defaults.asOf : dateString(r.asOf),
@@ -250,6 +245,12 @@ export function evaluateNetworkRoad(input: RoadNetworkInput, policy: RoadNetwork
   let condition = e?.condition ?? 'unknown'
   if (!input.proposed) {
     if (!e?.reuseAllowed) reasons.push('Road reuse is not explicitly approved.')
+    if (deactivatedRoadNeedsReview(e))
+      reasons.push('Recorded road deactivation requires an explicit reviewed rehabilitation assumption.')
+    else if (e?.deactivation?.status === 'deactivated')
+      warnings.push(
+        'This road is recorded as deactivated; reopening is an explicit rehabilitation planning assumption.',
+      )
     if (e?.geometryReviewRequired)
       reasons.push('The source road geometry changed; evidence and network scope must be explicitly reconfirmed.')
     const assessment = assessRoadCondition(e?.observations ?? [], {
@@ -391,6 +392,77 @@ export function buildRoadNetwork(
   rawPolicy: RoadNetworkPolicy,
   attachmentInputs: readonly RoadNetworkAttachmentInput[] = [],
 ): RoadNetworkGraph {
+  return buildRoadGraph(inputs, rawPolicy, attachmentInputs, 'operational')
+}
+
+/** Geometry-only inputs deliberately exclude present access, condition, bridge ratings and costs. */
+export interface HistoricalRoadTopologyInput {
+  id: string
+  name: string
+  coordinates: Coordinate[]
+  level: number | null
+  junctions: RoadNetworkEvidence['junctions']
+}
+export interface HistoricalRoadTopologyOptions {
+  snapToleranceM: number
+  attachmentToleranceM: number
+  allowUnverifiedEndpointSnaps: boolean
+}
+export interface HistoricalRoadTopologyGraph extends Omit<RoadNetworkGraph, 'policy'> {
+  mode: 'historical-topology'
+}
+
+/**
+ * Historical reconstruction shares junction geometry, never operational eligibility. The caller
+ * first filters roads/events for its historical date. This graph proves neither use nor permission.
+ * Its distinct type cannot be passed accidentally to the operational path/cost entry point.
+ */
+export function buildHistoricalRoadTopology(
+  inputs: readonly HistoricalRoadTopologyInput[],
+  options: HistoricalRoadTopologyOptions,
+  attachments: readonly RoadNetworkAttachmentInput[] = [],
+): HistoricalRoadTopologyGraph {
+  const graph = buildRoadGraph(
+    inputs.map((input) => ({
+      id: input.id,
+      name: input.name,
+      coordinates: input.coordinates,
+      network: { ...createRoadNetworkEvidence(), level: input.level, junctions: input.junctions },
+    })),
+    { ...createRoadNetworkPolicy('2000-01-01'), ...options },
+    attachments,
+    'historical',
+  )
+  const { policy: _policy, ...topology } = graph
+  void _policy
+  return { ...topology, mode: 'historical-topology' }
+}
+
+/** Historical geometric distance only; operational haul/rehabilitation costs are not reported. */
+export function shortestHistoricalTopologyPath(graph: HistoricalRoadTopologyGraph, from: string, to: string) {
+  const path = shortestRoadNetworkPath({ ...graph, policy: createRoadNetworkPolicy('2000-01-01') }, from, to, {
+    objective: 'distance',
+    distanceRatePerM: 0,
+    includeRehabilitation: false,
+  })
+  if (!path) return null
+  return {
+    coordinates: path.coordinates,
+    edgeIds: path.edgeIds,
+    roadIds: path.roadIds,
+    lengthM: path.lengthM,
+    junctionGapM: path.junctionGapM,
+    attachmentDistanceM: path.attachmentDistanceM,
+    warnings: path.warnings,
+  }
+}
+
+function buildRoadGraph(
+  inputs: readonly RoadNetworkInput[],
+  rawPolicy: RoadNetworkPolicy,
+  attachmentInputs: readonly RoadNetworkAttachmentInput[],
+  mode: 'operational' | 'historical',
+): RoadNetworkGraph {
   const policy = parseRoadNetworkPolicy(rawPolicy)
   if (inputs.length > MAX_NETWORK_ROADS)
     throw Error(`Road network exceeds ${MAX_NETWORK_ROADS} roads; split the planning area.`)
@@ -404,7 +476,11 @@ export function buildRoadNetwork(
     warnings: [],
     policy,
   }
-  if (!policy.requireCurrentConditionEvidence)
+  if (mode === 'historical')
+    graph.warnings.push(
+      'Historical topology only: mapped connectivity does not establish past use, current access or vehicle capacity.',
+    )
+  if (mode === 'operational' && !policy.requireCurrentConditionEvidence)
     graph.warnings.push('The planning policy does not require current dated condition evidence for existing roads.')
   for (const [enabled, label] of [
     [policy.allowUnknownAccess, 'unknown road access'],
@@ -413,11 +489,11 @@ export function buildRoadNetwork(
     [policy.allowUnknownCondition, 'unknown entered road condition'],
     [policy.allowUnverifiedEndpointSnaps, 'endpoint connections with unknown grade-separation levels'],
   ] as const)
-    if (enabled)
+    if (mode === 'operational' && enabled)
       graph.warnings.push(
         `The planning policy explicitly permits assumptions about ${label}; permission and physical suitability are not established by this switch.`,
       )
-  if (policy.maxUphillGradePercent === null && policy.maxDownhillGradePercent === null)
+  if (mode === 'operational' && policy.maxUphillGradePercent === null && policy.maxDownhillGradePercent === null)
     graph.warnings.push(
       'No existing-network vehicle grade limits are set; network grade feasibility is not established.',
     )
@@ -460,7 +536,17 @@ export function buildRoadNetwork(
     if (coordinates.length < 2) throw Error(`Network road ${id} has no nonzero line segments.`)
     const input = { ...raw, id, name: string(raw.name, 'Network road name', 200), coordinates }
     const network = input.network ? parseRoadNetworkEvidence(input.network) : createRoadNetworkEvidence()
-    const status = evaluateNetworkRoad({ ...input, network }, policy)
+    const status =
+      mode === 'operational'
+        ? evaluateNetworkRoad({ ...input, network }, policy)
+        : {
+            eligible: true,
+            reasons: [],
+            warnings: [],
+            condition: 'unknown' as const,
+            forwardAllowed: true,
+            reverseAllowed: true,
+          }
     if (!status.eligible) {
       graph.excludedRoads.push({ roadId: id, name: input.name, reasons: status.reasons })
       continue
@@ -719,13 +805,13 @@ export function buildRoadNetwork(
           to: b.nodeId,
           roadId,
           kind: 'road',
-          reused: !road.input.proposed,
+          reused: mode === 'operational' && !road.input.proposed,
           coordinates: [a.coordinate, b.coordinate],
           lengthM,
           weightedLengthM: lengthM * n.haulCostFactor,
           forwardAllowed: road.status.forwardAllowed,
           reverseAllowed: road.status.reverseAllowed,
-          costItems,
+          costItems: mode === 'historical' ? [] : costItems,
           warnings: road.status.warnings,
         })
       }

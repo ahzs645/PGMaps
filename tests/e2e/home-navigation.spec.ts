@@ -152,6 +152,11 @@ test.describe('Home Page Navigation', () => {
     expect(menuBounds!.y + menuBounds!.height).toBeLessThanOrEqual(844)
   })
 
+  test('the old network dev page opens Misc → Network', async ({ page }) => {
+    await page.goto('/dev/networks', { waitUntil: 'domcontentloaded' })
+    await expect(page).toHaveURL(/\/misc\?tab=network$/)
+  })
+
   test('theme toggle switches between light and dark', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
 

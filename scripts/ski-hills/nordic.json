@@ -1,0 +1,21 @@
+{
+  "otway": {
+    "name": "Otway · Caledonia Nordic Ski Club",
+    "place": "Prince George, BC",
+    "forecastPoint": [-122.8740075, 53.9700244],
+    "shading": 0.5,
+    "exaggeration": 2.5,
+    "terrainBand": {
+      "minElevation": 600,
+      "maxElevation": 800,
+      "label": "the Nordic trails"
+    },
+    "boundarySign": "plain",
+    "treesShown": null,
+    "build": {
+      "boundary": 1133346229,
+      "box": [53.95, -122.902, 53.976, -122.84],
+      "forest": { "cover_margin": 800, "cover_cell": 8, "tree_margin": 300, "cell": 2 }
+    }
+  }
+}

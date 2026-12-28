@@ -1,0 +1,1851 @@
+{
+  "groups": [
+    {
+      "id": "nugss",
+      "name": "Northern Undergraduate Student Society",
+      "kind": "student",
+      "url": "https://www.nugss.ca/",
+      "rooms": [
+        {
+          "room": "06-370",
+          "what": "Office and food bank",
+          "source": "https://www.nugss.ca/find-our-office",
+          "says": "6-370"
+        }
+      ],
+      "short": "NUGSS",
+      "aka": [
+        "student union",
+        "undergraduate society",
+        "lockers",
+        "ombudsperson",
+        "u-pass"
+      ],
+      "logo": "nugss",
+      "phone": "250-960-6427",
+      "hours": {
+        "week": {
+          "mon": [
+            [
+              "09:00",
+              "12:00"
+            ],
+            [
+              "12:30",
+              "16:00"
+            ]
+          ],
+          "tue": [
+            [
+              "09:00",
+              "12:00"
+            ],
+            [
+              "12:30",
+              "16:00"
+            ]
+          ],
+          "wed": [
+            [
+              "09:00",
+              "12:00"
+            ],
+            [
+              "12:30",
+              "16:00"
+            ]
+          ],
+          "thu": [
+            [
+              "09:00",
+              "12:00"
+            ],
+            [
+              "12:30",
+              "16:00"
+            ]
+          ],
+          "fri": [
+            [
+              "09:00",
+              "12:00"
+            ],
+            [
+              "12:30",
+              "16:00"
+            ]
+          ]
+        },
+        "source": "https://www.nugss.ca/",
+        "checked": "2026-12-27"
+      }
+    },
+    {
+      "id": "nbcgss",
+      "name": "Northern BC Graduate Students’ Society",
+      "kind": "student",
+      "url": "https://nbcgss.unbc.ca/",
+      "rooms": [
+        {
+          "room": "07-168",
+          "what": "Office",
+          "source": "https://nbcgss.unbc.ca/contact/",
+          "says": "7-168"
+        }
+      ],
+      "aka": [
+        "nbcgss",
+        "gss",
+        "grad students",
+        "graduate student society"
+      ],
+      "logo": "nbcgss",
+      "note": "Older drawings show GSS in 04-249."
+    },
+    {
+      "id": "grad-lounge",
+      "name": "Graduate Lounge",
+      "kind": "student",
+      "url": "https://nbcgss.unbc.ca/nbcgss-services/",
+      "rooms": [
+        {
+          "room": "10-3016",
+          "source": "https://nbcgss.unbc.ca/nbcgss-services/",
+          "says": "10-3016"
+        }
+      ],
+      "aka": [
+        "grad lounge",
+        "grad student lounge"
+      ],
+      "parent": "nbcgss",
+      "logo": "nbcgss",
+      "note": "Opens with an activated graduate student card."
+    },
+    {
+      "id": "nbcgss-food-bank",
+      "name": "NBCGSS Food Bank",
+      "kind": "student",
+      "url": "https://nbcgss.unbc.ca/nbcgss-services/",
+      "rooms": [
+        {
+          "room": "10-3013",
+          "source": "reported"
+        }
+      ],
+      "aka": [
+        "gss food bank",
+        "graduate food bank",
+        "food hamper",
+        "hunger",
+        "pantry"
+      ],
+      "parent": "nbcgss",
+      "logo": "nbcgss",
+      "note": "For all UNBC students, by appointment. Write to gssfoodbank@unbc.ca first. For daytime hours, go to the NUGSS Food Bank."
+    },
+    {
+      "id": "pride-centre",
+      "name": "Northern Pride Centre",
+      "kind": "student",
+      "url": "https://overtheedge.unbc.ca/clubs/unbc-northern-pride-centre/",
+      "rooms": [
+        {
+          "room": "06-344",
+          "source": "https://www.unbc.ca/student-conduct-and-care/supports-and-resources",
+          "says": "6-344"
+        }
+      ],
+      "aka": [
+        "pride center",
+        "lgbtq",
+        "2slgbtqia+",
+        "queer"
+      ],
+      "logo": "pride-centre"
+    },
+    {
+      "id": "womens-centre",
+      "name": "Northern Women’s Centre",
+      "kind": "student",
+      "url": "https://www.northernwomenscentre.com/",
+      "rooms": [
+        {
+          "room": "07-213",
+          "source": "https://www.unbc.ca/student-conduct-and-care/supports-and-resources",
+          "says": "7-213"
+        }
+      ],
+      "aka": [
+        "womens center",
+        "womans centre",
+        "women centre",
+        "nwc"
+      ],
+      "logo": "womens-centre"
+    },
+    {
+      "id": "cfur",
+      "name": "CFUR 88.7 FM",
+      "kind": "student",
+      "url": "https://cfur.ca/",
+      "rooms": [
+        {
+          "room": "06-354",
+          "what": "Studio and office",
+          "source": "https://cfur.ca/about",
+          "says": "6-354"
+        }
+      ],
+      "aka": [
+        "radio",
+        "cfuradio",
+        "campus radio"
+      ],
+      "logo": "cfur"
+    },
+    {
+      "id": "over-the-edge",
+      "name": "Over the Edge",
+      "kind": "student",
+      "url": "https://overtheedge.unbc.ca/",
+      "rooms": [
+        {
+          "room": "06-350",
+          "what": "Newspaper office",
+          "source": "https://issuu.com/overtheedgeunbc/docs/ote_sept._6__2016"
+        },
+        {
+          "room": "06-352",
+          "source": "reported",
+          "enter": "06-350"
+        }
+      ],
+      "aka": [
+        "student newspaper",
+        "ote"
+      ],
+      "logo": "over-the-edge",
+      "note": "Room from the paper’s issues of 2014 to 2017. Its current site lists no room.",
+      "together": true,
+      "front": "06-350"
+    },
+    {
+      "id": "pgpirg",
+      "name": "Prince George Public Interest Research Group",
+      "kind": "student",
+      "url": "https://www.pgpirg.com/",
+      "rooms": [
+        {
+          "room": "06-342",
+          "what": "Office",
+          "source": "https://bc.211.ca/result/prince-george-public-interest-research-group-pgpirg-41276599/"
+        }
+      ],
+      "short": "PGPIRG",
+      "aka": [
+        "good store",
+        "good food box",
+        "campus farm"
+      ],
+      "logo": "pgpirg"
+    },
+    {
+      "id": "moose",
+      "name": "Thirsty Moose Pub",
+      "kind": "food",
+      "url": "https://www.nugss.ca/the-thirsty-moose-pub",
+      "rooms": [
+        {
+          "room": "06-254",
+          "source": "reported",
+          "enter": "06-260"
+        },
+        {
+          "room": "06-260",
+          "what": "Pub entrance",
+          "source": "drawing"
+        }
+      ],
+      "parent": "nugss",
+      "aka": [
+        "bar",
+        "pub",
+        "the moose"
+      ],
+      "logo": "thirsty-moose",
+      "together": true,
+      "hours": {
+        "week": {
+          "mon": [
+            [
+              "11:00",
+              "19:00"
+            ]
+          ],
+          "tue": [
+            [
+              "11:00",
+              "19:00"
+            ]
+          ],
+          "wed": [
+            [
+              "11:00",
+              "19:00"
+            ]
+          ],
+          "thu": [
+            [
+              "11:00",
+              "22:00"
+            ]
+          ],
+          "fri": [
+            [
+              "11:00",
+              "22:00"
+            ]
+          ]
+        },
+        "dates": [
+          {
+            "from": "2026-12-19",
+            "to": "2027-01-07",
+            "spans": [],
+            "note": "December break"
+          }
+        ],
+        "source": "https://www.nugss.ca/the-thirsty-moose-pub",
+        "checked": "2026-12-27"
+      }
+    },
+    {
+      "id": "degrees",
+      "name": "Degrees Coffee Co.",
+      "kind": "food",
+      "url": "https://www.nugss.ca/degrees-coffee-co",
+      "parent": "nugss",
+      "aka": [
+        "coffee",
+        "cafe"
+      ],
+      "logo": "degrees",
+      "rooms": [
+        {
+          "room": "10-1310",
+          "what": "Teaching and Learning Centre",
+          "source": "reported"
+        },
+        {
+          "room": "06-240",
+          "what": "Student Centre, beside the bus loop entrance",
+          "source": "reported"
+        }
+      ],
+      "phone": "250-960-6017"
+    },
+    {
+      "id": "nugss-food-bank",
+      "name": "NUGSS Food Bank",
+      "kind": "student",
+      "url": "https://www.nugss.ca/food-bank",
+      "rooms": [
+        {
+          "room": "06-370",
+          "source": "https://www.nugss.ca/food-bank",
+          "says": "6-370"
+        }
+      ],
+      "parent": "nugss",
+      "aka": [
+        "hunger",
+        "pantry"
+      ],
+      "logo": "nugss"
+    },
+    {
+      "id": "community-fridge",
+      "name": "NUGSS Community Fridge",
+      "kind": "student",
+      "url": "https://www.nugss.ca/nugss-community-fridge",
+      "rooms": [
+        {
+          "room": "06-248",
+          "what": "Up-Tempo Lounge",
+          "source": "https://www.nugss.ca/nugss-community-fridge",
+          "says": "Uptempo Lounge"
+        }
+      ],
+      "parent": "nugss",
+      "aka": [
+        "free food"
+      ]
+    },
+    {
+      "id": "nusc-events",
+      "name": "NUSC Event Space",
+      "kind": "student",
+      "url": "https://www.nugss.ca/room-bookings",
+      "rooms": [
+        {
+          "room": "06-250",
+          "source": "drawing"
+        }
+      ],
+      "parent": "nugss",
+      "aka": [
+        "room booking",
+        "student centre events"
+      ]
+    },
+    {
+      "id": "parking",
+      "name": "Parking Services",
+      "kind": "service",
+      "url": "https://www.unbc.ca/parking",
+      "rooms": [
+        {
+          "room": "07-208",
+          "source": "reported"
+        },
+        {
+          "room": "07-256",
+          "what": "Inside the Bookstore, as listed by UNBC",
+          "source": "https://www.unbc.ca/parking",
+          "says": "7-256",
+          "enter": "07-240"
+        }
+      ],
+      "aka": [
+        "parking office",
+        "permits",
+        "parking pass"
+      ]
+    },
+    {
+      "id": "bookstore",
+      "name": "UNBC Bookstore",
+      "kind": "service",
+      "url": "https://shop.unbc.ca/",
+      "rooms": [
+        {
+          "room": "07-240",
+          "source": "drawing"
+        }
+      ],
+      "aka": [
+        "textbooks",
+        "book store"
+      ],
+      "hours": {
+        "week": {
+          "mon": [
+            [
+              "09:00",
+              "16:00"
+            ]
+          ],
+          "tue": [
+            [
+              "09:00",
+              "16:00"
+            ]
+          ],
+          "wed": [
+            [
+              "09:00",
+              "16:00"
+            ]
+          ],
+          "thu": [
+            [
+              "09:00",
+              "16:00"
+            ]
+          ],
+          "fri": [
+            [
+              "09:00",
+              "16:00"
+            ]
+          ]
+        },
+        "source": "https://shop.unbc.ca/",
+        "checked": "2026-12-27"
+      }
+    },
+    {
+      "id": "cashier",
+      "name": "Cashier Office",
+      "kind": "service",
+      "url": "https://www.unbc.ca/finance/cashier-office",
+      "rooms": [
+        {
+          "room": "07-204",
+          "source": "https://www.unbc.ca/finance/cashier-office",
+          "says": "7-204"
+        }
+      ],
+      "parent": "finance",
+      "aka": [
+        "cashiers",
+        "tuition",
+        "payments",
+        "student account"
+      ]
+    },
+    {
+      "id": "security",
+      "name": "Security",
+      "kind": "service",
+      "url": "https://www.unbc.ca/security",
+      "rooms": [
+        {
+          "room": "07-207",
+          "source": "https://www.unbc.ca/security/contact",
+          "says": "7-207"
+        }
+      ],
+      "aka": [
+        "first aid",
+        "lost and found",
+        "safe walk"
+      ],
+      "phone": "250-960-7058",
+      "hours": {
+        "week": {
+          "mon": [
+            [
+              "00:00",
+              "24:00"
+            ]
+          ],
+          "tue": [
+            [
+              "00:00",
+              "24:00"
+            ]
+          ],
+          "wed": [
+            [
+              "00:00",
+              "24:00"
+            ]
+          ],
+          "thu": [
+            [
+              "00:00",
+              "24:00"
+            ]
+          ],
+          "fri": [
+            [
+              "00:00",
+              "24:00"
+            ]
+          ],
+          "sat": [
+            [
+              "00:00",
+              "24:00"
+            ]
+          ],
+          "sun": [
+            [
+              "00:00",
+              "24:00"
+            ]
+          ]
+        },
+        "source": "https://www.unbc.ca/security",
+        "checked": "2026-12-27"
+      }
+    },
+    {
+      "id": "spiritual-care",
+      "name": "Interfaith Spiritual Care Centre",
+      "kind": "service",
+      "url": "https://www.unbc.ca/student-conduct-and-care/supports-and-resources",
+      "rooms": [
+        {
+          "room": "07-210",
+          "source": "https://www.unbc.ca/student-conduct-and-care/supports-and-resources",
+          "says": "7-210"
+        }
+      ],
+      "aka": [
+        "chaplain",
+        "chaplaincy",
+        "prayer",
+        "multifaith"
+      ]
+    },
+    {
+      "id": "registrar",
+      "name": "Office of the Registrar",
+      "kind": "service",
+      "url": "https://www.unbc.ca/registrar",
+      "rooms": [
+        {
+          "room": "07-702",
+          "source": "https://www.unbc.ca/registrar/contact",
+          "says": "7-702"
+        }
+      ],
+      "short": "Enrolment Services",
+      "aka": [
+        "transcripts",
+        "registration"
+      ]
+    },
+    {
+      "id": "counselling",
+      "name": "Counselling Services",
+      "kind": "service",
+      "url": "https://www.unbc.ca/counselling",
+      "rooms": [
+        {
+          "room": "05-168",
+          "source": "https://www.unbc.ca/counselling/contact",
+          "says": "5-168"
+        }
+      ],
+      "aka": [
+        "wellness",
+        "mental health"
+      ]
+    },
+    {
+      "id": "medical-clinic",
+      "name": "Medical Clinic",
+      "kind": "service",
+      "url": "https://www.unbc.ca/medical-clinic",
+      "rooms": [
+        {
+          "room": "05-161",
+          "source": "https://www.unbc.ca/medical-clinic/contact",
+          "says": "5-161"
+        }
+      ],
+      "aka": [
+        "doctor",
+        "nurse",
+        "health clinic"
+      ]
+    },
+    {
+      "id": "youth",
+      "name": "Youth Programs",
+      "kind": "service",
+      "url": "https://www.unbc.ca/youth",
+      "rooms": [
+        {
+          "room": "03-1065",
+          "source": "https://www.unbc.ca/youth/contact",
+          "says": "CJMH-1065"
+        }
+      ],
+      "aka": [
+        "active minds",
+        "camps"
+      ]
+    },
+    {
+      "id": "student-conduct-and-care",
+      "name": "Student Conduct and Care",
+      "kind": "service",
+      "url": "https://www.unbc.ca/student-conduct-and-care",
+      "rooms": [
+        {
+          "room": "04-155",
+          "source": "https://www.unbc.ca/student-conduct-and-care/supports-and-resources",
+          "says": "4-155"
+        }
+      ],
+      "aka": [
+        "student care"
+      ]
+    },
+    {
+      "id": "graduate-administration",
+      "name": "Office of Graduate Administration",
+      "kind": "service",
+      "url": "https://www.unbc.ca/graduate-administration",
+      "rooms": [
+        {
+          "room": "03-2013",
+          "source": "https://www.unbc.ca/student-conduct-and-care/supports-and-resources",
+          "says": "CJMH-2013"
+        }
+      ],
+      "aka": [
+        "grad studies",
+        "graduate programs"
+      ]
+    },
+    {
+      "id": "information-technology-services",
+      "name": "IT Service Desk",
+      "kind": "service",
+      "url": "https://www.unbc.ca/information-technology-services",
+      "rooms": [
+        {
+          "room": "08-265",
+          "source": "https://www.unbc.ca/information-technology-services/contact",
+          "says": "8-265"
+        }
+      ],
+      "aka": [
+        "its",
+        "computer help",
+        "it help",
+        "wifi"
+      ],
+      "note": "Some UNBC pages say 8-264, next door."
+    },
+    {
+      "id": "first-nations-centre",
+      "name": "First Nations Centre",
+      "kind": "service",
+      "url": "https://www.unbc.ca/first-nations-centre",
+      "rooms": [
+        {
+          "room": "07-109",
+          "what": "Reception",
+          "source": "https://www.unbc.ca/indigenous-connections/first-nations-centre/spaces",
+          "says": "7-109"
+        },
+        {
+          "room": "07-104",
+          "what": "Resource library and quiet study",
+          "source": "https://www.unbc.ca/indigenous-connections/first-nations-centre/spaces",
+          "says": "7-104"
+        },
+        {
+          "room": "05-123",
+          "what": "Lhuhuhwhezdel (Gathering Place)",
+          "source": "https://www.unbc.ca/indigenous-connections/first-nations-centre/spaces",
+          "says": "5-123"
+        }
+      ],
+      "aka": [
+        "fnc",
+        "gathering place",
+        "elders room",
+        "indigenous"
+      ],
+      "logo": "first-nations-centre"
+    },
+    {
+      "id": "access-resource-centre",
+      "name": "Access Resource Centre",
+      "kind": "service",
+      "url": "https://www.unbc.ca/access-resource-centre",
+      "short": "ARC",
+      "rooms": [
+        {
+          "room": "05-157",
+          "source": "https://www.unbc.ca/access-resource-centre/contact",
+          "says": "5-157"
+        }
+      ],
+      "aka": [
+        "accommodations",
+        "accessibility",
+        "disability services"
+      ],
+      "logo": "access-resource-centre"
+    },
+    {
+      "id": "office-indigenous-initiatives",
+      "name": "Office of Indigenous Initiatives",
+      "kind": "service",
+      "url": "https://www.unbc.ca/office-indigenous-initiatives",
+      "rooms": [
+        {
+          "room": "07-102",
+          "what": "Staff studio",
+          "source": "https://www.unbc.ca/indigenous-connections/first-nations-centre/spaces",
+          "says": "7-102"
+        }
+      ],
+      "aka": [
+        "oii",
+        "indigenous"
+      ]
+    },
+    {
+      "id": "employee-well-being",
+      "name": "Employee Well-Being",
+      "kind": "administration",
+      "url": "https://www.unbc.ca/employee-well-being",
+      "rooms": [
+        {
+          "room": "03-1034",
+          "source": "https://www.unbc.ca/employee-well-being/contact-us",
+          "says": "CJMH-1034"
+        }
+      ]
+    },
+    {
+      "id": "office-shared-services",
+      "name": "Office of Shared Services",
+      "kind": "administration",
+      "url": "https://www.unbc.ca/office-shared-services",
+      "rooms": [
+        {
+          "room": "03-1021",
+          "source": "https://www.unbc.ca/office-shared-services/contact",
+          "says": "CJMH-1021"
+        },
+        {
+          "room": "03-1022",
+          "source": "https://www.unbc.ca/office-shared-services/contact",
+          "says": "CJMH-1022"
+        }
+      ]
+    },
+    {
+      "id": "senate",
+      "name": "Senate Chambers",
+      "kind": "administration",
+      "url": "https://www.unbc.ca/university-secretary",
+      "rooms": [
+        {
+          "room": "03-1079",
+          "source": "drawing"
+        }
+      ],
+      "parent": "university-secretary"
+    },
+    {
+      "id": "mail",
+      "name": "Mailroom",
+      "kind": "service",
+      "url": "https://www.unbc.ca/services",
+      "rooms": [
+        {
+          "room": "03-028A",
+          "source": "drawing"
+        }
+      ],
+      "aka": [
+        "mail",
+        "post"
+      ]
+    },
+    {
+      "id": "central-stores",
+      "name": "Central Stores",
+      "kind": "service",
+      "url": "https://www.unbc.ca/services",
+      "rooms": [
+        {
+          "room": "03-030",
+          "source": "drawing"
+        }
+      ],
+      "aka": [
+        "receiving",
+        "shipping"
+      ]
+    },
+    {
+      "id": "copy-services",
+      "name": "Copy Services",
+      "kind": "service",
+      "url": "https://www.unbc.ca/services/copy-services",
+      "rooms": [
+        {
+          "room": "07-252",
+          "what": "Printing Office entrance",
+          "source": "drawing"
+        }
+      ],
+      "aka": [
+        "printing",
+        "photocopy",
+        "copy centre",
+        "print shop"
+      ]
+    },
+    {
+      "id": "student-life",
+      "name": "Student Life Office",
+      "kind": "service",
+      "url": "https://www.unbc.ca/current-students/contact",
+      "rooms": [
+        {
+          "room": "07-234",
+          "source": "https://www.unbc.ca/current-students/contact",
+          "says": "7-234"
+        }
+      ],
+      "aka": [
+        "orientation",
+        "ambassadors"
+      ]
+    },
+    {
+      "id": "sustainability",
+      "name": "Sustainability Office",
+      "kind": "service",
+      "url": "https://www.unbc.ca/sustainability",
+      "rooms": [
+        {
+          "room": "07-232",
+          "source": "reported"
+        }
+      ],
+      "aka": [
+        "green"
+      ]
+    },
+    {
+      "id": "arts-council",
+      "name": "Robert Frederick Gallery",
+      "kind": "service",
+      "url": "https://www.unbc.ca/arts-council",
+      "place": "Research Laboratory atrium, from Student Street",
+      "aka": [
+        "art gallery",
+        "arts council"
+      ]
+    },
+    {
+      "id": "child-care",
+      "name": "UNBC Childcare Centre",
+      "kind": "service",
+      "url": "https://www.unbc.ca/child-care-centre",
+      "place": "A separate building on the Prince George campus",
+      "aka": [
+        "daycare"
+      ],
+      "logo": "childcare"
+    },
+    {
+      "id": "library",
+      "name": "Geoffrey R. Weller Library",
+      "kind": "library",
+      "url": "https://www.unbc.ca/library",
+      "rooms": [
+        {
+          "room": "05-136",
+          "what": "Library Services Desk",
+          "source": "https://www.unbc.ca/student-conduct-and-care/supports-and-resources",
+          "says": "5-136"
+        }
+      ],
+      "aka": [
+        "books",
+        "study rooms"
+      ]
+    },
+    {
+      "id": "archives",
+      "name": "Northern BC Archives and Special Collections",
+      "kind": "library",
+      "url": "https://libguides.unbc.ca/about",
+      "rooms": [
+        {
+          "room": "05-423",
+          "what": "Reading room",
+          "source": "https://www.unbc.ca/people/smith-flossie",
+          "says": "5-423"
+        }
+      ],
+      "parent": "library",
+      "aka": [
+        "nbca",
+        "special collections",
+        "archive"
+      ]
+    },
+    {
+      "id": "continuing-studies",
+      "name": "Continuing Studies",
+      "kind": "service",
+      "url": "https://www.unbc.ca/continuing-studies",
+      "floor": {
+        "building": "05",
+        "floor": "3"
+      },
+      "note": "Its registration page still says 10-1024, now a physical therapy room."
+    },
+    {
+      "id": "northern-analytical-lab-service",
+      "name": "Northern Analytical Laboratory Services",
+      "kind": "research",
+      "url": "https://nals.unbc.ca/",
+      "rooms": [
+        {
+          "room": "04-234",
+          "what": "Main lab and sample drop-off",
+          "source": "https://nals.unbc.ca/wp-content/uploads/2025/04/NALS_Protocols-for-UNBC-Internal-Users_20250313_Rev0.pdf",
+          "says": "4-234"
+        },
+        {
+          "room": "04-212",
+          "what": "Side lab",
+          "source": "https://nals.unbc.ca/wp-content/uploads/2025/04/NALS_Protocols-for-UNBC-Internal-Users_20250313_Rev0.pdf",
+          "says": "4-212"
+        },
+        {
+          "room": "04-333",
+          "what": "Materials testing lab",
+          "source": "https://nals.unbc.ca/wp-content/uploads/2025/04/NALS_Protocols-for-UNBC-Internal-Users_20250313_Rev0.pdf",
+          "says": "4-333"
+        },
+        {
+          "room": "04-311",
+          "what": "Microscopy lab",
+          "source": "https://nals.unbc.ca/wp-content/uploads/2025/04/NALS_Protocols-for-UNBC-Internal-Users_20250313_Rev0.pdf",
+          "says": "4-311"
+        },
+        {
+          "room": "04-414",
+          "what": "Bacteriological lab",
+          "source": "https://nals.unbc.ca/wp-content/uploads/2025/04/NALS_Protocols-for-UNBC-Internal-Users_20250313_Rev0.pdf",
+          "says": "4-414"
+        },
+        {
+          "room": "04-229",
+          "what": "Staff office",
+          "source": "https://nals.unbc.ca/wp-content/uploads/2025/04/NALS_Protocols-for-UNBC-Internal-Users_20250313_Rev0.pdf",
+          "says": "4-229"
+        },
+        {
+          "room": "04-246",
+          "what": "Staff office",
+          "source": "https://nals.unbc.ca/wp-content/uploads/2025/04/NALS_Protocols-for-UNBC-Internal-Users_20250313_Rev0.pdf",
+          "says": "4-246"
+        }
+      ],
+      "aka": [
+        "nals",
+        "northern analytical",
+        "water testing",
+        "soil testing",
+        "electron microscope"
+      ],
+      "logo": "nals",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/nals/"
+        }
+      ]
+    },
+    {
+      "id": "community-development-institute",
+      "name": "Community Development Institute",
+      "kind": "research",
+      "url": "https://www.unbc.ca/community-development-institute",
+      "rooms": [
+        {
+          "room": "03-014",
+          "source": "https://www.unbc.ca/community-development-institute/contact",
+          "says": "B-014"
+        }
+      ],
+      "short": "CDI",
+      "logo": "cdi",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/community-development-institute/"
+        }
+      ]
+    },
+    {
+      "id": "health-research-institute",
+      "name": "Health Research Institute",
+      "kind": "research",
+      "url": "https://www.unbc.ca/health-research-institute",
+      "rooms": [
+        {
+          "room": "10-1506",
+          "source": "https://www.unbc.ca/health-research-institute/contact",
+          "says": "TAL 1506"
+        }
+      ],
+      "short": "HRI",
+      "logo": "hri",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/health-research-institute/"
+        }
+      ]
+    },
+    {
+      "id": "national-collaborating-centre-indigenous-health",
+      "name": "National Collaborating Centre for Indigenous Health",
+      "kind": "research",
+      "url": "https://www.nccih.ca/",
+      "rooms": [
+        {
+          "room": "03-3046",
+          "source": "https://www.unbc.ca/nccih",
+          "says": "Office 3046"
+        }
+      ],
+      "short": "NCCIH",
+      "aka": [
+        "nccah"
+      ],
+      "logo": "nccih",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/nccih/"
+        }
+      ]
+    },
+    {
+      "id": "institute-social-research",
+      "name": "Institute for Social Research",
+      "kind": "research",
+      "url": "https://www.unbc.ca/institute-social-research",
+      "floor": {
+        "building": "05",
+        "floor": "3"
+      },
+      "short": "ISR"
+    },
+    {
+      "id": "nres-institute",
+      "name": "Natural Resources and Environmental Studies Institute",
+      "kind": "research",
+      "url": "https://www.unbc.ca/nres-institute",
+      "short": "NRESi",
+      "logo": "nresi",
+      "place": "No office listed. Write to nresi@unbc.ca",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/nresi/"
+        }
+      ]
+    },
+    {
+      "id": "enhanced-forestry-lab",
+      "name": "I.K. Barber Enhanced Forestry Laboratory",
+      "kind": "research",
+      "url": "https://www.unbc.ca/enhanced-forestry-lab",
+      "rooms": [
+        {
+          "room": "11-121",
+          "what": "Lobby",
+          "source": "drawing"
+        }
+      ],
+      "short": "EFL",
+      "aka": [
+        "greenhouse",
+        "tree ring lab",
+        "dendro lab",
+        "dendrochronology"
+      ],
+      "note": "UNBC’s page numbers this building 12.",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/tree-ring-lab/"
+        }
+      ]
+    },
+    {
+      "id": "herbarium",
+      "name": "UNBC Herbarium",
+      "kind": "research",
+      "url": "https://www.unbc.ca/office-research-and-innovation/unbc-herbarium",
+      "rooms": [
+        {
+          "room": "04-117",
+          "source": "https://www.unbc.ca/office-research-and-innovation/unbc-herbarium",
+          "says": "4-117"
+        }
+      ],
+      "aka": [
+        "plants"
+      ]
+    },
+    {
+      "id": "gis-lab",
+      "name": "GIS and Remote Sensing Lab",
+      "kind": "research",
+      "url": "https://gis.unbc.ca/",
+      "rooms": [
+        {
+          "room": "08-125",
+          "what": "Lab",
+          "source": "drawing"
+        },
+        {
+          "room": "08-123",
+          "what": "Support",
+          "source": "drawing"
+        }
+      ],
+      "aka": [
+        "geography lab",
+        "arcgis"
+      ],
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/gis-remote-sensing-lab/"
+        }
+      ]
+    },
+    {
+      "id": "hpc-lab",
+      "name": "High Performance Computing Lab",
+      "kind": "research",
+      "url": "https://web.unbc.ca/~hpcweb/about.html",
+      "rooms": [
+        {
+          "room": "08-451",
+          "source": "drawing"
+        }
+      ],
+      "short": "HPC",
+      "aka": [
+        "supercomputer"
+      ],
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/high-performance-computing-centre/"
+        }
+      ]
+    },
+    {
+      "id": "landscape-ecology-lab",
+      "name": "Landscape Ecology Lab",
+      "kind": "research",
+      "url": "https://www.unbc.ca/office-research-and-innovation/research-institutes-and-facilities",
+      "rooms": [
+        {
+          "room": "04-318",
+          "source": "drawing"
+        }
+      ]
+    },
+    {
+      "id": "environmental-change-lab",
+      "name": "Environmental Change Lab",
+      "kind": "research",
+      "url": "https://www.unbc.ca/office-research-and-innovation/research-institutes-and-facilities",
+      "rooms": [
+        {
+          "room": "04-209",
+          "source": "drawing"
+        }
+      ]
+    },
+    {
+      "id": "avian-lab",
+      "name": "Avian Behaviour and Conservation Research Lab",
+      "kind": "research",
+      "url": "https://www.unbc.ca/office-research-and-innovation/research-institutes-and-facilities",
+      "short": "The Bird Cave",
+      "rooms": [
+        {
+          "room": "04-235",
+          "source": "drawing"
+        }
+      ],
+      "aka": [
+        "avian research lab",
+        "birds"
+      ],
+      "logo": "bird-cave",
+      "note": "Called The Bird Cave after its first home, a windowless room in the basement. It now has a lab with windows, but the name stuck."
+    },
+    {
+      "id": "genetics-lab",
+      "name": "Genetics Research Lab",
+      "kind": "research",
+      "url": "https://www.unbc.ca/office-research-and-innovation/research-institutes-and-facilities",
+      "rooms": [
+        {
+          "room": "04-404",
+          "source": "drawing"
+        }
+      ],
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/molecular-population-genetics-lab/"
+        }
+      ],
+      "aka": [
+        "molecular and population genetics lab",
+        "dna sequencing"
+      ]
+    },
+    {
+      "id": "archaeology-lab",
+      "name": "Archaeology Lab",
+      "kind": "research",
+      "url": "https://www.unbc.ca/office-research-and-innovation/research-institutes-and-facilities",
+      "rooms": [
+        {
+          "room": "04-205",
+          "source": "drawing"
+        }
+      ]
+    },
+    {
+      "id": "embodied-cognition-lab",
+      "name": "Embodied Cognition Lab",
+      "kind": "research",
+      "url": "https://www.unbc.ca/office-research-and-innovation/research-institutes-and-facilities",
+      "rooms": [
+        {
+          "room": "10-3548",
+          "source": "drawing"
+        }
+      ]
+    },
+    {
+      "id": "ai-lab",
+      "name": "Artificial Intelligence Lab",
+      "kind": "research",
+      "url": "https://www.unbc.ca/office-research-and-innovation/research-institutes-and-facilities",
+      "rooms": [
+        {
+          "room": "10-2032",
+          "source": "drawing"
+        }
+      ]
+    },
+    {
+      "id": "robotics-lab",
+      "name": "TEXK Robotics Lab",
+      "kind": "research",
+      "url": "https://www.unbc.ca/office-research-and-innovation/research-institutes-and-facilities",
+      "rooms": [
+        {
+          "room": "08-459",
+          "source": "drawing"
+        }
+      ]
+    },
+    {
+      "id": "nirs-lab",
+      "name": "Northern BC Near-Infrared Spectroscopy Research Lab",
+      "kind": "research",
+      "url": "https://sparklab.unbc.ca/research-team/nbc-nirs/",
+      "rooms": [
+        {
+          "room": "10-3540",
+          "source": "reported"
+        }
+      ],
+      "short": "NBC-NIRS",
+      "aka": [
+        "nirs lab",
+        "near infrared",
+        "brain imaging"
+      ],
+      "note": "Led by Dr. Luke Harris and Dr. William Tippett.",
+      "show": "name"
+    },
+    {
+      "id": "computer-science-labs",
+      "name": "Computer Science Labs",
+      "kind": "research",
+      "url": "https://www.unbc.ca/computer-science/labs",
+      "rooms": [
+        {
+          "room": "08-361",
+          "what": "General use lab 1",
+          "source": "https://www.unbc.ca/computer-science/labs",
+          "says": "8-361"
+        },
+        {
+          "room": "08-456",
+          "what": "General use lab 2",
+          "source": "https://www.unbc.ca/computer-science/labs",
+          "says": "8-456"
+        },
+        {
+          "room": "08-457",
+          "what": "General use lab 3",
+          "source": "https://www.unbc.ca/computer-science/labs",
+          "says": "8-457"
+        },
+        {
+          "room": "08-455",
+          "what": "Graphics lab",
+          "source": "https://www.unbc.ca/computer-science/labs",
+          "says": "8-455"
+        },
+        {
+          "room": "08-454",
+          "what": "Networking lab",
+          "source": "https://www.unbc.ca/computer-science/labs",
+          "says": "8-454"
+        }
+      ],
+      "aka": [
+        "graphics lab",
+        "networking lab",
+        "cpsc labs"
+      ],
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/computer-science-robotics-labs/"
+        }
+      ]
+    },
+    {
+      "id": "computer-science-robotics-lab",
+      "name": "Computer Science Robotics Lab",
+      "kind": "research",
+      "url": "https://www.unbc.ca/computer-science/labs",
+      "rooms": [
+        {
+          "room": "10-2054",
+          "source": "https://www.unbc.ca/computer-science/labs",
+          "says": "10-2054"
+        }
+      ],
+      "short": "Robotics Lab",
+      "aka": [
+        "robots"
+      ],
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/computer-science-robotics-labs/"
+        }
+      ],
+      "show": "name"
+    },
+    {
+      "id": "seawise-lab",
+      "name": "Seawise Biopolymer Processing Lab",
+      "kind": "research",
+      "url": "https://matter.unbc.ca/",
+      "rooms": [
+        {
+          "room": "04-106",
+          "source": "https://www.unbc.ca/our-stories/story/unbc-names-laboratory-recognition-industry-partners-support-sustainable-innovations",
+          "says": "Room 106"
+        }
+      ],
+      "short": "Seawise Lab",
+      "aka": [
+        "matter team",
+        "materials technology",
+        "bioplastics",
+        "packaging"
+      ],
+      "note": "Run by Dr. Hossein Kazemian’s MATTER team.",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/matter-team/"
+        }
+      ],
+      "show": "name"
+    },
+    {
+      "id": "research-data-centre",
+      "name": "Research Data Centre",
+      "kind": "research",
+      "url": "https://www.unbc.ca/library/unbc-research-data-centre",
+      "short": "RDC",
+      "aka": [
+        "statistics canada",
+        "microdata"
+      ],
+      "note": "For approved researchers. In the library.",
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/research-data-centre/"
+        }
+      ],
+      "rooms": [
+        {
+          "room": "05-135C",
+          "source": "reported"
+        }
+      ],
+      "show": "name"
+    },
+    {
+      "id": "northern-fire",
+      "name": "Northern Feminist Institute for Research and Evaluation",
+      "kind": "research",
+      "url": "https://www.unbc.ca/northern-fire",
+      "rooms": [
+        {
+          "room": "04-250",
+          "what": "Mailing address",
+          "source": "https://www.unbc.ca/northern-fire/contact",
+          "says": "4-250"
+        }
+      ],
+      "short": "Northern FIRE",
+      "aka": [
+        "women north network"
+      ],
+      "links": [
+        {
+          "title": "SparkLab directory",
+          "url": "https://sparklab.unbc.ca/research-team/northern-fire/"
+        }
+      ],
+      "show": "name"
+    },
+    {
+      "id": "mace",
+      "name": "Mathematical Academic Centre for Excellence",
+      "kind": "service",
+      "url": "https://www.unbc.ca/mathematics-and-statistics",
+      "rooms": [
+        {
+          "room": "10-2088",
+          "source": "drawing"
+        }
+      ],
+      "short": "MACE",
+      "aka": [
+        "math help",
+        "math tutoring"
+      ]
+    },
+    {
+      "id": "john-prince-research-forest",
+      "name": "John Prince Research Forest",
+      "kind": "research",
+      "url": "https://www.unbc.ca/john-prince-research-forest",
+      "place": "Fort St. James",
+      "logo": "jprf",
+      "short": "JPRF"
+    },
+    {
+      "id": "quesnel-river-research-centre",
+      "name": "Dr. Max Blouw Quesnel River Research Centre",
+      "kind": "research",
+      "url": "https://www.unbc.ca/quesnel-river-research-centre",
+      "place": "Likely, B.C.",
+      "short": "QRRC"
+    },
+    {
+      "id": "sparklab-0",
+      "name": "SparkLab",
+      "kind": "research",
+      "url": "https://www.unbc.ca/sparklab",
+      "place": "499 George Street, Room 270, downtown",
+      "logo": "sparklab"
+    },
+    {
+      "id": "northern-sport-centre",
+      "name": "Charles Jago Northern Sport Centre",
+      "kind": "service",
+      "url": "https://www.unbc.ca/northern-sport-centre",
+      "rooms": [
+        {
+          "room": "14-206",
+          "what": "Reception",
+          "source": "drawing"
+        }
+      ],
+      "aka": [
+        "gym",
+        "nsc",
+        "athletics",
+        "fitness"
+      ],
+      "logo": "nsc"
+    },
+    {
+      "id": "timberwolves",
+      "name": "UNBC Timberwolves",
+      "kind": "service",
+      "url": "https://unbctimberwolves.com/",
+      "rooms": [
+        {
+          "room": "14-206",
+          "what": "Sport Centre reception",
+          "source": "drawing"
+        }
+      ],
+      "aka": [
+        "athletics",
+        "varsity",
+        "sports"
+      ],
+      "logo": "timberwolves"
+    },
+    {
+      "id": "dining-hall",
+      "name": "Agora Dining Hall",
+      "kind": "food",
+      "url": "https://www.unbc.ca/food-services/agora-dining-hall",
+      "rooms": [
+        {
+          "room": "07-301",
+          "source": "drawing"
+        }
+      ],
+      "aka": [
+        "cafeteria",
+        "food services"
+      ]
+    },
+    {
+      "id": "good-earth",
+      "name": "Good Earth Coffeehouse",
+      "kind": "food",
+      "url": "https://www.unbc.ca/food-services/good-earth-coffeehouse",
+      "aka": [
+        "coffee",
+        "cafe",
+        "winter garden"
+      ],
+      "logo": "good-earth",
+      "note": "In the Canfor Winter Garden.",
+      "rooms": [
+        {
+          "room": "07-228",
+          "source": "reported"
+        }
+      ]
+    }
+  ],
+  "sections": {
+    "faculty-environment": "academic",
+    "nres-graduate-program": "academic",
+    "faculty-indigenous-studies-social-sciences-and-humanities": "academic",
+    "northern-medical-program": "academic",
+    "ecosystem-science-and-management": "academic",
+    "nursing": "academic",
+    "department-geography-earth-and-environmental-sciences": "academic",
+    "engineering": "academic",
+    "geography": "academic",
+    "faculty-human-and-health-sciences": "academic",
+    "division-medical-sciences": "academic",
+    "forest-ecology-and-management": "academic",
+    "commerce": "academic",
+    "faculty-science-and-engineering": "academic",
+    "psychology": "academic",
+    "environmental-science": "academic",
+    "education": "academic",
+    "biology": "academic",
+    "social-work": "academic",
+    "gender-studies": "academic",
+    "health-sciences": "academic",
+    "english": "academic",
+    "anthropology": "academic",
+    "first-nations-studies": "academic",
+    "mathematics-and-statistics": "academic",
+    "school-planning-and-sustainability": "academic",
+    "international-studies-graduate-program": "academic",
+    "biochemistry-and-molecular-biology": "academic",
+    "history": "academic",
+    "global-and-international-studies": "academic",
+    "chemistry": "academic",
+    "computer-science": "academic",
+    "mba": "academic",
+    "economics": "academic",
+    "physics": "academic",
+    "wildlife-and-fisheries": "academic",
+    "faculty-business-and-economics": "academic",
+    "physical-therapy": "academic",
+    "environmental-planning": "academic",
+    "political-science": "academic",
+    "conservation-science-and-practice": "academic",
+    "outdoor-recreation-tourism-management": "academic",
+    "occupational-therapy": "academic",
+    "northern-studies": "academic",
+    "environmental-and-sustainability-studies": "academic",
+    "interdisciplinary-studies": "academic",
+    "integrated-science": "academic",
+    "climate-education-teacher-education": "academic",
+    "genetics": "academic",
+    "advising": "service",
+    "future-students": "service",
+    "conference": "service",
+    "housing": "service",
+    "centre-teaching-and-learning": "service",
+    "academic-success-centre": "service",
+    "access-resource-centre": "service",
+    "international": "service",
+    "financial-aid": "service",
+    "co-op": "service",
+    "career-centre": "service",
+    "food-services": "service",
+    "alumni": "service",
+    "office-research-and-innovation": "administration",
+    "human-resources": "administration",
+    "provost": "administration",
+    "finance": "administration",
+    "communications-and-marketing": "administration",
+    "contracts-and-supply-chain-management": "administration",
+    "business-services": "administration",
+    "giving": "administration",
+    "university-secretary": "administration",
+    "safety": "administration",
+    "president": "administration",
+    "office-equity-and-inclusion": "administration",
+    "facilities": "administration",
+    "institutional-research": "administration",
+    "emergency-operations": "administration",
+    "knowledge-synthesis-centre": "research",
+    "undergraduate": null,
+    "northwest": null,
+    "peace-river-liard": null,
+    "south-central": null,
+    "about-unbc": null,
+    "current-students": null,
+    "programs-and-admissions": null,
+    "new-students": null,
+    "web": null,
+    "our-stories": null,
+    "chancellor-0": null
+  },
+  "names": {
+    "mba": "MBA Program",
+    "commerce": "School of Business",
+    "education": "School of Education",
+    "nursing": "School of Nursing",
+    "social-work": "School of Social Work",
+    "provost": "Office of the Provost",
+    "president": "Office of the President",
+    "giving": "Philanthropy and Engagement",
+    "library": "Library",
+    "housing": "Housing and Residence Life",
+    "international": "International Office",
+    "conference": "Conference and Event Services",
+    "facilities": "Facilities Management",
+    "alumni": "Alumni Relations",
+    "human-resources": "Human Resources",
+    "centre-teaching-and-learning": "Centre for Teaching, Learning and Technology"
+  },
+  "entrances": {
+    "03-030": [
+      "03-031"
+    ],
+    "03-1050": [
+      "03-1042",
+      "03-1043",
+      "03-1044",
+      "03-1045",
+      "03-1045A",
+      "03-1047",
+      "03-1048",
+      "03-1049"
+    ],
+    "03-1051": [
+      "03-1051A",
+      "03-1051B",
+      "03-1051C",
+      "03-1051D",
+      "03-1051F"
+    ],
+    "03-1063": [
+      "03-1058",
+      "03-1060",
+      "03-1061",
+      "03-1062",
+      "03-1065",
+      "03-1065A",
+      "03-1066",
+      "03-1072",
+      "03-1075"
+    ],
+    "04-207": [
+      "04-207A",
+      "04-207B"
+    ],
+    "04-234": [
+      "04-229",
+      "04-232"
+    ],
+    "04-242": [
+      "04-242A",
+      "04-242B",
+      "04-242C",
+      "04-242D",
+      "04-242E",
+      "04-243"
+    ],
+    "05-123": [
+      "05-124",
+      "05-125",
+      "05-132"
+    ],
+    "05-308": [
+      "05-309",
+      "05-310",
+      "05-311",
+      "05-315",
+      "05-316",
+      "05-317",
+      "05-318"
+    ],
+    "07-102": [
+      "07-102A",
+      "07-102B"
+    ],
+    "07-103": [
+      "07-103A"
+    ],
+    "07-109": [
+      "07-104",
+      "07-105",
+      "07-107",
+      "07-110",
+      "07-111",
+      "07-112"
+    ],
+    "07-114": [
+      "07-113",
+      "07-115",
+      "07-116",
+      "07-117"
+    ],
+    "07-148": [
+      "07-142",
+      "07-143",
+      "07-144",
+      "07-145",
+      "07-148A",
+      "07-148B"
+    ],
+    "07-153": [
+      "07-154",
+      "07-155"
+    ],
+    "07-160": [
+      "07-160A",
+      "07-162"
+    ],
+    "07-240": [
+      "07-241"
+    ],
+    "08-270": [
+      "08-266",
+      "08-268",
+      "08-269"
+    ],
+    "08-451": [
+      "08-452"
+    ],
+    "09-292": [
+      "09-291",
+      "09-293",
+      "09-295"
+    ]
+  }
+}

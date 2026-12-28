@@ -4,26 +4,17 @@
   "sector": "municipality",
   "framing": "single_specific",
   "sourceUrl": "https://www.langleycity.ca/contact-us/langley-city",
+  "retrieved": "2026-12-22",
   "note": "Katzie, Kwantlen, Matsqui, and Semiahmoo First Nations.",
-  "statement": "The City of Langley respectfully acknowledges the traditional unceded territory of the q̓ic̓əy̓ (Katzie)",
-  "statementKind": "exact_excerpt",
-  "acknowledges": [
-    "Katzie",
-    "Kwantlen",
-    "Matsqui",
-    "Semiahmoo"
-  ],
+  "statement": "The City of Langley respectfully acknowledges the traditional unceded territory of the q̓ic̓əy̓ (Katzie), qw̓ɑ:nƛ̓ə̓n̓ (Kwantlen), Mathxwí (Matsqui), and SEMYOME (Semiahmoo) First Nations.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["q̓ic̓əy̓ (Katzie)", "qw̓ɑ:nƛ̓ə̓n̓ (Kwantlen)", "Mathxwí (Matsqui)", "SEMYOME (Semiahmoo)"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 49.1041,
-      "longitude": -122.6604,
-      "acknowledges": [
-        "Katzie",
-        "Kwantlen",
-        "Matsqui",
-        "Semiahmoo"
-      ]
+      "latitude": 49.1042,
+      "longitude": -122.6576,
+      "acknowledges": ["q̓ic̓əy̓ (Katzie)", "qw̓ɑ:nƛ̓ə̓n̓ (Kwantlen)", "Mathxwí (Matsqui)", "SEMYOME (Semiahmoo)"]
     }
   ]
 }

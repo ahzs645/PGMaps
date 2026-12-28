@@ -1,19 +1,24 @@
-import { useMemo, useState } from 'react'
+import { Measure } from '@/lib/chartMarks'
+import { FigureMenu } from '@/components/FigureMenu'
+import * as plots from '@/lib/plotExport'
+import { useMemo, useState, type ReactNode } from 'react'
 import { formatCompactCurrency, formatCurrency } from '@/lib/format'
-import { Clock } from 'lucide-react'
+import { ChevronDown, Clock } from 'lucide-react'
 import { StudyAreaSelector } from '@/components/StudyAreaSelector'
 import { AppSelect } from '@/components/ui/select'
 import {
   CollapsibleSection,
   FilterChipGroup,
+  KeyValueRows,
   MapSidebarShell,
   SearchInput,
   SelectedItemCard,
   SidebarSection,
   StatGrid,
 } from '@/components/ui/map-panels'
-import { ListHeader, ListState, ResultRow } from '@/components/ui/result-list'
+import { ListHeader, ListState, ResultRow, ResultRowDetail } from '@/components/ui/result-list'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import {
   BOUNDARY_SOURCE_OPTIONS,
   createStudyAreaLevelOptions,
@@ -65,6 +70,9 @@ interface BcAssessmentSidebarProps {
   filteredProperties: Property[]
   selectedCategories: PropertyCategory[]
   selectedProperty: Property | null
+  parcelBylaws: ReactNode
+  transitEligibility: ReactNode
+  amendmentMap: ReactNode
   selectedBoundary: BoundaryAggregate | null
   boundaryAggregates: Map<string, BoundaryAggregate>
   searchQuery: string
@@ -130,7 +138,6 @@ const SPARKLINE_TONES = {
   blue: {
     label: 'text-blue-600 dark:text-blue-400',
     value: 'text-blue-900 dark:text-blue-200',
-    focus: 'focus-visible:outline-blue-600',
     bar: 'bg-blue-400 dark:bg-blue-500',
     barActive: 'bg-blue-600 dark:bg-blue-300',
     axis: 'text-blue-500 dark:text-blue-400',
@@ -139,7 +146,6 @@ const SPARKLINE_TONES = {
   orange: {
     label: 'text-orange-600 dark:text-orange-400',
     value: 'text-orange-900 dark:text-orange-200',
-    focus: 'focus-visible:outline-orange-600',
     bar: 'bg-orange-400 dark:bg-orange-500',
     barActive: 'bg-orange-600 dark:bg-orange-300',
     axis: 'text-orange-500 dark:text-orange-400',
@@ -162,7 +168,14 @@ export function HistorySparkline({
   const colors = SPARKLINE_TONES[tone]
 
   return (
-    <div className="mt-3">
+    <FigureMenu
+      className="mt-3"
+      build={() =>
+        plots.lines(label, 'Year', 'CAD', [
+          { name: label, points: values.map((v, i) => [ASSESSMENT_HISTORY_START_YEAR + i, v]) },
+        ])
+      }
+    >
       <div className="mb-1 flex items-center justify-between">
         <span className={cn('text-xs', colors.label)}>{label}</span>
         {hovered !== null && (
@@ -177,19 +190,22 @@ export function HistorySparkline({
             key={i}
             type="button"
             aria-label={`${ASSESSMENT_HISTORY_START_YEAR + i}: ${formatCurrency(v)}`}
-            className={cn(
-              'flex h-full flex-1 cursor-pointer items-end rounded-t focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
-              colors.focus,
-            )}
+            className="flex h-full flex-1 cursor-pointer items-end rounded-t outline-none"
             onMouseEnter={() => setHovered(i)}
             onMouseLeave={() => setHovered(null)}
             onFocus={() => setHovered(i)}
             onBlur={() => setHovered(null)}
             onPointerDown={() => setHovered(i)}
           >
-            <span
-              className={cn('w-full rounded-t transition-colors', hovered === i ? colors.barActive : colors.bar)}
-              style={{ height: `${((v - min) / range) * 100}%`, minHeight: 2 }}
+            <Measure
+              min={0}
+              max={range}
+              value={v - min}
+              vertical
+              className={cn(
+                'w-full min-h-[2px] rounded-t transition-colors',
+                hovered === i ? colors.barActive : colors.bar,
+              )}
             />
           </button>
         ))}
@@ -198,6 +214,23 @@ export function HistorySparkline({
         <span>{ASSESSMENT_HISTORY_START_YEAR}</span>
         <span>{ASSESSMENT_HISTORY_START_YEAR + values.length - 1}</span>
       </div>
+    </FigureMenu>
+  )
+}
+
+/** One property's figures: under its list row on desktop, in the feature card on phones. */
+export function PropertyDetails({ property, className }: { property: Property; className?: string }) {
+  return (
+    <div className={className}>
+      <KeyValueRows
+        rows={[
+          { label: 'Total Assessed', value: formatCurrency(property.totalAssessed) },
+          { label: 'Land', value: formatCurrency(property.totalLand) },
+          { label: 'Building', value: formatCurrency(property.totalBuilding) },
+          property.yearBuilt ? { label: 'Year Built', value: String(property.yearBuilt) } : null,
+        ]}
+      />
+      {property.histValues && property.histValues.length > 1 && <HistorySparkline values={property.histValues} />}
     </div>
   )
 }
@@ -208,6 +241,9 @@ export function BcAssessmentSidebar({
   filteredProperties,
   selectedCategories,
   selectedProperty,
+  parcelBylaws,
+  transitEligibility,
+  amendmentMap,
   selectedBoundary,
   boundaryAggregates,
   searchQuery,
@@ -229,6 +265,7 @@ export function BcAssessmentSidebar({
   onToggleTimeline,
   onTimelineYearChange,
 }: BcAssessmentSidebarProps) {
+  const isMobile = useIsMobile()
   const categoryCounts = useMemo(() => {
     const counts = new globalThis.Map<PropertyCategory, number>()
     properties.forEach((p) => {
@@ -383,27 +420,6 @@ export function BcAssessmentSidebar({
           </SelectedItemCard>
         )}
 
-        {selectedProperty && (
-          <SelectedItemCard
-            className="mb-3"
-            tone="blue"
-            eyebrow="Active property"
-            title={selectedProperty.address}
-            subtitle={selectedProperty.description}
-            onClear={onClearSelection}
-            rows={[
-              { label: 'Total Assessed', value: formatCurrency(selectedProperty.totalAssessed) },
-              { label: 'Land', value: formatCurrency(selectedProperty.totalLand) },
-              { label: 'Building', value: formatCurrency(selectedProperty.totalBuilding) },
-              ...(selectedProperty.yearBuilt ? [{ label: 'Year Built', value: selectedProperty.yearBuilt }] : []),
-            ]}
-          >
-            {selectedProperty.histValues && selectedProperty.histValues.length > 1 && (
-              <HistorySparkline values={selectedProperty.histValues} />
-            )}
-          </SelectedItemCard>
-        )}
-
         <SearchInput
           icon
           value={searchQuery}
@@ -466,6 +482,9 @@ export function BcAssessmentSidebar({
         </div>
       </CollapsibleSection>
 
+      <SidebarSection>{transitEligibility}</SidebarSection>
+      <SidebarSection>{amendmentMap}</SidebarSection>
+
       {/* List + selection details (all scrollable) */}
       <ListState
         loading={loading}
@@ -483,16 +502,40 @@ export function BcAssessmentSidebar({
               getKey={(property) => property.id}
               estimateSize={64}
               label="Properties"
+              revealKey={selectedProperty?.id}
             >
-              {(prop) => (
-                <ResultRow
-                  title={prop.address}
-                  subtitle={`${formatCompactCurrency(prop.totalAssessed)} · ${prop.description}`}
-                  dotColor={getCategoryColor(prop.category)}
-                  selected={selectedProperty?.id === prop.id}
-                  onClick={() => onPropertyClick(prop)}
-                />
-              )}
+              {(prop) => {
+                const selected = selectedProperty?.id === prop.id
+                return (
+                  <>
+                    <ResultRow
+                      title={prop.address}
+                      subtitle={`${formatCompactCurrency(prop.totalAssessed)} · ${prop.description}`}
+                      dotColor={getCategoryColor(prop.category)}
+                      selected={selected}
+                      aria-expanded={isMobile ? undefined : selected}
+                      trailing={
+                        isMobile ? undefined : (
+                          <ChevronDown
+                            aria-hidden="true"
+                            className={cn(
+                              'mt-1 size-4 text-muted-foreground transition-transform',
+                              selected && 'rotate-180',
+                            )}
+                          />
+                        )
+                      }
+                      onClick={() => onPropertyClick(prop)}
+                    />
+                    {selected && !isMobile && (
+                      <ResultRowDetail>
+                        <PropertyDetails property={prop} />
+                        <div className="mt-3 border-t pt-3">{parcelBylaws}</div>
+                      </ResultRowDetail>
+                    )}
+                  </>
+                )
+              }}
             </VirtualResultList>
           </>
         )}

@@ -84,6 +84,17 @@
       "layerCount": 21,
       "savedAt": "2025-05-30 16:54:45.096646+00",
       "sha256": "0cfca7fd30e876aff1fe1b45cce644be61870215fdce49adbc93edc679d36612"
+    },
+    {
+      "id": 30,
+      "name": "eDNA_Presence",
+      "file": "public-projects/project-30.json",
+      "bytes": 5836,
+      "layerCount": 17,
+      "savedAt": "2026-11-25 05:24:32.783301+00",
+      "sha256": "7b4a574141eb97003bc7fc1780fd4da796f791dc2813f2a510555c459be0f6e6",
+      "capturedAt": "2026-12-21",
+      "default": true
     }
   ]
 }

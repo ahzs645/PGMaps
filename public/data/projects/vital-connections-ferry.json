@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "slug": "vital-connections-ferry",
+  "title": "Ferry route lines · B.C. pilot",
+  "kind": "map-story",
+  "theme": "cyan",
+  "owner": "PGMaps independent preview",
+  "updated": "December 4, 2026",
+  "region": "British Columbia",
+  "status": "Public-data preview",
+  "summary": "Compare historical federally mapped ferry links with separately published provincial terminal points.",
+  "sourceNote": "The 2018 federal B.C. road-network package has 56 ferry line segments. The provincial terminal dataset has 104 points and is a separate source and vintage. The lines do not establish routes, service, schedules, or a terminal match.",
+  "details": [
+    "This independent preview is not a published PICS dataset, live incident feed, hazard forecast or routing advice."
+  ],
+  "links": [
+    {
+      "label": "PICS report · PDF page 41",
+      "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=41"
+    },
+    {
+      "label": "B.C. Ferry Terminals",
+      "href": "https://open.canada.ca/data/en/dataset/e2fc326f-847d-48a2-8b41-1b11f9941814"
+    },
+    {
+      "label": "Statistics Canada · National Road Network",
+      "href": "https://open.canada.ca/data/en/dataset/3d282116-e556-400c-9306-ca1a3cada77f"
+    },
+    {
+      "label": "Open Government Licence – Canada",
+      "href": "https://open.canada.ca/en/open-government-licence-canada"
+    },
+    {
+      "label": "Open Government Licence – British Columbia (provincial open data)",
+      "href": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
+    }
+  ],
+  "catalogMetrics": [
+    {
+      "label": "Ferry segments",
+      "value": "56"
+    },
+    {
+      "label": "Terminal points",
+      "value": "104"
+    }
+  ],
+  "layers": [
+    {
+      "id": "ferry",
+      "label": "Mapped ferry links",
+      "type": "line",
+      "checked": true
+    },
+    {
+      "id": "terminals",
+      "label": "Public ferry terminals",
+      "type": "point",
+      "checked": true
+    }
+  ],
+  "legend": [
+    {
+      "label": "Mapped ferry links",
+      "color": "#156fa0"
+    },
+    {
+      "label": "Public ferry terminals",
+      "color": "#cf641c"
+    }
+  ],
+  "scenes": [
+    {
+      "label": "Provincial ferry links",
+      "kicker": "01 · Report reconstruction",
+      "title": "Provincial ferry links",
+      "text": "Linework represents a mapped connection only. Check the operator for current schedules and service.",
+      "focus": "British Columbia",
+      "visibleLayerIds": [
+        "ferry",
+        "terminals"
+      ],
+      "camera": {
+        "center": [
+          -126.3,
+          52.1
+        ],
+        "zoom": 5.4
+      }
+    },
+    {
+      "label": "South Coast",
+      "kicker": "02 · Report reconstruction",
+      "title": "South Coast",
+      "text": "Zoom to the South Coast ferry corridors.",
+      "focus": "British Columbia",
+      "visibleLayerIds": [
+        "ferry",
+        "terminals"
+      ],
+      "camera": {
+        "center": [
+          -123.55,
+          49.13
+        ],
+        "zoom": 8.1
+      }
+    }
+  ],
+  "files": [
+    {
+      "label": "Mapped ferry links",
+      "detail": "Statistics Canada · National Road Network (Open Government Licence – Canada)"
+    },
+    {
+      "label": "Public ferry terminals",
+      "detail": "GeoBC Sites Registry"
+    }
+  ],
+  "workspace": {
+    "type": "story-map",
+    "schema": "story-map-v1",
+    "map": {
+      "center": [
+        -126.3,
+        52.1
+      ],
+      "zoom": 5.4,
+      "minZoom": 3,
+      "maxZoom": 14,
+      "basemap": "light"
+    },
+    "accent": "#087789",
+    "options": {
+      "layout": "slides",
+      "chapterNavigation": true,
+      "mapControls": "auto"
+    },
+    "layers": [
+      {
+        "id": "ferry",
+        "data": "/data/projects/vital-connections-ferry.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "fillColor": "#156fa0",
+        "fillOpacity": 0,
+        "lineColor": "#156fa0",
+        "lineOpacity": 0.9,
+        "lineWidth": 2,
+        "attribution": "Statistics Canada · National Road Network (Open Government Licence – Canada)"
+      },
+      {
+        "id": "terminals",
+        "data": "/data/projects/vital-connections-terminals.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "fillColor": "#cf641c",
+        "fillOpacity": 0.9,
+        "lineColor": "#cf641c",
+        "lineOpacity": 0.9,
+        "lineWidth": 2,
+        "attribution": "GeoBC Sites Registry",
+        "geometry": "point",
+        "circleRadius": 6
+      }
+    ],
+    "places": []
+  }
+}

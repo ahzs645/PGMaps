@@ -1,9 +1,15 @@
+import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
+import { FileDropField } from '@/components/ui/file-drop-field'
+import type { PickedFile } from '@/components/ui/picked-files'
+import { StepSection } from '@/components/ui/step-section'
+import { ForestryBackLink } from '@/components/dev/ForestryBackLink'
 import { useEffect, useRef, useState } from 'react'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { Link } from 'react-router-dom'
-import { Download, Sprout } from 'lucide-react'
+import { Download, Sprout, FileArchive, FileJson, Grid2x2 } from 'lucide-react'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { Button } from '@/components/ui/button'
-import { FormField, NumberField, SelectField } from '@/components/ui/form-field'
+import { NumberField, SelectField } from '@/components/ui/form-field'
 import { InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { downloadBlob, downloadText } from '@/lib/download'
 import {
@@ -23,8 +29,8 @@ import {
   restorationManifest,
   restorationZip,
 } from '@/features/lidar-restoration/outputs'
-
-const SOURCE_URL = 'https://drive.google.com/file/d/12HM0-w7PNe_cC1t-ThLrFoBZngr4jgfI/view'
+import { DEFAULT_LOCALE } from '@/lib/format'
+import { LIDAR_BC_SAMPLE_LAZ } from '@/lib/lidar/bcLidarIndex'
 
 export default function DevLidarRestoration() {
   const [files, setFiles] = useState<File[]>([])
@@ -36,13 +42,7 @@ export default function DevLidarRestoration() {
   const [exporting, setExporting] = useState(false)
   const active = useRef<AbortController | null>(null)
   useEffect(() => () => active.current?.abort(), [])
-  useEffect(() => {
-    const title = document.title
-    document.title = 'LiDAR road restoration · PGMaps Dev'
-    return () => {
-      document.title = title
-    }
-  }, [])
+  useDocumentTitle('LiDAR road restoration · PGMaps')
 
   function invalidate() {
     setResult(null)
@@ -89,6 +89,13 @@ export default function DevLidarRestoration() {
       setExporting(false)
     }
   }
+  function chooseFiles(picked: PickedFile[]) {
+    // Drops and folders bypass the input's `accept`.
+    const tiles = picked.map((entry) => entry.file).filter((file) => /\.la[sz]$/i.test(file.name))
+    setFiles(tiles)
+    invalidate()
+    if (!tiles.length) setError('No .las or .laz files there.')
+  }
   const busy = Boolean(progress)
   const sidebar = (
     <MapSidebarShell
@@ -96,37 +103,40 @@ export default function DevLidarRestoration() {
       title="LiDAR road restoration"
       subtitle="Local files · SCRIP + PEM-style screening"
       icon={Sprout}
+      back={<ForestryBackLink />}
+      density="compact"
     >
       <SidebarSection>
-        <div className="flex gap-4 text-xs underline">
-          <Link to="/dev/forestry">Forestry tools</Link>
-          <Link to="/dev/lidar">LiDAR tools</Link>
-        </div>
-        <p className="mt-3 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Create slope, canopy structure and return-density layers from classified LAS/LAZ files. Your files are
-          processed in your browser.
+          processed in your browser. Also in the{' '}
+          <Link to="/dev/lidar" className="underline">
+            LiDAR tools
+          </Link>
+          .
         </p>
       </SidebarSection>
-      <SidebarSection
-        title="1. Choose LiDAR"
-        subtitle="Class 2 ground required; horizontal and vertical coordinates in metres."
+      <StepSection
+        collapsible={false}
+        step={1}
+        title="Choose LiDAR"
+        status={files.length ? 'done' : 'current'}
+        summary="Class 2 ground required; horizontal and vertical coordinates in metres."
+        contentClassName="px-3 pb-3"
       >
-        <FormField
+        <p className="mb-2 text-xs text-muted-foreground">
+          LAS / LAZ tiles, up to 768 MiB and 150 million returns per run. Adjacent tiles must share a CRS and have no
+          overlapping bounds.
+        </p>
+        <FileDropField
           label="LAS / LAZ tiles"
-          description="Up to 768 MiB and 150 million returns per run. Adjacent tiles must share a CRS and have no overlapping bounds."
-        >
-          <input
-            type="file"
-            accept=".las,.laz"
-            multiple
-            disabled={busy || exporting}
-            className="w-full text-sm"
-            onChange={(e) => {
-              setFiles(Array.from(e.target.files ?? []))
-              invalidate()
-            }}
-          />
-        </FormField>
+          accept=".las,.laz"
+          folderLabel="Add folder"
+          disabled={busy || exporting}
+          onFiles={chooseFiles}
+          onError={(cause) => setError(String(cause))}
+          inputProps={{ 'aria-label': 'LAS / LAZ tiles' }}
+        />
         {files.length > 0 && (
           <p className="mt-2 break-all text-xs">
             {files.map((f) => f.name).join(', ')} · {(files.reduce((n, f) => n + f.size, 0) / 1024 ** 2).toFixed(1)} MiB
@@ -134,14 +144,20 @@ export default function DevLidarRestoration() {
         )}
         <p className="mt-3 text-xs text-muted-foreground">
           The{' '}
-          <a href={SOURCE_URL} target="_blank" rel="noreferrer" className="underline">
-            BC 093G086 sample
+          <a href={LIDAR_BC_SAMPLE_LAZ} target="_blank" rel="noreferrer" className="underline">
+            LidarBC 093G086 sample
           </a>{' '}
-          has 84.6 million returns (525 MiB). Download it, then choose it above. Large files can take several minutes
-          and need a desktop browser with available memory.
+          has 84.6 million returns (525 MiB). Download it from LidarBC, then choose it above. Large files can take
+          several minutes and need a desktop browser with available memory.
         </p>
-      </SidebarSection>
-      <SidebarSection title="2. Set grid sizes">
+      </StepSection>
+      <StepSection
+        collapsible={false}
+        step={2}
+        title="Set grid sizes"
+        status={result ? 'done' : files.length ? 'current' : 'todo'}
+        contentClassName="px-3 pb-3"
+      >
         <div className="space-y-3">
           {(
             [
@@ -203,10 +219,16 @@ export default function DevLidarRestoration() {
             <InlineAlert tone="error">{error}</InlineAlert>
           </div>
         )}
-      </SidebarSection>
+      </StepSection>
       {result && (
         <>
-          <SidebarSection title="3. Inspect results">
+          <StepSection
+            collapsible={false}
+            step={3}
+            title="Inspect results"
+            status="current"
+            contentClassName="px-3 pb-3"
+          >
             <SelectField
               label="Restoration layer"
               value={product}
@@ -221,10 +243,11 @@ export default function DevLidarRestoration() {
             <p className="mt-2 text-xs text-muted-foreground">{PRODUCTS[product].description}</p>
             <dl className="mt-3 space-y-1 text-xs" aria-label="Run summary">
               <div>
-                Read: <strong data-testid="returns-read">{result.counts.read.toLocaleString()}</strong> returns
+                Read: <strong data-testid="returns-read">{result.counts.read.toLocaleString(DEFAULT_LOCALE)}</strong>{' '}
+                returns
               </div>
-              <div>Excluded noise / withheld: {result.counts.excluded.toLocaleString()}</div>
-              <div>Ground returns: {result.counts.ground.toLocaleString()}</div>
+              <div>Excluded noise / withheld: {result.counts.excluded.toLocaleString(DEFAULT_LOCALE)}</div>
+              <div>Ground returns: {result.counts.ground.toLocaleString(DEFAULT_LOCALE)}</div>
               <div>
                 Terrain support: {((100 * result.counts.normalized) / (result.counts.accepted || 1)).toFixed(2)}% of
                 accepted returns
@@ -241,23 +264,56 @@ export default function DevLidarRestoration() {
                 </InlineAlert>
               </div>
             )}
-          </SidebarSection>
-          <SidebarSection title="4. Export GIS products">
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" disabled={exporting} onClick={() => void exportResult('tif')}>
-                <Download className="mr-1 size-4" />
-                Selected GeoTIFF
-              </Button>
-              <Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportResult('zip')}>
-                All rasters + methods ZIP
-              </Button>
-              <Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportResult('polygons')}>
-                Mean-height cells GeoJSON
-              </Button>
-              <Button size="sm" variant="outline" disabled={exporting} onClick={() => void exportResult('manifest')}>
-                Run manifest
-              </Button>
-            </div>
+          </StepSection>
+          <StepSection
+            collapsible={false}
+            step={4}
+            title="Export GIS products"
+            status="todo"
+            contentClassName="px-3 pb-3"
+          >
+            <ResponsiveToolbar
+              label="GIS exports"
+              moreLabel="More GIS exports"
+              actions={[
+                {
+                  id: 'tif',
+                  label: 'Selected GeoTIFF',
+                  icon: Download,
+                  variant: 'default',
+                  iconOrder: 4,
+                  disabled: exporting,
+                  onSelect: () => void exportResult('tif'),
+                },
+                {
+                  id: 'zip',
+                  label: 'All rasters + methods ZIP',
+                  icon: FileArchive,
+                  iconOrder: 3,
+                  menuOrder: 7,
+                  disabled: exporting,
+                  onSelect: () => void exportResult('zip'),
+                },
+                {
+                  id: 'polygons',
+                  label: 'Mean-height cells GeoJSON',
+                  icon: Grid2x2,
+                  iconOrder: 2,
+                  menuOrder: 6,
+                  disabled: exporting,
+                  onSelect: () => void exportResult('polygons'),
+                },
+                {
+                  id: 'manifest',
+                  label: 'Run manifest',
+                  icon: FileJson,
+                  iconOrder: 1,
+                  menuOrder: 5,
+                  disabled: exporting,
+                  onSelect: () => void exportResult('manifest'),
+                },
+              ]}
+            />
             <p className="mt-3 text-xs text-muted-foreground">
               GeoTIFFs retain the source CRS, grid size and NoData. Import the ground-elevation GeoTIFF into{' '}
               <Link to="/dev/forestry/road-design" className="underline">
@@ -270,7 +326,7 @@ export default function DevLidarRestoration() {
                 Preparing GIS export…
               </p>
             )}
-          </SidebarSection>
+          </StepSection>
         </>
       )}
       <SidebarSection title="Methods and limits">

@@ -1,4 +1,4 @@
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { MapLoader as ToolkitMapLoader, type MapLoaderProps } from '@pgmaps/geo-toolkit/map/map-loader'
 export * from '@pgmaps/geo-toolkit/map/map-loader'
 export function MapLoader(props: MapLoaderProps) {

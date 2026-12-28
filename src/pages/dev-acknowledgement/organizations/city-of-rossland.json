@@ -1,0 +1,20 @@
+{
+  "id": "city-of-rossland",
+  "name": "City of Rossland",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://rossland.ca/",
+  "retrieved": "2026-12-22",
+  "note": "Welcome text on the City's homepage; it also honours all other Indigenous people without naming them.",
+  "statement": "We acknowledge and respect that we live, work, and play on the traditional, ancestral and unceded territory of the sngaytskstx (Sinixt) People and honor all other Indigenous people who walked on and cared for these lands before us and continue to do so. We also support and add our voices to the Truth and Reconciliation Commission of Canada’s Calls to Actions in order to redress the legacy of residential schools and advance the process of Canadian reconciliation.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["sngaytskstx (Sinixt)"],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 49.08042,
+      "longitude": -117.80101,
+      "acknowledges": ["sngaytskstx (Sinixt)"]
+    }
+  ]
+}

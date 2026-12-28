@@ -1,0 +1,16 @@
+{
+  "name": "pgmaps-carrier-tiles",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-20",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "pgmaps-coverage.ahmadjalil.com", "custom_domain": true }],
+  "r2_buckets": [{ "binding": "COVERAGE", "bucket_name": "pgmaps-carrier-tiles" }],
+  "vars": { "RELEASE": "", "PROVIDERS": [] },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.01,
+    "logs": { "enabled": true, "invocation_logs": false },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 },
+  },
+}

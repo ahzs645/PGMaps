@@ -1,10 +1,13 @@
+import { areaOpacity, parkTrailPaint } from '@/lib/mapApps/explorer'
+import { circleClusters } from '@/lib/mapApps/clusters'
 import { useEffect, useMemo } from 'react'
-import MapLibreGL from 'maplibre-gl'
-import { MapClusterLayer, MapMarker, MarkerContent, useMap } from '@/components/ui/map'
+import * as MapLibreGL from 'maplibre-gl'
+import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
+import { MapClusterLayer, MapMarker, MapScaleBar, MarkerContent, useMap } from '@/components/ui/map'
 import { MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { SharedMap } from '@/components/ui/persistent-map'
 import { geometryBounds, type BBox } from '@/lib/geo'
-import { getClassificationColor, getTrailColor } from '../constants'
+import { AMENITY_MARKER_CAP, getClassificationColor, getTrailColor } from '../constants'
 import type { Park, Trail, ParkAmenity, ActiveLayer, CityPgOverlayData } from '../types'
 
 function toLngLatBounds(bbox: BBox | null): MapLibreGL.LngLatBounds {
@@ -30,6 +33,7 @@ interface ParksMapProps {
   selectedTrail: Trail | null
   selectionFocusKey: number
   loading?: boolean
+  table: MapTableController
   onParkClick: (park: Park | null) => void
   onTrailClick: (trail: Trail | null) => void
 }
@@ -44,6 +48,7 @@ export function ParksMap({
   selectedTrail,
   selectionFocusKey,
   loading = false,
+  table,
   onParkClick,
   onTrailClick,
 }: ParksMapProps) {
@@ -130,16 +135,18 @@ export function ParksMap({
 
   const visibleAmenities = useMemo(() => {
     if (!showAmenities) return []
-    return amenities.slice(0, 300)
+    return amenities.slice(0, AMENITY_MARKER_CAP)
   }, [amenities, showAmenities])
 
   return (
     <div className="h-full w-full">
       <SharedMap loading={loading} loadingLabel="Loading parks and trails data">
+        <MapTableBridge table={table} />
+        <MapScaleBar position="bottom-left" />
         <MapFillLayer
           data={parkGeojson}
           fillColor={['get', 'color']}
-          fillOpacity={0.25}
+          fillOpacity={areaOpacity.parks}
           lineColor={['get', 'color']}
           lineWidth={1.5}
           lineOpacity={0.7}
@@ -160,8 +167,8 @@ export function ParksMap({
         <MapLineLayer
           data={trailGeojson}
           color={['get', 'color']}
-          width={3}
-          opacity={0.8}
+          width={parkTrailPaint.lineWidth}
+          opacity={parkTrailPaint.lineOpacity}
           dashArray={[2, 1.5]}
           lineCap="butt"
           selectedId={selectedTrail?.id ?? null}
@@ -251,6 +258,7 @@ export function ParksMap({
               data={cityOverlays.planningPoints}
               pointColor="#f97316"
               clusterColors={['#fdba74', '#fb923c', '#ea580c']}
+              {...circleClusters}
               clusterThresholds={[20, 80]}
             />
           </>
@@ -272,6 +280,7 @@ export function ParksMap({
               data={cityOverlays.parkAssets}
               pointColor="#16a34a"
               clusterColors={['#86efac', '#22c55e', '#15803d']}
+              {...circleClusters}
               clusterThresholds={[80, 400]}
             />
           </>
@@ -290,6 +299,7 @@ export function ParksMap({
               data={cityOverlays.mobilityPoints}
               pointColor="#ef4444"
               clusterColors={['#fca5a5', '#ef4444', '#b91c1c']}
+              {...circleClusters}
               clusterThresholds={[20, 100]}
             />
           </>

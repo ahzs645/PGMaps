@@ -12,17 +12,19 @@ describe('location evidence used by single and combined drafts', () => {
         status: 'success',
         matches: [
           { source: 'nativeLand', name: 'Nation A', label: 'Native Land territory overlap' },
+          { source: 'nativeLand', name: 'A Treaty Association', label: 'Native Land territory overlap' },
+          { source: 'nativeLand', name: 'A Settlement Society', label: 'Native Land territory overlap' },
           { source: 'nativeLand', name: 'Language A', label: 'Native Land language overlap' },
           { source: 'nativeLand', name: 'Treaty A', label: 'Native Land treaty overlap' },
         ],
       },
     }
-    const candidates = locationCandidates(location, null, { ...defaultSources, nativeLand: true })
+    const candidates = locationCandidates(location, null, defaultSources)
     expect(candidates.map((item) => item.name)).toEqual(['Nation A'])
     expect(chosenCandidates(location, candidates)).toEqual([])
     location.selectedIds = [candidates[0].id]
     expect(chosenCandidates(location, candidates).map((item) => item.name)).toEqual(['Nation A'])
-    expect(locationCandidates(location, null, defaultSources)).toEqual([])
+    expect(locationCandidates(location, null, { ...defaultSources, nativeLand: false })).toEqual([])
   })
   it('selects all strong documented relationships and preserves explicit deselection', () => {
     const location = createLocation(result)

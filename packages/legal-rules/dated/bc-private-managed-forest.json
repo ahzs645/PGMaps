@@ -1,0 +1,53 @@
+{
+  "base": "bc-private-managed-forest.json",
+  "releases": [
+    {
+      "version": "1.0.20140701",
+      "file": "bc-private-managed-forest-v1.0.20140701.json",
+      "coverage": {
+        "from": "2014-07-01",
+        "through": "2016-02-28"
+      },
+      "texts": {
+        "pmfl-council-regulation": "bc.pmfl-council-regulation.2014-07-01_2016-09-06",
+        "pmfl-council-matters-regulation": "bc.pmfl-council-matters-regulation.2014-06-30_2016-02-28",
+        "pmfl-regulation": "bc.pmfl-regulation.2015-12-18_2025-12-31"
+      },
+      "description": "Dated release: its rules as the law stood from 2014-07-01 to 2016-02-28, read in BC Laws' archived consolidations. Council Regulation s. 14.1 (drinking water) came into force on 1 July 2019 and is left out.",
+      "leaveOut": {
+        "rules": ["drinking-water"]
+      }
+    },
+    {
+      "version": "1.0.20160229",
+      "file": "bc-private-managed-forest-v1.0.20160229.json",
+      "coverage": {
+        "from": "2016-02-29",
+        "through": "2019-06-30"
+      },
+      "texts": {
+        "pmfl-council-regulation": "bc.pmfl-council-regulation.2016-12-31_2019-06-30",
+        "pmfl-council-matters-regulation": "bc.pmfl-council-matters-regulation.2016-02-29_2025-12-31",
+        "pmfl-regulation": "bc.pmfl-regulation.2015-12-18_2025-12-31"
+      },
+      "description": "Dated release: its rules as the law stood from 2016-02-29 to 2019-06-30, read in BC Laws' archived consolidations. Council Regulation s. 14.1 (drinking water) came into force on 1 July 2019 and is left out.",
+      "leaveOut": {
+        "rules": ["drinking-water"]
+      }
+    },
+    {
+      "version": "1.0.20190701",
+      "file": "bc-private-managed-forest-v1.0.20190701.json",
+      "coverage": {
+        "from": "2019-07-01",
+        "through": "2025-12-31"
+      },
+      "texts": {
+        "pmfl-council-regulation": "bc.pmfl-council-regulation.2023-01-24_2025-12-31",
+        "pmfl-council-matters-regulation": "bc.pmfl-council-matters-regulation.2016-02-29_2025-12-31",
+        "pmfl-regulation": "bc.pmfl-regulation.2015-12-18_2025-12-31"
+      },
+      "description": "Dated release: its rules as the law stood from 2019-07-01 to 2025-12-31, read in BC Laws' archived consolidations."
+    }
+  ]
+}

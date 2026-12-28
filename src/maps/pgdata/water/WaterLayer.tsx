@@ -1,14 +1,30 @@
 import { useMemo } from 'react'
-import type MapLibreGL from 'maplibre-gl'
-import { MapClusterLayer, MapMarker, MapPopup, MarkerContent } from '@/components/ui/map'
-import { MapFillLayer, MapHeatmapLayer } from '@/components/ui/map-layers'
+import { MapMarker, MapPopup, MarkerContent } from '@/components/ui/map'
+import { CategoryClusterLayer } from '@/components/map/CategoryClusterLayer'
+import { DensityLayer } from '@/components/map/DensityLayer'
+import { MapFillLayer } from '@/components/ui/map-layers'
 import { ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { WATER_HAZARD_DOT_COLORS, WATER_POINT_COLORS } from './constants'
-import { hexToRgba } from '@/lib/color'
+import { WATER_AREA_PAINT, waterAreaFill } from './areas'
+import { waterDensity, waterWeightStops } from './density'
 import { getWaterPointCategory } from './utils'
+import { mostSevereNoticeKind, noticeKindColor, WATER_NOTICE_KINDS } from './noticeKinds'
 import { MobileWaterFacilityFeatureCard, WaterFacilityPopupCard } from './WaterFacilityCards'
 import type { WaterFacilityFeatureProperties, WaterPointCategory } from './types'
 import type { WaterState } from './useWaterData'
+
+/** Every colour a facility can take: its hazard rating, its notice or its samples. */
+const facilityColors = [
+  ...Object.values(WATER_HAZARD_DOT_COLORS),
+  ...WATER_NOTICE_KINDS.map(({ color }) => color),
+  ...Object.values(WATER_POINT_COLORS),
+]
+const describeFacility = ({ properties }: { properties: WaterFacilityFeatureProperties }) => ({
+  id: properties.id,
+  color: properties.pointColor,
+  title: properties.name,
+  subtitle: properties.category === 'facility' ? `Hazard rating: ${properties.hazardRating}` : undefined,
+})
 
 function getLayerPointCategory(water: WaterState): WaterPointCategory {
   if (water.layerMode === 'samples') return 'samples'
@@ -18,34 +34,15 @@ function getLayerPointCategory(water: WaterState): WaterPointCategory {
 
 export function WaterLayer({ water }: { water: WaterState }) {
   const activePointCategory = getLayerPointCategory(water)
-  const pointCollections = useMemo(
+  const points = useMemo(
     () =>
-      [activePointCategory]
-        .filter((category) => water.visiblePointCategories.includes(category))
-        .map((category) => {
-          const features = water.facilityPointData.features.filter(
-            (feature) => feature.properties.category === category,
-          )
-          return [category, { type: 'FeatureCollection' as const, features }] as const
-        })
-        .filter(([, collection]) => collection.features.length > 0),
+      water.visiblePointCategories.includes(activePointCategory)
+        ? water.facilityPointData.features.filter(({ properties }) => properties.category === activePointCategory)
+        : [],
     [activePointCategory, water.facilityPointData, water.visiblePointCategories],
   )
 
-  const boundaryFillColor = useMemo(
-    () => [
-      'interpolate',
-      ['linear'],
-      ['coalesce', ['to-number', ['get', 'metricValue']], 0],
-      0,
-      '#e0f2fe',
-      water.boundaryMaxValue * 0.5,
-      '#38bdf8',
-      water.boundaryMaxValue,
-      '#0369a1',
-    ],
-    [water.boundaryMaxValue],
-  )
+  const boundaryFillColor = useMemo(() => waterAreaFill(water.boundaryMaxValue), [water.boundaryMaxValue])
 
   return (
     <>
@@ -54,10 +51,10 @@ export function WaterLayer({ water }: { water: WaterState }) {
           key={`water-boundaries-${water.boundaryMetric}-${water.boundaryMaxValue}`}
           data={water.boundaryData}
           fillColor={boundaryFillColor}
-          fillOpacity={0.22}
-          lineColor="#0284c7"
-          lineWidth={0.8}
-          lineOpacity={0.55}
+          fillOpacity={WATER_AREA_PAINT.opacity}
+          lineColor={WATER_AREA_PAINT.line}
+          lineWidth={WATER_AREA_PAINT.width}
+          lineOpacity={WATER_AREA_PAINT.lineOpacity}
           idProperty="boundaryId"
           selectedId={water.selectedBoundaryId}
           selectionColor="#0f172a"
@@ -67,47 +64,16 @@ export function WaterLayer({ water }: { water: WaterState }) {
         />
       )}
       {water.showHeatmap && (
-        <MapHeatmapLayer
-          data={water.heatmapData}
-          weight={['interpolate', ['linear'], ['coalesce', ['get', 'weight'], 1], 1, 0.2, 50, 1]}
-          intensityStops={[
-            [8, 0.6],
-            [11, 1.1],
-            [14, 1.7],
-          ]}
-          radiusStops={[
-            [8, 14],
-            [11, 26],
-            [14, 42],
-          ]}
-          opacity={[
-            [8, 0.45],
-            [14, 0.72],
-          ]}
-          colorRamp="air"
+        <DensityLayer data={water.heatmapData} density={waterDensity} weightStops={waterWeightStops} />
+      )}
+      {water.showPoints && points.length > 0 && (
+        <CategoryClusterLayer
+          data={points}
+          colors={facilityColors}
+          describe={describeFacility}
+          onPointClick={(id) => water.setSelectedFacilityId(water.selectedFacilityId === id ? null : id)}
         />
       )}
-      {water.showPoints &&
-        pointCollections.map(([category, collection]) => {
-          const color = WATER_POINT_COLORS[category]
-          const pointColor: string | MapLibreGL.ExpressionSpecification =
-            category === 'facility' ? ['coalesce', ['get', 'pointColor'], color] : color
-          const clusterColors: [string, string, string] = [hexToRgba(color, 0.65), hexToRgba(color, 0.8), color]
-
-          return (
-            <MapClusterLayer<WaterFacilityFeatureProperties>
-              key={category}
-              data={collection}
-              pointColor={pointColor}
-              clusterColors={clusterColors}
-              clusterThresholds={[40, 150]}
-              onPointClick={(feature) => {
-                const id = feature.properties?.id
-                if (id) water.setSelectedFacilityId(water.selectedFacilityId === id ? null : id)
-              }}
-            />
-          )
-        })}
       {water.selectedFacility?.latitude != null && water.selectedFacility.longitude != null && (
         <>
           <MapMarker
@@ -123,7 +89,11 @@ export function WaterLayer({ water }: { water: WaterState }) {
                     water.layerMode === 'facilities'
                       ? (WATER_HAZARD_DOT_COLORS[water.selectedFacility.hazardRating || 'Unknown'] ??
                         WATER_HAZARD_DOT_COLORS.Unknown)
-                      : WATER_POINT_COLORS[getWaterPointCategory(water.layerMode)],
+                      : water.layerMode === 'notices' && water.selectedFacilityNotices.length > 0
+                        ? noticeKindColor(
+                            mostSevereNoticeKind(water.selectedFacilityNotices.map((notice) => notice.kind)) ?? 'other',
+                          )
+                        : WATER_POINT_COLORS[getWaterPointCategory(water.layerMode)],
                 }}
               />
             </MarkerContent>
@@ -140,6 +110,7 @@ export function WaterLayer({ water }: { water: WaterState }) {
               >
                 <WaterFacilityPopupCard
                   facility={water.selectedFacility}
+                  notices={water.layerMode === 'notices' ? water.selectedFacilityNotices : undefined}
                   onOpenReport={() => water.setShowSelectedFacilityReport(true)}
                 />
               </MapPopup>
@@ -147,6 +118,7 @@ export function WaterLayer({ water }: { water: WaterState }) {
             card={
               <MobileWaterFacilityFeatureCard
                 facility={water.selectedFacility}
+                notices={water.layerMode === 'notices' ? water.selectedFacilityNotices : undefined}
                 onClose={() => water.setSelectedFacilityId(null)}
                 onOpenReport={() => water.setShowSelectedFacilityReport(true)}
               />

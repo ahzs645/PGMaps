@@ -1,0 +1,19 @@
+{
+  "id": "city-of-fort-st-john",
+  "name": "City of Fort St. John",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://www.fortstjohn.ca/",
+  "retrieved": "2026-12-22",
+  "note": "No acknowledgment in the City’s own words was found on its website or in 2026 council minutes.",
+  "statementKind": "not_found",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "City Hall",
+      "latitude": 56.2525,
+      "longitude": -120.84667,
+      "acknowledges": []
+    }
+  ]
+}

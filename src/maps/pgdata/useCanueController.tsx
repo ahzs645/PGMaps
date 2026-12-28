@@ -1,3 +1,5 @@
+import { readCanueGrid } from './canue/grid'
+import { readCanuePeriod } from './canue/variables'
 import { useCallback, useMemo, useState } from 'react'
 import { PG_CENTER } from '@/components/ui/map-styles'
 import { useJsonManifest } from './shared'
@@ -22,6 +24,7 @@ import {
   getDefaultCanueBoundaryLevel,
   parseCanueBoundaryLevel,
   resolveCanueV2AssetUrl,
+  renderCanueDisplayLabel,
   useCanueBoundaryData,
   type BoundaryFeatureCollection,
   type CanueBoundaryLevel,
@@ -31,6 +34,7 @@ import {
   type CanueV2MetadataLookup,
 } from './canueCore'
 
+const NO_PARAMS = new URLSearchParams()
 interface UseCanueControllerArgs {
   activeTab: string
   searchParams: URLSearchParams
@@ -43,7 +47,7 @@ export function useCanueController({ activeTab, searchParams }: UseCanueControll
   const [canueBoundarySource, setCanueBoundarySource] = useState<CanueBoundarySource>(
     () => CANUE_BOUNDARY_LEVEL_TO_SOURCE[parseCanueBoundaryLevel(searchParams.get('boundary'))],
   )
-  const [showCanueBoundaries, setShowCanueBoundaries] = useState(true)
+  const [showCanueBoundaries, setShowCanueBoundaries] = useState(() => !readCanueGrid(searchParams))
   const [selectedCanueBoundarySelection, setSelectedCanueBoundarySelection] = useState<{
     id: string
     scope: string
@@ -129,12 +133,16 @@ export function useCanueController({ activeTab, searchParams }: UseCanueControll
     selectedCanueV2Layer,
     selectedCanueV2Selection,
     selectedCanueV2DatasetHelp,
-  } = useCanueV2Selection({ catalog: canueV2Catalog.data, metadata: canueV2Metadata.data, searchParams })
+  } = useCanueV2Selection({
+    renderLabel: renderCanueDisplayLabel,
+    catalog: canueV2Catalog.data,
+    metadata: canueV2Metadata.data,
+    // Another map's date is not a CANUE year.
+    searchParams: activeTab === 'canue' ? searchParams : NO_PARAMS,
+  })
   const {
     canueTimelineEnabled,
     setCanueTimelineEnabled,
-    canueTimelineWindowSize,
-    setCanueTimelineWindowSize,
     canueTimelineIsMonthly,
     canueTimelineSelections,
     canueTimelineBucketKeys,
@@ -146,8 +154,10 @@ export function useCanueController({ activeTab, searchParams }: UseCanueControll
     handleCanueTimelineDateChange,
     handleCanueTimelineDisable,
     canueTimelinePrefetch,
+    canueTimelineGridScale,
   } = useCanueTimeline({
     activeTab,
+    opensDated: activeTab === 'canue' && readCanuePeriod(searchParams).open,
     canueBoundaryLevel,
     canueBoundarySource,
     selectedCanueV2FamilyEntry,
@@ -167,13 +177,6 @@ export function useCanueController({ activeTab, searchParams }: UseCanueControll
     canueYearMode,
     selectedCanueMonth,
   )
-  const canuePmtilesBoundaryData = useCanuePmtilesBoundaryData({
-    selection: selectedCanueV2Selection,
-    boundaries: canueBoundaries.data,
-    idField: canueBoundaryConfig.idField,
-    nameField: canueBoundaryConfig.nameField,
-    enabled: activeTab === 'canue' && showCanueBoundaries && CANUE_V2_ENABLED,
-  })
   const canueV2AggregateData = useCanueV2AggregateData({
     source: canueBoundarySource,
     level: canueBoundaryLevel,
@@ -182,6 +185,15 @@ export function useCanueController({ activeTab, searchParams }: UseCanueControll
     idField: canueBoundaryConfig.idField,
     nameField: canueBoundaryConfig.nameField,
     enabled: activeTab === 'canue' && showCanueBoundaries && CANUE_V2_ENABLED,
+  })
+  // A fallback only: it downloads and decodes tiles on the main thread, so it
+  // stays off while the precomputed aggregate can answer.
+  const canuePmtilesBoundaryData = useCanuePmtilesBoundaryData({
+    selection: selectedCanueV2Selection,
+    boundaries: canueBoundaries.data,
+    idField: canueBoundaryConfig.idField,
+    nameField: canueBoundaryConfig.nameField,
+    enabled: activeTab === 'canue' && showCanueBoundaries && CANUE_V2_ENABLED && canueV2AggregateData.error != null,
   })
   const activeCanueBoundaryData =
     CANUE_V2_ENABLED && selectedCanueV2Selection
@@ -210,11 +222,16 @@ export function useCanueController({ activeTab, searchParams }: UseCanueControll
     canueBoundaryLayerReady,
     stableCanueBoundaryLayer,
     renderedCanueBoundaryLayer,
+    canueBoundaryShapes,
+    renderedCanueFeatureState,
     renderedCanueFillColor,
   } = useCanueBoundaryLayer({
     activeCanueBoundaryData,
     activeCanueBoundaryProperty,
+    canueBoundaries: canueBoundaries.data,
+    canueBoundaryConfig,
     canueBoundaryLevel,
+    canueTimelineScale: canueTimelinePrefetch.scale,
     selectedCanueBoundaryId,
     selectedCanueFile,
     selectedCanueV2Selection,
@@ -308,8 +325,6 @@ export function useCanueController({ activeTab, searchParams }: UseCanueControll
     setShowCanueGraphs,
     canueTimelineEnabled,
     setCanueTimelineEnabled,
-    canueTimelineWindowSize,
-    setCanueTimelineWindowSize,
     selectedCanueGraphKeys,
     canueManifest,
     canueV2Catalog,
@@ -352,6 +367,7 @@ export function useCanueController({ activeTab, searchParams }: UseCanueControll
     handleCanueTimelineDateChange,
     handleCanueTimelineDisable,
     canueTimelinePrefetch,
+    canueTimelineGridScale,
     canuePeriodLabel,
     canueBoundaryData,
     canuePmtilesBoundaryData,
@@ -366,6 +382,8 @@ export function useCanueController({ activeTab, searchParams }: UseCanueControll
     canueBoundaryLayerReady,
     stableCanueBoundaryLayer,
     renderedCanueBoundaryLayer,
+    canueBoundaryShapes,
+    renderedCanueFeatureState,
     renderedCanueFillColor,
     canueMapCenter,
     canueMapZoom,

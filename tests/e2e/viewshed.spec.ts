@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
+import { choose } from './styled-select'
 import { encode, decode } from 'fast-png'
+import { openFigure } from './figure-menu'
 
 test.use({ serviceWorkers: 'block' })
 test.setTimeout(90000)
@@ -101,7 +103,21 @@ test('draws terrain-draped visibility polygons, changes comparison colours, and 
       (await mapState(page))?.areas?.features.some((feature) => feature.properties?.color === '#059669'),
     )
     .toBe(true)
-  await page.getByLabel('Sun time zone').selectOption('UTC')
+  const chart = page.getByRole('img', { name: 'Terrain skyline and current sun altitude' })
+  // FLAT_TILE makes the horizon horizontal, with a zero-height path bounding box.
+  await expect(chart).toBeVisible()
+  const horizon = chart.locator('[data-graphkit="line"]')
+  expect(await horizon.evaluate((node) => (node as SVGPathElement).getTotalLength())).toBeGreaterThan(350)
+  await expect(horizon).toHaveAttribute('stroke', '#e11d48')
+  await openFigure(chart, 'Skyline figure')
+  await page.getByRole('button', { name: 'Edit report figure' }).click()
+  const editor = page.locator('.gk-editor').first()
+  await editor.getByText('Panel 1', { exact: false }).click()
+  await editor.getByLabel('Show Sun', { exact: true }).uncheck()
+  await expect(editor.getByLabel('Show Terrain skyline', { exact: true })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(chart.locator('[data-graphkit="point"]')).toBeVisible()
+  await choose(page.getByLabel('Sun time zone'), 'UTC')
   await page.getByLabel('Sun time', { exact: true }).focus()
   await page.getByLabel('Sun time', { exact: true }).press('Home')
   await expect(page.getByText('00:00', { exact: true })).toBeVisible()
@@ -221,7 +237,7 @@ test.describe('viewshed controls on a phone', () => {
         (await mapState(page))?.areas?.features.some((feature) => feature.properties?.color === '#059669'),
       )
       .toBe(true)
-    await page.getByLabel('Sun time zone').selectOption('UTC')
+    await choose(page.getByLabel('Sun time zone'), 'UTC')
     await page.getByLabel('Sun time', { exact: true }).press('Home')
     await expect(page.getByText('00:00', { exact: true })).toBeVisible()
     await handle.press('Home')

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  buildHarvestQueryUrl,
+  buildInventoryWfsUrl,
+  VLI_WFS_LAYER,
   BC_VISUAL_LAYERS,
   buildInventoryQueryUrl,
   clampQueryBounds,
@@ -95,6 +98,40 @@ describe('buildInventoryQueryUrl', () => {
     expect(
       new URL(buildInventoryQueryUrl(6, bounds, { simplifyDegrees: 0 })).searchParams.get('maxAllowableOffset'),
     ).toBeNull()
+  })
+})
+
+describe('buildHarvestQueryUrl', () => {
+  it('reads cutblocks from the current BCGW service, never the stale whse copy', () => {
+    const url = new URL(buildHarvestQueryUrl([-123.5, 52, -123.3, 52.15]))
+    expect(url.pathname).toBe('/arcgis/rest/services/mpcm/bcgwpub/MapServer/543/query')
+    expect(url.searchParams.get('outFields')).toContain('HARVEST_MID_YEAR_CALENDAR')
+  })
+})
+
+describe('buildInventoryWfsUrl', () => {
+  it('asks the complete WFS layer for a bbox, longitude first, in CQL', () => {
+    const url = new URL(buildInventoryWfsUrl([-121.94, 53.92, -121.92, 53.935]))
+    expect(url.searchParams.get('typeName')).toBe(VLI_WFS_LAYER)
+    expect(url.searchParams.get('bbox')).toBeNull()
+    expect(url.searchParams.get('CQL_FILTER')).toBe("BBOX(GEOMETRY,-121.94,53.92,-121.92,53.935,'EPSG:4326')")
+    expect(url.searchParams.get('propertyName')?.split(',')).toEqual(
+      expect.arrayContaining([
+        'OBJECTID',
+        'VLI_POLYGON_NO',
+        'REC_EVQO_CODE',
+        'REC_EVC_FINAL_VALUE_CODE',
+        'VSU_NUMBER',
+        'GEOMETRY',
+      ]),
+    )
+  })
+
+  it('keeps an over-wide view to the query cap', () => {
+    const filter = new URL(buildInventoryWfsUrl([-130, 49, -115, 59])).searchParams.get('CQL_FILTER')!
+    const [west, south, east, north] = filter.slice('BBOX(GEOMETRY,'.length).split(',').map(Number)
+    expect(east - west).toBeCloseTo(1.5)
+    expect(north - south).toBeCloseTo(1.5)
   })
 })
 
@@ -223,5 +260,30 @@ describe('summariseUnits and unitsToGeoJson', () => {
     expect(collection.features.map((entry) => entry.properties?.rated)).toEqual([1, 1, 0])
     expect(collection.features[0].properties?.vac).toBe('medium')
     expect(collection.features[2].properties?.objectiveId).toBe('')
+  })
+})
+
+describe('parseSensitivityUnits: VSU number', () => {
+  const square = {
+    type: 'Polygon',
+    coordinates: [
+      [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 0],
+      ],
+    ],
+  }
+  const unit = (VSU_NUMBER: unknown) =>
+    parseSensitivityUnits({
+      features: [{ geometry: square, properties: { OBJECTID: 1, VLI_POLYGON_NO: '1529', VSU_NUMBER } }],
+    })[0]
+
+  it('reads 0 as no VSU, so the unit is known by its VLI polygon number', () => {
+    expect(unit(0).vsuNumber).toBeNull()
+    expect(unit('0').vsuNumber).toBeNull()
+    expect(unit(27).vsuNumber).toBe('27')
+    expect(unit(null).vsuNumber).toBeNull()
   })
 })

@@ -1,94 +1,71 @@
-import type { LayerSpecification, Map, SourceSpecification, StyleSpecification } from 'maplibre-gl'
+import type { LayerSpecification, Map } from 'maplibre-gl'
+import type { BasemapChoice } from '@/components/ui/map-satellite-imagery'
 
-export type Basemap = 'vector' | 'satellite' | 'none'
-export const VECTOR_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
+/**
+ * The LiDAR tools take the app's shared basemap choice (`BASEMAP_CHOICES`, `basemapStyles`):
+ * `map` is the app's own map, light or dark with the theme, `satellite` lays Esri imagery under
+ * its labels, `none` is a plain background. A theme or basemap change replaces the style, which
+ * drops every layer a page added itself; `LidarMap` puts the anchors below back and calls the
+ * page's `onStyleReady` to add its layers again.
+ */
+export type Basemap = BasemapChoice
 export const SATELLITE_SERVICE = 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer'
-export const SATELLITE_TILES = `${SATELLITE_SERVICE}/tile/{z}/{y}/{x}`
+
+/** Imagery goes under this, relief under the next, and the LiDAR layers under the labels anchor. */
+export const IMAGERY_ANCHOR = 'lidar-imagery-anchor'
+export const RELIEF_ANCHOR = 'lidar-relief-anchor'
 export const LABEL_ANCHOR = 'basemap-label-anchor'
-export const SATELLITE_LAYER = 'basemap-satellite'
+const ANCHORS = [IMAGERY_ANCHOR, RELIEF_ANCHOR, LABEL_ANCHOR]
 
-export function initialLidarStyle(basemap: Basemap): StyleSpecification {
-  return {
-    version: 8,
-    sources: {
-      [SATELLITE_LAYER]: {
-        type: 'raster',
-        tiles: [SATELLITE_TILES],
-        tileSize: 256,
-        maxzoom: 19,
-        attribution: 'Tiles © Esri — Esri, Vantor, Earthstar Geographics, and the GIS User Community',
-      },
-    },
-    layers: [
-      { id: 'context-background', type: 'background', paint: { 'background-color': '#e8eeeb' } },
-      {
-        id: SATELLITE_LAYER,
-        type: 'raster',
-        source: SATELLITE_LAYER,
-        layout: { visibility: basemap === 'satellite' ? 'visible' : 'none' },
-        paint: { 'raster-fade-duration': 0 },
-      },
-      { id: LABEL_ANCHOR, type: 'background', paint: { 'background-opacity': 0 } },
-    ],
-  }
+/** The anchor layers, bottom to top: invisible backgrounds that only mark places in the stack. */
+export function lidarAnchorLayers(): LayerSpecification[] {
+  return ANCHORS.map((id) => ({ id, type: 'background', paint: { 'background-opacity': 0 } }))
 }
 
-/** Retain only real vector sources; namespace provider IDs away from analysis layers. */
-export function prepareVectorContext(style: StyleSpecification) {
-  if (style.version !== 8 || !Array.isArray(style.layers) || !style.sources) throw Error('Invalid vector basemap style')
-  const sources: Record<string, SourceSpecification> = {}
-  for (const [id, source] of Object.entries(style.sources))
-    if (source.type === 'vector') sources[`basemap-vector-${id}`] = source
-  if (!Object.keys(sources).length) throw Error('The basemap has no vector tile source')
-  const layers: LayerSpecification[] = []
-  for (const layer of style.layers) {
-    if ('source' in layer && (typeof layer.source !== 'string' || !sources[`basemap-vector-${layer.source}`])) continue
-    if (layer.type === 'raster') continue
-    layers.push({
-      ...layer,
-      id: `basemap-vector-${layer.id}`,
-      ...('source' in layer ? { source: `basemap-vector-${layer.source}` } : {}),
-    } as LayerSpecification)
-  }
-  return { sources, layers, glyphs: style.glyphs, sprite: typeof style.sprite === 'string' ? style.sprite : undefined }
+/** The basemap's own layers: everything drawn from one of its vector sources. */
+function basemapLayers(map: Pick<Map, 'getStyle'>) {
+  const style = map.getStyle()
+  const vector = new Set(
+    Object.entries(style?.sources ?? {})
+      .filter(([, source]) => source.type === 'vector')
+      .map(([id]) => id),
+  )
+  return (style?.layers ?? []).filter((layer) => 'source' in layer && vector.has(layer.source as string))
 }
 
-export function installVectorContext(
-  map: Pick<Map, 'setGlyphs' | 'setSprite' | 'getSource' | 'getLayer' | 'addSource' | 'addLayer'>,
-  context: ReturnType<typeof prepareVectorContext>,
+/**
+ * Puts the anchors back under the basemap's first label, in order, on a style that lacks them.
+ * Run on every style load, before anything is placed against them.
+ */
+export function installLidarAnchors(map: Pick<Map, 'getStyle' | 'getLayer' | 'addLayer'>) {
+  const firstLabel = basemapLayers(map).find((layer) => layer.type === 'symbol')?.id
+  for (const layer of lidarAnchorLayers()) if (!map.getLayer(layer.id)) map.addLayer(layer, firstLabel)
+}
+
+/** The labels this module hid, per map, so showing them again leaves the style's own hidden ones hidden. */
+const hiddenLabels = new WeakMap<object, Set<string>>()
+
+/**
+ * Shows or hides the basemap's labels. `freshStyle` after a style load: the new style's layers
+ * carry their own visibility, so nothing hidden on the old one is remembered.
+ */
+export function applyBasemapLabels(
+  map: Pick<Map, 'getStyle' | 'getLayer' | 'setLayoutProperty'>,
+  labels: boolean,
+  freshStyle = false,
 ) {
-  if (context.glyphs) map.setGlyphs(context.glyphs)
-  if (context.sprite) map.setSprite(context.sprite)
-  for (const [id, source] of Object.entries(context.sources)) if (!map.getSource(id)) map.addSource(id, source)
-  for (const layer of context.layers)
-    if (!map.getLayer(layer.id)) map.addLayer(layer, layer.type === 'symbol' ? LABEL_ANCHOR : 'analysis-height')
-}
-
-/** Change context visibility in place: never replace the style or unload LiDAR layers. */
-export function applyBasemap(
-  map: Pick<Map, 'setLayoutProperty' | 'setPaintProperty'>,
-  layers: LayerSpecification[],
-  basemap: Basemap,
-  labels = true,
-) {
-  map.setLayoutProperty(SATELLITE_LAYER, 'visibility', basemap === 'satellite' ? 'visible' : 'none')
-  for (const layer of layers) {
-    const visible = layer.type === 'symbol' ? labels && basemap !== 'none' : basemap === 'vector'
-    map.setLayoutProperty(layer.id, 'visibility', visible ? (layer.layout?.visibility ?? 'visible') : 'none')
-    if (layer.type === 'symbol') {
-      map.setPaintProperty(layer.id, 'text-color', basemap === 'satellite' ? '#f8fafc' : layer.paint?.['text-color'])
-      map.setPaintProperty(
-        layer.id,
-        'text-halo-color',
-        basemap === 'satellite' ? '#17202b' : layer.paint?.['text-halo-color'],
-      )
-      map.setPaintProperty(
-        layer.id,
-        'text-halo-width',
-        basemap === 'satellite' ? 1.4 : layer.paint?.['text-halo-width'],
-      )
+  let hidden = hiddenLabels.get(map)
+  if (!hidden || freshStyle) hiddenLabels.set(map, (hidden = new Set()))
+  if (labels) {
+    for (const id of hidden) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'visible')
+    hidden.clear()
+    return
+  }
+  for (const layer of basemapLayers(map))
+    if (layer.type === 'symbol' && layer.layout?.visibility !== 'none') {
+      map.setLayoutProperty(layer.id, 'visibility', 'none')
+      hidden.add(layer.id)
     }
-  }
 }
 
 export interface ImageryCitation {

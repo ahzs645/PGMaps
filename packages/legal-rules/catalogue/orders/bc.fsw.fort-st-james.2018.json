@@ -1,0 +1,39 @@
+{
+  "format": "pgmaps-order-text/v1",
+  "source": "bc.fsw.fort-st-james.2018",
+  "title": "Fisheries Sensitive Watershed Order, Fort St. James (F-7-006–008 and F-7-010–018), 2018",
+  "url": "https://www.env.gov.bc.ca/wld/frpa/fsw/order/f-7-006_to_f-7-008_AND_f-7-010_to_f-7-018.pdf",
+  "madeUnder": "Government Actions Regulation s. 14",
+  "made": "2018-03-12",
+  "transcribedFrom": "Selected excerpts from the published order PDF. Decision date from the provincial register.",
+  "transcribedOn": "2026-12-20",
+  "notes": [
+    "Selected passages only. Verify the mapped unit, all objectives, applicable plans, exceptions and amendments with the district."
+  ],
+  "provisions": [
+    {
+      "id": "Schedule 2, Table 1",
+      "heading": "Nine creeks, combined-unit objectives 1–8",
+      "page": 5,
+      "quotes": [
+        "for the combined areas of the Units"
+      ]
+    },
+    {
+      "id": "Schedule 2, objectives 5–6",
+      "heading": "Unit 1 harvest and new access restrictions for Table 1 watersheds",
+      "page": 5,
+      "quotes": [
+        "Within Unit 1 of each FSW, do not conduct timber harvesting."
+      ]
+    },
+    {
+      "id": "Schedule 2, Table 2",
+      "heading": "Frypan, Lovell and Ankwill creeks, objectives 1–8",
+      "page": 6,
+      "quotes": [
+        "as listed in Table 2"
+      ]
+    }
+  ]
+}

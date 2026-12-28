@@ -1,0 +1,3 @@
+block,footprint_id,scale_footprint_id,definition,scale_definition,net_ha,forecast_m3,scaled_m3
+synthetic-1,test-area-1,test-area-1,test-v1,test-v1,1,85,100
+synthetic-2,test-area-2,test-area-2,test-v1,test-v1,2,215,200

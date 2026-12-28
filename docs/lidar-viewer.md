@@ -1,8 +1,35 @@
 # LiDAR forest and structures workbench
 
+Start with the [LiDAR processing and inventory guide](research/lidar-workflows.md) for the viewer walkthrough, commands, full-tile GPU result, BCTS estimates and validation limits.
+
 `/dev/lidar/` is a native PGMaps page. The same React workspace is built by
 `npm run lidar:preview:build` for the private Sites preview. There is no iframe,
 embedded upstream application, or second copy of the workspace implementation.
+
+For the two-date Plumas example, see [Compare repeat LiDAR surveys](lidar-change.md)
+at `/dev/lidar/change/`. To walk through one hectare of it at eye level, see
+[Walk a LiDAR hectare](lidar-walk.md) at `/dev/lidar/walk/`.
+
+See the [CPU measurements, GPU options and FAIB comparison](research/lidar-processing-and-faib.md)
+for a full-tile benchmark, a one-hectare height experiment and the steps toward provincial products.
+The [Hugging Face T4 and multicore tests](research/lidar-compute-benchmarks.md)
+compare raster, species, tree model and browser workloads separately.
+The [regional FAIB comparison](research/lidar-faib-regional.md) covers five experimental
+BC Albers sheets, three provincial references and follow-up device measurements.
+
+## Tree inventory and regional products
+
+Open Tree inventory at `/dev/lidar/inventory/` and choose core `7-25` to compare the seven saved methods, four experimental watersheds and two crown split options. The [method decision and measured results](research/lidar-tree-decision.md) explain the distinct tests for speed, tree isolation and provincial agreement. The Mapsheet 093G086444 extension covers six forest cores. Existing reviews retain their original IDs.
+
+Use **Browse** to look up a full candidate ID or a local ID such as `faib-watershed:7-25:52`. Enable points and use **Compare by shared returns** in the Tree panel to open a counterpart in another method. The [tree identity audit and timings](research/lidar-tree-identity.md) explain how to interpret the numbers and join exported point and section CSVs to the inventory.
+
+Select **Point-cloud assessment** under Colour for the [individual crown checks](research/lidar-tree-assessments.md). The Tree panel shows canopy shape, raw and filtered heights, model overlap and any visual notes. Use Browse to find disagreements. Reviewer decisions stay separate.
+
+To [compare proposed crown splits](research/lidar-crown-refinement.md), choose **FAIB-style peaks + PGMaps watershed** and search for `#52` in Browse. Select the result and compare the original with each conservative or balanced group. Only tops in the current selection appear. Use the full sheet to review clipped groups.
+
+To [inspect a cross-section](research/lidar-crown-sections.md), open **Points & profile** and select **Cross-section**. The map above the profile marks the strip. Change its rotation, width and offset, then use **Section CSV** to save just those returns. Selecting **Cross-section** again restores the 3D view.
+
+In Canopy at `/dev/lidar/canopy/`, select **Map → FAIB-style products**. Pick one of the 1 m surfaces or 60 forestry metrics at 20 m and toggle the independent treetop overlay. Click to inspect values. The browser loads individual compressed grids on demand. The metre grids use centimetres or hundredths of a percentage point, with missing cells transparent. The 20 m grids retain their float32 values. Map corners are transformed from EPSG 3153 and clicks use the projected source lattice. These experimental layers require independent validation.
 
 ## Architecture and ownership
 
@@ -17,8 +44,12 @@ embedded upstream application, or second copy of the workspace implementation.
 - `scripts/lidar/`: reproducible batch processing, version-pinned dependencies,
   actual GeoLibre WASI runs, scientific checks and publication. Heavy processing
   does not rerun whenever someone opens the page.
-- `scripts/prepare-lidar.py`: the complete original cloud's EPT index. No source
-  points are removed from this visualization dataset.
+- `vendor/pgmaps-lidar-data`: the complete original cloud's EPT index, built and published
+  by that repository. No source points are removed from this visualization dataset. A
+  Release stores the tiles and its GitHub Pages site serves them, because browsers cannot
+  read Release assets: GitHub sends no CORS headers on those downloads. The viewer loads
+  them at runtime, so they are not in this site's deployment. Set `VITE_LIDAR_CLOUD_BASE`
+  to use other tiles.
 - `lidar-preview/`: a small entrypoint importing the same workspace for Sites.
   Sites is a hosting adapter, not the source of the analytical methods.
 
@@ -31,7 +62,8 @@ the dataset-specific pipeline to another tile.
 
 ## Source and audit
 
-- Supplied source: <https://drive.google.com/file/d/12HM0-w7PNe_cC1t-ThLrFoBZngr4jgfI/view>
+- Source: LidarBC 2024 point cloud, tile 093G086 4.4.4 (<https://nrs.objectstore.gov.bc.ca/gdwuts/093/093g/2024/pointcloud/bc_093g086_4_4_4_xyes_8_utm10_20240713_20240713.laz>,
+  listed in the [LidarBC index](https://lidar.gov.bc.ca/pages/download-discovery))
 - File: `bc_093g086_4_4_4_xyes_8_utm10_20240713_20240713.laz`
 - SHA-256: `f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf`
 - LAS 1.4 / point format 6; 84,608,005 points; 550,572,701 compressed bytes.
@@ -67,8 +99,8 @@ DSM: maximum valid return elevation per 1 m cell. The canopy-height proxy is
 vegetation is unclassified, structures can remain in this elevated-surface
 height raster. The downloadable DSM retains supported-cell absolute elevations.
 
-The processed footprint covers 228.544 ha; height estimates cover 227.993 ha
-(99.759% of observed cells). Median elevated-cell height (>2 m, excluding detected
+The processed footprint covers 228.544 ha; height estimates cover 227.988 ha
+(99.757% of observed cells). Median elevated-cell height (>2 m, excluding detected
 roof patches) is 20.246 m; P95 is 29.247 m. These are grid-area statistics, not
 field-measured tree heights.
 
@@ -144,6 +176,10 @@ unbounded attempt.
 
 ## Running and validation
 
+For the standalone viewer, initialize the pinned toolkit and JSON URL submodules and run `npm ci --ignore-scripts` followed by `npm run ci:prepare` in a checkout with the build dependencies. The standalone entry uses the application's theme provider, toolkit stylesheet and MapLibre worker entry. Keep the exact `maplibre-gl` alias aligned with the root Vite configuration so the build emits the worker. Run `npm run lidar:preview:build` to create `dist-lidar-preview/`. The host must route tool URLs to its index and serve the analysis and point cloud under `/data/`. For a local copy of the published analysis, `npm run lidar:fetch-analysis` checks the deployment's checksums and replaces the local analysis directory.
+
+A standalone smoke test can use a plain background style and the checksum-verified analysis files. Open `/dev/lidar/inventory/` and inspect `faib-watershed:7-25:52`. A 2 m, 0° section at offset zero should export 605 rows plus the header. In `/dev/lidar/canopy/`, open **Map**, select **Canopy height · chm**, inspect a supported cell and enable **Treetops ≥4 m**. Check for a value in metres at 1 m resolution and successful requests for the MapLibre worker, canopy grid and treetop grid. The plain style avoids a dependency on third-party basemap availability during this check.
+
 Create a Python environment and install `scripts/lidar/requirements.txt`, then:
 
 ```sh
@@ -206,6 +242,10 @@ ground-support review, and imagery source dates are available at the study-tile
 centre. Switching context preserves the map and LiDAR session. See
 [the research and validation record](research/lidar-basemap-review.md) for sources,
 coverage checks, scientific limits and prioritized follow-on work.
+
+Each of these maps saves as a web page with its grids and returns in it, to read, compare and profile without PGMaps:
+see _Grids and point clouds_ in [saving a map](map-html.md). What each page hands over is in
+`src/pages/dev-lidar/carried.ts`.
 
 The private Sites host uses the same compiled React entrypoint. Its small Worker
 proxies the two private static tile bundles using server-only service credentials.

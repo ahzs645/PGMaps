@@ -1,6 +1,11 @@
 import type { DriveState } from './Sidebar'
 import type { ForestHistoryData } from './bcForestHistory'
 import type { RegrowthStand } from './regrowth'
+import { DEFAULT_LOCALE, formatMeasure } from '@/lib/format'
+import { ToolSection } from '@/components/ui/tool-section'
+import { Button } from '@/components/ui/button'
+import { CheckboxField, NumberField } from '@/components/ui/form-field'
+import { CollapsibleSection, InlineAlert } from '@/components/ui/map-panels'
 
 type Props = {
   drive: DriveState
@@ -12,109 +17,119 @@ type Props = {
   unknown: number
   retry: () => void
 }
+const metres = (value: number | null | undefined) =>
+  formatMeasure(value, 'm', { minimumFractionDigits: 1, maximumFractionDigits: 1, fallback: 'unknown' })
+
 export function RegrowthControls({ drive, update, year, loading, data, stands, unknown, retry }: Props) {
+  const count = (basis: RegrowthStand['basis']) => stands.filter((s) => s.basis === basis).length
   return (
-    <div className="rounded border p-2 text-xs space-y-2" aria-label="Existing forest and regrowth">
-      <label className="flex gap-2">
-        <input
-          type="checkbox"
+    <ToolSection
+      title="Existing forest and regrowth"
+      aria-label="Existing forest and regrowth"
+      className="space-y-2 text-xs"
+      actions={
+        <CheckboxField
+          label="Load"
+          aria-label="Load existing forest for this route"
+          labelClassName="items-center text-xs text-muted-foreground"
           checked={drive.existingForest}
-          onChange={(e) => update({ existingForest: e.target.checked, playing: false })}
+          onCheckedChange={(existingForest) => update({ existingForest, playing: false })}
         />
-        Load existing forest for this route
-      </label>
-      <p role="status">
+      }
+      help={
+        <>
+          Harvest, planting and forest-cover records from DataBC set the drawn trees&rsquo; heights for {year}.
+          Projections add the assumed growth since the recorded year; turn them off to use the recorded height. Planting
+          and harvest estimates start at 0.3 m and assume regeneration after the delay, which does not confirm planting.
+          Growth stops at the regional stand height without shrinking a taller recorded tree, and a partial harvest
+          keeps an illustrative share of mature trees. Counts are source polygons, not coverage; newer overlapping
+          records win. Spacing, survival and growth are illustrative, and the assessment numbers never use them.
+        </>
+      }
+    >
+      <p role="status" className="text-2xs text-muted-foreground">
         {loading
           ? 'Loading harvest, planting and forest-cover records…'
-          : `${stands.filter((s) => s.basis === 'recorded').length} recorded heights · ${stands.filter((s) => s.basis === 'height projection').length} projected heights · ${stands.filter((s) => s.basis === 'planting estimate').length} planting estimates · ${stands.filter((s) => s.basis === 'harvest estimate').length} harvest-age estimates`}
+          : `${count('recorded')} recorded heights · ${count('height projection')} projected heights · ${count('planting estimate')} planting estimates · ${count('harvest estimate')} harvest-age estimates`}
       </p>
       {unknown > 0 && (
-        <p>{unknown} records lack a usable height/date/clearcut share; other available forest context is retained.</p>
-      )}
-      {data?.issues.map((issue) => (
-        <p role="alert" key={issue}>
-          {issue}
+        <p className="text-2xs text-muted-foreground">
+          {unknown} records lack a usable height, date or clearcut share.
         </p>
-      ))}
-      {!!data?.issues.length && (
-        <button
-          className="rounded border px-2 py-1"
-          onClick={() => {
-            update({ playing: false })
-            retry()
-          }}
-        >
-          Retry forest data
-        </button>
       )}
-      <label className="flex gap-2">
-        <input
-          type="checkbox"
-          checked={drive.projectRecordedHeights}
-          onChange={(e) => update({ projectRecordedHeights: e.target.checked, playing: false })}
-        />
-        Project older heights to visual year
-      </label>
-      <label className="block">
-        Assumed height growth (m/year)
-        <input
+      {!!data?.issues.length && (
+        <InlineAlert tone="warning">
+          <div role="alert" className="space-y-1">
+            {data.issues.map((issue) => (
+              <p key={issue}>{issue}</p>
+            ))}
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            touchSize="default"
+            className="mt-2"
+            onClick={() => {
+              update({ playing: false })
+              retry()
+            }}
+          >
+            Retry forest data
+          </Button>
+        </InlineAlert>
+      )}
+      <CheckboxField
+        label={`Project older heights to ${year}`}
+        aria-label="Project older heights to visual year"
+        checked={drive.projectRecordedHeights}
+        onCheckedChange={(projectRecordedHeights) => update({ projectRecordedHeights, playing: false })}
+      />
+      {/* Numbers hold a partial or out-of-range draft and settle on blur, so a value can be cleared and retyped. */}
+      <div className="grid grid-cols-2 gap-2">
+        <NumberField
+          label="Growth"
           aria-label="Assumed height growth"
-          type="number"
-          min="0.1"
-          max="1"
-          step="0.05"
-          className="ml-2 w-16 rounded border bg-background px-1"
+          suffix="m/yr"
+          min={0.1}
+          max={1}
+          step={0.05}
           value={drive.growthMetersPerYear}
-          onChange={(e) => {
-            const n = Number(e.target.value)
-            if (Number.isFinite(n) && n >= 0.1 && n <= 1) update({ growthMetersPerYear: n, playing: false })
-          }}
+          onValueChange={(growthMetersPerYear) => update({ growthMetersPerYear, playing: false })}
         />
-      </label>
-      <label className="block">
-        Regeneration delay after harvest (years)
-        <input
+        <NumberField
+          label="Regrowth delay"
           aria-label="Regeneration delay"
-          type="number"
-          min="0"
-          max="10"
-          step="1"
-          className="ml-2 w-12 rounded border bg-background px-1"
+          suffix="yr"
+          min={0}
+          max={10}
+          step={1}
           value={drive.regenerationLagYears}
-          onChange={(e) => {
-            const n = Number(e.target.value)
-            if (Number.isFinite(n) && n >= 0 && n <= 10) update({ regenerationLagYears: n, playing: false })
-          }}
+          onValueChange={(regenerationLagYears) => update({ regenerationLagYears, playing: false })}
         />
-      </label>
-      <p>
-        Visual year {year}. Projections add assumed growth since the recorded year; turn them off to use the original
-        height. Planting/harvest estimates start at 0.3 m. Growth is capped at the regional stand height, without
-        reducing a taller recorded tree. Harvest estimates assume regeneration after the delay; they do not confirm
-        planting. Partial harvest retains an illustrative mature-tree share.
-      </p>
-      <p>
-        Counts are source polygons, not coverage percentages. Newer overlapping records take priority. Outside the
-        lookup, other inventory or regional assumptions apply. Tree spacing, survival and growth are illustrative;
-        assessment numbers do not use these estimates.
-      </p>
+      </div>
       {!!stands.length && (
-        <details>
-          <summary className="cursor-pointer">Height sources and dates</summary>
+        <CollapsibleSection
+          label="Height sources and dates"
+          className="-mx-3 border-b-0 border-t border-border/60 bg-transparent text-2xs"
+          contentClassName="px-3 pb-1"
+        >
           <ul className="max-h-40 overflow-y-auto">
             {stands.slice(0, 30).map((s) => (
-              <li key={s.recordId} className="py-1 break-words">
-                {s.basis} · {s.heightMeters?.toFixed(1)} m · {s.referenceYear ?? 'date unknown'} · {s.recordId}
-                {s.basis === 'height projection' && ` (recorded ${s.recordedHeightMeters?.toFixed(1)} m)`}
+              <li key={s.recordId} className="break-words py-0.5">
+                {s.basis} · {metres(s.heightMeters)} · {s.referenceYear ?? 'date unknown'} · {s.recordId}
+                {s.basis === 'height projection' && ` (recorded ${metres(s.recordedHeightMeters)})`}
               </li>
             ))}
           </ul>
           {stands.length > 30 && <p>Showing 30 of {stands.length} records.</p>}
-        </details>
+          {data && (
+            <p className="mt-1 text-muted-foreground">
+              DataBC harvest, RESULTS planting and forest cover · loaded{' '}
+              {new Date(data.retrievedAt).toLocaleString(DEFAULT_LOCALE)}
+            </p>
+          )}
+        </CollapsibleSection>
       )}
-      {data && (
-        <p>DataBC harvest + RESULTS planting/forest cover · loaded {new Date(data.retrievedAt).toLocaleString()}</p>
-      )}
-    </div>
+    </ToolSection>
   )
 }

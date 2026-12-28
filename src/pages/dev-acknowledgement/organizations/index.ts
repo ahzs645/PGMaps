@@ -31,6 +31,8 @@ export type OrgCampus = {
   longitude: number
   /** Nations the org names for this campus (from the org's own materials). */
   acknowledges: string[]
+  /** Official source for this site when the organisation-wide link covers a different scope. */
+  sourceUrl?: string
   /**
    * Optional display label for the kind of location (e.g. "Campus", "Office",
    * "Satellite"). When unset, the UI falls back to `inferLocationType(name)`.
@@ -60,6 +62,8 @@ export type OrgRecord = {
   name: string
   sector: OrgSector
   framing: OrgFraming
+  /** Default geographic label for a regional draft. */
+  regionName?: string
   /** Nations the org names institution-wide (union across sites). */
   acknowledges: string[]
   /** Official page where the full wording lives. */
@@ -75,6 +79,32 @@ export type OrgRecord = {
   statement?: string
   /** Whether `statement` is a full exact source statement, exact excerpt, or not found. */
   statementKind?: 'exact_statement' | 'exact_excerpt' | 'not_found'
+  /** The statement says its other names are part of the one Nation in `territoryOf`. */
+  territoryIncludes?: boolean
+  /**
+   * Set when the words come from somewhere other than an adopted acknowledgment: the text of a plan,
+   * a draft, or minutes reporting what was said. Such wording is evidence to review and never selects
+   * a Nation by itself.
+   */
+  statementBasis?: 'plan_text' | 'draft' | 'minutes'
+  /** What a reader should know about the wording: two versions in use, an old date, how it was read. */
+  statementCaveat?: string
+  /** When the source was published or last changed, as far as it says (YYYY, YYYY-MM or YYYY-MM-DD). */
+  sourceDate?: string
+  /** When the source was last read (YYYY-MM-DD). */
+  retrieved?: string
+  /**
+   * The names in `acknowledges` the statement places on the territory, when it also recognizes others.
+   * Without it, everyone named is taken as the statement's territory holders.
+   */
+  territoryOf?: string[]
+  /**
+   * The exact words in `statement` about the land of those named in `territoryOf`, when the statement
+   * describes others' land differently. "Unceded" and the like are read from here alone.
+   */
+  territoryExcerpt?: string
+  /** Others whose land the statement describes in words of its own, e.g. the wider people's. */
+  alsoTerritoryOf?: Array<{ names: string[]; excerpt: string }>
   campuses: OrgCampus[]
 }
 
@@ -84,3 +114,13 @@ export const organizations: OrgRecord[] = Object.values(modules)
   .map((mod) => mod.default)
   .filter((org): org is OrgRecord => Boolean(org && org.id && org.name))
   .sort((left, right) => left.name.localeCompare(right.name))
+
+export function organizationSources(org: OrgRecord) {
+  const sources = [{ title: org.name, url: org.sourceUrl }]
+  for (const location of org.campuses) {
+    if (location.sourceUrl && !sources.some(({ url }) => url === location.sourceUrl)) {
+      sources.push({ title: location.name, url: location.sourceUrl })
+    }
+  }
+  return sources
+}

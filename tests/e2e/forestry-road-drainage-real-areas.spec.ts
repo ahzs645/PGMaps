@@ -1,3 +1,4 @@
+import { openWorkbench } from './road-workbench'
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { analyzeRoad, nearestStation } from '../../src/pages/dev-forestry-roads/engine'
@@ -9,6 +10,9 @@ import {
 } from '../../src/pages/dev-forestry-roads/drainageRun'
 import { formatRoadStation } from '../../src/pages/dev-forestry-roads/Charts'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
+import { openDrainageInputs } from './road-drainage-inputs'
+import { choose } from './styled-select'
+import { culvertDetails } from './road-culverts'
 
 const root = process.env.PGMAPS_ROAD_DRAINAGE_PROJECT_DIR
 test.skip(!root, 'Supply the directory containing the actual Kamloops and Vernon exported road projects.')
@@ -121,13 +125,13 @@ async function detail(page: Page) {
   const tabs = page.getByRole('tablist', { name: 'Visible road pane', exact: true })
   if (await tabs.isVisible()) await tabs.getByRole('tab', { name: 'Detail', exact: true }).click()
   const select = page.getByRole('combobox', { name: 'Road detail view', exact: true })
-  if (!(await select.innerText()).includes('Drainage')) {
-    await select.click()
-    await page.getByRole('option', { name: 'Drainage', exact: true }).click()
-  }
+  if ((await select.getAttribute('data-value')) !== 'drainage') await choose(select, { label: 'Drainage' })
 }
 
 async function field(page: Page, label: string, value: number) {
+  // The drainage inputs fold when the first run starts.
+  if (label === 'Upslope buffer (m)' || label === 'Rainfall (mm/h)')
+    await openDrainageInputs(page.getByTestId('road-drainage'))
   const input = page.getByLabel(label, { exact: true })
   await input.fill(String(value))
   await input.press('Tab')
@@ -200,7 +204,7 @@ for (const area of ['kamloops-desktop', 'vernon-mobile'])
         await page.route('https://basemaps.cartocdn.com/**', (route) =>
           route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
         )
-        await page.goto('/dev/forestry/road-design?example=training')
+        await openWorkbench(page, '/dev/forestry/road-design?example=training')
         await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
         const chooser = page.waitForEvent('filechooser')
         await page.getByRole('button', { name: 'Open', exact: true }).click()
@@ -259,6 +263,7 @@ for (const area of ['kamloops-desktop', 'vernon-mobile'])
               .getByRole('tab', { name: 'Drainage', exact: true })
               .click()
             if (add) await page.getByRole('button', { name: 'Add culvert at station', exact: true }).click()
+            await culvertDetails(page, 'Geometry')
             await page.getByLabel('Culvert 1 name', { exact: true }).fill('Illustrative test pipe; not field data')
             await field(page, 'Culvert 1 station (m)', chainage)
             await field(page, 'Culvert 1 diameter (m)', diameterM)

@@ -1,12 +1,8 @@
 import { bucketIndex, quantileBreaks } from './correlation'
 import { hexToRgb, rgbToHex } from '@/lib/color'
 
-export const BIVARIATE_3X3_PALETTE: string[][] = [
-  ['#e8e8e8', '#b5d3e7', '#6c83b5'],
-  ['#e4acac', '#ad9ea5', '#7d6892'],
-  ['#c85a5a', '#985356', '#574249'],
-]
-
+import { BIVARIATE_3X3_PALETTE } from '@/lib/mapApps/defaults'
+export { BIVARIATE_3X3_PALETTE }
 export const BIVARIATE_NEUTRAL_FILL = '#3f3f46'
 
 export interface BivariateBreaks {
@@ -32,6 +28,7 @@ export function getBivariateColor(x: number, y: number, breaks: BivariateBreaks)
 export const RESIDUAL_NEGATIVE_COLOR = '#1d4ed8'
 export const RESIDUAL_NEUTRAL_COLOR = '#f1f5f9'
 export const RESIDUAL_POSITIVE_COLOR = '#b91c1c'
+export const RESIDUAL_GRADIENT = [RESIDUAL_NEGATIVE_COLOR, RESIDUAL_NEUTRAL_COLOR, RESIDUAL_POSITIVE_COLOR]
 
 function lerpColor(a: string, b: string, t: number): string {
   const ra = hexToRgb(a)

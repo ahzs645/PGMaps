@@ -3,23 +3,18 @@
   "name": "City of North Vancouver",
   "sector": "municipality",
   "framing": "single_specific",
-  "sourceUrl": "https://www.cnv.org/City-Hall/Truth-and-Reconciliation",
+  "sourceUrl": "https://www.cnv.org/City-Hall/About/Truth-and-Reconciliation",
+  "retrieved": "2026-12-22",
   "note": "Traditional and unceded territories of the Squamish and Tsleil-Waututh Nations.",
-  "statement": "We respectfully acknowledge that we live and work on the traditional and unceded territories of the Sḵwx̱wú7mesh (Squamish) and səlilwətaɬ (Tsleil-Waututh) Nations.",
+  "statement": "We respectfully acknowledge that we live and work on the traditional and unceded territories of the Sḵwx̱wú7mesh (Squamish) and səlilwətaɬ (Tsleil-Waututh) Nations. The City of North Vancouver is committed to reconciliation with these Nations, who have lived on these lands since time immemorial.",
   "statementKind": "exact_statement",
-  "acknowledges": [
-    "Squamish",
-    "Tsleil-Waututh"
-  ],
+  "acknowledges": ["Sḵwx̱wú7mesh (Squamish)", "səlilwətaɬ (Tsleil-Waututh)"],
   "campuses": [
     {
       "name": "City Hall",
-      "latitude": 49.32,
-      "longitude": -123.073,
-      "acknowledges": [
-        "Squamish",
-        "Tsleil-Waututh"
-      ]
+      "latitude": 49.3208,
+      "longitude": -123.0735,
+      "acknowledges": ["Sḵwx̱wú7mesh (Squamish)", "səlilwətaɬ (Tsleil-Waututh)"]
     }
   ]
 }

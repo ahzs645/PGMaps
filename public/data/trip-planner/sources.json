@@ -1,0 +1,19 @@
+{
+  "roads": {
+    "source": "National Road Network, British Columbia, edition 14 (GeoBase, Statistics Canada, 2018)",
+    "url": "https://open.canada.ca/data/en/dataset/3d282116-e556-400c-9306-ca1a3cada77f",
+    "license": "Open Government Licence - Canada",
+    "note": "Freeways, highways, arterials, collectors, ramps and ferries only, thinned to 25 m. This edition states no one-way streets or speed limits. 83 straight links under 900 m stand in for local streets, mostly at ferry ramps."
+  },
+  "elevations": {
+    "source": "Terrain Tiles (Mapzen terrarium), zoom 11",
+    "url": "https://registry.opendata.aws/terrain-tiles/",
+    "note": "Averaged along about 400 m of road. Bridges, tunnels and deep cuts read as the ground around them."
+  },
+  "cameras": {
+    "source": "BC HighwayCams (DriveBC, BC Ministry of Transportation and Transit)",
+    "url": "https://catalogue.data.gov.bc.ca/dataset/bc-highway-cams",
+    "license": "Open Government Licence - British Columbia",
+    "note": "1056 cameras in service when the list was read. Pictures are read live from DriveBC."
+  }
+}

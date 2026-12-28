@@ -1,0 +1,8 @@
+{
+  "cli": { "version": "28.3.1", "promptToConfigurePushNotifications": false },
+  "submit": {
+    "testflight": {
+      "ios": { "ascAppId": "6846574919", "appleTeamId": "6347A46LMY", "bundleIdentifier": "com.ahmadjalil.pgmaps" }
+    }
+  }
+}

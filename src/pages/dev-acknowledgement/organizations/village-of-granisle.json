@@ -1,0 +1,22 @@
+{
+  "id": "village-of-granisle",
+  "name": "Village of Granisle",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://granisle.civicweb.net/document/11706",
+  "sourceDate": "2026-12",
+  "retrieved": "2026-12-23",
+  "note": "Regular council agenda of December 16, 2026, a scan read by eye.",
+  "statement": "Acknowledging with respect and gratitude that we are meeting on the traditional territory of the Lake Babine Nation and further acknowledge the Nedoat’s and the Bear clan as knowledge keepers of the lands where we all live, work and recreate.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "Read by eye from a scanned agenda, which also recognizes the Nedoat’s and the Bear clan.",
+  "acknowledges": ["Lake Babine Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 54.88566,
+      "longitude": -126.20703,
+      "acknowledges": ["Lake Babine Nation"]
+    }
+  ]
+}

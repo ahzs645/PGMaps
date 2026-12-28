@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { pickColor } from './color-field'
+import { choose } from './styled-select'
 
 const portal = 'https://nechakowatershed-portal.ca'
 const points = {
@@ -71,12 +73,12 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Add stations.geojson to map', exact: true }).click()
     await expect(page).toHaveURL(/view=layers/)
     await expect(page.getByText('Station A', { exact: true })).toBeVisible()
-    await page.getByLabel('Color for stations.geojson').fill('#2563eb')
+    await pickColor(page, 'Color for stations.geojson', '#2563eb')
     await page.getByRole('button', { name: 'Run geometry operation' }).click()
     await expect(page.getByText('buffer: stations.geojson (1)', { exact: false })).toBeVisible()
     await page.getByRole('button', { name: 'Undo vector edit', exact: true }).click()
     await expect(page.getByText('buffer: stations.geojson (1)', { exact: false })).toHaveCount(0)
-    await page.getByLabel('Drawing mode').selectOption('Point')
+    await choose(page.getByLabel('Drawing mode'), 'Point')
     await page.locator('.maplibregl-canvas').click({ position: { x: 150, y: 180 } })
     await expect(page.getByText('1 vertices; click the map to place them.')).toBeVisible()
     await page.getByRole('button', { name: 'Finish drawing', exact: true }).click()
@@ -141,16 +143,28 @@ for (const width of [1440, 390]) {
       ).join('\n') +
       '\ninvalid,A,1,2'
     await page.getByLabel('Monitoring CSV', { exact: true }).setInputFiles(upload('monitoring.csv', csv, 'text/csv'))
-    await page.getByLabel('Primary measurement', { exact: true }).selectOption('temp')
-    await page.getByLabel('Secondary measurement', { exact: true }).selectOption('level')
+    await choose(page.getByLabel('Primary measurement', { exact: true }), 'temp')
+    await choose(page.getByLabel('Secondary measurement', { exact: true }), 'level')
     await page.getByLabel('Primary unit', { exact: true }).fill('°C')
-    await page.getByLabel('Secondary unit', { exact: true }).fill('m')
+    const secondaryUnit = 'cubic metres per second'
+    await page.getByLabel('Secondary unit', { exact: true }).fill(secondaryUnit)
     await expect(
       page.getByText('54 valid observations · 1 rejected rows · 0 duplicate station/timestamps'),
     ).toBeVisible()
-    await expect(page.getByLabel('line monitoring chart')).toBeVisible()
-    await page.getByLabel('Monitoring chart type').selectOption('bar')
-    await expect(page.getByLabel('bar monitoring chart')).toBeVisible()
+    const chart = page.getByLabel('line monitoring chart')
+    await expect(chart).toBeVisible()
+    await expect(chart.locator('[data-graphkit="right-axis"]')).toHaveCount(1)
+    await expect(chart.locator('[data-graphkit="line"]')).toHaveCount(2)
+    const unit = chart.locator('..').getByText(secondaryUnit, { exact: true })
+    await expect(unit).toBeVisible()
+    const labelBox = (await unit.boundingBox())!
+    const plotBox = (await chart.boundingBox())!
+    expect(labelBox.y + labelBox.height).toBeLessThanOrEqual(plotBox.y)
+    expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(plotBox.x + plotBox.width + 1)
+    await choose(page.getByLabel('Monitoring chart type'), 'bar')
+    const bars = page.getByLabel('bar monitoring chart')
+    await expect(bars.locator('[data-graphkit="right-axis"]')).toHaveCount(1)
+    await expect(bars.locator('[data-graphkit="bar"]').first()).toBeVisible()
     await page.getByRole('button', { name: 'Next observations', exact: true }).click()
     await expect(page.getByText('54 filtered observations · Page 2 of 2')).toBeVisible()
     const csvDownload = page.waitForEvent('download')
@@ -161,7 +175,7 @@ for (const width of [1440, 390]) {
     // Search opens on the unified public-content search; the portal's own
     // expression and geographic search is the "Live portal submissions" type.
     await page.getByRole('tab', { name: 'Live portal submissions', exact: true }).click()
-    await page.getByLabel('Search geographic limit').selectOption('extent')
+    await choose(page.getByLabel('Search geographic limit'), 'extent')
     await page.getByRole('button', { name: 'Search portal', exact: true }).click()
     await expect(page.getByRole('button', { name: '73', exact: true })).toBeVisible()
     const sent = requests.find((item) => item.path.endsWith('getSearchResults.php'))!
@@ -183,7 +197,7 @@ for (const width of [1440, 390]) {
     ).toBe('73')
     expect(await page.locator('script').filter({ hasText: 'do not execute' }).count()).toBe(0)
     // Submission resources open in a modal; close it before returning to the tabs.
-    await submission.getByRole('contentinfo').getByRole('button', { name: 'Close', exact: true }).click()
+    await submission.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(submission).toBeHidden()
     await page.getByRole('tab', { name: 'Monitoring', exact: true }).click()
     await expect(

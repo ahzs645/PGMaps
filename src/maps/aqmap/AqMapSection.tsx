@@ -1,10 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme/ThemeProvider'
 import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { KeyValueRows } from '@/components/ui/map-panels'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import { Map as PgMap } from '@/components/ui/map'
+import { TableFrame } from '@/components/ui/table-frame'
 import { useAirQualityData, type AirMonitor } from '@/maps/airquality'
 import { distanceKm, getMonitorAqhiPm25, isFemMonitor } from '@/maps/airquality/lib/monitorPopup'
 import {
@@ -12,8 +15,10 @@ import {
   type AqBasemap,
   type AqMonitorGroup,
   type AqNetworkSlug,
+  isMonitorVisible,
   monitorKey,
 } from './lib/monitorPresentation'
+import { aqMonitorColumns, aqTableLabels } from './lib/monitorTable'
 import { useAqmapSmokeLayers } from './lib/useAqmapSmokeLayers'
 import { type SmokeLayerKey } from './lib/smokeLayers'
 import {
@@ -89,7 +94,10 @@ import {
 import { MonitorPlotPanel, type NearbyFem } from './components/MonitorPlotPanel'
 import { WindCanvasLayer } from './components/WindCanvasLayer'
 import { VectorWindBarbLayer } from './components/VectorWindBarbLayer'
-import type maplibregl from 'maplibre-gl'
+import type * as maplibregl from 'maplibre-gl'
+import { withBase } from '@/lib/dataUrl'
+import { ToolState } from '@/lib/state/web/ToolState'
+import { monitorBindings } from '@/maps/airquality/state/web'
 
 type ForecastZoneCollection = GeoJSON.FeatureCollection<
   GeoJSON.Polygon | GeoJSON.MultiPolygon,
@@ -152,7 +160,7 @@ let forecastZoneDataCache: ForecastZoneCollection | null = null
 let forecastZoneDataPromise: Promise<ForecastZoneCollection> | null = null
 
 async function fetchForecastZones(url: string): Promise<ForecastZoneCollection> {
-  const response = await fetch(url)
+  const response = await fetch(withBase(url))
   if (!response.ok) throw new Error(`Failed to load forecast zones: ${response.status}`)
   return (await response.json()) as ForecastZoneCollection
 }
@@ -233,7 +241,7 @@ const MAIN_VIEW_RING_STYLE: AqRingStyle = {
   showShadow: false,
 }
 
-export default function AqMapSection({ variant = 'full' }: { variant?: 'full' | 'main' | 'ring' } = {}) {
+function AqMapPage({ variant = 'full' }: { variant?: 'full' | 'main' | 'ring' }) {
   const isMain = variant === 'main'
   const isRing = variant === 'ring'
   const { resolvedTheme } = useTheme()
@@ -828,6 +836,45 @@ export default function AqMapSection({ variant = 'full' }: { variant?: 'full' | 
     return best && best.distanceKm <= 150 ? best : null
   }, [enrichedMonitors, selectedMonitorWithZone])
 
+  const tableColumns = useMemo(() => aqMonitorColumns(locale), [locale])
+  const tableSources = useMemo(
+    () => [
+      defineTableSource<AirMonitor>({
+        id: 'monitors',
+        label: translate('table.monitors', locale),
+        color: '#189aca',
+        shape: 'point',
+        rows: enrichedMonitors.filter((monitor) =>
+          isMonitorVisible(monitor, visibleGroups, isMain ? visibleNetworks : undefined),
+        ),
+        columns: tableColumns,
+        getRowId: monitorKey,
+        getRowCenter: (monitor) => [monitor.longitude, monitor.latitude],
+        status: loading ? 'loading' : error ? 'error' : 'ready',
+        emptyMessage: error ?? translate('table.empty', locale),
+        exportFileName: 'aqmap-monitors',
+      }),
+    ],
+    [enrichedMonitors, error, isMain, loading, locale, tableColumns, visibleGroups, visibleNetworks],
+  )
+  const tableLabels = useMemo(() => aqTableLabels(locale), [locale])
+  const table = useMapTable({
+    sources: tableSources,
+    selectedRowId: selectedMonitorWithZone ? monitorKey(selectedMonitorWithZone) : null,
+    // handleMonitorClick toggles, and a table row only ever means "show this one".
+    onSelectRow: (monitor: AirMonitor) => {
+      if (selectedMonitor?.id !== monitor.id) handleMonitorClick(monitor)
+    },
+    // This page writes its whole URL itself, through history.replaceState.
+    url: false,
+    // MonitorPopup pans to its monitor as it opens. Only the phone card has nothing that moves the camera.
+    flyOnSelect: isMobileViewport && effectiveMobileFeatureDisplay === 'card',
+    inlineButton: true,
+    labels: tableLabels,
+    buttonLabel: translate('table.open', locale),
+    buttonText: translate('table.button', locale),
+  })
+
   const debugInfo = useMemo<AqMapDebugInfo>(() => {
     return {
       zoom: mapView.zoom,
@@ -921,6 +968,7 @@ export default function AqMapSection({ variant = 'full' }: { variant?: 'full' | 
 
   return (
     <MapSectionLayout
+      table={table}
       sidebar={isMain ? null : sidebar}
       disableSidebar={isMain}
       showDesktopSidebar={!isMain && showSidebar}
@@ -948,6 +996,7 @@ export default function AqMapSection({ variant = 'full' }: { variant?: 'full' | 
           // count from lingering after its bubble vanishes on zoom.
           fadeDuration={0}
           loading={loading}
+          deferResize={table.deferResize}
           onViewportChange={(viewport) => {
             if (!isValidMapView(viewport)) return
             setMapView({
@@ -956,6 +1005,7 @@ export default function AqMapSection({ variant = 'full' }: { variant?: 'full' | 
             })
           }}
         >
+          <MapTableBridge table={table} />
           {smokeLayers.map((layer) => (
             <SmokePolygonLayer
               key={layer.key}
@@ -1116,7 +1166,7 @@ export default function AqMapSection({ variant = 'full' }: { variant?: 'full' | 
             fireDangerLegendVariant={fireDangerLegendVariant}
             locale={locale}
           />
-          <MapUtilityControls onReset={resetView} locale={locale} />
+          <MapUtilityControls onReset={resetView} locale={locale} tableAction={table.action} />
           <MapStatusBar latestDate={latestDate} locale={locale} />
         </PgMap>
       </div>
@@ -1171,35 +1221,32 @@ function MobileForecastZoneFeatureCard({
       onClose={onClose}
     >
       <div className="space-y-3 text-xs text-foreground">
-        <div className="overflow-x-auto rounded-md border border-border bg-background p-3">
-          <table className="w-full min-w-[18rem] border-collapse text-xs">
+        <TableFrame className="bg-background">
+          <EngineeringTable rowHeaders className="min-w-[18rem] text-xs">
             <thead>
               <tr>
-                <th className="whitespace-nowrap py-1 pr-3 text-left font-medium text-muted-foreground" />
+                <ColumnHeader label="" className="text-left" />
                 {columns.map((column) => (
-                  <th key={column} className="px-2 py-1 text-right font-semibold text-foreground">
-                    {column}
-                  </th>
+                  <ColumnHeader key={column} label={column} className="text-right" />
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={String(row.label)} className="border-t border-border">
-                  <td className="whitespace-nowrap py-1 pr-3 text-muted-foreground">{row.label}</td>
+                <tr key={String(row.label)}>
+                  <th scope="row" className="whitespace-nowrap text-muted-foreground">
+                    {row.label}
+                  </th>
                   {row.values.map((value, index) => (
-                    <td
-                      key={`${String(row.label)}:${columns[index]}`}
-                      className="px-2 py-1 text-right font-medium tabular-nums text-foreground"
-                    >
+                    <td key={`${String(row.label)}:${columns[index]}`} className="font-medium text-foreground">
                       {value}
                     </td>
                   ))}
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </EngineeringTable>
+        </TableFrame>
       </div>
     </MobileFeatureCard>
   )
@@ -1255,5 +1302,14 @@ function MobileAqMonitorFeatureCard({
         <MonitorPlotPanel monitor={monitor} locale={locale} nearbyFem={nearbyFem} />
       </div>
     </MobileFeatureCard>
+  )
+}
+
+/** The aq map, in its own registry (`docs/state-atoms.md`, **Registries**). */
+export default function AqMapSection({ variant = 'full' }: { variant?: 'full' | 'main' | 'ring' } = {}) {
+  return (
+    <ToolState initialValues={monitorBindings}>
+      <AqMapPage variant={variant} />
+    </ToolState>
   )
 }

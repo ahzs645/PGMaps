@@ -11,7 +11,7 @@ local source so package edits and compatibility tests are checked together.
 
 Implement shared behavior in the package. Existing paths under
 `src/components/ui`, `src/lib` and editorial components are compatibility exports
-or adapters, not second implementations. PG Maps adapters supply `next-themes`,
+or adapters, not second implementations. PG Maps adapters supply the colour scheme (`src/lib/theme/ThemeProvider.tsx`),
 PG/BC camera defaults, DatasetInfo, navbar/dialog callbacks, toolbar references
 and the legacy window event bridge. The toolkit cannot import PG Maps source,
 `@/` aliases, `import.meta.env`, scraper submodules or application data paths.
@@ -50,6 +50,21 @@ requires a browser with CSS `@scope` support.
 Editorial and scene reading layouts also follow their nearest workspace's
 responsive mode, so a narrow story embed stacks on a wide desktop page.
 
+Grid and overlay analysis is package-owned: `@pgmaps/geo-toolkit/analysis` holds layer overlays
+(clip, intersect, erase, identity, union, update, dissolve), surface grids, depression policies, flow
+routing, floodplain grid steps and stream burning, contours and spatial weights;
+`/terrain` holds slope and aspect, sightlines, the viewshed and earth curvature. The old PG Maps paths
+(`src/lib/watershed/{surfaceGrid,drainagePolicies,flow}.ts`, `src/lib/floodplain/{grid,burn}.ts`,
+`src/lib/mapSheet/contours.ts`, `src/lib/photoMatching/curvature.ts`,
+`src/maps/scorebuilder/lib/spatialWeights.ts`, `src/features/terrain-viewshed/{model,combined}.ts`) are
+re-exports: change the package, not them. `src/lib/geo/albersOverlay.ts` keeps the BC Albers projection
+and `src/pages/dev-forestry/visibility.ts` the forestry line and area sampling, both on the package's
+primitives.
+
+Reading and writing GIS files is package-owned too: `@pgmaps/geo-toolkit/vector-files` takes a loader for
+gdal3.js, and `src/pages/dev-avast/gdal.ts` gives it PG Maps' copy. `/bc-albers` converts between WGS84 and
+EPSG:3005; `src/lib/geo/bcAlbers.ts` re-exports it.
+
 ## Independent consumer
 
 The toolkit repository's `examples/toolkit-consumer` is a separate Vite application using package exports
@@ -62,7 +77,16 @@ independent mobile cards, container resizing/state preservation, import/export
 round trips and container bounds. Basemaps use inline styles so the
 example does not require external tile services.
 
-Its `/charts` route demonstrates the chart toolkit with synthetic energy data:
+The consumer's [drawing example](../packages/geo-toolkit/examples/toolkit-consumer/src/DrawingExperience.tsx)
+uses an inline trail on the `/drawing` route. The [illustrated map APIs](../packages/geo-toolkit/API.md#illustrated-maps-and-story-playback)
+let a host opt into four capabilities independently. They support planar
+drawing layers, label placement, loading transitions and story playback.
+The [standalone Middle-earth study](../standalone/middle-earth/README.md)
+applies all four to a larger map
+with locally prepared artwork. Its data and browser comparisons stay outside
+the deployed app.
+
+The consumer's `/charts` route demonstrates the chart toolkit with synthetic energy data:
 a linked numeric timeline, supplied range bands, canvas scatter points, shared
 range/series controls and full-window panels. Two instances verify independent
 selection, zoom and range state, including a narrow embed in a wide browser.
@@ -98,7 +122,7 @@ compatibility paths; do not add unsupported JSON fields for portability.
 
 The toolkit repository's CI runs the package checks, including a MapLibre 6
 build, on its own pull requests and main. PG Maps no longer duplicates them: its
-`checks.yml` builds the pinned toolkit commit and runs `tsc -b`, lint and the full
+`npm run check:all` builds the pinned toolkit commit and runs `tsc -b`, lint and the full
 unit suite, which includes the package's tests against PG Maps' dependency
 versions. Root lint/format commands also cover the package sources. The package
 inherits the repository's MIT license; `API.md` defines supported and compatibility

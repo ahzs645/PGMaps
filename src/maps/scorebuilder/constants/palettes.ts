@@ -59,6 +59,8 @@ const SCORE_PRESET_PALETTE_KEYS: Record<string, ScorePaletteKey> = {
   schoolExposureMobility: 'benefit',
   monitoringGapProxy: 'riskPressure',
   heatShadeNeedProxy: 'riskPressure',
+  parkAccessEquity: 'riskPressure',
+  transitEquity: 'riskPressure',
   shadeGapHeatMap: 'riskPressure',
   canopyCoolingHeatMap: 'benefit',
   housingClimateRetrofitNeed: 'riskPressure',
@@ -77,6 +79,19 @@ const SCORE_PRESET_PALETTE_KEYS: Record<string, ScorePaletteKey> = {
   completeNeighbourhood: 'benefit',
   foodInspectionRisk: 'riskPressure',
   safetyPressure: 'riskPressure',
+  cumulativeEquityBurden: 'riskPressure',
+  pgEnvironmentalJusticeProxy: 'riskPressure',
+  pgSocialEnvironmentalRank: 'riskPressure',
+  heatReliefPriority: 'riskPressure',
+  investmentPriority: 'riskPressure',
+  housingClimateRisk: 'riskPressure',
+  smokeVulnerabilityProxy: 'riskPressure',
+  floodVulnerabilityProxy: 'riskPressure',
+  industrialBurdenProxy: 'riskPressure',
+  healthyPlanCimdCanopy: 'riskPressure',
+  healthyPlanEconomicParks: 'riskPressure',
+  accessPg15Minute: 'benefit',
+  activeLivingWalkability: 'benefit',
 }
 
 const SCORE_EXAMPLE_PALETTE_KEYS: Record<string, ScorePaletteKey> = {
@@ -89,6 +104,14 @@ const SCORE_EXAMPLE_PALETTE_KEYS: Record<string, ScorePaletteKey> = {
   foodAccessDa: 'benefit',
   livabilityDa: 'benefit',
   pgClimateHealthVulnerabilityDa: 'riskPressure',
+  climateHeatVchFh: 'riskPressure',
+  climateHeatPg: 'riskPressure',
+  climateFloodVchFh: 'riskPressure',
+  climateFloodPg: 'riskPressure',
+  climateSmokeVchFh: 'riskPressure',
+  climateSmokePg: 'riskPressure',
+  climateOzoneVchFh: 'riskPressure',
+  climateOzonePg: 'riskPressure',
   pedestrianNetworkStudyMiDa: 'benefit',
   heatShadeNeedDa: 'riskPressure',
   shadeGapHeatMapDa: 'riskPressure',
@@ -107,6 +130,8 @@ const SCORE_EXAMPLE_PALETTE_KEYS: Record<string, ScorePaletteKey> = {
   lhaLowCostExpansion: 'airCoverage',
   chsaSensorCoverage: 'airCoverage',
   chsaReferenceGaps: 'airCoverage',
+  pgEnvironmentalJusticeProxyDa: 'riskPressure',
+  pgSocialEnvironmentalRankDa: 'riskPressure',
 }
 
 function interpolateChannel(start: number, end: number, ratio: number): number {

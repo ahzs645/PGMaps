@@ -134,7 +134,7 @@ optional; omitted fields keep the defaults shown here:
     and map chapters presented as docked prose, floating prose, or a slideshow.
     It reuses the same scene, source, camera, legend, and interaction contract.
     See [Editorial sidecars](#editorial-sidecars) for the reusable invocation.
-  The mobile-sheet options below apply only to `"panel"`.
+    The mobile-sheet options below apply only to `"panel"`.
 - `sidecarVariant` — the default presentation for `sidecar`: `"docked"`,
   `"floating"`, or `"slideshow"`. A scene's optional `presentation` overrides
   this choice for mixed stories. Other layouts ignore it.
@@ -526,8 +526,20 @@ are explanatory keys, not individual category filters. Set `legend` on a scene t
 derived one would be noisy:
 
 ```json
-"legend": [{ "label": "Census North", "color": "#2563eb" }]
+"legend": [
+  { "label": "Census North", "color": "#2563eb", "layerId": "census-north-south" },
+  { "label": "Study area", "color": "#0f172a" }
+]
 ```
+
+Give each entry the `layerId` of the scene layer it keys (one of the scene's
+`visibleLayerIds`; the audit checks it). The Map layers panel lists the entry
+under that layer's name, dims it with the layer, and the layer's toggle stays
+beside its key. An entry without `layerId` stands for the scene as a whole: it
+is listed after the layers and hidden once the reader has turned every listed
+layer off. A scene layer that no entry names is still listed, as one toggle row
+with its own colour (a split dot of its first colours when it is categorized),
+never as a heading over an empty key.
 
 ## Source loading and growth
 
@@ -549,6 +561,25 @@ A large source is still large when its scene becomes active. For growing dataset
 prefer simplified geometry, compact properties, or PMTiles over full observation
 archives. Update scraper-owned datasets in the scraper submodule first. No renderer
 change can substitute for a suitable source representation.
+
+### Shared observation tiles
+
+The two BC iNaturalist stories keep their original GeoJSON source URLs. Web and
+Field look up matching point layers in `src/lib/mapApps/observationTiles.generated.json`.
+They probe the archive for an HTTP 206 response and a PMTiles v3 header before
+switching to the `observations` vector layer. Missing files, unsupported range
+requests, joins and unknown fields fall back to the existing GeoJSON reader.
+Below zoom 8 the overview samples points. From zoom 8 all observation IDs are
+present, with overzoom above 10. Use the full snapshot for counts and analysis.
+
+After updating the pinned source data, run `node scripts/build-observation-tiles.mjs`
+with Tippecanoe installed, then `node scripts/check-observation-tiles.mjs`.
+The check decodes the overview and compares every ID and retained field at
+zooms 8 and 10. Deploy the generated manifest and the content-addressed
+`public/project-tiles/*.pmtiles` files together on a byte-range capable host.
+Keep older archives available while released apps still reference them.
+Field includes the complete selected archive when saving a tiled map offline.
+The basemap is optional and counts toward the same download limit.
 
 ## Authoring workflow
 
@@ -787,10 +818,18 @@ content the task calls for, retain original credits, and keep provenance beside
 its files. The supplied Prague mobile capture was empty; mobile verification
 uses the original public story and responsive browser checks.
 
-Documents/assets live under `public/data/story-documents`, an app-owned directory
-preserved during scraper sync. Keep them outside `public/data/projects`, whose
-recursive indexer treats every JSON file as a project package. Register only the
-wrapper package and regenerate the catalog as usual.
+Documents/assets live under `/data/story-documents/<name>`. A small story can
+sit in `public/data/story-documents`, an app-owned directory preserved during
+scraper sync (`native-example` does). A large imported one belongs in a
+repository of its own that serves it on its own Pages site, listed in
+`src/config/data-hosts.json`: `prague` is
+[`ahzs645/pgmaps-story-prague`](https://github.com/ahzs645/pgmaps-story-prague),
+checked out as `vendor/pgmaps-story-prague` (`docs/data-hosts.md`, **The Prague
+story**). The renderer resolves the document, its media, fonts and WebMaps
+through `withBase`, so either way the story's own `/data/...` links stay as
+written. Keep documents outside `public/data/projects`, whose recursive indexer
+treats every JSON file as a project package. Register only the wrapper package
+and regenerate the catalog as usual.
 
 An imported image/video resource can specify optional `data.deliveryUrl` (local
 `/data/story-documents/…` media or an HTTPS URL). The renderer uses it in preference
@@ -801,7 +840,7 @@ H.264 cover with the explicit authoring command below (requires `ffmpeg` and
 `ffprobe`, neither is required for ordinary builds):
 
 ```sh
-node scripts/optimize-story-media.mjs public/data/story-documents/prague
+node scripts/optimize-story-media.mjs vendor/pgmaps-story-prague
 ```
 
 `delivery.json` records the encoding recipe, original and delivery hashes, sizes,
@@ -868,13 +907,16 @@ import '@/maps/project-story/editorial/EditorialStory.css'
 const scrollRoot = useRef<HTMLDivElement>(null)
 return (
   <div ref={scrollRoot} className="editorial-story">
-    <StoryCover title="A changing landscape" poster="/data/my-story/cover.jpg"
-      byline="Source organization" />
-    <StorySidecar id="landscape" scrollRoot={scrollRoot} variant="docked"
+    <StoryCover title="A changing landscape" poster="/data/my-story/cover.jpg" byline="Source organization" />
+    <StorySidecar
+      id="landscape"
+      scrollRoot={scrollRoot}
+      variant="docked"
       slides={[
         { id: 'before', content: <p>The earlier landscape.</p>, media: earlierMap },
         { id: 'after', content: <p>The later landscape.</p>, media: laterMap },
-      ]} />
+      ]}
+    />
   </div>
 )
 ```
@@ -989,16 +1031,17 @@ specific image sizes and field measurements of LCP/INP are useful next steps.
 
 The deployment data-cache key includes `public/data/story-documents/**`, so
 restoring generated deployment data cannot roll back a newer checked-in story
-or its delivery manifest.
+or its delivery manifest. The Prague story is not in the deploy at all: its own
+repository publishes it, and a push there reaches the live app at once.
 
 GitHub Pages does not provide per-path custom response-header configuration.
 If a configurable CDN is added, use the following policies with versioned assets:
 
-| Resource | Suggested response header |
-| --- | --- |
-| Content-hashed JS/CSS and immutable versioned media | `Cache-Control: public, max-age=31536000, immutable` |
-| Mutable story/map JSON at stable URLs | `Cache-Control: public, max-age=300, stale-while-revalidate=86400`, plus ETag |
-| HTML and the mutable project catalog | `Cache-Control: no-cache`, plus ETag |
+| Resource                                            | Suggested response header                                                     |
+| --------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Content-hashed JS/CSS and immutable versioned media | `Cache-Control: public, max-age=31536000, immutable`                          |
+| Mutable story/map JSON at stable URLs               | `Cache-Control: public, max-age=300, stale-while-revalidate=86400`, plus ETag |
+| HTML and the mutable project catalog                | `Cache-Control: no-cache`, plus ETag                                          |
 
 Never mark the current mutable story JSON or unversioned image paths immutable.
 Publish a new asset URL whenever its contents change. External ArcGIS services
@@ -1019,3 +1062,30 @@ source warning rather than an invented replacement. Original unavailable
 services remain unavailable; importing their definitions cannot recover missing
 imagery. The adapter's unit tests and actual source-rendering browser tests are
 separate from content integrity checks.
+
+## Multilingual scene packages
+
+Use a single `story-map-v1` package. Keep the default edition’s text as strings and give every scene a stable `id`. Use `sceneId` for interaction targets. The importer resolves older unique `sceneLabel` targets against the source language before translating and supplies `scene-1`, `scene-2` and so on for legacy chapters without IDs. Give chapters explicit IDs before reordering them.
+
+Add these top-level fields to a package with a `timber` chapter and layer.
+
+```json
+{
+  "defaultLocale": "en",
+  "translations": {
+    "fr": {
+      "title": "Ce que cache la canopée",
+      "scenes/timber/label": "Bois",
+      "scenes/timber/title": "Quel volume de bois ?",
+      "layers/timber/label": "Volume net (m³/ha)",
+      "workspace/layers/timber/labelProperty": "timberLabelFr"
+    }
+  }
+}
+```
+
+Use the toolkit’s `storyText` on the source package to list valid keys. Named collections use their IDs, anonymous arrays use zero-based indices. Keep every ID, map camera, feature, URL, numerical observation and layer definition in the shared source. A translated feature label can name a second property on the same GeoJSON feature. Check that each feature has it. Include headings, paragraphs, highlights, alternative text, legend entries, notes and source links in the translation pass. Invalid paths and invalid required chapter fields fail the entire import before saving.
+
+Open a chapter with `?lang=fr&scene=timber`. Explicit language takes priority over the saved browser choice and browser language. A regional edition falls back by field to its base language, then the authored default. Packages without language metadata use English controls. The shared reader includes English and French controls. Other languages need messages for the reader controls. These fields apply to scene-based stories. Imported editorial documents have a separate model.
+
+Before publishing, run `npm run toolkit:build` and the package builder audit. Test keyboard and touch language changes from a manually scrolled chapter with a selected feature, then reload the URL. The language and chapter should survive reload. The camera, selection and toggles should survive a language change. Download the JSON and verify the author’s edition and translation dictionaries both remain intact.

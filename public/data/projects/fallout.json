@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "slug": "fallout",
+  "title": "Fallout Sites",
+  "kind": "research-pack",
+  "theme": "amber",
+  "owner": "PGMaps",
+  "updated": "June 2026",
+  "region": "Canada",
+  "status": "Historical snapshot",
+  "summary": "Explore Canadian fallout reporting posts, shelter sites and communication lines from around 1963. Search by name or filter by province and feature type.",
+  "sourceNote": "Andrew Burtch of the Canadian War Museum began the original Google My Maps project in 2014. The June 2026 KML snapshot includes approximate shelter locations based on archival references.",
+  "catalogMetrics": [
+    { "label": "Mapped points", "value": "1,439" },
+    { "label": "Communication lines", "value": "308" }
+  ],
+  "layers": [
+    { "id": "lines", "label": "Communication lines", "type": "line", "checked": true },
+    { "id": "points", "label": "Point placemarks", "type": "point", "checked": true }
+  ],
+  "legend": [],
+  "scenes": [],
+  "files": [
+    { "label": "Fallout sites and lines", "detail": "GeoJSON converted from the Canadian fallout map’s KML export." }
+  ],
+  "researchMap": "fallout"
+}

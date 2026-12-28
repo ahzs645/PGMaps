@@ -2,6 +2,27 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- Light or dark and the Appearance theme before the first paint (src/lib/theme/colourScheme.ts). -->
+    <script>
+      (function () {
+        try {
+          var scheme = localStorage.getItem('theme')
+          if (scheme !== 'light' && scheme !== 'dark')
+            scheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          var root = document.documentElement
+          root.classList.remove('light', 'dark')
+          root.classList.add(scheme)
+          root.style.colorScheme = scheme
+          // The Appearance theme's colours, as src/lib/interfaceTheme.ts last applied them.
+          var paint = JSON.parse(localStorage.getItem('pgmaps-interface-paint-v1') || 'null')
+          if (paint && paint.variables) {
+            for (var name in paint.variables)
+              if (name.indexOf('--interface-') === 0) root.style.setProperty(name, paint.variables[name])
+            if (paint.themed) root.setAttribute('data-interface-theme', '')
+          }
+        } catch (error) {}
+      })()
+    </script>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />

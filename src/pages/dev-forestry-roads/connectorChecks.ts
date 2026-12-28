@@ -1,4 +1,5 @@
 /** Final fitted-connector gates. Pure: terrain is supplied; no DOM, fetching or model mutation. */
+import { labelStation, withStationing } from './roadStationing'
 import GeoJSONReader from 'jsts/org/locationtech/jts/io/GeoJSONReader.js'
 import GeometryFactory from 'jsts/org/locationtech/jts/geom/GeometryFactory.js'
 import IsValidOp from 'jsts/org/locationtech/jts/operation/valid/IsValidOp.js'
@@ -13,8 +14,15 @@ import {
   offsetCoordinate,
   verticalCurveSummary,
 } from './engine'
-import { parseConnectorCheckOptions, type ConnectorCheckOptions } from './connectorCheckOptions'
+import {
+  MAX_CONNECTOR_SITE_TERRAIN_RESOLUTION_M,
+  parseConnectorCheckOptions,
+  type ConnectorCheckOptions,
+} from './connectorCheckOptions'
 import { sectionCrossfall, templateAt } from './templates'
+import { convexHull, footprintHalfWidth } from './footprintEncroachment'
+import { resolveConstraint } from './constraints'
+import { conservativeRiparianRadiusM, riparianArea } from './riparian'
 import type {
   Alignment,
   ContextFeature,
@@ -27,7 +35,6 @@ import type {
 export * from './connectorCheckOptions'
 
 export const MAX_CONNECTOR_SECTION_SPACING_M = 1
-export const MAX_CONNECTOR_SITE_TERRAIN_RESOLUTION_M = 2
 export const MAX_CONNECTOR_HEADING_GAP_DEGREES = 0.05
 export const CONNECTOR_ENDPOINT_TOLERANCE_M = 0.05
 export const CONNECTOR_POSITION_GAP_TOLERANCE_M = 0.001
@@ -92,22 +99,6 @@ const boxOf = (points: XY[]): Box => [
 ]
 const overlaps = (a: Box, b: Box, padding: number) =>
   a[0] <= b[2] + padding && a[2] >= b[0] - padding && a[1] <= b[3] + padding && a[3] >= b[1] - padding
-function convexHull(points: XY[]): XY[] {
-  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1])
-  const cross = (a: XY, b: XY, c: XY) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-  const half = (items: XY[]) => {
-    const out: XY[] = []
-    for (const point of items) {
-      while (out.length > 1 && cross(out[out.length - 2], out[out.length - 1], point) <= 1e-10) out.pop()
-      out.push(point)
-    }
-    return out
-  }
-  const lower = half(sorted),
-    upper = half([...sorted].reverse())
-  const ring = [...lower.slice(0, -1), ...upper.slice(0, -1)]
-  return ring.length >= 3 ? [...ring, ring[0]] : []
-}
 /** Tangent directions from the compiled pieces, including linearly varying clothoid curvature. */
 function pieceHeadings(
   piece: ReturnType<typeof horizontalGeometry>[number],
@@ -141,9 +132,14 @@ function pieceHeadings(
   const start = Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.atan2(y, x)
   return [start, start + ((k0 + k1) * piece.length) / 2]
 }
-const stationText = (s: number) => `${Math.floor(s / 1000)}+${(s % 1000).toFixed(1).padStart(5, '0')}`
+const stationText = (s: number) => labelStation(s)
 
-export function checkConnector({
+export function checkConnector(...args: Parameters<typeof checkConnectorInChainage>): ConnectorCheckResult {
+  // Stations are named by the road's own start station and equations (`roadStationing.ts`).
+  return withStationing(args[0].alignment.stationing, () => checkConnectorInChainage(...args))
+}
+
+function checkConnectorInChainage({
   alignment,
   terrain,
   settings,
@@ -436,7 +432,7 @@ export function checkConnector({
     let vertices = 0
     const constraints = context
       .filter(
-        (feature) => (feature.kind === 'avoid' && !Number.isFinite(feature.routeCostPerM)) || feature.kind === 'stream',
+        (feature) => (feature.kind === 'avoid' && resolveConstraint(feature).blocked) || feature.kind === 'stream',
       )
       .map((feature) => {
         const rings =
@@ -460,6 +456,9 @@ export function checkConnector({
           throw Error(`Constraint ${feature.name} has invalid topology; repair it before adoption.`)
         return {
           feature,
+          policy: resolveConstraint(feature),
+          riparianRadiusM:
+            feature.kind === 'stream' ? conservativeRiparianRadiusM(riparianArea(feature)?.outerRadiusM ?? 0) : 0,
           shape,
           bounds: boxOf(coordinates.flat()),
           vertices: coordinates.reduce((sum, ring) => sum + ring.length, 0),
@@ -500,7 +499,7 @@ export function checkConnector({
         // which can exceed e-max even while the speed/radius formula passes.
         if (alignment.curveDesign && curveDesign && curveDesign.superPercent > 0) {
           const actual = sectionCrossfall(templateAt(alignment, s).template, inside, curveDesign)
-          const maximum = alignment.curveDesign.maxSuperelevationPercent
+          const maximum = curveDesign.maxSuperPercent
           if (actual > maximum + EPS)
             add(
               'failure',
@@ -603,17 +602,21 @@ export function checkConnector({
               `Loaded downhill formation grade ${(-loadedGrade).toFixed(2)}% exceeds the entered ${options.maxFavourableGradePercent}% favourable limit.`,
               s,
             )
+          // The return trip climbs the same grade empty, which can be the binding limit on gravel.
+          if (-loadedGrade > (options.maxEmptyAdverseGradePercent ?? Infinity) + EPS)
+            add(
+              'failure',
+              'adverse-empty-grade',
+              `Empty uphill formation grade ${(-loadedGrade).toFixed(2)}% exceeds the entered ${options.maxEmptyAdverseGradePercent}% empty adverse limit.`,
+              s,
+            )
         }
       }
     }
     // Each convex strip covers the entire interpolated daylight prism, not only its sample points.
     // An additional bounded curvature envelope covers the swept offsets between dense sections.
     const side = (station: RoadStation, name: 'left' | 'right') =>
-      Math.max(
-        name === 'left' ? station.leftWidth : station.rightWidth,
-        Math.abs((name === 'left' ? station.leftDaylightM : station.rightDaylightM) ?? 0),
-        (name === 'left' ? station.leftClearingM : station.rightClearingM) ?? 0,
-      ) + options.clearingExtraM
+      footprintHalfWidth(station, name) + options.clearingExtraM
     const maxK = Math.max(
       0,
       ...geometry.flatMap((piece) =>
@@ -629,7 +632,7 @@ export function checkConnector({
       (sampler.length +
         settings.crossSectionHalfWidth +
         options.clearingExtraM +
-        Math.max(options.exclusionClearanceM, options.streamSetbackM)) /
+        Math.max(options.exclusionClearanceM, options.streamSetbackM, ...constraints.map((c) => c.riparianRadiusM))) /
       R
     const scaleError = Math.max(
       Math.abs(Math.cos(origin[1] * RAD - latitudeChange) / cos - 1),
@@ -665,7 +668,10 @@ export function checkConnector({
         (Math.max(Math.abs(al - bl), Math.abs(ar - br)) * maxK * ds) / 4
       for (const constraint of constraints) {
         const stream = constraint.feature.kind === 'stream'
-        const clearance = stream ? options.streamSetbackM : options.exclusionClearanceM
+        const riparianBlocked = stream && constraint.policy.blocked
+        const clearance = stream
+          ? Math.max(options.streamSetbackM, riparianBlocked ? constraint.riparianRadiusM : 0)
+          : options.exclusionClearanceM
         const allowance = curvePad + Math.max(0.01, (width + clearance + ds) * scaleError)
         if (!overlaps(box, constraint.bounds, clearance + allowance)) continue
         metrics.geometryOperations += constraint.vertices + ring.length
@@ -674,6 +680,20 @@ export function checkConnector({
         const gap = DistanceOp.distance(polygon, constraint.shape) as number
         if (!Number.isFinite(gap)) throw Error('A final road/constraint distance could not be resolved.')
         if (gap > clearance + allowance + EPS) continue
+        const hitsPolicy = stream
+          ? riparianBlocked && gap <= constraint.riparianRadiusM + allowance + EPS
+          : constraint.policy.policy.treatment === 'conditional'
+        if (constraint.policy.blocked && hitsPolicy) {
+          const conditional = constraint.policy.policy.treatment === 'conditional'
+          add(
+            conditional ? 'unknown' : 'failure',
+            stream ? 'riparian-footprint-policy' : 'conditional-footprint-policy',
+            `${constraint.feature.name}: the full road prism/clearing strip reaches the ${stream ? `${constraint.riparianRadiusM.toFixed(1)} m preliminary riparian screen` : 'constraint area'}; ${conditional ? `conditional review is ${constraint.policy.reviewStatus}` : 'the area is excluded'}. A structure window does not override this policy.`,
+            a.chainage,
+            constraint.feature.id,
+          )
+          continue
+        }
         if (stream && options.allowStreamCrossings) {
           const approved = approvals.some(
             (window) =>

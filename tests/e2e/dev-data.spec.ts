@@ -96,10 +96,32 @@ test.describe('/dev/data on desktop', () => {
     await page.getByRole('menuitem', { name: 'Open table' }).click()
 
     const pane = tablePane(page)
+    const areaHeader = pane.getByRole('columnheader', { name: /Building area/ })
+    // A header press steps through ascending, descending and unsorted.
+    await pane.getByRole('button', { name: 'Sort by Building area' }).click()
+    await expect(areaHeader).toHaveAttribute('aria-sort', 'ascending')
+    await pane.getByRole('button', { name: 'Sort by Building area' }).click()
+    await expect(areaHeader).toHaveAttribute('aria-sort', 'descending')
+    await expect(pane.getByRole('row').nth(1)).toContainText('CN Centre')
+    await pane.getByRole('button', { name: 'Sort by Building area' }).click()
+    await expect(areaHeader).not.toHaveAttribute('aria-sort')
+
     await pane.getByRole('button', { name: 'Building area column options' }).click()
     await page.getByRole('menuitem', { name: 'Sort descending' }).click()
-    await expect(pane.getByRole('columnheader', { name: /Building area/ })).toHaveAttribute('aria-sort', 'descending')
+    await expect(areaHeader).toHaveAttribute('aria-sort', 'descending')
     await expect(pane.getByRole('row').nth(1)).toContainText('CN Centre')
+
+    // Dragging a header's right edge sets the column's width; a double-click gives it back its flexible width.
+    const handle = pane.getByRole('separator', { name: 'Resize Building area column' })
+    const start = (await areaHeader.boundingBox())!.width
+    const edge = (await handle.boundingBox())!
+    await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(edge.x + edge.width / 2 + 80, edge.y + edge.height / 2, { steps: 5 })
+    await page.mouse.up()
+    await expect.poll(async () => Math.round((await areaHeader.boundingBox())!.width)).toBe(Math.round(start) + 80)
+    await handle.dblclick()
+    await expect.poll(async () => Math.round((await areaHeader.boundingBox())!.width)).toBe(Math.round(start))
 
     await pane.getByRole('button', { name: 'Building area column options' }).click()
     await page.getByRole('menuitem', { name: 'Column stats' }).click()

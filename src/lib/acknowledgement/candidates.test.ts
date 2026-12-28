@@ -9,6 +9,7 @@ function lookups(matches: SourceMatch[]): Record<SourceKey, SourceLookupState> {
   const empty = (): SourceLookupState => ({ status: 'idle', matches: [] })
   const base: Record<SourceKey, SourceLookupState> = {
     verified: empty(),
+    published: empty(),
     nativeLand: empty(),
     cad: empty(),
     treaty: empty(),
@@ -121,5 +122,22 @@ describe('buildCandidates identity (nation.id + alternateNames)', () => {
   it('falls back to a name-derived id when no graph is supplied', () => {
     const [candidate] = buildCandidates(lookups([m('reserve', 'Musqueam Indian Band')]), { sourceLabel })
     expect(candidate.id).toBe('musqueam')
+  })
+
+  it('lists who the statement places on the territory before those it only recognizes', () => {
+    const verified = { verificationStatus: 'verified_institutional' }
+    const candidates = buildCandidates(
+      lookups([
+        m('verified', 'A Nation', { ...verified, recognitionOnly: true }),
+        m('verified', 'B Nation', { ...verified, recognitionOnly: true }),
+        m('verified', 'B Nation', verified),
+        m('nativeLand', 'B Nation'),
+      ]),
+      { sourceLabel },
+    )
+    expect(candidates.map((item) => [item.name, item.recognitionOnly])).toEqual([
+      ['B Nation', false],
+      ['A Nation', true],
+    ])
   })
 })

@@ -1,0 +1,21 @@
+# Run in the online development client with the default compact map key.
+appId: com.pgmaps.mobile.dev
+---
+- openLink: 'pgmaps-field-dev://map/food?lng=-122.76&lat=53.912&z=12'
+- extendedWaitUntil:
+    visible: 'Map legend, Violations.*'
+    timeout: 35000
+- tapOn: Expand legend
+- assertVisible: Collapse legend
+- waitForAnimationToEnd
+- takeScreenshot: expanded
+- tapOn: Collapse legend
+- assertVisible: Expand legend
+- waitForAnimationToEnd
+- takeScreenshot: compact
+- tapOn:
+    id: open-legend
+- assertVisible: Expanded
+- waitForAnimationToEnd
+- takeScreenshot: display
+- tapOn: Close

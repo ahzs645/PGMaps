@@ -1,0 +1,58 @@
+# From the online map. Uses the public Food Safety feed and cancels before leaving the app.
+appId: com.pgmaps.mobile.dev
+---
+- setOrientation: PORTRAIT
+- openLink: "pgmaps-field-dev://map/food?lng=-122.75&lat=53.914&z=13"
+- extendedWaitUntil:
+    visible: Map table
+    timeout: 30000
+- tapOn:
+    point: 50%,9%
+- tapOn: Search names and details
+- inputText: "37259"
+- waitForAnimationToEnd
+- takeScreenshot: results
+- tapOn:
+    id: result-0
+- waitForAnimationToEnd
+- takeScreenshot: facility
+- assertVisible: ".*3333 15th Avenue.*"
+- assertNotVisible: Restaurant
+- tapOn:
+    id: directions
+- assertVisible: Apple Maps
+- assertVisible: Google Maps
+- takeScreenshot: maps
+- tapOn: Cancel
+- tapOn:
+    id: open-inspections
+- waitForAnimationToEnd
+- takeScreenshot: history
+- assertVisible: Inspection history
+- assertNotVisible:
+    id: chart-timeline
+- assertNotVisible:
+    id: choose-first
+- tapOn:
+    id: visit-0
+- waitForAnimationToEnd
+- takeScreenshot: findings
+- tapOn:
+    id: visit-0
+- scrollUntilVisible:
+    element:
+      id: inspection-metric-1
+    direction: DOWN
+- tapOn:
+    id: inspection-metric-1
+- waitForAnimationToEnd
+- takeScreenshot: metric
+- tapOn:
+    id: inspection-metric-1
+- tapOn: Details
+- assertVisible:
+    id: open-inspections
+- tapOn: Results
+- assertVisible:
+    id: result-0
+- tapOn: Close

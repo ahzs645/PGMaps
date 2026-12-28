@@ -82,12 +82,12 @@
       "focus": "Change in disposal rate, 2012–2023",
       "visibleLayerIds": ["waste-change-2012"],
       "legend": [
-        { "label": "Decrease of 20% or more", "color": "#1a9850" },
-        { "label": "Decrease of 5–19%", "color": "#91cf60" },
-        { "label": "Little change (±5%)", "color": "#ffffbf" },
-        { "label": "Increase of 6–19%", "color": "#fc8d59" },
-        { "label": "Increase of 20% or more", "color": "#d73027" },
-        { "label": "No comparable data", "color": "#d1d5db" }
+        { "label": "Decrease of 20% or more", "color": "#1a9850", "layerId": "waste-change-2012" },
+        { "label": "Decrease of 5–19%", "color": "#91cf60", "layerId": "waste-change-2012" },
+        { "label": "Little change (±5%)", "color": "#ffffbf", "layerId": "waste-change-2012" },
+        { "label": "Increase of 6–19%", "color": "#fc8d59", "layerId": "waste-change-2012" },
+        { "label": "Increase of 20% or more", "color": "#d73027", "layerId": "waste-change-2012" },
+        { "label": "No comparable data", "color": "#d1d5db", "layerId": "waste-change-2012" }
       ],
       "callout": { "label": "Comparable period", "value": "2012–2023", "detail": "Earlier historic estimates used different collection methods." },
       "camera": { "center": [-126.5, 54.5], "zoom": 4.25 }

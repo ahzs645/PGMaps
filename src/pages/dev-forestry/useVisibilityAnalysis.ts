@@ -1,138 +1,55 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAtomSet, useAtomValue } from '@effect/atom-react'
+import { Atom } from 'effect/reactivity'
+import { useCallback, useMemo } from 'react'
 
-import type { ReverseViewshedResult } from './reverseViewshed'
-import type { AnalysisInput, AnalysisProgress, AnalysisResult, AnalysisWorkerResponse, ReverseInput } from './types'
+import { useToolRegistry } from '@/lib/state/web/ToolState'
+import {
+  analysisChannelAtom,
+  analysisRunAtom,
+  analysisStateAtom,
+  reverseRunAtom,
+  reverseStateAtom,
+  type AnalysisState,
+  type ReverseState,
+} from './state/analysis'
+import type { AnalysisInput, AnalysisResult, ReverseInput } from './types'
 
-export type AnalysisState = {
-  status: 'idle' | 'running' | 'ready' | 'error'
-  progress: AnalysisProgress | null
-  result: AnalysisResult | null
-  error: string | null
-}
-
-export type ReverseState = {
-  status: 'idle' | 'running' | 'ready' | 'error'
-  progress: AnalysisProgress | null
-  result: ReverseViewshedResult | null
-  error: string | null
-}
-
-const IDLE_STATE: AnalysisState = { status: 'idle', progress: null, result: null, error: null }
-const IDLE_REVERSE: ReverseState = { status: 'idle', progress: null, result: null, error: null }
+export type { AnalysisState, ReverseState }
 
 /**
- * Owns the analysis worker and the state of the run in flight.
+ * The page's visibility analysis (`state/analysis.ts`): the forward and reverse runs on the one worker and their state.
  *
- * Results are tagged with a request id so a slow run that the user has already
- * replaced cannot overwrite a newer one, and cancelling terminates the worker
- * outright — there is no safe point to interrupt a sightline loop from inside.
- *
- * Forward and reverse runs share the worker and the id counter, so starting one
- * cancels the other: both are the same terrain fetch and the same arithmetic,
- * and running them at once only makes each slower.
+ * Forward and reverse runs share the worker, so starting one cancels the other: both are the same terrain fetch and
+ * the same arithmetic, and running them at once only makes each slower. A run that is replaced before it answers is
+ * settled as cancelled (`idle`): its worker is stopped and its replies dropped, and a forward run left `running`
+ * would hold the road view and the batch tools. A forward run settles the last reverse result; a reverse run keeps a
+ * forward result.
  */
 export function useVisibilityAnalysis() {
-  const [state, setState] = useState<AnalysisState>(IDLE_STATE)
-  const [reverseState, setReverseState] = useState<ReverseState>(IDLE_REVERSE)
-  const workerRef = useRef<Worker | null>(null)
-  const requestIdRef = useRef(0)
-
-  const disposeWorker = useCallback(() => {
-    workerRef.current?.terminate()
-    workerRef.current = null
-  }, [])
-
-  useEffect(() => disposeWorker, [disposeWorker])
-
-  /**
-   * Starts a worker for one request. `onMessage` sees only messages from the
-   * newest request, so a stale run cannot write over a newer one's state.
-   */
-  const startWorker = useCallback(
-    (
-      request: { type: 'analyze'; input: AnalysisInput } | { type: 'reverse'; input: ReverseInput },
-      onMessage: (message: AnalysisWorkerResponse) => void,
-      onFailure: (message: string) => void,
-    ) => {
-      disposeWorker()
-      requestIdRef.current += 1
-      const requestId = requestIdRef.current
-
-      let worker: Worker
-      try {
-        worker = new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' })
-      } catch (error) {
-        onFailure(`Could not start the analysis worker: ${error instanceof Error ? error.message : String(error)}`)
-        return
-      }
-      workerRef.current = worker
-
-      worker.onmessage = (event: MessageEvent<AnalysisWorkerResponse>) => {
-        if (event.data.requestId !== requestIdRef.current) return
-        onMessage(event.data)
-      }
-
-      worker.onerror = (event) => {
-        if (requestId !== requestIdRef.current) return
-        onFailure(event.message || 'The analysis worker stopped unexpectedly')
-      }
-
-      worker.postMessage({ type: request.type, requestId, input: request.input })
-    },
-    [disposeWorker],
-  )
+  const state = useAtomValue(analysisStateAtom)
+  const reverseState = useAtomValue(reverseStateAtom)
+  const setRun = useAtomSet(analysisRunAtom)
+  const setReverse = useAtomSet(reverseRunAtom)
+  const registry = useToolRegistry()
 
   const run = useCallback(
     (input: AnalysisInput) => {
-      setReverseState(IDLE_REVERSE)
-      setState({ status: 'running', progress: null, result: null, error: null })
-      startWorker(
-        { type: 'analyze', input },
-        (message) => {
-          if (message.type === 'progress') {
-            setState((current) => ({ ...current, status: 'running', progress: message.progress }))
-          } else if (message.type === 'result') {
-            setState({ status: 'ready', progress: null, result: message.result, error: null })
-          } else if (message.type === 'error') {
-            setState({ status: 'error', progress: null, result: null, error: message.message })
-          }
-        },
-        (error) => setState({ status: 'error', progress: null, result: null, error }),
-      )
+      setReverse(Atom.Reset)
+      setRun(input)
     },
-    [startWorker],
+    [setRun, setReverse],
   )
-
-  const runReverse = useCallback(
-    (input: ReverseInput) => {
-      setReverseState({ status: 'running', progress: null, result: null, error: null })
-      startWorker(
-        { type: 'reverse', input },
-        (message) => {
-          if (message.type === 'progress') {
-            setReverseState((current) => ({ ...current, status: 'running', progress: message.progress }))
-          } else if (message.type === 'reverse-result') {
-            setReverseState({ status: 'ready', progress: null, result: message.result, error: null })
-          } else if (message.type === 'error') {
-            setReverseState({ status: 'error', progress: null, result: null, error: message.message })
-          }
-        },
-        (error) => setReverseState({ status: 'error', progress: null, result: null, error }),
-      )
-    },
-    [startWorker],
-  )
-
+  const runReverse = useCallback((input: ReverseInput) => setReverse(input), [setReverse])
   const cancel = useCallback(() => {
-    requestIdRef.current += 1
-    disposeWorker()
-    setState(IDLE_STATE)
-    setReverseState(IDLE_REVERSE)
-  }, [disposeWorker])
+    registry.get(analysisChannelAtom).connection.stop()
+    setRun(Atom.Reset)
+    setReverse(Atom.Reset)
+  }, [registry, setRun, setReverse])
 
-  const reset = cancel
-
-  return { state, reverseState, run, runReverse, cancel, reset } as const
+  return useMemo(
+    () => ({ state, reverseState, run, runReverse, cancel, reset: cancel }) as const,
+    [state, reverseState, run, runReverse, cancel],
+  )
 }
 
 export type AnalysisController = ReturnType<typeof useVisibilityAnalysis>

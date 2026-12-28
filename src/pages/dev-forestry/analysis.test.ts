@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { MIN_LEDGER_CELLS_PER_PROPOSAL, computeAnalysis, prepareTargets } from './analysis'
-import type { ElevationSource } from './terrain'
+import { MAX_TOTAL_SIGHTLINES, MIN_LEDGER_CELLS_PER_PROPOSAL, computeAnalysis, prepareTargets } from './analysis'
+import type { CanopyStand } from './canopy'
+import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 import { DEFAULT_ANALYSIS_SETTINGS, type AnalysisInput, type TargetPolygon } from './types'
 import { polygonAreaMeters } from './visibility'
 import { vegHeightForSlope } from './vqo'
@@ -239,7 +240,14 @@ describe('visually effective green-up height', () => {
 describe('the planimetric denominator', () => {
   const BLOCK = box(-0.004, -0.004, 0.004, 0.004)
 
-  function planimetric(forested: GeoJSON.Polygon[]) {
+  function planimetric(
+    forested: GeoJSON.Polygon[],
+    extra: {
+      settings?: Partial<AnalysisInput['settings']>
+      nonVegetated?: GeoJSON.Polygon[]
+      masks?: AnalysisInput['masks']
+    } = {},
+  ) {
     const input: AnalysisInput = {
       viewpoint: { mode: 'spot', coordinates: [[-0.06, 0]] },
       targets: [
@@ -260,10 +268,14 @@ describe('the planimetric denominator', () => {
         // Every figure now comes off the landform's own ledger, so it needs the
         // resolution the block used to bring on its own grid.
         sampleBudget: 10000,
+        ...extra.settings,
       },
       assessmentYear: 2026,
+      ...(extra.masks ? { masks: extra.masks } : {}),
     }
-    return computeAnalysis(FLAT, input, TERRAIN, undefined, [], forested)
+    return computeAnalysis(FLAT, input, TERRAIN, undefined, [], forested, {
+      nonVegetatedGround: extra.nonVegetated ?? [],
+    })
   }
 
   it('divides by the whole landform when no inventory answered, and says the base is unverified', () => {
@@ -298,14 +310,50 @@ describe('the planimetric denominator', () => {
     expect(result.planimetricAlteration!.cumulativePercent).toBeGreaterThan(shareOfLandform(BLOCK))
   })
 
-  it('applies the same green base to the perspective figure', () => {
-    // The perspective ratio divides by the visible green face, on the same
-    // ledger as the planimetric figure, so ground the inventory does not call
-    // green leaves both denominators together.
+  it('applies the same green base to the perspective figure under the non-treed rule', () => {
+    // Under the 1998 rule the perspective ratio divides by the visible green face, on the same
+    // ledger as the planimetric figure, so ground the inventory does not call green leaves both.
     const treedHalf = box(-0.02, -0.01, 0, 0.01)
-    const whole = planimetric([]).perspectiveAlteration!.cumulativePercent
-    const green = planimetric([treedHalf]).perspectiveAlteration!.cumulativePercent
+    const rule = { settings: { perspectiveDenominator: 'non-treed-out' as const } }
+    const whole = planimetric([], rule).perspectiveAlteration!.cumulativePercent
+    const green = planimetric([treedHalf], rule).perspectiveAlteration!.cumulativePercent
     expect(green).toBeGreaterThan(whole)
+  })
+
+  it('nets only non-vegetated ground out of the perspective figure by default', () => {
+    // Half the landform is untreed but vegetated (a burn, shrubs): it stays in the perspective
+    // denominator, as a VIA's "net of rock" keeps it; the planimetric figure still drops it.
+    const treedHalf = box(-0.02, -0.01, 0, 0.01)
+    const byDefault = planimetric([treedHalf])
+    const gross = planimetric([], { settings: { greenAreaConfirmed: true } })
+    expect(byDefault.perspectiveAlteration!.cumulativePercent).toBeCloseTo(
+      gross.perspectiveAlteration!.cumulativePercent,
+      1,
+    )
+    expect(byDefault.planimetricAlteration!.cumulativePercent).toBeGreaterThan(
+      gross.planimetricAlteration!.cumulativePercent,
+    )
+    // Rock in the other half leaves the perspective denominator, so the block's share rises.
+    const rock = box(-0.02, -0.01, -0.01, 0.01)
+    const netOfRock = planimetric([treedHalf], { nonVegetated: [rock] })
+    expect(netOfRock.perspectiveAlteration!.cumulativePercent).toBeGreaterThan(
+      byDefault.perspectiveAlteration!.cumulativePercent,
+    )
+  })
+
+  it('takes private land out of the denominators only when asked', () => {
+    const treed = box(-1, -1, 1, 1)
+    const privateHalf = {
+      id: 'private',
+      name: 'Private land',
+      kind: 'private' as const,
+      geometry: box(-0.02, -0.01, -0.01, 0.01),
+      source: 'test',
+    }
+    const kept = planimetric([treed], { masks: [privateHalf] })
+    const out = planimetric([treed], { masks: [privateHalf], settings: { privateLandOutOfDenominator: true } })
+    expect(out.perspectiveAlteration!.cumulativePercent).toBeGreaterThan(kept.perspectiveAlteration!.cumulativePercent)
+    expect(out.landformForestedAreaMeters!).toBeLessThan(kept.landformForestedAreaMeters!)
   })
 })
 
@@ -623,11 +671,84 @@ describe('resolution of a small proposal', () => {
     expect(coarse.quality!.warnings.join(' ')).toMatch(/to about 2,500/)
   })
 
+  it('names the alteration it withholds the figure for', () => {
+    const gap = run(400).quality!.gaps!.find((g) => g.id === 'under-resolved')!
+    expect(gap.text).toMatch(/^An alteration \(small\) covers fewer than/)
+  })
+
   it('measures it once the grid is fine enough, close to its true share', () => {
     const fine = run(10000)
     expect(fine.quality!.underResolvedTargetIds).toEqual([])
     expect(fine.planimetricAlteration!.cumulativePercent).toBeCloseTo(shareOfLandform(small), 0)
   })
+})
+
+describe('advice for an under-resolved alteration', () => {
+  const gapText = (result: ReturnType<typeof computeAnalysis>) =>
+    result.quality!.gaps!.find((gap) => gap.id === 'under-resolved')?.text ?? ''
+
+  it("works the suggestion from the block's area inside the landform, not its whole area", () => {
+    // About 9.9 ha, of which only the western quarter (about 2.5 ha) lies in the landform.
+    const edge = box(0.019, -0.001, 0.023, 0.001)
+    const result = analyse(
+      [
+        { id: 'landform', role: 'landscape', geometry: LANDFORM },
+        { id: 'edge', role: 'block', geometry: edge },
+      ],
+      { sampleBudget: 400, greenAreaConfirmed: true, existingDisturbanceConfirmed: true },
+    )
+    expect(result.quality!.underResolvedTargetIds).toEqual(['edge'])
+    const text = gapText(result)
+    expect(text).toMatch(/Only about 2\.\d ha of edge's 9\.9 ha lies in the landform/)
+    // ~9.7 km² × 8 cells × 1.3 ÷ 2.5 ha: about 4,000-4,500. The whole 9.9 ha would have suggested 1,500,
+    // which leaves the block still short of cells.
+    const suggested = Number(/to about ([\d,]+)/.exec(text)![1].replace(/,/g, ''))
+    expect(suggested).toBeGreaterThanOrEqual(3500)
+    expect(suggested).toBeLessThanOrEqual(5000)
+  })
+
+  it('does not ask for more sample points when the sightline limit sets the grid', () => {
+    // Sixty-four 123 ha blocks in range but off the landform spend the sightline limit at 4,000 points each, so the
+    // landform's grid is coarsened and a 1.4 ha block inside it gets about six cells. More points would be coarsened
+    // straight back.
+    const outside: TargetSpec[] = Array.from({ length: 64 }, (_, index) => ({
+      id: `outside-${index}`,
+      role: 'block' as const,
+      geometry: box(
+        0.03 + (index % 8) * 0.011,
+        -0.04 + Math.floor(index / 8) * 0.011,
+        0.04 + (index % 8) * 0.011,
+        -0.03 + Math.floor(index / 8) * 0.011,
+      ),
+    }))
+    const input: AnalysisInput = {
+      viewpoint: { mode: 'spot', coordinates: [[-0.06, 0]] },
+      targets: [
+        { id: 'landform', role: 'landscape', geometry: LANDFORM } as TargetSpec,
+        { id: 'tiny', role: 'block', geometry: box(0.004, -0.00054, 0.00508, 0.00054) } as TargetSpec,
+        ...outside,
+      ].map(({ id, role, geometry }) => ({ id, name: id, role, geometry, harvestYear: null, clearcutPercent: null })),
+      settings: {
+        ...DEFAULT_ANALYSIS_SETTINGS,
+        observerHeightMeters: 3000,
+        maxViewDistanceMeters: 40000,
+        sampleBudget: 4000,
+        greenAreaConfirmed: true,
+        existingDisturbanceConfirmed: true,
+      },
+      assessmentYear: 2026,
+    }
+    // A coarse terrain step keeps the quarter of a million sightlines quick.
+    const result = computeAnalysis(FLAT, input, { ...TERRAIN, resolutionMeters: 500 })
+    expect(result.quality!.underResolvedTargetIds).toEqual(['tiny'])
+    const text = gapText(result)
+    expect(text).toContain('An alteration (tiny) covers')
+    expect(text).toContain(
+      `reached its limit of ${MAX_TOTAL_SIGHTLINES.toLocaleString('en-CA')} sightlines with 66 polygons in range`,
+    )
+    expect(text).toContain('Remove the polygons that are not part of the assessment')
+    expect(text).not.toMatch(/Raise the sample points/)
+  }, 30_000)
 })
 
 describe('a partial cut', () => {
@@ -648,5 +769,160 @@ describe('a partial cut', () => {
     expect(partial.perspectiveAlteration!.proposedPercent).toBe(0)
     expect(partial.targets.find((target) => target.targetId === 'block')!.visibleAreaMeters).toBeGreaterThan(0)
     expect(partial.quality!.underResolvedTargetIds).toEqual([])
+  })
+})
+
+describe('what hides a sample', () => {
+  // A block 3.3 km east of an eye 20 m above flat ground: the bare ground is in sight.
+  const BLOCK = box(-0.004, -0.004, 0.004, 0.004)
+  const STAND = box(-0.02, -0.01, -0.015, 0.01)
+  const RIDGE: ElevationSource = { elevationAt: (lng) => (lng > -0.01 && lng < -0.009 ? 60 : 0) }
+
+  function codes(source: ElevationSource, stands: CanopyStand[]) {
+    const input: AnalysisInput = {
+      viewpoint: { mode: 'spot', coordinates: [[-0.03, 0]] },
+      targets: [
+        { id: 'block', name: 'block', role: 'block', geometry: BLOCK, harvestYear: null, clearcutPercent: null },
+      ],
+      settings: {
+        ...DEFAULT_ANALYSIS_SETTINGS,
+        observerHeightMeters: 20,
+        maxViewDistanceMeters: 40000,
+        sampleBudget: 100,
+        screeningEnabled: true,
+      },
+      assessmentYear: 2026,
+    }
+    const result = computeAnalysis(source, input, TERRAIN, undefined, stands)
+    return [...result.targets.find((target) => target.targetId === 'block')!.visibleByStation]
+  }
+  const timber: CanopyStand = { geometry: STAND, heightMeters: 25, crownClosurePercent: 70 }
+
+  it('sees the block over open flat ground', () => {
+    expect(new Set(codes(FLAT, []))).toEqual(new Set([1]))
+  })
+
+  it('marks a sample hidden only by standing timber as 3, never as visible', () => {
+    expect(new Set(codes(FLAT, [timber]))).toEqual(new Set([3]))
+  })
+
+  it('marks a sample the ground itself hides as 0, with or without timber in front', () => {
+    expect(new Set(codes(RIDGE, []))).toEqual(new Set([0]))
+    expect(new Set(codes(RIDGE, [timber]))).toEqual(new Set([0]))
+  })
+})
+
+describe('a surveyed eye under the terrain model', () => {
+  // Marblehead VP4: a lake-level eye (533.6 m) on a shore the regional model reads 537-545 m.
+  const SHORE: ElevationSource = { elevationAt: () => 540 }
+  const run = (eyeElevationMeters: number) =>
+    computeAnalysis(
+      SHORE,
+      {
+        viewpoint: { mode: 'spot', coordinates: [[-0.06, 0]], eyeElevationMeters },
+        targets: [
+          { id: 'land', name: 'land', role: 'landscape', geometry: LANDFORM, harvestYear: null, clearcutPercent: null },
+        ],
+        settings: { ...DEFAULT_ANALYSIS_SETTINGS, maxViewDistanceMeters: 40000, sampleBudget: 100 },
+        assessmentYear: 2026,
+        activeLandformId: 'land',
+      },
+      TERRAIN,
+    )
+  const buried = (warnings: string[]) => warnings.filter((w) => w.startsWith('The surveyed eye elevation'))
+
+  it('says the sightlines start inside the ground when the eye is below it', () => {
+    const result = run(533.6)
+    expect(result.perspectiveAlteration).toBeNull()
+    expect(buried(result.quality!.warnings)).toEqual([expect.stringContaining('up to 6.4 m below')])
+  })
+
+  it('says nothing when the eye stands above the ground', () => {
+    const result = run(541.6)
+    expect(result.perspectiveAlteration).not.toBeNull()
+    expect(buried(result.quality!.warnings)).toEqual([])
+  })
+})
+
+describe('existing disturbance: the source and the assumption kept apart', () => {
+  const block = box(0.004, -0.001, 0.006, 0.001)
+  const run = (harvestInventory: AnalysisInput['harvestInventory'], existingDisturbanceConfirmed: boolean) =>
+    computeAnalysis(
+      FLAT,
+      {
+        viewpoint: { mode: 'spot', coordinates: [[-0.06, 0]] },
+        targets: [
+          {
+            id: 'landform',
+            name: 'landform',
+            role: 'landscape',
+            geometry: LANDFORM,
+            harvestYear: null,
+            clearcutPercent: null,
+          },
+          { id: 'block', name: 'block', role: 'block', geometry: block, harvestYear: null, clearcutPercent: null },
+        ],
+        settings: {
+          ...DEFAULT_ANALYSIS_SETTINGS,
+          observerHeightMeters: 3000,
+          maxViewDistanceMeters: 40000,
+          sampleBudget: 10000,
+          greenAreaConfirmed: true,
+          existingDisturbanceConfirmed,
+        },
+        assessmentYear: 2026,
+        ...(harvestInventory ? { harvestInventory } : {}),
+      },
+      TERRAIN,
+    )
+  const whole: AnalysisInput['harvestInventory'] = {
+    status: 'complete',
+    bounds: [-0.05, -0.05, 0.05, 0.05],
+    retrievedAt: '2026-11-12T18:00:00.000Z',
+    source: 'BC consolidated cutblocks',
+  }
+
+  it('keeps a complete read complete when the reviewer also ticks the assumption', () => {
+    const both = run(whole, true)
+    expect(both.quality!.existingInventory).toBe('complete')
+    expect(both.quality!.existingAssumed).toBe(true)
+    expect(both.quality!.numericalReady).toBe(true)
+    const sourceOnly = run(whole, false)
+    expect(sourceOnly.quality!.existingInventory).toBe('complete')
+    expect(sourceOnly.quality!.existingAssumed).toBe(false)
+    expect(sourceOnly.quality!.numericalReady).toBe(true)
+  })
+
+  it('reads a read that stops short of the landform as partial, and withholds the figure with a gap to the lookup', () => {
+    const short = run({ ...whole, bounds: [-0.01, -0.05, 0.05, 0.05] }, false)
+    expect(short.quality!.existingInventory).toBe('partial')
+    expect(short.quality!.numericalReady).toBe(false)
+    expect(short.quality!.gaps?.find((gap) => gap.id === 'existing-disturbance')).toMatchObject({
+      editor: 'run',
+      action: 'lookup-inventory',
+    })
+    // The assumption makes the figure usable, but the read stays partial.
+    const assumed = run({ ...whole, bounds: [-0.01, -0.05, 0.05, 0.05] }, true)
+    expect(assumed.quality!.existingInventory).toBe('partial')
+    expect(assumed.quality!.existingAssumed).toBe(true)
+    expect(assumed.quality!.numericalReady).toBe(true)
+    expect(assumed.quality!.gaps).toEqual([])
+  })
+
+  it('names no landform as a gap that opens the landform', () => {
+    const none = computeAnalysis(
+      FLAT,
+      {
+        viewpoint: { mode: 'spot', coordinates: [[-0.06, 0]] },
+        targets: [
+          { id: 'block', name: 'block', role: 'block', geometry: block, harvestYear: null, clearcutPercent: null },
+        ],
+        settings: { ...DEFAULT_ANALYSIS_SETTINGS, observerHeightMeters: 3000, maxViewDistanceMeters: 40000 },
+        assessmentYear: 2026,
+      },
+      TERRAIN,
+    )
+    expect(none.quality!.numericalReady).toBe(false)
+    expect(none.quality!.gaps?.[0]).toMatchObject({ id: 'no-landform', editor: 'landform' })
   })
 })

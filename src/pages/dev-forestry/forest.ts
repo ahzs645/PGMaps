@@ -14,19 +14,30 @@
  * MapLibre's terrain.
  */
 
-import { pointInPolygon, polygonBounds, type PolygonGeometry } from './visibility'
+import {
+  SPECIES_CROWN_RATIO,
+  TREE_SPECIES_IDS,
+  VARIANTS_PER_SPECIES,
+  isBroadleaf,
+  mulberry32,
+  seedForCell,
+  type TreeForm,
+  type TreeSpeciesId,
+  type TreeStem,
+  type ViewingGap,
+} from '../../lib/trees/treeModel'
+import { distanceToPolygon } from './landformCandidates'
+import { pointInPolygon, preparePolygons, type PolygonGeometry } from './visibility'
 import type { TargetPolygon } from './types'
 
-/** The species a BC interior stand is actually made of. */
-export type TreeSpeciesId = 'pine' | 'spruce' | 'fir' | 'aspen' | 'birch'
+export * from '../../lib/trees/treeModel'
 
-export const TREE_SPECIES_IDS: TreeSpeciesId[] = ['pine', 'spruce', 'fir', 'aspen', 'birch']
-
-/** Broadleaves draw as a rounded crown on a pale stem rather than as tiers. */
-export const isBroadleaf = (species: TreeSpeciesId) => species === 'aspen' || species === 'birch'
-
-/** Drawn silhouettes per species, so a stand is not one tree repeated. */
-export const VARIANTS_PER_SPECIES = 4
+/** Species order is stable across native drawings and component-aware scene consumers. */
+export type PackageSpeciesId = TreeSpeciesId
+export const PACKAGE_SPECIES_IDS: PackageSpeciesId[] = [...TREE_SPECIES_IDS]
+export function packageSpecies(species: TreeSpeciesId): PackageSpeciesId {
+  return species
+}
 
 /**
  * Leading species of mature stands around Prince George, by area, from the
@@ -39,7 +50,8 @@ export const VARIANTS_PER_SPECIES = 4
  */
 export const DEFAULT_SPECIES_MIX: ReadonlyArray<{ species: TreeSpeciesId; share: number }> = [
   { species: 'spruce', share: 0.37 },
-  { species: 'fir', share: 0.23 },
+  { species: 'fir', share: 0.17 },
+  { species: 'douglasFir', share: 0.06 },
   { species: 'aspen', share: 0.21 },
   { species: 'birch', share: 0.13 },
   { species: 'pine', share: 0.06 },
@@ -53,21 +65,6 @@ export const DEFAULT_SPECIES_MIX: ReadonlyArray<{ species: TreeSpeciesId; share:
  * sit inside all three.
  */
 export const REGIONAL_STAND = { stemsPerHa: 550, crownClosurePercent: 45, heightMeters: 25 } as const
-
-/**
- * Crown width over tree height, by species, as drawn in a silhouette. A stem's
- * actual crown width is set by its stand's crown closure (see `placeTrees`);
- * these say how the species differ from each other within it, and are drawn
- * near what that closure gives — 45% at 550 stems/ha is a 3.7 m crown on a
- * 25 m stand, 0.15 — so a near card is not squeezed into a column.
- */
-export const SPECIES_CROWN_RATIO: Record<TreeSpeciesId, number> = {
-  pine: 0.14,
-  spruce: 0.17,
-  fir: 0.12,
-  aspen: 0.22,
-  birch: 0.2,
-}
 
 /** The share-weighted mean crown ratio of a mix, so its species' widths average to the stand's. */
 function meanCrownRatio(mix: ReadonlyArray<{ species: TreeSpeciesId; share: number }>): number {
@@ -98,7 +95,7 @@ export const GRID_CROWN_AREA = 0.8
  * seedlings 3.6 m crowns: closure is taken to rise with height to the
  * regional value at this height.
  */
-const CANOPY_CLOSES_AT_METERS = 12
+export const CANOPY_CLOSES_AT_METERS = 12
 
 /**
  * A drawn crown is at most this many times its tree's height wide. Past it a
@@ -121,35 +118,37 @@ export function crownWidthForClosure(crownClosurePercent: number, stemsPerSquare
   return 2 * Math.sqrt(-Math.log(1 - closure) / (Math.PI * stemsPerSquareMeter))
 }
 
-export type TreeInstance = {
-  lng: number
-  lat: number
-  /** Ground elevation at the stem, in metres. Filled by the caller from the terrain. */
-  elevationMeters: number
-  heightMeters: number
-  /** Crown width relative to height — a fir is narrow, an aspen broad. */
-  slenderness: number
-  /** 0–1, varies the crown colour so a stand does not read as one flat green. */
-  tone: number
-  species: TreeSpeciesId
-  /** Which drawn silhouette of that species this stem uses. */
-  variant: number
+/** A drawn stem (`TreeStem`) with where its record came from. */
+export type TreeInstance = TreeStem & {
+  /** Regional preview model when the inventory identifies a more specific taxon. */
+  inventoryModel?: string
+  /** Stable geographic or imported source identity; independent of array order and harvest. */
+  id?: string
+  /** Supplied diameter, centimetres, where known; absent is not a measured zero. */
+  dbhCm?: number
+  /** Recorded stems represented by this drawn stem (one for an individual imported tree). */
+  expansion?: number
+  /** Provenance of the drawing record, not a claim that its generated shape was measured. */
+  source?: 'regional' | 'inventory' | 'imported'
 }
 
 /**
- * BC inventory species codes, onto the four the page draws.
+ * BC inventory species codes, onto the nine the page draws.
  *
- * The inventory records dozens of species and this draws four silhouettes, so
- * each code maps to the one it most resembles from a road: anything spire-like
- * and shade-tolerant reads as fir, the true firs and Douglas-fir included;
- * broadleaves read as aspen. A drawing decision, not a taxonomy.
+ * The inventory records dozens of species and this draws nine silhouettes, so
+ * each code maps to the one it most resembles from a road: the true firs read
+ * as subalpine fir's spire; hemlock has its own drawing and cedar takes it;
+ * Douglas-fir has its own broad, open crown (it leads or shares about a
+ * quarter of the stands around Prince George); black spruce is its own thin
+ * column; broadleaves read as aspen, birch or cottonwood. A drawing decision,
+ * not a taxonomy.
  */
 const SPECIES_CODE_MAP: Record<string, TreeSpeciesId> = {
   // Pines
   PL: 'pine',
   PLI: 'pine',
   P: 'pine',
-  PY: 'pine',
+  PY: 'ponderosaPine',
   PW: 'pine',
   PA: 'pine',
   // Spruces
@@ -157,30 +156,42 @@ const SPECIES_CODE_MAP: Record<string, TreeSpeciesId> = {
   SX: 'spruce',
   SE: 'spruce',
   SW: 'spruce',
-  SB: 'spruce',
-  SS: 'spruce',
-  // Firs, true and Douglas, plus hemlock and cedar — narrow crowns from a road
+  SB: 'blackSpruce',
+  SS: 'sitkaSpruce',
+  // Firs, true and Douglas
   BL: 'fir',
   B: 'fir',
   BA: 'fir',
   BG: 'fir',
-  FD: 'fir',
-  FDI: 'fir',
-  F: 'fir',
-  HW: 'fir',
-  H: 'fir',
-  CW: 'fir',
-  C: 'fir',
+  FD: 'douglasFir',
+  FDI: 'douglasFir',
+  FDC: 'douglasFir',
+  F: 'douglasFir',
+  // Hemlock, cedars and larch
+  HW: 'hemlock',
+  HM: 'hemlock',
+  H: 'hemlock',
+  CW: 'westernRedcedar',
+  C: 'westernRedcedar',
+  YC: 'yellowCedar',
+  Y: 'yellowCedar',
+  LW: 'westernLarch',
+  LT: 'westernLarch',
+  L: 'westernLarch',
   // Broadleaves
   AT: 'aspen',
-  AC: 'aspen',
-  ACT: 'aspen',
+  AC: 'cottonwood',
+  ACT: 'cottonwood',
+  ACB: 'cottonwood',
   A: 'aspen',
   EP: 'birch',
   EA: 'birch',
   E: 'birch',
-  MB: 'aspen',
-  DR: 'aspen',
+  MB: 'bigleafMaple',
+  DR: 'redAlder',
+  D: 'redAlder',
+  QG: 'garryOak',
+  Q: 'garryOak',
   W: 'aspen',
 }
 
@@ -191,6 +202,19 @@ export function speciesFromCode(code: string | null | undefined): TreeSpeciesId 
   // Codes carry a leading-species suffix in places (`PLI`, `FDI`); try the full
   // code, then the two-letter stem, then the genus letter.
   return SPECIES_CODE_MAP[key] ?? SPECIES_CODE_MAP[key.slice(0, 2)] ?? SPECIES_CODE_MAP[key.slice(0, 1)] ?? null
+}
+
+/** Which entry of a mix a value in [0, 1) lands on. */
+function speciesIndexFromMix(value: number, mix: ReadonlyArray<{ share: number }>): number {
+  const total = mix.reduce((sum, entry) => sum + Math.max(0, entry.share), 0)
+  if (!(total > 0)) return 0
+  let running = 0
+  const target = Math.max(0, Math.min(0.999999, value)) * total
+  for (let index = 0; index < mix.length; index += 1) {
+    running += Math.max(0, mix[index].share)
+    if (target < running) return index
+  }
+  return mix.length - 1
 }
 
 /** Picks a species from a mix, given a value in [0, 1). */
@@ -209,124 +233,21 @@ export function speciesFromMix(
   return mix[mix.length - 1].species
 }
 
-/** Deck.gl's plain-object mesh form, which carries indices through. */
-export type ForestMesh = {
-  attributes: {
-    positions: { size: 3; value: Float32Array }
-    normals: { size: 3; value: Float32Array }
-    bark?: { size: 1; value: Float32Array }
-  }
-  indices: { size: 1; value: Uint16Array }
-}
-
-/** Deterministic noise, so a stand does not shimmer as the camera moves. */
-function mulberry32(seed: number): () => number {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let t = state
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-/** A stable seed for a position, so the same ground grows the same trees. */
-function seedForCell(x: number, y: number, seed: number): number {
-  return (Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1) ^ seed) >>> 0
-}
+/**
+ * The lowest the trees' light is taken from, degrees above the horizon. A November afternoon at
+ * 54° north puts the sun under 10°, and a stand lit from there is black against its sky: the trees
+ * keep the sun's bearing and are lit from at least this high.
+ */
+export const LOWEST_TREE_SUN_DEGREES = 12
 
 /**
- * The unit cone's widest diameter: its lowest whorl has radius 0.5 + 0.06.
- * The tree layer divides by it so a solid crown is as wide as its stem's
- * `slenderness` says, the same as a billboard's.
+ * Where the trees' light comes from for a sun position, as a unit vector in the mercator frame the
+ * tree layers work in (x east, y south, z up). Azimuth is clockwise from north.
  */
-export const CONE_BASE_DIAMETER = 1.12
-
-export type ConiferOptions = {
-  /** Cones stacked up the stem. Three reads as a conifer; one reads as a traffic cone. */
-  whorls?: number
-  /** Sides per cone. Seven is enough at the distance a tree is ever seen from. */
-  radialSegments?: number
-}
-
-/**
- * A unit conifer: 1 m tall, standing on z = 0, with +z up.
- *
- * Instances scale it to their own height, so the mesh is built once and drawn
- * tens of thousands of times.
- */
-export function coniferMesh({ whorls = 3, radialSegments = 7 }: ConiferOptions = {}): ForestMesh {
-  const positions: number[] = []
-  const normals: number[] = []
-  const indices: number[] = []
-
-  const push = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => {
-    positions.push(x, y, z)
-    normals.push(nx, ny, nz)
-    return positions.length / 3 - 1
-  }
-
-  // Trunk: a short prism below the lowest branches. Bare stem is most of what
-  // you see of a mature stand from underneath.
-  const trunkRadius = 0.012
-  const trunkTop = 0.22
-  const trunkBase: number[] = []
-  const trunkCap: number[] = []
-  for (let segment = 0; segment < radialSegments; segment += 1) {
-    const angle = (segment / radialSegments) * Math.PI * 2
-    const nx = Math.cos(angle)
-    const ny = Math.sin(angle)
-    trunkBase.push(push(nx * trunkRadius, ny * trunkRadius, 0, nx, ny, 0))
-    trunkCap.push(push(nx * trunkRadius, ny * trunkRadius, trunkTop, nx, ny, 0))
-  }
-  for (let segment = 0; segment < radialSegments; segment += 1) {
-    const next = (segment + 1) % radialSegments
-    indices.push(trunkBase[segment], trunkBase[next], trunkCap[segment])
-    indices.push(trunkCap[segment], trunkBase[next], trunkCap[next])
-  }
-
-  // Crown: overlapping cones, each narrower and shorter than the one below, so
-  // the silhouette tapers the way a conifer does rather than in one straight line.
-  const crownBottom = 0.16
-  const crownSpan = 1 - crownBottom
-  for (let whorl = 0; whorl < whorls; whorl += 1) {
-    const t = whorl / whorls
-    const base = crownBottom + crownSpan * t
-    // Each cone runs well past the start of the one above it, which is what
-    // gives the stepped edge a conifer reads by.
-    const apex = Math.min(1, base + (crownSpan / whorls) * 2.1)
-    const radius = 0.5 * (1 - t) ** 1.25 + 0.06
-    const height = apex - base
-
-    for (let segment = 0; segment < radialSegments; segment += 1) {
-      const angleFrom = (segment / radialSegments) * Math.PI * 2
-      const angleTo = ((segment + 1) / radialSegments) * Math.PI * 2
-
-      // A cone's outward normal leans back by the ratio of radius to height.
-      const normalAt = (angle: number): [number, number, number] => {
-        const length = Math.hypot(height, radius)
-        return [(Math.cos(angle) * height) / length, (Math.sin(angle) * height) / length, radius / length]
-      }
-      const [ax, ay, az] = normalAt((angleFrom + angleTo) / 2)
-      const [fx, fy, fz] = normalAt(angleFrom)
-      const [tx, ty, tz] = normalAt(angleTo)
-
-      indices.push(
-        push(0, 0, apex, ax, ay, az),
-        push(Math.cos(angleFrom) * radius, Math.sin(angleFrom) * radius, base, fx, fy, fz),
-        push(Math.cos(angleTo) * radius, Math.sin(angleTo) * radius, base, tx, ty, tz),
-      )
-    }
-  }
-
-  return {
-    attributes: {
-      positions: { size: 3, value: new Float32Array(positions) },
-      normals: { size: 3, value: new Float32Array(normals) },
-    },
-    indices: { size: 1, value: new Uint16Array(indices) },
-  }
+export function treeSunDirection(sun: { elevationDegrees: number; azimuthDegrees: number }): [number, number, number] {
+  const elevation = (Math.max(LOWEST_TREE_SUN_DEGREES, Math.min(90, sun.elevationDegrees)) * Math.PI) / 180
+  const azimuth = (sun.azimuthDegrees * Math.PI) / 180
+  return [Math.sin(azimuth) * Math.cos(elevation), -Math.cos(azimuth) * Math.cos(elevation), Math.sin(elevation)]
 }
 
 export type TreePlacementOptions = {
@@ -370,9 +291,101 @@ export type TreePlacementOptions = {
   seed?: number
   /** Fixed for a preview, including when it crosses a latitude band. */
   anchorLatitude?: number
+  /**
+   * Only grow stems inside this [west, south, east, north] box (west and south
+   * inclusive), as a square patch wants. Cells are seeded by their own
+   * coordinates, so the stems kept are exactly the ones a full patch would
+   * grow there; the rest are never placed or tested.
+   */
+  bounds?: [number, number, number, number]
+  /**
+   * Far bands: the side of the canopy tile each stem lays, metres. Where set, every stem is given
+   * its `canopy` (how far the tile may reach, and its stand's closure). Nothing else changes: no
+   * stem moves, and none is added or taken away.
+   */
+  canopyTileMeters?: number
+  /**
+   * Where the ground is known at all (it has a height to stand a stem on). A canopy tile stops short of ground
+   * this answers false for, as it does of open ground; absent, all ground is known. The background band's ground
+   * (`driveForestTerrain.ts`) passes it, so a stem beside unread ground does not roof that ground.
+   */
+  canopyKnownAt?: (lng: number, lat: number) => boolean
+  /**
+   * Inside the inventory's open ground, let the first stand that holds a point decide whether a canopy tile may roof
+   * it, as a stem reads it: open only where that stand is open ground or is not above `CANOPY_CLOSES_AT_METERS` (a
+   * regrowth stand inside its regeneration lag, a young stand). The background band (`growForestPatch`) sets it: its
+   * inventory lists the core read before its own, and the core's answer wins there. Absent, any open polygon holding
+   * the point keeps a tile off it, whatever is listed before it: a regrowth stand listed before the open ground of a
+   * fresh block must not let the canopy over that block.
+   */
+  canopyOpenByFirstStand?: boolean
 }
 
-export type Thinning = { geometry: PolygonGeometry; keepFraction: number; heightMeters?: number | null }
+/**
+ * How close together a canopy tile's ground is sampled for open ground: 16 m, or a quarter of the
+ * tile where that is more. A road's cleared corridor is about 20 m wide, so in the 24 m band, out
+ * to 3 km, nothing that wide passes between two samples; past it, where a stem stands for 80 m of
+ * ground and a road is a few pixels, the samples are 25 m apart and a block is still far wider.
+ */
+const CANOPY_SAMPLE_METERS = 16
+
+export type Thinning = {
+  geometry: PolygonGeometry
+  keepFraction: number
+  heightMeters?: number | null
+  /**
+   * A stand prescription's own choice of stems (`stand/prescribedCells.ts`). Where set it decides
+   * which stems stand, in place of `keepFraction`'s random draw: on its own grid stem for stem,
+   * so a retained tree is the stem drawn there before harvest, and in coarser bands by the share
+   * of stems it keeps around each one. Its trees keep their own heights.
+   */
+  prescribed?: PrescribedCells | null
+}
+
+/**
+ * The stems a stand prescription keeps, keyed to the grid `placeTrees` grows them on. Built by
+ * `prescribedCells` (`stand/prescribedCells.ts`); read here only.
+ */
+export type PrescribedCells = {
+  spacingMeters: number
+  seed: number
+  anchorLatitude: number
+  /** `stemCellKey` of every stem the prescription takes out. */
+  removed: ReadonlySet<number>
+  /** Share of stems kept within `radiusMeters` of a point, 0–1, for bands drawn coarser than the stand's grid. */
+  shareAt: (lng: number, lat: number, radiusMeters: number) => number
+  /**
+   * Before harvest: the prescription only marks its trees, nothing is taken anywhere, and `tints`
+   * colours the marked ones (WinSVS's marking view).
+   */
+  markOnly?: boolean
+  /** Display only: colours for stems on the stand's grid, by `stemCellKey` (*Tree colours: by treatment*). */
+  tints?: ReadonlyMap<number, readonly [number, number, number]>
+  /**
+   * An imported stand: on the stand's own grid its trees are drawn as they are, in place of every grid
+   * stem in the block; coarser bands thin their grid stems by `shareAt` as for a drawn stand.
+   */
+  replace?: ReadonlyArray<TreeInstance>
+}
+
+/** The grid a placement of this spacing lays its stems on, degrees per cell. */
+export function stemGridSteps(spacingMeters: number, anchorLatitude: number): { lng: number; lat: number } {
+  const latScale = Math.max(0.05, Math.cos((anchorLatitude * Math.PI) / 180))
+  return { lng: spacingMeters / (METERS_PER_DEGREE_LAT * latScale), lat: spacingMeters / METERS_PER_DEGREE_LAT }
+}
+
+/**
+ * One number naming a grid cell, so a stem keeps its identity from before harvest to after.
+ * Exact for cells within ±2²⁴ of the origin: about 67,000 km at 4 m.
+ */
+export function stemCellKey(cellX: number, cellY: number): number {
+  return (cellX + 16_777_216) * 33_554_432 + (cellY + 16_777_216)
+}
+
+/** The cell a stem placed on this grid stands in: its jitter never leaves it (±0.425 of a cell). */
+export function stemCell(lng: number, lat: number, steps: { lng: number; lat: number }): [number, number] {
+  return [Math.floor(lng / steps.lng), Math.floor(lat / steps.lat)]
+}
 
 /** Share of a partial cut drawn standing when its volume removed is not recorded yet. */
 const UNRECORDED_PARTIAL_KEEP = 0.5
@@ -407,6 +420,7 @@ export function blockThinning(
 
 /** A surveyed stand, reduced to what the drawing needs. */
 export type InventoryStand = {
+  inventoryModel?: string
   geometry: PolygonGeometry
   species: TreeSpeciesId | null
   heightMeters: number | null
@@ -415,9 +429,142 @@ export type InventoryStand = {
   /** VRI's live stems per hectare and crown closure, where it recorded them. */
   stemsPerHa?: number | null
   crownClosurePercent?: number | null
+  /**
+   * VRI's quadratic mean diameter (cm, stems 12.5 cm and over) and basal area (m²/ha), where it
+   * recorded them. Drawing ignores them; a stand prescription sizes its trees' diameters to them.
+   */
+  quadMeanDiameterCm?: number | null
+  basalAreaM2PerHa?: number | null
+  /**
+   * Every species the inventory recorded in the stand, with its share and,
+   * where recorded, its own height (VRI gives the leading two). Where present
+   * it decides each stem's species in place of `species`, so a stand recorded
+   * as 30% cottonwood, 25% spruce, 25% birch and 20% fir is drawn as that and
+   * not as cottonwood throughout.
+   */
+  speciesMix?: ReadonlyArray<StandSpeciesShare>
+  /**
+   * What covers ground the inventory does not call treed. Water, rock, herb
+   * and low shrub grow no trees; tall shrub grows a low broadleaf thicket.
+   * Absent on treed stands.
+   */
+  cover?: GroundCover | null
+}
+
+export type StandSpeciesShare = { species: TreeSpeciesId; share: number; heightMeters?: number | null }
+
+/** Non-forest ground, from VRI's BC Land Cover Classification (levels 2–5). */
+export type GroundCover = 'water' | 'wetland' | 'rock' | 'herb' | 'shrubLow' | 'shrubTall' | 'other'
+
+/**
+ * BCLCS onto the ground the road view draws. Level 2 is `T` treed, `N`
+ * non-treed, `W` water; level 4 names the cover (`ST`/`SL` tall and low shrub,
+ * `HE`/`HF`/`HG` herb, `BY`/`BM`/`BL` bryoid, `RO`/`EL` rock and exposed land);
+ * level 5 names water and the exposed land kind (`LA` lake, `RI` river, `RE`
+ * reservoir, `GL` glacier). Level 3 `W` is wetland.
+ */
+export function groundCoverFromBclcs(
+  level2: string | null | undefined,
+  level3: string | null | undefined,
+  level4: string | null | undefined,
+  level5: string | null | undefined,
+): GroundCover | null {
+  const l2 = level2?.trim().toUpperCase() ?? ''
+  const l4 = level4?.trim().toUpperCase() ?? ''
+  const l5 = level5?.trim().toUpperCase() ?? ''
+  if (l2 === 'T') return null
+  if (l2 === 'W' || ['LA', 'RI', 'RE', 'OC', 'LL', 'RS'].includes(l5)) return 'water'
+  if (l4 === 'ST') return 'shrubTall'
+  if (l4 === 'SL') return 'shrubLow'
+  if (
+    ['RO', 'EL', 'SI'].includes(l4) ||
+    [
+      'RO',
+      'GL',
+      'SN',
+      'TA',
+      'GB',
+      'MZ',
+      'LB',
+      'RS',
+      'ES',
+      'LS',
+      'RM',
+      'BE',
+      'BU',
+      'RZ',
+      'MU',
+      'CB',
+      'MN',
+      'GP',
+      'TZ',
+      'UR',
+      'AP',
+      'MI',
+      'OT',
+    ].includes(l5)
+  )
+    return 'rock'
+  if (level3?.trim().toUpperCase() === 'W') return 'wetland'
+  if (['HE', 'HF', 'HG', 'BY', 'BL', 'BM'].includes(l4)) return 'herb'
+  return l2 === 'N' ? 'other' : null
+}
+
+/** Ground covers that grow no drawn trees at all. */
+const TREELESS_COVER: ReadonlySet<GroundCover> = new Set(['water', 'wetland', 'rock', 'herb', 'shrubLow', 'other'])
+
+/** A tall-shrub thicket, drawn as low broadleaf stems: alder and willow, 3 m, dense. */
+export const TALL_SHRUB_STAND = { heightMeters: 3, stemsPerHa: 1200, crownClosurePercent: 60 } as const
+
+/**
+ * A VRI stand's recorded species, up to six codes with percentages, merged
+ * onto the drawn species. Codes the page does not draw are dropped and the
+ * remaining shares renormalised; heights follow the code they were recorded
+ * for (VRI records `PROJ_HEIGHT_1` and `PROJ_HEIGHT_2`).
+ */
+export function speciesMixFromInventory(
+  entries: ReadonlyArray<{
+    code: string | null | undefined
+    percent: number | null | undefined
+    heightMeters?: number | null
+  }>,
+): StandSpeciesShare[] {
+  const merged = new Map<TreeSpeciesId, { share: number; heightWeighted: number; heightShare: number }>()
+  for (const entry of entries) {
+    const species = speciesFromCode(entry.code)
+    const percent = typeof entry.percent === 'number' && Number.isFinite(entry.percent) ? entry.percent : 0
+    if (!species || percent <= 0) continue
+    const current = merged.get(species) ?? { share: 0, heightWeighted: 0, heightShare: 0 }
+    current.share += percent
+    if (typeof entry.heightMeters === 'number' && entry.heightMeters > 0) {
+      current.heightWeighted += entry.heightMeters * percent
+      current.heightShare += percent
+    }
+    merged.set(species, current)
+  }
+  const total = [...merged.values()].reduce((sum, entry) => sum + entry.share, 0)
+  if (!(total > 0)) return []
+  return [...merged.entries()]
+    .map(([species, entry]) => ({
+      species,
+      share: entry.share / total,
+      heightMeters: entry.heightShare > 0 ? entry.heightWeighted / entry.heightShare : null,
+    }))
+    .sort((a, b) => b.share - a.share)
 }
 
 const METERS_PER_DEGREE_LAT = 111_320
+
+/**
+ * Whether a stand that wins a point leaves it open to the sky for a canopy tile: open ground, or a stand whose recorded
+ * height is not above `CANOPY_CLOSES_AT_METERS` (a block inside its regeneration lag stands at 0). A stand with no
+ * recorded height is treed at the regional height. No stand at all is open: the point is inside open ground.
+ */
+function standIsOpen(stand: InventoryStand | null): boolean {
+  if (!stand) return true
+  if (stand.cover && TREELESS_COVER.has(stand.cover)) return true
+  return stand.heightMeters !== null && stand.heightMeters <= CANOPY_CLOSES_AT_METERS
+}
 
 /**
  * Grows a patch of forest around a point.
@@ -444,6 +591,10 @@ export function placeTrees({
   thinnings = [],
   seed = 1,
   anchorLatitude,
+  bounds,
+  canopyTileMeters = 0,
+  canopyKnownAt,
+  canopyOpenByFirstStand = false,
 }: TreePlacementOptions): TreeInstance[] {
   if (radiusMeters <= 0 || spacingMeters <= 0) return []
   const mixRatio = meanCrownRatio(speciesMix)
@@ -474,39 +625,86 @@ export function placeTrees({
   const firstCellY = Math.floor((centre.lat - halfLat) / stepLat)
   const lastCellY = Math.ceil((centre.lat + halfLat) / stepLat)
 
-  // Bounding boxes first: a point-in-polygon test per stem per polygon is the
-  // one thing here that gets expensive.
-  const standBoxes = stands.map((stand) => polygonBounds(stand))
-  const clearingBoxes = clearings.map((clearing) => polygonBounds(clearing))
-  const inventoryBoxes = inventory.map((stand) => polygonBounds(stand.geometry))
-  const thinningBoxes = thinnings.map((thinning) => polygonBounds(thinning.geometry))
-  const thinnedAt = (lng: number, lat: number): Thinning | null => {
-    for (let index = 0; index < thinnings.length; index += 1) {
-      const box = thinningBoxes[index]
-      if (lng < box[0] || lng > box[2] || lat < box[1] || lat > box[3]) continue
-      if (pointInPolygon(thinnings[index].geometry, lng, lat)) return thinnings[index]
-    }
-    return null
+  // A point-in-polygon test per stem per polygon is the one thing here that
+  // gets expensive. Prepared once per patch: only the polygon parts that reach
+  // the patch, each with its own box, long rings banded by latitude. Basemap
+  // water arrives as tile-sized multipolygons, and tested whole it cost about
+  // 870 ms a patch (a trace of the road view, November 2026).
+  const ownBox: [number, number, number, number] = bounds ?? [
+    centre.lng - halfLng,
+    centre.lat - halfLat,
+    centre.lng + halfLng,
+    centre.lat + halfLat,
+  ]
+  // A canopy tile reaches half its side past its stem, so a clearing just outside the patch counts.
+  const tileLat = canopyTileMeters / 2 / METERS_PER_DEGREE_LAT
+  const tileLng = canopyTileMeters / 2 / metersPerDegreeLng
+  const patchBox: [number, number, number, number] = [
+    ownBox[0] - tileLng,
+    ownBox[1] - tileLat,
+    ownBox[2] + tileLng,
+    ownBox[3] + tileLat,
+  ]
+  const standsAt = preparePolygons(stands, patchBox)
+  const clearingsAt = preparePolygons(clearings, patchBox)
+  const inventoryAt = preparePolygons(
+    inventory.map((stand) => stand.geometry),
+    patchBox,
+  )
+  const thinningsAt = preparePolygons(
+    thinnings.map((thinning) => thinning.geometry),
+    patchBox,
+  )
+  const thinnedAt = (lng: number, lat: number): Thinning | null => thinnings[thinningsAt.indexAt(lng, lat)] ?? null
+  const surveyedAt = (lng: number, lat: number): InventoryStand | null =>
+    inventory[inventoryAt.indexAt(lng, lat)] ?? null
+
+  // Ground a canopy tile must not hang over: a clearing (a block, a road, water), ground outside
+  // the stand, and ground the inventory says is not forest.
+  // The inventory's open ground by itself, prepared only where tiles are laid: asking which of
+  // several hundred stands a sample falls in, sixty-four times a stem, doubled a far patch's time.
+  const treelessAt =
+    canopyTileMeters > 0
+      ? preparePolygons(
+          inventory.filter((stand) => stand.cover && TREELESS_COVER.has(stand.cover)).map((stand) => stand.geometry),
+          patchBox,
+        )
+      : null
+  const openAt = (lng: number, lat: number) => {
+    if (clearingsAt.contains(lng, lat)) return true
+    if (stands.length > 0 && !standsAt.contains(lng, lat)) return true
+    if (canopyKnownAt && !canopyKnownAt(lng, lat)) return true
+    if (!treelessAt?.contains(lng, lat)) return false
+    if (!canopyOpenByFirstStand) return true
+    // The background band: open only where the stand that wins the point (the first that holds it, as a stem reads
+    // it) is open ground or no closed canopy yet. A taller stand listed before the open polygon (the core read before
+    // the background's) grows timber there, and its canopy is not held back. Asked only inside open ground, so the
+    // fast path above stays fast.
+    return standIsOpen(surveyedAt(lng, lat))
   }
-  const surveyedAt = (lng: number, lat: number): InventoryStand | null => {
-    for (let index = 0; index < inventory.length; index += 1) {
-      const box = inventoryBoxes[index]
-      if (lng < box[0] || lng > box[2] || lat < box[1] || lat > box[3]) continue
-      if (pointInPolygon(inventory[index].geometry, lng, lat)) return inventory[index]
+  // A tile is the canopy over the ground its stem stands for, and a coarse band's stem stands for
+  // up to 80 m of it: laid whole beside a block, half of it would roof the cut ground. Its ground is
+  // sampled on a grid, and the tile stops one sample short of the nearest open ground, measured the
+  // way a square is: along its sides.
+  const canopySamples = Math.max(
+    3,
+    Math.ceil(canopyTileMeters / Math.max(CANOPY_SAMPLE_METERS, canopyTileMeters / 4)) + 1,
+  )
+  const canopyReachAt = (lng: number, lat: number) => {
+    let nearest = Infinity
+    for (let j = 0; j < canopySamples; j += 1) {
+      const y = (j / (canopySamples - 1)) * 2 - 1
+      for (let i = 0; i < canopySamples; i += 1) {
+        const x = (i / (canopySamples - 1)) * 2 - 1
+        const reach = Math.max(Math.abs(x), Math.abs(y))
+        if (reach < nearest && openAt(lng + x * tileLng, lat + y * tileLat)) nearest = reach
+      }
     }
-    return null
+    if (nearest === Infinity) return 1
+    const reach = nearest - 2 / (canopySamples - 1)
+    // Too small a tile to be worth laying: the stem's standing card is its whole canopy.
+    return reach >= 0.2 ? reach : 0
   }
-  const inside = (
-    polygons: PolygonGeometry[],
-    boxes: Array<[number, number, number, number]>,
-    lng: number,
-    lat: number,
-  ) =>
-    polygons.some((polygon, index) => {
-      const box = boxes[index]
-      if (lng < box[0] || lng > box[2] || lat < box[1] || lat > box[3]) return false
-      return pointInPolygon(polygon, lng, lat)
-    })
 
   const trees: TreeInstance[] = []
   const radiusLatSquared = halfLat * halfLat
@@ -525,12 +723,17 @@ export function placeTrees({
       const deltaLng = ((lng - centre.lng) * metersPerDegreeLng) / METERS_PER_DEGREE_LAT
       const distanceSquared = deltaLat * deltaLat + deltaLng * deltaLng
       if (distanceSquared > radiusLatSquared || distanceSquared < innerLatSquared) continue
+      if (bounds && (lng < bounds[0] || lng >= bounds[2] || lat < bounds[1] || lat >= bounds[3])) continue
 
-      if (stands.length > 0 && !inside(stands, standBoxes, lng, lat)) continue
-      if (inside(clearings, clearingBoxes, lng, lat)) continue
+      if (stands.length > 0 && !standsAt.contains(lng, lat)) continue
+      if (clearingsAt.contains(lng, lat)) continue
 
       // Where the province has surveyed this ground, draw what it recorded.
       const surveyed = inventory.length > 0 ? surveyedAt(lng, lat) : null
+      // Ground the inventory says is not forest grows none (a lake, a rock
+      // face, a meadow), or a low thicket where it is tall shrub.
+      if (surveyed?.cover && TREELESS_COVER.has(surveyed.cover)) continue
+      const thicket = surveyed?.cover === 'shrubTall'
 
       // Each cell holds a stem with the chance that gives the stand its stem
       // count at this spacing. A coarse band cannot hold them all, so it keeps
@@ -538,25 +741,65 @@ export function placeTrees({
       // crowns below to close the canopy the same amount.
       // A recorded 0 on ground the inventory calls treed is a gap in the
       // record, not a bare stand, so it falls back like a missing value.
-      const standStems = surveyed?.stemsPerHa && surveyed.stemsPerHa > 0 ? surveyed.stemsPerHa : stemsPerHa
+      const standStems = thicket
+        ? TALL_SHRUB_STAND.stemsPerHa
+        : surveyed?.stemsPerHa && surveyed.stemsPerHa > 0
+          ? surveyed.stemsPerHa
+          : stemsPerHa
       const keep = Math.min(0.94, (standStems * spacing * spacing) / 10_000)
       if (random() >= keep) continue
-      const recordedClosure =
-        surveyed?.crownClosurePercent && surveyed.crownClosurePercent > 0 ? surveyed.crownClosurePercent : null
+      const recordedClosure = thicket
+        ? TALL_SHRUB_STAND.crownClosurePercent
+        : surveyed?.crownClosurePercent && surveyed.crownClosurePercent > 0
+          ? surveyed.crownClosurePercent
+          : null
 
       // Its own draw, so thinning one block leaves every other stem in place.
       const thinned = thinnings.length > 0 ? thinnedAt(lng, lat) : null
-      if (thinned && mulberry32(seedForCell(cellX, cellY, seed + 7919))() >= thinned.keepFraction) continue
+      const prescribed = thinned?.prescribed ?? null
+      // The prescription's own grid: this stem is one of its trees, kept or taken by name.
+      const prescribedKey =
+        prescribed &&
+        Math.abs(prescribed.spacingMeters - spacing) < 1e-9 &&
+        prescribed.seed === seed &&
+        prescribed.anchorLatitude === anchorLat
+          ? stemCellKey(cellX, cellY)
+          : null
+      if (prescribed) {
+        if (prescribed.replace && prescribedKey !== null) {
+          // The block's measured trees stand here instead (added after the grid, below).
+          continue
+        } else if (prescribed.markOnly) {
+          // Marked, not cut: every stem stands.
+        } else if (prescribedKey !== null) {
+          if (prescribed.removed.has(prescribedKey)) continue
+        } else if (mulberry32(seedForCell(cellX, cellY, seed + 7919))() >= prescribed.shareAt(lng, lat, spacing / 2)) {
+          continue
+        }
+      } else if (thinned && mulberry32(seedForCell(cellX, cellY, seed + 7919))() >= thinned.keepFraction) continue
 
-      const species = surveyed?.species ?? speciesFromMix(random(), speciesMix)
+      // A recorded mix wins over the leading species alone; the leading
+      // species over the regional mix. Its own draw, so adding a species to a
+      // stand does not reshuffle every other stem's jitter and height.
+      const standMix = surveyed?.speciesMix && surveyed.speciesMix.length > 0 ? surveyed.speciesMix : null
+      const speciesDraw = mulberry32(seedForCell(cellX, cellY, seed + 104_729))()
+      const mixEntry = standMix ? standMix[speciesIndexFromMix(speciesDraw, standMix)] : null
+      const species = thicket
+        ? 'aspen'
+        : (mixEntry?.species ?? surveyed?.species ?? speciesFromMix(random(), speciesMix))
       const fraction = surveyed?.regenerationFraction ?? 1
       const retained = fraction < 1 && random() >= fraction
-      const standHeight = thinned?.heightMeters ?? (retained ? heightMeters : (surveyed?.heightMeters ?? heightMeters))
+      const surveyedHeight = thicket
+        ? TALL_SHRUB_STAND.heightMeters
+        : (mixEntry?.heightMeters ?? surveyed?.heightMeters ?? null)
+      // A prescription's trees keep their own heights: it chose them, and they stood there before.
+      const residualHeight = prescribed ? null : thinned?.heightMeters
+      const standHeight = residualHeight ?? (retained ? heightMeters : (surveyedHeight ?? heightMeters))
       if (standHeight <= 0) continue
       // A partial cut's residuals are mature trees, only shorter: they keep the stand's closure.
       const standClosure =
         recordedClosure ??
-        (thinned?.heightMeters
+        (residualHeight
           ? crownClosurePercent
           : crownClosurePercent * Math.min(1, standHeight / CANOPY_CLOSES_AT_METERS))
       // The crown the stand's closure calls for at the density drawn here —
@@ -568,8 +811,16 @@ export function placeTrees({
       // Species shares the stand's width out: relative to the mix's own mean
       // where the mix chose it, and not at all where a surveyed stand is one
       // species throughout — its crowns are the stand's crowns.
-      const speciesShare = surveyed?.species ? 1 : SPECIES_CROWN_RATIO[species] / mixRatio
+      const speciesShare = standMix
+        ? SPECIES_CROWN_RATIO[species] / meanCrownRatio(standMix)
+        : surveyed?.species || thicket
+          ? 1
+          : SPECIES_CROWN_RATIO[species] / mixRatio
       trees.push({
+        id: `g:${Math.round(anchorLat * 1e6).toString(36)}:${seed.toString(36)}:${cellX.toString(36)}:${cellY.toString(36)}`,
+        expansion: Math.max(1, standStems / ((keep * 10_000) / (spacing * spacing))),
+        source: surveyed ? 'inventory' : 'regional',
+        ...(!mixEntry && !thicket && surveyed?.inventoryModel ? { inventoryModel: surveyed.inventoryModel } : {}),
         lng,
         lat,
         elevationMeters: 0,
@@ -582,20 +833,47 @@ export function placeTrees({
         species,
         variant: Math.floor(random() * VARIANTS_PER_SPECIES) % VARIANTS_PER_SPECIES,
       })
+      // Read off what is already decided, never a draw of its own: a new draw here would move
+      // every later stem's height and crown.
+      const form: TreeForm | null = thicket
+        ? 'shrub'
+        : !isBroadleaf(species) && !retained && !residualHeight && standHeight < CANOPY_CLOSES_AT_METERS
+          ? 'young'
+          : null
+      if (form) trees[trees.length - 1].form = form
+      if (canopyTileMeters > 0) {
+        trees[trees.length - 1].canopy = { reach: canopyReachAt(lng, lat), cover: standClosure / 100 }
+      }
+      const tint = prescribedKey !== null ? prescribed?.tints?.get(prescribedKey) : undefined
+      if (tint) trees[trees.length - 1].tint = tint
+      if (trees.length >= maxTrees) return trees
+    }
+  }
+
+  // Imported stands: their trees in place of the grid stems skipped above, on the stand's own grid only.
+  for (const thinning of thinnings) {
+    const prescribed = thinning.prescribed
+    if (
+      !prescribed?.replace ||
+      Math.abs(prescribed.spacingMeters - spacing) >= 1e-9 ||
+      prescribed.seed !== seed ||
+      prescribed.anchorLatitude !== anchorLat
+    )
+      continue
+    for (const tree of prescribed.replace) {
+      if (bounds && (tree.lng < bounds[0] || tree.lng >= bounds[2] || tree.lat < bounds[1] || tree.lat >= bounds[3]))
+        continue
+      const deltaLat = tree.lat - centre.lat
+      const deltaLng = ((tree.lng - centre.lng) * metersPerDegreeLng) / METERS_PER_DEGREE_LAT
+      const distanceSquared = deltaLat * deltaLat + deltaLng * deltaLng
+      if (distanceSquared > radiusLatSquared || distanceSquared < innerLatSquared) continue
+      if (clearingsAt.contains(tree.lng, tree.lat)) continue
+      trees.push({ ...tree })
       if (trees.length >= maxTrees) return trees
     }
   }
 
   return trees
-}
-
-export type ViewingGap = {
-  /** Bearing from the eye to the middle of the block, degrees clockwise from north. */
-  bearingDegrees: number
-  /** Half the gap's angle: wide enough to take in the whole block, degrees. */
-  halfAngleDegrees: number
-  /** How far out from the eye the timber is left out, metres. */
-  lengthMeters: number
 }
 
 /**
@@ -610,7 +888,9 @@ export function viewingGapToward(
   block: PolygonGeometry,
   { maxLengthMeters = 1500, marginDegrees = 3, edgeMeters = 30 } = {},
 ): ViewingGap | null {
-  if (pointInPolygon(block, eye.lng, eye.lat)) return null
+  // A long block can be beside the road even when its corners are distant.
+  const nearest = distanceToPolygon(eye, block)
+  if (!Number.isFinite(nearest) || nearest === 0 || nearest < edgeMeters * 2) return null
   const rings = block.type === 'Polygon' ? [block.coordinates[0]] : block.coordinates.map((polygon) => polygon[0])
   const latScale = Math.cos((eye.lat * Math.PI) / 180)
   // Each ring without its closing vertex, which would count its first point twice.
@@ -619,13 +899,12 @@ export function viewingGapToward(
     .map(([lng, lat]) => {
       const east = (lng - eye.lng) * METERS_PER_DEGREE_LAT * latScale
       const north = (lat - eye.lat) * METERS_PER_DEGREE_LAT
-      return { east, north, distance: Math.hypot(east, north) }
+      return { east, north }
     })
   if (!toEye.length) return null
   const east = toEye.reduce((sum, p) => sum + p.east, 0) / toEye.length
   const north = toEye.reduce((sum, p) => sum + p.north, 0) / toEye.length
-  const nearest = Math.min(...toEye.map((p) => p.distance))
-  if (nearest < edgeMeters * 2 || Math.hypot(east, north) < 1) return null
+  if (Math.hypot(east, north) < 1) return null
   const bearing = (Math.atan2(east, north) * 180) / Math.PI
   const spread = Math.max(
     ...toEye.map((p) =>
@@ -637,6 +916,111 @@ export function viewingGapToward(
     halfAngleDegrees: Math.min(35, Math.max(5, spread + marginDegrees)),
     lengthMeters: Math.min(maxLengthMeters, nearest - edgeMeters),
   }
+}
+
+/** What a viewing gap opens toward: a block it stops short of, or an inventory arrow it runs along. */
+export type ViewingGapTarget = {
+  kind: 'block' | 'arrow'
+  geometry: PolygonGeometry
+  /** Blocks an arrow's gap stops short of, so their standing timber stays drawn before harvest. */
+  blocks?: PolygonGeometry[]
+}
+
+/**
+ * The wedge of drawn timber to leave out so the view along an inventory arrow is open: from the eye toward the
+ * arrow's tip, as wide as the arrow's far part looks, out to the tip. An arrow starts at its viewpoint (a median 8 m
+ * from it), so its near vertices say nothing about which way it looks: only the vertices past `nearMeters` set the
+ * gap's width. Read as a block (`viewingGapToward`), the arrow's tail beside the eye opened no gap at all. Null when
+ * the whole arrow is within `nearMeters` of the eye.
+ */
+export function viewingGapAlong(
+  eye: { lng: number; lat: number },
+  arrow: PolygonGeometry,
+  {
+    maxLengthMeters = 1500,
+    marginDegrees = 3,
+    nearMeters = 60,
+    blocks = [],
+    edgeMeters = 30,
+  }: {
+    maxLengthMeters?: number
+    marginDegrees?: number
+    nearMeters?: number
+    blocks?: PolygonGeometry[]
+    edgeMeters?: number
+  } = {},
+): ViewingGap | null {
+  const rings = arrow.type === 'Polygon' ? [arrow.coordinates[0]] : arrow.coordinates.map((polygon) => polygon[0])
+  const latScale = Math.cos((eye.lat * Math.PI) / 180)
+  const far = rings
+    .flatMap((ring) => ring.slice(0, -1))
+    .map(([lng, lat]) => {
+      const east = (lng - eye.lng) * METERS_PER_DEGREE_LAT * latScale
+      const north = (lat - eye.lat) * METERS_PER_DEGREE_LAT
+      return { east, north, distance: Math.hypot(east, north) }
+    })
+    .filter((p) => p.distance >= nearMeters)
+  if (!far.length) return null
+  const tip = far.reduce((best, p) => (p.distance > best.distance ? p : best))
+  const bearing = (Math.atan2(tip.east, tip.north) * 180) / Math.PI
+  const spread = Math.max(
+    ...far.map((p) =>
+      Math.abs((((((Math.atan2(p.east, p.north) * 180) / Math.PI - bearing) % 360) + 540) % 360) - 180),
+    ),
+  )
+  const halfAngleDegrees = Math.min(35, Math.max(5, spread + marginDegrees))
+  const blockEdge = nearestBlockInWedge(eye, bearing, halfAngleDegrees, blocks)
+  return {
+    bearingDegrees: (bearing + 360) % 360,
+    halfAngleDegrees,
+    lengthMeters: Math.max(0, Math.min(maxLengthMeters, tip.distance, blockEdge - edgeMeters)),
+  }
+}
+
+/**
+ * How far from the eye the nearest block outline lies inside a wedge, its edges read every `stepMeters`; Infinity when
+ * none does. A block the eye stands in is passed over: it has no edge to stop short of.
+ */
+function nearestBlockInWedge(
+  eye: { lng: number; lat: number },
+  bearingDegrees: number,
+  halfAngleDegrees: number,
+  blocks: PolygonGeometry[],
+  stepMeters = 5,
+): number {
+  const latScale = Math.cos((eye.lat * Math.PI) / 180)
+  let nearest = Infinity
+  for (const block of blocks) {
+    if (pointInPolygon(block, eye.lng, eye.lat)) continue
+    const rings = block.type === 'Polygon' ? block.coordinates : block.coordinates.flat()
+    for (const ring of rings) {
+      for (let i = 1; i < ring.length; i += 1) {
+        const ax = (ring[i - 1][0] - eye.lng) * METERS_PER_DEGREE_LAT * latScale
+        const ay = (ring[i - 1][1] - eye.lat) * METERS_PER_DEGREE_LAT
+        const bx = (ring[i][0] - eye.lng) * METERS_PER_DEGREE_LAT * latScale
+        const by = (ring[i][1] - eye.lat) * METERS_PER_DEGREE_LAT
+        const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / stepMeters))
+        for (let k = 0; k <= steps; k += 1) {
+          const east = ax + ((bx - ax) * k) / steps
+          const north = ay + ((by - ay) * k) / steps
+          const distance = Math.hypot(east, north)
+          if (distance >= nearest) continue
+          const off = Math.abs(
+            (((((Math.atan2(east, north) * 180) / Math.PI - bearingDegrees) % 360) + 540) % 360) - 180,
+          )
+          if (off <= halfAngleDegrees) nearest = distance
+        }
+      }
+    }
+  }
+  return nearest
+}
+
+/** The viewing gap from the eye for what it opens toward (`viewingGapToward`, `viewingGapAlong`). */
+export function viewingGapFor(eye: { lng: number; lat: number }, target: ViewingGapTarget): ViewingGap | null {
+  return target.kind === 'arrow'
+    ? viewingGapAlong(eye, target.geometry, { blocks: target.blocks })
+    : viewingGapToward(eye, target.geometry)
 }
 
 /**
@@ -681,10 +1065,4 @@ export function bufferLine(
   const ring = [...left, ...right.reverse()]
   ring.push([...ring[0]] as [number, number])
   return { type: 'Polygon', coordinates: [ring] }
-}
-
-/** Crown colour, from a dull blue-green to a warm one. */
-export function crownColor(tone: number): [number, number, number] {
-  const t = Math.max(0, Math.min(1, tone))
-  return [Math.round(28 + t * 46), Math.round(68 + t * 54), Math.round(44 + t * 28)]
 }

@@ -141,7 +141,7 @@ retain their specialized behavior.
 ### Map viewport subscriptions and fitting — medium value
 
 Repeated bounds/zoom subscriptions appear in
-[`DevBoundaries.TrackMapBounds`](../src/pages/DevBoundaries.tsx),
+[`BoundariesSection.TrackMapBounds`](../src/maps/boundaries/BoundariesSection.tsx),
 [`dev-data/MapBehaviors`](../src/pages/dev-data/MapBehaviors.tsx),
 [`AirQualityMap`](../src/maps/airquality/components/AirQualityMap.tsx), and the wait
 maps. Fit/focus components recur in early learning, climate vulnerability,

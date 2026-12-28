@@ -1,0 +1,21 @@
+{
+  "id": "village-of-pouce-coupe",
+  "name": "Village of Pouce Coupe",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://poucecoupe.civicweb.net/document/54861/Regular%20Council%20Meeting%20-%2016%20Dec%202026.pdf",
+  "sourceDate": "2026-12",
+  "retrieved": "2026-12-23",
+  "note": "Regular council agenda of December 16, 2026; no individual Nation is named.",
+  "statement": "We acknowledge that we are gathered on Treaty 8 First Nations Territory and the long-standing presence of the elders, and ancestors of Treaty 8. Through this acknowledgment we extend recognition and respect to the BC Treaty 8 First Nations, and all those who call the Peace Country home.",
+  "statementKind": "exact_statement",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 55.71466,
+      "longitude": -120.13218,
+      "acknowledges": []
+    }
+  ]
+}

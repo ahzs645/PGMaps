@@ -10,3 +10,40 @@
 [submodule "vendor/canadadatamapper"]
 	path = vendor/canadadatamapper
 	url = https://github.com/ahzs645/canadadatamapper.git
+[submodule "vendor/pgmaps-lidar-data"]
+	path = vendor/pgmaps-lidar-data
+	url = https://github.com/ahzs645/pgmaps-lidar-data.git
+[submodule "vendor/brandkit"]
+	path = vendor/brandkit
+	url = https://github.com/ahzs645/brandkit.git
+[submodule "vendor/threejs-nanites"]
+	path = vendor/threejs-nanites
+	url = https://github.com/ahzs645/threejs-nanites.git
+[submodule "vendor/threejs-worldgen"]
+	path = vendor/threejs-worldgen
+	url = https://github.com/ahzs645/threejs-worldgen.git
+	# Xcode Cloud recurses before Field's hooks run. Web builds opt in without Blender LFS assets.
+	update = none
+[submodule "vendor/document-kit"]
+	path = vendor/document-kit
+	url = https://github.com/ahzs645/document-kit.git
+[submodule "vendor/pgmaps-story-prague"]
+	path = vendor/pgmaps-story-prague
+	url = https://github.com/ahzs645/pgmaps-story-prague.git
+[submodule "vendor/smartimposter-webgpu"]
+	path = vendor/smartimposter-webgpu
+	url = https://github.com/ahzs645/SmartImposter-WebGPU.git
+	branch = pgmaps-integration
+	shallow = true
+[submodule "vendor/legalkit"]
+	path = vendor/legalkit
+	url = https://github.com/ahzs645/legalkit.git
+[submodule "vendor/spinnerwheel"]
+	path = vendor/spinnerwheel
+	url = https://github.com/ahzs645/spinnerwheel-demo.git
+[submodule "vendor/hart-ski-hill"]
+	path = vendor/hart-ski-hill
+	url = https://github.com/ahzs645/hart-ski-hill.git
+[submodule "vendor/graph-kit"]
+	path = vendor/graph-kit
+	url = https://github.com/ahzs645/graph-kit.git

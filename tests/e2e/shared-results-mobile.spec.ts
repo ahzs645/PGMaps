@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { CviData } from '../../src/pages/climate-vulnerability/data'
 import type { Family, Manifest } from '../../src/pages/early-learning/data'
+import { choose, expectSelected } from './styled-select'
 
 test.use({ serviceWorkers: 'block' })
 test.setTimeout(90_000)
@@ -61,7 +62,7 @@ for (const mobile of [false, true]) {
   test(`${device}: climate shared lists retain unmapped and null values and exact quantile labels`, async ({
     page,
   }) => {
-    await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1280, height: 860 })
+    await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 926, height: 802 })
     const errors = await prepareMap(page)
     const field = 'pm25_fsa_avg10yr_2020'
     const values = [0, 0, 0, 0, 1, 1, 1, 1, 10, 10]
@@ -69,12 +70,14 @@ for (const mobile of [false, true]) {
       fsa: `V${index}A`,
       name: `Area ${index}`,
       mapped: true,
+      scores: { observedCvi: value, anxiety: null, anxietyRespondents: 0 },
       values: { [field]: value, missing_measure: null },
     }))
     rows.push({
       fsa: 'V7X',
       name: 'Non-geometric source area',
       mapped: false,
+      scores: { observedCvi: 80, anxiety: null, anxietyRespondents: 0 },
       values: { [field]: 80, missing_measure: null },
     })
     const variable = (name: string, field: string, catalogueId: number) => ({
@@ -96,7 +99,8 @@ for (const mobile of [false, true]) {
       nextAction: 'No external source needed for this test.',
     })
     const data = {
-      schemaVersion: 1,
+      schemaVersion: 2,
+      scores: { capturedOn: [], survey: { url: 'https://example.test/survey' } },
       checkedOn: '2026-10-30',
       sourceUrl: 'https://example.test/source',
       sourceSha256: 'fixture',
@@ -123,6 +127,7 @@ for (const mobile of [false, true]) {
           variancePercent: [50, 30],
         },
         interpretation: 'Synthetic diagnostics retained.',
+        recoveredScoreChecks: {},
       },
       cautions: ['Synthetic browser fixture.'],
     } as unknown as CviData
@@ -137,15 +142,34 @@ for (const mobile of [false, true]) {
         },
       }),
     )
-    await page.goto('/dev/climate-vulnerability')
-    await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible()
-    const legend = page
-      .locator('div.pointer-events-none.absolute')
-      .filter({ hasText: 'Input magnitude · not a CVI score' })
+    await page.goto(`/projects/climate-vulnerability?variable=${field}`)
+    const canvas = page.locator('canvas.maplibregl-canvas')
+    await expect(canvas).toBeVisible()
+    const legend = page.locator('[data-map-legend-panel]')
+    await expect(legend).toContainText('Input magnitude · not a CVI score')
+    const openTable = page.getByRole('button', { name: 'Open table', exact: true })
+    await expect(openTable).toBeInViewport()
+    await expect(legend.getByRole('button', { name: 'Open table' })).toHaveCount(0)
+    const expand = legend.getByRole('button', { name: 'Expand legend' })
+    if (!mobile) await legend.getByRole('button', { name: 'Collapse legend' }).click()
+    await expect(expand).toBeVisible()
+    const mapBox = (await canvas.boundingBox())!
+    const tableBox = (await openTable.boundingBox())!
+    const legendBox = (await legend.boundingBox())!
+    expect(tableBox.x - mapBox.x).toBeLessThan(32)
+    expect(tableBox.y + tableBox.height).toBeLessThan(legendBox.y)
+    expect(mapBox.x + mapBox.width - (legendBox.x + legendBox.width)).toBeLessThan(32)
+    await openTable.click()
+    await expect(page.getByRole('columnheader', { name: 'PM2.5 fixture' })).toBeVisible()
+    await page.getByRole('button', { name: mobile ? 'Close feature card' : 'Close', exact: true }).click()
+    await expand.click()
     for (const label of ['< 0.6', '0.6 – < 1', '1 – < 2.8', '≥ 2.8'])
       await expect(legend.getByText(label, { exact: true })).toBeVisible()
     await expandPanel(page, mobile)
-    await page.getByRole('textbox', { name: 'Find an FSA', exact: true }).fill('V7X')
+    const sections = page.getByRole('group', { name: 'Explorer sections' })
+    await expect(sections).toBeVisible()
+    expect(await sections.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await page.getByRole('textbox', { name: 'Find an FSA or postal code', exact: true }).fill('V7X')
     const list = page.getByRole('list', { name: 'Climate vulnerability FSAs', exact: true })
     await expect(list.getByRole('listitem')).toHaveCount(1)
     const sourceRow = list.getByRole('button', { name: /V7X Non-geometric source area/ })
@@ -158,13 +182,13 @@ for (const mobile of [false, true]) {
     // Filtering one source row does not recalculate the scale over that row.
     for (const label of ['< 0.6', '0.6 – < 1', '1 – < 2.8', '≥ 2.8'])
       await expect(legend.getByText(label, { exact: true })).toHaveCount(1)
-    await page.getByRole('combobox', { name: 'Mapped variable', exact: true }).selectOption('missing_measure')
+    await choose(page.getByRole('combobox', { name: 'Mapped variable', exact: true }), 'missing_measure')
     await expect(sourceRow).toContainText('Unavailable')
     await expect(legend.getByText('Unavailable', { exact: true })).toHaveCount(1)
     await page.getByRole('button', { name: 'Reproducibility', exact: true }).click()
     await expect(page.getByText('Synthetic diagnostics retained.', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Map inputs', exact: true }).click()
-    await expect(page.getByRole('combobox', { name: 'Mapped variable', exact: true })).toHaveValue('missing_measure')
+    await page.getByRole('button', { name: 'Inputs', exact: true }).click()
+    await expectSelected(page.getByRole('combobox', { name: 'Mapped variable', exact: true }), 'missing_measure')
     await expectNoHorizontalOverflow(page)
     expect(errors).toEqual([])
   })
@@ -244,7 +268,7 @@ for (const mobile of [false, true]) {
     await page.goto(`/dev/early-learning?release=${releaseId}`)
     await expect(page.locator('canvas.maplibregl-canvas')).toBeVisible()
     await expandPanel(page, mobile)
-    await expect(page.getByRole('combobox', { name: 'EDI source release', exact: true })).toHaveValue('source-b')
+    await expectSelected(page.getByRole('combobox', { name: 'EDI source release', exact: true }), 'source-b')
     const list = page.getByRole('list', { name: 'Early development areas', exact: true })
     const scroll = page.locator('[data-map-sidebar-scroll="true"]').filter({ has: list })
     await expect(list.getByRole('listitem').first()).toHaveAttribute('aria-setsize', '105')
@@ -255,13 +279,13 @@ for (const mobile of [false, true]) {
     await expect(last).toContainText('Not reported / suppressed')
     await last.click()
     await expect(last).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('combobox', { name: 'EDI wave', exact: true }).selectOption('8')
+    await choose(page.getByRole('combobox', { name: 'EDI wave', exact: true }), { value: '8' })
     await page.getByRole('textbox', { name: 'Find an area', exact: true }).fill('GEOSD_104')
     await expect(list.getByRole('listitem')).toHaveCount(1)
     await expect(last).toContainText('20.0%')
-    await page.getByRole('combobox', { name: 'EDI wave', exact: true }).selectOption('9')
+    await choose(page.getByRole('combobox', { name: 'EDI wave', exact: true }), { value: '9' })
     await expect(last).toContainText('Not reported / suppressed')
-    await page.getByRole('combobox', { name: 'EDI source release', exact: true }).selectOption('source-a')
+    await choose(page.getByRole('combobox', { name: 'EDI source release', exact: true }), 'source-a')
     await expect(last).toHaveCount(0)
     await expect(page.getByRole('status').filter({ hasText: 'Loading' })).toBeVisible()
     finishSourceA()

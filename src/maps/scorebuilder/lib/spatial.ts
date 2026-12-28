@@ -1,3 +1,5 @@
+import { PointGrid } from './pointGrid'
+export { PointGrid } from './pointGrid'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { distanceKm, geometryBounds } from '@/lib/geo'
 import area from '@turf/area'
@@ -12,13 +14,7 @@ export interface ParkBufferRecord {
   bounds: [number, number, number, number]
 }
 
-export function computeMedian(values: number[]): number {
-  if (!values.length) return 0
-  const sorted = [...values].sort((a, b) => a - b)
-  const midpoint = Math.floor(sorted.length / 2)
-  if (sorted.length % 2 === 1) return sorted[midpoint]
-  return (sorted[midpoint - 1] + sorted[midpoint]) / 2
-}
+export { computeMedian } from './scoreSummaries'
 
 export function bboxCenter(geometry: GeoJSON.Geometry): [number, number] | null {
   const bounds = geometryBounds(geometry)
@@ -33,11 +29,47 @@ export function featurePoint(feature: GeoJSON.Feature): GeoJSON.Feature<GeoJSON.
   return center ? point(center) : null
 }
 
+/** The combined bounds of a set of regions, or null when there are none. */
+export function regionsBounds(
+  regions: Array<{ bounds: [number, number, number, number] }>,
+): [number, number, number, number] | null {
+  if (!regions.length) return null
+  return regions.reduce<[number, number, number, number]>(
+    (bounds, region) => [
+      Math.min(bounds[0], region.bounds[0]),
+      Math.min(bounds[1], region.bounds[1]),
+      Math.max(bounds[2], region.bounds[2]),
+      Math.max(bounds[3], region.bounds[3]),
+    ],
+    [Infinity, Infinity, -Infinity, -Infinity],
+  )
+}
+
 export function regionCenter(region: ScoreBuilderRegion): [number, number] {
   return [(region.bounds[0] + region.bounds[2]) / 2, (region.bounds[1] + region.bounds[3]) / 2]
 }
 
 export { distanceKm, geometryBounds }
+
+const KM_PER_DEGREE_LATITUDE = 110
+
+/** A box around `origin` that holds everything within `maxKm` of it. */
+export function boundsAround(origin: [number, number], maxKm: number): [number, number, number, number] {
+  const [lng, lat] = origin
+  const latitudeSpan = maxKm / KM_PER_DEGREE_LATITUDE
+  const cosine = Math.max(0.1, Math.cos((Math.min(89, Math.abs(lat) + latitudeSpan) * Math.PI) / 180))
+  const longitudeSpan = latitudeSpan / cosine
+  return [lng - longitudeSpan, lat - latitudeSpan, lng + longitudeSpan, lat + latitudeSpan]
+}
+
+/** `catchmentAccess` over a grid; same result, without measuring to every point in the dataset. */
+export function gridCatchmentAccess<T extends { lng: number; lat: number }>(
+  origin: [number, number],
+  grid: PointGrid<T>,
+  maxKm: number,
+): number {
+  return catchmentAccess(origin, grid.near(boundsAround(origin, maxKm)), maxKm)
+}
 
 /** Linear access score in [0, 1]: 1 at the origin, 0 at or beyond `maxKm` from the nearest point. */
 export function catchmentAccess(
@@ -105,14 +137,23 @@ export function estimateCanopyAreaSqKm(dbh: number | null, treeAge: number | nul
   return (Math.PI * radiusM * radiusM) / 1_000_000
 }
 
-export function hazardWeight(rating: string | null | undefined): number {
-  switch ((rating || '').toLowerCase()) {
-    case 'moderate':
-      return 0.7
+export { facilityHazard, type FacilityHazard } from './foodRiskPoints'
+
+/**
+ * A facility's health-authority hazard rating on a 0–1 scale (Low 0, Moderate 0.5,
+ * High 1). Unknown or missing ratings are `null`: they are left out of the food
+ * risk average, never read as a middling risk.
+ */
+export function hazardWeight(rating: string | null | undefined): number | null {
+  switch ((rating || '').trim().toLowerCase()) {
     case 'low':
-      return 0.3
-    default:
+      return 0
+    case 'moderate':
       return 0.5
+    case 'high':
+      return 1
+    default:
+      return null
   }
 }
 

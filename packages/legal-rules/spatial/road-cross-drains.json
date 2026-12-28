@@ -1,0 +1,9 @@
+{
+  "id": "road-cross-drains-v1",
+  "title": "Cross-drain candidates without a culvert (road designer)",
+  "inputs": ["designed road surface", "terrain of cells no coarser than the ditch detail limit", "the road's culverts"],
+  "crs": "EPSG:3005",
+  "outputs": [{"id":"unrelieved-sites","type":"number","unit":"sites"}],
+  "method": "The road designer's drainage check (src/pages/dev-forestry-roads/hydrology.ts, crossDrainSiteGroups): places where water the road collects leaves it, grouped as cross-drain candidates, counted where no culvert carries it across. The count Review's ditch-relief row reads.",
+  "missing": "Unknown when the drainage check has not been run, is out of date, or ran on cells coarser than the ditch detail limit, where its candidates are a screen. A modelled candidate is a place to look, never proof that a surface drainage pattern is altered."
+}

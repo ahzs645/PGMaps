@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { InlineAlert } from '@/components/ui/map-panels'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { InfoTip } from '@/components/ui/info-tip'
+import { TableFrame } from '@/components/ui/table-frame'
+import { CollapsibleSection, InlineAlert } from '@/components/ui/map-panels'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { insetBox } from '@/components/ui/inset-box'
+import { cn } from '@/lib/utils'
+import { MaxReachPanel } from './MaxReachPanel'
 import { CableChart } from './Charts'
+import { terrainDisplayName } from './terrainName'
 import { NumberField } from './Controls'
 import {
   analyzeRadialDeflection,
@@ -14,6 +22,30 @@ import {
 import type { RadialDeflectionResult, RadialDeflectionSettings, RadialSpoke } from './radialDeflection'
 import type { CableLine, Coordinate, TerrainSource } from './types'
 
+/** Where the tailholds go, then the cable between them; the legend names each group, so labels stay short. */
+const SETTING_GROUPS = [
+  [
+    'Tailhold fan',
+    [
+      ['radiusM', 'Tailhold radius (m)', 10, MAX_RADIAL_RADIUS_M, 10],
+      ['startBearingDeg', 'Start bearing (°)', 0, 360, 5],
+      ['sweepDeg', 'Clockwise sweep (°)', 0, 360, 5],
+      ['bearingStepDeg', 'Bearing step (°)', 1, 180, 1],
+    ],
+  ],
+  [
+    'Cable',
+    [
+      ['yarderHeightM', 'Yarder height (m)', 0, 100, 0.5],
+      ['tailholdHeightM', 'Tailhold height (m)', 0, 100, 0.5],
+      ['deflectionPercent', 'Assumed sag (%)', 0, 30, 0.5],
+      ['minimumClearanceM', 'Clearance (m)', 0, 100, 0.5],
+    ],
+  ],
+] as const satisfies readonly (readonly [
+  string,
+  readonly (readonly [keyof RadialDeflectionSettings, string, number, number, number])[],
+])[]
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 const number = (value: number | null, digits = 1) => (value === null ? 'Unknown' : value.toFixed(digits))
 const statusText = (spoke: RadialSpoke) =>
@@ -56,6 +88,7 @@ export function RadialDeflectionPanel({
   const [cursor, setCursor] = useState<{ spokeId: string; distance: number } | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(true)
   const [error, setError] = useState('')
+  const [mode, setMode] = useState<'fixed' | 'reach'>('fixed')
   const previewCallback = useRef(onPreview)
   useEffect(() => {
     previewCallback.current = onPreview
@@ -113,59 +146,93 @@ export function RadialDeflectionPanel({
     })
   }
 
-  return (
-    <section className="h-full min-h-0 overflow-y-auto overscroll-contain p-1" data-testid="radial-deflection-panel">
-      <div className="mb-2 text-xs">
-        <p className="font-medium">Landing-centered D-line exploration</p>
-        <p className="text-[11px] text-muted-foreground">
-          {center ? (
-            <>
-              {centerLabel ? `${centerLabel} · ` : ''}
-              {center[1].toFixed(5)}°, {center[0].toFixed(5)}°
-            </>
-          ) : (
-            'Select a covered road station as the proposed landing.'
-          )}
-        </p>
-        {sourceLabel && <p className="truncate text-[10px] text-muted-foreground">{sourceLabel}</p>}
-      </div>
-      <details
-        open={settingsOpen}
-        onToggle={(event) => setSettingsOpen(event.currentTarget.open)}
-        className="mb-2 rounded border p-2"
-      >
-        <summary className="cursor-pointer text-xs font-medium">
-          Exploration settings · {settings.radiusM} m radius · {settings.deflectionPercent}% assumed sag
-        </summary>
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {(
-            [
-              ['radiusM', 'Tailhold radius (m)', 10, MAX_RADIAL_RADIUS_M, 10],
-              ['startBearingDeg', 'Start bearing (°)', 0, 360, 5],
-              ['sweepDeg', 'Clockwise sweep (°)', 0, 360, 5],
-              ['bearingStepDeg', 'Bearing step (°)', 1, 180, 1],
-              ['yarderHeightM', 'Yarder height (m)', 0, 100, 0.5],
-              ['tailholdHeightM', 'Tailhold height (m)', 0, 100, 0.5],
-              ['deflectionPercent', 'Assumed sag (%)', 0, 30, 0.5],
-              ['minimumClearanceM', 'Required clearance (m)', 0, 100, 0.5],
-            ] as const
-          ).map(([field, label, min, max, step]) => (
-            <NumberField
-              key={field}
-              label={label}
-              value={settings[field]}
-              min={min}
-              max={max}
-              step={step}
-              onChange={(value) => change(field, value)}
-            />
-          ))}
+  const header = (
+    <>
+      <div className="mb-2 flex items-start justify-between gap-2 text-xs">
+        <div className="min-w-0">
+          <p className="font-medium">{center ? `Landing${centerLabel ? ` at ${centerLabel}` : ''}` : 'No landing'}</p>
+          <p className="truncate text-2xs text-muted-foreground" title={sourceLabel}>
+            {center
+              ? `${center[1].toFixed(5)}°, ${center[0].toFixed(5)}°`
+              : 'Select a covered road station as the proposed landing.'}
+            {sourceLabel && ` · ${terrainDisplayName(sourceLabel)}`}
+          </p>
         </div>
-        <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
-          Bearings run clockwise from north. Up to {MAX_RADIAL_SPOKES} candidate tailholds at the chosen radius; spacing
-          increases if needed. Test another radius to explore nearer supports.
-        </p>
-      </details>
+        <InfoTip label="About the landing screen">
+          Fixed radius tests one tailhold distance per bearing with an assumed parabolic sag. Maximum reach finds each
+          bearing's farthest tailhold that clears, with the assumed sag or with rope and load. Neither establishes
+          anchors, equipment ratings or operating safety. Unknown terrain is never treated as clear. The fan is
+          temporary until a D-line is adopted.
+        </InfoTip>
+      </div>
+      <SegmentedControl
+        label="Landing screen"
+        size="sm"
+        className="mb-2"
+        value={mode}
+        options={[
+          { value: 'fixed', label: 'Fixed radius' },
+          { value: 'reach', label: 'Maximum reach' },
+        ]}
+        onChange={(next) => {
+          setRecord(null)
+          setLocalSelected(null)
+          setCursor(null)
+          setMode(next)
+        }}
+      />
+    </>
+  )
+  if (mode === 'reach')
+    return (
+      <section className="h-full min-h-0 overflow-y-auto overscroll-none p-1" data-testid="radial-deflection-panel">
+        {header}
+        <MaxReachPanel
+          source={source}
+          center={center}
+          onPreview={onPreview}
+          onAdopt={onAdopt}
+          selectedSpokeId={selectedSpokeId}
+          onSelectSpoke={onSelectSpoke}
+        />
+      </section>
+    )
+  return (
+    <section className="h-full min-h-0 overflow-y-auto overscroll-none p-1" data-testid="radial-deflection-panel">
+      {header}
+      <CollapsibleSection
+        label="Settings"
+        summary={`${settings.radiusM} m radius · ${settings.bearingStepDeg}° step · ${settings.deflectionPercent}% sag`}
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        className={cn(insetBox({ padding: 'none' }), 'mb-2')}
+        contentClassName="space-y-3 px-3 pb-3"
+        actions={
+          <InfoTip label="About the settings">
+            Bearings run clockwise from north. Up to {MAX_RADIAL_SPOKES} candidate tailholds at the chosen radius;
+            spacing increases if needed. Test another radius to explore nearer supports.
+          </InfoTip>
+        }
+      >
+        {SETTING_GROUPS.map(([group, fields]) => (
+          <fieldset key={group} className="min-w-0">
+            <legend className="mb-1 text-3xs font-medium uppercase tracking-wide text-muted-foreground">{group}</legend>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {fields.map(([field, label, min, max, step]) => (
+                <NumberField
+                  key={field}
+                  label={label}
+                  value={settings[field]}
+                  min={min}
+                  max={max}
+                  step={step}
+                  onChange={(value) => change(field, value)}
+                />
+              ))}
+            </div>
+          </fieldset>
+        ))}
+      </CollapsibleSection>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <Button size="sm" disabled={!center} onClick={run}>
           Run radial screen
@@ -189,13 +256,13 @@ export function RadialDeflectionPanel({
       </div>
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
       {!result && record && !error && (
-        <p role="status" className="mb-2 text-xs text-amber-700 dark:text-amber-400">
+        <p role="status" className="mb-2 text-xs text-warning">
           Landing, terrain or settings changed. Run again to replace the previous preview.
         </p>
       )}
       {result && (
         <>
-          <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]" role="status">
+          <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-2xs" role="status">
             {(['clear', 'conflict', 'unknown'] as const).map((status) => (
               <span key={status}>
                 <span
@@ -208,28 +275,24 @@ export function RadialDeflectionPanel({
             ))}
           </div>
           {result.warnings.map((warning) => (
-            <p key={warning} className="mb-2 text-[10px] text-amber-700 dark:text-amber-400">
+            <p key={warning} className="mb-2 text-3xs text-warning">
               {warning}
             </p>
           ))}
           <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(130px,0.65fr)_minmax(0,1fr)]">
-            <div className="max-h-64 overflow-auto rounded border">
-              <table className="w-full text-right text-[11px]" data-testid="radial-spoke-table">
-                <thead className="sticky top-0 bg-card">
+            <TableFrame label="Landing spokes" maxHeight="max-h-64" className="bg-card">
+              <EngineeringTable className="whitespace-normal" data-testid="radial-spoke-table">
+                <thead>
                   <tr>
-                    <th className="p-1.5 text-left">Bearing</th>
-                    <th className="p-1.5">Min. clearance</th>
-                    <th className="p-1.5">Terrain</th>
+                    <ColumnHeader label="Bearing" className="text-left" />
+                    <ColumnHeader label="Min. clearance" />
+                    <ColumnHeader label="Terrain" />
                   </tr>
                 </thead>
                 <tbody>
                   {result.spokes.map((spoke) => (
-                    <tr
-                      key={spoke.id}
-                      aria-selected={selected?.id === spoke.id}
-                      className={selected?.id === spoke.id ? 'bg-rose-500/10' : 'hover:bg-muted/50'}
-                    >
-                      <td className="border-t p-1.5 text-left">
+                    <tr key={spoke.id} aria-selected={selected?.id === spoke.id}>
+                      <td className="text-left">
                         <button
                           className="underline decoration-dotted"
                           onClick={() => choose(spoke.id)}
@@ -242,18 +305,18 @@ export function RadialDeflectionPanel({
                           {number(spoke.bearingDeg)}°
                         </button>
                       </td>
-                      <td className="border-t p-1.5" title={statusText(spoke)}>
+                      <td title={statusText(spoke)}>
                         {spoke.analysis.minClearance === null ? 'Unknown' : `${number(spoke.analysis.minClearance)} m`}
                       </td>
-                      <td className="border-t p-1.5">{number(spoke.knownCoveragePercent, 0)}%</td>
+                      <td>{number(spoke.knownCoveragePercent, 0)}%</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
+              </EngineeringTable>
+            </TableFrame>
             {selected && (
               <div className="min-w-0">
-                <p className="mb-1 text-[11px] font-medium">
+                <p className="mb-1 text-2xs font-medium">
                   {number(selected.bearingDeg)}° · {statusText(selected)}
                 </p>
                 <div className="h-60 min-w-0" data-testid="radial-selected-profile">
@@ -268,11 +331,6 @@ export function RadialDeflectionPanel({
           </div>
         </>
       )}
-      <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
-        Geometric screen using the active terrain and an assumed parabolic sag. Green means sampled clearance meets the
-        entered threshold. It does not establish cable tension, payload, anchors or operating safety. Unknown terrain is
-        never treated as clear. The fan is temporary until a D-line is adopted.
-      </p>
     </section>
   )
 }

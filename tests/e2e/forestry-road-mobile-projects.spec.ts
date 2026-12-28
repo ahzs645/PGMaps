@@ -1,5 +1,7 @@
+import { openWorkbench } from './road-workbench'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
+import { chartToggle } from './road-chart-toggles'
 
 test.use({
   serviceWorkers: 'block',
@@ -14,8 +16,16 @@ async function prepare(page: Page) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.goto('/dev/forestry/road-design?example=training')
+  await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
+}
+
+async function openProjects(page: Page) {
+  await page.getByRole('button', { name: 'More workspace commands', exact: true }).tap()
+  await page
+    .getByRole('dialog', { name: 'More workspace commands', exact: true })
+    .getByRole('button', { name: 'Project library', exact: true })
+    .tap()
 }
 
 async function seedSavedProjects(page: Page) {
@@ -70,7 +80,7 @@ async function seedSavedProjects(page: Page) {
     },
     { project, names },
   )
-  await page.goto('/dev/forestry/road-design')
+  await openWorkbench(page, '/dev/forestry/road-design')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   return names
 }
@@ -101,7 +111,7 @@ test('saved Projects fit touch phones with long terrain labels and keep library 
 }, info) => {
   await prepare(page)
   const names = await seedSavedProjects(page)
-  await page.getByRole('button', { name: 'Projects', exact: true }).tap()
+  await openProjects(page)
   const dialog = page.getByTestId('road-projects-dialog')
   const saved = dialog.getByRole('list', { name: 'Saved projects', exact: true })
   await expect(saved.getByRole('listitem')).toHaveCount(2)
@@ -124,7 +134,7 @@ test('saved Projects fit touch phones with long terrain labels and keep library 
   await expect(saved.getByRole('listitem')).toHaveCount(2)
   await dialog.getByRole('button', { name: `Open ${names[1]} copy`, exact: true }).tap()
   await expect(dialog).not.toBeVisible()
-  await page.getByRole('button', { name: 'Projects', exact: true }).tap()
+  await openProjects(page)
   await expect(saved.getByRole('listitem').filter({ hasText: `${names[1]} copy` })).toContainText('Open now')
   await dialog.getByRole('button', { name: /Browse \d+ example scenarios/ }).tap()
   await expectDialogFits(dialog)
@@ -135,7 +145,7 @@ test('saved Projects fit touch phones with long terrain labels and keep library 
   await dialog.getByRole('radio', { name: /Training example/ }).tap()
   await dialog.getByRole('button', { name: 'Create project', exact: true }).tap()
   await expect(dialog).not.toBeVisible()
-  await page.getByRole('button', { name: 'Projects', exact: true }).tap()
+  await openProjects(page)
   await expect(saved.getByRole('listitem').filter({ hasText: 'Mobile fresh project' })).toContainText('Open now')
 })
 
@@ -147,15 +157,14 @@ test('the profile view switch stays as short as the adjacent controls on a touch
     .getByRole('tab', { name: 'Profile', exact: true })
     .tap()
   const panel = page.getByRole('region', { name: 'Road profile · ground & formation', exact: true })
-  const switcher = panel.getByRole('group', { name: 'Chart details layout', exact: true })
+  // At phone width the chart's show/hide toggles share one header button.
+  const fold = panel.getByRole('button', { name: /^View options/ })
   const fullscreen = panel.getByRole('button', { name: 'Fullscreen Road profile · ground & formation', exact: true })
-  expect((await switcher.boundingBox())!.height).toBeLessThanOrEqual((await fullscreen.boundingBox())!.height + 1)
-  for (const [label, view] of [
-    ['Chart only', 'chart'],
-    ['Details only', 'details'],
-    ['Chart with details below', 'both'],
-  ]) {
-    await switcher.getByRole('button', { name: label, exact: true }).tap()
+  expect((await fold.boundingBox())!.height).toBeLessThanOrEqual((await fullscreen.boundingBox())!.height + 1)
+  const { toggle: switcher } = await chartToggle(page, panel, 'Details below chart')
+  const pressed = (await switcher.getAttribute('aria-pressed')) === 'true'
+  for (const view of pressed ? ['chart', 'both'] : ['both', 'chart']) {
+    await switcher.tap()
     await expect(panel.locator('[data-chart-slot]')).toHaveAttribute('data-chart-view', view)
   }
   await page.screenshot({ path: info.outputPath('mobile-profile-switcher.png') })

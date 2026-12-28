@@ -1,0 +1,32 @@
+{
+  "format": "pgmaps-coverage-review/v1",
+  "source": "bc.pg.vqo.2005",
+  "reviewedOn": "2026-11-27",
+  "method": "Each section read in full by a machine-assisted reviewer against the packs and the ground catalogue as of this date; not a legal review.",
+  "sections": [
+    {
+      "n": "Para 1",
+      "relevance": "block",
+      "bearsOn": "Sets a visual quality objective for each scenic area polygon on the November 9, 2005 map; a block visible from a significant public viewpoint must keep the landscape's alteration within that category.",
+      "review": "rule",
+      "coveredBy": [
+        "ground:visual-quality-objective"
+      ],
+      "gapPriority": "medium",
+      "gapNote": "Rules now name the order and test the alteration against the category. From release 1.2.0 the visual quality page hands over its own run's perspective figure (via-perspective-v1), withheld while the run is missing, stale or provisional; the block planner still asks it. The category's definition stays the reviewer's judgement.",
+      "topics": [
+        "visual-quality"
+      ]
+    },
+    {
+      "n": "Para 2",
+      "relevance": "definitions",
+      "bearsOn": "Ties the VQOs to the scenic areas established under GAR s. 7(1) by the December 6, 2005 order.",
+      "review": "n/a",
+      "topics": [
+        "visual-quality",
+        "designated-areas"
+      ]
+    }
+  ]
+}

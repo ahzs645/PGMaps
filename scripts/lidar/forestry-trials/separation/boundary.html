@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PGMaps · Tree separation lab</title><style>
+*{box-sizing:border-box}
+body{margin:0;background:#e6ece9;font:16px/1.42 "Liberation Sans",Arial,sans-serif;color:#153933;font-variant-numeric:tabular-nums}
+main{max-width:1410px;margin:auto;background:#fcfbf6;padding:24px 30px}
+header,.bar,.row,.label,.line{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{font-size:13px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:#167056}
+h1,h2,p{margin:0}
+h1{font:700 37px/1.15 "Liberation Serif",Georgia,serif;letter-spacing:-.6px;margin:10px 0 6px}
+h2{font-size:23px;margin:7px 0}
+#note{font-size:18px;color:#42625b;margin-bottom:14px}
+select,button{font:inherit;font-weight:bold;color:#1a463b;cursor:pointer;padding:7px 11px;background:white;border:1px solid #a9bfb5;border-radius:6px}
+button.active,button[aria-pressed=true]{color:white;background:#185a4a;border-color:#185a4a}
+button:hover,select:hover{border-color:#008568}
+.bar{margin:9px 0;font-size:14px;justify-content:flex-start;gap:6px}
+#tabs{margin:16px 0 12px}
+#tabs button{padding:9px 13px}
+#keys{display:flex;gap:7px;align-items:center}
+#keys button{display:flex;align-items:center;gap:6px}
+#mode{margin-left:auto}
+#panes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.panel{background:#0b242a;border-radius:9px;color:#effaf6;overflow:hidden;min-width:0}
+.label{padding:11px 13px;border-bottom:1px solid #285056;font-size:18px;font-weight:bold;background:#103039;height:58px;flex-wrap:nowrap}
+.label select{color:white;background:#103039;padding:5px 6px;border:1px solid #4a6669;max-width:69%;font-size:17px}
+.tag{font-weight:normal;font-size:14px;color:#b4e4da;white-space:nowrap}
+canvas{display:block;width:100%;height:350px;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+#legend{font-size:14px;color:#476059;gap:16px}
+.tiles{display:grid;padding:10px 8px;border-top:1px solid #285056;font-size:13px}
+.tile{text-align:center;line-height:1.45}
+.tile+.tile{border-left:1px solid #315157}
+.tile b{display:block;font-size:18px}
+.tile small{display:block;color:#c1d8d5;font-size:12px}
+.line{justify-content:flex-start;gap:18px;font-size:14px;margin:12px 0}
+input{accent-color:#146b56;vertical-align:middle;max-width:108px}
+.line label{white-space:nowrap}
+#summary{background:#e6f2ea;color:#144c3f;padding:11px 14px;border-left:4px solid #11846a;font-size:16px;line-height:1.4}
+#hint,.fine{font-size:14px;color:#48635f;margin:8px 0}
+.swatch{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:middle;outline:1px solid #28413f40}
+section{border-top:1px solid #b9cdc4;margin-top:22px;padding:15px 0}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:15px;margin:12px 0}
+th,td{text-align:right;padding:8px 12px;border-bottom:1px solid #dce7df}
+th:first-child,td:first-child{text-align:left}
+th{background:#17483e;color:white;font-size:14px}
+tr:nth-child(even){background:#f0f4ee}tr.focus{background:#d6efe2;font-weight:bold}
+a{color:#076753}
+footer{font-size:13px;line-height:1.6;color:#43625b;margin-top:18px}
+@media(max-width:980px){#panes{grid-template-columns:1fr}main{padding:18px}#mode{margin-left:0}.label{font-size:16px}h1{font-size:30px}#keys{flex-wrap:wrap}#tabs{gap:5px}.line{gap:5px}#tabs button{padding:7px}canvas{height:335px}.tile small{font-size:11px}}
+@page{size:1360px 906px;margin:0}
+@media print{#capture{padding:22px 27px}#summary{margin-top:12px}main{padding:0}body{background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}.screen{display:none!important}section{margin-top:12px}.label select{appearance:none;border:none;padding:0}}
+</style></head>
+<body><main>
+<div id="capture">
+<header><span>PGMaps　/　Tree separation</span><span id="plot"></span></header>
+<div id="tabs" class="bar screen"></div>
+<h1 id="heading"></h1>
+<p id="note"></p>
+<div class="bar">
+<div id="keys"></div>
+<select class="screen" id="mode" aria-label="Colour points by"><option value="ids">Candidate IDs</option><option value="error">Point errors</option><option value="all">Every fragment</option></select>
+<button id="side" class="screen active">Profile</button><button id="plan" class="screen">Overhead</button><button class="screen" id="reset">Reset</button>
+</div>
+<div id="panes"></div>
+<div class="line screen">
+<label>Rotate <input type="range" min="-180" max="180" value="0" id="az"></label>
+<label>Tilt <input type="range" min="0" max="90" value="0" id="el"></label>
+<label>Zoom <input type="range" min=".65" max="3" value="1" step=".05" id="zoom"></label>
+<label><input type="checkbox" id="context"> Neighbours</label>
+<label><input type="checkbox" id="scale"> True aspect ratio</label>
+<span id="legend"></span>
+</div>
+<div id="summary"></div>
+<p id="hint"></p>
+</div>
+<section><h2>Which returns crossed a boundary?</h2><p>Each row compares one manual tree with its best candidate in the right panel. The same candidate can be the closest match for two trees. A shared candidate can only count once.</p>
+<div class="scroll" id="detail"></div>
+<p class="fine">Purity is the share of the candidate that belongs to the manual tree. Completeness is the share of the manual tree that the candidate kept. Intersection over union (IoU) divides the shared returns by all returns in either set. A 50% match can still include many errors.</p>
+</section>
+<section>
+<div class="row"><h2>How often does the approach work?</h2><select id="sample" aria-label="Evaluation sample"><option value="other12">Other 12 plots · 449 trees</option><option value="all">All 13 plots · 504 trees</option></select></div>
+<p>The original four guided the choice of smoothing. The default table excludes that entire plot. The remaining plots are part of the same pilot. The learned ranker always trains on the other three sites.</p>
+<div id="scores" class="scroll"></div>
+<p class="fine">At least 30 returns above 2 m and a top of at least 5 m were required. A match needs one unique candidate at ≥50% IoU. F1 balances the fraction of candidates matched and the fraction of references found. The stricter column counts trees at ≥90% IoU. A clean pair requires two trees within 5 m to each have at least 90% purity and 90% completeness. Pairs share trees and are correlated.</p>
+<p class="fine">* The two neural models use saved CPU-adapter outputs. Native GPU equivalence is unverified. † Reference tips use the highest point of every eligible manual tree and give the algorithm the number of trees. This diagnostic receives information unavailable to an automatic model.</p>
+</section>
+<footer>Evidence from <a href="https://doi.org/10.1594/PANGAEA.980505">BorFIT</a> by Kruse, Schladebach, Broers, Hao, Tretton and Gorshunova, 2026 · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Normalized, cropped, classified and recoloured drone LiDAR from northern BC. Selected examples illustrate successes and failures. This comparison measures tree boundaries. It does not validate volume, species or regional airborne performance.</footer>
+</main><script>const study=__DATA__;</script><script>__JS__</script></body></html>

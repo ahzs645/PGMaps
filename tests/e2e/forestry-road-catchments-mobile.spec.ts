@@ -1,7 +1,9 @@
+import { openWorkbench } from './road-workbench'
 import { expect, test, type Page } from '@playwright/test'
 import type { DrainageEvidence } from '../../src/pages/dev-forestry-roads/drainageEvidence'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { dialogsClosed } from './road-dialogs'
+import { choose } from './styled-select'
 
 test.use({ serviceWorkers: 'block', hasTouch: true, isMobile: true, actionTimeout: 15_000 })
 test.setTimeout(180_000)
@@ -12,15 +14,26 @@ async function prepare(page: Page) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.goto('/dev/forestry/road-design?example=training')
+  await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   return errors
 }
+/** As the road header narrows it moves individual commands into More and expands their labels. */
+async function headerCommand(page: Page, icon: string, command: string) {
+  const header = page.getByTestId('road-workspace-header')
+  const button = header.getByRole('button', { name: icon, exact: true })
+  if (await button.isVisible()) return button.tap()
+  await header.getByRole('button', { name: 'More workspace commands', exact: true }).tap()
+  await page
+    .getByRole('dialog', { name: 'More workspace commands', exact: true })
+    .getByRole('button', { name: command, exact: true })
+    .tap()
+}
+
 async function showDrainage(page: Page) {
   const tabs = page.getByRole('tablist', { name: 'Visible road pane', exact: true })
   if (await tabs.isVisible()) await tabs.getByRole('tab', { name: 'Detail', exact: true }).tap()
-  await page.getByRole('combobox', { name: 'Road detail view', exact: true }).tap()
-  await page.getByRole('option', { name: 'Drainage', exact: true }).tap()
+  await choose(page.getByRole('combobox', { name: 'Road detail view', exact: true }), { label: 'Drainage' })
   await expect(page.getByTestId('road-drainage')).toBeVisible()
 }
 /** Read the actual MapLibre source and projected active-road coordinates; do not inject app state. */
@@ -91,7 +104,7 @@ async function fits(page: Page) {
         if (root.scrollWidth > root.clientWidth + 1) issues.push('page horizontal overflow')
         if (root.scrollHeight > root.clientHeight + 1) issues.push('page vertical overflow')
         for (const node of panel.querySelectorAll(
-          'input,[role="combobox"],section[aria-label="Catchment and watershed tools"],section[aria-label="Catchment and watershed tools"] button',
+          'input,[role="combobox"],section[aria-label="Drainage inputs"],section[aria-label="Drainage inputs"] button',
         )) {
           const b = node.getBoundingClientRect()
           if (b.width && b.height && (b.left < bounds.left - 1 || b.right > bounds.right + 1))
@@ -155,13 +168,18 @@ for (const viewport of [
     const evidence = JSON.parse(exported.bytes.toString()) as DrainageEvidence
     expect(evidence.settings.bufferM).toBe(50)
     expect(evidence.pourPoint?.coordinate).toHaveLength(2)
+    const outlet = evidence.features.features.find((f) => f.properties?.role === 'pour-point')?.properties
+    expect(outlet?.overlapFraction).toBeGreaterThan(0)
+    expect(outlet?.overlapFraction).toBeLessThanOrEqual(1)
+    expect(outlet?.designAreaHa).toBeCloseTo(outlet?.existingAreaHa + outlet?.gainedHa - outlet?.lostHa, 9)
+    await expect(panel.getByRole('group', { name: 'Catchment change at the same outlet' })).toContainText('Area gained')
     expect(evidence.features.features.some((f) => f.properties?.role === 'catchment')).toBe(true)
     expect(JSON.stringify(evidence)).not.toMatch(/"accumulation"|"directions"|"values"/)
     await exported.file.saveAs(info.outputPath('drainage-evidence.json'))
     await fits(page)
     await page.screenshot({ path: info.outputPath('catchment-mobile.png') })
 
-    await page.getByRole('button', { name: 'Save', exact: true }).tap()
+    await headerCommand(page, 'Save', 'Save and export')
     const saved = await download(page, 'Save project JSON')
     const project = JSON.parse(saved.bytes.toString()) as RoadProject
     expect(project.drainage?.records).toHaveLength(1)
@@ -171,18 +189,19 @@ for (const viewport of [
       .getByRole('button', { name: 'Close', exact: true })
       .tap()
     // A fresh page load loses the in-memory flow grids. Import the actual downloaded project through the UI.
-    await page.goto('/dev/forestry/road-design?example=training')
+    await openWorkbench(page, '/dev/forestry/road-design?example=training')
     await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
-    await page.getByRole('button', { name: 'Save', exact: true }).tap()
+    await headerCommand(page, 'Projects', 'Project library')
     const chooser = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: 'Open project', exact: true }).tap()
+    await page.getByRole('button', { name: 'Open project file', exact: true }).tap()
     await (
       await chooser
     ).setFiles({ name: 'mobile-drainage.road.json', mimeType: 'application/json', buffer: saved.bytes })
-    // Opening from the Save & export sheet closes it; wait for its exit before using the page.
+    // Opening from the Projects sheet closes it; wait for its exit before using the page.
     await dialogsClosed(page)
     await showDrainage(page)
     await expect(panel.getByRole('region', { name: 'Saved drainage evidence', exact: true })).toBeVisible()
+    await expect(panel.getByRole('group', { name: 'Catchment change at the same outlet' })).toContainText('Area lost')
     await expect(panel.getByLabel('Upslope buffer (m)', { exact: true })).toHaveValue('50')
     await expect(panel.getByRole('button', { name: 'Export drainage evidence', exact: true })).toBeEnabled()
     await expect
@@ -203,3 +222,35 @@ for (const viewport of [
     expect(errors).toEqual([])
   })
 }
+
+// The terrain fixture is an opt-in local product of scripts/watershed-atlas/road.py.
+const grahamProject = process.env.PGMAPS_GRAHAM_ROAD_PROJECT
+if (grahamProject)
+  test('Graham Lake LiDAR reproduces the saved outlet comparison on the road plan', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const errors = await prepare(page)
+    await headerCommand(page, 'Projects', 'Project library')
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Open project file', exact: true }).tap()
+
+    await (await chooser).setFiles(grahamProject)
+    await dialogsClosed(page)
+    await showDrainage(page)
+    const panel = page.getByTestId('road-drainage')
+    const group = panel.getByRole('group', { name: 'Catchment change at the same outlet' })
+    await expect(group).toContainText('4.4512 ha', { timeout: 60000 })
+    await expect(panel.getByRole('button', { name: 'Export drainage evidence', exact: true })).toBeEnabled()
+    await panel.getByRole('button', { name: 'Run drainage check', exact: true }).tap()
+    await expect(panel.getByRole('region', { name: 'Selected catchment', exact: true })).toBeVisible({ timeout: 60000 })
+    await expect(group).toContainText('4.4191 ha')
+    await expect(group).toContainText('4.4512 ha')
+    await expect
+      .poll(
+        async () =>
+          (await mapState(page))?.features.find((f) => f.properties?.role === 'pour-point')?.properties
+            ?.overlapFraction,
+      )
+      .toBeCloseTo(0.99024, 5)
+    await fits(page)
+    expect(errors).toEqual([])
+  })

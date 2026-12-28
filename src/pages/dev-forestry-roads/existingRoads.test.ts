@@ -1,5 +1,11 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { buildBcRoadsQuery, importExistingRoads, loadBcExistingRoads, parseBcExistingRoads } from './existingRoads'
+import {
+  buildBcRoadsQuery,
+  existingRoadQueryBounds,
+  importExistingRoads,
+  loadBcExistingRoads,
+  parseBcExistingRoads,
+} from './existingRoads'
 import { parseProject, projectGeoJson } from './project'
 import { createDemoProject } from './terrain'
 import { DEFAULT_ROUTE_OPTIONS } from './routing'
@@ -29,6 +35,16 @@ const response = (features: unknown[]) => ({ type: 'FeatureCollection', features
 afterEach(() => vi.unstubAllGlobals())
 
 describe('BC existing-road evidence', () => {
+  it('asks for ended permits beside active ones, never for ones applied for', () => {
+    const where = (options: Parameters<typeof buildBcRoadsQuery>[1]) =>
+      new URL(buildBcRoadsQuery([-122.9, 53.7, -122.8, 53.8], options)).searchParams.get('where')
+    expect(where({ activeOnly: true })).toBe("1=1 AND LIFE_CYCLE_STATUS_CODE='ACTIVE'")
+    expect(where({ activeOnly: true, ended: true })).toBe("1=1 AND LIFE_CYCLE_STATUS_CODE IN ('ACTIVE','RETIRED')")
+  })
+  it.each([false, 0, ''])('rejects explicitly malformed imported road evidence (%s)', (roadEvidence) => {
+    expect(() => importExistingRoads(response([{ ...feature(), properties: { roadEvidence } }]))).toThrow()
+  })
+
   it('accepts an empty BC query and refreshes source facts without discarding review assumptions', () => {
     expect(parseBcExistingRoads(response([]))).toEqual([])
     const old = {
@@ -151,5 +167,20 @@ describe('BC existing-road evidence', () => {
       vi.fn().mockResolvedValue(new Response('{}', { headers: { 'content-length': String(11 * 1024 * 1024) } })),
     )
     await expect(loadBcExistingRoads([-122.8, 53.8, -122.7, 53.9])).rejects.toThrow(/too large/)
+  })
+})
+
+describe('existingRoadQueryBounds', () => {
+  it('keeps a wide search inside the BC query limit at northern latitudes', () => {
+    const bounds = existingRoadQueryBounds(
+      [
+        [-122.72, 53.89],
+        [-122.69, 53.9],
+      ],
+      10,
+    )
+    expect(bounds[2] - bounds[0]).toBeLessThanOrEqual(0.3)
+    expect(bounds[3] - bounds[1]).toBeLessThanOrEqual(0.3)
+    expect(() => buildBcRoadsQuery(bounds)).not.toThrow()
   })
 })

@@ -1,4 +1,4 @@
-import type { BoundarySource } from '@/lib/studyArea'
+import type { BoundarySource } from '@/lib/studyArea/types'
 import type {
   ScoreIndexDomain,
   ScoreIndexModule,
@@ -12,6 +12,8 @@ import type {
   ScoreUncertaintyLevel,
 } from '../types'
 import { BC_ENVIRO_SCREEN_METRICS } from './bcEnviroScreenMetrics'
+import { CLIMATE_HEALTH_METRICS } from './climateHealthMetrics'
+import { PUBLISHED_INDEX_METRICS } from './publishedIndexMetrics'
 
 type ScoreMetricBaseDefinition = Omit<
   ScoreMetricDefinition,
@@ -197,7 +199,8 @@ const SCORE_METRIC_BASES: ScoreMetricBaseDefinition[] = [
     key: 'foodRiskScore',
     label: 'Food Risk Score',
     shortLabel: 'Food risk',
-    description: 'Average hazard level of food facilities (0=Low, 1=High).',
+    description:
+      'Average Northern Health hazard rating of rated food facilities (Low 0, Moderate 0.5, High 1); facilities without a rating are left out.',
     format: 'ratio',
     category: 'foodSafety',
   },
@@ -377,7 +380,7 @@ const SCORE_METRIC_BASES: ScoreMetricBaseDefinition[] = [
   {
     key: 'accessibleFrequentTransitAccess',
     label: 'Accessible Frequent Transit Access',
-    shortLabel: 'Accessible frequent',
+    shortLabel: 'Frequent transit',
     description: 'Share of regional demand within an estimated 10-minute walk of accessible frequent-service stops.',
     format: 'percent',
     category: 'transit',
@@ -522,7 +525,7 @@ const SCORE_METRIC_BASES: ScoreMetricBaseDefinition[] = [
   {
     key: 'parkTransit20Access',
     label: '20-Minute Park Transit Access',
-    shortLabel: 'Park transit',
+    shortLabel: 'Park by transit',
     description: 'Catchment estimate for park access where nearby transit service improves reach.',
     format: 'percent',
     category: 'parksRec',
@@ -555,7 +558,8 @@ const SCORE_METRIC_BASES: ScoreMetricBaseDefinition[] = [
     key: 'cimdComposite',
     label: 'CIMD Composite Deprivation',
     shortLabel: 'CIMD composite',
-    description: 'Statistics Canada Canadian Index of Multiple Deprivation composite context.',
+    description:
+      'Summary of the four 2021 Statistics Canada CIMD dimensions: their BC quintiles averaged (the user guide’s method) and scaled to 0–100%.',
     format: 'percent',
     category: 'deprivation',
   },
@@ -563,7 +567,7 @@ const SCORE_METRIC_BASES: ScoreMetricBaseDefinition[] = [
     key: 'cimdResidentialInstability',
     label: 'CIMD Residential Instability',
     shortLabel: 'Residential instability',
-    description: 'CIMD residential instability dimension.',
+    description: 'CIMD residential instability: percentile among BC dissemination areas.',
     format: 'percent',
     category: 'deprivation',
   },
@@ -571,7 +575,7 @@ const SCORE_METRIC_BASES: ScoreMetricBaseDefinition[] = [
     key: 'cimdEconomicDependency',
     label: 'CIMD Economic Dependency',
     shortLabel: 'Economic dependency',
-    description: 'CIMD economic dependency dimension.',
+    description: 'CIMD economic dependency: percentile among BC dissemination areas.',
     format: 'percent',
     category: 'deprivation',
   },
@@ -579,7 +583,7 @@ const SCORE_METRIC_BASES: ScoreMetricBaseDefinition[] = [
     key: 'cimdSituationalVulnerability',
     label: 'CIMD Situational Vulnerability',
     shortLabel: 'Situational vulnerability',
-    description: 'CIMD situational vulnerability dimension.',
+    description: 'CIMD situational vulnerability: percentile among BC dissemination areas.',
     format: 'percent',
     category: 'deprivation',
   },
@@ -587,7 +591,7 @@ const SCORE_METRIC_BASES: ScoreMetricBaseDefinition[] = [
     key: 'cimdEthnoCulturalComposition',
     label: 'CIMD Ethno-Cultural Composition',
     shortLabel: 'Ethno-cultural',
-    description: 'CIMD ethno-cultural composition dimension.',
+    description: 'CIMD ethno-cultural composition: percentile among BC dissemination areas.',
     format: 'percent',
     category: 'deprivation',
   },
@@ -929,6 +933,8 @@ const METRIC_CAVEATS: Partial<Record<ScoreMetricKey, string>> = {
   treeDensity: 'Tree inventory coverage varies by source and is not a full canopy model.',
   matureTreeDensity: 'Maturity classification depends on source attributes and may be incomplete.',
   forestAreaRatio: 'Forest/open-space proxy is not a remote-sensing canopy or shade-quality layer.',
+  foodRiskScore:
+    'Most facilities are rated Low, so the average rests on the few Moderate- or High-rated ones. A rating reflects the health authority’s assessment, not each inspection’s result: see Critical violation rate for that.',
   coolingFacilityDensity: 'Cooling facility inventory is a proxy until verified public cooling-centre data is loaded.',
   populationDensity:
     'Uses direct census-boundary population for loaded census polygons, including DB records with the DB-to-CHSA crosswalk; non-census boundaries still use DA centroid assignment.',
@@ -1260,7 +1266,13 @@ const CORE_SCORE_METRICS: ScoreMetricDefinition[] = SCORE_METRIC_BASES.map((metr
       : 'experimental',
 }))
 
-export const SCORE_METRICS: ScoreMetricDefinition[] = [...CORE_SCORE_METRICS, ...BC_ENVIRO_SCREEN_METRICS]
+// New metrics go at the end: the `w=` URL parameter lists weights by position.
+export const SCORE_METRICS: ScoreMetricDefinition[] = [
+  ...CORE_SCORE_METRICS,
+  ...BC_ENVIRO_SCREEN_METRICS,
+  ...CLIMATE_HEALTH_METRICS,
+  ...PUBLISHED_INDEX_METRICS,
+]
 
 const RECIPE_CREATED_METRIC_KEYS = new Set<ScoreMetricKey>([
   'healthyFoodOutletAccess1km',
@@ -1312,52 +1324,3 @@ export const SCORE_METRICS_BY_CATEGORY = SCORE_METRICS.reduce(
   },
   {} as Record<string, ScoreMetricDefinition[]>,
 )
-
-export const DENSITY_METRIC_OPTIONS: ScoreMetricKey[] = [
-  'overallDensity',
-  'lowCostDensity',
-  'referenceDensity',
-  'monitorCount',
-  'parkDensity',
-  'trailDensity',
-  'amenityDensity',
-  'treeDensity',
-  'matureTreeDensity',
-  'coolingFacilityDensity',
-  'responseFacilityDensity',
-  'restaurantDensity',
-  'populationDensity',
-  'parcelDensity',
-  'avgAssessedValue',
-  'valueGrowth10y',
-  'buildingAge',
-  'crimeDensity',
-  'crimePerCapita',
-  'transitStopDensity',
-  'accessibleTransitStopDensity',
-  'transitShelterDensity',
-  'frequentTransitStopAccess',
-  'transitServiceSpan',
-  'transitTripsPerStop',
-  'accessibleFrequentTransitAccess',
-  'sidewalkDensity',
-  'walkwayDensity',
-  'walkabilityIntersectionDensity',
-  'walkabilityCrossingDensity',
-  'childcareDensity',
-  'walkabilityPoiDensity',
-  'class3CrosswalkDensity',
-  'pedestrianCrashDensity',
-  'parkWalk10Access',
-  'parkWalk20Access',
-  'coolingWalk15Access',
-  'parkTransit20Access',
-  'serviceAccessComposite',
-  'canopyProxyRatio',
-  'shadeGap',
-  'cimdComposite',
-  'cimdResidentialInstability',
-  'cimdEconomicDependency',
-  'cimdSituationalVulnerability',
-  'cimdEthnoCulturalComposition',
-]

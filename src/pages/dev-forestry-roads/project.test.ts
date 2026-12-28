@@ -105,6 +105,40 @@ describe('road project boundary', () => {
     ).toThrow(/line or polygon geometry/)
   })
 
+  it('reads a control without a bound exactly as before, and round-trips a minimum elevation', () => {
+    const project = createDemoProject()
+    const target = {
+      id: 'target',
+      chainage: 50,
+      elevation: 800.123456,
+      toleranceAboveM: 0.1,
+      toleranceBelowM: 0.2,
+      gradePercent: null,
+      gradeTolerancePercent: 0,
+    }
+    const minimum = {
+      ...target,
+      id: 'minimum',
+      chainage: 80,
+      toleranceAboveM: 0,
+      toleranceBelowM: 0,
+      bound: 'minimum' as const,
+      crossing: { id: 'mapped:creek', name: 'Willow Creek' },
+    }
+    const alignments = [{ ...project.alignments[0], verticalControls: [target, minimum] }]
+    const loaded = parseProject(JSON.parse(serializeProject({ ...project, alignments })))
+    expect(loaded.alignments[0].verticalControls).toEqual([target, minimum])
+    // No bound key is added to a control that had none.
+    expect(Object.keys(loaded.alignments[0].verticalControls![0])).not.toContain('bound')
+    const broken = (patch: object) => [{ ...project.alignments[0], verticalControls: [{ ...minimum, ...patch }] }]
+    expect(() => parseProject({ ...project, alignments: broken({ elevation: null, gradePercent: 2 }) })).toThrow(
+      /minimum elevation control needs its elevation/,
+    )
+    expect(() => parseProject({ ...project, alignments: broken({ bound: 'maximum' }) })).toThrow(
+      /bound must be minimum/,
+    )
+  })
+
   it('round-trips the full supported UI vertical ranges and rejects unsupported latitude edges', () => {
     const project = createDemoProject()
     project.alignments[0].vertical = [
@@ -383,6 +417,19 @@ describe('road exports', () => {
     expect(csv).toContain('"\'+CMD"')
     expect(csv).toContain(',-60,')
     expect(csv).toContain('terrain_resolution_m')
+    // Every row has a cell for every header, the per-interval volumes included.
+    const [header, ...rows] = csv.trimEnd().split('\r\n')
+    const columns = header.split(',')
+    expect(columns.slice(columns.indexOf('mass_balance_m3'), columns.indexOf('complete'))).toEqual([
+      'mass_balance_m3',
+      'interval_surfacing_volume_m3',
+      'interval_stripping_bank_m3',
+      'interval_borrow_compacted_m3',
+      'interval_waste_bank_m3',
+    ])
+    // A hand-built station without them leaves the cells blank rather than shifting the row.
+    expect(rows.every((row) => row.split(',').length === columns.length)).toBe(true)
+    expect(rows.every((row) => ['"yes"', '"no"'].includes(row.split(',')[columns.indexOf('complete')]))).toBe(true)
   })
   it('escapes untrusted names and flags in printable HTML; reports partial totals and assumptions', () => {
     const p = createDemoProject()
@@ -394,5 +441,95 @@ describe('road exports', () => {
     expect(html).toContain('Partial model')
     expect(html).toContain('reusable-cut factor')
     expect(html).toContain('default-src')
+  })
+  it('stamps the report, and refuses the data files, while the results leave out an invalid input', () => {
+    const p = createDemoProject()
+    const active = p.alignments.find((a) => a.id === p.activeAlignmentId)!
+    // The road as entered holds a 60 m half-width; the results were calculated with the last valid 3 m.
+    const calculated = { ...active.template, leftWidth: 3, rightWidth: 3 }
+    active.template = { ...calculated, leftWidth: 60 }
+    const stale: RoadAnalysis = {
+      ...analysis,
+      invalidInput: {
+        message: 'Road section: left half-width (m) must be 0.1 to 50.',
+        target: { list: 'template', field: 'leftWidth' },
+        leftOut: 'input',
+      },
+      calculatedInputs: {
+        template: calculated,
+        engineering: active.engineering,
+        overrides: active.overrides,
+        curveDesign: active.curveDesign,
+      },
+    }
+    const html = projectReportHtml(p, stale)
+    // The stamp leads the document, before the issue block and the totals.
+    expect(html).toContain(
+      '<p class="invalid" data-invalid-input><strong>Not current: this report leaves out an invalid input</strong>',
+    )
+    expect(html.indexOf('data-invalid-input')).toBeLessThan(html.indexOf('<dl class="issue">'))
+    expect(html).toContain(
+      'These results leave out one invalid input and use its last valid value: Road section: left half-width (m) must be 0.1 to 50. Every quantity, cost and check below is calculated without it.',
+    )
+    // The readiness list says it first, and quotes the template the quantities came from.
+    expect(html).toContain('The results leave out 1 invalid input')
+    expect(html).toContain('6 m top')
+    expect(html).not.toContain('63 m top')
+    expect(projectReportHtml(createDemoProject(), analysis)).not.toContain('data-invalid-input')
+
+    expect(() => stationsCsv(stale, p.terrain)).toThrow(
+      'Station CSV was not exported: an input is invalid, and this file would leave it out without saying so. Road section: left half-width (m) must be 0.1 to 50. Correct it and export again.',
+    )
+    expect(() => projectGeoJson(p, new Map([[p.activeAlignmentId, stale]]))).toThrow(/^GeoJSON was not exported: /)
+    expect(() => stationsCsv(analysis, p.terrain)).not.toThrow()
+  })
+  it('refuses a template whose ditch bottom is wider than its top, as the engine does', () => {
+    const p = createDemoProject()
+    p.alignments[0].template = { ...p.alignments[0].template, ditchWidth: 0.3, leftDitchBottomWidth: 0.5 }
+    expect(() => parseProject(JSON.parse(JSON.stringify(p)))).toThrow(
+      'Road section: the left ditch bottom width (0.5 m) must be 0 to the ditch top width (0.3 m).',
+    )
+    p.alignments[0].template = { ...p.alignments[0].template, ditchWidth: 0.5 }
+    expect(() => parseProject(JSON.parse(JSON.stringify(p)))).not.toThrow()
+  })
+})
+
+describe('stream assessments in saved and exchanged files', () => {
+  const line = {
+    type: 'Feature',
+    properties: { kind: 'stream', name: 'Reach 1' },
+    geometry: { type: 'LineString', coordinates: [[-122.7, 53.9], [-122.69, 53.91]] }, // prettier-ignore
+  }
+  const importOne = (properties: Record<string, unknown>) =>
+    importContextGeoJson({
+      type: 'FeatureCollection',
+      features: [{ ...line, properties: { ...line.properties, ...properties } }],
+    })[0]
+
+  it('keeps an assessment through a project file', () => {
+    const project = createDemoProject()
+    const streamAssessment = { channelWidthM: 2.4, fish: 'presumed' as const, communityWatershed: 'outside' as const }
+    project.context = project.context.map((f) => (f.kind === 'stream' ? { ...f, streamAssessment } : f))
+    const reopened = parseProject(JSON.parse(serializeProject(project)))
+    expect(reopened.context.find((f) => f.kind === 'stream')?.streamAssessment).toEqual(streamAssessment)
+  })
+
+  it('opens an older project with its streams unassessed', () => {
+    const project = createDemoProject()
+    expect(parseProject(project).context.find((f) => f.kind === 'stream')?.streamAssessment).toBeUndefined()
+  })
+
+  it('keeps a source class apart from any decision, and only from an explicit field', () => {
+    expect(importOne({ riparianClass: 'S2' }).streamAssessment).toMatchObject({
+      importedClass: 'S2',
+      channelWidthM: null,
+      fish: 'unresolved',
+    })
+    expect(importOne({ class: 'S2' }).streamAssessment).toBeUndefined()
+  })
+
+  it('keeps an assessment through GeoJSON', () => {
+    const streamAssessment = { channelWidthM: 7, fish: 'present', communityWatershed: 'unresolved' }
+    expect(importOne({ streamAssessment }).streamAssessment).toEqual(streamAssessment)
   })
 })

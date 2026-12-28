@@ -1,4 +1,4 @@
-import type { Violation } from './types'
+import type { Inspection, Violation } from './types'
 import { assessViolationRisk } from './risk'
 
 /**
@@ -46,6 +46,7 @@ export const VIOLATION_CODE_DESCRIPTIONS: Record<string, string> = {
 const NON_DESCRIPTIVE = /^(critical|non-?critical|repeat|corrected|critical[\s-]+repeat|non-?critical[\s-]+repeat)$/i
 
 const REPEAT_FLAG = /\brepeat\b/i
+const CRITICAL_FLAG = /^critical\b/i
 
 export const VIOLATION_DETAILS_UNAVAILABLE = 'Violation details not provided by HealthSpace'
 
@@ -65,6 +66,7 @@ export function isDescriptiveViolationText(text?: string): boolean {
  *
  * `is_repeat` preserves the repeat signal that the raw "Repeat" badge carried so
  * the risk score keeps its repeat weighting after the badge is overwritten.
+ * `is_critical` keeps HealthSpace's own "Critical" badge the same way; `withMarkedCounts` counts it.
  */
 export function normalizeViolation(violation: Violation): Violation {
   const raw = (violation.description || '').trim()
@@ -83,5 +85,34 @@ export function normalizeViolation(violation: Violation): Violation {
       category === 'Other' ? VIOLATION_DETAILS_UNAVAILABLE : `${category} concern (details not provided by HealthSpace)`
   }
 
-  return { ...violation, description, is_repeat, details_unavailable: !canonical }
+  return {
+    ...violation,
+    description,
+    is_repeat,
+    is_critical: CRITICAL_FLAG.test(raw) || Boolean(violation.is_critical),
+    details_unavailable: !canonical,
+  }
+}
+
+/**
+ * An inspection with its violations normalized and its two counts taken from them: critical is the
+ * rows HealthSpace marked "Critical", non-critical the rest.
+ *
+ * The counts in the file can't be used as they are. The scraper matches the label "Non-Critical
+ * Violations" as "critical violations", so `critical_violations_count` holds the non-critical
+ * figure and `non_critical_violations_count` is always 0. Their sum still tells how many
+ * violations were counted without being listed, and those stay non-critical: nothing marks them.
+ * An inspection that lists no violations keeps the counts it came with.
+ */
+export function withMarkedCounts(inspection: Inspection): Inspection {
+  const violations = inspection.violations?.map(normalizeViolation)
+  if (!violations?.length) return { ...inspection, violations }
+  const critical = violations.filter((violation) => violation.is_critical).length
+  const counted = (inspection.critical_violations_count || 0) + (inspection.non_critical_violations_count || 0)
+  return {
+    ...inspection,
+    violations,
+    critical_violations_count: critical,
+    non_critical_violations_count: Math.max(violations.length, counted) - critical,
+  }
 }

@@ -1,12 +1,21 @@
+import { clusterRadius } from '@/lib/mapApps/clusters'
+import { FigureMenu } from '@/components/FigureMenu'
+import * as plots from '@/lib/plotExport'
+import { getSpeciesColor, SPECIES_FALLBACK_COLORS } from '@/lib/mapApps/wildlifeLegend'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useTimelineState } from '@/hooks/useTimelineState'
+import { useMapTimeline } from '@/hooks/useMapTimeline'
+import { countTimeline, inSpan, timelineRange } from '@/lib/mapApps/mapTimelines'
+import { reportDay } from '@/lib/mapApps/reportRange'
 import { LoaderCircle, PawPrint } from 'lucide-react'
+import { numberColumn, textColumn } from '@/components/map/tableColumns'
+import { defineTableSource } from '@/components/map/useMapTable'
 import { MapMarker, MarkerContent, useMap } from '@/components/ui/map'
 import { useFlyToSelection } from '@/components/ui/map-fly-to'
 import { MapFillLayer, MapPieClusterLayer } from '@/components/ui/map-layers'
 import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
 import {
   InlineAlert,
+  KeyValueRows,
   LegendItem,
   MapLegendNote,
   MapSizeLegend,
@@ -16,7 +25,7 @@ import {
   ToggleChip,
 } from '@/components/ui/map-panels'
 import { AppSelect } from '@/components/ui/select'
-import type { TimelineWindowOption } from '@/components/ui/timeline'
+import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { formatDate, useJsonManifest } from './shared'
 import { parseWarsHeatmapSettings, WarsHeatmapControls, WarsHeatmapGradient } from './WarsHeatmapControls'
@@ -32,57 +41,21 @@ import {
   winterRangeTooltipHtml,
 } from './warsWinterRange'
 
-export const WARS_TIMELINE_WINDOW_OPTIONS: TimelineWindowOption[] = [
-  { value: 1, label: '1 yr' },
-  { value: 2, label: '2 yr' },
-  { value: 5, label: '5 yr' },
-  { value: -1, label: 'Cumul.' },
-]
+import {
+  MONTH_NAMES,
+  WINTER_RANGE_SOURCE_COLOR,
+  getAccidentMonth,
+  warsInMonths,
+  warsMonthly,
+  warsYearly,
+  warsRecentStart,
+  type WarsCrashProperties,
+  type WarsManifest,
+} from './warsData'
+export type { WarsManifest }
 
-interface WarsSpeciesSummary {
-  name: string
-  count: number
-}
-
-interface WarsYearSummary {
-  year: number
-  count: number
-}
-
-export interface WarsManifest {
-  source: string
-  sourcePage: string
-  sourceLicense: string
-  sourceCitation: string
-  coverage: string
-  serviceAreas: number[]
-  generatedAt: string
-  csv: string
-  geojson: string
-  rows: number
-  totalQuantity: number
-  yearStart: number | null
-  yearEnd: number | null
-  species: WarsSpeciesSummary[]
-  years: WarsYearSummary[]
-  fields: string[]
-}
-
-interface WarsCrashProperties {
-  id: string
-  accidentDate: string
-  year: number
-  timeOfKill: string
-  nearestTown: string
-  species: string
-  sex: string
-  age: string
-  quantity: number
-  serviceArea: number
-  dataSet: string
-  sourceFile: string
-}
-
+type WarsCrashFeature = GeoJSON.Feature<GeoJSON.Point, WarsCrashProperties>
+const monthOf = (feature: WarsCrashFeature) => getAccidentMonth(feature.properties)
 type WarsFeatureCollection = GeoJSON.FeatureCollection<GeoJSON.Point, WarsCrashProperties>
 
 const ALL_SPECIES = 'all'
@@ -92,20 +65,6 @@ const RECENT_YEARS = 'recent'
 // Temporarily hide recurrent sites, including when requested by an older URL.
 const WARS_HOTSPOTS_ENABLED = false
 
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
 const MONTH_INITIALS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
 
 // ~1 km bins at Prince George's latitude, used to find recurrent-strike sites.
@@ -138,55 +97,8 @@ function getHotspotSize(yearCount: number): number {
   return 18 + Math.min(yearCount, 20) * 1.2
 }
 
-const SPECIES_COLORS: Record<string, string> = {
-  Moose: '#92400e',
-  Deer: '#d97706',
-  Bear: '#171717',
-  Elk: '#dc2626',
-  Porcupine: '#525252',
-  Coyote: '#facc15',
-  Fox: '#ea580c',
-  Wolf: '#1d4ed8',
-  Beaver: '#15803d',
-  Caribou: '#0d9488',
-  Buffalo: '#7c2d12',
-  Lynx: '#9333ea',
-  Unknown: '#94a3b8',
-}
-
-const SPECIES_FALLBACK_COLORS = ['#0891b2', '#65a30d', '#db2777', '#0369a1', '#ca8a04', '#be185d', '#4338ca', '#059669']
-
-const WINTER_RANGE_SOURCE_COLOR = [
-  'match',
-  ['slice', ['upcase', ['to-string', ['get', 'SPECIES_1']]], 0, 6],
-  'M-ALAM',
-  '#92400e',
-  'M-ODHE',
-  '#d97706',
-  'M-RATA',
-  '#0d9488',
-  'M-ORAM',
-  '#0369a1',
-  'M-OVCA',
-  '#7c3aed',
-  'M-CEEL',
-  '#dc2626',
-  '#64748b',
-]
-
 function parseWinterRangeMode(value: string | null): WarsWinterRangeMode {
   return value === 'blob' ? 'blob' : 'inline'
-}
-
-function hashSpeciesName(name: string): number {
-  let hash = 0
-  for (let i = 0; i < name.length; i++) hash = ((hash << 5) - hash + name.charCodeAt(i)) | 0
-  return Math.abs(hash)
-}
-
-function getSpeciesColor(species: string): string {
-  if (SPECIES_COLORS[species]) return SPECIES_COLORS[species]
-  return SPECIES_FALLBACK_COLORS[hashSpeciesName(species) % SPECIES_FALLBACK_COLORS.length]
 }
 
 function getWarsMarkerSize(quantity: number): number {
@@ -194,33 +106,15 @@ function getWarsMarkerSize(quantity: number): number {
   return Math.max(8, Math.min(24, 7 + Math.sqrt(quantity) * 6))
 }
 
-function getWarsFeatureKey(feature: GeoJSON.Feature<GeoJSON.Point, WarsCrashProperties>, index: number): string {
-  return `${feature.properties.sourceFile}-${feature.properties.id}-${feature.properties.accidentDate}-${index}`
+/** Unique across the 43,801 records on its own, so a selection and a `?row=` link survive any filter. */
+function getWarsFeatureKey(feature: WarsCrashFeature): string {
+  return `${feature.properties.sourceFile}-${feature.properties.id}-${feature.properties.accidentDate}`
 }
 
-function parseAccidentDate(properties: WarsCrashProperties): Date | null {
-  if (properties.accidentDate) {
-    const parsed = new Date(properties.accidentDate)
-    if (!Number.isNaN(parsed.getTime())) return parsed
-  }
-  if (Number.isFinite(properties.year) && properties.year > 0) {
-    return new Date(properties.year, 0, 1)
-  }
-  return null
+/** The day a collision was recorded, or the start of its year when only that is known. */
+function accidentDay({ properties }: { properties: WarsCrashProperties }) {
+  return reportDay(properties.accidentDate) ?? (properties.year > 0 ? `${properties.year}-01-01` : undefined)
 }
-
-/**
- * Month (0-11) read from the ISO date string. Parsing via `new Date()` and
- * `getMonth()` would shift first-of-month records into the previous month in
- * timezones west of UTC, so the string is the source of truth.
- */
-function getAccidentMonth(properties: WarsCrashProperties): number | null {
-  const match = /^\d{4}-(\d{2})/.exec(properties.accidentDate ?? '')
-  if (!match) return null
-  const month = Number(match[1]) - 1
-  return month >= 0 && month <= 11 ? month : null
-}
-
 /** Placeholders the source spreadsheets use where no town was recorded. */
 const UNKNOWN_TOWN_VALUES = new Set(['', 'NA', 'N A', 'NONE', 'UNKNOWN'])
 
@@ -244,6 +138,25 @@ function normaliseTownName(rawTown: string | null | undefined): string {
     .join(' ')
 }
 
+// Every getter here runs for each of up to 43,801 rows when the table builds its
+// search index, so dates stay ISO text and numbers skip locale formatting.
+const WARS_RECORD_COLUMNS = [
+  textColumn<WarsCrashFeature>('species', 'Species', (feature) => feature.properties.species || 'Unknown'),
+  textColumn<WarsCrashFeature>('date', 'Date', (feature) => feature.properties.accidentDate, { width: 110 }),
+  textColumn<WarsCrashFeature>('town', 'Nearest town', (feature) => normaliseTownName(feature.properties.nearestTown)),
+  numberColumn<WarsCrashFeature>('quantity', 'Animals', (feature) => feature.properties.quantity, {
+    format: String,
+    width: 100,
+  }),
+  textColumn<WarsCrashFeature>('sex', 'Sex', (feature) => feature.properties.sex, { width: 100 }),
+  textColumn<WarsCrashFeature>('age', 'Age', (feature) => feature.properties.age, { width: 100 }),
+  textColumn<WarsCrashFeature>('time', 'Time of kill', (feature) => feature.properties.timeOfKill, { width: 120 }),
+  numberColumn<WarsCrashFeature>('serviceArea', 'Service area', (feature) => feature.properties.serviceArea, {
+    format: String,
+  }),
+  textColumn<WarsCrashFeature>('dataSet', 'Data set', (feature) => feature.properties.dataSet, { defaultHidden: true }),
+]
+
 /** Highest-count key in a tally, ties broken alphabetically for stable output. */
 function pickTopEntry(counts: Map<string, number>): string | null {
   let bestKey: string | null = null
@@ -266,6 +179,7 @@ export function useWarsData(
   initialShowWinterRange: string | null = null,
   initialWinterRangeMode: string | null = null,
   initialHeatmapSettings: string | null = null,
+  opensWith: URLSearchParams | null = null,
 ) {
   const [selectedSpecies, setSelectedSpeciesState] = useState<string>(initialSpecies || ALL_SPECIES)
   const [hiddenSpecies, setHiddenSpecies] = useState<string[]>([])
@@ -279,15 +193,6 @@ export function useWarsData(
   const [selectedMonths, setSelectedMonths] = useState<number[]>([])
   const [yearMode, setYearModeState] = useState<string>(ALL_YEARS)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const {
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    disableTimeline,
-  } = useTimelineState(1)
   const winterRangeMode = parseWinterRangeMode(initialWinterRangeMode)
   const [winterRangeSelection, setWinterRangeSelection] = useState<{
     mode: WarsWinterRangeMode
@@ -338,7 +243,7 @@ export function useWarsData(
     setSelectedId(null)
   }, [])
   const yearEnd = manifest.data?.yearEnd ?? null
-  const recentYearStart = yearEnd == null ? null : yearEnd - 9
+  const recentYearStart = warsRecentStart(yearEnd)
 
   const speciesFilteredFeatures = useMemo(
     () =>
@@ -355,110 +260,43 @@ export function useWarsData(
     return speciesFilteredFeatures.filter((feature) => feature.properties.year >= recentYearStart)
   }, [speciesFilteredFeatures, recentYearStart, yearMode])
 
-  const accidentDateRange = useMemo(() => {
-    if (features.length === 0) {
-      const now = new Date()
-      return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now }
-    }
-    let min: Date | null = null
-    let max: Date | null = null
-    for (const feature of features) {
-      const date = parseAccidentDate(feature.properties)
-      if (!date) continue
-      if (!min || date < min) min = date
-      if (!max || date > max) max = date
-    }
-    if (!min || !max) {
-      const now = new Date()
-      return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now }
-    }
-    return { start: min, end: max }
-  }, [features])
-
-  // The scrub defaults to the most recent accident year until the user picks
-  // one explicitly; deriving it avoids a state write when the timeline opens.
-  const effectiveTimelineDate = useMemo(() => {
-    if (timelineDate) return timelineDate
-    return features.length > 0 ? new Date(accidentDateRange.end.getFullYear(), 0, 1) : null
-  }, [timelineDate, features.length, accidentDateRange.end])
-
-  const timelineFilterRange = useMemo(() => {
-    if (!timelineEnabled || !effectiveTimelineDate) return null
-    const timelineDate = effectiveTimelineDate
-    const isCumulative = timelineWindowSize === -1
-    const startYear = isCumulative ? accidentDateRange.start.getFullYear() : timelineDate.getFullYear()
-    const endYear = isCumulative ? timelineDate.getFullYear() : timelineDate.getFullYear() + timelineWindowSize - 1
-    return {
-      start: new Date(startYear, 0, 1).getTime(),
-      end: new Date(endYear, 11, 31, 23, 59, 59, 999).getTime(),
-    }
-  }, [timelineEnabled, effectiveTimelineDate, timelineWindowSize, accidentDateRange.start])
+  const timeline = useMapTimeline(
+    'wars',
+    useMemo(() => timelineRange(features.map(accidentDay)), [features]),
+    opensWith,
+  )
+  const { span } = timeline
 
   // Timeline-filtered but month-agnostic, so the monthly chart keeps showing
   // the full seasonal distribution while a month filter is active.
   const timelineFilteredFeatures = useMemo(() => {
-    if (!timelineFilterRange) return baseFilteredFeatures
-    const { start, end } = timelineFilterRange
-    return baseFilteredFeatures.filter((feature) => {
-      const date = parseAccidentDate(feature.properties)
-      if (!date) return false
-      const t = date.getTime()
-      return t >= start && t <= end
-    })
-  }, [baseFilteredFeatures, timelineFilterRange])
+    if (!span) return baseFilteredFeatures
+    return baseFilteredFeatures.filter((feature) => inSpan(accidentDay(feature), span))
+  }, [baseFilteredFeatures, span])
 
-  const filteredFeatures = useMemo(() => {
-    if (selectedMonths.length === 0) return timelineFilteredFeatures
-    return timelineFilteredFeatures.filter((feature) => {
-      const month = getAccidentMonth(feature.properties)
-      return month != null && selectedMonths.includes(month)
-    })
-  }, [timelineFilteredFeatures, selectedMonths])
-
-  const monthlyBreakdown = useMemo(() => {
-    const counts = new Array<number>(12).fill(0)
-    for (const feature of timelineFilteredFeatures) {
-      const month = getAccidentMonth(feature.properties)
-      if (month != null) counts[month] += 1
-    }
-    return counts
-  }, [timelineFilteredFeatures])
-
-  // Species- and month-filtered but deliberately year-agnostic: the annual
-  // series stays whole while a year window is active, so the chart shows where
-  // the current selection sits in the record rather than collapsing to it.
-  const yearSeriesFeatures = useMemo(() => {
-    if (selectedMonths.length === 0) return speciesFilteredFeatures
-    return speciesFilteredFeatures.filter((feature) => {
-      const month = getAccidentMonth(feature.properties)
-      return month != null && selectedMonths.includes(month)
-    })
-  }, [speciesFilteredFeatures, selectedMonths])
-
-  const yearlyBreakdown = useMemo(() => {
-    const counts = new Map<number, number>()
-    for (const feature of yearSeriesFeatures) {
-      const year = feature.properties.year
-      if (Number.isFinite(year) && year > 0) counts.set(year, (counts.get(year) ?? 0) + 1)
-    }
-    return Array.from(counts.entries())
-      .map(([year, count]) => ({ year, count }))
-      .sort((a, b) => a.year - b.year)
-  }, [yearSeriesFeatures])
+  const filteredFeatures = useMemo(
+    () => warsInMonths(timelineFilteredFeatures, selectedMonths, monthOf),
+    [timelineFilteredFeatures, selectedMonths],
+  )
+  const monthlyBreakdown = useMemo(() => warsMonthly(timelineFilteredFeatures, monthOf), [timelineFilteredFeatures])
+  const yearlyBreakdown = useMemo(
+    () => warsYearly(warsInMonths(speciesFilteredFeatures, selectedMonths, monthOf), (f) => f.properties.year),
+    [speciesFilteredFeatures, selectedMonths],
+  )
 
   /** Year span currently kept by the year filter and the timeline scrub. */
   const activeYearRange = useMemo(() => {
     let start = yearMode === RECENT_YEARS && recentYearStart != null ? recentYearStart : null
     let end: number | null = null
-    if (timelineFilterRange) {
-      const timelineStart = new Date(timelineFilterRange.start).getFullYear()
-      const timelineEnd = new Date(timelineFilterRange.end).getFullYear()
-      start = start == null ? timelineStart : Math.max(start, timelineStart)
-      end = timelineEnd
+    if (span) {
+      // Every year up to the date: the year filter's own start stands.
+      const from = Number(span.from.slice(0, 4))
+      if (from) start = Math.max(start ?? from, from)
+      end = Number(span.to.slice(0, 4))
     }
     if (start == null && end == null) return null
     return { start, end }
-  }, [recentYearStart, timelineFilterRange, yearMode])
+  }, [recentYearStart, span, yearMode])
 
   const speciesLegendFeatures = useMemo(() => {
     const yearFiltered = features.filter((feature) => {
@@ -472,15 +310,8 @@ export function useWarsData(
             const month = getAccidentMonth(feature.properties)
             return month != null && selectedMonths.includes(month)
           })
-    if (!timelineFilterRange) return monthFiltered
-    const { start, end } = timelineFilterRange
-    return monthFiltered.filter((feature) => {
-      const date = parseAccidentDate(feature.properties)
-      if (!date) return false
-      const t = date.getTime()
-      return t >= start && t <= end
-    })
-  }, [features, recentYearStart, selectedMonths, timelineFilterRange, yearMode])
+    return span ? monthFiltered.filter((feature) => inSpan(accidentDay(feature), span)) : monthFiltered
+  }, [features, recentYearStart, selectedMonths, span, yearMode])
 
   const toggleSpeciesVisibility = useCallback((species: string) => {
     setHiddenSpecies((current) =>
@@ -490,7 +321,7 @@ export function useWarsData(
 
   const selectedCrash = useMemo(() => {
     if (!selectedId) return null
-    return filteredFeatures.find((feature, index) => getWarsFeatureKey(feature, index) === selectedId) ?? null
+    return filteredFeatures.find((feature) => getWarsFeatureKey(feature) === selectedId) ?? null
   }, [filteredFeatures, selectedId])
 
   const totalQuantity = useMemo(
@@ -520,16 +351,7 @@ export function useWarsData(
       .sort((a, b) => b.count - a.count)
   }, [speciesLegendFeatures])
 
-  const bucketCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const feature of baseFilteredFeatures) {
-      const date = parseAccidentDate(feature.properties)
-      if (!date) continue
-      const key = String(date.getFullYear())
-      counts.set(key, (counts.get(key) ?? 0) + 1)
-    }
-    return counts
-  }, [baseFilteredFeatures])
+  const bucketCounts = useMemo(() => countTimeline('year', baseFilteredFeatures, accidentDay), [baseFilteredFeatures])
 
   // Recurrent-strike sites: ~1 km cells with records from several distinct
   // years. Sorted ascending so the most recurrent sites render on top.
@@ -651,6 +473,24 @@ export function useWarsData(
     setFocusTarget({ longitude: cell.longitude, latitude: cell.latitude, key: cell.key })
   }, [])
 
+  const tableSources = useMemo(
+    () => [
+      defineTableSource<WarsCrashFeature>({
+        id: 'wars-records',
+        label: 'Wildlife accidents',
+        color: SPECIES_FALLBACK_COLORS[0],
+        shape: 'point',
+        rows: filteredFeatures,
+        columns: WARS_RECORD_COLUMNS,
+        getRowId: getWarsFeatureKey,
+        getRowCenter: (feature) => [feature.geometry.coordinates[0], feature.geometry.coordinates[1]],
+        status: crashes.error || manifest.error ? 'error' : crashes.data ? 'ready' : 'loading',
+      }),
+    ],
+    [crashes.data, crashes.error, filteredFeatures, manifest.error],
+  )
+  const selectTableRow = useCallback((feature: WarsCrashFeature) => setSelectedId(getWarsFeatureKey(feature)), [])
+
   return {
     manifest,
     crashes,
@@ -689,6 +529,9 @@ export function useWarsData(
     setYearMode,
     selectedId,
     setSelectedId,
+    tableSources,
+    selectedTableRowId: selectedId,
+    selectTableRow,
     features,
     baseFilteredFeatures,
     filteredFeatures,
@@ -699,14 +542,7 @@ export function useWarsData(
     speciesLegendBreakdown,
     bucketCounts,
     recentYearStart,
-    timelineEnabled,
-    setTimelineEnabled,
-    timelineDate: effectiveTimelineDate,
-    setTimelineDate,
-    timelineWindowSize,
-    setTimelineWindowSize,
-    accidentDateRange,
-    disableTimeline,
+    timeline,
   }
 }
 
@@ -742,14 +578,21 @@ function WarsMonthChart({ wars }: { wars: WarsState }) {
   const hasMonthFilter = wars.selectedMonths.length > 0
 
   return (
-    <div>
+    <FigureMenu
+      build={() =>
+        plots.bars('Records by month', 'Records', MONTH_NAMES, [
+          { name: 'Collisions', color: '#0284c7', values: wars.monthlyBreakdown },
+        ])
+      }
+    >
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-foreground">Records by month</span>
+
         {hasMonthFilter && (
           <button
             type="button"
             onClick={wars.clearMonths}
-            className="text-[11px] font-medium text-sky-600 hover:underline dark:text-sky-400"
+            className="text-2xs font-medium text-sky-600 hover:underline dark:text-sky-400"
           >
             Clear
           </button>
@@ -765,7 +608,7 @@ function WarsMonthChart({ wars }: { wars: WarsState }) {
               type="button"
               onClick={() => wars.toggleMonth(month)}
               aria-pressed={wars.selectedMonths.includes(month)}
-              title={`${MONTH_NAMES[month]}: ${count.toLocaleString()} record${count === 1 ? '' : 's'}`}
+              title={`${MONTH_NAMES[month]}: ${formatNumber(count)} record${count === 1 ? '' : 's'}`}
               className="flex h-full flex-1 items-end"
             >
               <span
@@ -779,15 +622,15 @@ function WarsMonthChart({ wars }: { wars: WarsState }) {
           )
         })}
       </div>
-      <div className="mt-1 flex gap-[3px] text-center text-[10px] text-muted-foreground">
+      <div className="mt-1 flex gap-[3px] text-center text-3xs text-muted-foreground">
         {MONTH_INITIALS.map((initial, month) => (
           <span key={month} className="flex-1">
             {initial}
           </span>
         ))}
       </div>
-      <p className="mt-1 text-[11px] text-muted-foreground">Click months to filter the map.</p>
-    </div>
+      <p className="mt-1 text-2xs text-muted-foreground">Click months to filter the map.</p>
+    </FigureMenu>
   )
 }
 
@@ -815,10 +658,20 @@ function WarsYearChart({ wars }: { wars: WarsState }) {
       : ''
 
   return (
-    <div>
+    <FigureMenu
+      build={() =>
+        plots.categories(
+          'Records by year' + monthNote,
+          'Records',
+          series.map((r) => r.year),
+          [{ name: 'Collisions', color: '#0284c7', values: series.map((r) => r.count) }],
+        )
+      }
+    >
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-foreground">Records by year{monthNote}</span>
-        <span className="text-[11px] text-muted-foreground">
+
+        <span className="text-2xs text-muted-foreground">
           {firstYear}-{lastYear}
         </span>
       </div>
@@ -829,7 +682,7 @@ function WarsYearChart({ wars }: { wars: WarsState }) {
           return (
             <span
               key={entry.year}
-              title={`${entry.year}: ${entry.count.toLocaleString()} record${entry.count === 1 ? '' : 's'}`}
+              title={`${entry.year}: ${formatNumber(entry.count)} record${entry.count === 1 ? '' : 's'}`}
               className="flex h-full flex-1 items-end"
             >
               <span
@@ -840,11 +693,11 @@ function WarsYearChart({ wars }: { wars: WarsState }) {
           )
         })}
       </div>
-      <p className="mt-1 text-[11px] text-muted-foreground">
+      <p className="mt-1 text-2xs text-muted-foreground">
         Counts follow reporting effort as well as collision rates, so read year-to-year changes as trends in what was
         recorded.
       </p>
-    </div>
+    </FigureMenu>
   )
 }
 
@@ -856,7 +709,7 @@ function WarsHotspotList({ wars }: { wars: WarsState }) {
     <div>
       <span className="text-xs font-medium text-foreground">Most recurrent sites</span>
       {sites.length === 0 ? (
-        <p className="mt-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 text-2xs text-muted-foreground">
           No ~1 km site has strikes in {HOTSPOT_MIN_YEARS}+ separate years under the current filters.
         </p>
       ) : (
@@ -870,24 +723,24 @@ function WarsHotspotList({ wars }: { wars: WarsState }) {
                   className="flex w-full items-center gap-2 rounded-md border border-border bg-background px-2 py-1.5 text-left transition-colors hover:border-sky-500"
                 >
                   <span
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-3xs font-bold text-white"
                     style={{ backgroundColor: getHotspotColor(cell.yearCount) }}
                   >
                     {index + 1}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[11px] font-medium text-foreground">{cell.nearestTown}</span>
-                    <span className="block truncate text-[10px] text-muted-foreground">
-                      {cell.topSpecies} · {cell.recordCount.toLocaleString()} records
+                    <span className="block truncate text-2xs font-medium text-foreground">{cell.nearestTown}</span>
+                    <span className="block truncate text-3xs text-muted-foreground">
+                      {cell.topSpecies} · {formatNumber(cell.recordCount)} records
                       {cell.firstYear != null && cell.lastYear != null ? ` · ${cell.firstYear}-${cell.lastYear}` : ''}
                     </span>
                   </span>
-                  <span className="shrink-0 text-[10px] font-medium text-muted-foreground">{cell.yearCount} yr</span>
+                  <span className="shrink-0 text-3xs font-medium text-muted-foreground">{cell.yearCount} yr</span>
                 </button>
               </li>
             ))}
           </ol>
-          <p className="mt-1 text-[11px] text-muted-foreground">Click a site to zoom the map to it.</p>
+          <p className="mt-1 text-2xs text-muted-foreground">Click a site to zoom the map to it.</p>
         </>
       )}
     </div>
@@ -910,9 +763,9 @@ function WarsWinterRangeNotes({ wars }: { wars: WarsState }) {
     <>
       {overlap && (
         <p>
-          Of {overlap.withinExtent.toLocaleString()} filtered records inside the mapped moose winter-range extent,{' '}
-          {overlap.insideRange.toLocaleString()} ({share.toFixed(1)}%) fall within a designated polygon. Winter range is
-          a forestry designation that excludes highway corridors, so this measures overlap with the legal boundary, not
+          Of {formatNumber(overlap.withinExtent)} filtered records inside the mapped moose winter-range extent,{' '}
+          {formatNumber(overlap.insideRange)} ({share.toFixed(1)}%) fall within a designated polygon. Winter range is a
+          forestry designation that excludes highway corridors, so this measures overlap with the legal boundary, not
           habitat suitability.
         </p>
       )}
@@ -951,7 +804,7 @@ export function WarsSidebar({ wars, showSelectedRecord = true }: { wars: WarsSta
         icon={PawPrint}
         iconClassName="text-amber-700"
         actions={
-          <ToggleChip active={wars.timelineEnabled} onClick={() => wars.setTimelineEnabled(!wars.timelineEnabled)}>
+          <ToggleChip active={wars.timeline.open} onClick={wars.timeline.toggle}>
             Timeline
           </ToggleChip>
         }
@@ -967,9 +820,9 @@ export function WarsSidebar({ wars, showSelectedRecord = true }: { wars: WarsSta
               onValueChange={wars.setSelectedSpecies}
               options={[
                 { value: ALL_SPECIES, label: 'All species' },
-                ...(manifest?.species ?? []).slice(0, 40).map((species) => ({
+                ...(manifest?.species ?? []).map((species) => ({
                   value: species.name,
-                  label: `${species.name} (${species.count.toLocaleString()})`,
+                  label: `${species.name} (${formatNumber(species.count)})`,
                   selectedLabel: species.name,
                 })),
               ]}
@@ -994,8 +847,8 @@ export function WarsSidebar({ wars, showSelectedRecord = true }: { wars: WarsSta
 
           <StatGrid
             stats={[
-              { label: 'records', value: wars.filteredFeatures.length.toLocaleString() },
-              { label: 'animals', value: wars.totalQuantity.toLocaleString() },
+              { label: 'records', value: formatNumber(wars.filteredFeatures.length) },
+              { label: 'animals', value: formatNumber(wars.totalQuantity) },
               { label: 'period', value: yearLabel },
             ]}
           />
@@ -1049,23 +902,14 @@ export function WarsSidebar({ wars, showSelectedRecord = true }: { wars: WarsSta
             onClear={() => wars.setSelectedId(null)}
             rows={[
               { label: 'Date', value: wars.selectedCrash.properties.accidentDate || 'Unknown' },
-              { label: 'Quantity', value: wars.selectedCrash.properties.quantity.toLocaleString() },
+              { label: 'Quantity', value: formatNumber(wars.selectedCrash.properties.quantity) },
               { label: 'Nearest town', value: wars.selectedCrash.properties.nearestTown },
-              { label: 'Service area', value: wars.selectedCrash.properties.serviceArea.toLocaleString() },
+              { label: 'Service area', value: formatNumber(wars.selectedCrash.properties.serviceArea) },
             ]}
           />
         </SidebarSection>
       )}
     </>
-  )
-}
-
-function MobileWarsDetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-start justify-between gap-3">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="max-w-[12rem] text-right font-medium text-foreground">{value}</span>
-    </div>
   )
 }
 
@@ -1083,15 +927,14 @@ export function MobileWarsFeatureCard({ wars }: { wars: WarsState }) {
         subtitle={winterRange.properties.label}
         onClose={() => wars.setSelectedWinterRangeId(null)}
       >
-        <div className="rounded-md border border-border bg-background p-3 text-xs text-foreground">
-          <div className="space-y-1">
-            <MobileWarsDetailRow
-              label="Area"
-              value={formatWinterRangeHectares(winterRange.properties.hectares) || 'Unknown'}
-            />
-            <MobileWarsDetailRow label="Harvest zone" value={winterRange.properties.harvestCode || 'Not recorded'} />
-            <MobileWarsDetailRow label="Species code" value={winterRange.properties.speciesCode} />
-          </div>
+        <div className="rounded-md border border-border bg-background p-3 text-foreground">
+          <KeyValueRows
+            rows={[
+              { label: 'Area', value: formatWinterRangeHectares(winterRange.properties.hectares) || 'Unknown' },
+              { label: 'Harvest zone', value: winterRange.properties.harvestCode || 'Not recorded' },
+              { label: 'Species code', value: winterRange.properties.speciesCode },
+            ]}
+          />
         </div>
       </MobileFeatureCard>
     )
@@ -1106,13 +949,15 @@ export function MobileWarsFeatureCard({ wars }: { wars: WarsState }) {
       subtitle={crash.properties.accidentDate || String(crash.properties.year)}
       onClose={() => wars.setSelectedId(null)}
     >
-      <div className="rounded-md border border-border bg-background p-3 text-xs text-foreground">
-        <div className="space-y-1">
-          <MobileWarsDetailRow label="Date" value={crash.properties.accidentDate || 'Unknown'} />
-          <MobileWarsDetailRow label="Quantity" value={crash.properties.quantity.toLocaleString()} />
-          <MobileWarsDetailRow label="Nearest town" value={crash.properties.nearestTown} />
-          <MobileWarsDetailRow label="Service area" value={crash.properties.serviceArea.toLocaleString()} />
-        </div>
+      <div className="rounded-md border border-border bg-background p-3 text-foreground">
+        <KeyValueRows
+          rows={[
+            { label: 'Date', value: crash.properties.accidentDate || 'Unknown' },
+            { label: 'Quantity', value: formatNumber(crash.properties.quantity) },
+            { label: 'Nearest town', value: crash.properties.nearestTown },
+            { label: 'Service area', value: formatNumber(crash.properties.serviceArea) },
+          ]}
+        />
       </div>
     </MobileFeatureCard>
   )
@@ -1175,7 +1020,7 @@ export function WarsLayer({ wars }: { wars: WarsState }) {
     const bandIndexBySpecies = new Map(wars.speciesBreakdown.map((entry, index) => [entry.name, index]))
     return {
       type: 'FeatureCollection',
-      features: wars.filteredFeatures.map((feature, index) => {
+      features: wars.filteredFeatures.map((feature) => {
         const species = feature.properties.species || 'Unknown'
         return {
           type: 'Feature' as const,
@@ -1183,8 +1028,8 @@ export function WarsLayer({ wars }: { wars: WarsState }) {
           properties: {
             color: getSpeciesColor(species),
             bandIndex: bandIndexBySpecies.get(species) ?? 0,
-            featureKey: getWarsFeatureKey(feature, index),
-            spiderTitle: `${species} · ${feature.properties.quantity.toLocaleString()} animal${feature.properties.quantity === 1 ? '' : 's'}`,
+            featureKey: getWarsFeatureKey(feature),
+            spiderTitle: `${species} · ${formatNumber(feature.properties.quantity)} animal${feature.properties.quantity === 1 ? '' : 's'}`,
             spiderSubtitle: [feature.properties.accidentDate, feature.properties.nearestTown]
               .filter(Boolean)
               .join(' · '),
@@ -1226,6 +1071,7 @@ export function WarsLayer({ wars }: { wars: WarsState }) {
         <MapPieClusterLayer
           data={clusterData}
           bandColors={bandColors}
+          clusterRadius={clusterRadius}
           expandOverlappingPoints
           onPointClick={(properties) => {
             const featureKey = String(properties.featureKey ?? '')
@@ -1243,7 +1089,7 @@ export function WarsLayer({ wars }: { wars: WarsState }) {
               <MarkerContent>
                 {/* pointer-events-none keeps cluster and point clicks working underneath */}
                 <div
-                  className="pointer-events-none flex items-center justify-center rounded-full border-2 text-[10px] font-bold"
+                  className="pointer-events-none flex items-center justify-center rounded-full border-2 text-3xs font-bold"
                   style={{
                     width: size,
                     height: size,
@@ -1320,7 +1166,7 @@ export function WarsLegend({ wars }: { wars: WarsState }) {
       )}
       {wars.showHeatmap && (
         <div className={cn(wars.showPoints && 'border-t border-border pt-2')}>
-          <WarsHeatmapGradient palette={wars.heatmapSettings.palette} />
+          <WarsHeatmapGradient palette={wars.heatmapSettings.palette} weighting={wars.heatmapSettings.weighting} />
           <div className="mt-2 font-medium text-foreground">
             {wars.heatmapSettings.scale === 'relative' ? 'Density relative to this view' : 'Fixed density scale'}
           </div>
@@ -1384,9 +1230,6 @@ export function WarsLegend({ wars }: { wars: WarsState }) {
             </ul>
           )}
         </div>
-      )}
-      {!wars.showPoints && !wars.showHeatmap && !wars.showHotspots && !wars.showWinterRange && (
-        <MapLegendNote className="italic">All layers are hidden.</MapLegendNote>
       )}
     </div>
   )

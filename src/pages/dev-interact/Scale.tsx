@@ -3,6 +3,7 @@ import { useMap } from '@/components/ui/map'
 import { cn } from '@/lib/utils'
 import type { ScalePosition } from './types'
 import { DEFAULT_LOCALE } from '@/lib/format'
+import { haversineKm } from '@/lib/geo'
 
 interface ScaleProps {
   className?: string
@@ -24,17 +25,6 @@ const positionClasses: Record<ScalePosition, string> = {
   'bottom-left': 'bottom-3 left-3 items-start',
   'bottom-center': 'bottom-3 left-1/2 -translate-x-1/2 items-center',
   'bottom-right': 'bottom-3 right-3 items-end',
-}
-
-function haversineMeters(a: { lng: number; lat: number }, b: { lng: number; lat: number }) {
-  const radius = 6371008.8
-  const toRadians = (value: number) => (value * Math.PI) / 180
-  const lat1 = toRadians(a.lat)
-  const lat2 = toRadians(b.lat)
-  const deltaLat = toRadians(b.lat - a.lat)
-  const deltaLng = toRadians(b.lng - a.lng)
-  const h = Math.sin(deltaLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLng / 2) ** 2
-  return 2 * radius * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
 }
 
 function niceDistance(value: number) {
@@ -88,7 +78,7 @@ export function Scale({
       const centerY = canvas.clientHeight / 2
       const start = map.unproject([0, centerY])
       const end = map.unproject([MAX_SCALE_WIDTH, centerY])
-      const maxMeters = haversineMeters(start, end)
+      const maxMeters = haversineKm(start.lat, start.lng, end.lat, end.lng) * 1000
       const label = formatScaleDistance(maxMeters)
       const distanceMeters = scaleDistanceMetersFromLabel(label)
       setScale({
@@ -117,6 +107,8 @@ export function Scale({
       className={cn(
         'pointer-events-none absolute z-10 flex max-w-[calc(100%-1.5rem)] flex-col gap-2',
         positionClasses[position],
+        position.startsWith('bottom') &&
+          'bottom-[calc(0.75rem_+_var(--map-mobile-sheet-visible-height,0px)_+_var(--map-legend-stack-height,0px))]',
         className,
       )}
       aria-label="Map scale and attribution"
@@ -151,15 +143,6 @@ export function Scale({
       </div>
 
       <div className="max-w-[min(92vw,680px)] rounded-sm bg-white/80 px-1.5 py-0.5 text-center text-xs leading-4 text-slate-950 shadow-sm backdrop-blur">
-        <a
-          className="pointer-events-auto font-medium underline-offset-2 hover:underline"
-          href="https://felt.com"
-          title="Made with Felt."
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Made with Felt.
-        </a>{' '}
         <span title="Data from">Data from</span>{' '}
         <a
           className="pointer-events-auto font-medium underline-offset-2 hover:underline"

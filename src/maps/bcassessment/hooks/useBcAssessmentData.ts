@@ -1,3 +1,4 @@
+import { assessmentHistory } from '@/lib/mapApps/assessmentHistory'
 import { useState } from 'react'
 import { useFetchData } from '@/hooks/useFetchData'
 import type { Property, PropertyCategory } from '../types'
@@ -39,7 +40,7 @@ function parseFeatures(geojson: GeoJSON.FeatureCollection): Property[] {
         pid: p.pid ?? null,
         salePrice: p.sale ?? null,
         saleDate: p.saleDate ?? null,
-        histValues: p.hist ?? null,
+        histValues: assessmentHistory(p.hist) ?? null,
         ct: p.ct ?? null,
         da: p.da ?? null,
         db: p.db ?? null,

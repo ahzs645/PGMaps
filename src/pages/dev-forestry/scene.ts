@@ -4,15 +4,16 @@
  * it can be saved, restored, exported, and turned into map layers.
  */
 
+import { blockAreaHa } from '@/lib/forestry/blockSheet/blockFacts'
 import { geometryBounds, type BBox } from '@/lib/geo'
 import type { InventoryEvidence } from './types'
 import type { AssessmentMask, LocalRaster } from './types'
 import { parseMasks } from './assessmentMasks'
-import { parseRasters } from './localRaster'
+import { parseRasters } from '@/lib/forestry/terrain/localRaster'
 import type { FormMetadata } from './pdf/fs1252'
 import { parseViaReview, type ViaReview } from './via'
 
-import { polygonAreaMeters, polygonBounds } from './visibility'
+import { polygonBounds } from './visibility'
 import {
   DEFAULT_ANALYSIS_SETTINGS,
   type AnalysisResult,
@@ -32,10 +33,63 @@ import {
   type VisualQualityThresholds,
 } from './vqo'
 
+import {
+  parseTreeFreeAreas,
+  parseViewpointClearing,
+  type TreeFreeArea,
+  type ViewpointClearingSetting,
+} from './treeFreeAreas'
+import { parseStandEyeHeight, parseSurveyedEye } from './viewpointStand'
+import { parseFieldGreenUp } from './greenUp'
+import { parseFigureFrame, type FigureFrame } from './figureFraming'
+import { parsePrescription } from './stand/prescription'
+import { parseViewsOfInterest, type ViewOfInterest } from './viewsOfInterest'
+import { parseAddedRoads, type SceneRoad } from './sceneRoads'
+
 export const SCENE_STORAGE_KEY = 'pgmaps.forestry-visual-quality.v1'
+/**
+ * The revision of the scene under `SCENE_STORAGE_KEY`, written after it. The IndexedDB copy carries its own, and on
+ * load the newer of the two wins (`usePersistentScene`): a reload before IndexedDB's write commits keeps the edit.
+ */
+export const SCENE_REVISION_KEY = 'pgmaps.forestry-visual-quality.revision.v1'
 
 export type ForestryScene = {
   masks?: AssessmentMask[]
+  /** Ground the road view draws without timber; display only, never an input to the run. */
+  treeFreeAreas?: TreeFreeArea[]
+  /**
+   * The automatic clearing in front of a stood-at viewpoint; absent reads as on at 120 m.
+   * Display only, like the drawn tree-free areas.
+   */
+  viewpointClearing?: ViewpointClearingSetting
+  /**
+   * Draw private land without its timber, as VIAs that leave forest cover on private land unmodelled do ("artificially
+   * de-vegetated for purposes of analysis"): the scene's private masks join the drawn clearings, in PGMaps' road view
+   * and in an engine's package. Display only, like the tree-free areas; off when absent.
+   */
+  clearPrivateLand?: boolean
+  /**
+   * Keep the drawn stand off the province's mapped roads round the scene (the Digital Road Atlas, `sceneRoads.ts`):
+   * each road's running surface drawn on the road view's ground and a cleared right-of-way no stem stands in. Display
+   * only, like the tree-free areas; off when absent.
+   */
+  clearMappedRoads?: boolean
+  /**
+   * Roads the reviewer added for the drawn stand to be kept off (a Forest Service Road drawn on the plan or taken from
+   * the tenure read), each with its class and right-of-way. Not the road to assess (`viewpoint`). Display only.
+   */
+  addedRoads?: SceneRoad[]
+  /**
+   * The analysis sheet's frame when set: this bearing span rather than one framed on the landform, as a reference
+   * VIA's panorama was taken (`planFixedFraming`). Display only, like the tree-free areas: it changes the picture and
+   * its pixel figure, never the run.
+   */
+  figureFrame?: FigureFrame
+  /**
+   * The views planned on the plan map (`viewsOfInterest.ts`): where to stand, which way to face, which block, the
+   * lens. A plan, not an input: out of `sceneFingerprint` and the run, like the tree-free areas.
+   */
+  viewsOfInterest?: ViewOfInterest[]
   localRasters?: LocalRaster[]
   activeLandformId?: string | null
   assessmentYear?: number
@@ -142,8 +196,46 @@ export function createSampleScene(): ForestryScene {
   }
 }
 
-export function targetAreaHectares(target: TargetPolygon): number {
-  return polygonAreaMeters(target.geometry) / 10000
+// Display the same gross BC Albers hectares as the plan and GIS export. Project each unchanged shape only once.
+const grossAreas = new WeakMap<TargetPolygon['geometry'], number>()
+export function targetAreaHectares({ geometry }: TargetPolygon): number {
+  const cached = grossAreas.get(geometry)
+  if (cached !== undefined) return cached
+  const hectares = blockAreaHa(geometry)
+  grossAreas.set(geometry, hectares)
+  return hectares
+}
+
+/** Keep a scheduled proposal out of the existing-openings ledger. Its date belongs to the schedule only. */
+export function plannedBlockTarget(
+  block: { name: string; geometry: TargetPolygon['geometry']; schedule: string; shape: string; year: number },
+  targets: TargetPolygon[],
+): TargetPolygon {
+  if (!Number.isInteger(block.year) || block.year < 1900 || block.year > 2200)
+    throw Error('Visual quality supports planned harvest years from 1900 to 2200.')
+  const coordinates = JSON.stringify(block.geometry.coordinates)
+  const existing = targets.find(
+    (t) =>
+      t.role === 'block' &&
+      ((t.source.startsWith('Block planning · ') && t.name === block.name) ||
+        (t.geometry.type === block.geometry.type && JSON.stringify(t.geometry.coordinates) === coordinates)),
+  )
+  if (existing)
+    throw Error(
+      `This site already includes “${existing.name}”. Remove it or start a new site to assess another version.`,
+    )
+  return {
+    id: createId('block'),
+    name: block.name,
+    role: 'block',
+    objectiveId: DEFAULT_VISUAL_QUALITY_CLASS_ID,
+    vac: null,
+    harvestYear: null,
+    clearcutPercent: null,
+    plannedHarvestYear: block.year,
+    geometry: { ...block.geometry, coordinates: JSON.parse(coordinates) },
+    source: `Block planning · ${block.schedule} · ${block.shape}`,
+  }
 }
 
 /** Bounding box covering the viewpoint and every polygon, for fitting the map. */
@@ -186,6 +278,8 @@ export function targetsToGeoJson(targets: TargetPolygon[], role: TargetRole): Ge
           name: target.name,
           role: target.role,
           areaHectares: targetAreaHectares(target),
+          // Only set when chosen, so a `coalesce` falls back to the layer's own colour.
+          ...(target.displayColor ? { color: target.displayColor } : {}),
         },
       })),
   }
@@ -357,6 +451,32 @@ export function stationsToGeoJson(result: AnalysisResult | null): GeoJSON.Featur
 
 type SerializedScene = {
   masks?: AssessmentMask[]
+  treeFreeAreas?: TreeFreeArea[]
+  viewpointClearing?: ViewpointClearingSetting
+  /**
+   * Draw private land without its timber, as VIAs that leave forest cover on private land unmodelled do ("artificially
+   * de-vegetated for purposes of analysis"): the scene's private masks join the drawn clearings, in PGMaps' road view
+   * and in an engine's package. Display only, like the tree-free areas; off when absent.
+   */
+  clearPrivateLand?: boolean
+  /**
+   * Keep the drawn stand off the province's mapped roads round the scene (the Digital Road Atlas, `sceneRoads.ts`):
+   * each road's running surface drawn on the road view's ground and a cleared right-of-way no stem stands in. Display
+   * only, like the tree-free areas; off when absent.
+   */
+  clearMappedRoads?: boolean
+  /**
+   * Roads the reviewer added for the drawn stand to be kept off (a Forest Service Road drawn on the plan or taken from
+   * the tenure read), each with its class and right-of-way. Not the road to assess (`viewpoint`). Display only.
+   */
+  addedRoads?: SceneRoad[]
+  /**
+   * The analysis sheet's frame when set: this bearing span rather than one framed on the landform, as a reference
+   * VIA's panorama was taken (`planFixedFraming`). Display only, like the tree-free areas: it changes the picture and
+   * its pixel figure, never the run.
+   */
+  figureFrame?: FigureFrame
+  viewsOfInterest?: unknown
   localRasters?: LocalRaster[]
   activeLandformId?: string | null
   assessmentYear?: number
@@ -418,6 +538,20 @@ function parseThresholds(raw: unknown): VisualQualityThresholds {
  * A saved scene outliving a change to the settings shape should cost the user
  * the setting, not the scene.
  */
+/** Planning identifiers are labels: kept only as short strings. */
+function parsePlanning(value: unknown): { planning?: TargetPolygon['planning'] } {
+  if (!value || typeof value !== 'object') return {}
+  const raw = value as Record<string, unknown>
+  const pick = (key: string) => (typeof raw[key] === 'string' && raw[key] ? (raw[key] as string).slice(0, 80) : null)
+  const planning = {
+    blockId: pick('blockId'),
+    licenceId: pick('licenceId'),
+    permitId: pick('permitId'),
+    openingId: pick('openingId'),
+  }
+  return Object.values(planning).some(Boolean) ? { planning } : {}
+}
+
 function percentOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : null
 }
@@ -472,6 +606,16 @@ export function parseScene(input: unknown): ForestryScene | null {
                 : null,
             geometry: target.geometry,
             source: typeof target.source === 'string' ? target.source : 'Imported',
+            ...parsePlanning(target.planning),
+            ...(target.role === 'harvested' && parseFieldGreenUp(target.fieldGreenUp)
+              ? { fieldGreenUp: parseFieldGreenUp(target.fieldGreenUp) }
+              : {}),
+            ...(target.role === 'block' && parsePrescription(target.prescription)
+              ? { prescription: parsePrescription(target.prescription) }
+              : {}),
+            ...(typeof target.displayColor === 'string' && /^#[0-9a-f]{6}$/i.test(target.displayColor)
+              ? { displayColor: target.displayColor.toLowerCase() }
+              : {}),
           },
         ]
       })
@@ -483,11 +627,28 @@ export function parseScene(input: unknown): ForestryScene | null {
   return {
     masks: parseMasks(raw.masks),
     localRasters: parseRasters(raw.localRasters),
+    treeFreeAreas: parseTreeFreeAreas(raw.treeFreeAreas),
+    ...(raw.viewpointClearing !== undefined
+      ? { viewpointClearing: parseViewpointClearing(raw.viewpointClearing) }
+      : {}),
+    ...(raw.clearPrivateLand === true ? { clearPrivateLand: true } : {}),
+    ...(raw.clearMappedRoads === true ? { clearMappedRoads: true } : {}),
+    ...(parseAddedRoads(raw.addedRoads).length ? { addedRoads: parseAddedRoads(raw.addedRoads) } : {}),
+    ...(parseFigureFrame(raw.figureFrame) ? { figureFrame: parseFigureFrame(raw.figureFrame)! } : {}),
+    ...(parseViewsOfInterest(raw.viewsOfInterest).length
+      ? { viewsOfInterest: parseViewsOfInterest(raw.viewsOfInterest) }
+      : {}),
     viewpoint: {
       id: typeof raw.viewpoint?.id === 'string' ? raw.viewpoint.id : base.viewpoint.id,
       name: typeof raw.viewpoint?.name === 'string' ? raw.viewpoint.name : base.viewpoint.name,
       mode: raw.viewpoint?.mode === 'corridor' ? 'corridor' : 'spot',
       coordinates,
+      ...(parseSurveyedEye(raw.viewpoint?.surveyedEye)
+        ? { surveyedEye: parseSurveyedEye(raw.viewpoint?.surveyedEye) }
+        : {}),
+      ...(parseStandEyeHeight(raw.viewpoint?.standEyeHeight)
+        ? { standEyeHeight: parseStandEyeHeight(raw.viewpoint?.standEyeHeight) }
+        : {}),
     },
     targets,
     activeLandformId: typeof raw.activeLandformId === 'string' ? raw.activeLandformId : null,
@@ -517,6 +678,17 @@ export function parseScene(input: unknown): ForestryScene | null {
       minCrownClosurePercent: numeric(raw.settings?.minCrownClosurePercent, base.settings.minCrownClosurePercent),
       greenAreaConfirmed: raw.settings?.greenAreaConfirmed === true,
       existingDisturbanceConfirmed: raw.settings?.existingDisturbanceConfirmed === true,
+      perspectiveDenominator:
+        raw.settings?.perspectiveDenominator === 'non-treed-out' ? 'non-treed-out' : 'non-vegetated-out',
+      privateLandOutOfDenominator: raw.settings?.privateLandOutOfDenominator === true,
+      screeningEyeClearingMeters: Math.min(
+        150,
+        Math.max(0, numeric(raw.settings?.screeningEyeClearingMeters, base.settings.screeningEyeClearingMeters ?? 50)),
+      ),
+      // Never the new scene's default: a scene saved without it ran with the pullout's stations.
+      ...(raw.settings?.stationsAt === 'eye' || raw.settings?.stationsAt === 'pullout'
+        ? { stationsAt: raw.settings.stationsAt }
+        : {}),
     },
     thresholds: parseThresholds(raw.thresholds),
   }
@@ -531,9 +703,21 @@ export function loadStoredScene(): ForestryScene | null {
   }
 }
 
-export function storeScene(scene: ForestryScene): void {
+/** The revision of the scene in localStorage (`SCENE_REVISION_KEY`); 0 for one kept before revisions were. */
+export function loadStoredSceneRevision(): number {
+  try {
+    const revision = Number(window.localStorage.getItem(SCENE_REVISION_KEY))
+    return Number.isFinite(revision) && revision > 0 ? revision : 0
+  } catch {
+    return 0
+  }
+}
+
+/** Keeps the scene in localStorage; with `revision`, that too, once the scene itself is written. */
+export function storeScene(scene: ForestryScene, revision?: number): void {
   try {
     window.localStorage.setItem(SCENE_STORAGE_KEY, serializeScene(scene))
+    if (revision !== undefined) window.localStorage.setItem(SCENE_REVISION_KEY, String(revision))
   } catch {
     // A full or blocked storage quota is not worth interrupting the page for.
   }

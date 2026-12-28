@@ -5,6 +5,8 @@
  * AET/PET values and species ratings are never recalculated by this adapter.
  */
 
+import { csvPlain } from '@/lib/csv'
+
 export const PUBLISHED_SOURCE = {
   id: 'bcgov-fordrat-ac51aafe7b66',
   title: 'BC forDRAT published drought risk',
@@ -195,21 +197,13 @@ export function publishedSeries(dataset: PublishedDataset, bgc: string, smr: Soi
   )
 }
 
-function csvCell(value: string | number): string {
-  const text = String(value)
-  // Defence in depth if a caller supplies an unparsed row. Quoting alone does
-  // not prevent spreadsheets from interpreting a leading formula character.
-  const safe = /^[\s]*[=+\-@]/.test(text) || /^[\t\r\n]/.test(text) ? `'${text}` : text
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
-}
-
 /** CSV exports retain the source columns and unrounded numeric values. */
 export function exportPublishedCsv(rows: readonly PublishedRow[]): string {
   return [
     PUBLISHED_CSV_HEADER,
     ...rows.map((row) =>
       [row.bgc, row.period, row.smrText, row.smr, row.aetPet, ...TREE_SPECIES.map(({ code }) => row.risks[code])]
-        .map(csvCell)
+        .map(csvPlain)
         .join(','),
     ),
     '',

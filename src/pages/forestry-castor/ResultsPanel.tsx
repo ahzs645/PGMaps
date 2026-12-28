@@ -1,5 +1,7 @@
+import { CartesianChart } from '@/components/CartesianChart'
+import { FigureMenu } from '@/components/FigureMenu'
+import * as plots from '@/lib/plotExport'
 import { useMemo, useState } from 'react'
-import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Download, GitCompareArrows, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
@@ -7,8 +9,9 @@ import { InlineAlert } from '@/components/ui/map-panels'
 import { StatGroup } from '@/components/ui/stat-group'
 import { downloadText } from '@/lib/download'
 import { castorReportCsv } from '@/features/forestry-castor/outputs'
-import type { CastorResult } from '@/features/forestry-castor/types'
+import type { CastorProject, CastorResult } from '@/features/forestry-castor/types'
 import { number, ResultTable, Section } from './common'
+import { DisturbancePanel } from './DisturbancePanel'
 
 const REPORTS = [
   { value: 'harvest', label: 'Harvest flow and shortfall', key: 'harvestReport' },
@@ -80,11 +83,14 @@ function periodSeries(result: CastorResult) {
 
 export function ResultsPanel({
   result,
+  project,
   baseline,
   onKeepBaseline,
   onClearBaseline,
 }: {
   result: CastorResult
+  /** The run's inputs: yield curves and pre-harvest curves for the fire-escape summary. */
+  project?: CastorProject | null
   baseline: CastorResult | null
   onKeepBaseline: () => void
   onClearBaseline: () => void
@@ -132,66 +138,86 @@ export function ResultsPanel({
           title="Harvest and targets"
           description="Period totals across compartments; the year marks the model's period label."
         >
-          <div className="h-72 min-w-0" aria-label="Harvest and target chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={series} margin={{ top: 10, right: 10, left: 8, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                <XAxis dataKey="year" fontSize={11} />
-                <YAxis tickFormatter={(value: number) => number(value)} width={72} fontSize={11} />
-                <Tooltip formatter={(value) => `${number(Number(value), 1)} m³`} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar
-                  dataKey="harvest"
-                  name="Harvest (m³)"
-                  fill="#0f766e"
-                  radius={[3, 3, 0, 0]}
-                  isAnimationActive={false}
-                />
-                <Line
-                  dataKey="target"
-                  name="Target (m³)"
-                  stroke="#b45309"
-                  strokeWidth={2}
-                  dot={false}
-                  isAnimationActive={false}
-                />
-                {baseline && (
-                  <Line
-                    dataKey="baselineHarvest"
-                    name={`${baseline.scenario} (m³)`}
-                    stroke="#7c3aed"
-                    strokeDasharray="5 3"
-                    dot={false}
-                    isAnimationActive={false}
-                  />
-                )}
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
+          <FigureMenu
+            build={() =>
+              plots.lines('CASTOR harvest and targets', 'Year', 'm³', [
+                { name: 'Harvest', points: series.map((s) => [s.year, s.harvest]) },
+                { name: 'Target', points: series.map((s) => [s.year, s.target]) },
+                ...(baseline
+                  ? [{ name: baseline.scenario, points: series.map((s) => [s.year, s.baselineHarvest] as const) }]
+                  : []),
+              ])
+            }
+          >
+            <div className="h-72 min-w-0">
+              <CartesianChart
+                label="Harvest and target chart"
+                labels={series.map((p) => String(p.year))}
+                formatTick={(v) => number(v)}
+                formatValue={(v) => number(v, 1) + ' m³'}
+                legend
+                series={[
+                  {
+                    id: 'harvest',
+                    label: 'Harvest (m³)',
+                    kind: 'bar',
+                    color: '#0f766e',
+                    values: series.map((p) => p.harvest),
+                  },
+                  {
+                    id: 'target',
+                    label: 'Target (m³)',
+                    kind: 'line',
+                    color: '#b45309',
+                    values: series.map((p) => p.target),
+                  },
+                  ...(baseline
+                    ? [
+                        {
+                          id: 'baseline',
+                          label: baseline.scenario + ' (m³)',
+                          kind: 'line' as const,
+                          color: '#7c3aed',
+                          dashed: true,
+                          values: series.map((p) => p.baselineHarvest),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            </div>
+          </FigureMenu>
         </Section>
         <Section
           title="Standing timber"
           description="Initial and post-harvest merchantable stock on the timber harvesting land base."
         >
-          <div className="h-72 min-w-0" aria-label="Growing stock chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={series} margin={{ top: 10, right: 10, left: 8, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                <XAxis dataKey="year" fontSize={11} />
-                <YAxis tickFormatter={(value: number) => number(value)} width={72} fontSize={11} />
-                <Tooltip formatter={(value) => `${number(Number(value), 1)} m³`} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Line
-                  dataKey="stock"
-                  name="Growing stock (m³)"
-                  stroke="#15803d"
-                  strokeWidth={2}
-                  dot={false}
-                  isAnimationActive={false}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
+          <FigureMenu
+            build={() =>
+              plots.lines('CASTOR growing stock', 'Year', 'm³', [
+                { name: 'Growing stock', points: series.map((s) => [s.year, s.stock]) },
+              ])
+            }
+          >
+            <div className="h-72 min-w-0">
+              <CartesianChart
+                label="Growing stock chart"
+                labels={series.map((p) => String(p.year))}
+                formatTick={(v) => number(v)}
+                formatValue={(v) => number(v, 1) + ' m³'}
+                legend
+                series={[
+                  {
+                    id: 'stock',
+                    label: 'Growing stock (m³)',
+                    kind: 'line',
+                    color: '#15803d',
+                    values: series.map((p) => p.stock),
+                  },
+                ]}
+              />
+            </div>
+          </FigureMenu>
         </Section>
       </div>
       <Section
@@ -247,6 +273,7 @@ export function ResultsPanel({
           </p>
         )}
       </Section>
+      <DisturbancePanel result={result} project={project} />
       <Section
         title="Model reports"
         description="Every report row is available in the table and CSV. The complete download includes all report tables and the scenario inputs."

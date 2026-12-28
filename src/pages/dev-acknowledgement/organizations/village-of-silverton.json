@@ -1,0 +1,21 @@
+{
+  "id": "village-of-silverton",
+  "name": "Village of Silverton",
+  "sector": "municipality",
+  "framing": "regional",
+  "sourceUrl": "https://silverton.civicweb.net/document/23715/Open%20Council%20Meeting%20-%2009%20Dec%202026.pdf",
+  "sourceDate": "2026-12",
+  "retrieved": "2026-12-23",
+  "note": "Council agenda of December 9, 2026; it names no Nation.",
+  "statement": "The Village of Silverton acknowledges the indigenous peoples on whose traditional territories we stand.",
+  "statementKind": "exact_statement",
+  "acknowledges": [],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.95274,
+      "longitude": -117.35721,
+      "acknowledges": []
+    }
+  ]
+}

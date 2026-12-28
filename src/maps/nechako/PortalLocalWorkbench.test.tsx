@@ -4,6 +4,10 @@ import { PortalLocalWorkbench } from './PortalLocalWorkbench'
 import { createLocalWorkbenchBundle, readLocalWorkbenchBundle } from './data/localWorkbenchBundle'
 import type { LocalWorkbenchRecord } from './data/localWorkbench'
 import { EMPTY_WORKSPACE } from './data/workspace'
+import { provideWindowTimers } from '@/lib/testing/windowTimers'
+
+// Radix Select clears a timer through `window` when it unmounts (`src/lib/testing/windowTimers.ts`).
+provideWindowTimers()
 
 const fixtures = vi.hoisted(() => ({ records: [] as LocalWorkbenchRecord[] }))
 vi.mock('./data/useLocalWorkbench', () => ({

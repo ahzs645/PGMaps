@@ -1,39 +1,255 @@
 name: Checks
 
-# The repository-wide type check, lint and unit suite. The other workflows
-# only run the slice for their own area, so without this a broken test or a
-# lint error anywhere else reaches main unnoticed.
+# The repository-wide type check, lint and unit suite, on GitHub's machines. Nothing here runs for a
+# pull request or a push: `npm run check:all` runs the same commands on the machine that makes the
+# change, before it goes to main (AGENTS.md, **CI workflows**). Start this by hand for a second
+# opinion, or where that command cannot run. Prince George's data is audited when `parcel_audit_only`
+# is ticked. Nothing here runs on a schedule either.
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      legal_release:
+        description: Require current BC source coverage and reviewed boundaries for a legal release
+        type: boolean
+        default: false
+      municipal_release:
+        description: Require current City sources, replay and independent municipal determinations
+        type: boolean
+        default: false
+      parcel_audit_only:
+        description: Replay the Prince George public-data audits only
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.ref }}-${{ inputs.parcel_audit_only }}
   cancel-in-progress: true
 
 jobs:
-  checks:
+  # The checks run side by side: types, lint, and the unit suite in three shards, five runners in all;
+  # `checks` below stands for them. Each runner
+  # repeats the setup (checkout with submodules, npm ci, ci:prepare): about 2 to 3 minutes on
+  # 11 December 2026 (checkout 48-55 s, npm ci 24-68 s, ci:prepare 25-35 s). In one job the run took
+  # 14-20 minutes: type checks 2-2.7 min, lint and format 3.6-4.9 min, the unit suite 6.6-9.4 min.
+  # Three unit shards bring each to about 2-3 minutes of tests, so no job is far longer than lint's.
+  types:
+    if: ${{ !inputs.parcel_audit_only || inputs.legal_release || inputs.municipal_release }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      # Several unit tests read deployed snapshots, so the scraper data is synced first.
       - uses: actions/checkout@v4
         with:
           submodules: recursive
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: '.nvmrc'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run toolkit:build
-      - run: npm --prefix vendor/json-url run build
-      - run: npm run data:sync-from-bcdatamapper
+      - run: npm run ci:prepare
+      # The files AGENTS.md keeps free of DOM access, compiled without the DOM lib (AGENTS.md,
+      # **Core type check**). Seconds, and it fails before the slow whole-repository check below.
+      - run: npm run typecheck:core
+      # Offline. No BC Laws requests or private inputs in Actions.
+      - name: Verify Prince George rules, citations, municipal thresholds and dates
+        run: npm run municipal:verify
+      - name: Require municipal release evidence
+        if: inputs.municipal_release
+        run: npx tsx scripts/prince-george-bylaws/verify.mts --ready
+      - name: Test offline source readers
+        run: python3 -m unittest discover -s scripts/legal-rules -p 'test_import*.py'
+      - name: Verify legal rules, source citations, boundaries and evaluator replay
+        run: npm run legal:verify
+      - name: Report stored coverage for today in British Columbia
+        if: ${{ !inputs.legal_release }}
+        run: npm run legal:date -- --report
+      - name: Require coverage for a legal release
+        if: inputs.legal_release
+        run: npm run legal:date
+      - name: Require reviewed boundaries for a legal release
+        if: ${{ !cancelled() && inputs.legal_release }}
+        run: npm run legal:thresholds -- --require-reviewed
+      - run: node scripts/sync-bcdatamapper-data.mjs
+      # The whole-repository type check peaks near 4.8 GB; Node's default heap (about 4 GB here) is not
+      # enough. GitHub's runners for public repositories have 16 GB.
       - run: npx tsc -b
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+      # The road designer imports no other page, so it can build and be exported on its own.
+      - run: npm run road-design:check-boundary
+      # Trace likewise (docs/trace.md#standalone-build-and-export).
+      - run: npm run trace:check-boundary
+      - name: Desktop protocol, tile cache and trust unit tests (no Electron install)
+        run: node --experimental-strip-types --test "apps/desktop/src/**/*.test.ts"
+      - name: External worker bundle staging tests (no Rust or GPU)
+        run: node --test scripts/build-engines.test.mjs
+
+  lint:
+    if: ${{ !inputs.parcel_audit_only }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run ci:prepare
       - run: npm run lint -- --max-warnings=0
       - run: npm run format:check
-      - run: npx vitest run
+
+  unit:
+    if: ${{ !inputs.parcel_audit_only }}
+    name: unit (${{ matrix.shard }}/3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      # Every shard reports, so one failure does not hide another's.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      # Five unit tests read synced scraper files (acknowledgement, indigenous, native-land and
+      # boundaries under public/data), so the scraper data is copied first. It takes seconds. The
+      # UI search files (`data:build-ui`) feed no test, so the checks skip them.
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run ci:prepare
+      - run: node scripts/sync-bcdatamapper-data.mjs
+      # Vitest splits the test files into three by its own order; a file runs whole in one shard.
+      - run: npx vitest run --testTimeout=30000 --shard=${{ matrix.shard }}/3
+
+  cable-wasm:
+    if: ${{ !inputs.parcel_audit_only }}
+    # The cable-layout optimizer is Rust compiled to WebAssembly. The built file is committed beside
+    # its loader so Vite, Vitest and the Pages build need no Rust; this job runs the crate's tests,
+    # rebuilds it with the pinned toolchain and fails when the committed bytes differ. The rebuilt
+    # file is uploaded as `cable-layout-wasm-rebuilt`: commit it as
+    # src/pages/dev-forestry-roads/cableLayout/cable_layout.wasm.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned Rust toolchain
+        working-directory: crates/cable-layout
+        run: rustup toolchain install 1.98.0 --profile minimal --target wasm32-unknown-unknown
+      - name: Crate tests
+        working-directory: crates/cable-layout
+        run: cargo test --release --locked
+      - name: Rebuild cable_layout.wasm and compare
+        run: npm run wasm:cable -- --check
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cable-layout-wasm-rebuilt
+          path: crates/cable-layout/target/wasm32-unknown-unknown/release/cable_layout.wasm
+          if-no-files-found: ignore
+
+  heic-wasm:
+    if: ${{ !inputs.parcel_audit_only }}
+    # The HEIC photo decoder is Rust (a thin interface over the heifer crate) compiled to
+    # WebAssembly and committed beside its loader, so Vite, Vitest and the Pages build need no Rust.
+    # This job runs the crate's tests, rebuilds it with the pinned toolchain and the locked crates,
+    # and fails when the committed bytes differ. The rebuilt file is uploaded as
+    # `heic-decode-wasm-rebuilt`: commit it as src/lib/heic/heic_decode.wasm.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned Rust toolchain
+        working-directory: crates/heic-decode
+        run: rustup toolchain install 1.98.0 --profile minimal --target wasm32-unknown-unknown
+      - name: Crate tests
+        working-directory: crates/heic-decode
+        run: cargo test --release --locked
+      - name: Rebuild heic_decode.wasm and compare
+        run: npm run wasm:heic -- --check
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heic-decode-wasm-rebuilt
+          path: crates/heic-decode/target/wasm32-unknown-unknown/release/heic_decode.wasm
+          if-no-files-found: ignore
+
+  prince-george-municipal-monitor:
+    if: inputs.parcel_audit_only || inputs.municipal_release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: python -m pip install 'lxml<7' 'numpy<3' 'shapely>=2.1,<3' 'pyproj<4'
+      - name: Compare City register and monitored attachments without promoting them
+        run: python scripts/prince-george-bylaws/monitor.py municipal-register.json
+      - run: npm ci --ignore-scripts
+      - name: Check dated source coverage without promoting any legal release
+        run: npm run legal:date -- --report
+      - name: Fetch public municipal replay outside the checkout
+        run: python scripts/prince-george-bylaws/sample_municipal.py "$RUNNER_TEMP/municipal"
+      - name: Replay applications, zoning and Council exhibits
+        run: npm run municipal:backtest -- "$RUNNER_TEMP/municipal/replay.json" municipal-replay.json --compare --geometry
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: municipal-public-audit
+          path: |
+            municipal-register.json
+            municipal-replay.json
+          if-no-files-found: error
+
+  prince-george-parcel-audit:
+    if: inputs.parcel_audit_only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: prince-george-parcel-history
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy<3' 'shapely>=2.1,<3' 'pyproj<4'
+      - name: Test parcel archive retention
+        run: python -m unittest discover -s scripts/prince-george-bylaws -p test_parcel_archive.py
+      - name: Open parcel archive
+        run: |
+          git fetch --no-tags origin prince-george-parcel-history
+          git worktree add --detach "$RUNNER_TEMP/parcel-history" FETCH_HEAD
+      - name: Compare zoning, transit and Schedule K
+        shell: bash
+        run: python scripts/prince-george-bylaws/refresh_parcel_audits.py parcel-audit.json --archive "$RUNNER_TEMP/parcel-history" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Publish changed City observations
+        if: ${{ always() && !cancelled() }}
+        working-directory: ${{ runner.temp }}/parcel-history
+        shell: bash
+        run: |
+          git add index.json layers
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Archive Prince George parcel and zoning observation'
+            git push origin HEAD:refs/heads/prince-george-parcel-history
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prince-george-parcel-audit
+          path: parcel-audit.json
+          if-no-files-found: error

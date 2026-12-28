@@ -28,14 +28,21 @@ export function PaginationControls({
   summaryClassName?: string
 }) {
   const previous = (
-    <Button variant="outline" className="h-11 md:h-9" disabled={page === 0} onClick={() => onPageChange(page - 1)}>
+    <Button
+      variant="outline"
+      size="sm"
+      className="max-md:min-h-11"
+      disabled={page === 0}
+      onClick={() => onPageChange(page - 1)}
+    >
       {previousLabel}
     </Button>
   )
   const next = (
     <Button
       variant="outline"
-      className="h-11 md:h-9"
+      size="sm"
+      className="max-md:min-h-11"
       disabled={page + 1 >= pageCount}
       onClick={() => onPageChange(page + 1)}
     >

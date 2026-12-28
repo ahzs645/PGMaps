@@ -1,48 +1,40 @@
 /** Terrain adapters keep the source resolution, datum and missing-data footprint explicit. */
 import proj4 from 'proj4'
-import { loadElevationGrid, type TileDecoder } from '../dev-forestry/demLoader'
-import { demResolutionMeters, demTileRange, type Bounds } from '../dev-forestry/terrain'
-import { localRasterResolution, rasterProjection } from '../dev-forestry/localRaster'
-import type { LocalRaster } from '../dev-forestry/types'
-import { METRIC_CRS, readSourceGrid, type SourceGrid } from '../dev-lidar/sourceGrids'
+import { loadElevationGrid, type TileDecoder } from '@/lib/forestry/terrain/demLoader'
+import type { Bounds } from '@/lib/forestry/terrain/terrain'
+import { regionalTerrainSpec, REGIONAL_MAX_TILES } from './regionalTerrainSpec'
+import { localRasterResolution, rasterProjection } from '@/lib/forestry/terrain/localRaster'
+import type { LocalRaster } from '@/lib/forestry/terrain/localRaster'
+import { METRIC_CRS, readSourceGrid, type SourceGrid } from '@/lib/lidar/sourceGrids'
+import { PUBLISHED_LIDAR_SAMPLE_BASE, ROAD_DESIGN_DEPLOYMENT } from './deployment'
 import { alignmentLength, offsetCoordinate, positionAt } from './engine'
 import { requireScenarioTerrain } from './scenarioCoverage'
-import type {
-  Alignment,
-  Coordinate,
-  RoadProject,
-  RoadSettings,
-  RoadTemplate,
-  TerrainMetadata,
-  TerrainSource,
-} from './types'
+import type { Alignment, Coordinate, RoadProject, TerrainMetadata, TerrainSource } from './types'
 import { parseTerrainPreparation, type TerrainPreparationRecord } from './terrainPreparation'
+import {
+  boxRing,
+  cropChosen,
+  cropTiles,
+  describeCrop,
+  footprintPolygons,
+  projectCropChoice,
+  type PointCloudCropChoice,
+} from './pointCloudCrop'
+import { analysisTin, tinGround, tinTerrainSource, type TinData, type TinGround } from './tinGround'
+import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
 
-export const DEFAULT_TEMPLATE: RoadTemplate = {
-  leftWidth: 3,
-  rightWidth: 3,
-  crossfallPercent: 3,
-  cutSlope: 0.75,
-  fillSlope: 1.5,
-  ditchWidth: 1,
-  ditchDepth: 0.5,
-  surfaceDepth: 0.25,
-}
-export const DEFAULT_ROAD_SETTINGS: RoadSettings = {
-  stationInterval: 10,
-  crossSectionHalfWidth: 35,
-  maxGradePercent: 12,
-  minRadius: 25,
-  cutRate: 12,
-  fillRate: 8,
-  surfacingRate: 40,
-  clearingRate: 1.5,
-  shrinkFactor: 0.9,
-}
+import { DEFAULT_TEMPLATE, DEFAULT_ROAD_SETTINGS } from './roadDefaults'
+import { sha256Hex } from '@/lib/sha256'
+import { withBase } from '@/lib/dataUrl'
+export { DEFAULT_TEMPLATE, DEFAULT_ROAD_SETTINGS } from './roadDefaults'
 export const MAX_ROAD_RASTER_CELLS = 4_194_304
 export const DEMO_ORIGIN: Coordinate = [-122.72, 53.89]
 export const DEMO_BOUNDS: Bounds = [-122.731, 53.884, -122.689, 53.907]
-export const LIDAR_BASE = 'https://pgmaps.ahmadjalil.com/data/lidar-analysis/bc-093g086/'
+/**
+ * The LiDAR sample's published home: what a project records, whichever copy the checksum-verified bytes
+ * were read from (`lidarSampleBases`).
+ */
+export const LIDAR_BASE = PUBLISHED_LIDAR_SAMPLE_BASE
 export const LIDAR_SOURCE_SHA256 = 'f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf'
 const DEMO_METADATA: TerrainMetadata = {
   kind: 'demo',
@@ -269,6 +261,11 @@ export function createDemoProject(): RoadProject {
 }
 
 export function roadProjection(epsg: number) {
+  if (epsg === 3979)
+    return proj4(
+      'EPSG:4326',
+      '+proj=lcc +lat_0=49 +lon_0=-95 +lat_1=49 +lat_2=77 +x_0=0 +y_0=0 +ellps=GRS80 +units=m +no_defs',
+    )
   return epsg === 3157 ? proj4('EPSG:4326', METRIC_CRS) : rasterProjection(epsg)
 }
 
@@ -468,11 +465,26 @@ function sourceGridTerrain(grid: SourceGrid): TerrainSource {
   }
 }
 
+/** Indexed TINs by the kept TIN object: an undo or reopen of the same terrain does not index it again. */
+const indexedTins = new WeakMap<TinData, TinGround>()
+/**
+ * The ground analysis reads on an embedded grid: RoadEng's own TIN at its facets where the terrain
+ * keeps one (`tinGround.ts`), else the grid read bilinearly.
+ */
+function embeddedGround(metadata: TerrainMetadata, raster: LocalRaster): TerrainSource {
+  const tin = analysisTin(metadata)
+  if (!tin) return rasterSource(raster)
+  let ground = indexedTins.get(tin)
+  if (!ground) indexedTins.set(tin, (ground = tinGround(tin)))
+  const projection = roadProjection(raster.epsg)
+  return tinTerrainSource(ground, (lonLat) => projection.forward(lonLat))
+}
+
 const loaded = new Map<string, { source: TerrainSource; bounds: Bounds }>()
 const terrainKey = (m: TerrainMetadata) => `${m.kind}:${m.sha256 ?? `${m.sourceUrl ?? ''}:${m.name}:${m.resolutionM}`}`
 export function terrainFromMetadata(metadata: TerrainMetadata): TerrainSource | null {
   if (metadata.kind === 'demo') return demoTerrain
-  if (metadata.raster) return rasterSource(validateRoadRaster(metadata.raster))
+  if (metadata.raster) return embeddedGround(metadata, validateRoadRaster(metadata.raster))
   if (metadata.kind === 'geotiff' && (metadata.epsg !== 3157 || metadata.resolutionM !== 1)) return null
   return loaded.get(terrainKey(metadata))?.source ?? null
 }
@@ -540,8 +552,11 @@ export async function loadTerrainMetadata(metadata: TerrainMetadata, signal?: Ab
     url.password
   )
     throw Error('This project needs its original terrain GeoTIFF re-imported; no substitute terrain has been loaded.')
-  const grid = await abortable(readSourceGrid(new URL('.', url).href, 'dtm-1m.tif', metadata.sha256), signal)
-  checkAbort(signal)
+  const grid = await readLidarSample(
+    [...new Set([...lidarSampleBases(), new URL('.', url).href])],
+    (base) => abortable(readSourceGrid(base, 'dtm-1m.tif', metadata.sha256!), signal),
+    signal,
+  )
   const source = sourceGridTerrain(grid),
     projection = roadProjection(3157)
   const corners = [
@@ -560,19 +575,38 @@ export async function loadTerrainMetadata(metadata: TerrainMetadata, signal?: Ab
   return source
 }
 
+/**
+ * Where the LiDAR sample is read, in order: this site's own copy below its base, then the
+ * deployment's mirror (`VITE_ROAD_DESIGN_LIDAR_MIRROR`, PGMaps' published copy by default).
+ */
+export function lidarSampleBases(): string[] {
+  const local =
+    typeof location === 'undefined' ? null : new URL(withBase('/data/lidar-analysis/bc-093g086/'), location.origin).href
+  return [...new Set([local, ROAD_DESIGN_DEPLOYMENT.lidarSampleMirror].filter((at): at is string => !!at))]
+}
+
+/** Runs `read` on each base in turn, keeping the first that answers; the last failure is the one reported. */
+async function readLidarSample<T>(bases: string[], read: (base: string) => Promise<T>, signal?: AbortSignal) {
+  let failure: unknown = new Error('No LiDAR sample location is configured.')
+  for (const base of bases) {
+    try {
+      const value = await read(base)
+      checkAbort(signal)
+      return value
+    } catch (error) {
+      checkAbort(signal)
+      failure = error
+    }
+  }
+  throw failure
+}
+
 export async function loadLidarTerrain(
   signal?: AbortSignal,
   onProgress?: (message: string) => void,
 ): Promise<{ metadata: TerrainMetadata; source: TerrainSource; alignments?: Alignment[] }> {
   checkAbort(signal)
   onProgress?.('Reading the published LiDAR terrain manifest…')
-  const local =
-    typeof location === 'undefined'
-      ? LIDAR_BASE
-      : new URL(`${import.meta.env.BASE_URL}data/lidar-analysis/bc-093g086/`, location.origin).href
-  let base = local,
-    checksums: Record<string, { sha256: string }>,
-    summary: { source_sha256?: string }
   async function manifest(at: string) {
     const replies = await Promise.all([
       fetch(new URL('checksums.json', at), { signal }),
@@ -583,14 +617,12 @@ export async function loadLidarTerrain(
       [Record<string, { sha256: string }>, { source_sha256?: string }]
     >
   }
-  try {
-    ;[checksums, summary] = await manifest(base)
-  } catch (error) {
-    checkAbort(signal)
-    if (base === LIDAR_BASE) throw error
-    base = LIDAR_BASE
-    ;[checksums, summary] = await manifest(base)
-  }
+  const { base, value } = await readLidarSample(
+    lidarSampleBases(),
+    async (at) => ({ base: at, value: await manifest(at) }),
+    signal,
+  )
+  const [checksums, summary] = value
   const hash = checksums['dtm-1m.tif']?.sha256
   if (summary.source_sha256 !== LIDAR_SOURCE_SHA256 || !hash || !/^[a-f0-9]{64}$/.test(hash))
     throw Error('LiDAR source or terrain checksum does not match the documented BC tile.')
@@ -618,7 +650,9 @@ export async function loadLidarTerrain(
     resolutionM: 1,
     epsg: 3157,
     verticalReference: 'CGVD2013 (CGG2013), EPSG:6647; metres',
-    sourceUrl: new URL('dtm-1m.tif', base).href,
+    // The bytes are checked against the pinned checksum wherever they were read (this site's copy,
+    // a mirror, a local http dev server), so the project records the published location.
+    sourceUrl: new URL('dtm-1m.tif', LIDAR_BASE).href,
     sha256: hash,
   }
   loaded.set(terrainKey(metadata), { source, bounds })
@@ -653,21 +687,168 @@ export async function loadLidarTerrain(
   return { metadata, source, alignments: [alignment] }
 }
 
+/** What a terrain import cannot take from its files and has to be told. */
+export interface TerrainImportNeeds {
+  /**
+   * Point clouds that carry no CRS, with the header extent so the numbers can be checked against a
+   * zone, and the CRS the other files of the same import state, when some do.
+   */
+  crs?: {
+    files: string[]
+    bounds: [minX: number, minY: number, maxX: number, maxY: number]
+    suggestedEpsg?: number
+    /**
+     * What is being placed. An alignment (a LandXML or RoadEng design) is offered every UTM zone
+     * across Canada, and the open terrain's CRS is never preselected for it.
+     */
+    subject?: 'point-cloud' | 'alignment' | 'drawing'
+  }
+  /** A CAD drawing whose units are not a length, or not ones its CRS can take: what its coordinates are in. */
+  units?: { files: string[]; stated: string | null }
+  /** Files whose elevations name no vertical datum. */
+  verticalDatum?: { files: string[] }
+  /**
+   * A GeoTIFF too large to read whole (`ownDem.ts`): which part to read and at what cells. The view
+   * and the roads are in the file's projection, where the import knows them.
+   */
+  window?: {
+    file: string
+    info: import('./ownDem').OwnDemInfo
+    view?: [number, number]
+    roads?: import('./ownDem').Box
+    suggested: import('./ownDem').OwnDemWindowChoice
+  }
+}
+export interface TerrainImportAnswers {
+  /** The CRS of point clouds that carry none. Never overrides a CRS a file states. */
+  epsg?: number
+  verticalReference?: string
+  /** Metres per drawing unit, as the person stated it for a drawing that asked. */
+  unitM?: number
+  /** The part of a large GeoTIFF to read, and its cells. */
+  window?: import('./ownDem').OwnDemWindowChoice
+}
+/**
+ * A terrain import stopped to ask. It is an error only until someone answers: `needs` says what to
+ * ask for, and the import runs again with the answers.
+ */
+export class TerrainImportQuestion extends Error {
+  readonly needs: TerrainImportNeeds
+  constructor(message: string, needs: TerrainImportNeeds) {
+    super(message)
+    this.name = 'TerrainImportQuestion'
+    this.needs = needs
+  }
+}
+/**
+ * Every projected CRS terrain, point clouds and alignments are accepted in (`projectedCrsDefinition`):
+ * BC Albers, NAD83(CSRS) UTM 7–16N, NAD83 UTM 1–23N and WGS84 UTM 1–60 north and south. British
+ * Columbia's come first.
+ */
+export const PROJECTED_CRS_CHOICES: ReadonlyArray<{ epsg: number; label: string }> = [
+  { epsg: 3157, label: 'EPSG:3157 · NAD83(CSRS) / UTM zone 10N' },
+  { epsg: 3005, label: 'EPSG:3005 · NAD83 / BC Albers' },
+  ...[
+    [7, 3154],
+    [8, 3155],
+    [9, 3156],
+    [11, 2955],
+    [12, 2956],
+    [13, 2957],
+    [14, 3158],
+    [15, 3159],
+    [16, 3160],
+  ].map(([zone, epsg]) => ({ epsg, label: `EPSG:${epsg} · NAD83(CSRS) / UTM zone ${zone}N` })),
+  ...Array.from({ length: 23 }, (_, i) => i + 1).map((zone) => ({
+    epsg: 26900 + zone,
+    label: `EPSG:${26900 + zone} · NAD83 / UTM zone ${zone}N`,
+  })),
+  ...Array.from({ length: 60 }, (_, i) => i + 1).map((zone) => ({
+    epsg: 32600 + zone,
+    label: `EPSG:${32600 + zone} · WGS84 / UTM zone ${zone}N`,
+  })),
+  ...Array.from({ length: 60 }, (_, i) => i + 1).map((zone) => ({
+    epsg: 32700 + zone,
+    label: `EPSG:${32700 + zone} · WGS84 / UTM zone ${zone}S`,
+  })),
+]
+/** The CRSs a point cloud that states none can be given. */
+export const POINT_CLOUD_CRS_CHOICES = PROJECTED_CRS_CHOICES
+/** The CRSs an alignment that states none can be placed in. */
+export const ALIGNMENT_CRS_CHOICES = PROJECTED_CRS_CHOICES
+/**
+ * Runs a terrain import, asking for whatever its files do not state and running it again with the
+ * answers. `attempt` throws {@link TerrainImportQuestion} to ask; `ask` resolves to null when the
+ * person cancels, and the import then resolves to null with nothing changed.
+ */
+export async function importTerrainWithAnswers<T>(
+  attempt: (answers: TerrainImportAnswers) => Promise<T>,
+  ask: (needs: TerrainImportNeeds) => Promise<TerrainImportAnswers | null>,
+  given: TerrainImportAnswers = {},
+): Promise<T | null> {
+  let answers = given
+  // Each round answers what the last one asked, so two rounds cover a file missing both.
+  for (let round = 0; round < 4; round++) {
+    try {
+      return await attempt(answers)
+    } catch (error) {
+      if (!(error instanceof TerrainImportQuestion)) throw error
+      const reply = await ask(error.needs)
+      if (!reply) return null
+      answers = { ...answers, ...reply }
+    }
+  }
+  throw Error('The terrain import kept asking for the same details. Check the files and try again.')
+}
+
+/**
+ * Imports a bare-earth GeoTIFF. A file too large to read whole (`readsByWindow`: over 4,194,304 cells
+ * or 64 MB) is read by window instead (`ownDem.ts`): the import asks which part and at what cells
+ * (`TerrainImportNeeds.window`), with the datum when that is missing too, and the terrain records the
+ * file so more of it can be read later.
+ */
 export async function loadRaster(
   file: File,
   verticalReference: string,
-): Promise<{ metadata: TerrainMetadata; source: TerrainSource }> {
-  if (!verticalReference.trim() || verticalReference.trim().length > 300)
-    throw Error('Enter the terrain vertical datum and confirm elevation values are metres.')
+  large: {
+    window?: import('./ownDem').OwnDemWindowChoice
+    where?: import('./ownDemImport').OwnDemWhere
+    signal?: AbortSignal
+  } = {},
+): Promise<{ metadata: TerrainMetadata; source: TerrainSource; summary?: string }> {
+  // The header alone says whether the file is read whole; a file this reader cannot open is left to
+  // the whole read below, which says why.
+  const ownDem = await import('./ownDemImport')
+  const header = await ownDem.readOwnDemHeader(file).catch(() => null)
+  const { readsByWindow } = await import('./ownDem')
+  if (header && readsByWindow(header)) {
+    const datum = verticalReference.trim()
+    if (!datum || !large.window)
+      throw new TerrainImportQuestion(
+        `${file.name} is too large to read whole: choose the part to read${datum ? '' : ' and state its vertical datum'}.`,
+        {
+          window: ownDem.ownDemWindowNeed(header, large.where ?? {}),
+          ...(datum ? {} : { verticalDatum: { files: [file.name] } }),
+        },
+      )
+    if (datum.length > 300) throw Error('Shorten the vertical datum to at most 300 characters.')
+    return ownDem.readOwnDem(file, header, large.window, large.where ?? {}, datum, large.signal)
+  }
+  if (!verticalReference.trim())
+    throw new TerrainImportQuestion(
+      `${file.name} does not say what its elevations are measured from. State its vertical datum to import it.`,
+      { verticalDatum: { files: [file.name] } },
+    )
+  if (verticalReference.trim().length > 300) throw Error('Shorten the vertical datum to at most 300 characters.')
   if (file.size > 64_000_000) throw Error('Crop the terrain GeoTIFF first; the file limit is 64 MB.')
   const bytes = await file.arrayBuffer(),
-    { fromArrayBuffer } = await import('geotiff'),
+    { fromArrayBuffer } = await openGeoTiffModule(),
     image = await (await fromArrayBuffer(bytes)).getImage()
   const width = image.getWidth(),
     height = image.getHeight(),
     keys = image.getGeoKeys()
   if (width < 2 || height < 2 || width * height > MAX_ROAD_RASTER_CELLS)
-    throw Error('Use a cropped GeoTIFF with 2–4,194,304 native cells. No automatic downsampling is applied.')
+    throw Error('Use a GeoTIFF with 2–4,194,304 native cells, or a projected one in metres, which is read by window.')
   if (image.getSamplesPerPixel() !== 1) throw Error('Use a single-band bare-earth terrain elevation GeoTIFF.')
   if (image.fileDirectory.ModelTransformation)
     throw Error('Reproject a rotated raster to a north-up GeoTIFF before importing.')
@@ -692,9 +873,7 @@ export async function loadRaster(
     // sample's representation so a rounded sentinel cannot become a deep terrain pit.
     noData =
       declaredNoData !== null && rasterValues instanceof Float32Array ? Math.fround(declaredNoData) : declaredNoData
-  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('')
+  const sha256 = await sha256Hex(bytes)
   const raster = validateRoadRaster({
     id: `terrain-${sha256.slice(0, 16)}`,
     name: file.name.slice(0, 200),
@@ -724,9 +903,29 @@ export async function loadRaster(
 
 export interface PointCloudImport {
   additionalFiles?: File[]
+  /** The CRS of a cloud that carries none, as the person stated it. A file's own CRS always wins. */
+  assumedEpsg?: number
   /** Full-density corridor around WGS84 source line; 0 or omitted disables preservation. */
   preserveCorridorM?: number
   preservePath?: Coordinate[]
+  /**
+   * Keep only the points in these areas or the road's corridor (`preservePath`) before thinning
+   * (`pointCloudCrop.ts`). Every file is still decoded whole.
+   */
+  crop?: PointCloudCropChoice
+  /**
+   * What the crop kept, once every file is read and before the surface is built: MultiPolygon
+   * coordinates (WGS84) of the cells kept in all (`kept`, margin included) and inside the crop.
+   */
+  onCrop?: (report: {
+    kept: Coordinate[][][]
+    inside: Coordinate[][][]
+    areaM2: number
+    insideAreaM2: number
+    message: string
+  }) => void
+  /** Each tile's stated extent (WGS84) and whether the crop reaches it, before any point is read. */
+  onTiles?: (tiles: Array<{ name: string; touches: boolean; ring: Coordinate[]; areaM2: number }>) => void
   retainTin?: boolean
   /** Run the ground filter: 'auto' only when the cloud has no ground-classified points. */
   classify: boolean | 'auto'
@@ -734,6 +933,11 @@ export interface PointCloudImport {
   surface: 'mean' | 'tin'
   /** GeoJSON lines (WGS84) whose vertices and segments the TIN must keep. */
   breaklines?: unknown
+  /**
+   * Keep vegetation evidence for road finding from the unthinned returns (on unless false). It is
+   * kept for this session under the terrain's checksum (`vegetationEvidenceStore.ts`).
+   */
+  vegetationEvidence?: boolean
   onProgress?: (message: string) => void
   signal?: AbortSignal
 }
@@ -750,51 +954,144 @@ export async function loadLas(
   options: PointCloudImport = { classify: 'auto', surface: 'mean' },
 ): Promise<{ metadata: TerrainMetadata; source: TerrainSource; summary: string }> {
   const files = [file, ...(options.additionalFiles ?? [])]
-  if (files.length > 12 || files.reduce((s, f) => s + f.size, 0) > 1_000_000_000)
+  const road = (options.preservePath ?? []).map((p) => [p[0], p[1]] as [number, number])
+  // With a crop, nothing is read whole up front: the headers come from each file's first bytes,
+  // and only what the crop reaches is read later (`pointCloudCropRead.ts`).
+  const cropping = cropChosen(options.crop, road.length)
+  if (files.length > 12 || (!cropping && files.reduce((s, f) => s + f.size, 0) > 1_000_000_000))
     throw Error('Crop the point clouds first; combine at most 12 files / 1 GB total.')
-  const bytes = await file.arrayBuffer()
-  const additionalBytes = await Promise.all(files.slice(1).map((f) => f.arrayBuffer()))
-  const { readPointCloudHeader } = await import('./pointCloud')
-  const header = readPointCloudHeader(new Uint8Array(bytes))
-  const extraHeaders = additionalBytes.map((b) => readPointCloudHeader(new Uint8Array(b)))
-  if (extraHeaders.some((h) => h.epsg !== header.epsg || h.verticalEpsg !== header.verticalEpsg))
-    throw Error('Point-cloud mosaics require matching horizontal and vertical CRS keys.')
-  const noCrs = 'This point cloud has no projected CRS key. Assign one (for example with PDAL) before importing.'
+  let bytes: ArrayBuffer | null = null,
+    additionalBytes: ArrayBuffer[] = []
+  let headers: import('@/lib/lidar/lasHeader').PointCloudHeader[]
+  if (cropping) {
+    const { readHeaderSlice } = await import('./pointCloudCropRead')
+    headers = await Promise.all(files.map(readHeaderSlice))
+  } else {
+    bytes = await file.arrayBuffer()
+    additionalBytes = await Promise.all(files.slice(1).map((f) => f.arrayBuffer()))
+    const { readPointCloudHeader } = await import('./pointCloud')
+    headers = [bytes, ...additionalBytes].map((b) => readPointCloudHeader(new Uint8Array(b)))
+  }
+  const header = headers[0]
+  const named = (indices: number[]) => indices.map((i) => files[i].name)
+  const all = headers.map((_, i) => i)
+  // Files that state a CRS must agree; files that state none take the one the person entered.
+  const stated = all.filter((i) => headers[i].epsg !== null)
+  const unstated = all.filter((i) => headers[i].epsg === null)
+  if (new Set(stated.map((i) => headers[i].epsg)).size > 1)
+    throw Error(
+      `These point clouds are in different CRSs (${stated.map((i) => `${files[i].name}: EPSG:${headers[i].epsg}`).join(', ')}). Combine files that share one CRS.`,
+    )
+  if (new Set(headers.map((h) => h.verticalEpsg)).size > 1)
+    throw Error(
+      `These point clouds name different vertical datums (${headers.map((h, i) => `${files[i].name}: ${h.verticalEpsg ? `EPSG:${h.verticalEpsg}` : 'none'}`).join(', ')}). Combine files that share one.`,
+    )
+  const fileEpsg = stated.length ? headers[stated[0]].epsg : null
+  const assumed = options.assumedEpsg ?? null
+  if (assumed !== null) roadProjection(assumed)
+  if (fileEpsg !== null) roadProjection(fileEpsg)
+  if (fileEpsg !== null && assumed !== null && fileEpsg !== assumed)
+    throw Error(
+      `${files[stated[0]].name} states EPSG:${fileEpsg}, not the EPSG:${assumed} entered. Import again and enter EPSG:${fileEpsg} for the files without a CRS, or leave them out.`,
+    )
+  const vertical = verticalReference.trim() || (header.verticalEpsg ? `EPSG:${header.verticalEpsg}; metres` : '')
   // A LAS header is the whole story, but whitebox may still find a LAZ's CRS where the header
-  // keys have none, so that case waits for the worker's read (`breaklinesFor` below).
-  if (header.epsg === null && !header.compressed) throw Error(noCrs)
-  if (header.epsg !== null) roadProjection(header.epsg)
+  // keys have none. A LAZ alone therefore waits for the worker's read (`breaklinesFor` below);
+  // it is asked about up front only alongside a question that has to be asked anyway.
+  const unstatedLas = unstated.filter((i) => !headers[i].compressed)
+  const askCrs = assumed === null && unstated.length > 0 && (unstatedLas.length > 0 || stated.length > 0 || !vertical)
+  const crsNeed = (indices: number[]): NonNullable<TerrainImportNeeds['crs']> => ({
+    files: named(indices),
+    bounds: [
+      Math.min(...indices.map((i) => headers[i].min[0])),
+      Math.min(...indices.map((i) => headers[i].min[1])),
+      Math.max(...indices.map((i) => headers[i].max[0])),
+      Math.max(...indices.map((i) => headers[i].max[1])),
+    ],
+    ...(fileEpsg !== null ? { suggestedEpsg: fileEpsg } : {}),
+  })
+  const several = (indices: number[]) =>
+    indices.length === 1
+      ? files[indices[0]].name
+      : `${indices.length} point clouds (${files[indices[0]].name} and others)`
+  if (askCrs || !vertical)
+    throw new TerrainImportQuestion(
+      askCrs && !vertical
+        ? `${several(unstated)} state neither a CRS nor a vertical datum. State both to import.`
+        : askCrs
+          ? `${several(unstated)} ${unstated.length === 1 ? 'has' : 'have'} no CRS in the header. State the EPSG code to import.`
+          : `${several(all)} ${all.length === 1 ? 'does' : 'do'} not name a vertical datum. State it to import.`,
+      {
+        ...(askCrs ? { crs: crsNeed(unstated) } : {}),
+        ...(!vertical ? { verticalDatum: { files: named(all) } } : {}),
+      },
+    )
+  const knownEpsg = fileEpsg ?? assumed
   const preserve =
     options.preserveCorridorM && options.preservePath?.length
       ? {
           corridor: {
             points: options.preservePath.map((p) => {
-              if (header.epsg === null)
+              if (knownEpsg === null)
                 throw Error(
-                  'Corridor preservation needs the projected CRS in the point-cloud header. Assign it before importing this LAZ.',
+                  'Keeping the road corridor at full density needs the CRS before the cloud is read. Set the corridor to 0, or import the LAZ once to state its CRS.',
                 )
-              return roadProjection(header.epsg).forward([...p]) as [number, number]
+              return roadProjection(knownEpsg).forward([...p]) as [number, number]
             }),
             halfWidthM: options.preserveCorridorM,
           },
         }
       : undefined
-  const vertical = verticalReference.trim() || (header.verticalEpsg ? `EPSG:${header.verticalEpsg}; metres` : '')
-  if (!vertical) throw Error('Enter the vertical datum of the point-cloud elevations before importing.')
+  if (cropping && knownEpsg === null)
+    throw Error(
+      'Cropping needs the CRS before the cloud is read. Turn the crop off, or import the LAZ once to state its CRS.',
+    )
+  const crop =
+    knownEpsg === null
+      ? undefined
+      : projectCropChoice(options.crop, road, (p) => roadProjection(knownEpsg).forward([...p]) as [number, number])
+  // Which tiles the crop reaches, from their headers, before any point is read; only those are read.
+  let cropRead: Awaited<ReturnType<typeof import('./pointCloudCropRead').readCroppedTiles>> | null = null
+  let tilesLine = ''
+  if (crop && knownEpsg !== null) {
+    const tiles = cropTiles(
+      headers.map((h, i) => ({ name: files[i].name, min: h.min, max: h.max, points: h.points })),
+      crop,
+    )
+    const back = roadProjection(knownEpsg)
+    options.onTiles?.(
+      tiles.map((t) => ({
+        name: t.name,
+        touches: t.touches,
+        ring: boxRing(t.box).map((p) => back.inverse(p) as Coordinate),
+        areaM2: (t.box[2] - t.box[0]) * (t.box[3] - t.box[1]),
+      })),
+    )
+    const touched = tiles.filter((t) => t.touches)
+    if (!touched.length)
+      throw Error(
+        `The crop reaches none of ${tiles.length === 1 ? files[0].name : `the ${tiles.length} tiles`}. Check the area against the tiles drawn on the plan.`,
+      )
+    const missed = tiles.filter((t) => !t.touches)
+    tilesLine =
+      `The crop reaches ${touched.length} of ${tiles.length} tile${tiles.length === 1 ? '' : 's'}` +
+      (missed.length ? ` (not read: ${missed.map((t) => t.name).join(', ')})` : '') +
+      `; they cover ${(touched.reduce((a, t) => a + (t.box[2] - t.box[0]) * (t.box[3] - t.box[1]), 0) / 10_000).toFixed(1)} ha.`
+    options.onProgress?.(`${tilesLine} Reading only the crop's reach…`)
+    const { readCroppedTiles } = await import('./pointCloudCropRead')
+    cropRead = await readCroppedTiles(files, tiles, crop, { signal: options.signal, onProgress: options.onProgress })
+    if (!cropRead.buffers.length)
+      throw Error(
+        `No point of the ${touched.length === 1 ? 'tile' : `${touched.length} tiles`} it reaches lies within the crop.`,
+      )
+    ;[bytes, ...additionalBytes] = cropRead.buffers
+  }
+  if (!bytes) throw Error('No point-cloud bytes to import.')
+  // The files the surface is made from: with a crop, only the tiles it read.
+  const readFiles = cropRead ? cropRead.sourceFiles.map((i) => files[i]) : files
   const tinSurface = options.surface === 'tin' && options.breaklines ? await import('./tinSurface') : null
-  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('')
-  const sourceHashes = [
-    sha256,
-    ...(await Promise.all(
-      additionalBytes.map(async (b) =>
-        Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), (v) =>
-          v.toString(16).padStart(2, '0'),
-        ).join(''),
-      ),
-    )),
-  ]
+  const sha256 = await sha256Hex(bytes)
+  const sourceHashes = [sha256, ...(await Promise.all(additionalBytes.map(async (b) => await sha256Hex(b))))]
   const terrainHash = await hashPreparation({
     sources: sourceHashes,
     classify: options.classify,
@@ -802,8 +1099,13 @@ export async function loadLas(
     preserve,
     retainTin: options.retainTin ?? false,
     breaklines: options.breaklines ?? null,
+    // Absent without a crop, so an uncropped import keeps its terrain id.
+    ...(crop ? { crop } : {}),
+    // The same bytes in another stated CRS are different terrain.
+    ...(unstated.length && assumed !== null ? { assumedEpsg: assumed } : {}),
   })
   const { runPointCloudWorker } = await import('./pointCloudClient')
+  let cropLine = ''
   const stages = { reading: 'Reading points', classifying: 'Classifying ground', gridding: 'Building the surface' }
   // The header and hash are read; the bytes move to the worker rather than being copied, and are
   // detached from here on. Breaklines are projected once the worker reports the CRS it read, so a
@@ -811,8 +1113,13 @@ export async function loadLas(
   // before the ground filter runs.
   const result = await runPointCloudWorker(bytes, {
     additionalBytes,
+    vegetation: options.vegetationEvidence !== false,
     classify: options.classify,
     preserve,
+    ...(crop ? { crop } : {}),
+    // A tile read in chunks is rewritten without CRS records it kept only in extended VLRs; the
+    // CRS its header stated (or the person entered) goes with it.
+    ...(assumed !== null ? { assumedEpsg: assumed } : cropRead && knownEpsg !== null ? { assumedEpsg: knownEpsg } : {}),
     surface: {
       method: options.surface,
       cellM: 1,
@@ -823,7 +1130,16 @@ export async function loadLas(
     },
     transfer: true,
     breaklinesFor: (epsg) => {
-      if (epsg === null) throw Error(noCrs)
+      // The worker has read every file: a LAZ with no CRS even there is asked about now.
+      if (epsg === null)
+        throw new TerrainImportQuestion(
+          `${several(unstated)} ${unstated.length === 1 ? 'has' : 'have'} no CRS the reader could find. State the EPSG code to import.`,
+          { crs: crsNeed(unstated) },
+        )
+      if (assumed !== null && epsg !== assumed)
+        throw Error(
+          `${files[0].name} states EPSG:${epsg}, not the EPSG:${assumed} entered. Import it again without entering a CRS.`,
+        )
       const projection = roadProjection(epsg)
       return tinSurface
         ? tinSurface.readBreaklines(
@@ -833,16 +1149,51 @@ export async function loadLas(
         : []
     },
     signal: options.signal,
+    onCrop: (report) => {
+      // The footprint is in the cloud's CRS, which the worker has read by now.
+      const back = knownEpsg === null ? null : roadProjection(knownEpsg)
+      cropLine = describeCrop(
+        { ...report, areaM2: report.footprint.areaM2 },
+        cropRead !== null && cropRead.tiles.every((t) => t.method !== 'whole'),
+      )
+      options.onProgress?.(`${cropLine} Building the surface…`)
+      const wgs = (rings: Array<Array<[number, number]>>) =>
+        footprintPolygons(rings).map((polygon) =>
+          polygon.map((ring) => ring.map((p) => back!.inverse(p) as Coordinate)),
+        )
+      if (back)
+        options.onCrop?.({
+          kept: wgs(report.footprint.rings),
+          inside: wgs(report.insideFootprint.rings),
+          areaM2: report.footprint.areaM2,
+          insideAreaM2: report.insideFootprint.areaM2,
+          message: cropLine,
+        })
+    },
     onProgress: (stage, done, total) =>
       options.onProgress?.(`${stages[stage]}${total > 1 ? ` · ${done} of ${total} tiles` : ''}…`),
   })
   const epsg = result.cloud.epsg
-  if (epsg === null) throw Error(noCrs)
+  if (epsg === null) throw Error(`${files[0].name} came back from the reader without a CRS. Import it again.`)
+  // Vegetation evidence stays in this session, keyed by the terrain it was imported with.
+  let vegetationLine = ''
+  if (result.vegetation) {
+    const { keepVegetationEvidence } = await import('./vegetationEvidenceStore')
+    const { describeVegetationEvidence } = await import('./vegetationEvidence')
+    keepVegetationEvidence(terrainHash, result.vegetation)
+    vegetationLine =
+      'evidence' in result.vegetation
+        ? `kept in the importing browser session only: ${describeVegetationEvidence(result.vegetation.evidence.info)}`
+        : `not kept: ${result.vegetation.refused}`
+  }
   const projection = roadProjection(epsg)
   const grid = result.surface!.grid
+  // Where the CRS and the datum came from, for the summary: a stated value is the person's claim.
+  const crsEntered = unstated.length > 0 && fileEpsg === null && assumed !== null
+  const datumEntered = !!verticalReference.trim()
   const raster = validateRoadRaster({
     id: `terrain-${terrainHash.slice(0, 16)}`,
-    name: `${files.length > 1 ? `${files.length} point-cloud sources` : file.name.slice(0, 160)} · ground ${options.surface === 'tin' ? 'TIN' : 'mean'} ${grid.cellM.toFixed(2)} m`,
+    name: `${readFiles.length > 1 ? `${readFiles.length} point-cloud sources` : readFiles[0].name.slice(0, 160)} · ground ${options.surface === 'tin' ? 'TIN' : 'mean'} ${grid.cellM.toFixed(2)} m`,
     kind: 'terrain',
     epsg,
     origin: grid.origin,
@@ -865,7 +1216,8 @@ export async function loadLas(
     raster,
     preparation: {
       operation: 'point-cloud',
-      sources: files.map((f, i) => ({
+      // With a crop, the tiles it read: each hash is of the points read within the crop's reach.
+      sources: readFiles.map((f, i) => ({
         name: f.name.slice(0, 200),
         sha256: sourceHashes[i],
         epsg,
@@ -877,9 +1229,39 @@ export async function loadLas(
         surface: options.surface,
         preserveCorridorM: options.preserveCorridorM ?? 0,
         preservedPoints: result.cloud.preservedPoints ?? 0,
+        ...(crop && result.cloud.crop
+          ? {
+              cropCorridorM: crop.corridor?.halfWidthM ?? 0,
+              cropAreas: crop.polygons?.length ?? 0,
+              cropAreaName: (options.crop?.areaName ?? '').slice(0, 200),
+              cropUpslopeMarginM: crop.upslopeMarginM ?? 0,
+              cropDecodedPoints: result.cloud.crop.total,
+              cropInsidePoints: result.cloud.crop.inside,
+              cropMarginPoints: result.cloud.crop.margin,
+              cropSummary: `${cropLine} ${tilesLine}`.trim().slice(0, 1000),
+              cropRead: cropRead
+                ? cropRead.tiles
+                    .map((t) => `${t.name.slice(0, 60)}: ${t.method}`)
+                    .join('; ')
+                    .slice(0, 1000)
+                : 'whole files',
+            }
+          : {}),
         cellM: grid.cellM,
         gapCells: options.surface === 'mean' ? 3 : 0,
         breaklinesSha256: options.breaklines ? await hashPreparation(options.breaklines) : '',
+        // The import summary, kept so it can be read after its notice has gone (`pointCloudImportSummary`).
+        groundPoints: result.summary.ground,
+        points: result.cloud.count,
+        sourcePoints: result.cloud.sourceCount,
+        classes: result.summary.byClass.map((c) => `${c.cls}:${c.count}`).join(' '),
+        extent: result.cloud.bounds.map((v) => v.toFixed(2)).join(' '),
+        gridWidth: grid.width,
+        gridHeight: grid.height,
+        missingCells: grid.width * grid.height - grid.values.filter((v) => v !== null).length,
+        crsSource: crsEntered ? 'entered' : 'file',
+        verticalSource: datumEntered ? 'entered' : 'file',
+        ...(vegetationLine ? { vegetationEvidence: vegetationLine.slice(0, 1000) } : {}),
       },
       ...(result.surface?.retainedTin ? { tin: result.surface.retainedTin } : {}),
     },
@@ -899,15 +1281,100 @@ export async function loadLas(
       ? ` from a TIN with ${count(tin.constrained)} breakline segments${tin.skipped.length ? ` (${tin.skipped.length} skipped: ${tin.skipped[0].reason})` : ''}`
       : `, ${count(grid.filledCells)} short gaps filled`,
     `, ${count(grid.width * grid.height - known)} cells left missing.`,
+    ` CRS EPSG:${epsg} ${crsEntered ? 'as entered (the file states none)' : 'from the file'}; vertical datum ${raster.verticalReference} ${datumEntered ? 'as entered' : 'from the file'}.`,
+    vegetationLine ? ` Vegetation evidence for road finding ${vegetationLine}.` : '',
+    cropLine ? ` ${cropLine}` : '',
+    tilesLine ? ` ${tilesLine}` : '',
   ]
   return { metadata, source: rasterSource(raster), summary: parts.join('') }
 }
 
+/** ASPRS point classes a forestry cloud usually carries, for the import summary. */
+const POINT_CLASS_NAMES: Record<number, string> = {
+  0: 'never classified',
+  1: 'unclassified',
+  2: 'ground',
+  3: 'low vegetation',
+  4: 'medium vegetation',
+  5: 'high vegetation',
+  6: 'building',
+  7: 'low noise',
+  9: 'water',
+  17: 'bridge deck',
+  18: 'high noise',
+}
+
+/**
+ * The point-cloud import summary as label and value rows, from what the import recorded in the
+ * terrain's preparation record. Null for terrain that is not a point-cloud import, or one saved
+ * before the summary was kept.
+ */
+export function pointCloudImportSummary(metadata: TerrainMetadata): Array<{ label: string; value: string }> | null {
+  const record = metadata.preparation
+  const p = record?.parameters
+  if (!record || record.operation !== 'point-cloud' || !p || typeof p.groundPoints !== 'number') return null
+  const count = (n: unknown) => (typeof n === 'number' ? n.toLocaleString('en-CA') : '?')
+  const ground = p.groundPoints,
+    points = typeof p.points === 'number' ? p.points : 0
+  const classes =
+    typeof p.classes === 'string' && p.classes
+      ? p.classes
+          .split(' ')
+          .map((entry) => entry.split(':').map(Number))
+          .map(([cls, n]) => `${cls} ${POINT_CLASS_NAMES[cls] ?? 'other'} ${count(n)}`)
+          .join(' · ')
+      : ''
+  const extent = typeof p.extent === 'string' ? p.extent.split(' ').map(Number) : []
+  const range = (a: number, b: number, digits = 0) =>
+    `${a.toLocaleString('en-CA', { maximumFractionDigits: digits })} to ${b.toLocaleString('en-CA', { maximumFractionDigits: digits })}`
+  const cells = typeof p.gridWidth === 'number' && typeof p.gridHeight === 'number' ? p.gridWidth * p.gridHeight : 0
+  const area = cells && typeof p.cellM === 'number' ? (cells - Number(p.missingCells ?? 0)) * p.cellM * p.cellM : 0
+  return [
+    {
+      label: 'Ground points',
+      value:
+        `${count(ground)} of ${count(points)}` +
+        (typeof p.sourcePoints === 'number' && p.sourcePoints > points
+          ? ` kept from ${count(p.sourcePoints)} in the files`
+          : '') +
+        (area ? ` · ${(ground / area).toFixed(1)} per m² of gridded ground` : ''),
+    },
+    ...(classes ? [{ label: 'Classes found', value: classes }] : []),
+    ...(extent.length === 6 && extent.every(Number.isFinite)
+      ? [
+          {
+            label: 'Extent',
+            value: `E ${range(extent[0], extent[3])} · N ${range(extent[1], extent[4])} · Z ${range(extent[2], extent[5], 1)} m`,
+          },
+        ]
+      : []),
+    ...(cells
+      ? [
+          {
+            label: 'Grid',
+            value: `${count(p.gridWidth)} × ${count(p.gridHeight)} cells at ${typeof p.cellM === 'number' ? p.cellM.toFixed(2) : '?'} m · ${count(p.missingCells)} left missing`,
+          },
+        ]
+      : []),
+    {
+      label: 'CRS',
+      value: `EPSG:${metadata.epsg} ${p.crsSource === 'entered' ? 'as entered; the files state none' : 'from the files'}`,
+    },
+    {
+      label: 'Vertical datum',
+      value: `${metadata.verticalReference} ${p.verticalSource === 'entered' ? 'as entered' : 'from the files'}`,
+    },
+    ...(typeof p.vegetationEvidence === 'string' && p.vegetationEvidence
+      ? [{ label: 'Vegetation evidence', value: p.vegetationEvidence }]
+      : []),
+    ...(typeof p.cropSummary === 'string' && p.cropSummary ? [{ label: 'Crop', value: p.cropSummary }] : []),
+    { label: 'Sources', value: record.sources.map((source) => source.name).join(', ') },
+  ]
+}
+
 async function hashPreparation(value: unknown): Promise<string> {
   const bytes = new TextEncoder().encode(JSON.stringify(value))
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('')
+  return await sha256Hex(bytes)
 }
 
 /** Derived terrain carries the checksum of its complete cells, grid and preparation record. */
@@ -929,42 +1396,23 @@ export async function preparedTerrain(
     raster,
     preparation: record,
   }
-  return { metadata, source: rasterSource(raster) }
+  return { metadata, source: embeddedGround(metadata, raster) }
 }
 
+export { REGIONAL_MAX_TILES } from './regionalTerrainSpec'
 export async function loadRegionalTerrain(
   bounds: Bounds,
   signal?: AbortSignal,
   decode?: TileDecoder,
+  maxTiles = REGIONAL_MAX_TILES,
 ): Promise<{ metadata: TerrainMetadata; source: TerrainSource }> {
-  if (
-    bounds.length !== 4 ||
-    !bounds.every(Number.isFinite) ||
-    bounds[0] >= bounds[2] ||
-    bounds[1] >= bounds[3] ||
-    bounds[0] < -180 ||
-    bounds[2] > 180 ||
-    bounds[1] < -85 ||
-    bounds[3] > 85
-  )
-    throw Error('Choose a finite geographic terrain extent.')
-  const zoom = 12,
-    range = demTileRange(bounds, zoom, 100)
-  if (range.tileCount > 64) throw Error('Zoom in to a smaller area before loading regional terrain (maximum 64 tiles).')
+  const spec = regionalTerrainSpec(bounds, maxTiles)
+  const { range } = spec
   const { grid, missingTileCount } = await loadElevationGrid({ range, signal, concurrency: 4, decode })
   checkAbort(signal)
   if (missingTileCount === range.tileCount)
     throw Error('Regional terrain could not be loaded; your existing design is unchanged.')
-  const resolutionM = demResolutionMeters((bounds[1] + bounds[3]) / 2, zoom)
-  const metadata: TerrainMetadata = {
-    kind: 'regional',
-    name: `Regional Terrarium DEM · coarse screening · ${bounds.map((n) => n.toFixed(5)).join(',')}${missingTileCount ? ` · ${missingTileCount} missing tiles` : ''}`,
-    resolutionM,
-    epsg: 3857,
-    verticalReference: 'Mixed-source regional DEM; vertical datum/accuracy unverified for design',
-    sourceUrl: 'https://registry.opendata.aws/terrain-tiles/',
-    bounds: [bounds[0], bounds[1], bounds[2], bounds[3]],
-  }
+  const metadata = spec.metadata(missingTileCount)
   loaded.set(terrainKey(metadata), { source: grid, bounds: [...bounds] })
   return { metadata, source: grid }
 }

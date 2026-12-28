@@ -22,6 +22,7 @@ import type {
   RoadsSimulation,
   RoadsTargetResult,
 } from './types'
+import { seededRandom } from '@/lib/seededRandom'
 
 function validateLandings(landings: RoadsLanding[]): void {
   if (!Array.isArray(landings) || !landings.length) throw Error('Supply at least one landing.')
@@ -122,13 +123,7 @@ function orderedLandings<T extends { distance2: number }>(items: T[], simulation
   if (ordering === 'closest') ordered.sort((a, b) => a.distance2 - b.distance2)
   if (ordering === 'farthest') ordered.sort((a, b) => b.distance2 - a.distance2)
   if (ordering === 'random') {
-    let seed = randomSeed >>> 0
-    const random = () => {
-      seed += 0x6d2b79f5
-      let n = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-      n ^= n + Math.imul(n ^ (n >>> 7), 61 | n)
-      return ((n ^ (n >>> 14)) >>> 0) / 4294967296
-    }
+    const random = seededRandom(randomSeed)
     for (let index = ordered.length - 1; index > 0; index--) {
       const other = Math.floor(random() * (index + 1))
       ;[ordered[index], ordered[other]] = [ordered[other], ordered[index]]

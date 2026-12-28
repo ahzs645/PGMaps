@@ -1,0 +1,184 @@
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -372 +372 @@
+-fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step: f64, cache_utm: bool, keep: Option<(f64, f64, f64, f64)>, origin: Option<(f64, f64)>, t: &mut Vec<(String, f64)>) -> (Returns, Header) {
++fn read_laz(path: &str, fields_all: bool, albers: Option<&Albers>, lattice_step: f64, cache_utm: bool, fuse_laz: bool, keep: Option<(f64, f64, f64, f64)>, origin: Option<(f64, f64)>, t: &mut Vec<(String, f64)>) -> (Returns, Header) {
+@@ -476,0 +477,2 @@
++    // The lattice diagnostic samples across the original full batch.
++    let fused = fuse_laz && lattice.is_none();
+@@ -492,7 +494 @@
+-        let td = Instant::now();
+-        raw.clear();
+-        raw.resize(pts * item_size, 0);
+-        laz::par_decompress_selective(&compressed, &mut raw, &vlr, batch, sel).expect("decompress");
+-        drop(compressed);
+-        decompress_s += td.elapsed().as_secs_f64();
+-        let tp = Instant::now();
++        let mut tp = Instant::now();
+@@ -514,10 +510,25 @@
+-        let blocks: Vec<_> = raw
+-            .par_chunks(item_size * 8192)
+-            .map(|bytes| {
+-                let n = bytes.len() / item_size;
+-                let mut part = Block {
+-                    x: Vec::with_capacity(n),
+-                    y: Vec::with_capacity(n),
+-                    z: Vec::with_capacity(n),
+-                    flags: Vec::with_capacity(n),
+-                    ..Block::default()
++        let parse_block = |bytes: &[u8]| {
++            let n = bytes.len() / item_size;
++            let mut part = Block {
++                x: Vec::with_capacity(n),
++                y: Vec::with_capacity(n),
++                z: Vec::with_capacity(n),
++                flags: Vec::with_capacity(n),
++                ..Block::default()
++            };
++            for p in bytes.chunks_exact(item_size) {
++                let (cls, held, ret) = if extended { (p[16], (p[15] >> 2) & 1 == 1, p[14] & 0x0F) } else { (p[15] & 0x1F, p[15] >> 7 == 1, p[14] & 0x07) };
++                let over = cls == 12 || (extended && (p[15] >> 3) & 1 == 1);
++                if cls == 7 || cls == 18 || (drop_overlap && over) {
++                    part.noise += 1;
++                    continue;
++                }
++                let x = i32_at(p, 0) as f64 * scale[0] + offset[0];
++                let y = i32_at(p, 4) as f64 * scale[1] + offset[1];
++                let z = i32_at(p, 8) as f64 * scale[2] + offset[2];
++                let z = if zq > 0.0 { (z / zq).round() * zq } else { z };
++                let (x, y) = match (&lattice, &axes, albers) {
++                    (Some(l), _, _) => l.at(x, y),
++                    (_, Some(table), Some(a)) => table.project(a, [i32_at(p,0), i32_at(p,4)], x, y, zone),
++                    (_, _, Some(a)) => a.from_utm(x, y, zone),
++                    (_, _, None) => (x, y),
+@@ -525,5 +536,6 @@
+-                for p in bytes.chunks_exact(item_size) {
+-                    let (cls, held, ret) = if extended { (p[16], (p[15] >> 2) & 1 == 1, p[14] & 0x0F) } else { (p[15] & 0x1F, p[15] >> 7 == 1, p[14] & 0x07) };
+-                    let over = cls == 12 || (extended && (p[15] >> 3) & 1 == 1);
+-                    if cls == 7 || cls == 18 || (drop_overlap && over) {
+-                        part.noise += 1;
++                let (x, y) = (x + shift.0, y + shift.1);
++                let (xq, yq) = if quantum > 0.0 { ((x / quantum).round() * quantum, (y / quantum).round() * quantum) } else { (x, y) };
++                let (x, y) = if after { (x, y) } else { (xq, yq) };
++                if let Some((bx0, bx1, by0, by1)) = keep {
++                    if !(xq >= bx0 && xq < bx1 && yq > by0 && yq <= by1) {
++                        part.outside += 1;
+@@ -532,34 +544,39 @@
+-                    let x = i32_at(p, 0) as f64 * scale[0] + offset[0];
+-                    let y = i32_at(p, 4) as f64 * scale[1] + offset[1];
+-                    let z = i32_at(p, 8) as f64 * scale[2] + offset[2];
+-                    let z = if zq > 0.0 { (z / zq).round() * zq } else { z };
+-                    let (x, y) = match (&lattice, &axes, albers) {
+-                        (Some(l), _, _) => l.at(x, y),
+-                        (_, Some(table), Some(a)) => table.project(a, [i32_at(p,0), i32_at(p,4)], x, y, zone),
+-                        (_, _, Some(a)) => a.from_utm(x, y, zone),
+-                        (_, _, None) => (x, y),
+-                    };
+-                    let (x, y) = (x + shift.0, y + shift.1);
+-                    let (xq, yq) = if quantum > 0.0 { ((x / quantum).round() * quantum, (y / quantum).round() * quantum) } else { (x, y) };
+-                    let (x, y) = if after { (x, y) } else { (xq, yq) };
+-                    if let Some((bx0, bx1, by0, by1)) = keep {
+-                        if !(xq >= bx0 && xq < bx1 && yq > by0 && yq <= by1) {
+-                            part.outside += 1;
+-                            continue;
+-                        }
+-                    }
+-                    let f = if cls == 2 && !held { GROUND } else { 0 }
+-                        | if matches!(cls, 1 | 3 | 4 | 5) { METRIC } else { 0 }
+-                        | if ret == 1 { FIRST } else { 0 }
+-                        | if held { metrics::HELD } else { 0 }
+-                        | if mark_overlap && over { OVER } else { 0 }
+-                        | if chm_drop.contains(&cls) { NOCHM } else { 0 };
+-                    part.x.push(r.units(x - ox));
+-                    part.y.push(r.units(y - oy));
+-                    part.z.push(z_units(z));
+-                    part.flags.push(f & (15 | OVER | NOCHM));
+-                    part.held += usize::from(f & metrics::HELD != 0);
+-                }
+-                part
+-            })
+-            .collect();
++                }
++                let f = if cls == 2 && !held { GROUND } else { 0 }
++                    | if matches!(cls, 1 | 3 | 4 | 5) { METRIC } else { 0 }
++                    | if ret == 1 { FIRST } else { 0 }
++                    | if held { metrics::HELD } else { 0 }
++                    | if mark_overlap && over { OVER } else { 0 }
++                    | if chm_drop.contains(&cls) { NOCHM } else { 0 };
++                part.x.push(r.units(x - ox));
++                part.y.push(r.units(y - oy));
++                part.z.push(z_units(z));
++                part.flags.push(f & (15 | OVER | NOCHM));
++                part.held += usize::from(f & metrics::HELD != 0);
++            }
++            part
++        };
++        let blocks: Vec<_> = if fused {
++            // Pair each LASzip chunk with its exact compressed range. The indexed
++            // collect keeps chunk order even when decoding finishes out of order.
++            let mut offset = 0usize;
++            let jobs: Vec<_> = batch.iter().map(|entry| {
++                let start = offset;
++                offset += entry.byte_count as usize;
++                (&compressed[start..offset], entry)
++            }).collect();
++            jobs.into_par_iter().map_init(Vec::new, |scratch, (input, entry)| {
++                scratch.resize(entry.point_count as usize * item_size, 0u8);
++                laz::par_decompress_selective(input, scratch, &vlr, std::slice::from_ref(entry), sel)
++                    .expect("decompress LAZ chunk");
++                parse_block(scratch)
++            }).collect()
++        } else {
++            raw.clear();
++            raw.resize(pts * item_size, 0);
++            laz::par_decompress_selective(&compressed, &mut raw, &vlr, batch, sel).expect("decompress");
++            decompress_s += tp.elapsed().as_secs_f64();
++            tp = Instant::now();
++            raw.par_chunks(item_size * 8192).map(parse_block).collect()
++        };
++        drop(compressed);
+@@ -599,2 +616,6 @@
+-    t.push(("decompress_s".into(), decompress_s));
+-    t.push(("parse_s".into(), parse_s));
++    if fused {
++        t.push(("decode_and_parse_s".into(), parse_s));
++    } else {
++        t.push(("decompress_s".into(), decompress_s));
++        t.push(("parse_s".into(), parse_s));
++    }
+@@ -620 +641 @@
+-    height_and_edge(tri, p).map(|(z, _)| z)
++    height_and_edge(tri, p, true).map(|(z, _)| z)
+@@ -625 +646 @@
+-fn height_and_edge(tri: &DelaunayTriangulation<G>, p: Point2<f64>) -> Option<(f64, f64)> {
++fn height_and_edge(tri: &DelaunayTriangulation<G>, p: Point2<f64>, measure_edge: bool) -> Option<(f64, f64)> {
+@@ -631,0 +653,5 @@
++            // When the edge output and rejection threshold are both off, a
++            // vertex already has its exact height. No incident faces are needed.
++            if !measure_edge {
++                return Some((vx.data().z, 0.0));
++            }
+@@ -654 +680 @@
+-            let edge = d(pa, pb).max(d(pb, pc)).max(d(pc, pa));
++            let edge = if measure_edge { d(pa, pb).max(d(pb, pc)).max(d(pc, pa)) } else { 0.0 };
+@@ -702,0 +729,3 @@
++    let skip_unused = std::env::args().any(|arg| arg == "--skip-unused-edges");
++    let bem_edges = !skip_unused || edges || kill_bem != f64::INFINITY;
++    let chm_edges = !skip_unused || edges || kill_chm != f64::INFINITY;
+@@ -732 +761 @@
+-                    if let Some((v, edge)) = height_and_edge(&tri, p) {
++                    if let Some((v, edge)) = height_and_edge(&tri, p, bem_edges) {
+@@ -745 +774 @@
+-                if let Some((g, edge)) = height_and_edge(&tri, p) {
++                if let Some((g, edge)) = height_and_edge(&tri, p, chm_edges) {
+@@ -786 +815 @@
+-                    if let Some((g, edge)) = height_and_edge(&tri, p).filter(|(_, e)| *e <= kill_chm) {
++                    if let Some((g, edge)) = height_and_edge(&tri, p, chm_edges).filter(|(_, e)| *e <= kill_chm) {
+@@ -999,0 +1029 @@
++    let fuse_laz = args.iter().any(|a| a == "--fuse-laz");
+@@ -1019 +1049 @@
+-        read_laz(laz, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, cache_utm, None, None, &mut t)
++        read_laz(laz, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, cache_utm, fuse_laz, None, None, &mut t)
+@@ -1058 +1088 @@
+-                read_laz(p, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, cache_utm, Some(bbox), Some((r.ox, r.oy)), &mut tn).0
++                read_laz(p, fields_all, if albers_on { Some(&albers) } else { None }, lattice_step, cache_utm, fuse_laz, Some(bbox), Some((r.ox, r.oy)), &mut tn).0

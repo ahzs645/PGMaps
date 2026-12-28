@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import initSqlJs, { type SqlJsStatic } from 'sql.js'
 import JSZip from 'jszip'
+import * as geotiffModule from 'geotiff'
 import { fromArrayBuffer } from 'geotiff'
+import { registerGeoTiffDecoders, type GeoTiffRegistry } from '@/lib/geotiff/decoders'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
   castorConfig,
@@ -20,7 +22,6 @@ import { matchesPredicate } from './constraints'
 import { encodeCastorGeoTiff } from './geotiff'
 import {
   CASTOR_METRICS,
-  castorCsvCell,
   castorGeoTiff,
   castorHtmlReport,
   castorLandingsGeoJson,
@@ -394,6 +395,19 @@ describe('Castor spatial and complete report exports', () => {
     expect(JSON.parse(description)).toMatchObject({ metric: 'volume', units: 'm³/ha', period: 1 })
   })
 
+  it('writes the GeoTIFF format chosen with every value kept exactly', async () => {
+    registerGeoTiffDecoders(geotiffModule as unknown as GeoTiffRegistry)
+    const { project, result } = spatialFixture()
+    for (const format of ['none', 'lzw', 'deflate-predictor', 'zstd', 'lerc-deflate'] as const) {
+      const blob = await castorGeoTiff(project, result, 1, 'volume', format)
+      const image = await (await fromArrayBuffer(await blob.arrayBuffer())).getImage()
+      expect(image.getGDALNoData()).toBe(-9999)
+      expect(float64Values(await image.readRasters({ interleave: true }))).toEqual([
+        0, -9999, 0.000000123456789, -9999, -9999, 1234.5678901234567,
+      ])
+    }
+  })
+
   it('keeps unharvested cells no-data while preserving genuine zeros for other metrics', async () => {
     const { project, result } = spatialFixture()
     const image = await (
@@ -454,10 +468,6 @@ describe('Castor spatial and complete report exports', () => {
     expect(html).not.toContain('<script')
     expect(html).toContain('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;')
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
-    expect(castorCsvCell('=SUM(1,2)')).toBe('"\'=SUM(1,2)"')
-    expect(castorCsvCell('-1')).toBe("'-1")
-    expect(castorCsvCell(-1)).toBe('-1')
-    expect(castorCsvCell('a,"b"')).toBe('"a,""b"""')
     expect(castorReportCsv(result, 'uncertainty')).toContain('p05M3,medianM3,p95M3')
   })
 

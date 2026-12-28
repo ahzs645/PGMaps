@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
-const graph = JSON.parse(readFileSync('public/data/story-documents/prague/story.json', 'utf8')) as {
+const graph = JSON.parse(readFileSync('vendor/pgmaps-story-prague/story.json', 'utf8')) as {
   nodes: Record<string, { type: string; children?: string[]; data?: Record<string, unknown> }>
 }
 for (const viewport of [
@@ -262,7 +262,7 @@ for (const viewport of [
     const layer = (await nativeMapState(map))!.layers.find((layer: { id: string }) => layer.id === layerId)!
     expect(layer.type).toBe('fill')
     const original = JSON.parse(
-      readFileSync('public/data/story-documents/prague/maps/1e679b95db3e4710855af2ca7fe5bbf9.json', 'utf8'),
+      readFileSync('vendor/pgmaps-story-prague/maps/1e679b95db3e4710855af2ca7fe5bbf9.json', 'utf8'),
     )
     const renderer = original.operationalLayers[0].layerDefinition.drawingInfo.renderer
     const paint = JSON.stringify(layer.paint?.['fill-color'])
@@ -431,7 +431,7 @@ test('Prague comparison forwards feature clicks to the revealed native map', asy
     .nth(1)
   const maps = comparison.getByTestId('editorial-map')
   const original = JSON.parse(
-    readFileSync('public/data/story-documents/prague/maps/f7855f008ebd45e3882afb0b642b73fb.json', 'utf8'),
+    readFileSync('vendor/pgmaps-story-prague/maps/f7855f008ebd45e3882afb0b642b73fb.json', 'utf8'),
   )
   const layerId = `editorial-source-${original.operationalLayers[0].id}`
   await expect
@@ -524,7 +524,7 @@ for (const viewport of [
       await expect(map.getByText('Loading original map…', { exact: true })).toHaveCount(0)
       await expect(map.getByRole('status', { name: 'Loading map data', exact: true })).toBeHidden()
       const itemId = await map.getAttribute('data-map-item')
-      const original = JSON.parse(readFileSync(`public/data/story-documents/prague/maps/${itemId}.json`, 'utf8'))
+      const original = JSON.parse(readFileSync(`vendor/pgmaps-story-prague/maps/${itemId}.json`, 'utf8'))
       for (const layer of original.operationalLayers) {
         await expect
           .poll(async () => (await nativeMapState(map))?.layers.map((entry: { id: string }) => entry.id))
@@ -671,6 +671,18 @@ for (const viewport of [
       expect(await page.getByTestId('editorial-story').evaluate((element) => element.scrollTop)).toBe(scrollTop)
       expect((await nativeMapState(maps.first()))?.center).toEqual(primary?.center)
       await touch.detach()
+      const expand = section.getByRole('button', { name: 'Expand media' })
+      expect((await expand.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await expand.click()
+      await expect(section.getByRole('dialog')).toBeVisible()
+      await expect(reveal).toHaveCSS('height', viewport.height + 'px')
+      await expect(slider).toHaveAttribute('aria-valuenow', '30')
+      await section.getByRole('button', { name: 'Close media' }).click()
+      await expect(section.getByRole('dialog')).toHaveCount(0)
+      await expect(section).toHaveAttribute('data-active-slide', '3')
+      expect(await page.getByTestId('editorial-story').evaluate((element) => element.scrollTop)).toBe(scrollTop)
+      await expect(slider).toHaveAttribute('aria-valuenow', '30')
+      expect(await canvas!.evaluate((element) => element.isConnected)).toBe(true)
     }
     await slider.focus()
     await slider.press('Home')
@@ -808,7 +820,7 @@ for (const width of [1440, 390]) {
       release = resolve
     })
     const original = JSON.parse(
-      readFileSync('public/data/story-documents/prague/maps/1e679b95db3e4710855af2ca7fe5bbf9.json', 'utf8'),
+      readFileSync('vendor/pgmaps-story-prague/maps/1e679b95db3e4710855af2ca7fe5bbf9.json', 'utf8'),
     )
     const sourceId = `editorial-source-${original.operationalLayers[0].id}`
     const score = original.operationalLayers[0].layerDefinition.drawingInfo.renderer.field
@@ -852,7 +864,13 @@ for (const width of [1440, 390]) {
     await expect.poll(async () => (await nativeMapState(map))?.sourceCounts[sourceId]).toBe(1)
     await expect(map).toHaveAttribute('data-features-loading', 'false')
     slow = true
-    await map.getByRole('button', { name: 'Zoom in', exact: true }).click()
+    // The compact map has no zoom buttons. Zoom around the same centre on
+    // both layouts so returning exercises the completed viewport cache.
+    const zoom = (direction: 'in' | 'out') =>
+      width === 390
+        ? map.locator('canvas.maplibregl-canvas').press(direction === 'in' ? 'Equal' : 'Minus')
+        : map.getByRole('button', { name: 'Zoom ' + direction, exact: true }).click()
+    await zoom('in')
     await expect.poll(() => nextPageRequested).toBe(true)
     await expect(map).toHaveAttribute('data-features-loading', 'true')
     expect((await nativeMapState(map))?.sourceCounts[sourceId]).toBe(1)
@@ -860,7 +878,7 @@ for (const width of [1440, 390]) {
     await expect.poll(async () => (await nativeMapState(map))?.sourceCounts[sourceId]).toBe(3)
     await expect(map).toHaveAttribute('data-features-loading', 'false')
     const beforeReturn = queries
-    await map.getByRole('button', { name: 'Zoom out', exact: true }).click()
+    await zoom('out')
     await expect.poll(async () => (await nativeMapState(map))?.sourceCounts[sourceId]).toBe(1)
     expect(queries).toBe(beforeReturn)
   })

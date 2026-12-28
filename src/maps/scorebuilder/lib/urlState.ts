@@ -1,4 +1,5 @@
 import type {
+  BcerBoundaryLevel,
   BoundaryLevel,
   BoundarySource,
   CensusBoundaryLevel,
@@ -8,9 +9,10 @@ import type {
   FireZoneBoundaryLevel,
   MunicipalityBoundaryLevel,
   NrAdminBoundaryLevel,
+  PostalBoundaryLevel,
   RegionalDistrictBoundaryLevel,
   WatershedBoundaryLevel,
-} from '@/maps/airquality'
+} from '@/maps/airquality/types'
 import {
   CENSUS_BOUNDARY_LEVEL_OPTIONS,
   CITY_BOUNDARY_LEVEL_OPTIONS,
@@ -20,14 +22,15 @@ import {
   HEALTH_BOUNDARY_LEVEL_OPTIONS,
   MUNICIPALITY_BOUNDARY_LEVEL_OPTIONS,
   NR_ADMIN_BOUNDARY_LEVEL_OPTIONS,
+  POSTAL_BOUNDARY_LEVEL_OPTIONS,
   REGIONAL_DISTRICT_BOUNDARY_LEVEL_OPTIONS,
   WATERSHED_BOUNDARY_LEVEL_OPTIONS,
   SCORE_METRICS,
 } from '../constants'
 import type { ScorePaletteKey } from '../constants/paletteTypes'
-import type { ScoreDataSource, ScoreMetricKey, ScoreMetricWeightMap, ScoreMethodSettings } from '../types'
-import type { MetricRecipe } from './metricRecipes'
+import type { ScoreDataSource, ScoreMetricKey, ScoreMethodSettings } from '../types'
 import { BC_ENVIRO_SCREEN_DEFAULT_FORMULA, type BcEnviroScreenFormulaSettings } from './bcEnviroScreenFormula'
+import type { ClimateHealthRegion } from '../constants/climateHealthMetrics'
 
 export const ALL_DATA_SOURCES: ScoreDataSource[] = [
   'airQuality',
@@ -42,6 +45,8 @@ export const ALL_DATA_SOURCES: ScoreDataSource[] = [
   'deprivation',
   'healthyPlanPg',
   'bcEnviroScreen',
+  'climateHealth',
+  'publishedIndex',
 ]
 
 const HEALTH_BOUNDARY_LEVEL_VALUES = new Set<BoundaryLevel>(HEALTH_BOUNDARY_LEVEL_OPTIONS.map((option) => option.value))
@@ -70,6 +75,9 @@ const MUNICIPALITY_BOUNDARY_LEVEL_VALUES = new Set<MunicipalityBoundaryLevel>(
 const NR_ADMIN_BOUNDARY_LEVEL_VALUES = new Set<NrAdminBoundaryLevel>(
   NR_ADMIN_BOUNDARY_LEVEL_OPTIONS.map((option) => option.value),
 )
+const POSTAL_BOUNDARY_LEVEL_VALUES = new Set<PostalBoundaryLevel>(
+  POSTAL_BOUNDARY_LEVEL_OPTIONS.map((option) => option.value),
+)
 
 export function parseBoundarySource(value: string | null): BoundarySource {
   return value === 'bcHealth' ||
@@ -82,7 +90,9 @@ export function parseBoundarySource(value: string | null): BoundarySource {
     value === 'watershed' ||
     value === 'bcDrainage' ||
     value === 'bcWildfire' ||
-    value === 'nrAdmin'
+    value === 'nrAdmin' ||
+    value === 'postal' ||
+    value === 'bcEr'
     ? value
     : 'census'
 }
@@ -141,6 +151,15 @@ export function parseNrAdminBoundaryLevel(value: string | null): NrAdminBoundary
   return NR_ADMIN_BOUNDARY_LEVEL_VALUES.has(value as NrAdminBoundaryLevel) ? (value as NrAdminBoundaryLevel) : 'nrArea'
 }
 
+export function parsePostalBoundaryLevel(value: string | null): PostalBoundaryLevel {
+  return POSTAL_BOUNDARY_LEVEL_VALUES.has(value as PostalBoundaryLevel) ? (value as PostalBoundaryLevel) : 'fsa'
+}
+
+export function parseBcerBoundaryLevel(_value: string | null): BcerBoundaryLevel {
+  // BCER has one level; the parameter keeps the signature of the other level parsers.
+  return 'bcerAdminZone'
+}
+
 export function parseNormalizationMethod(value: string | null): ScoreMethodSettings['normalization'] {
   if (value === 'minMax' || value === 'winsorizedMinMax' || value === 'percentile' || value === 'zScore') return value
   return 'percentile'
@@ -153,15 +172,30 @@ export function parseAggregationMethod(value: string | null): ScoreMethodSetting
     value === 'modulePercentileRankedSum' ||
     value === 'bcEnviroScreenProduct' ||
     value === 'healthyPlanPairwisePriority' ||
-    value === 'accessThreshold'
+    value === 'accessThreshold' ||
+    value === 'climateHealthCategories'
   ) {
     return value
   }
   return 'additive'
 }
 
-export function parseBcEnviroScreenComponentWeight(value: string | null, fallback: number): number {
+const CLIMATE_HEALTH_REGION_VALUES = new Set<ClimateHealthRegion>(['vchFh', 'princeGeorge', 'northern', 'bc'])
+
+export function parseClimateHealthRegion(value: string | null): ClimateHealthRegion {
+  return CLIMATE_HEALTH_REGION_VALUES.has(value as ClimateHealthRegion) ? (value as ClimateHealthRegion) : 'vchFh'
+}
+
+/** A category weight: 0 to 100 (shares, normalized when scored), 1 when absent or unreadable. */
+export function parseClimateHealthCategoryWeight(value: string | null): number {
+  if (value == null || value === '') return 1
   const parsed = Number(value)
+  return Number.isFinite(parsed) ? Math.max(0, Math.min(100, parsed)) : 1
+}
+
+export function parseBcEnviroScreenComponentWeight(value: string | null, fallback: number): number {
+  // `Number(null)` is 0, which would switch the component off rather than leave it at its default.
+  const parsed = value ? Number(value) : Number.NaN
   return Number.isFinite(parsed) ? Math.max(0, Math.min(10, parsed)) : fallback
 }
 
@@ -246,48 +280,9 @@ export function parseScoreMetricKey(value: string | null, fallback: ScoreMetricK
   return SCORE_METRICS.some((metric) => metric.key === value) ? (value as ScoreMetricKey) : fallback
 }
 
-export function parseCustomMetricRecipes(value: string | null): MetricRecipe[] {
-  if (!value) return []
-  try {
-    const decoded = decodeURIComponent(value)
-    const parsed = JSON.parse(decoded)
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter((recipe): recipe is MetricRecipe => {
-      return (
-        recipe &&
-        typeof recipe.id === 'string' &&
-        typeof recipe.label === 'string' &&
-        typeof recipe.source === 'string' &&
-        typeof recipe.operation === 'string'
-      )
-    })
-  } catch {
-    return []
-  }
-}
-
-export function encodeCustomMetricRecipes(recipes: MetricRecipe[]): string {
-  return encodeURIComponent(JSON.stringify(recipes))
-}
-
-export function parseCustomMetricWeights(value: string | null): Record<string, number> {
-  if (!value) return {}
-  try {
-    const parsed = JSON.parse(decodeURIComponent(value))
-    if (!parsed || typeof parsed !== 'object') return {}
-    return Object.fromEntries(
-      Object.entries(parsed)
-        .map(([key, raw]) => [key, Math.max(-100, Math.min(100, Math.round(Number(raw))))] as const)
-        .filter(([, weight]) => Number.isFinite(weight)),
-    )
-  } catch {
-    return {}
-  }
-}
-
-export function encodeCustomMetricWeights(weights: ScoreMetricWeightMap, recipes: MetricRecipe[]): string {
-  const customWeights = Object.fromEntries(
-    recipes.map((recipe) => [recipe.id, weights[recipe.id] ?? 0]).filter(([, value]) => value !== 0),
-  )
-  return encodeURIComponent(JSON.stringify(customWeights))
-}
+export {
+  parseCustomMetricRecipes,
+  encodeCustomMetricRecipes,
+  parseCustomMetricWeights,
+  encodeCustomMetricWeights,
+} from './customRecipes'

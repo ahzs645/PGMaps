@@ -15,6 +15,7 @@ export interface AqPlotPoint {
 }
 
 function optionalNumber(value: unknown): number | undefined {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : undefined
 }
@@ -34,8 +35,8 @@ function parseCsv(text: string): AqPlotPoint[] {
 
   return rows
     .map((cells): AqPlotPoint | null => {
-      const pm25 = Number(cells[pm25Index])
-      if (!Number.isFinite(pm25)) return null
+      const pm25 = optionalNumber(cells[pm25Index])
+      if (pm25 === undefined) return null
       return {
         date: cells[dateIndex],
         pm25,
@@ -87,8 +88,8 @@ export async function fetchAqmapPlotSeries(
         const points = json
           .map((row): AqPlotPoint | null => {
             const date = String(row.date ?? '')
-            const pm25 = Number(row.pm25)
-            return date && Number.isFinite(pm25)
+            const pm25 = optionalNumber(row.pm25)
+            return date && pm25 !== undefined
               ? {
                   date,
                   pm25,

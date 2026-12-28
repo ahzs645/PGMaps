@@ -3,6 +3,7 @@ import { VectorTile } from '@mapbox/vector-tile'
 import Pbf from 'pbf'
 import { PMTiles } from 'pmtiles'
 import type { CanueVariableSelection } from './canueV2'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 type BoundaryGeometry = GeoJSON.Polygon | GeoJSON.MultiPolygon
 type BoundaryFeature = GeoJSON.Feature<BoundaryGeometry>
@@ -146,23 +147,9 @@ function featureBboxCenter(feature: GeoJSON.Feature): [number, number] {
   return [(minLon + maxLon) / 2, (minLat + maxLat) / 2]
 }
 
-function pointInRing(point: [number, number], ring: GeoJSON.Position[]): boolean {
-  const [x, y] = point
-  let inside = false
-
-  for (let index = 0, previous = ring.length - 1; index < ring.length; previous = index, index += 1) {
-    const [xi, yi] = ring[index]
-    const [xj, yj] = ring[previous]
-    const intersects = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi || Number.EPSILON) + xi
-    if (intersects) inside = !inside
-  }
-
-  return inside
-}
-
 function pointInPolygonCoordinates(point: [number, number], polygon: GeoJSON.Position[][]): boolean {
-  if (!polygon.length || !pointInRing(point, polygon[0])) return false
-  return !polygon.slice(1).some((hole) => pointInRing(point, hole))
+  if (!polygon.length || !pointInRing(point[0], point[1], polygon[0])) return false
+  return !polygon.slice(1).some((hole) => pointInRing(point[0], point[1], hole))
 }
 
 function pointInBoundary(point: [number, number], geometry: BoundaryGeometry): boolean {

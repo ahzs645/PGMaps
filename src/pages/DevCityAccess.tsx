@@ -1,0 +1,279 @@
+import { useCallback, useMemo, useState } from 'react'
+import { MapPinned } from 'lucide-react'
+import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { NumberKinds } from '@/components/map/NumberKinds'
+import { numberColumn, textColumn } from '@/components/map/tableColumns'
+import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
+import { CheckboxField, SelectField } from '@/components/ui/form-field'
+import { CollapsibleSection, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
+import { ListState } from '@/components/ui/result-list'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { ExternalLink, TextButton } from '@/components/ui/text-button'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useFetchData } from '@/hooks/useFetchData'
+import { useUrlState, type UrlCodec } from '@/hooks/useUrlState'
+import type { Modes } from '@/lib/cityAccess/measures'
+import { EVERYDAY, needOf } from '@/lib/cityAccess/need'
+import type { CityAccess, Season } from '@/lib/cityAccess/types'
+import { withBase } from '@/lib/dataUrl'
+import { formatNumber } from '@/lib/format'
+import { AccessPanel, BlockDetails, HelpPanel, WhoPanel } from './dev-city-access/AccessPanels'
+import { BuildPanel } from './dev-city-access/BuildPanel'
+import { CityMap } from './dev-city-access/CityMap'
+import { REASON_LOOK } from './dev-city-access/look'
+import { VIEWS, type View } from './dev-city-access/text'
+
+/** The cities built are in scripts/city-access/cities. The page shows one until there are two. */
+const CITY = 'prince-george'
+const TITLE = 'City access'
+
+const VIEW_OPTIONS: { value: View; label: string }[] = [
+  { value: 'access', label: 'Access' },
+  { value: 'who', label: 'Who' },
+  { value: 'help', label: 'What helps' },
+  { value: 'build', label: 'Build order' },
+]
+const SEASON_OPTIONS: { value: Season; label: string }[] = [
+  { value: 'usual', label: 'Clear streets' },
+  { value: 'winter', label: 'After snow' },
+]
+const viewCodec: UrlCodec<View> = {
+  encode: (view) => (view === 'access' ? null : view),
+  decode: (raw) => VIEWS.find((view) => view === raw) ?? 'access',
+}
+const textCodec: UrlCodec<string> = { encode: (value) => value || null, decode: (raw) => raw ?? '' }
+const seasonCodec: UrlCodec<Season> = {
+  encode: (season) => (season === 'usual' ? null : season),
+  decode: (raw) => (raw === 'winter' ? raw : 'usual'),
+}
+/** On unless the link says 0. */
+const onCodec: UrlCodec<boolean> = { encode: (on) => (on ? null : '0'), decode: (raw) => raw !== '0' }
+const countCodec: UrlCodec<number> = {
+  encode: (count) => String(count),
+  decode: (raw) => (raw && /^\d+$/.test(raw) ? Number(raw) : 10),
+}
+
+type BlockRow = {
+  block: number
+  id: string
+  area: string
+  people: number
+  minutes: number | null
+  help: string
+  center: [number, number]
+}
+const blockColumns = [
+  textColumn<BlockRow>('area', 'Neighbourhood', (row) => row.area),
+  textColumn<BlockRow>('id', 'Census block', (row) => row.id),
+  numberColumn<BlockRow>('people', 'People', (row) => row.people),
+  numberColumn<BlockRow>('minutes', 'Quickest trip (min)', (row) => row.minutes),
+  textColumn<BlockRow>('help', 'What would help', (row) => row.help),
+]
+
+export default function DevCityAccess() {
+  useDocumentTitle(`${TITLE} · PGMaps`)
+  const { data, loading, error, retry } = useFetchData<CityAccess>(withBase(`/data/city-access/${CITY}.json`))
+  if (data) return <CityPage city={data} />
+  return (
+    <div className="p-6">
+      <ListState
+        loading={loading}
+        loadingLabel="Loading Prince George…"
+        empty={!!error}
+        emptyLabel="The city’s access figures could not be loaded."
+      />
+      {error && <TextButton onClick={retry}>Try again</TextButton>}
+    </div>
+  )
+}
+
+function CityPage({ city }: { city: CityAccess }) {
+  const [view, setView] = useUrlState('view', viewCodec)
+  const [service, setService] = useUrlState('service', textCodec)
+  const [season, setSeason] = useUrlState('season', seasonCodec)
+  const [bus, setBus] = useUrlState('bus', onCodec)
+  const [cycle, setCycle] = useUrlState('cycle', onCodec)
+  const [goalId, setGoal] = useUrlState('goal', textCodec)
+  const [count, setCount] = useUrlState('links', countCodec)
+  const [block, setBlock] = useState<number | null>(null)
+  const [link, setLink] = useState<number | null>(null)
+
+  const modes = useMemo((): Modes => ({ walk: true, bus, cycle }), [bus, cycle])
+  const need = useMemo(() => needOf(city, service, modes, season), [city, service, modes, season])
+  const goal = city.links.goals.find(({ id }) => id === goalId) ?? city.links.goals[0]
+  const built = Math.min(count, goal.steps.length)
+  const order = useMemo(() => new Map(goal.steps.map((step, place) => [step.link, place])), [goal])
+
+  const blockSource = useMemo(
+    () =>
+      defineTableSource<BlockRow>({
+        id: 'blocks',
+        label: `Blocks: ${need.label.toLowerCase()}`,
+        rows: city.blocks.id.map((id, i) => ({
+          block: i,
+          id,
+          area: city.blocks.area[i],
+          people: city.blocks.people[i],
+          minutes: Number.isFinite(need.minutes[i]) ? need.minutes[i] : null,
+          help: REASON_LOOK[need.reason[i]].label,
+          center: city.blocks.center[i],
+        })),
+        columns: blockColumns,
+        getRowId: (row) => row.id,
+        getRowCenter: (row) => row.center,
+      }),
+    [city, need],
+  )
+  // The table lists what the map shades. The build order is a list of its own, in the panel.
+  const sources = useMemo(() => (view === 'build' ? [] : [blockSource]), [view, blockSource])
+  const selectRow = useCallback((row: BlockRow) => setBlock(row.block), [])
+  const table = useMapTable({
+    sources,
+    selectedRowId: block === null ? null : city.blocks.id[block],
+    onSelectRow: selectRow,
+  })
+
+  const panelProps = { city, need, modes, season }
+  const subtitle = `${city.name} · without a car`
+  return (
+    <MapSectionLayout
+      table={table}
+      desktopSidebarWidth={400}
+      mobileInitialSheetState="half"
+      showMobilePeek
+      mobilePeekTitle={TITLE}
+      mobilePeekSubtitle={subtitle}
+      sidebar={
+        <MapSidebarShell
+          title={TITLE}
+          subtitle={subtitle}
+          icon={MapPinned}
+          density="compact"
+          className={MAP_SIDEBAR_CLASS}
+        >
+          <SidebarSection className="space-y-3">
+            <SegmentedControl label="View" value={view} options={VIEW_OPTIONS} onChange={setView} />
+            {view !== 'build' && (
+              <>
+                <SelectField label="Getting to" value={need.id} onChange={(event) => setService(event.target.value)}>
+                  <option value={EVERYDAY}>All three everyday services</option>
+                  {city.services.map(({ id, label }) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </SelectField>
+                <SegmentedControl label="Streets" value={season} options={SEASON_OPTIONS} onChange={setSeason} />
+                <div className="grid grid-cols-2 gap-3">
+                  <CheckboxField label="Count the bus" checked={bus} onCheckedChange={setBus} />
+                  <CheckboxField label="Count cycling" checked={cycle} onCheckedChange={setCycle} />
+                </div>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  Walking always counts. Leave cycling out for anyone who does not ride.{' '}
+                  {season === 'winter' &&
+                    'After snow, the main streets are ploughed and the side streets and paths are not.'}
+                </p>
+              </>
+            )}
+          </SidebarSection>
+          {block !== null && view !== 'build' && (
+            <>
+              <BlockDetails city={city} block={block} modes={modes} season={season} />
+              <SidebarSection>
+                <TextButton onClick={() => setBlock(null)}>Back to the whole city</TextButton>
+              </SidebarSection>
+            </>
+          )}
+          {block === null && view === 'access' && <AccessPanel {...panelProps} onNeed={setService} />}
+          {block === null && view === 'who' && <WhoPanel {...panelProps} />}
+          {block === null && view === 'help' && <HelpPanel {...panelProps} />}
+          {view !== 'build' && <Method city={city} />}
+          {view === 'build' && (
+            <BuildPanel
+              city={city}
+              goal={goal}
+              built={built}
+              selected={link}
+              onGoal={(id) => {
+                setLink(null)
+                setGoal(id)
+              }}
+              onBuilt={setCount}
+              onLink={(next) => {
+                setLink(next)
+                const place = order.get(next)
+                if (place !== undefined && place >= built) setCount(place + 1)
+              }}
+            >
+              <Method city={city} />
+            </BuildPanel>
+          )}
+        </MapSidebarShell>
+      }
+    >
+      <CityMap
+        city={city}
+        view={view}
+        need={need}
+        order={order}
+        built={built}
+        selectedBlock={view === 'build' ? null : block}
+        selectedLink={link}
+        onBlock={setBlock}
+        onLink={setLink}
+        deferResize={table.deferResize}
+      >
+        <MapTableBridge table={table} />
+      </CityMap>
+    </MapSectionLayout>
+  )
+}
+
+function Method({ city: { built, blocks } }: { city: CityAccess }) {
+  const people = blocks.people.reduce((sum, count) => sum + count, 0)
+  return (
+    <CollapsibleSection
+      label="How it is worked out"
+      contentClassName="space-y-2 px-3 pb-3 text-xs leading-5 text-muted-foreground"
+    >
+      <NumberKinds
+        recorded="People, streets, bus timetable, school catchments, proposed links, crashes"
+        estimated="Travel times, who misses out, the build order"
+        assumed="Traffic, crossing waits, walking and riding speeds, how much snow slows them"
+      />
+      <p>
+        Trips start from up to five street points in each of {formatNumber(blocks.id.length)} census blocks, home to{' '}
+        {formatNumber(people)} people. Walking is {built.walkKmh} km/h. Bus trips use the timetable for{' '}
+        {built.timetable}, and the figure is the usual wait: the middle time over every minute from{' '}
+        {built.windows.offpeak}, or {built.windows.peak} for schools and campuses.
+      </p>
+      <p>
+        Cycling is {built.cycleKmh} km/h with {built.climbSecondsPerMetre} seconds added for each metre climbed. Calm
+        cycling rides quiet streets, paths and collectors with a painted lane, and walks the bike along the rest.
+      </p>
+      <p>
+        Crossing a busy street costs the usual wait at a signal, a marked crossing or a gap in traffic, from assumed
+        traffic. After snow, walking and cycling are slower, more so off the streets the city ploughs first, and paths
+        cannot be ridden. Buses are taken to keep to the timetable. How much slower is an assumption, not a measurement.
+      </p>
+      <p>
+        A clinic open to anyone sees people without a family doctor: the Urgent and Primary Care Centre and the Salveo
+        walk-in. Family doctors’ clinics are listed apart, since the ones that say so are not taking patients. Children
+        go to the school whose catchment they live in, or the nearest where the city’s map shows none. Superstore and
+        grocery chains count as supermarkets; Walmart, Costco and corner stores do not.
+      </p>
+      <p>
+        The build order was worked out again {built.tests.runs} times with other speeds, waits, costs and choices of
+        what counts. A firm link is among the first {built.tests.first} in at least 80% of them.
+      </p>
+      <p>
+        {built.census}. Streets: {built.streets}. Links: {built.links}. Crashes: {built.crashes}. Release{' '}
+        {built.release}. <ExternalLink href={withBase(`/data/city-access/${CITY}.json`)}>Download</ExternalLink>
+      </p>
+      <p>
+        The approach follows <ExternalLink href="https://www.betterplaces.auckland.ac.nz/">TEAM and SPAN</ExternalLink>{' '}
+        by the Better Places Lab, University of Auckland, worked out again from their published descriptions.
+      </p>
+    </CollapsibleSection>
+  )
+}

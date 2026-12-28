@@ -34,6 +34,11 @@ describe('shared projected CRS definitions', () => {
     expect(toWgs84(3005, [1_000_000, 1_000_000])[0]).toBeCloseTo(-126, 6)
     const castor = castorToLonLat({ crs: 'EPSG:3005' } as unknown as CastorProject)!
     expect(castor([1_000_000, 1_000_000])[0]).toBeCloseTo(-126, 6)
+    // NAD83(CSRS) / BC Albers, the province's LiDAR products: the same grid within a couple of metres.
+    expect(lonAt(3153, 1_000_000, 1_000_000)).toBeCloseTo(-126, 4)
+    const pg = [1_209_082, 992_492]
+    const [a, b] = [3005, 3153].map((e) => proj4(projectionDefinition(e), 'EPSG:4326', pg))
+    expect(Math.hypot((a[0] - b[0]) * 65_000, (a[1] - b[1]) * 111_000)).toBeLessThan(2)
   })
   it('uses one definition per code for every caller and lists only codes it supports', () => {
     expect(projectedCrsDefinition(3157)).toContain('+towgs84=-0.991')
@@ -48,7 +53,7 @@ describe('shared projected CRS definitions', () => {
     expect(new Set(codes).size).toBe(codes.length)
     for (const code of codes) expect(crsDefinition(code)).not.toBeNull()
     for (const code of [
-      3005, 2955, 2956, 2957, 3154, 3155, 3156, 3157, 3158, 3159, 3160, 26910, 32610, 32710, 4326, 3857,
+      3005, 3153, 2955, 2956, 2957, 3154, 3155, 3156, 3157, 3158, 3159, 3160, 26910, 32610, 32710, 4326, 3857,
     ])
       expect(codes).toContain(code)
   })

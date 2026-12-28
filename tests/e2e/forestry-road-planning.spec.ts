@@ -1,5 +1,12 @@
+import { openWorkbench } from './road-workbench'
 import { expect, test, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
+import { openRoadPanel } from './road-sidebar'
+import { replaceSavedProjectWhenAsked } from './road-files'
+import { choose, optionEntries, optionLabels } from './styled-select'
+import { BC_ACCESS_EXAMPLES } from '../../src/pages/dev-forestry-roads/bcAccessExamples'
+import { ROAD_SCENARIOS } from '../../src/pages/dev-forestry-roads/scenarios'
+import { compareAndAddFirst, fromThisRoad, openAccessReview, startFromChosenRoad } from './road-access'
 
 test.use({ serviceWorkers: 'block', actionTimeout: 15_000, viewport: { width: 1512, height: 982 } })
 test.setTimeout(120_000)
@@ -8,7 +15,9 @@ async function openTraining(page: Page) {
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.goto('/dev/forestry/road-design?example=training')
+  await openWorkbench(page, '/dev/forestry/road-design?example=training')
+  // A test that reopens a project it saved is asked whether to replace the one this browser holds.
+  await replaceSavedProjectWhenAsked(page)
   if ((page.viewportSize()?.width ?? 1512) < 768)
     await expect(page.getByRole('button', { name: 'Main menu', exact: true })).toHaveText('Road design')
   else await expect(page.getByRole('heading', { name: 'Forest road design', exact: true })).toBeVisible()
@@ -98,6 +107,7 @@ test('formation-level keyboard changes redraw the profile before blur', async ({
   await openTraining(page)
   const profile = page.getByTestId('road-profile-chart').locator('path[stroke="#0d9488"]')
   const before = await profile.getAttribute('d')
+  await openRoadPanel(page, 'Vertical alignment')
   const level = page.getByRole('spinbutton', { name: 'PVI 1 level', exact: true })
   const initial = Number(await level.inputValue())
   await level.focus()
@@ -158,13 +168,17 @@ test('live route costs refresh before blur and an impossible constraint clears t
 
 test('the library loads a complete offline scenario with its matching terrain and context', async ({ page }) => {
   await openTraining(page)
+  await openRoadPanel(page, 'Vertical alignment')
   const level = page.getByRole('spinbutton', { name: 'PVI 1 level', exact: true })
   const original = await level.inputValue()
   await level.fill('900')
   await page.getByRole('button', { name: 'Projects', exact: true }).click()
   const dialog = page.getByTestId('road-projects-dialog')
   await dialog.getByRole('button', { name: /Browse \d+ example scenarios/ }).click()
-  await expect(dialog.getByRole('heading', { level: 3 })).toHaveCount(9)
+  // The live BC record studies are listed first, and stand in for the offline history pilot.
+  await expect(dialog.getByRole('heading', { level: 3 })).toHaveCount(
+    BC_ACCESS_EXAMPLES.length + ROAD_SCENARIOS.filter((scenario) => scenario.kind !== 'history-pilot').length,
+  )
   await dialog.getByRole('button', { name: 'Load Training · nearby free gravel', exact: true }).click()
   await expect(dialog).not.toBeVisible()
   await expect(level).toHaveValue(original)
@@ -222,12 +236,14 @@ test('uploaded roads retain explicit condition evidence in a portable project an
       }),
     ),
   })
+  // The import opens Existing roads & reuse on the road it brought in; opening it by hand as well
+  // races that and folds it again.
   const panel = page.getByTestId('road-existing-roads')
-  await expect(panel.getByTestId('road-existing-road-evidence')).toContainText('Construction year: unknown')
+  await expect(panel.getByTestId('road-existing-road-evidence')).toContainText(/Construction year\s*unknown/)
   const reuse = panel.getByRole('checkbox', { name: 'Allow this road in the reuse cost scenario', exact: true })
   await expect(reuse).not.toBeChecked()
-  await panel.getByRole('combobox', { name: 'Planning condition', exact: true }).selectOption('rehabilitation')
-  await panel.getByRole('combobox', { name: 'Condition evidence', exact: true }).selectOption('assumed')
+  await choose(panel.getByRole('combobox', { name: 'Planning condition', exact: true }), 'rehabilitation')
+  await choose(panel.getByRole('combobox', { name: 'Condition evidence', exact: true }), 'assumed')
   await panel
     .getByRole('spinbutton', { name: 'Known construction year (leave blank if unknown)', exact: true })
     .fill('2001')
@@ -255,7 +271,7 @@ test('uploaded roads retain explicit condition evidence in a portable project an
     .getByRole('dialog', { name: 'Save & export', exact: true })
     .getByRole('button', { name: 'Close', exact: true })
     .click()
-  await panel.getByRole('combobox', { name: 'Planning condition', exact: true }).selectOption('closed')
+  await choose(panel.getByRole('combobox', { name: 'Planning condition', exact: true }), 'closed')
   await expect(reuse).not.toBeChecked()
   await expect(reuse).toBeDisabled()
 })
@@ -307,14 +323,13 @@ test('FSR connectors meet the mapped segment from either road endpoint and prese
     .getByRole('tablist', { name: 'Road workflow', exact: true })
     .getByRole('tab', { name: 'Design', exact: true })
     .click()
-  await page.getByTestId('road-route-tools').click()
-  for (const [index, endpoint] of ['start', 'end'].entries()) {
-    await page.getByRole('combobox', { name: 'Active road', exact: true }).selectOption(original.id)
-    await page.getByRole('combobox', { name: 'Connect from', exact: true }).selectOption(endpoint)
-    await page.getByRole('button', { name: 'Find FSR connection', exact: true }).click()
-    await expect(page.getByRole('combobox', { name: 'Active road', exact: true }).locator('option')).toHaveCount(
-      3 + index,
-    )
+  for (const [index, endpoint] of (['start', 'end'] as const).entries()) {
+    await choose(page.getByRole('combobox', { name: 'Active road', exact: true }), original.id)
+    await fromThisRoad(page, endpoint)
+    await compareAndAddFirst(page, 1)
+    await expect
+      .poll(async () => (await optionLabels(page.getByRole('combobox', { name: 'Active road', exact: true }))).length)
+      .toBe(3 + index)
     const connected = await downloadProject(page)
     const connector = connected.alignments.find((alignment) => alignment.id === connected.activeAlignmentId)!
     expect(connector.name).toContain('FSR connection')
@@ -370,21 +385,19 @@ test('an explicitly selected farther FSR is highlighted and connected without fa
       }),
     ),
   })
-  await page
-    .getByRole('tablist', { name: 'Road workflow', exact: true })
-    .getByRole('tab', { name: 'Design', exact: true })
-    .click()
-  await page.getByTestId('road-route-tools').click()
-  await page.getByRole('combobox', { name: 'Connect from', exact: true }).selectOption('start')
-  await page.getByRole('button', { name: 'Find nearby FSRs', exact: true }).click()
-  const picker = page.getByRole('combobox', { name: 'FSR to connect to', exact: true })
-  await expect(picker.locator('option')).toHaveCount(3)
+  const panel = await fromThisRoad(page, 'start')
+  const picker = await startFromChosenRoad(page)
+  await panel.getByRole('button', { name: 'Find nearby FSRs', exact: true }).click()
+  // The closed section is never offered.
+  await expect.poll(async () => (await optionLabels(picker)).length).toBe(2)
   await expect(picker).not.toContainText('Closed fixture FSR')
-  await expect(page.getByRole('combobox', { name: 'Active road', exact: true }).locator('option')).toHaveCount(2)
-  const fartherId = await picker.locator('option').filter({ hasText: 'Farther fixture FSR' }).getAttribute('value')
+  await expect
+    .poll(async () => (await optionLabels(page.getByRole('combobox', { name: 'Active road', exact: true }))).length)
+    .toBe(2)
+  const fartherId = (await optionEntries(picker)).find((entry) => entry.label.includes('Farther fixture FSR'))?.value
   expect(fartherId).toBeTruthy()
-  await picker.selectOption(fartherId!)
-  await expect(page.getByTestId('road-fsr-selected-target')).toContainText('Farther fixture FSR')
+  await choose(picker, fartherId!)
+  await expect(picker).toContainText('Farther fixture FSR')
   await expect
     .poll(async () =>
       (await mapContext(page))?.overlay.some(
@@ -395,8 +408,10 @@ test('an explicitly selected farther FSR is highlighted and connected without fa
       ),
     )
     .toBe(true)
-  await page.getByRole('button', { name: 'Connect to selected FSR', exact: true }).click()
-  await expect(page.getByRole('combobox', { name: 'Active road', exact: true }).locator('option')).toHaveCount(3)
+  await compareAndAddFirst(page)
+  await expect
+    .poll(async () => (await optionLabels(page.getByRole('combobox', { name: 'Active road', exact: true }))).length)
+    .toBe(3)
   const connected = await downloadProject(page)
   const connector = connected.alignments.find((alignment) => alignment.id === connected.activeAlignmentId)!
   expect(connector.name).toContain('Farther fixture FSR')
@@ -430,6 +445,7 @@ test('an explicitly selected farther FSR is highlighted and connected without fa
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(connected)),
   })
+  await openAccessReview(page)
   await page.getByTestId('road-fsr-connection-record').scrollIntoViewIfNeeded()
   await expect(page.getByTestId('road-fsr-connection-record')).toContainText(
     'Recorded FSR connection: Farther fixture FSR',
@@ -437,25 +453,29 @@ test('an explicitly selected farther FSR is highlighted and connected without fa
   await expectRecordedDestinationOnPlan()
 
   // A road closed after selection must become unavailable, without silently choosing another target.
-  await page.getByRole('combobox', { name: 'Active road', exact: true }).selectOption(original.id)
-  await page.getByRole('combobox', { name: 'Connect from', exact: true }).selectOption('start')
-  await picker.selectOption(fartherId!)
+  await choose(page.getByRole('combobox', { name: 'Active road', exact: true }), original.id)
+  await fromThisRoad(page, 'start')
+  await choose(await startFromChosenRoad(page), fartherId!)
   await page
     .getByRole('tablist', { name: 'Road workflow', exact: true })
     .getByRole('tab', { name: 'Terrain', exact: true })
     .click()
+  await openRoadPanel(page, 'Existing roads & reuse')
   const existing = page.getByTestId('road-existing-roads')
-  await existing.getByRole('combobox', { name: 'Review existing road', exact: true }).selectOption(fartherId!)
-  await existing.getByRole('combobox', { name: 'Planning condition', exact: true }).selectOption('closed')
+  await choose(existing.getByRole('combobox', { name: 'Review existing road', exact: true }), fartherId!)
+  await choose(existing.getByRole('combobox', { name: 'Planning condition', exact: true }), 'closed')
   await page
     .getByRole('tablist', { name: 'Road workflow', exact: true })
     .getByRole('tab', { name: 'Design', exact: true })
     .click()
-  await expect(page.getByRole('button', { name: 'Connect to selected FSR', exact: true })).toBeDisabled()
+  await openAccessReview(page)
+  await expect(page.getByRole('button', { name: 'Compare access routes', exact: true })).toBeDisabled()
   await expect(
     page.getByText('The selected FSR is unavailable. Refresh the choices or choose another section.', { exact: true }),
   ).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'Active road', exact: true }).locator('option')).toHaveCount(3)
+  await expect
+    .poll(async () => (await optionLabels(page.getByRole('combobox', { name: 'Active road', exact: true }))).length)
+    .toBe(3)
 })
 
 test('mobile controls stay above map chrome and expose existing-road review and aggregate settings directly', async ({
@@ -483,7 +503,7 @@ test('mobile controls stay above map chrome and expose existing-road review and 
     )
     .toBe(true)
   await controls.getByRole('button', { name: 'Review existing roads', exact: true }).click()
-  await expect(controls.getByRole('button', { name: 'Import road GeoJSON', exact: true })).toBeInViewport()
+  await expect(controls.getByRole('button', { name: 'Import existing roads', exact: true })).toBeInViewport()
   await controls.getByRole('button', { name: 'Locate selected road on plan', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Show road controls', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Show road controls', exact: true }).click()

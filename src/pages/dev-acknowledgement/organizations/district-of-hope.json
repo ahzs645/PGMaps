@@ -1,0 +1,22 @@
+{
+  "id": "district-of-hope",
+  "name": "District of Hope",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://hopebc.web.catalisgov.ca/uploads/dm/86889/Official_Community_Plan_Bylaw_No._1617",
+  "sourceDate": "2026-02",
+  "retrieved": "2026-12-23",
+  "note": "Land acknowledgment in Official Community Plan Bylaw No. 1617, 2025, adopted in February 2026.",
+  "statement": "The District of Hope is located on the traditional, ancestral and unceded territories of the Stó:lō People, particularly the Chowéthel, Union Bar and Yale First Nations.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["Stó:lō People", "Chowéthel", "Union Bar", "Yale First Nations"],
+  "territoryOf": ["Chowéthel", "Union Bar", "Yale First Nations"],
+  "campuses": [
+    {
+      "name": "Municipal Hall",
+      "latitude": 49.37695,
+      "longitude": -121.44181,
+      "acknowledges": ["Stó:lō People", "Chowéthel", "Union Bar", "Yale First Nations"]
+    }
+  ]
+}

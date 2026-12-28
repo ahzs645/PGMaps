@@ -36,11 +36,12 @@ export const FEATURE_COMPARISON = [
   },
   {
     feature: 'Project catalogue and JSON packages',
-    portal: 'Administrator grid lists 19 saved maps; anonymous grid lists nine. Project-form submissions are separate.',
+    portal:
+      'Administrator grid lists 19 saved maps; anonymous grid listed nine on October 12, 2026 and ten, with the eDNA map, on December 21. Project-form submissions are separate.',
     pgmaps: '`/projects`, project folders, imported packages, story/explorer modes, Index Lab handoff',
     next: 'Live source catalogue/default/history reads through local gateway; reviewed write adapters are mocked-contract verified, with no source mutations executed.',
     devView:
-      'Nine actual public map definitions with descriptions, original raster images, links and partial map loading; local JSON collection import/export and existing PGMaps library.',
+      'Ten actual public map definitions with descriptions, original raster images, links and partial map loading; local JSON collection import/export and existing PGMaps library.',
   },
   {
     feature: 'Saved map workspaces',
@@ -219,7 +220,8 @@ export const FORMAT_COMPARISON = [
   },
   {
     format: 'WMS: hosted QGIS and DataBC',
-    evidence: '32 services live tested; representative map/identify tested',
+    evidence:
+      '32 services live tested in October 2026 and the eDNA service added in December; representative map/identify tested',
     pgmaps: 'Existing WMS raster/legend construction',
     next: 'Live catalogue, maps, styles, legends and identify implemented here. Repair two EchoScreen source layers; investigate blank/slow layers. Native vector transport is separate.',
   },

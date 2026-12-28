@@ -1,0 +1,21 @@
+{
+  "id": "regional-district-of-okanagan-similkameen",
+  "name": "Regional District of Okanagan-Similkameen",
+  "sector": "regional-district",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.rdos.bc.ca/media/file/rdos-general-brochure-final-1",
+  "sourceDate": "2025-02",
+  "retrieved": "2026-12-22",
+  "note": "One line on the district’s general brochure (2025); no fuller acknowledgment was found.",
+  "statement": "The RDOS is located within the traditional and ancestral territory of the syilx Okanagan people.",
+  "statementKind": "exact_statement",
+  "acknowledges": ["syilx Okanagan people"],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 49.50129,
+      "longitude": -119.59521,
+      "acknowledges": []
+    }
+  ]
+}

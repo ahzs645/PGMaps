@@ -1,9 +1,12 @@
+import * as plots from '@/lib/plotExport'
+import { FigureMenu } from '@/components/FigureMenu'
 import { BookOpen } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { InlineAlert } from '@/components/ui/map-panels'
 import { EmptyHint } from '@/components/ui/result-list'
 import { SCORE_INDEX_MODULE_LABELS, SCORE_METRICS, SCORE_PRESETS, getScorePresetMethodology } from '../constants'
 import type { ScoreComponentSummary, ScoreMetricDefinition, ScoreMetricWeightMap, ScoreMethodSettings } from '../types'
+import { formatShare } from '../lib/equationModel'
 import { formatScore } from '../lib/metrics'
 import { formatAggregationMethod, formatNormalizationMethod } from './scoreBuilderPanelUtils'
 
@@ -95,13 +98,28 @@ export function MethodologyTab({
       {componentSummaries.length > 0 && (
         <div className="rounded-lg border border-border bg-background p-3">
           <div className="mb-2 text-sm font-semibold text-foreground">Component sub-scores</div>
-          <div className="space-y-2">
+          <FigureMenu
+            className="space-y-2"
+            build={() =>
+              plots.bars(
+                'Component sub-scores',
+                'Score',
+                componentSummaries.map((component) => component.label),
+                [{ name: 'Score', color: '#06b6d4', values: componentSummaries.map((component) => component.score) }],
+                false,
+                undefined,
+                true,
+              )
+            }
+          >
             {componentSummaries.map((component) => (
               <div key={component.key}>
                 <div className="mb-1 flex items-center justify-between text-xs">
                   <span className="font-semibold text-foreground">{component.label}</span>
                   <span className="text-muted-foreground">
-                    {formatScore(component.score)} · {(component.weightShare * 100).toFixed(0)}%
+                    {formatScore(component.score)}
+                    {component.weightShare !== null &&
+                      ` · ${formatShare(component.weightShare)} of ${component.shareOf}`}
                   </span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-muted">
@@ -109,7 +127,7 @@ export function MethodologyTab({
                 </div>
               </div>
             ))}
-          </div>
+          </FigureMenu>
         </div>
       )}
 

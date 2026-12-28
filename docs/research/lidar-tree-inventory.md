@@ -33,6 +33,12 @@ Each row carries a run/method/core/label ID, canopy-apex location, observed heig
 
 Sources: [Jucker paper](https://pmc.ncbi.nlm.nih.gov/articles/PMC6849852/), [BC TR106](https://www.for.gov.bc.ca/hfd/pubs/docs/TR/TR106.pdf), [ForestTools manual](https://andrew-plowright.r-universe.dev/ForestTools/doc/manual.html), [FORA](https://github.com/fora-platform/fora).
 
+## Compare stems
+
+Open [Stems](/dev/lidar/inventory/?stems=1) for a comparison on the same crowns across all processed cores. **Colour** includes linked diameter and slenderness maps, difference and evidence layers, experimental lower-stem geometry and inspection prompts. **Next change** locates a crown that crosses the H/D threshold when the diameter changes. **Check original returns** reads the full saved samples once, separately from the displayed point subset.
+
+See [Stem measurements, estimates and field checks](lidar-stem-comparison.md) for the model limits, matching an isolated scan, the comparison results and how to reproduce them. The stock calculations keep their existing equations. As before, entering a reviewed DBH in this inventory overrides its modelled diameter.
+
 ## Selection, review and exports
 
 Draw a polygon or import one WGS84 Polygon/MultiPolygon as GeoJSON. Validation rejects unclosed, self-crossing, oversized or invalid-coordinate geometry. Area includes holes and is computed after projection to EPSG:3157. The denominator is intersection with known non-overlapping processing cores, not the whole requested area. Unprocessed land is unknown. Candidate membership uses the observed canopy apex, not fractional crown overlap or measured stem position.
@@ -41,7 +47,7 @@ Species × 5 cm DBH classes report detected candidates, candidates/ha, known bas
 
 Reviews are small source/run-scoped browser-local annotations. Export/import review manifests to preserve them across browsers. Manifest schema 1 rejects a mismatched run/source, unknown candidate IDs and invalid rows. Tree CSV, stand CSV, GeoJSON and per-tree original-point CSV are downloadable. GeoJSON retains run, source, support, query polygon, parameters, equations, coefficients and assumptions. Original-point IDs refer to source LAZ row indices; the app does not invent LAS classification or a classified LAS export.
 
-All original points in a loaded core are retained in lazy gzip-base64 JSON assets; no gallery thinning. Three-dimensional instance inspection filters saved label columns. ForestTools profiles select returns ≥2 m in the crown's XY column, not independent 3D tree segmentation, and adjacent selections can overlap. FORA-inspired height percentiles, coefficient of variation, density ratios and histograms are computed only for the loaded core within the selected polygon. They are return metrics, not pulse density or foliage density.
+The [compressed inventory assets](lidar-storage.md) retain all original returns in a loaded core. Each gzip file stores point columns and the reader also supports legacy gzip-base64 JSON. Three-dimensional instance inspection filters saved label columns. ForestTools profiles select returns ≥2 m in the crown's XY column, not independent 3D tree segmentation, and adjacent selections can overlap. FORA-inspired height percentiles, coefficient of variation, density ratios and histograms are computed only for the loaded core within the selected polygon. They are return metrics, not pulse density or foliage density.
 
 ## Reproduction and maintenance
 

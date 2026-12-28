@@ -1,4 +1,6 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { CheckboxField, StyledSelect } from '@/components/ui/form-field'
+import { InlineAlert } from '@/components/ui/map-panels'
+import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -24,6 +26,7 @@ import {
   type NeuralTreeExamples,
 } from './neuralTrees'
 import treeUrl from './neural-trees.generated.json?url'
+import { DEFAULT_LOCALE } from '@/lib/format'
 
 export function NeuralTreeInspector({ snapshot, basemap }: { snapshot: NeuralSnapshot; basemap: Basemap }) {
   const [data, setData] = useState<NeuralTreeExamples | null>(null),
@@ -54,8 +57,14 @@ export function NeuralTreeInspector({ snapshot, basemap }: { snapshot: NeuralSna
   }, [snapshot, attempt])
   if (!data || data.source_sha256 !== snapshot.source_sha256 || data.snapshot_utc !== snapshot.snapshot_utc)
     return (
-      <div className="p-4 text-sm" role="status">
-        {error || 'Loading full individual-candidate point sets…'}
+      <div className="space-y-3 p-4">
+        {error ? (
+          <InlineAlert tone="error" title="Could not load the tree examples">
+            {error}
+          </InlineAlert>
+        ) : (
+          <InlineAlert loading>Loading full individual-candidate point sets…</InlineAlert>
+        )}
         {error && (
           <Button
             onClick={() => {
@@ -152,7 +161,7 @@ export function NeuralTreeViews({
         />
         <label>
           Chunk{' '}
-          <NativeSelect
+          <StyledSelect
             aria-label="Individual tree chunk"
             className="rounded border bg-background p-1"
             value={activeChunk}
@@ -165,11 +174,11 @@ export function NeuralTreeViews({
             {chunks.map((id) => (
               <option key={id}>{id}</option>
             ))}
-          </NativeSelect>
+          </StyledSelect>
         </label>
         <label>
           Tree candidate{' '}
-          <NativeSelect
+          <StyledSelect
             aria-label="Individual tree candidate"
             className="max-w-[230px] rounded border bg-background p-1"
             value={tree.id}
@@ -177,10 +186,10 @@ export function NeuralTreeViews({
           >
             {available.map((t) => (
               <option key={t.id} value={t.id}>
-                #{t.instance} · {t.height_max_m.toFixed(1)} m · {t.core_returns.toLocaleString()} points
+                #{t.instance} · {t.height_max_m.toFixed(1)} m · {t.core_returns.toLocaleString(DEFAULT_LOCALE)} points
               </option>
             ))}
-          </NativeSelect>
+          </StyledSelect>
         </label>
         <Button
           size="sm"
@@ -212,27 +221,25 @@ export function NeuralTreeViews({
             { value: 'semantic', label: 'Point classes' },
           ]}
         />
-        <label>
-          <input
-            aria-label="Show neighbouring points"
-            type="checkbox"
-            checked={context}
-            onChange={(e) => setContext(e.target.checked)}
-          />{' '}
-          Nearby points
-        </label>
-        <label>
-          Side rotation {angle}°{' '}
-          <input
-            aria-label="Individual tree rotation"
-            type="range"
-            min="0"
-            max="180"
-            step="5"
-            value={angle}
-            onChange={(e) => setAngle(+e.target.value)}
-          />
-        </label>
+        <CheckboxField
+          label="Nearby points"
+          aria-label="Show neighbouring points"
+          checked={context}
+          onCheckedChange={setContext}
+        />
+        <NumericRangeField
+          label="Side rotation"
+          aria-label="Individual tree rotation"
+          layout="inline"
+          valueSeparator=" "
+          display={`${angle}°`}
+          className="w-32 space-y-1"
+          min={0}
+          max={180}
+          step={5}
+          value={angle}
+          onChange={setAngle}
+        />
         <Button size="sm" variant="outline" onClick={() => setReset((n) => n + 1)}>
           Fit tree
         </Button>
@@ -263,7 +270,7 @@ export function NeuralTreeViews({
             label="3D"
             title={`${NEURAL_NAMES[model]} · candidate #${tree.instance}`}
             metrics={[
-              { label: 'Original core points', value: tree.core_returns.toLocaleString() },
+              { label: 'Original core points', value: tree.core_returns.toLocaleString(DEFAULT_LOCALE) },
               { label: 'Observed maximum height above DTM', value: `${tree.height_max_m.toFixed(1)} m` },
             ]}
           >
@@ -304,10 +311,11 @@ export function NeuralTreeViews({
       </div>
       <div className="max-h-[20dvh] shrink-0 overflow-y-auto border-t px-3 py-2 text-xs leading-5">
         <p>
-          <strong>One candidate, all {tree.core_returns.toLocaleString()} original core points.</strong> Choose a marker
-          or use Next to inspect another. The red box marks the observed point bounds, not a surveyed crown footprint.{' '}
+          <strong>One candidate, all {tree.core_returns.toLocaleString(DEFAULT_LOCALE)} original core points.</strong>{' '}
+          Choose a marker or use Next to inspect another. The red box marks the observed point bounds, not a surveyed
+          crown footprint.{' '}
           {context
-            ? `${(crop.points.length - tree.core_returns).toLocaleString()} nearby display points shown in grey; context is thinned.`
+            ? `${(crop.points.length - tree.core_returns).toLocaleString(DEFAULT_LOCALE)} nearby display points shown in grey; context is thinned.`
             : 'Neighbouring points are hidden.'}
         </p>
         <p>

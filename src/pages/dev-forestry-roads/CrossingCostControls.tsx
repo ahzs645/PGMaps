@@ -4,6 +4,7 @@ import { OptionalNumberField, roadFieldClass } from './Controls'
 import { RoadSection } from './SidebarParts'
 import { DEFAULT_ROUTE_OPTIONS, parseRouteSearchOptions } from './routing'
 import type { RoadWorkspace } from './useRoadWorkspace'
+import { insetBox } from '@/components/ui/inset-box'
 
 export function CrossingCostControls({ workspace }: { workspace: RoadWorkspace }) {
   const streams = workspace.project.context.filter((f) => f.kind === 'stream')
@@ -14,18 +15,19 @@ export function CrossingCostControls({ workspace }: { workspace: RoadWorkspace }
     workspace.update((p) => ({ ...p, context: p.context.map((f) => (f.id === id ? { ...f, ...patch } : f)) }))
   return (
     <RoadSection
-      title="Crossing cost classes"
-      help="The stream's own price overrides its named class, then the route search's default. These are route-search costs; installed structure quantities are priced separately."
+      title="Crossing screening allowances"
+      summary={streams.length ? `${streams.length} streams` : 'No streams loaded'}
+      help="The stream's own allowance overrides its cost group, then the route search's default. These retained planning allowances are not verified installed prices. A cost group is a price label, independent of the B.C. class under Terrain → Streams. Enter installed items, quote evidence and shared costs under Engineering → Stream crossing estimates."
     >
       <div className="space-y-2">
         {streams.map((f) => (
-          <div key={f.id} className="rounded border p-2">
+          <div key={f.id} className={insetBox()}>
             <p className="break-words text-xs font-medium">{f.name}</p>
             <div className="grid grid-cols-2 gap-2">
               <label className="text-xs">
-                Class
+                Cost group
                 <input
-                  aria-label={`${f.name} crossing class`}
+                  aria-label={`${f.name} cost group`}
                   className={roadFieldClass}
                   maxLength={100}
                   value={f.crossingGroup ?? ''}
@@ -68,16 +70,16 @@ export function CrossingCostControls({ workspace }: { workspace: RoadWorkspace }
         ))}
         <div className="grid grid-cols-2 gap-2">
           <label className="text-xs">
-            New class
+            New cost group
             <input
-              aria-label="New crossing class"
+              aria-label="New cost group"
               className={roadFieldClass}
               maxLength={100}
               value={group}
               onChange={(e) => setGroup(e.target.value)}
             />
           </label>
-          <OptionalNumberField label="Class crossing cost ($)" min={0} max={1e9} value={price} onChange={setPrice} />
+          <OptionalNumberField label="Cost group price ($)" min={0} max={1e9} value={price} onChange={setPrice} />
         </div>
         <Button
           size="sm"
@@ -95,7 +97,7 @@ export function CrossingCostControls({ workspace }: { workspace: RoadWorkspace }
             setPrice(null)
           }}
         >
-          Save crossing class
+          Save cost group
         </Button>
       </div>
     </RoadSection>

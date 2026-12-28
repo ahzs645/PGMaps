@@ -1,0 +1,22 @@
+{
+  "id": "village-of-hazelton",
+  "name": "Village of Hazelton",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://hazelton.ca/?mdocs-file=2564",
+  "sourceDate": "2024-07",
+  "retrieved": "2026-12-22",
+  "note": "Land Acknowledgment in the joint Hazelton and New Hazelton Economic Development Strategic Plan 2024-2026 (July 2024); the regional accessibility plan tabled in December 2026 says “traditional territories” of the same two peoples.",
+  "statement": "The Village of Hazelton and District of New Hazelton are honoured to be situated on the unceded territory of the Gitxsan and Wet’suwet’en people and the traditional keepers of their land.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "A 2026 regional plan says “traditional territories” for the same peoples.",
+  "acknowledges": ["Gitxsan", "Wet’suwet’en"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 55.25585,
+      "longitude": -127.67576,
+      "acknowledges": ["Gitxsan", "Wet’suwet’en"]
+    }
+  ]
+}

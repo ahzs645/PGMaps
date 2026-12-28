@@ -66,7 +66,8 @@ describe('bounded terrain-cost route suggestion', () => {
     expect(a.coordinates[0]).toEqual(start)
     expect(a.coordinates[a.coordinates.length - 1]).toEqual(end)
     expect(a.visited).toBeLessThanOrEqual(40_000)
-    expect(a.message).toContain('Terrain-cost route suggestion')
+    expect(a.message).toMatch(/^One terrain-cost route \(search score \$[\d,]+\), found on a /)
+    expect(a.message).toContain('not an estimate')
     expect(a.message).toContain('≤1 m')
   })
 
@@ -84,7 +85,7 @@ describe('bounded terrain-cost route suggestion', () => {
     const samples = sampleReturned(route.coordinates, source)
     expect(samples.some((p) => p.x >= 60 && p.x <= 140 && p.y >= -35 && p.y <= 35)).toBe(false)
     expect(() => suggestRoute(point(100, 0), point(200, 0), source, settings, [box(60, -35, 140, 35)])).toThrow(
-      /endpoint.*exclusion/i,
+      /^The road's start is inside .+, an area excluded\. Move that end outside it/,
     )
   })
 
@@ -128,7 +129,7 @@ describe('route search costs, headings and alternatives', () => {
     const costs = result.routes.map((r) => r.cost)
     expect([...costs].sort((a, b) => a - b)).toEqual(costs)
     expect(result.routes[0].lengthM).toBeCloseTo(400, -1)
-    expect(result.message).toContain('ranked alternatives')
+    expect(result.message).toMatch(/^\d terrain-cost routes, ranked by search score \(\$[\d,]+, /)
   })
 
   it('prices stream crossings in dollars and detours when a crossing costs more than the way round', () => {
@@ -136,6 +137,8 @@ describe('route search costs, headings and alternatives', () => {
       id: 's',
       name: 'Creek',
       kind: 'stream',
+      // This test isolates crossing prices; riparian use is explicitly allowed for this fixture.
+      riparianPolicy: { treatment: 'additional-cost', costPerM: 0 },
       geometry: { type: 'LineString', coordinates: [point(200, -60), point(200, 60)] },
     }
     const cheap = suggestRoutes(start, end, flat, settings, [stream], { crossingCost: 1 }).routes[0]
@@ -179,7 +182,7 @@ describe('forester-entered route constraints', () => {
     }
     expect(() =>
       suggestRoutes(point(140, 0), end, flat, settings, [box(150, -20, 250, 20)], { exclusionBufferM: 25 }),
-    ).toThrow(/endpoint.*clearance/i)
+    ).toThrow(/^The road's start is 10 m from .+, inside the 25 m clearance this search keeps from excluded areas\./)
   })
 
   it('can forbid streams and retain the entered setback around their ends', () => {
@@ -187,6 +190,7 @@ describe('forester-entered route constraints', () => {
       id: 's',
       name: 'Creek',
       kind: 'stream',
+      riparianPolicy: { treatment: 'additional-cost', costPerM: 0 },
       geometry: { type: 'LineString', coordinates: [point(200, -40), point(200, 40)] },
     }
     const result = suggestRoutes(start, end, flat, settings, [stream], {
@@ -253,6 +257,24 @@ describe('forester-entered route constraints', () => {
     const closed: ContextFeature = { ...road, roadEvidence: { ...road.roadEvidence!, condition: 'closed' } }
     expect(
       suggestRoutes(start, end, flat, settings, [closed], { reuseExistingRoads: true }).routes[0].cost,
+    ).toBeCloseTo(ordinary.cost)
+    const deactivated: ContextFeature = {
+      ...road,
+      roadEvidence: {
+        ...road.roadEvidence!,
+        deactivation: { status: 'deactivated', basis: 'source-record', reference: 'Example completion report' },
+      },
+    }
+    expect(
+      suggestRoutes(start, end, flat, settings, [deactivated], { reuseExistingRoads: true }).routes[0].cost,
+    ).toBeCloseTo(ordinary.cost)
+    deactivated.roadEvidence!.condition = 'rehabilitation'
+    expect(
+      suggestRoutes(start, end, flat, settings, [deactivated], { reuseExistingRoads: true }).routes[0].cost,
+    ).toBeCloseTo(reuse.cost)
+    deactivated.roadEvidence!.geometryReviewRequired = true
+    expect(
+      suggestRoutes(start, end, flat, settings, [deactivated], { reuseExistingRoads: true }).routes[0].cost,
     ).toBeCloseTo(ordinary.cost)
     const constrained = suggestRoutes(start, end, flat, settings, [road, box(150, -20, 250, 20)], {
       reuseExistingRoads: true,

@@ -11,10 +11,13 @@
  */
 type Whitebox = typeof import('whitebox-wasm')
 type WhiteboxTools = typeof import('whitebox-wasm/tools')
-type WasmSource = BufferSource | URL | string
+/** What whitebox's `init` takes: the bytes (the DOM's `BufferSource`, written out), a URL or a path. */
+type WasmSource = ArrayBufferView<ArrayBuffer> | ArrayBuffer | URL | string
 import { readPointCloudHeader, asBytes, type PointCloudHeader } from '@/lib/lidar/lasHeader'
 export { readPointCloudHeader, isLaz, type PointCloudHeader } from '@/lib/lidar/lasHeader'
 import { strategicPointIndices, type PointPreservation } from './terrainPreparation'
+import type { FullPointCloud } from './vegetationEvidence'
+import { applyCropMask, cropMask, type PointCloudCrop } from './pointCloudCrop'
 
 export interface PointCloud {
   x: Float64Array
@@ -35,6 +38,11 @@ export interface PointCloud {
   thinCellM: number | null
   /** Count retained at full density inside requested preservation regions. */
   preservedPoints?: number
+  /**
+   * With a crop: decoded points tested, those inside the crop, those kept only by the upslope
+   * margin. `sourceCount` stays the file's count; `count` is after crop and thinning.
+   */
+  crop?: { total: number; inside: number; margin: number; kept: number }
 }
 
 export interface GroundPointFilterParams {
@@ -126,7 +134,7 @@ function loadTools(): Promise<WhiteboxTools> {
 
 // --- reading --------------------------------------------------------------------------------------
 
-function decodeLas(bytes: Uint8Array, h: PointCloudHeader) {
+function decodeLas(bytes: Uint8Array, h: PointCloudHeader, withIntensity = false) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const n = h.points
   const x = new Float64Array(n),
@@ -136,6 +144,11 @@ function decodeLas(bytes: Uint8Array, h: PointCloudHeader) {
   // Classification: low five bits of byte 15 in formats 0–5, the whole byte 16 in formats 6–10.
   const classAt = h.pointFormat >= 6 ? 16 : 15,
     classMask = h.pointFormat >= 6 ? 0xff : 0x1f
+  // Intensity is bytes 12–13 in every format; the point source ID (flight line) 18–19 in formats
+  // 0–5 and 20–21 in formats 6–10.
+  const intensity = withIntensity ? new Uint16Array(n) : null,
+    pointSource = withIntensity ? new Uint16Array(n) : null
+  const sourceAt = h.pointFormat >= 6 ? 20 : 18
   const [sx, sy, sz] = h.scale,
     [ox, oy, oz] = h.offset
   for (let i = 0, at = h.pointOffset; i < n; i++, at += h.pointLength) {
@@ -143,8 +156,12 @@ function decodeLas(bytes: Uint8Array, h: PointCloudHeader) {
     y[i] = view.getInt32(at + 4, true) * sy + oy
     z[i] = view.getInt32(at + 8, true) * sz + oz
     classification[i] = view.getUint8(at + classAt) & classMask
+    if (intensity) {
+      intensity[i] = view.getUint16(at + 12, true)
+      pointSource![i] = view.getUint16(at + sourceAt, true)
+    }
   }
-  return { x, y, z, classification }
+  return { x, y, z, classification, intensity, pointSource }
 }
 
 function boundsOf(x: Float64Array, y: Float64Array, z: Float64Array): PointCloud['bounds'] {
@@ -224,17 +241,37 @@ export function thinLowest(
 
 /**
  * Decode a LAS or LAZ file (detected from the header, not the name). Clouds over `maxPoints` are
- * thinned with `thinLowest`; `sourceCount` and `thinCellM` say so.
+ * thinned with `thinLowest`; `sourceCount` and `thinCellM` say so. `beforeThin` sees every decoded
+ * point first, with intensity (and, for LAS, the point source ID) when `withIntensity` is set: the
+ * only place the unthinned returns exist.
  */
 export async function readPointCloud(
   data: Uint8Array | ArrayBuffer,
-  { maxPoints = DEFAULT_MAX_POINTS, preserve }: { maxPoints?: number; preserve?: PointPreservation } = {},
+  {
+    maxPoints = DEFAULT_MAX_POINTS,
+    preserve,
+    withIntensity = false,
+    beforeThin,
+    crop,
+  }: {
+    maxPoints?: number
+    preserve?: PointPreservation
+    withIntensity?: boolean
+    beforeThin?: (cloud: FullPointCloud) => void
+    /**
+     * Drop points outside this area (`pointCloudCrop.ts`) after `beforeThin` and before thinning.
+     * The whole file is still decoded. A cloud with no point in the crop comes back empty.
+     */
+    crop?: PointCloudCrop
+  } = {},
 ): Promise<PointCloud> {
   const bytes = asBytes(data)
   const header = readPointCloudHeader(bytes)
   const format = header.compressed ? 'laz' : 'las'
   let x: Float64Array, y: Float64Array, z: Float64Array, classification: Uint8Array
-  if (format === 'las') ({ x, y, z, classification } = decodeLas(bytes, header))
+  let intensity: Uint16Array | null = null,
+    pointSource: Uint16Array | null = null
+  if (format === 'las') ({ x, y, z, classification, intensity, pointSource } = decodeLas(bytes, header, withIntensity))
   else {
     const wb = await loadWhitebox()
     let xyz: Float64Array
@@ -258,12 +295,27 @@ export async function readPointCloud(
       const info = JSON.parse(wb.lidar_info(bytes, 'laz')) as { epsg?: number | null }
       header.epsg = info.epsg ?? null
     }
+    if (withIntensity)
+      try {
+        const read = wb.lidar_read_intensity(bytes, 'laz')
+        intensity = read.length === n ? read : null
+      } catch {
+        // A LAZ without a readable intensity is evidence without that term, not a failed import.
+        intensity = null
+      }
   }
   const sourceCount = x.length
   if (!sourceCount) throw Error('The point cloud has no points.')
+  beforeThin?.({ x, y, z, classification, intensity, pointSource })
+  let cropped: PointCloud['crop']
+  if (crop) {
+    const { mask, total, inside, margin, kept } = cropMask({ x, y, z, classification }, crop)
+    ;({ x, y, z, classification } = applyCropMask({ x, y, z, classification }, mask, kept))
+    cropped = { total, inside, margin, kept }
+  }
   let thinCellM: number | null = null
   let preservedPoints = 0
-  if (sourceCount > maxPoints) {
+  if (x.length > maxPoints) {
     const thinned = thinLowest({ x, y, z, classification }, maxPoints, preserve)
     ;({ x, y, z, classification } = thinned)
     thinCellM = thinned.cellM
@@ -283,6 +335,7 @@ export async function readPointCloud(
     sourceCount,
     thinCellM,
     preservedPoints,
+    ...(cropped ? { crop: cropped } : {}),
   }
 }
 
@@ -331,6 +384,22 @@ export function mergePointClouds(
     bounds: boundsOf(x, y, z),
     thinCellM,
     preservedPoints,
+    ...(clouds.some((c) => c.crop)
+      ? {
+          crop: clouds.reduce(
+            (sum, c) => {
+              const part = c.crop ?? { total: c.sourceCount, inside: c.sourceCount, margin: 0, kept: c.sourceCount }
+              return {
+                total: sum.total + part.total,
+                inside: sum.inside + part.inside,
+                margin: sum.margin + part.margin,
+                kept: sum.kept + part.kept,
+              }
+            },
+            { total: 0, inside: 0, margin: 0, kept: 0 },
+          ),
+        }
+      : {}),
   }
 }
 

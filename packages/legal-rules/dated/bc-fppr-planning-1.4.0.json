@@ -1,0 +1,51 @@
+{
+  "base": "bc-fppr-planning-1.4.0.json",
+  "historical": true,
+  "releases": [
+    {
+      "version": "1.4.20240715",
+      "file": "bc-fppr-planning-1.4.20240715.json",
+      "coverage": {
+        "from": "2024-07-15",
+        "through": "2025-12-31"
+      },
+      "texts": {
+        "instrument": "bc.fppr.2024-07-15_2025-10-26"
+      },
+      "description": "Dated release from the 2024 annual consolidation. The 2025 annual consolidation prints every cited section identically. This period starts with the July 2024 forest operations plan provisions and ends before the January 2026 repeal of section 92.1(3)(e).",
+      "rules": {
+        "objective-conflict": {
+          "id": "objective-conflict",
+          "title": "Conflict with an established objective",
+          "provision": "92.1",
+          "source": "instrument",
+          "scope": [
+            [
+              {
+                "fact": "applicable",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "when": [
+            [
+              {
+                "fact": "objective-conflict",
+                "op": "eq",
+                "value": true
+              }
+            ]
+          ],
+          "finding": "Conflict with an established objective needs a case-specific determination.",
+          "actions": [
+            {
+              "kind": "review",
+              "description": "Verify the approved FSP result or strategy, established objective, conflict, exemption and any conditions. Check the instruments and any declared area already in effect when the result or strategy was approved under subsection (3)."
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

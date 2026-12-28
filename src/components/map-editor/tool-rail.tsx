@@ -4,25 +4,8 @@ import { type ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 
-/**
- * Editor tool-rail chrome, faithful to tasmap's layout but theme-aware: the
- * vertical rail of round buttons, the secondary sub-button column, popover
- * panels, and the path-type preview tiles all follow the app's light/dark
- * theme via design-system tokens.
- */
-
-type MapToolRailProps = {
-  children: ReactNode
-  className?: string
-}
-
-/** Vertical dock of round tool buttons — tasmap's left tool rail. */
-export function MapToolRail({ children, className }: MapToolRailProps) {
-  return <div className={cn('absolute left-4 top-4 z-20 flex flex-col gap-3', className)}>{children}</div>
-}
-
 const RAIL_BUTTON_BASE =
-  'relative flex size-12 items-center justify-center rounded-full shadow-lg backdrop-blur transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-5'
+  'relative flex size-12 shrink-0 items-center justify-center rounded-full shadow-lg backdrop-blur transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-5'
 
 function railButtonClasses(active: boolean) {
   return cn(
@@ -30,46 +13,6 @@ function railButtonClasses(active: boolean) {
     active
       ? 'bg-background text-primary ring-2 ring-primary'
       : 'bg-background/95 text-foreground ring-1 ring-border hover:bg-accent',
-  )
-}
-
-type MapToolRailButtonProps = {
-  icon: ReactNode
-  label: string
-  active?: boolean
-  badge?: boolean
-  onClick?: () => void
-  flyout?: ReactNode
-  flyoutOpen?: boolean
-}
-
-/** A round 48px rail button (theme-aware). */
-export function MapToolRailButton({
-  icon,
-  label,
-  active = false,
-  badge = false,
-  onClick,
-  flyout,
-  flyoutOpen = false,
-}: MapToolRailButtonProps) {
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={onClick}
-        title={label}
-        aria-label={label}
-        aria-pressed={active}
-        className={railButtonClasses(active)}
-      >
-        {icon}
-        {badge ? (
-          <span className="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-primary shadow ring-2 ring-background" />
-        ) : null}
-      </button>
-      {flyout && flyoutOpen ? <div className="absolute left-full top-0 z-30 ml-3">{flyout}</div> : null}
-    </div>
   )
 }
 
@@ -111,7 +54,12 @@ export function MapSubToolButton({
 /** Popover card for editor submenus — uses the design-system popover surface. */
 export function MapEditorPanel({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={cn('rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-2xl', className)}>
+    <div
+      className={cn(
+        'max-w-full rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-2xl',
+        className,
+      )}
+    >
       {children}
     </div>
   )

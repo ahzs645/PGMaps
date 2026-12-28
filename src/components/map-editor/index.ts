@@ -13,7 +13,7 @@ export {
 } from './editor-core'
 export { IconifyIcon, MarkerGlyph, searchIconify, DEFAULT_MARKER_ICONS } from './iconify'
 export { MapColorPicker } from './color-picker'
-export { MapToolRail, MapToolRailButton, MapSubToolButton, MapEditorPanel, PathPreviewSwatch } from './tool-rail'
+export { MapSubToolButton, MapEditorPanel, PathPreviewSwatch } from './tool-rail'
 export { useMapEditor, type MapEditorController, type EditorTool, type EditorTheme } from './use-map-editor'
 export { MarkerFlyout } from './MarkerFlyout'
 export { PathFlyout } from './PathFlyout'

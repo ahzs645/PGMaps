@@ -1,0 +1,355 @@
+.cloudburst {
+  --ink: #203f39;
+  --line: #54401f26;
+  position: relative;
+  height: 100%;
+  min-height: 440px;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--ink);
+  user-select: none;
+  container-type: size;
+}
+.cb-map {
+  position: absolute;
+  inset: 7% 1% max(13%, 108px);
+}
+/* The weather overlay sits inside the page margins. Soften the cloud
+   bank at those boundaries without fading the terrain underneath. */
+.cb-map canvas[aria-hidden='true'] {
+  mask-image:
+    linear-gradient(to bottom, transparent, black 38px),
+    linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent);
+  mask-composite: intersect;
+}
+.cb-top,
+.cb-bottom,
+.cb-footer {
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.cb-top {
+  top: 4%;
+  align-items: flex-start;
+}
+.cb-heading h1 {
+  font:
+    600 clamp(32px, 4cqw, 54px)/1 Georgia,
+    serif;
+  letter-spacing: -0.05em;
+}
+.cb-heading div {
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+  margin: 0.62rem 0 0 0.15rem;
+  font-size: 0.88rem;
+  font-weight: 550;
+}
+.cb-controls,
+.cb-modes {
+  display: flex;
+  pointer-events: auto;
+  align-items: center;
+  gap: 2px;
+  background: #fffdf4ed;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px;
+  box-shadow:
+    0 2px 5px #4f340b0a,
+    0 6px 22px #7051200d;
+}
+.cb-controls button,
+.cb-modes button {
+  color: var(--ink);
+  background: transparent;
+  border-radius: 999px;
+  gap: 0.45rem;
+  font-size: 14px;
+  height: 42px;
+  min-width: 42px;
+}
+.cb-controls svg,
+.cb-modes svg {
+  width: 19px;
+  height: 19px;
+}
+.cb-controls button:hover,
+.cb-modes button:hover {
+  background: #ece9d7;
+  color: var(--ink);
+}
+.cb-controls button[aria-expanded='true'],
+.cb-modes button[aria-pressed='true'] {
+  background: #204c43;
+  color: white;
+  box-shadow: 0 2px 5px #1a3f3830;
+}
+.cb-zoom {
+  position: absolute;
+  right: 3%;
+  top: 48%;
+  transform: translateY(-50%);
+  flex-direction: column;
+}
+.cb-bottom {
+  bottom: 5%;
+  align-items: flex-end;
+}
+.cb-tools {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 13px;
+  width: max-content;
+  max-width: 95cqw;
+}
+.cb-tools p {
+  font-size: 15px;
+  font-weight: 500;
+  text-align: center;
+}
+.cb-modes {
+  padding: 5px;
+}
+.cb-modes button {
+  padding: 0 22px;
+  font-weight: 600;
+}
+.cb-scale,
+.cb-water {
+  width: clamp(116px, 14vw, 186px);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cb-scale {
+  display: grid;
+  grid-template-columns: auto auto;
+  row-gap: 6px;
+}
+.cb-scale strong {
+  grid-column: 1/-1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-size: 10px;
+}
+.cb-scale div {
+  grid-column: 1/-1;
+  height: 8px;
+  box-shadow: inset 0 0 0 1px #644c2726;
+}
+.cb-scale span:last-child {
+  text-align: right;
+}
+.cb-water {
+  text-align: right;
+}
+.cb-water > div:first-child,
+.cb-water button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  pointer-events: auto;
+}
+.cb-water button {
+  padding: 4px 0;
+}
+.cb-water button:disabled {
+  opacity: 0.52;
+}
+.cb-meter {
+  height: 6px;
+  background: #59452122;
+  margin: 3px 0 1px;
+}
+.cb-meter div {
+  height: 100%;
+  background: #258ecb;
+}
+.cb-status {
+  position: absolute;
+  left: 50%;
+  top: 5%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 15px;
+  background: #fffdf4f2;
+  font-size: 13px;
+}
+.cb-footer {
+  align-items: center;
+  bottom: 1.1%;
+  font-size: 10px;
+  color: #526054;
+}
+.cb-footer button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+@container (max-width: 767px) {
+  .cb-top {
+    top: max(68px, 9%);
+    align-items: center;
+  }
+  .cb-heading h1 {
+    display: none;
+  }
+  .cb-heading div {
+    font-size: 14px;
+    margin: 0;
+    max-width: 50cqw;
+    line-height: 1.2;
+  }
+  .cb-gallery span {
+    display: none;
+  }
+  .cb-gallery {
+    padding: 0;
+  }
+  .cb-map {
+    inset: 18% 0 max(26%, 185px);
+  }
+  .cb-zoom {
+    top: 17%;
+    transform: none;
+    right: auto;
+    left: 3%;
+    flex-direction: row;
+  }
+  .cb-zoom button {
+    height: 40px;
+    min-width: 40px;
+  }
+  .cb-bottom {
+    bottom: calc(136px + env(safe-area-inset-bottom));
+    align-items: center;
+  }
+  .cb-tools {
+    bottom: auto;
+    top: calc(100% + 8px);
+    gap: 8px;
+  }
+  .cb-tools p {
+    font-size: 13px;
+  }
+  .cb-modes button {
+    padding: 0 13px;
+  }
+  .cb-water {
+    width: auto;
+  }
+  .cb-water button {
+    margin-left: 8px;
+    min-height: 38px;
+  }
+  .cb-meter {
+    height: 4px;
+    margin: 0;
+  }
+  .cb-status {
+    top: 25%;
+    width: max-content;
+    max-width: 78%;
+    z-index: 1;
+  }
+  .cb-footer {
+    font-size: 9px;
+    gap: 8px;
+    bottom: calc(7px + env(safe-area-inset-bottom));
+  }
+}
+@container (max-height: 560px) and (min-width: 600px) {
+  .cb-top {
+    top: 4%;
+    left: 9%;
+  }
+  .cb-map {
+    inset: 3% 3% 21%;
+  }
+  .cb-heading h1 {
+    font-size: 28px;
+  }
+  .cb-tools {
+    gap: 5px;
+  }
+  .cb-tools p {
+    font-size: 12px;
+  }
+  .cb-modes button {
+    height: 34px;
+  }
+}
+
+.cb-map canvas:focus:not(:focus-visible) {
+  outline: none;
+}
+.cb-map canvas:focus-visible {
+  outline: 2px dashed #20594f;
+  outline-offset: -3px;
+}
+@container (max-width: 599px) and (max-height:760px) {
+  .cb-zoom {
+    top: auto;
+    bottom: calc(195px + env(safe-area-inset-bottom));
+  }
+  .cb-top {
+    top: 60px;
+  }
+  .cb-map {
+    inset: 112px 0 194px;
+  }
+  .cb-tools p {
+    font-size: 12px;
+  }
+  .cb-tools {
+    gap: 5px;
+  }
+}
+@container (max-width: 359px) {
+  .cb-modes button {
+    padding: 0 8px;
+  }
+  .cb-scale {
+    width: 100px;
+    font-size: 11px;
+  }
+  .cb-heading div {
+    font-size: 12px;
+  }
+}
+
+@container (min-width: 850px) and (min-height: 620px) {
+  .cb-map {
+    --cloud-compass-top: -6%;
+    --cloud-compass-right: calc(50% - 27px);
+    inset: 7% 1% max(9%, 80px);
+  }
+  .cb-tools p {
+    position: absolute;
+    bottom: calc(87cqh - 32px);
+    white-space: nowrap;
+    color: #574f44;
+  }
+  .cb-status {
+    top: calc(8cqh + 2px);
+  }
+  .cb-status ~ .cb-bottom .cb-tools p {
+    visibility: hidden;
+  }
+}

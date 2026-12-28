@@ -1,8 +1,13 @@
+import { CAMERA_PARAM } from './mapCamera'
+import { COVERAGE_LINK_PARAMS } from '@/lib/lidar/coverageLink'
 import { ANALYSIS_MODES, type AnalysisMode } from './analysisWorkflows'
 
 export const LIDAR_BASE = '/dev/lidar/'
 export type LidarToolId =
+  | 'coverage'
   | 'canopy'
+  | 'maps'
+  | 'tiles'
   | 'trees'
   | 'forestry'
   | 'species'
@@ -11,7 +16,9 @@ export type LidarToolId =
   | 'compare'
   | 'volume'
   | 'inventory'
+  | 'forsite'
   | 'data'
+  | 'catalogue'
 export interface LidarTool {
   id: LidarToolId
   title: string
@@ -21,6 +28,23 @@ export interface LidarTool {
   defaultMode: AnalysisMode | null
 }
 export const LIDAR_TOOLS: LidarTool[] = [
+  {
+    id: 'coverage',
+    title: 'BC coverage',
+    description: "Where BC has LiDAR, which products and grids cover a place, and each tile's download.",
+    outputs: 'LidarBC index · point clouds · DEM · DSM · 1:2,500–1:20,000 grids',
+    modes: [],
+    defaultMode: null,
+  },
+  {
+    id: 'catalogue',
+    title: 'LiDAR catalogue (STAC)',
+    description:
+      'Every LidarBC flight over an area with file sizes, DSMs and streamable COPC copies, and UAV imagery, from a STAC search.',
+    outputs: 'DEM · DSM · LAZ · COPC · UAV orthophotos · file lists',
+    modes: [],
+    defaultMode: null,
+  },
   {
     id: 'data',
     title: 'Import & data',
@@ -32,8 +56,16 @@ export const LIDAR_TOOLS: LidarTool[] = [
   {
     id: 'inventory',
     title: 'Tree inventory',
-    description: 'Inspect crown attributes, modelled diameter and volume, and polygon summaries.',
-    outputs: 'ForestTools · neural candidates · stand tables · reviews',
+    description: 'Run a property inventory from a boundary and canopy heights or inspect individual crowns.',
+    outputs: 'Hybrid inventory · stand polygons · tree and log tables',
+    modes: [],
+    defaultMode: null,
+  },
+  {
+    id: 'forsite',
+    title: 'Forest inventory',
+    description: 'Explore the LiDAR workshop with live BC examples and the full slide index.',
+    outputs: 'Tree search · inventory · terrain · planning',
     modes: [],
     defaultMode: null,
   },
@@ -60,6 +92,24 @@ export const LIDAR_TOOLS: LidarTool[] = [
     outputs: 'Heatmaps · 1 m detail · height profiles',
     modes: ['canopy-height', 'canopy-density', 'strata'],
     defaultMode: 'canopy-height',
+  },
+  {
+    id: 'maps',
+    title: 'Canopy vs maps',
+    description:
+      "Set the tile's own LiDAR canopy height beside Meta CHM v2 and ETH 2020, read live over the same ground.",
+    outputs: 'Linked maps · 10 m differences · bias, MAE and r by height',
+    modes: [],
+    defaultMode: null,
+  },
+  {
+    id: 'tiles',
+    title: 'Canopy from your tiles',
+    description:
+      'Choose a folder of LidarBC point cloud tiles and make a 1 m canopy height model of each in this browser, by FAIB’s method.',
+    outputs: 'GeoTIFF a tile · VRT mosaic · edges joined across tiles · resumes',
+    modes: [],
+    defaultMode: null,
   },
   {
     id: 'trees',
@@ -129,6 +179,44 @@ export function resolveLidarRoute(pathname: string, search: string) {
       ? params.get('family')
       : null
   const inspect = family === 'neural' && params.get('inspect') === 'trees' ? '&inspect=trees' : ''
-  const canonical = `${toolPath(tool?.id, mode)}${panel && tool?.id === 'buildings' ? `${mode !== tool.defaultMode ? '&' : '?'}panel=roofs` : ''}${family ? `?family=${family}` : ''}${inspect}`
+  let canonical = `${toolPath(tool?.id, mode)}${panel && tool?.id === 'buildings' ? `${mode !== tool.defaultMode ? '&' : '?'}panel=roofs` : ''}${family ? `?family=${family}` : ''}${inspect}`
+  if (tool?.id === 'inventory' && params.get('property') === '1') {
+    canonical += '?property=1'
+    const stock = params.get('stock')
+    if (stock === 'biomass' || stock === 'carbon') canonical += '&stock=' + stock
+  }
+  if (tool?.id === 'inventory' && params.get('stems') === '1' && !canonical.includes('stock='))
+    canonical += (canonical.includes('?') ? '&' : '?') + 'stems=1'
+  if (tool?.id === 'forsite') {
+    const lesson = params.get('example')
+    const site = params.get('site')
+    const q = new URLSearchParams()
+    if (lesson && /^[a-z]{1,24}$/.test(lesson)) q.set('example', lesson)
+    if (site && ['quesnel', 'thompson', 'omineca'].includes(site)) q.set('site', site)
+    if (q.has('example') && params.get('variant') === 'test') q.set('variant', 'test')
+    const peak = params.get('peak')
+    if (lesson === 'search' && peak && /^RP\d{1,7}$/.test(peak)) q.set('peak', peak)
+    const crown = params.get('crown')
+    if (lesson === 'search' && site === 'quesnel' && !q.has('peak') && crown && /^\d{7}\.5,\d{6}\.5$/.test(crown))
+      q.set('crown', crown)
+    const plot = params.get('plot')
+    if (lesson === 'drone' && plot && /^EN\d{5}_\d{2}$/.test(plot)) q.set('plot', plot)
+    if (params.get('guide') === 'hybrid') q.set('guide', 'hybrid')
+    if (q.toString()) canonical += '?' + q.toString()
+  }
+  // A shared map view survives normalising the rest of the address.
+  const camera = params.get(CAMERA_PARAM)
+  if (camera)
+    canonical = `${canonical}${canonical.includes('?') ? '&' : '?'}${CAMERA_PARAM}=${encodeURIComponent(camera)}`
+  // A link into the coverage tool with an area chosen (`coverageLink.ts`) keeps its area.
+  if (tool?.id === 'coverage')
+    for (const name of COVERAGE_LINK_PARAMS) {
+      const value = params.get(name)
+      if (value) canonical = `${canonical}${canonical.includes('?') ? '&' : '?'}${name}=${encodeURIComponent(value)}`
+    }
+  // The catalogue's links keep what they carry: a COPC address into Import & data, an area into the catalogue.
+  const carried = tool?.id === 'data' ? 'copc' : tool?.id === 'catalogue' ? 'area' : null
+  const value = carried && params.get(carried)
+  if (value) canonical = `${canonical}${canonical.includes('?') ? '&' : '?'}${carried}=${encodeURIComponent(value)}`
   return { tool, mode, panel, valid, canonical }
 }

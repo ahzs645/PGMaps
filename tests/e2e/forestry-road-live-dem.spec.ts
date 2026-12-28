@@ -1,10 +1,12 @@
+import { openWorkbench } from './road-workbench'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { analyzeRoad, distance } from '../../src/pages/dev-forestry-roads/engine'
 import { corridorFrame } from '../../src/pages/dev-forestry-roads/corridorOptimizer'
 import { loadRaster, terrainBounds, terrainFromMetadata } from '../../src/pages/dev-forestry-roads/terrain'
 import type { Coordinate, RoadProject } from '../../src/pages/dev-forestry-roads/types'
-import { expandRoadSection } from './road-sidebar'
+import { expandRoadSection, openRoadPanel } from './road-sidebar'
+import { choose } from './styled-select'
 
 // Opt-in real-data workflow. See docs/forestry-road-workflow-check.md for the download command.
 const demPath = process.env.PGMAPS_ROAD_DEM_PATH
@@ -92,14 +94,15 @@ for (const [site, u, v] of [
       [100, 0],
     ].map((p) => frame.fromXY([p[0], p[1]]))
 
-    await page.goto('/dev/forestry/road-design')
+    await openWorkbench(page, '/dev/forestry/road-design')
     await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
     await page.getByRole('tab', { name: 'Terrain', exact: true }).click()
+    await openRoadPanel(page, 'Import options')
     await page
       .getByLabel('Imported DEM vertical datum (metres)', { exact: true })
       .fill(imported.metadata.verticalReference)
     const chooser = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: 'Import GeoTIFF, LAS or LAZ', exact: true }).click()
+    await page.getByRole('button', { name: 'Import GeoTIFF, LAS, LAZ or RoadEng', exact: true }).click()
     await (await chooser).setFiles({ name: 'pg-regional-dem.tif', mimeType: 'image/tiff', buffer: bytes })
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
     await expect(page.getByRole('complementary', { name: 'Road design controls' })).toContainText('pg-regional-dem.tif')
@@ -123,7 +126,7 @@ for (const [site, u, v] of [
       ['shortest', 25],
     ] as const) {
       await expandRoadSection(page, 'road-route-tools')
-      await page.getByLabel('Corridor optimization objective', { exact: true }).selectOption(objective)
+      await choose(page.getByLabel('Corridor optimization objective', { exact: true }), objective)
       await page.getByLabel('Corridor half-width metres', { exact: true }).fill(String(halfWidth))
       await page.getByRole('button', { name: 'Optimize sketched corridor', exact: true }).click()
       const failure = page.getByRole('alert').filter({ hasText: /budget|No verified candidate|Candidate failed/i })
@@ -148,6 +151,7 @@ for (const [site, u, v] of [
     expect(horizontal.alignments.find((a) => a.id === original.id)).toEqual(original)
     expect(horizontal.alignments).toHaveLength(before.alignments.length + 1)
 
+    await openRoadPanel(page, 'Optimize vertical profile')
     await page.getByRole('button', { name: 'Optimize profile (K 4)', exact: true }).click()
     await expect(page.getByLabel('Road name', { exact: true })).toHaveValue(/optimized profile$/, { timeout: 60000 })
     const optimized = await save(page, info.outputPath('optimized.road.json'))
@@ -187,8 +191,8 @@ for (const [site, u, v] of [
         }),
       )
       .toBe(active.id)
-    await page.goto('/dev/forestry/road-design')
-    await expect(page.getByLabel('Active road', { exact: true })).toHaveValue(active.id)
+    await openWorkbench(page, '/dev/forestry/road-design')
+    await expect(page.getByLabel('Active road', { exact: true })).toHaveAttribute('data-value', active.id)
     expect(await save(page)).toEqual(optimized)
     // A fresh browser context has no autosave and no network access. Reopen the actual downloaded project.
     const fresh = await context
@@ -201,12 +205,12 @@ for (const [site, u, v] of [
       await reopened.route('https://**', (route) =>
         new URL(route.request().url()).origin === appOrigin ? route.continue() : route.abort(),
       )
-      await reopened.goto(new URL('/dev/forestry/road-design?example=training', page.url()).href)
+      await openWorkbench(reopened, new URL('/dev/forestry/road-design?example=training', page.url()).href)
       await expect(reopened.getByRole('button', { name: 'Open', exact: true })).toBeEnabled()
       const open = reopened.waitForEvent('filechooser')
       await reopened.getByRole('button', { name: 'Open', exact: true }).click()
       await (await open).setFiles(info.outputPath('optimized.road.json'))
-      await expect(reopened.getByLabel('Active road', { exact: true })).toHaveValue(active.id)
+      await expect(reopened.getByLabel('Active road', { exact: true })).toHaveAttribute('data-value', active.id)
       expect(await save(reopened)).toEqual(optimized)
       await expect(reopened.getByTestId('road-profile-chart')).toBeVisible()
       await expect(reopened.getByTestId('road-section-chart')).toBeVisible()

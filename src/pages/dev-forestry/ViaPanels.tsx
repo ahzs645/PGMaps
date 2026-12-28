@@ -1,11 +1,18 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { visibleNetBlocks } from './visibleNetBlocks'
+import { CheckboxField, StyledSelect } from '@/components/ui/form-field'
+import { formatMeasure, formatPercentValue } from '@/lib/format'
 import type { ReactNode } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { ChevronRight } from 'lucide-react'
+import { insetBox } from '@/components/ui/inset-box'
 import { InlineAlert, KeyValueRows } from '@/components/ui/map-panels'
 import { StatGroup, type StatItem } from '@/components/ui/stat-group'
+import { InfoTip } from '@/components/ui/info-tip'
+import { cn } from '@/lib/utils'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 
+import { runFigures } from './runFigures'
 import type { AnalysisResult } from './types'
 import {
   DESIGN_ELEMENTS,
@@ -27,14 +34,17 @@ import {
   type ViaStepStatus,
   type ViewpointTypeId,
 } from './via'
+import { LAYOUT_STAGES, type LayoutStage } from './fieldChecklist'
 import { viewpointImportance } from './vqe'
+import { greenUpBasisLine, runGreenUpBasis } from './greenUp'
+import { runExistingBasis } from './existingBasis'
 import { VISUAL_QUALITY_CLASSES, visualQualityClass, type VisualQualityClassId } from './vqo'
 
 const SELECT_CLASS =
   'h-8 w-full rounded-md border border-border bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring touch:h-10'
 
 function percent(value: number | null | undefined, digits = 1): string {
-  return value === null || value === undefined || !Number.isFinite(value) ? '—' : `${value.toFixed(digits)}%`
+  return formatPercentValue(value, { minimumFractionDigits: digits, maximumFractionDigits: digits, fallback: '—' })
 }
 
 /** Whether an alteration of class `id` satisfies an objective — the same or less altered. */
@@ -53,13 +63,39 @@ function classCode(id: VisualQualityClassId | null | undefined): string {
 
 type OnReviewChange = (patch: Partial<ViaReview>) => void
 
-function ChoiceField({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+/**
+ * `hint` is printed under the control and is for a value the reader needs in view (what the run
+ * measured); `tip` is the explanation or prompt, behind an (i) beside the label.
+ */
+function ChoiceField({
+  label,
+  hint,
+  tip,
+  children,
+}: {
+  label?: string
+  hint?: ReactNode
+  tip?: ReactNode
+  children: ReactNode
+}) {
+  // The (i) sits outside the label, so a click on the label's text still reaches the control.
   return (
-    <label className="block">
-      <span className="mb-1 block text-[11px] font-medium text-muted-foreground">{label}</span>
-      {children}
-      {hint && <span className="mt-1 block text-[10px] leading-4 text-muted-foreground">{hint}</span>}
-    </label>
+    <div className="relative">
+      <label className="block">
+        {label && (
+          <span className={cn('mb-1 block text-2xs font-medium text-muted-foreground', tip ? 'pr-5' : undefined)}>
+            {label}
+          </span>
+        )}
+        {children}
+        {hint && <span className="mt-1 block text-3xs leading-4 text-muted-foreground">{hint}</span>}
+      </label>
+      {label && tip && (
+        <InfoTip label={`About ${label.toLowerCase()}`} className="absolute -top-1 right-0">
+          {tip}
+        </InfoTip>
+      )}
+    </div>
   )
 }
 
@@ -75,6 +111,10 @@ type HeadlineProps = {
   onOpenStep: (step: ViaStepId) => void
   /** The step on screen; the "Next" prompt is not shown for the step already open. */
   activeStep?: ViaStepId
+  /** Pre- or post-layout: what the whole assessment, and every report from it, is of. */
+  stage?: { value: LayoutStage; onChange: (stage: LayoutStage) => void }
+  /** The views of interest the export draws (`isIncluded`) and how many are captured: step 2's progress. */
+  views?: { included: number; captured: number }
 }
 
 /**
@@ -82,7 +122,16 @@ type HeadlineProps = {
  * Table 7 rating once there is one, and until then the numbers so far and the
  * next thing the handbook asks for.
  */
-export function ViaHeadline({ assessment, stale, landformName, statuses, onOpenStep, activeStep }: HeadlineProps) {
+export function ViaHeadline({
+  assessment,
+  stale,
+  landformName,
+  statuses,
+  onOpenStep,
+  activeStep,
+  stage,
+  views,
+}: HeadlineProps) {
   const next = VIA_STEPS.find((step) => statuses[step.id] === 'current') ?? null
   const rating = assessment?.rating ?? null
 
@@ -112,51 +161,91 @@ export function ViaHeadline({ assessment, stale, landformName, statuses, onOpenS
         },
       ]
     : []
+  if (views && (assessment || views.included > 0))
+    stats.push({
+      label: 'Views captured',
+      value: views.included ? `${views.captured}/${views.included}` : '—',
+      note: !views.included ? 'none planned' : views.captured === views.included ? 'ready to export' : 'needs capture',
+      tone: views.included ? 'default' : 'muted',
+    })
 
   return (
-    <section className="border-b border-border bg-background/95 p-4" aria-label="VIA headline result">
-      <div className="flex items-start justify-between gap-3">
+    <section className="border-b border-border bg-background/95 p-3" aria-label="VIA headline result">
+      {/* On a phone the sheet's Hide panel button sits over this row's right end. */}
+      <div className="flex items-start justify-between gap-3 max-md:pr-11">
         <div className="min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">VIA rating</p>
-          <p className="mt-0.5 text-xl font-bold text-foreground" data-via-rating={rating?.id ?? 'none'}>
+          <p className="text-3xs font-medium uppercase tracking-wide text-muted-foreground">VIA rating</p>
+          <p className="text-base font-semibold leading-6 text-foreground" data-via-rating={rating?.id ?? 'none'}>
             {rating ? rating.label : assessment ? 'Not rated yet' : 'No landform yet'}
           </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="text-2xs text-muted-foreground">
             {assessment
               ? `${assessment.objective.label} objective${landformName ? ` · ${landformName}` : ''}`
               : 'Choose or draw the landform the proposal sits on to set its objective.'}
           </p>
         </div>
-        {rating ? (
-          <Badge tone={rating.tone} variant="solid" size="sm">
-            {rating.definitionAchieved
-              ? 'Definition achieved'
-              : rating.id === 'inconclusive'
-                ? 'On the boundary'
-                : 'Definition not achieved'}
-          </Badge>
-        ) : assessment?.numericalProvisional ? (
-          <Badge tone="warning" size="sm">
-            Provisional
-          </Badge>
-        ) : null}
+        <div className="flex shrink-0 items-center gap-1">
+          {rating ? (
+            <Badge tone={rating.tone} variant="solid" size="sm">
+              {rating.definitionAchieved
+                ? 'Definition achieved'
+                : rating.id === 'inconclusive'
+                  ? 'On the boundary'
+                  : 'Definition not achieved'}
+            </Badge>
+          ) : assessment?.numericalProvisional ? (
+            <Badge tone="warning" size="sm">
+              Provisional
+            </Badge>
+          ) : null}
+        </div>
       </div>
 
-      {stale && (
-        <p role="alert" className="mt-3 rounded-md border border-amber-500 p-2 text-xs text-foreground">
-          Scene changed — rerun the analysis. Previous results, road preview and assessed exports are unavailable until
-          the run matches this scene.
-        </p>
+      {stage && (
+        <div className="mt-2 flex items-center gap-2" data-via-stage={stage.value}>
+          <span className="text-3xs font-medium uppercase tracking-wide text-muted-foreground">Stage</span>
+          <SegmentedControl<LayoutStage>
+            size="sm"
+            fullWidth={false}
+            label="VIA stage"
+            value={stage.value}
+            onChange={stage.onChange}
+            options={LAYOUT_STAGES.map((entry) => ({ value: entry.id, label: entry.label, title: entry.meaning }))}
+          />
+          <InfoTip label="About the VIA stage">
+            Pre-layout: the VIA is done on the proposed boundary and goes to the layout crew as the field brief (step
+            2), so wildlife tree patches, leave trees and the boundary are placed for the view. Post-layout: done on the
+            boundary as traversed. A desk run is pre-layout until you say otherwise. The stage is printed on the field
+            brief and the block note.
+          </InfoTip>
+        </div>
       )}
 
-      {stats.length > 0 && <StatGroup className="mt-3" variant="tiles" size="sm" columns={3} items={stats} />}
+      {stale && (
+        <InlineAlert className="mt-3" tone="warning">
+          Scene changed — rerun the analysis. Previous results, road preview and assessed exports are unavailable until
+          the run matches this scene.
+        </InlineAlert>
+      )}
+
+      {stats.length > 0 && (
+        <StatGroup
+          className="mt-2"
+          variant="tiles"
+          size="sm"
+          columns={stats.length === 4 ? 4 : 3}
+          // Tiles are cards: one step above the sidebar they sit on. A label wraps rather than clip ("Measured (X)",
+          // "Views captured" in a quarter-width tile).
+          items={stats.map((stat) => ({ ...stat, wrapLabel: true, className: 'bg-card' }))}
+        />
+      )}
 
       {!rating &&
         assessment?.reviewStarted &&
         assessment.initialPercent === null &&
         !assessment.numericalProvisional &&
         !stale && (
-          <p className="mt-2 text-[11px] leading-4 text-muted-foreground">
+          <p className="mt-2 text-2xs leading-4 text-muted-foreground">
             Your step 4 review is saved. Runs are not kept between visits; run the simulation again to rate it.
           </p>
         )}
@@ -169,7 +258,7 @@ export function ViaHeadline({ assessment, stale, landformName, statuses, onOpenS
       )}
 
       {rating && (
-        <p className="mt-2 text-[11px] leading-4 text-muted-foreground">
+        <p className="mt-2 text-2xs leading-4 text-muted-foreground">
           {rating.meaning}
           {rating.measuresDisagree &&
             ' The ocular and numerical measures disagree; the handbook makes the ocular class the deciding one, so explain why in the rationale.'}
@@ -179,13 +268,13 @@ export function ViaHeadline({ assessment, stale, landformName, statuses, onOpenS
       {next && next.id !== activeStep && (
         // One line: the tab bar below already marks the current step, so this
         // only says what is left there and takes you to it.
+        // Named by what it shows, and wrapping rather than clipping the step it names.
         <button
           type="button"
           onClick={() => onOpenStep(next.id)}
-          aria-label={`Go to step ${next.number}`}
-          className="mt-3 flex w-full items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-2 py-1.5 text-left text-xs text-foreground hover:bg-primary/10 touch:min-h-10"
+          className="mt-2 flex w-full items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-2 py-1.5 text-left text-xs text-foreground hover:bg-primary/10 touch:min-h-10"
         >
-          <span className="min-w-0 flex-1 truncate">
+          <span className="min-w-0 flex-1">
             <span className="font-semibold">Next: step {next.number}</span>
             <span className="text-muted-foreground">
               {' · '}
@@ -204,30 +293,39 @@ export function ViaHeadline({ assessment, stale, landformName, statuses, onOpenS
 // ---------------------------------------------------------------------------
 // Step 2 — 3.2.1 viewpoint type
 
+/** The run's 3.2.1 estimate and how it was read, or why there is none (`viewpointImportance`). */
+export function viewpointTypeEstimate(
+  result: AnalysisResult | null,
+  speedKmh: number,
+): { rating: ViewpointTypeId | null; hint: string | null } {
+  const computed = result && result.stations.length > 1 ? viewpointImportance(result, { speedKmh }) : null
+  if (!computed) return { rating: null, hint: null }
+  if (!computed.rating) return { rating: null, hint: 'Nothing proposed is in view from the road in this run.' }
+  return {
+    rating: computed.rating,
+    hint: `From the run: type ${computed.rating}, about ${Math.round(computed.exposedSeconds)} s in view at ${speedKmh} km/h. Types 4 and 5 are land uses a terrain model cannot see; choose them if they apply.`,
+  }
+}
+
+/** 3.2.1 for a road assessed with no view of interest stood at; a view of interest keeps its own type in its row. */
 export function ViewpointTypeField({
   result,
   review,
   speedKmh,
   onChange,
+  hideLabel = false,
 }: {
   result: AnalysisResult | null
   review: ViaReview
   speedKmh: number
   onChange: OnReviewChange
+  /** Leave the label to a section heading that already names the field. */
+  hideLabel?: boolean
 }) {
-  const computed = result && result.stations.length > 1 ? viewpointImportance(result, { speedKmh }) : null
+  const estimate = viewpointTypeEstimate(result, speedKmh)
   return (
-    <ChoiceField
-      label="Viewpoint type (handbook 3.2.1)"
-      hint={
-        computed
-          ? computed.rating
-            ? `From the run: type ${computed.rating}, about ${Math.round(computed.exposedSeconds)} s in view at ${speedKmh} km/h. Types 4 and 5 are land uses a terrain model cannot see; choose them if they apply.`
-            : 'Nothing proposed is in view from the road in this run.'
-          : 'Run the simulation to estimate how long the proposal is in view.'
-      }
-    >
-      <NativeSelect
+    <ChoiceField label={hideLabel ? undefined : 'Viewpoint type (handbook 3.2.1)'} hint={estimate.hint}>
+      <StyledSelect
         className={SELECT_CLASS}
         aria-label="Viewpoint type"
         value={review.viewpointType ?? ''}
@@ -236,14 +334,14 @@ export function ViewpointTypeField({
         }
       >
         <option value="">
-          {computed?.rating ? `Use the run's estimate (type ${computed.rating})` : 'Not recorded'}
+          {estimate.rating ? `Use the run's estimate (type ${estimate.rating})` : 'Not recorded'}
         </option>
         {VIEWPOINT_TYPES.map((type) => (
           <option key={type.id} value={type.id}>
             {type.id}. {type.label}
           </option>
         ))}
-      </NativeSelect>
+      </StyledSelect>
     </ChoiceField>
   )
 }
@@ -265,12 +363,8 @@ export function OcularAssessmentFields({
   const result = assessment.ocular
   return (
     <div className="space-y-3" aria-label="Ocular assessment">
-      <p className="text-[11px] leading-4 text-muted-foreground">
-        The primary measure. Look at the after-harvest road view at the scale a traveller sees it and describe the
-        alteration — every existing opening not yet greened up included. The model does not fill these in.
-      </p>
       <ChoiceField label="Ease of seeing">
-        <NativeSelect
+        <StyledSelect
           className={SELECT_CLASS}
           aria-label="Ease of seeing"
           value={ocular.visibleness ?? ''}
@@ -282,10 +376,10 @@ export function OcularAssessmentFields({
               {term.label}
             </option>
           ))}
-        </NativeSelect>
+        </StyledSelect>
       </ChoiceField>
       <ChoiceField label="Scale, relative to the landform">
-        <NativeSelect
+        <StyledSelect
           className={SELECT_CLASS}
           aria-label="Scale relative to the landform"
           value={ocular.scale ?? ''}
@@ -297,10 +391,10 @@ export function OcularAssessmentFields({
               {term.label}
             </option>
           ))}
-        </NativeSelect>
+        </StyledSelect>
       </ChoiceField>
       <ChoiceField label="Shape">
-        <NativeSelect
+        <StyledSelect
           className={SELECT_CLASS}
           aria-label="Shape"
           value={ocular.shape ?? ''}
@@ -312,20 +406,20 @@ export function OcularAssessmentFields({
               {term.label}
             </option>
           ))}
-        </NativeSelect>
+        </StyledSelect>
       </ChoiceField>
-      <label className="flex items-start gap-2 text-[11px] leading-4 text-muted-foreground">
-        <input
-          type="checkbox"
-          className="mt-0.5 h-3.5 w-3.5"
+      <div className="flex items-start gap-1">
+        <CheckboxField
+          className="flex-1"
+          label={<span className="text-2xs font-medium">On the class boundary</span>}
           checked={ocular.onBoundary === true}
-          onChange={(event) => setOcular({ onBoundary: event.target.checked })}
+          onCheckedChange={(onBoundary) => setOcular({ onBoundary })}
         />
-        <span>
-          <span className="font-medium text-foreground">On the class boundary.</span> The alteration sits between{' '}
-          {assessment.objective.label.toLowerCase()} and the next more-altered class. Table 7 rates this Inconclusive.
-        </span>
-      </label>
+        <InfoTip label="About the class boundary">
+          The alteration sits between {assessment.objective.label.toLowerCase()} and the next more-altered class. Table
+          7 rates this Inconclusive.
+        </InfoTip>
+      </div>
       {result && (
         <InlineAlert
           tone={achieves(result.classId, assessment.objective.id) && !result.onBoundary ? 'success' : 'warning'}
@@ -343,16 +437,19 @@ export function OcularAssessmentFields({
 export function NumericalAssessmentSummary({
   assessment,
   result,
+  blockNames = {},
 }: {
   assessment: ViaAssessment
   result: AnalysisResult | null
+  /** Block names by id, for the visible net block rows. */
+  blockNames?: Readonly<Record<string, string>>
 }) {
-  const breakdown = result?.quality?.numericalReady ? result.perspectiveAlteration : null
+  const breakdown = runFigures(result).perspective
   if (!breakdown) {
     return (
       <InlineAlert tone={assessment.numericalProvisional ? 'warning' : 'info'}>
         {assessment.numericalProvisional
-          ? 'The run is provisional, so percent alteration is withheld. Resolve the warnings under Final rating and package.'
+          ? 'The run is provisional, so percent alteration is withheld. Step 3’s Simulation names what it lacks; resolve that and run again.'
           : 'Run the simulation in step 3 with an active landform to measure percent alteration.'}
       </InlineAlert>
     )
@@ -364,7 +461,22 @@ export function NumericalAssessmentSummary({
         rows={[
           { label: 'a. Proposed openings', value: percent(breakdown.proposedPercent) },
           { label: 'b. Visible roads and site disturbance', value: percent(breakdown.disturbancePercent) },
-          { label: 'c. Existing openings not greened up', value: percent(breakdown.existingPercent) },
+          {
+            label: (
+              <span>
+                c. Existing openings not greened up
+                {/* Which green-up the run used: a field check, or the model. */}
+                <span className="block text-3xs leading-4" data-green-up-basis>
+                  {greenUpBasisLine(runGreenUpBasis(result))}
+                </span>
+                {/* Whether the openings counted are the source's whole read or the reviewer's assumption. */}
+                <span className="block text-3xs leading-4" data-existing-basis>
+                  {runExistingBasis(result)?.label}
+                </span>
+              </span>
+            ),
+            value: percent(breakdown.existingPercent),
+          },
           ...assessment.partialCuts.map((cut) => ({
             label: `Partial cut · ${cut.name} (Table 6)`,
             value: !cut.visible
@@ -381,12 +493,20 @@ export function NumericalAssessmentSummary({
               </span>
             ),
           },
+          // Beside X, not in it: the share of each block's footprint the station sees.
+          ...(result
+            ? visibleNetBlocks(result, blockNames).map((block) => ({
+                label: (
+                  <span>
+                    Visible net block · {block.name}
+                    <span className="block text-3xs leading-4">seen from the assessment station; not part of X</span>
+                  </span>
+                ),
+                value: `${percent(block.visiblePercent)} · ${formatMeasure(block.visibleHectares, 'ha', { maximumFractionDigits: 1 })} of ${formatMeasure(block.grossHectares, 'ha', { maximumFractionDigits: 1 })}${block.unknownPercent > 0 ? ` (${percent(block.unknownPercent)} unknown)` : ''}`,
+              }))
+            : []),
         ]}
       />
-      <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
-        Share of the landform&apos;s visible green face, in perspective from the assessment station, read against
-        handbook Table 2. Estimated from terrain sightlines, not measured on a photograph.
-      </p>
     </div>
   )
 }
@@ -404,10 +524,6 @@ export function AdjustmentFields({
     onChange({ design: { ...review.design, [id]: value } })
   return (
     <div className="space-y-3" aria-label="Adjustments">
-      <p className="text-[11px] leading-4 text-muted-foreground">
-        Table 3: Good −1, Moderate 0, Poor +1. Distance, and one or two openings, are measured from the run; override
-        them if the view says otherwise.
-      </p>
       {DESIGN_ELEMENTS.map((element) => {
         const entry = assessment.design[element.id]
         const own = review.design?.[element.id]
@@ -415,13 +531,12 @@ export function AdjustmentFields({
           <ChoiceField
             key={element.id}
             label={element.label}
+            tip={element.question}
             hint={
-              entry.measured && (own === undefined || own === null)
-                ? `Measured: ${entry.measured.basis}.`
-                : element.question
+              entry.measured && (own === undefined || own === null) ? `Measured: ${entry.measured.basis}.` : undefined
             }
           >
-            <NativeSelect
+            <StyledSelect
               className={SELECT_CLASS}
               aria-label={element.label}
               value={own ?? ''}
@@ -437,12 +552,12 @@ export function AdjustmentFields({
               <option value="-1">Good (−1) · {element.good}</option>
               <option value="0">Moderate (0) · {element.moderate}</option>
               <option value="1">Poor (+1) · {element.poor}</option>
-            </NativeSelect>
+            </StyledSelect>
           </ChoiceField>
         )
       })}
       <ChoiceField label="Roads, landings and sidecast (Table 4)">
-        <NativeSelect
+        <StyledSelect
           className={SELECT_CLASS}
           aria-label="Roads, landings and sidecast"
           value={review.roads ?? ''}
@@ -456,10 +571,10 @@ export function AdjustmentFields({
               {entry.label} ({signed(entry.value)})
             </option>
           ))}
-        </NativeSelect>
+        </StyledSelect>
       </ChoiceField>
       <ChoiceField label="Tree retention (Table 5)">
-        <NativeSelect
+        <StyledSelect
           className={SELECT_CLASS}
           aria-label="Tree retention"
           value={review.retention ?? ''}
@@ -476,17 +591,17 @@ export function AdjustmentFields({
               {level.label} ({signed(level.factor)})
             </option>
           ))}
-        </NativeSelect>
+        </StyledSelect>
       </ChoiceField>
-      <label className="flex items-start gap-2 text-[11px] leading-4 text-muted-foreground">
-        <input
-          type="checkbox"
-          className="mt-0.5 h-3.5 w-3.5"
-          checked={review.retentionNetted === true}
-          onChange={(event) => onChange({ retentionNetted: event.target.checked })}
-        />
-        <span>Retained patches are already cut out of the block outlines, so they are not counted a second time.</span>
-      </label>
+      <CheckboxField
+        label={
+          <span className="text-2xs leading-4">
+            Retained patches are already cut out of the block outlines, so they are not counted a second time.
+          </span>
+        }
+        checked={review.retentionNetted === true}
+        onCheckedChange={(retentionNetted) => onChange({ retentionNetted })}
+      />
       <KeyValueRows
         variant="divided"
         rows={[
@@ -525,7 +640,7 @@ export function FinalRatingFields({
   return (
     <div className="space-y-3" aria-label="Final rating">
       {rating ? (
-        <div className="rounded-md border border-border p-3">
+        <div className={insetBox({ padding: 'lg' })}>
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-foreground">{rating.label}</p>
             <Badge tone={rating.tone}>{assessment.objective.code} objective</Badge>
@@ -556,7 +671,7 @@ export function FinalRatingFields({
               },
             ]}
           />
-          <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
+          <p className="mt-2 text-3xs leading-4 text-muted-foreground">
             Table 7 gives no figure for &ldquo;well within&rdquo;; this tool treats the top{' '}
             {Math.round((1 - WELL_WITHIN_SHARE) * 100)}% of the objective&apos;s range as near the boundary.
           </p>
@@ -579,7 +694,7 @@ export function FinalRatingFields({
       )}
       <ChoiceField
         label="Rationale (handbook 3.5.2)"
-        hint="Landscape character, constraints and opportunities, the design strategies used, and anything else that shaped the rating."
+        tip="Landscape character, constraints and opportunities, the design strategies used, and anything else that shaped the rating."
       >
         <textarea
           className="min-h-20 w-full rounded-md border border-border bg-background p-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"

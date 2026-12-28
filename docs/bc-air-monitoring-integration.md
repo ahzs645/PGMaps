@@ -10,9 +10,15 @@ with an unstable response format.
 The recommended integration is a scheduled, validated CSV collector in
 `bcdatamapper`, with shared products published for PGMaps. `/dev/gov` catalogs
 every distinct map, its stream requirements and recreation option. It also
-includes the related graphs, table and three widgets. This PR implements the
-catalog and research record; the proposed feed products and native recreations
-are future work.
+includes the related graphs, table and three widgets.
+
+**Update, 18 December 2026.** Every catalog entry now has a native view on the
+[air-quality dashboard](gov-air-dashboard.md) at `/dev/gov/air`. It reads the
+current readings and 30-day histories live through the HTTPS parser with the
+validated recovery below (the station list falls back to the synced snapshot),
+which a recheck that day matched field for field against the CSVs. The
+scheduled collector is still the way to keep an archive and to stop depending
+on the parser's format.
 
 ## Evidence, date and scope
 

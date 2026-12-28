@@ -1,4 +1,7 @@
+import { openWorkbench } from './road-workbench'
 import { expect, test, type Page } from '@playwright/test'
+import { choose } from './styled-select'
+import { chartToggle } from './road-chart-toggles'
 
 test.use({ serviceWorkers: 'block', viewport: { width: 1512, height: 982 }, actionTimeout: 15000 })
 test.setTimeout(180000)
@@ -38,7 +41,7 @@ async function prepare(page: Page) {
       },
     }),
   )
-  await page.goto('/dev/forestry/road-design?example=training')
+  await openWorkbench(page, '/dev/forestry/road-design?example=training')
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   return errors
 }
@@ -78,7 +81,7 @@ async function containment(page: Page) {
     inside('connected layout', layout, workspace)
     const station = document.querySelector('[data-testid="road-station-controller"]')!
     inside('station controls', station, workspace)
-    const summary = workspace.querySelector('.road-summary')!
+    const summary = workspace.querySelector('.metric-summary')!
     if (window.innerWidth < 768 && summary.getBoundingClientRect().height) {
       for (const [index, tile] of [...summary.children].entries()) {
         inside(`summary tile ${index + 1}`, tile, summary)
@@ -158,11 +161,107 @@ test('road panes adapt across desktop, short, tablet and phone viewports without
       expect(await canvas.evaluate((element, original) => element === original, originalCanvas)).toBe(true)
       expect(await controls.evaluate((element, original) => element === original, originalControls)).toBe(true)
       await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport()
-      await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeInViewport()
+      // The one-line header (a phone, or a short screen such as 1366 × 400) keeps Open in its More panel.
+      if ((await page.getByTestId('road-workspace-header').getAttribute('data-one-line')) !== null) {
+        await page.getByRole('button', { name: 'More workspace commands', exact: true }).click()
+        const open = page
+          .getByRole('dialog', { name: 'More workspace commands' })
+          .getByRole('button', { name: 'Open project file', exact: true })
+        await open.scrollIntoViewIfNeeded()
+        await expect(open).toBeInViewport()
+        await page.keyboard.press('Escape')
+      } else await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeInViewport()
       await page.screenshot({ path: info.outputPath(`workspace-${viewport.width}x${viewport.height}.png`) })
     })
   }
   expect(errors).toEqual([])
+})
+
+test.describe('phone navigation bars', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+
+  test('keeps both bars on one row and reaches playback, jumps and project actions through overflow', async ({
+    page,
+  }) => {
+    const errors = await prepare(page)
+    const header = page.getByTestId('road-workspace-header')
+    const controller = page.getByTestId('road-station-controller')
+    const station = page.getByLabel('Selected station metres', { exact: true })
+    for (const width of [390, 375, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      for (const bar of [header, controller]) {
+        await expect
+          .poll(() =>
+            bar.evaluate((element) => {
+              const bounds = element.getBoundingClientRect()
+              const controls = [...element.querySelectorAll('button, input')].filter((node) => {
+                const box = node.getBoundingClientRect()
+                return box.width && box.height
+              })
+              return (
+                bounds.height <= 52 &&
+                bounds.right <= window.innerWidth &&
+                controls.every((node) => {
+                  const box = node.getBoundingClientRect()
+                  return (
+                    box.top >= bounds.top &&
+                    box.bottom <= bounds.bottom &&
+                    box.left >= bounds.left &&
+                    box.right <= bounds.right
+                  )
+                })
+              )
+            }),
+          )
+          .toBe(true)
+      }
+      await station.fill('200.5')
+      await station.press('Enter')
+      await expect(station).toHaveValue('200.5')
+      await expect(page.getByTestId('road-active-map-station')).toHaveAttribute('data-chainage', '200.5')
+      await controller.getByRole('button', { name: 'Next road station', exact: true }).tap()
+      await expect(station).not.toHaveValue('200.5')
+      await controller.getByRole('button', { name: 'Previous road station', exact: true }).tap()
+      await expect(station).toHaveValue('200')
+      const slider = controller.getByRole('slider', { name: 'Linked road station' })
+      const track = (await slider.boundingBox())!
+      await slider.tap({ position: { x: track.width * 0.7, y: track.height / 2 } })
+      await expect(station).not.toHaveValue('200')
+      await expect(page.getByTestId('road-active-map-station')).toHaveAttribute(
+        'data-chainage',
+        await station.inputValue(),
+      )
+    }
+    await controller.getByRole('button', { name: 'Station options', exact: true }).tap()
+    const options = page.getByRole('menu', { name: 'Station options', exact: true })
+    await expect(options).toContainText(' · Z ')
+    await expect(options.getByRole('menuitem', { name: /station help/i })).toHaveCount(0)
+    const previousJump = options.getByRole('menuitem', { name: 'Previous PVI', exact: true })
+    const nextJump = options.getByRole('menuitem', { name: 'Next PVI', exact: true })
+    await expect(previousJump).toBeVisible()
+    await expect(nextJump).toBeVisible()
+    await expect(previousJump).toHaveAttribute('aria-keyshortcuts', '[')
+    await expect(nextJump).toHaveAttribute('aria-keyshortcuts', ']')
+    const [previousBox, nextBox] = await Promise.all([previousJump.boundingBox(), nextJump.boundingBox()])
+    expect(Math.abs(previousBox!.y - nextBox!.y)).toBeLessThan(1)
+    const beforeJump = await station.inputValue()
+    await nextJump.tap()
+    await expect(station).not.toHaveValue(beforeJump)
+    await controller.getByRole('button', { name: 'Station options', exact: true }).tap()
+    await options.getByRole('menuitem', { name: 'Play station playback', exact: true }).tap()
+    const before = await station.inputValue()
+    await expect.poll(() => station.inputValue()).not.toBe(before)
+    await controller.getByRole('button', { name: 'Station options', exact: true }).tap()
+    await options.getByRole('menuitem', { name: 'Pause station playback', exact: true }).tap()
+    await header.getByRole('button', { name: 'More workspace commands', exact: true }).tap()
+    const more = page.getByRole('dialog', { name: 'More workspace commands', exact: true })
+    await expect(more.getByRole('button', { name: 'Open project file', exact: true })).toBeVisible()
+    await expect(more.getByRole('button', { name: 'Edit history and checkpoints', exact: true })).toBeVisible()
+    await more.getByRole('button', { name: 'Project library', exact: true }).tap()
+    await expect(page.getByTestId('road-projects-dialog')).toBeVisible()
+    await expect(more).toBeHidden()
+    expect(errors).toEqual([])
+  })
 })
 
 test('short workspace keeps controls internally scrollable, reaches all engineering panes and expands charts in place', async ({
@@ -190,8 +289,8 @@ test('short workspace keeps controls internally scrollable, reaches all engineer
 
   await page.getByRole('button', { name: 'Screen presets & panels', exact: true }).click()
   await page
-    .getByRole('dialog', { name: 'Screen layouts', exact: true })
-    .getByRole('button', { name: 'Four panes', exact: true })
+    .getByRole('dialog', { name: 'Screen presets & panels', exact: true })
+    .getByRole('button', { name: 'Plan · profile · section · data', exact: true })
     .click()
   const tabs = page.getByRole('tablist', { name: 'Visible road pane', exact: true })
   for (const label of ['Plan', 'Profile', 'Detail', 'Data']) {
@@ -200,16 +299,15 @@ test('short workspace keeps controls internally scrollable, reaches all engineer
   }
   await tabs.getByRole('tab', { name: 'Profile', exact: true }).click()
   const profile = page.getByRole('region', { name: 'Road profile · ground & formation', exact: true })
-  // A short chart starts folded; the header switch shows the details under it or on their own.
-  const views = profile.getByRole('group', { name: 'Chart details layout', exact: true })
-  await expect(views.getByRole('button', { name: 'Chart only', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await views.getByRole('button', { name: 'Chart with details below', exact: true }).click()
+  // A short chart starts folded; the header toggle shows the details under it. A narrow panel lists
+  // that toggle with the band toggles under one button.
+  const { toggle: details, close } = await chartToggle(page, profile, 'Details below chart')
+  await expect(details).toHaveAttribute('aria-pressed', 'false')
+  await details.click()
+  await expect(details).toHaveAttribute('aria-pressed', 'true')
   await expect(profile.locator('[data-chart-slot]')).toHaveAttribute('data-chart-view', 'both')
+  await close()
   await expectContained(page)
-  await views.getByRole('button', { name: 'Details only', exact: true }).click()
-  await expect(profile.locator('[data-chart-slot]')).toHaveAttribute('data-chart-view', 'details')
-  await expectContained(page)
-  await views.getByRole('button', { name: 'Chart with details below', exact: true }).click()
   await profile.getByRole('button', { name: 'Fullscreen Road profile · ground & formation', exact: true }).click()
   await expect(profile).toHaveAttribute('data-fullscreen', 'true')
   await expect
@@ -227,8 +325,7 @@ test('short workspace keeps controls internally scrollable, reaches all engineer
   await expectContained(page)
 
   await tabs.getByRole('tab', { name: 'Detail', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Road detail view', exact: true }).click()
-  await page.getByRole('option', { name: '3D', exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Road detail view', exact: true }), { label: '3D' })
   await expect(page.getByTestId('road-terrain-preview').locator('svg[role="group"]')).toBeVisible()
   await expectContained(page)
   await page.screenshot({ path: info.outputPath('short-terrain-preview.png') })
@@ -268,10 +365,16 @@ test('map legend and scale stay bottom aligned and map buttons share the setting
           const bounds = (await map.boundingBox())!
           const panel = (await legend.boundingBox())!
           const scale = (await map.locator('[data-map-scale]').boundingBox())!
+          // The scale stands on the map's bottom-left stack (the status bar), as all bottom-left chrome does.
+          const stack = await map
+            .locator('.geo-map')
+            .evaluate(
+              (el) => parseFloat(getComputedStyle(el).getPropertyValue('--map-bottom-left-controls-height')) || 0,
+            )
           return {
             bottom: Math.abs(bounds.y + bounds.height - panel.y - panel.height - 8) <= 2,
             right: Math.abs(bounds.x + bounds.width - panel.x - panel.width - 8) <= 2,
-            scaleBottom: Math.abs(bounds.y + bounds.height - scale.y - scale.height - 8) <= 2,
+            scaleBottom: Math.abs(bounds.y + bounds.height - stack - scale.y - scale.height - 8) <= 2,
             scaleLeft: Math.abs(scale.x - bounds.x - 8) <= 2,
             within:
               panel.x >= bounds.x &&
@@ -288,7 +391,7 @@ test('map legend and scale stay bottom aligned and map buttons share the setting
     }
     await legend.getByRole('button', { name: 'Collapse legend', exact: true }).click()
     const attribution = map.locator('.maplibregl-ctrl-attrib-button')
-    const credit = map.getByText('Map attribution test', { exact: true })
+    const credit = map.getByText('Map attribution test')
     await expect(attribution).toBeVisible()
     const attributionBox = (await attribution.boundingBox())!
     const scaleBox = (await map.locator('[data-map-scale]').boundingBox())!

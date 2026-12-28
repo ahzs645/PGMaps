@@ -2,16 +2,15 @@
   "id": "health-quality-bc",
   "name": "Health Quality BC",
   "sector": "health",
-  "framing": "regional",
+  "framing": "mixed",
   "sourceUrl": "https://bcpsqc.ca/about-the-council/",
-  "note": "First Nations territories across BC; main office on Musqueam, Squamish, and Tsleil-Waututh; recognizes Métis and Inuit.",
+  "note": "The source identifies three Nations at the main office and separately recognizes Métis, Inuit and urban Indigenous peoples.",
   "statement": "living and working with humility and respect on the traditional territories of the First Nations peoples of British Columbia",
   "statementKind": "exact_excerpt",
   "acknowledges": [
     "Musqueam",
     "Squamish",
-    "Tsleil-Waututh",
-    "Métis"
+    "Tsleil-Waututh"
   ],
   "campuses": [
     {

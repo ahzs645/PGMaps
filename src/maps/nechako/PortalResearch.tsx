@@ -1,4 +1,4 @@
-import { NativeSelect } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/form-field'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import packageJson from '../../../public/data/projects/nechako-watershed-research-portal.json'
@@ -20,16 +20,23 @@ import { csvExport } from './data/monitoring'
 import { SHOWCASE_BASE } from './data/showcase'
 import { NECHAKO_BOUNDARY_URL } from './data/boundary'
 import { ProjectMapExplorer } from '@/maps/project-explorer/ProjectMapExplorer'
+import { DEFAULT_LOCALE } from '@/lib/format'
 
 const project = normalizeProjectPackage(packageJson)
+type PortalResearchConfig = ProjectMapExplorerWorkspaceDef & {
+  data: Extract<ProjectMapExplorerWorkspaceDef['data'], { adapter: 'research-records-v1' }>
+}
 
-function researchConfig(source: 'snapshot' | 'live', withBoundary = false): ProjectMapExplorerWorkspaceDef | undefined {
-  if (project?.workspace?.type !== 'map-explorer') return undefined
+function researchConfig(source: 'snapshot' | 'live', withBoundary = false): PortalResearchConfig | undefined {
+  if (project?.workspace?.type !== 'map-explorer' || project.workspace.data.adapter !== 'research-records-v1') {
+    return undefined
+  }
+  const { data, ...workspace } = project.workspace
   return source === 'live'
-    ? project.workspace
+    ? { ...workspace, data }
     : {
-        ...project.workspace,
-        data: { ...project.workspace.data, baseUrl: SHOWCASE_BASE },
+        ...workspace,
+        data: { ...data, baseUrl: SHOWCASE_BASE },
         // The workbench snapshot stays self-contained; the native page reuses EchoScreen's built asset.
         features: project.workspace.features.flatMap<ProjectExplorerFeatureDef>((feature) =>
           feature.type !== 'aggregate-boundary'
@@ -50,7 +57,7 @@ export function PortalResearchMap({
   fill?: boolean
   backLabel?: string
 }) {
-  const config = researchConfig('snapshot', fill)
+  const config = useMemo(() => researchConfig('snapshot', fill), [fill])
   if (!config) return <InlineAlert tone="error">The research project configuration is unavailable.</InlineAlert>
   return (
     <div className={fill ? 'flex min-h-0 flex-1 flex-col gap-3' : 'space-y-3'}>
@@ -72,7 +79,7 @@ export function PortalResearchMap({
   )
 }
 
-function ResearchRecords({ config }: { config: ProjectMapExplorerWorkspaceDef }) {
+function ResearchRecords({ config }: { config: PortalResearchConfig }) {
   const data = useResearchRecordsAdapter(config)
   const [scope, setScope] = useState<'all' | 'unmapped'>('all')
   const [selected, setSelected] = useState<ResearchRecord | null>(null)
@@ -103,7 +110,8 @@ function ResearchRecords({ config }: { config: ProjectMapExplorerWorkspaceDef })
       {!data.loading && !data.error && (
         <>
           <p className="text-sm">
-            {data.submissions.length.toLocaleString()} total records · {unmapped.toLocaleString()} without location tags
+            {data.submissions.length.toLocaleString(DEFAULT_LOCALE)} total records ·{' '}
+            {unmapped.toLocaleString(DEFAULT_LOCALE)} without location tags
           </p>
           <SegmentedControl
             label="Research record scope"
@@ -129,7 +137,7 @@ function ResearchRecords({ config }: { config: ProjectMapExplorerWorkspaceDef })
             />
           </label>
           <p aria-live="polite" className="text-sm">
-            {records.length.toLocaleString()} matching records
+            {records.length.toLocaleString(DEFAULT_LOCALE)} matching records
           </p>
           <Button
             size="sm"
@@ -215,7 +223,7 @@ export function PortalResearch({ onMap }: { onMap?: () => void }) {
     <div className="space-y-4">
       <label className="block text-sm font-medium">
         Research data source
-        <NativeSelect
+        <StyledSelect
           aria-label="Research data source"
           value={source}
           onChange={(event) => setSource(event.target.value as 'snapshot' | 'live')}
@@ -223,7 +231,7 @@ export function PortalResearch({ onMap }: { onMap?: () => void }) {
         >
           <option value="snapshot">Repository snapshot</option>
           <option value="live">Live nwsviz data</option>
-        </NativeSelect>
+        </StyledSelect>
       </label>
       {onMap && (
         <Button variant="outline" onClick={onMap}>

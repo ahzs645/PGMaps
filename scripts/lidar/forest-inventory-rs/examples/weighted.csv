@@ -1,0 +1,4 @@
+name,length_dm,trim_dm,top_cm,value_per_m3,cut_cost
+short,37,1,10,80,1
+medium,49,1,10,100,1
+long,61,1,15,120,1

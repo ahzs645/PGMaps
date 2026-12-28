@@ -1,0 +1,262 @@
+[
+  {
+    "permit": "VP100689",
+    "meeting": "2025-03-24",
+    "approvalMotion": "carried",
+    "minutes": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=31421#page=3",
+    "pdfSha256": "84bd1faeb4da523f81ee9c60ce8f1dd4678a114fd4aae6b1d41dc126f8113454",
+    "zone": "C2",
+    "work": "principal",
+    "note": "Side yard tested as interior. Both printed side minima are 3 m.",
+    "checks": [
+      {
+        "field": "front",
+        "clause": "11.2.5(4)",
+        "baseline": 6,
+        "proposed": 3,
+        "op": "min",
+        "conditional": false
+      },
+      {
+        "field": "interior",
+        "clause": "11.2.5(5)",
+        "baseline": 3,
+        "proposed": 0,
+        "op": "min",
+        "conditional": false
+      }
+    ]
+  },
+  {
+    "permit": "VP100700",
+    "meeting": "2025-06-23",
+    "approvalMotion": "carried",
+    "minutes": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=33558#page=4",
+    "pdfSha256": "a10b8f5d4daf3addd4e5b44a7fb1bb4bd38daf1a2598293c1f34bfe28f5d033c",
+    "zone": "RS2",
+    "work": "principal",
+    "note": "",
+    "checks": [
+      {
+        "field": "exterior",
+        "clause": "10.2.5(7)",
+        "baseline": 3,
+        "proposed": 1.2,
+        "op": "min",
+        "conditional": false
+      }
+    ]
+  },
+  {
+    "permit": "VP100713",
+    "meeting": "2026-03-23",
+    "approvalMotion": "carried",
+    "minutes": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=37030#page=4",
+    "pdfSha256": "ec9ed18ea3820a06bec5ed34e28119af523d06b7fc77c3fbf8d2edf1aa0c9eb2",
+    "zone": "RT1",
+    "work": "principal",
+    "note": "",
+    "checks": [
+      {
+        "field": "front",
+        "clause": "10.6.5(7)",
+        "baseline": 4.5,
+        "proposed": 3.78,
+        "op": "min",
+        "conditional": false
+      },
+      {
+        "field": "rear",
+        "clause": "10.6.5(10)",
+        "baseline": 6,
+        "proposed": 2.01,
+        "op": "min",
+        "conditional": false
+      }
+    ]
+  },
+  {
+    "permit": "VP100716",
+    "meeting": "2026-04-27",
+    "approvalMotion": "carried",
+    "minutes": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=37227#page=4",
+    "pdfSha256": "740a486ef52aa7aa083f319d2f8bba80665b22904416a9d98fba0e2ecd2915c8",
+    "zone": "RM1",
+    "work": "principal",
+    "note": "Parking only. Test the cited yard baseline, without inferring parking eligibility.",
+    "checks": [
+      {
+        "field": "front",
+        "clause": "10.9.5(6)",
+        "baseline": 4.5,
+        "proposed": 0.5,
+        "op": "min",
+        "conditional": false
+      }
+    ]
+  },
+  {
+    "permit": "VP100721",
+    "meeting": "2026-06-08",
+    "approvalMotion": "carried",
+    "minutes": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=38260#page=12",
+    "pdfSha256": "20d483979e7ddf705bd229d4ac7d2ab0cf4557cf81f0d605c0950936f635afe3",
+    "zone": "Z8",
+    "work": "principal",
+    "note": "Figures and vote continue on page 13. The motion cites the general site limit.",
+    "checks": [
+      {
+        "field": "serviceGross",
+        "clause": "15.8.6(2)",
+        "baseline": 500,
+        "proposed": 1718.3,
+        "op": "max",
+        "conditional": false
+      }
+    ]
+  },
+  {
+    "permit": "VP100709",
+    "meeting": "2026-07-06",
+    "approvalMotion": "carried",
+    "minutes": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=38757#page=4",
+    "pdfSha256": "b049e6ef8c65b9144387e3e04d8283d7e27819eec1fb967d27eb5fca72df1bfc",
+    "zone": "RS2",
+    "work": "principal",
+    "note": "",
+    "checks": [
+      {
+        "field": "front",
+        "clause": "10.2.5(5)",
+        "baseline": 4.5,
+        "proposed": 1.2,
+        "op": "min",
+        "conditional": false
+      },
+      {
+        "field": "exterior",
+        "clause": "10.2.5(7)",
+        "baseline": 3,
+        "proposed": 1.2,
+        "op": "min",
+        "conditional": false
+      }
+    ]
+  },
+  {
+    "permit": "VP2026-14",
+    "meeting": "2026-07-06",
+    "approvalMotion": "defeated",
+    "minutes": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=38757#page=5",
+    "pdfSha256": "b049e6ef8c65b9144387e3e04d8283d7e27819eec1fb967d27eb5fca72df1bfc",
+    "zone": "RS1",
+    "work": "principal",
+    "note": "Both the referral and the main approval motion were defeated.",
+    "checks": [
+      {
+        "field": "rear",
+        "clause": "10.1.5(8)",
+        "baseline": 6,
+        "proposed": 1.17,
+        "op": "min",
+        "conditional": false
+      }
+    ]
+  },
+  {
+    "permit": "VP2026-12",
+    "meeting": "2026-08-17",
+    "approvalMotion": "carried",
+    "minutes": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=39410#page=11",
+    "pdfSha256": "778dbb2de95a5ad3016e9920daad3ddb050b89b04c9e432364e4dede842f3ede",
+    "zone": "RM1",
+    "work": "principal",
+    "note": "Parking only. Test the cited yard baseline, without inferring parking eligibility.",
+    "checks": [
+      {
+        "field": "front",
+        "clause": "10.9.5(6)",
+        "baseline": 4.5,
+        "proposed": 1.5,
+        "op": "min",
+        "conditional": false
+      }
+    ]
+  },
+  {
+    "permit": "VP2026-13",
+    "meeting": "2026-08-31",
+    "approvalMotion": "carried",
+    "minutes": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=39556#page=4",
+    "pdfSha256": "32948bbd52935c6072e8841c177c4390572baaa4b7534e9ac182c7f0c6e8fc05",
+    "zone": "AR2",
+    "work": "subdivision",
+    "note": "The minutes use 2.0 and 0.84 hectares. Both converted to square metres.",
+    "checks": [
+      {
+        "field": "width",
+        "clause": "9.4.4(1)",
+        "baseline": 70,
+        "proposed": 24.9,
+        "op": "min",
+        "conditional": false
+      },
+      {
+        "field": "area",
+        "clause": "9.4.4(2)",
+        "baseline": 20000,
+        "proposed": 8400,
+        "op": "min",
+        "conditional": false
+      }
+    ]
+  },
+  {
+    "permit": "VP2026-19",
+    "meeting": "2026-09-23",
+    "approvalMotion": "carried",
+    "minutes": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=39845#page=11",
+    "pdfSha256": "2274d1f6e014e43c8c2ccfe909b6acf8c753f5a293c6821144785ba712dc5175",
+    "zone": "RM3",
+    "work": "principal",
+    "note": "Interior is a conditional baseline. Confirm the building type and common wall exception.",
+    "checks": [
+      {
+        "field": "interior",
+        "clause": "10.11.5(6)",
+        "baseline": 3,
+        "proposed": 1.8,
+        "op": "min",
+        "conditional": true
+      },
+      {
+        "field": "exterior",
+        "clause": "10.11.5(7)",
+        "baseline": 3,
+        "proposed": 1.82,
+        "op": "min",
+        "conditional": false
+      }
+    ]
+  },
+  {
+    "permit": "VP2026-23",
+    "meeting": "2026-10-05",
+    "approvalMotion": "carried",
+    "minutes": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=39975#page=5",
+    "pdfSha256": "a3d953e9cead68a8d4a27a0d26294b843c346ff736ab3837fdff3f667eea62ea",
+    "zone": "AR2",
+    "work": "accessory",
+    "note": "",
+    "checks": [
+      {
+        "field": "height",
+        "clause": "9.4.6(2)",
+        "baseline": 6,
+        "proposed": 8,
+        "op": "max",
+        "conditional": false
+      }
+    ]
+  }
+]

@@ -17,6 +17,7 @@ export function parseReviews(value: unknown, data: InventoryData): Record<string
       !ids.has(id) ||
       !r ||
       !['unreviewed', 'accepted', 'excluded', 'split', 'merged'].includes(r.status) ||
+      [r.recentLean, r.rootMovement, r.damage, r.target].some((v) => v !== undefined && typeof v !== 'boolean') ||
       typeof r.species !== 'string' ||
       r.species.length > 12 ||
       typeof r.note !== 'string' ||

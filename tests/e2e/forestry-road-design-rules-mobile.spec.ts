@@ -1,6 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
+import { openWorkbench } from './road-workbench'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
-import { expandRoadSection } from './road-sidebar'
+import { expandRoadSection, openRoadPanel } from './road-sidebar'
+import { choose } from './styled-select'
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -15,8 +17,8 @@ async function workflow(page: Page, name: string) {
   if (await show.isVisible()) await show.tap()
   await page.getByRole('tablist', { name: 'Road workflow', exact: true }).getByRole('tab', { name, exact: true }).tap()
 }
-async function fill(page: Page, name: string, value: string) {
-  const field = page.getByLabel(name, { exact: true })
+async function fill(scope: Page | Locator, name: string, value: string) {
+  const field = scope.getByLabel(name, { exact: true })
   await field.fill(value)
   await field.press('Tab')
 }
@@ -47,23 +49,28 @@ for (const size of [
     await page.route('https://basemaps.cartocdn.com/**', (route) =>
       route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
     )
-    await page.goto('/dev/forestry/road-design?example=training')
+    await openWorkbench(page, '/dev/forestry/road-design?example=training')
     await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
     await workflow(page, 'Section')
-    await fill(page, 'Design speed (km/h)', '20')
+    await openRoadPanel(page, 'Superelevation & widening')
+    // Review → Design standards has a field of the same name; this is the road's own curve design.
+    await fill(page.getByTestId('road-curve-design'), 'Design speed (km/h)', '20')
     await fill(page, 'Road criteria name', 'Mobile design criteria')
     await fill(page, 'Road criteria source', 'Entered training worksheet, October 2026')
     await fill(page, 'Extra outside widening (m)', '0.3')
-    await page.getByText('Widening table · 0 entries', { exact: true }).tap()
+    const widening = page.getByTestId('road-widening-table')
+    await expect(widening).toContainText('none')
+    await widening.getByRole('button', { name: 'Edit widening table', exact: true }).tap()
     await page.getByLabel('Curve widening table CSV', { exact: true }).fill('50,90,1,0.25')
     await page.getByRole('button', { name: 'Apply widening table', exact: true }).tap()
-    await expect(page.getByText('Widening table · 1 entries', { exact: true })).toBeVisible()
+    await expect(widening).toContainText('1 entry')
     await page.screenshot({ path: info.outputPath('curve-criteria.png') })
     await workflow(page, 'Design')
-    await fill(page, 'New crossing class', 'major')
-    await fill(page, 'Class crossing cost ($)', '12000')
-    await page.getByRole('button', { name: 'Save crossing class', exact: true }).tap()
-    const classes = page.locator('input[aria-label$=" crossing class"]').filter({ visible: true })
+    await openRoadPanel(page, 'Crossing screening allowances')
+    await fill(page, 'New cost group', 'major')
+    await fill(page, 'Cost group price ($)', '12000')
+    await page.getByRole('button', { name: 'Save cost group', exact: true }).tap()
+    const classes = page.locator('input[aria-label$=" cost group"]').filter({ visible: true })
     expect(await classes.count()).toBeGreaterThan(0)
     await classes.first().fill('major')
     await classes.first().press('Tab')
@@ -71,7 +78,9 @@ for (const size of [
     await page.getByRole('button', { name: 'Curvature range', exact: true }).tap()
     await fill(page, 'Range sag K', '7')
     await fill(page, 'Range crest K', '4')
-    await page.getByLabel('Profile search band centre', { exact: true }).selectOption('design')
+    await openRoadPanel(page, 'Optimize vertical profile')
+    await choose(page.getByLabel('Profile search band centre', { exact: true }), 'design')
+    await openRoadPanel(page, 'Joint refinement')
     await expect(page.getByRole('button', { name: 'Refine plan and profile', exact: true })).toBeVisible()
     await page.screenshot({ path: info.outputPath('vertical-criteria.png') })
     const project = await save(page),

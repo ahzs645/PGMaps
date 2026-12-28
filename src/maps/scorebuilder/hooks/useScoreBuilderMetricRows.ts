@@ -1,21 +1,27 @@
+import { compileCustomFormula } from '../lib/customRecipes'
 import { useMemo } from 'react'
 import type { CensusCategoryData } from '@/maps/census/types'
 import { LOW_COST_NETWORKS, createMetricValueMap } from '../constants'
 import { computeCensusMetricValue } from '../lib/censusComposer'
 import {
   HEALTHYPLAN_PG_STARTER_RECIPES,
-  computeDerivedExpressionMetric,
   computePointMetricRecipe,
   pointRecordsFromFeatureCollection,
   type MetricRecipe,
   type MetricRecipeSource,
 } from '../lib/metricRecipes'
 import { buildMetricRanges, buildMetricValueLists, type RegionMetricRow } from '../lib/scoring'
-import { bufferedAccessShare, catchmentAccess, isInRegion, regionCenter } from '../lib/spatial'
+import { withoutUnmeasured } from '../lib/unmeasured'
+import { monitorIsActive } from '../lib/metrics'
+import { PointGrid, bufferedAccessShare, gridCatchmentAccess, isInRegion, regionCenter } from '../lib/spatial'
 import type { RegionDataCounts, ScoreBuilderRegion, ScoreMetricDefinition, ScoreMetricKey } from '../types'
 import type { ScoreBuilderPointRecords } from './useScoreBuilderPointRecords'
 import type { BcEnviroScreenLhaRow } from '../lib/bcEnviroScreenRelease'
 import { BC_ENVIRO_SCREEN_METRIC_KEYS, BC_ENVIRO_SCREEN_METRIC_PREFIX } from '../constants/bcEnviroScreenMetrics'
+import { CLIMATE_HEALTH_METRIC_KEYS, CLIMATE_HEALTH_METRIC_PREFIX } from '../constants/climateHealthMetrics'
+import { PUBLISHED_INDEX_METRIC_KEYS } from '../constants/publishedIndexMetrics'
+import type { PublishedIndexRows } from '../lib/publishedIndices'
+import type { ClimateHealthDaRow } from './useClimateHealthData'
 
 const CURRENT_YEAR = new Date().getFullYear()
 
@@ -30,6 +36,12 @@ export interface ScoreBuilderMetricRowsOptions {
   /** Per-region mean MI band from the walkability raster, keyed by region id. */
   walkabilityMiByRegion?: Map<string, { mean: number; cellCount: number }>
   bcEnviroScreenRowsByLhaCode?: ReadonlyMap<string, BcEnviroScreenLhaRow>
+  /** Climate-health indicators by DAUID, joined to census DAs (PG's own and the BC-wide set). */
+  climateHealthRowsByDauid?: ReadonlyMap<string, ClimateHealthDaRow>
+  /** The index published on the active study area, by region code. */
+  publishedIndexRowsByCode?: PublishedIndexRows
+  /** The Density and Correlation labs: a value nothing was measured for is `NaN`, not 0. */
+  leaveOutUnmeasured: boolean
 }
 
 function readNumericProperty(properties: Record<string, unknown>, keys: string[]): number | null {
@@ -65,6 +77,9 @@ export function useScoreBuilderMetricRows({
   activeMetricDefinitions,
   walkabilityMiByRegion,
   bcEnviroScreenRowsByLhaCode,
+  climateHealthRowsByDauid,
+  publishedIndexRowsByCode,
+  leaveOutUnmeasured,
 }: ScoreBuilderMetricRowsOptions) {
   const {
     monitorPointRecords,
@@ -124,19 +139,78 @@ export function useScoreBuilderMetricRows({
     return values
   }, [customMetricRecipes, datasetCollections, healthyPlanPgEnabled, regions])
 
+  const grids = useMemo(() => {
+    const atLngLat = (record: { lng: number; lat: number }) => [record.lng, record.lat] as const
+    const facilities = heatShadeFacilityPointRecords.filter((record) => record.kind === 'communityFacility')
+    const frequentStops = transitPointRecords.filter((record) => record.frequent)
+    return {
+      monitors: new PointGrid(monitorPointRecords, ({ monitor }) => [monitor.longitude, monitor.latitude]),
+      parks: new PointGrid(parkPointRecords, atLngLat),
+      trails: new PointGrid(trailPointRecords, atLngLat),
+      amenities: new PointGrid(amenityPointRecords, atLngLat),
+      restaurants: new PointGrid(restaurantPointRecords, atLngLat),
+      census: new PointGrid(censusPointRecords, atLngLat),
+      properties: new PointGrid(propertyPointRecords, atLngLat),
+      crime: new PointGrid(crimePointRecords, atLngLat),
+      transit: new PointGrid(transitPointRecords, atLngLat),
+      walkabilityLines: new PointGrid(walkabilityLineRecords, atLngLat),
+      walkabilityPoints: new PointGrid(walkabilityPointRecords, atLngLat),
+      trees: new PointGrid(heatShadeTreePointRecords, atLngLat),
+      forests: new PointGrid(heatShadeForestRecords, atLngLat),
+      facilities: new PointGrid(heatShadeFacilityPointRecords, atLngLat),
+      coolingFacilities: new PointGrid(facilities, atLngLat),
+      frequentStops: new PointGrid(frequentStops, atLngLat),
+      accessibleFrequentStops: new PointGrid(
+        frequentStops.filter((record) => record.accessible),
+        atLngLat,
+      ),
+      cimd: new PointGrid(cimdPointRecords, atLngLat),
+    }
+  }, [
+    amenityPointRecords,
+    censusPointRecords,
+    cimdPointRecords,
+    crimePointRecords,
+    heatShadeFacilityPointRecords,
+    heatShadeForestRecords,
+    heatShadeTreePointRecords,
+    monitorPointRecords,
+    parkPointRecords,
+    propertyPointRecords,
+    restaurantPointRecords,
+    trailPointRecords,
+    transitPointRecords,
+    walkabilityLineRecords,
+    walkabilityPointRecords,
+  ])
+
   const regionMetricRows = useMemo<RegionMetricRow[]>(() => {
-    return regions.map((region) => {
+    // Values these counts cannot vouch for: the sources that are read whole, by region.
+    const missing = leaveOutUnmeasured ? Number.NaN : 0
+    const formulas = new Map<string, ReturnType<typeof compileCustomFormula>>()
+    const keys = activeMetricDefinitions.map((m) => m.key)
+    for (const recipe of customMetricRecipes) {
+      if (recipe.operation !== 'derivedExpression') continue
+      try {
+        formulas.set(recipe.id, compileCustomFormula(recipe, keys))
+      } catch {
+        // Malformed legacy links must not take down the whole map.
+      }
+    }
+    const rows = regions.map((region) => {
       const counts: RegionDataCounts = {
         monitorCount: 0,
         lowCostCount: 0,
         referenceCount: 0,
         activeCount: 0,
+        statusKnownCount: 0,
         parkCount: 0,
         parkAreaSqKm: 0,
         trailCount: 0,
         trailLengthKm: 0,
         amenityCount: 0,
         restaurantCount: 0,
+        restaurantRatedCount: 0,
         restaurantHazardSum: 0,
         inspectionCount: 0,
         criticalViolationCount: 0,
@@ -189,6 +263,8 @@ export function useScoreBuilderMetricRows({
         cimdSituationalVulnerabilitySum: 0,
         cimdEthnoCulturalCompositionSum: 0,
         bcEnviroScreenJoinedCount: 0,
+        climateHealthJoinedCount: 0,
+        publishedIndexJoinedCount: 0,
       }
       const networks = new Set<string>()
       const parameters = new Set<string>()
@@ -198,12 +274,14 @@ export function useScoreBuilderMetricRows({
       }
 
       // Air quality
-      monitorPointRecords.forEach(({ monitor, feature }) => {
+      grids.monitors.near(region.bounds).forEach(({ monitor, feature }) => {
         if (!isInRegion(monitor.longitude, monitor.latitude, feature, region)) return
         counts.monitorCount += 1
         if (LOW_COST_NETWORKS.has(monitor.network)) counts.lowCostCount += 1
         else counts.referenceCount += 1
-        if ((monitor.status || '').toLowerCase() === 'active') counts.activeCount += 1
+        const active = monitorIsActive(monitor.status)
+        if (active !== null) counts.statusKnownCount += 1
+        if (active) counts.activeCount += 1
         networks.add(monitor.network)
         monitor.parameters.forEach((p) => {
           const n = p.trim()
@@ -212,30 +290,33 @@ export function useScoreBuilderMetricRows({
       })
 
       // Parks
-      parkPointRecords.forEach((rec) => {
+      grids.parks.near(region.bounds).forEach((rec) => {
         if (!isInRegion(rec.lng, rec.lat, rec.feature, region)) return
         counts.parkCount += 1
         counts.parkAreaSqKm += rec.areaSqKm
       })
 
       // Trails
-      trailPointRecords.forEach((rec) => {
+      grids.trails.near(region.bounds).forEach((rec) => {
         if (!isInRegion(rec.lng, rec.lat, rec.feature, region)) return
         counts.trailCount += 1
         counts.trailLengthKm += rec.lengthKm
       })
 
       // Amenities
-      amenityPointRecords.forEach((rec) => {
+      grids.amenities.near(region.bounds).forEach((rec) => {
         if (!isInRegion(rec.lng, rec.lat, rec.feature, region)) return
         counts.amenityCount += 1
       })
 
       // Restaurants
-      restaurantPointRecords.forEach((rec) => {
+      grids.restaurants.near(region.bounds).forEach((rec) => {
         if (!isInRegion(rec.lng, rec.lat, rec.feature, region)) return
         counts.restaurantCount += 1
-        counts.restaurantHazardSum += rec.hazard
+        if (rec.hazard != null) {
+          counts.restaurantRatedCount += 1
+          counts.restaurantHazardSum += rec.hazard
+        }
         counts.inspectionCount += rec.inspectionCount
         counts.criticalViolationCount += rec.criticalViolations
         counts.followUpInspectionCount += rec.followUps
@@ -243,18 +324,18 @@ export function useScoreBuilderMetricRows({
 
       // Census
       if (directCensusPopulation == null) {
-        censusPointRecords.forEach((rec) => {
+        grids.census.near(region.bounds).forEach((rec) => {
           if (!isInRegion(rec.lng, rec.lat, rec.feature, region)) return
           counts.populationSum += rec.population
         })
       }
 
       // BC Assessment
-      propertyPointRecords.forEach((rec) => {
-        const directCensusMatch =
-          region.source === 'census' &&
-          (region.level === 'ct' || region.level === 'da') &&
-          rec[region.level as 'ct' | 'da'] === region.code
+      // Census tracts and DAs join parcels by code, which a bounding box could miss.
+      const joinsParcelsByCode = region.source === 'census' && (region.level === 'ct' || region.level === 'da')
+      const regionProperties = joinsParcelsByCode ? propertyPointRecords : grids.properties.near(region.bounds)
+      regionProperties.forEach((rec) => {
+        const directCensusMatch = joinsParcelsByCode && rec[region.level as 'ct' | 'da'] === region.code
         if (!directCensusMatch && !isInRegion(rec.lng, rec.lat, rec.feature, region)) return
         counts.parcelCount += 1
         counts.assessedValueSum += rec.assessedValue
@@ -275,14 +356,14 @@ export function useScoreBuilderMetricRows({
       })
 
       // Crime
-      crimePointRecords.forEach((rec) => {
+      grids.crime.near(region.bounds).forEach((rec) => {
         if (!isInRegion(rec.lng, rec.lat, rec.feature, region)) return
         counts.crimeCount += 1
         if (rec.recent) counts.recentCrimeCount += 1
       })
 
       // Transit
-      transitPointRecords.forEach((rec) => {
+      grids.transit.near(region.bounds).forEach((rec) => {
         if (!isInRegion(rec.lng, rec.lat, rec.feature, region)) return
         counts.transitStopCount += 1
         if (rec.accessible) counts.accessibleTransitStopCount += 1
@@ -294,13 +375,13 @@ export function useScoreBuilderMetricRows({
       })
 
       // Walkability / Pedestrian Network Study
-      walkabilityLineRecords.forEach((rec) => {
+      grids.walkabilityLines.near(region.bounds).forEach((rec) => {
         if (!isInRegion(rec.lng, rec.lat, rec.feature, region)) return
         if (rec.kind === 'sidewalk') counts.sidewalkLengthKm += rec.lengthKm
         else counts.walkwayLengthKm += rec.lengthKm
       })
 
-      walkabilityPointRecords.forEach((rec) => {
+      grids.walkabilityPoints.near(region.bounds).forEach((rec) => {
         if (!isInRegion(rec.lng, rec.lat, rec.feature, region)) return
         if (rec.kind === 'intersection') counts.walkabilityIntersectionCount += rec.count
         else if (rec.kind === 'crossing') counts.walkabilityCrossingCount += rec.count
@@ -311,25 +392,25 @@ export function useScoreBuilderMetricRows({
       })
 
       // Heat and shade
-      heatShadeTreePointRecords.forEach((rec) => {
+      grids.trees.near(region.bounds).forEach((rec) => {
         if (!isInRegion(rec.lng, rec.lat, rec.feature, region)) return
         counts.treeCount += 1
         if (rec.mature) counts.matureTreeCount += 1
         counts.canopyProxyAreaSqKm += rec.canopyAreaSqKm
       })
 
-      heatShadeForestRecords.forEach((rec) => {
+      grids.forests.near(region.bounds).forEach((rec) => {
         if (!isInRegion(rec.lng, rec.lat, rec.feature, region)) return
         counts.forestAreaSqKm += rec.areaSqKm
       })
 
-      heatShadeFacilityPointRecords.forEach((rec) => {
+      grids.facilities.near(region.bounds).forEach((rec) => {
         if (!isInRegion(rec.lng, rec.lat, rec.feature, region)) return
         if (rec.kind === 'communityFacility') counts.coolingFacilityCount += 1
         else counts.responseFacilityCount += 1
       })
 
-      cimdPointRecords.forEach((rec) => {
+      grids.cimd.near(region.bounds).forEach((rec) => {
         const { cimd } = rec
         if (!isInRegion(rec.lng, rec.lat, rec.feature, region)) return
         const weight = cimd.population || 1
@@ -347,23 +428,11 @@ export function useScoreBuilderMetricRows({
       const parkBufferAccessShare = shouldComputeParkBufferAccess
         ? bufferedAccessShare(region, parkBufferRecords)
         : null
-      const parkWalk10Access = catchmentAccess(center, parkPointRecords, 0.8)
-      const parkWalk20Access = catchmentAccess(center, parkPointRecords, 1.6)
-      const coolingWalk15Access = catchmentAccess(
-        center,
-        heatShadeFacilityPointRecords.filter((record) => record.kind === 'communityFacility'),
-        1.2,
-      )
-      const frequentTransitAccess = catchmentAccess(
-        center,
-        transitPointRecords.filter((record) => record.frequent),
-        0.8,
-      )
-      const accessibleFrequentTransitAccess = catchmentAccess(
-        center,
-        transitPointRecords.filter((record) => record.frequent && record.accessible),
-        0.8,
-      )
+      const parkWalk10Access = gridCatchmentAccess(center, grids.parks, 0.8)
+      const parkWalk20Access = gridCatchmentAccess(center, grids.parks, 1.6)
+      const coolingWalk15Access = gridCatchmentAccess(center, grids.coolingFacilities, 1.2)
+      const frequentTransitAccess = gridCatchmentAccess(center, grids.frequentStops, 0.8)
+      const accessibleFrequentTransitAccess = gridCatchmentAccess(center, grids.accessibleFrequentStops, 0.8)
       const parkTransit20Access = Math.max(
         parkWalk20Access,
         Math.min(1, parkWalk20Access + frequentTransitAccess * 0.35),
@@ -382,25 +451,32 @@ export function useScoreBuilderMetricRows({
       BC_ENVIRO_SCREEN_METRIC_KEYS.forEach((key) => {
         metricValues[key] = Number.NaN
       })
+      CLIMATE_HEALTH_METRIC_KEYS.forEach((key) => {
+        metricValues[key] = Number.NaN
+      })
+      PUBLISHED_INDEX_METRIC_KEYS.forEach((key) => {
+        metricValues[key] = Number.NaN
+      })
       metricValues.overallDensity = counts.monitorCount / safeArea
       metricValues.lowCostDensity = counts.lowCostCount / safeArea
       metricValues.referenceDensity = counts.referenceCount / safeArea
       metricValues.networkVariety = networks.size
       metricValues.parameterVariety = parameters.size
-      metricValues.activeShare = counts.monitorCount > 0 ? counts.activeCount / counts.monitorCount : 0
+      metricValues.activeShare = counts.statusKnownCount > 0 ? counts.activeCount / counts.statusKnownCount : 0
       metricValues.monitorCount = counts.monitorCount
       metricValues.parkDensity = counts.parkCount / safeArea
       metricValues.parkAreaRatio = region.areaKm2 > 0 ? Math.min(1, counts.parkAreaSqKm / region.areaKm2) : 0
       metricValues.trailDensity = counts.trailLengthKm / safeArea
       metricValues.amenityDensity = counts.amenityCount / safeArea
-      metricValues.parkAccessGap1Mile = parkBufferAccessShare == null ? 0 : 1 - parkBufferAccessShare
+      metricValues.parkAccessGap1Mile = parkBufferAccessShare == null ? missing : 1 - parkBufferAccessShare
       metricValues.treeDensity = counts.treeCount / safeArea
       metricValues.matureTreeDensity = counts.matureTreeCount / safeArea
       metricValues.forestAreaRatio = region.areaKm2 > 0 ? Math.min(1, counts.forestAreaSqKm / region.areaKm2) : 0
       metricValues.coolingFacilityDensity = counts.coolingFacilityCount / safeArea
       metricValues.responseFacilityDensity = counts.responseFacilityCount / safeArea
       metricValues.restaurantDensity = counts.restaurantCount / safeArea
-      metricValues.foodRiskScore = counts.restaurantCount > 0 ? counts.restaurantHazardSum / counts.restaurantCount : 0
+      metricValues.foodRiskScore =
+        counts.restaurantRatedCount > 0 ? counts.restaurantHazardSum / counts.restaurantRatedCount : 0
       metricValues.criticalViolationRate =
         counts.inspectionCount > 0 ? counts.criticalViolationCount / counts.inspectionCount : 0
       metricValues.followUpRate =
@@ -471,7 +547,7 @@ export function useScoreBuilderMetricRows({
 
       // Zonal mean of the citywide MI raster aggregated into this region (only
       // populated when the MI-surface metric is weighted, see the gating hook).
-      metricValues.walkabilityMiSurface = walkabilityMiByRegion?.get(region.id)?.mean ?? 0
+      metricValues.walkabilityMiSurface = walkabilityMiByRegion?.get(region.id)?.mean ?? missing
 
       // Community walkability variants are precomputed and ride along in the
       // boundary feature properties (PG community boundaries only).
@@ -479,7 +555,7 @@ export function useScoreBuilderMetricRows({
         const props = (region.feature.properties ?? {}) as Record<string, unknown>
         const readScore = (key: string): number => {
           const value = Number(props[key])
-          return Number.isFinite(value) ? value : 0
+          return Number.isFinite(value) ? value : missing
         }
         metricValues.communityWalkBalanced = readScore('balancedScore')
         metricValues.communityWalkInfrastructure = readScore('infrastructureScore')
@@ -487,18 +563,6 @@ export function useScoreBuilderMetricRows({
         metricValues.communityWalkSafetyAdjusted = readScore('safetyAdjustedScore')
         metricValues.communityWalkSupplementedLocal = readScore('supplementedLocalScore')
       }
-      customMetricRecipes.forEach((recipe) => {
-        if (recipe.operation === 'censusVariable') {
-          metricValues[recipe.id] = computeCensusMetricValue(recipe, region.id, censusCategoryData)
-          return
-        }
-        if (recipe.operation === 'derivedExpression') {
-          metricValues[recipe.id] = computeDerivedExpressionMetric(recipe, metricValues)
-          return
-        }
-        metricValues[recipe.id] = pointRecipeValues.get(recipe.id)?.get(region.id)?.value ?? 0
-      })
-
       const bcEnviroScreenRow =
         region.source === 'bcHealth' && region.level === 'lha'
           ? bcEnviroScreenRowsByLhaCode?.get(region.code)
@@ -516,32 +580,55 @@ export function useScoreBuilderMetricRows({
         })
       }
 
+      const climateHealthRow =
+        region.source === 'census' && (region.level === 'da' || region.level === 'bcDaSimplified')
+          ? climateHealthRowsByDauid?.get(region.code)
+          : undefined
+      if (climateHealthRow) {
+        counts.climateHealthJoinedCount = 1
+        Object.entries(climateHealthRow.values).forEach(([indicatorKey, value]) => {
+          metricValues[`${CLIMATE_HEALTH_METRIC_PREFIX}${indicatorKey}`] = value == null ? Number.NaN : value
+        })
+      }
+
+      const publishedIndexRow = publishedIndexRowsByCode?.get(region.code)
+      if (publishedIndexRow) {
+        counts.publishedIndexJoinedCount = 1
+        Object.entries(publishedIndexRow).forEach(([metricKey, value]) => {
+          metricValues[metricKey] = value ?? Number.NaN
+        })
+      }
+
+      customMetricRecipes.forEach((recipe) => {
+        if (recipe.operation === 'censusVariable') {
+          metricValues[recipe.id] = computeCensusMetricValue(recipe, region.id, censusCategoryData)
+          return
+        }
+        if (recipe.operation === 'derivedExpression') {
+          metricValues[recipe.id] = formulas.get(recipe.id)?.evaluate(metricValues) ?? 0
+          return
+        }
+        metricValues[recipe.id] = pointRecipeValues.get(recipe.id)?.get(region.id)?.value ?? 0
+      })
+
       return { region, metrics: metricValues, counts, bcEnviroScreenSourceStatuses }
     })
+    return leaveOutUnmeasured ? withoutUnmeasured(rows) : rows
   }, [
-    monitorPointRecords,
-    parkPointRecords,
+    leaveOutUnmeasured,
+    grids,
+    activeMetricDefinitions,
     parkBufferRecords,
     shouldComputeParkBufferAccess,
-    trailPointRecords,
-    amenityPointRecords,
-    restaurantPointRecords,
-    censusPointRecords,
     propertyPointRecords,
-    crimePointRecords,
-    transitPointRecords,
-    walkabilityLineRecords,
-    walkabilityPointRecords,
-    heatShadeTreePointRecords,
-    heatShadeForestRecords,
-    heatShadeFacilityPointRecords,
-    cimdPointRecords,
     customMetricRecipes,
     censusCategoryData,
     pointRecipeValues,
     regions,
     walkabilityMiByRegion,
     bcEnviroScreenRowsByLhaCode,
+    climateHealthRowsByDauid,
+    publishedIndexRowsByCode,
   ])
 
   const metricRanges = useMemo(

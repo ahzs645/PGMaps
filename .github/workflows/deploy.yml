@@ -1,12 +1,13 @@
 name: Deploy to GitHub Pages
 
+# Builds the site from main and publishes it. The tests ran before the push (`npm run check:all`,
+# AGENTS.md, **CI workflows**), so this only checks what needs the products built here.
+# Nothing under docs/ and no Markdown file reaches the site, so a push that only touches those
+# skips it.
 on:
   push:
     branches: [main]
-  # Pull requests run the full build and verification without deploying, so a
-  # snapshot that no longer matches CI's products fails the PR, not main.
-  pull_request:
-    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
   workflow_dispatch:
 
 permissions:
@@ -15,23 +16,50 @@ permissions:
   id-token: write
 
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.ref) || 'pages' }}
+  group: pages
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
+      # The checkout clones the submodules one after another unless this is set.
+      - run: git config --global submodule.fetchJobs 8
       - uses: actions/checkout@v4
         with:
           submodules: recursive
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: '.nvmrc'
           cache: npm
 
-      - run: npm ci
+      - run: npm run worldgen:checkout
+
+      - name: Enable the SmartImposter WebAssembly build
+        run: |
+          rust_version=$(node -p "JSON.parse(require('node:fs').readFileSync('vendor/smartimposter-webgpu/toolchain.json', 'utf8')).rust")
+          rustup toolchain install "$rust_version" --profile minimal --target wasm32-unknown-unknown
+
+      # npm ci spends most of a minute rebuilding node_modules from the npm
+      # cache. Restore the whole tree when the lockfile and Node version match.
+      # node_modules/.cache is left out: it holds build caches, not packages.
+      # vendor/document-kit builds with its own tools from its own lockfile
+      # (scripts/ensure-document-kit.mjs, run by the prebuild), so its tree and
+      # lockfile are part of the entry too.
+      - name: Restore installed dependencies
+        id: node-modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            vendor/document-kit/node_modules
+            !node_modules/.cache
+          key: ${{ runner.os }}-node-modules-v2-${{ hashFiles('.nvmrc', 'package-lock.json', 'vendor/document-kit/package-lock.json') }}
+
+      - if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci
 
       # Both scraper submodules feed public/data, so a pointer move in either
       # must miss the cache.
@@ -43,36 +71,19 @@ jobs:
       # file under public/data (nothing else is there yet) or a stale cached
       # copy would replace it. The script folders it leaves out never write
       # public/data during a deploy; including them threw the cache away on
-      # most pushes.
+      # most pushes. src/config/data-hosts.json decides which folders the sync
+      # leaves out, so moving a folder to another host must miss the cache too.
       - name: Restore generated deployment data
         id: data-cache
         uses: actions/cache@v4
         with:
           path: public/data
-          key: ${{ runner.os }}-pgmaps-data-v2-${{ steps.data-source.outputs.revision }}-${{ hashFiles('scripts/**', '!scripts/lidar/**', '!scripts/nechako-server/**', '!scripts/nechako-worker/**', '!scripts/forestry/**','!scripts/prepare-lidar.py', '!scripts/lidar-environment.yml', 'package.json', 'package-lock.json', 'public/data/**') }}
+          key: ${{ runner.os }}-pgmaps-data-v2-${{ steps.data-source.outputs.revision }}-${{ hashFiles('scripts/**', '!scripts/lidar/**', '!scripts/nechako-server/**', '!scripts/nechako-worker/**', '!scripts/forestry/**', '!scripts/lidar-environment.yml', 'package.json', 'package-lock.json', 'src/config/data-hosts.json', 'public/data/**') }}
 
-      - name: Install data-generation dependencies
-        if: steps.data-cache.outputs.cache-hit != 'true'
-        run: pip install -r vendor/bcdatamapper/datascrapers/bc/assessment/requirements.txt
-
-      - name: Build national Census Subdivision overview
-        if: steps.data-cache.outputs.cache-hit != 'true'
-        run: npm run census:canada-csd-simplified -- --if-missing
-
+      # bcdatamapper commits its outputs already built, so this only copies them.
       - name: Assemble bcdatamapper snapshots
         if: steps.data-cache.outputs.cache-hit != 'true'
         run: npm run data:sync-from-bcdatamapper:clean
-
-      - name: Verify generated Census Subdivision deployment data
-        run: test -s public/data/census/canada-csd-simplified.geojson
-
-      - name: Build Census variable catalog
-        if: steps.data-cache.outputs.cache-hit != 'true'
-        run: npm run census:variables
-
-      - name: Build BC Assessment dataset
-        if: steps.data-cache.outputs.cache-hit != 'true'
-        run: npm run bc-assessment:build
 
       - name: Copy Indigenous snapshot
         if: steps.data-cache.outputs.cache-hit != 'true'
@@ -95,30 +106,46 @@ jobs:
           console.log(`Verified ${data.features.length} committed MSP facilities`)
           NODE
 
-      - name: Verify transit coverage and routing
-        run: |
-          python3 vendor/bcdatamapper/datascrapers/transit/test-travel-time.py
-          python3 vendor/bcdatamapper/datascrapers/transit/audit-travel-time.py --strict --report "$RUNNER_TEMP/transit-coverage-audit.json"
-          npx vitest run src/pages/dev-transit/
+      # Compiling this worker takes three minutes and its source rarely changes. build-engines.mjs
+      # verifies the restored bundle against the pinned commit and the tree models, and rebuilds it
+      # if either differs. engine.json is written by each rebuild, so its hash names the bundle:
+      # the newest one for this commit is restored, and only a new one is saved.
+      - name: Restore the built SmartImposter worker
+        id: smartimposter
+        uses: actions/cache/restore@v4
+        with:
+          path: public/engines/smartimposter
+          key: smartimposter-worker-v1-${{ hashFiles('vendor/smartimposter-webgpu/upstream.lock.json', 'vendor/smartimposter-webgpu/toolchain.json') }}-newest
+          restore-keys: smartimposter-worker-v1-${{ hashFiles('vendor/smartimposter-webgpu/upstream.lock.json', 'vendor/smartimposter-webgpu/toolchain.json') }}-
 
-      - run: npm run build
+      # build:deploy is build without `tsc -b`, which check:all runs before the push.
+      - run: npm run build:deploy
         env:
+          # A deploy must include both pinned workers.
+          PGMAPS_REQUIRED_ENGINES: smartimposter,worldgen
+          PGMAPS_TREE_LAB_REQUIRED: '1'
           PGMAPS_SKIP_VENDOR_DATA_SYNC: '1'
           VITE_BC_DB_CHUNK_BASE_URL: https://data.map.ahmad.sh/census/bc-db-chunks
           VITE_NECHAKO_GATEWAY_URL: https://pgmaps-nechako-portal.ahzs645.workers.dev/api/nechako-portal
+          # The road view's external renderers run as workers built by prebuild from pinned submodules
+          # (scripts/build-engines.mjs and externalRenderers.ts). VITE_FORESTRY_*_URL can put Worldgen or Nanite in a frame.
+
+      - name: Read the SmartImposter worker's cache key
+        id: smartimposter-built
+        run: echo "key=smartimposter-worker-v1-${{ hashFiles('vendor/smartimposter-webgpu/upstream.lock.json', 'vendor/smartimposter-webgpu/toolchain.json') }}-${{ hashFiles('public/engines/smartimposter/engine.json') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Save the built SmartImposter worker
+        if: steps.smartimposter-built.outputs.key != steps.smartimposter.outputs.cache-matched-key
+        uses: actions/cache/save@v4
+        with:
+          path: public/engines/smartimposter
+          key: ${{ steps.smartimposter-built.outputs.key }}
 
       # EPT divides the 551 MB original into small browser-streamable tiles.
       # Keep generated binaries out of Git and restore them after the app build.
       # Restore and save are separate steps: products are saved as soon as they
       # are built, so a later verification failure no longer forces every run
       # to rebuild them (actions/cache only saves when the whole job succeeds).
-      - name: Restore prepared LiDAR tiles
-        id: lidar-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: dist/data/lidar/bc-093g086
-          key: pgmaps-lidar-ept-v1-${{ hashFiles('scripts/prepare-lidar.py', 'scripts/lidar-environment.yml') }}
-
       # Keyed on the scripts that produce the products only. Editing a test,
       # validator or browser check must not throw away a known-good build.
       - name: Restore processed forestry and building analysis
@@ -132,24 +159,13 @@ jobs:
             .lidar-work/analysis-grids.npz
           key: pgmaps-lidar-analysis-v2-${{ hashFiles('scripts/lidar/run.py', 'scripts/lidar/process.py', 'scripts/lidar/geolibre_tools.py', 'scripts/lidar/reference_tools.py', 'scripts/lidar/publish.py', 'scripts/lidar/requirements.txt', 'scripts/lidar-environment.yml') }}
 
-      - name: Install LiDAR indexing tools
+      - name: Install LiDAR analysis tools
         id: lidar-env
-        if: steps.lidar-cache.outputs.cache-hit != 'true' || steps.lidar-analysis-cache.outputs.cache-hit != 'true'
+        if: steps.lidar-analysis-cache.outputs.cache-hit != 'true'
         uses: mamba-org/setup-micromamba@v2
         with:
           environment-file: scripts/lidar-environment.yml
           cache-environment: true
-
-      - name: Prepare full LiDAR cloud for streaming
-        if: steps.lidar-cache.outputs.cache-hit != 'true'
-        run: micromamba run -n pgmaps-lidar python scripts/prepare-lidar.py --output dist/data/lidar/bc-093g086
-
-      - name: Save prepared LiDAR tiles
-        if: steps.lidar-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: dist/data/lidar/bc-093g086
-          key: ${{ steps.lidar-cache.outputs.cache-primary-key }}
 
       - name: Install analysis dependencies
         if: steps.lidar-analysis-cache.outputs.cache-hit != 'true'
@@ -210,10 +226,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 scripts/lidar/validate_tree_benchmarks.py --analysis dist/data/lidar-analysis/bc-093g086
 
-      - name: Test LiDAR inspection and workflow interfaces
-        if: ${{ !cancelled() }}
-        run: npx vitest run src/pages/dev-lidar
-
       # Snapshots must be computed from the exact products CI deploys (another
       # machine's build differs in its bytes), so when any check above fails,
       # regenerate them here from this run's products and upload the set to
@@ -244,20 +256,35 @@ jobs:
           path: src/pages/dev-lidar/**/*.generated.json
           retention-days: 14
 
-      - name: Verify complete LiDAR tiles
-        run: python3 scripts/prepare-lidar.py --output dist/data/lidar/bc-093g086
+      # Folders in src/config/data-hosts.json are not in this build; the app
+      # loads them from their host. Fail if a host would 404 them, and warn
+      # when bcdatamapper's live site differs from the pinned submodule.
+      - name: Check the data hosts
+        run: node scripts/check-data-hosts.mjs
 
       - name: Copy index.html to 404.html for SPA routing
         run: cp dist/index.html dist/404.html
 
+      # GitHub Pages sites may be no larger than 1 GB. Warn while there is still room to move
+      # data out; docs/lidar-viewer.md shows how the LiDAR tiles were moved.
+      # pigz compresses on every core; plain gzip took 26 s for this one number.
+      - name: Check the site size
+        run: |
+          if command -v pigz >/dev/null; then compress='pigz -1'; else compress='gzip -1'; fi
+          bytes=$(tar -C dist -cf - . | $compress | wc -c)
+          echo "Compressed site size: $((bytes / 1000000)) MB"
+          if [ "$bytes" -gt 900000000 ]; then
+            echo "::warning::The site is $((bytes / 1000000)) MB compressed, close to the 1 GB Pages limit."
+          fi
+
+      # v3 packs dot-folders; v4 excludes ".[^/]*", which would drop the build's
+      # .well-known/apple-app-site-association (iOS universal links, docs/library-and-sharing.md).
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
         with:
           path: dist
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
@@ -265,3 +292,5 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          timeout: 1800000

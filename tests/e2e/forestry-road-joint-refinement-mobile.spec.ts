@@ -1,9 +1,13 @@
+import { openWorkbench } from './road-workbench'
 import { expect, test, type Page } from '@playwright/test'
 import { alignmentLength, analyzeRoad, offsetCoordinate } from '../../src/pages/dev-forestry-roads/engine'
 import { parseProject } from '../../src/pages/dev-forestry-roads/project'
 import { createDemoProject, demoTerrain, DEMO_ORIGIN } from '../../src/pages/dev-forestry-roads/terrain'
 import type { RoadProject } from '../../src/pages/dev-forestry-roads/types'
 import { dialogsClosed } from './road-dialogs'
+import { openRoadProjectFile, replaceSavedProjectWhenAsked } from './road-files'
+import { openRoadPanel } from './road-sidebar'
+import { choose, optionLabels } from './styled-select'
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -96,15 +100,15 @@ async function save(page: Page): Promise<RoadProject> {
 }
 
 async function open(page: Page, project: RoadProject, name: string) {
-  await page.getByRole('button', { name: 'Open', exact: true }).tap()
-  await page.getByTestId('road-file-input').setInputFiles({
-    name,
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(project)),
-  })
+  await openRoadProjectFile(
+    page,
+    { name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) },
+    { tap: true },
+  )
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled()
+  // A reopened file says it replaced the saved project ("Opened <file> in place of the saved …").
   await expect(page.getByTestId('road-workspace-header').getByRole('status', { includeHidden: true })).toContainText(
-    `Opened ${name}.`,
+    `Opened ${name}`,
   )
 }
 
@@ -116,7 +120,9 @@ test('touch joint refinement adopts a cheaper editable road, retains the origina
   await page.route('https://basemaps.cartocdn.com/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   )
-  await page.goto('/dev/forestry/road-design?example=training')
+  await openWorkbench(page, '/dev/forestry/road-design?example=training')
+  // The test reopens the project it saved, which asks whether to replace the one this browser holds.
+  await replaceSavedProjectWhenAsked(page)
   await expect(page.getByTestId('road-map-ready')).toHaveAttribute('data-ready', 'true')
   await open(page, fixture(), 'phone-joint.road.json')
   const before = await save(page)
@@ -124,20 +130,25 @@ test('touch joint refinement adopts a cheaper editable road, retains the origina
   const originalAnalysis = analyzeRoad(original, demoTerrain, before.settings)
   expect(originalAnalysis.coveragePercent).toBeGreaterThan(99.99999)
   await designControls(page)
+  await openRoadPanel(page, 'Optimize vertical profile')
   await numberField(page, 'Curve K', '1')
   await numberField(page, 'PVI spacing (m)', '50')
-  await numberField(page, 'Search ± (m)', '1')
+  await numberField(page, 'Below (m)', '1')
+  await numberField(page, 'Above (m)', '1')
   await numberField(page, 'Level step (m)', '0.5')
-  await page.getByLabel('Profile search band centre', { exact: true }).selectOption('ground')
+  await choose(page.getByLabel('Profile search band centre', { exact: true }), 'ground')
+  await openRoadPanel(page, 'Joint refinement')
   await numberField(page, 'Plan step (m)', '5')
   await numberField(page, 'Refinement rounds', '1')
-  await page.getByLabel('Joint refinement objective', { exact: true }).selectOption('engineering')
+  await choose(page.getByLabel('Joint refinement objective', { exact: true }), 'engineering')
   await page.getByRole('button', { name: 'Refine plan and profile', exact: true }).tap()
   await expect(page.getByTestId('road-workspace-header').getByRole('status', { includeHidden: true })).toContainText(
     /Plan\/profile refinement: .* engineering cost; 4 evaluated trials/,
     { timeout: 60_000 },
   )
-  await expect(page.getByRole('combobox', { name: 'Active road', exact: true }).locator('option')).toHaveCount(2)
+  await expect
+    .poll(async () => (await optionLabels(page.getByRole('combobox', { name: 'Active road', exact: true }))).length)
+    .toBe(2)
   const after = await save(page)
   const refined = after.alignments.find((road) => road.id === after.activeAlignmentId)!
   expect(after.alignments.find((road) => road.id === original.id)).toEqual(original)
@@ -166,7 +177,10 @@ test('touch joint refinement adopts a cheaper editable road, retains the origina
   await open(page, edited, 'phone-refined-reopen.road.json')
   await designControls(page)
   await expect(page.getByLabel('Road name', { exact: true })).toHaveValue(name)
-  await expect(page.getByRole('combobox', { name: 'Active road', exact: true })).toHaveValue(refined.id)
+  await expect(page.getByRole('combobox', { name: 'Active road', exact: true })).toHaveAttribute(
+    'data-value',
+    refined.id,
+  )
   await page.getByRole('button', { name: 'Refine plan and profile', exact: true }).scrollIntoViewIfNeeded()
   expect(
     await page.evaluate(() => {

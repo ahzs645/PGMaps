@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "slug": "vital-connections-roads",
+  "title": "Road surfaces · Merritt pilot",
+  "kind": "map-story",
+  "theme": "cyan",
+  "owner": "PGMaps independent preview",
+  "updated": "December 4, 2026",
+  "region": "Merritt, B.C.",
+  "status": "Public-data preview",
+  "summary": "Compare paved and unpaved road segments in the 2018 federal network snapshot around Merritt.",
+  "sourceNote": "Statistics Canada National Road Network, B.C. release 14.0 (2018 package), clipped to Merritt. Not the 2021 road inventory or Figure 6’s original provincial linework. No province-wide mileage is inferred.",
+  "details": [
+    "This independent preview is not a published PICS dataset, live incident feed, hazard forecast or routing advice."
+  ],
+  "links": [
+    {
+      "label": "PICS report · PDF page 31",
+      "href": "https://climatesolutions.ca/wp-content/uploads/2026/02/CI_Report_Digital_FINAL.pdf#page=31"
+    },
+    {
+      "label": "Statistics Canada · National Road Network",
+      "href": "https://open.canada.ca/data/en/dataset/3d282116-e556-400c-9306-ca1a3cada77f"
+    },
+    {
+      "label": "Open Government Licence – Canada",
+      "href": "https://open.canada.ca/en/open-government-licence-canada"
+    }
+  ],
+  "catalogMetrics": [
+    {
+      "label": "Map features",
+      "value": "665"
+    }
+  ],
+  "layers": [
+    {
+      "id": "roads-paved",
+      "label": "Paved",
+      "type": "line",
+      "checked": true
+    },
+    {
+      "id": "roads-unpaved",
+      "label": "Unpaved",
+      "type": "line",
+      "checked": true
+    }
+  ],
+  "legend": [
+    {
+      "label": "Paved",
+      "color": "#116653"
+    },
+    {
+      "label": "Unpaved",
+      "color": "#687688"
+    }
+  ],
+  "scenes": [
+    {
+      "label": "Paved and unpaved",
+      "kicker": "01 · Report reconstruction",
+      "title": "Paved and unpaved",
+      "text": "The federal archive has 627 paved and 38 unpaved segments in this window. It is a local illustration of surface classes, not the report’s province-wide selection.",
+      "focus": "Merritt, B.C.",
+      "visibleLayerIds": [
+        "roads-paved",
+        "roads-unpaved"
+      ],
+      "camera": {
+        "center": [
+          -120.79,
+          50.108
+        ],
+        "zoom": 11.6
+      }
+    }
+  ],
+  "files": [
+    {
+      "label": "Paved",
+      "detail": "Statistics Canada · National Road Network (Open Government Licence – Canada)"
+    },
+    {
+      "label": "Unpaved",
+      "detail": "Statistics Canada · National Road Network (Open Government Licence – Canada)"
+    }
+  ],
+  "workspace": {
+    "type": "story-map",
+    "schema": "story-map-v1",
+    "map": {
+      "center": [
+        -120.79,
+        50.108
+      ],
+      "zoom": 11.6,
+      "minZoom": 3,
+      "maxZoom": 14,
+      "basemap": "light"
+    },
+    "accent": "#087789",
+    "options": {
+      "layout": "slides",
+      "chapterNavigation": true,
+      "mapControls": "auto"
+    },
+    "layers": [
+      {
+        "id": "roads-paved",
+        "data": "/data/projects/vital-connections-roads-paved.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "fillColor": "#116653",
+        "fillOpacity": 0,
+        "lineColor": "#116653",
+        "lineOpacity": 0.9,
+        "lineWidth": 2,
+        "attribution": "Statistics Canada · National Road Network (Open Government Licence – Canada)"
+      },
+      {
+        "id": "roads-unpaved",
+        "data": "/data/projects/vital-connections-roads-unpaved.geojson",
+        "idProperty": "id",
+        "labelProperty": "label",
+        "fillColor": "#687688",
+        "fillOpacity": 0,
+        "lineColor": "#687688",
+        "lineOpacity": 0.9,
+        "lineWidth": 2,
+        "attribution": "Statistics Canada · National Road Network (Open Government Licence – Canada)"
+      }
+    ],
+    "places": []
+  }
+}

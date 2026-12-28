@@ -1,15 +1,37 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { areaOpacity } from '@/lib/mapApps/explorer'
+import { EV_LEVELS, evLevel } from '@/lib/mapApps/evLegend'
+import { CategoryClusterLayer } from '@/components/map/CategoryClusterLayer'
+import { legendHeading } from '@/lib/legendHeading'
+import { readWalkabilityLink, writeWalkabilityModel } from './walkabilityLink'
+import { writeCanueGrid } from './canue/grid'
+import { SurfaceControls, SurfaceLayer, SurfaceKey, surfaceKeyGroups, useSurfaceLayer } from './SurfaceControls'
+import { defaultSurface } from './surfaceTemperature'
+import { writeDroughtRange } from '../drought/constants'
+import { useAtomSet } from '@effect/atom-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import { miscTabAtom } from './state/reads'
+import { PgDataState } from './state/web'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useSearchParams } from 'react-router-dom'
-import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
-import { point } from '@turf/helpers'
+import { evScope, evDensityFill, EV_AREA_PAINT } from './evChargingModel'
 import { Layers, Satellite, Trees } from 'lucide-react'
-import { Map as PgMap, MapClusterLayer, MapMarker, MapPopup, MarkerContent } from '@/components/ui/map'
-import { MapFillLayer, MapHeatmapLayer, MapPmtilesFillLayer } from '@/components/ui/map-layers'
-import { SectionTabsBar } from '@/components/layout/SectionTabsBar'
-import { MobileFeatureCard } from '@/components/ui/mobile-feature-card'
+import { numberColumn, textColumn } from '@/components/map/tableColumns'
+import {
+  MapTableBridge,
+  defineTableSource,
+  useMapTable,
+  useMapTableState,
+  type MapTableOptions,
+  type MapTableSource,
+} from '@/components/map/useMapTable'
+import { Map as PgMap, MapMarker, MapPopup, MapScaleBar, MarkerContent } from '@/components/ui/map'
+import { DensityLayer } from '@/components/map/DensityLayer'
+import { evDensity } from '@/lib/mapApps/evDensity'
+import { MapFillLayer } from '@/components/ui/map-layers'
+import { MapPopupCard } from '@/components/ui/map-popup-card'
+import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { PG_CENTER } from '@/components/ui/map-styles'
-import { MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { DatasetInfo } from '@/components/DatasetInfo'
 import {
   getDefaultLevelForSource,
@@ -18,34 +40,46 @@ import {
   useStudyAreaRegions,
   type BoundarySource,
   type RegionLevel,
-  type StudyAreaRegion,
 } from '@/lib/studyArea'
-import { LegendItem, MapGradientLegendItem, MapLegendPanel, ToggleChip } from '@/components/ui/map-panels'
+import {
+  InlineAlert,
+  KeyValueRows,
+  LegendItem,
+  MapGradientLegendItem,
+  MapLegendPanel,
+  MapSidebarShell,
+  MapSwatch,
+  SidebarSection,
+  ToggleChip,
+} from '@/components/ui/map-panels'
+import { StatGroup } from '@/components/ui/stat-group'
+import { ToggleRow } from '@/components/ui/toggle-row'
 import { DATASETS } from '@/lib/dataCatalog'
-import { useHeatShadeData } from '@/maps/scorebuilder/hooks/useHeatShadeData'
+import { featureCenter, featuresBounds } from '@/lib/featureBounds'
+import { DEFAULT_LOCALE, formatNumber } from '@/lib/format'
+import {
+  useHeatShadeData,
+  type HeatShadeFacility,
+  type HeatShadeTree,
+} from '@/maps/scorebuilder/hooks/useHeatShadeData'
 import { formatDate, formatNullableNumber, useJsonManifest } from './shared'
 import {
-  NetworkAvailabilitySidebar,
-  networkAvailabilityTooltipHtml,
-  useNetworkAvailabilityLayer,
-  type NetworkAvailabilityManifest,
-} from './networkAvailability'
-import {
+  EV_STATION_COLUMNS,
   EvChargingSidebar,
-  type EvChargingBoundarySummary,
+  evStationRowId,
   type EvChargingFeature,
   type EvChargingFeatureCollection,
   type EvChargingManifest,
-  type EvChargingSummaryStats,
 } from './evCharging'
 import { CanueGraphDrawer, MobileCanueBoundaryFeatureCard } from './CanueGraphDrawer'
+import { CanueGridLayers } from './CanueGridLayers'
 import { CanueSidebar } from './CanueSidebar'
 import { useCanueController } from './useCanueController'
-import { MISC_LEGEND_TITLES, MISC_TABS, parseMiscDataTab, type MiscDataTab } from './miscDataTabs'
+import { MISC_LEGEND_TITLES, type MiscDataTab } from './miscDataTabs'
 import {
-  CANUE_TIMELINE_WINDOW_OPTIONS,
   MISC_LAYERS,
-  canueV2Paint,
+  CANUE_BOUNDARY_FILL_OPACITY,
+  CANUE_SCALE_COLORS,
   getCanueV2VariableLabel,
   getCanueVariableLabel,
   renderCanueDisplayLabel,
@@ -56,23 +90,27 @@ import {
   WALKABILITY_DEFAULT_DISPLAY_MODE,
   WalkabilityLayer,
   WalkabilityLegend,
+  walkabilityLegendGroups,
   MobileWalkabilityFeatureCard,
   WalkabilitySidebar,
   WalkabilitySourceNotes,
   useWalkabilityData,
 } from './walkability'
 import {
-  ICBC_TIMELINE_WINDOW_OPTIONS,
   IcbcLayer,
   IcbcLayerControls,
   IcbcLegend,
+  icbcLegendGroups,
   IcbcSidebar,
   IcbcSourceNotes,
   MobileIcbcFeatureCard,
   useIcbcData,
 } from './icbc'
+import { icbcParams } from './icbcData'
+import { writeLitterLink, writeWarsLink, writeWaterLink } from '@/lib/mapApps/mapLinks'
+import { useWaterLink } from './water/useWaterData'
+import { walkabilityGridName } from './walkabilityPresets'
 import {
-  WARS_TIMELINE_WINDOW_OPTIONS,
   WarsLayer,
   WarsLayerControls,
   WarsLegend,
@@ -81,27 +119,18 @@ import {
   WarsSourceNotes,
   useWarsData,
 } from './wars'
-import { DEFAULT_WARS_HEATMAP, serializeWarsHeatmapSettings } from './WarsHeatmapControls'
 import {
-  OPEN_LITTER_TIMELINE_WINDOW_OPTIONS,
   formatLitterName,
   MobileOpenLitterMapFeatureCard,
   OpenLitterMapLayer,
   OpenLitterMapLayerControls,
   OpenLitterMapLegend,
+  litterLegendGroups,
   OpenLitterMapSidebar,
   OpenLitterMapSourceNotes,
   useOpenLitterMapData,
 } from './openLitterMap'
-import {
-  WATER_TIMELINE_WINDOW_OPTIONS,
-  WaterLayer,
-  WaterLayerControls,
-  WaterLegend,
-  WaterSidebar,
-  WaterSourceNotes,
-  useWaterData,
-} from './water'
+import { WaterLayer, WaterLayerControls, WaterLegend, WaterSidebar, WaterSourceNotes, useWaterData } from './water'
 import { FloodLayer, FloodLayerControls, FloodLegend, FloodSidebar, FloodSourceNotes, useFloodData } from './flood'
 import {
   BCER_CENTER,
@@ -109,17 +138,21 @@ import {
   BcerLayer,
   BcerLayerControls,
   BcerLegend,
+  bcerLegendGroups,
   BcerSidebar,
   BcerSourceNotes,
   MobileBcerFeatureCard,
   useBcerData,
 } from './bcer'
 import { Timeline } from '@/components/ui/timeline'
+import { MapRecordTimeline } from '@/components/map/MapRecordTimeline'
+import { dayOf, encodeTimelineDate, writeTimelineLink, type TimelineMapId } from '@/lib/mapApps/mapTimelines'
 import { DroughtSection } from '@/maps/drought'
 import { RemediationSection } from '@/maps/remediation/RemediationSection'
 import { ParcelMapSection } from '@/maps/parcelmap/ParcelMapSection'
+import { NetworkCoverageSection } from '@/maps/networks/NetworkCoverageSection'
 import { CensusSection } from '@/maps/census'
-import { CANUE_V2_ENABLED } from './canueV2'
+import { CANUE_V2_ENABLED, type CanueVariableSelection } from './canueV2'
 
 interface HeatShadeManifestSource {
   id: string
@@ -136,47 +169,77 @@ interface HeatShadeManifest {
   caveats?: string[]
 }
 
-function MobileEvStationFeatureCard({ station, onClose }: { station: EvChargingFeature; onClose: () => void }) {
-  const location = [station.properties?.city, station.properties?.province].filter(Boolean).join(', ')
+/** What a tab gives the one table this section shares. Empty `tableSources` means no table. */
+interface MiscTabTable {
+  tableSources: readonly MapTableSource[]
+  selectedTableRowId?: string | null
+  selectTableRow?: MapTableOptions['onSelectRow']
+}
 
+type CanueBoundaryRow = GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>
+
+const NO_TAB_TABLE: MiscTabTable = { tableSources: [] }
+
+// Some tabs' chips are too wide to sit beside the title, so the header row wraps them under it.
+const MISC_HEADER_CLASS = '[&>div]:flex-wrap [&>div]:items-center [&>div>div:last-child]:shrink'
+
+// Each one is a DOM marker, so these keep the map responsive. The table lists every row.
+const MAX_DRAWN_TREES = 900
+const MAX_DRAWN_FACILITIES = 350
+
+const HEAT_TREE_COLUMNS = [
+  textColumn<HeatShadeTree>('name', 'Species', (tree) => tree.commonName, { width: 220 }),
+  numberColumn<HeatShadeTree>('dbh', 'Trunk diameter', (tree) => tree.dbh, { format: String }),
+  numberColumn<HeatShadeTree>('age', 'Tree age', (tree) => tree.treeAge, { format: String }),
+  textColumn<HeatShadeTree>('id', 'Tree ID', (tree) => tree.id, { defaultHidden: true }),
+]
+
+const HEAT_FACILITY_COLUMNS = [
+  textColumn<HeatShadeFacility>('name', 'Facility', (facility) => facility.name, { width: 260 }),
+  textColumn<HeatShadeFacility>('kind', 'Kind', (facility) =>
+    facility.kind === 'responseFacility' ? 'Response facility' : 'Community facility',
+  ),
+  textColumn<HeatShadeFacility>('status', 'Status', (facility) => facility.status),
+]
+
+function evStationRows(station: EvChargingFeature) {
+  return [
+    { label: 'Network', value: station.properties?.network || 'Unknown' },
+    { label: 'Connectors', value: station.properties?.connectors || 'Unknown' },
+    { label: 'Level 2', value: station.properties?.level2 ?? 0 },
+    { label: 'DC fast', value: station.properties?.dcFast ?? 0 },
+  ]
+}
+
+function evStationLocation(station: EvChargingFeature) {
+  return [station.properties?.city, station.properties?.province].filter(Boolean).join(', ')
+}
+
+function MobileEvStationFeatureCard({ station, onClose }: { station: EvChargingFeature; onClose: () => void }) {
   return (
     <MobileFeatureCard
       cardKey={station.properties?.id ?? station.properties?.name}
       title={station.properties?.name || 'EV charging station'}
-      subtitle={location || station.properties?.network || 'EV charging'}
+      subtitle={evStationLocation(station) || station.properties?.network || 'EV charging'}
       onClose={onClose}
     >
-      <div className="rounded-md border border-border bg-background p-3 text-xs text-foreground">
-        <div className="space-y-1">
-          <div className="flex items-start justify-between gap-3">
-            <span className="text-muted-foreground">Network</span>
-            <span className="max-w-[12rem] text-right font-medium text-foreground">
-              {station.properties?.network || 'Unknown'}
-            </span>
-          </div>
-          <div className="flex items-start justify-between gap-3">
-            <span className="text-muted-foreground">Connectors</span>
-            <span className="max-w-[12rem] text-right font-medium text-foreground">
-              {station.properties?.connectors || 'Unknown'}
-            </span>
-          </div>
-          <div className="flex items-start justify-between gap-3">
-            <span className="text-muted-foreground">Level 2</span>
-            <span className="max-w-[12rem] text-right font-medium text-foreground">
-              {station.properties?.level2 ?? 0}
-            </span>
-          </div>
-          <div className="flex items-start justify-between gap-3">
-            <span className="text-muted-foreground">DC fast</span>
-            <span className="max-w-[12rem] text-right font-medium text-foreground">
-              {station.properties?.dcFast ?? 0}
-            </span>
-          </div>
-        </div>
+      <div className="rounded-md border border-border bg-background p-3 text-foreground">
+        <KeyValueRows rows={evStationRows(station)} />
       </div>
     </MobileFeatureCard>
   )
 }
+
+const NO_CANUE_SELECTIONS: readonly CanueVariableSelection[] = []
+const NO_CANUE_FEATURE_STATE: Record<string, { value: number | null }> = {}
+
+const evLevelColors = EV_LEVELS.map(({ color }) => color)
+const describeEvStation = ({ properties: station }: EvChargingFeature) => ({
+  id: station.id ?? '',
+  color: EV_LEVELS[evLevel(station.dcFast, station.level2)].color,
+  title: station.name || 'Charging station',
+  subtitle: station.network,
+})
 
 function EvChargingLegend({
   showPoints,
@@ -191,9 +254,9 @@ function EvChargingLegend({
     <div className="w-full space-y-2 text-xs text-muted-foreground">
       {showPoints && (
         <div className="space-y-1">
-          <LegendItem color="#0ea5e9" label="Stations and small clusters" active />
-          <LegendItem color="#22c55e" label="25-124 station clusters" active />
-          <LegendItem color="#f97316" label="125+ station clusters" active />
+          {EV_LEVELS.map(({ label, color }) => (
+            <LegendItem key={label} color={color} label={label} active />
+          ))}
         </div>
       )}
       {showHeatmap && (
@@ -222,102 +285,27 @@ function EvChargingLegend({
   )
 }
 
-type EvBoundaryFeatureProperties = EvChargingBoundarySummary &
-  Record<string, unknown> & {
-    code: string
-    name: string
-    metricValue: number
-  }
-
-type EvBoundaryFeatureCollection = GeoJSON.FeatureCollection<
-  GeoJSON.Polygon | GeoJSON.MultiPolygon,
-  EvBoundaryFeatureProperties
->
-
-function getEvPortCount(value: number | null | undefined): number {
-  return Number.isFinite(value) ? Number(value) : 0
+interface MiscDataSectionProps {
+  activeTab: Exclude<MiscDataTab, 'boundaries'>
+  tabsBar: ReactNode
 }
 
-function summarizeEvChargingFeatures(
-  features: EvChargingFeature[],
-  totalStationCount: number,
-  areaKm2: number | null,
-): EvChargingSummaryStats {
-  const networkCounts = new Map<string, number>()
-  let level2Ports = 0
-  let dcFastPorts = 0
-  let level2StationCount = 0
-  let dcFastStationCount = 0
-
-  for (const feature of features) {
-    const level2 = getEvPortCount(feature.properties?.level2)
-    const dcFast = getEvPortCount(feature.properties?.dcFast)
-    level2Ports += level2
-    dcFastPorts += dcFast
-    if (level2 > 0) level2StationCount += 1
-    if (dcFast > 0) dcFastStationCount += 1
-
-    const network = feature.properties?.network?.trim() || 'Unknown'
-    networkCounts.set(network, (networkCounts.get(network) ?? 0) + 1)
-  }
-
-  let topNetwork = 'n/a'
-  let topNetworkCount = 0
-  for (const [network, count] of networkCounts) {
-    if (count > topNetworkCount) {
-      topNetwork = network
-      topNetworkCount = count
-    }
-  }
-
-  const totalPorts = level2Ports + dcFastPorts
-  return {
-    stationCount: features.length,
-    stationSharePercent: totalStationCount > 0 ? (features.length / totalStationCount) * 100 : 0,
-    level2Ports,
-    dcFastPorts,
-    totalPorts,
-    level2StationCount,
-    dcFastStationCount,
-    dcFastPortPercent: totalPorts > 0 ? (dcFastPorts / totalPorts) * 100 : 0,
-    densityPer1000Km2: areaKm2 && areaKm2 > 0 ? (features.length / areaKm2) * 1000 : null,
-    areaKm2,
-    topNetwork,
-    topNetworkCount,
-  }
+/** `/misc`: its tabs' reads are atoms of one registry for the visit (`state/`). */
+export default function MiscDataSection(props: MiscDataSectionProps) {
+  return (
+    <PgDataState>
+      <MiscDataTabs {...props} />
+    </PgDataState>
+  )
 }
 
-function getEvStationsInRegion(features: EvChargingFeature[], region: StudyAreaRegion): EvChargingFeature[] {
-  return features.filter((feature) => {
-    const [longitude, latitude] = feature.geometry.coordinates
-    if (
-      longitude < region.bounds[0] ||
-      longitude > region.bounds[2] ||
-      latitude < region.bounds[1] ||
-      latitude > region.bounds[3]
-    ) {
-      return false
-    }
-
-    return booleanPointInPolygon(point([longitude, latitude]), region.feature)
-  })
-}
-
-export default function MiscDataSection() {
+function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const isMobileViewport = useIsMobile()
-  const activeTab = parseMiscDataTab(searchParams.get('tab'))
-  const setActiveTab = useCallback(
-    (tab: MiscDataTab) => {
-      const params = new URLSearchParams(searchParams)
-      if (tab === 'canue') params.delete('tab')
-      else params.set('tab', tab)
-      setSearchParams(params)
-    },
-    [searchParams, setSearchParams],
-  )
+  // A tab's read follows the address's tab: mirror it before the tab's hooks read it.
+  const setMiscTab = useAtomSet(miscTabAtom)
+  useLayoutEffect(() => setMiscTab(activeTab), [activeTab, setMiscTab])
   const [activeLayers, setActiveLayers] = useState<MiscLayerId[]>(['trees', 'forests', 'facilities'])
-  const [showMobileLegend, setShowMobileLegend] = useState(false)
   const [evShowPoints, setEvShowPoints] = useState(() => searchParams.get('evPoints') !== '0')
   const [evShowHeatmap, setEvShowHeatmap] = useState(() => searchParams.get('evHeatmap') === '1')
   const [evShowBoundaries, setEvShowBoundaries] = useState(
@@ -368,8 +356,6 @@ export default function MiscDataSection() {
     showCanueGraphs,
     setShowCanueGraphs,
     setCanueTimelineEnabled,
-    canueTimelineWindowSize,
-    setCanueTimelineWindowSize,
     selectedCanueGraphKeys,
     canueManifest,
     canueV2Catalog,
@@ -408,6 +394,8 @@ export default function MiscDataSection() {
     handleCanueTimelineDateChange,
     handleCanueTimelineDisable,
     canueTimelinePrefetch,
+    canueTimelineSelections,
+    canueTimelineGridScale,
     canuePeriodLabel,
     canuePmtilesBoundaryData,
     canueV2AggregateData,
@@ -419,6 +407,8 @@ export default function MiscDataSection() {
     activeCanueGraphRows,
     canueGraphsAvailable,
     renderedCanueBoundaryLayer,
+    canueBoundaryShapes,
+    renderedCanueFeatureState,
     renderedCanueFillColor,
     canueMapCenter,
     canueMapZoom,
@@ -426,16 +416,18 @@ export default function MiscDataSection() {
     handleCanueBoundarySourceChange,
     handleCanueGraphVariableToggle,
   } = useCanueController({ activeTab, searchParams })
+  const canueBoundaryAreaCount = canueBoundaryShapes?.features.length ?? 0
+  const canueAreasWithValuesLabel = `${activeCanueBoundaryData.validBoundaryCount.toLocaleString()} of ${canueBoundaryAreaCount.toLocaleString()} areas`
+  const canueNoValueAreaCount =
+    showCanueBoundaries && !activeCanueBoundaryData.loading
+      ? Math.max(canueBoundaryAreaCount - activeCanueBoundaryData.validBoundaryCount, 0)
+      : 0
+  const canueSharedScale = showCanueBoundaries ? canueTimelinePrefetch.scale : canueTimelineGridScale
   const { trees, forests, facilities, loading, error } = useHeatShadeData(activeTab === 'heatShade')
+  const [surface, setSurface] = useState(defaultSurface)
+  const thermal = useSurfaceLayer(activeTab === 'heatShade', surface)
   const heatShadeManifest = useJsonManifest<HeatShadeManifest>(
     activeTab === 'heatShade' ? '/data/heat-shade/manifest.json' : null,
-  )
-  const networkAvailabilityManifest = useJsonManifest<NetworkAvailabilityManifest>(
-    activeTab === 'network' ? '/data/network-availability/manifest.json' : null,
-  )
-  const networkAvailabilityLayer = useNetworkAvailabilityLayer(
-    activeTab === 'network',
-    networkAvailabilityManifest.data?.generatedAt,
   )
   const evChargingManifest = useJsonManifest<EvChargingManifest>(
     activeTab === 'ev' ? '/data/ev-charging/manifest.json' : null,
@@ -453,6 +445,7 @@ export default function MiscDataSection() {
     searchParams.get('icbcDataset'),
     searchParams.get('icbcPoints'),
     searchParams.get('icbcHeatmap'),
+    activeTab === 'icbc' ? searchParams : null,
   )
   const wars = useWarsData(
     activeTab === 'wars',
@@ -463,6 +456,7 @@ export default function MiscDataSection() {
     searchParams.get('warsWinterRange'),
     searchParams.get('warsWinterRangeMode'),
     searchParams.get('warsHeatmapOptions'),
+    activeTab === 'wars' ? searchParams : null,
   )
   const openLitterMap = useOpenLitterMapData(
     activeTab === 'openLitterMap',
@@ -471,21 +465,40 @@ export default function MiscDataSection() {
     searchParams.get('litterHeatmap'),
     searchParams.get('litterHexes'),
     searchParams.get('litterObject'),
+    activeTab === 'openLitterMap' ? searchParams : null,
   )
   const walkability = useWalkabilityData(
     activeTab === 'walkability',
     searchParams.get('walkability') || WALKABILITY_DEFAULT_VARIANT,
     searchParams.get('walkabilityMode') || WALKABILITY_DEFAULT_DISPLAY_MODE,
     searchParams.get('walkabilityHeatmap'),
+    readWalkabilityLink(searchParams).tuning,
   )
-  const water = useWaterData(activeTab === 'water')
+  useWaterLink(searchParams)
+  const water = useWaterData(activeTab === 'water', activeTab === 'water' ? searchParams : null)
   const flood = useFloodData(activeTab === 'flood')
   const bcer = useBcerData(activeTab === 'bcer')
+  const recordTimelines = { icbc, wars, openLitterMap, water }
+  const recordTimeline = recordTimelines[activeTab as keyof typeof recordTimelines]?.timeline
+  const canueDate = activeTab === 'canue' && canueTimelineActive ? canueTimelineDate : null
+  const canueLink = useMemo(
+    () =>
+      canueDate
+        ? { date: encodeTimelineDate(canueTimelineIsMonthly ? 'month' : 'year', dayOf(canueDate)), window: 1 }
+        : undefined,
+    [canueDate, canueTimelineIsMonthly],
+  )
+  const timelineId: TimelineMapId = recordTimeline?.id ?? 'canue'
+  const timelineLink = recordTimeline?.link ?? canueLink
 
   useEffect(() => {
-    const params = new URLSearchParams(searchParams)
+    // A dataset can finish loading after a tab click but before the router renders the new tab.
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('tab') !== searchParams.get('tab')) return
+    const currentSearch = params.toString()
     if (activeTab !== 'canue') params.set('tab', activeTab)
     else params.delete('tab')
+    writeCanueGrid(params, activeTab === 'canue' && !showCanueBoundaries)
     if (activeTab === 'canue') {
       if (selectedCanueDatasetId) params.set('dataset', selectedCanueDatasetId)
       else params.delete('dataset')
@@ -521,50 +534,54 @@ export default function MiscDataSection() {
       params.delete('property')
       params.delete('boundary')
     }
-    if (activeTab === 'icbc' && icbc.selectedDatasetId) params.set('icbcDataset', icbc.selectedDatasetId)
-    else params.delete('icbcDataset')
-    if (activeTab === 'icbc' && !icbc.showPoints) params.set('icbcPoints', '0')
-    else params.delete('icbcPoints')
-    if (activeTab === 'icbc' && icbc.showHeatmap) params.set('icbcHeatmap', '1')
-    else params.delete('icbcHeatmap')
-    if (activeTab === 'wars' && wars.selectedSpecies !== 'all') params.set('warsSpecies', wars.selectedSpecies)
-    else params.delete('warsSpecies')
-    if (activeTab === 'wars' && !wars.showPoints) params.set('warsPoints', '0')
-    else params.delete('warsPoints')
-    if (activeTab === 'wars' && wars.showHeatmap) params.set('warsHeatmap', '1')
-    else params.delete('warsHeatmap')
-    const heatmapOptions = serializeWarsHeatmapSettings(wars.heatmapSettings)
-    if (activeTab === 'wars' && heatmapOptions !== serializeWarsHeatmapSettings(DEFAULT_WARS_HEATMAP)) {
-      params.set('warsHeatmapOptions', heatmapOptions)
-    } else {
-      params.delete('warsHeatmapOptions')
-    }
+    icbcParams(
+      params,
+      activeTab === 'icbc' ? icbc.selectedDatasetId : null,
+      activeTab === 'icbc' && icbc.showPoints,
+      activeTab !== 'icbc' || icbc.showHeatmap,
+    )
+    writeWarsLink(
+      params,
+      activeTab === 'wars'
+        ? {
+            species: wars.selectedSpecies,
+            points: wars.showPoints,
+            heat: wars.showHeatmap,
+            settings: wars.heatmapSettings,
+            winterRange: wars.showWinterRange,
+          }
+        : undefined,
+    )
     if (activeTab === 'wars' && wars.showHotspots) params.set('warsHotspots', '1')
     else params.delete('warsHotspots')
-    if (activeTab === 'wars' && wars.showWinterRange) params.set('warsWinterRange', '1')
-    else params.delete('warsWinterRange')
     if (
       activeTab !== 'wars' ||
       (searchParams.get('warsWinterRangeMode') !== 'inline' && searchParams.get('warsWinterRangeMode') !== 'blob')
     ) {
       params.delete('warsWinterRangeMode')
     }
-    if (activeTab === 'openLitterMap' && openLitterMap.selectedCategory !== 'all') {
-      params.set('litterCategory', openLitterMap.selectedCategory)
-    } else {
-      params.delete('litterCategory')
-    }
-    if (activeTab === 'openLitterMap' && openLitterMap.selectedObject !== 'all') {
-      params.set('litterObject', openLitterMap.selectedObject)
-    } else {
-      params.delete('litterObject')
-    }
-    if (activeTab === 'openLitterMap' && !openLitterMap.showPoints) params.set('litterPoints', '0')
-    else params.delete('litterPoints')
-    if (activeTab === 'openLitterMap' && openLitterMap.showHeatmap) params.set('litterHeatmap', '1')
-    else params.delete('litterHeatmap')
-    if (activeTab === 'openLitterMap' && openLitterMap.showHexes) params.set('litterHexes', '1')
-    else params.delete('litterHexes')
+    writeLitterLink(
+      params,
+      activeTab === 'openLitterMap'
+        ? {
+            category: openLitterMap.selectedCategory,
+            object: openLitterMap.selectedObject,
+            points: openLitterMap.showPoints,
+            heat: openLitterMap.showHeatmap,
+            hexes: openLitterMap.showHexes,
+          }
+        : undefined,
+    )
+    writeWaterLink(
+      params,
+      activeTab === 'water'
+        ? {
+            view: water.layerMode,
+            heat: water.showHeatmap,
+            areas: water.showBoundaries ? water.boundaryLevel : undefined,
+          }
+        : undefined,
+    )
     if (activeTab === 'walkability' && walkability.selectedVariantId !== WALKABILITY_DEFAULT_VARIANT)
       params.set('walkability', walkability.selectedVariantId)
     else params.delete('walkability')
@@ -580,6 +597,16 @@ export default function MiscDataSection() {
     } else {
       params.delete('walkabilityHeatmap')
     }
+    writeWalkabilityModel(
+      params,
+      activeTab === 'walkability' && walkability.displayMode === 'heatmap'
+        ? {
+            enabled: true,
+            options: walkability.heatmapOptionState,
+            factorWeights: walkability.heatmapFactorWeights,
+          }
+        : undefined,
+    )
     if (activeTab === 'ev' && !evShowPoints) params.set('evPoints', '0')
     else params.delete('evPoints')
     if (activeTab === 'ev' && evShowHeatmap) params.set('evHeatmap', '1')
@@ -593,17 +620,23 @@ export default function MiscDataSection() {
       params.delete('evSrc')
       params.delete('evLevel')
     }
+    // Drought is a page of its own inside this one and writes its own timeline.
     if (activeTab !== 'drought') {
+      writeTimelineLink(timelineId, params, timelineLink)
       params.delete('droughtYear')
+      writeDroughtRange(params)
     }
-    if (params.toString() !== searchParams.toString()) {
+    if (params.toString() !== currentSearch) {
       setSearchParams(params, { replace: true })
     }
   }, [
     activeTab,
     canueBoundaryLevel,
+    showCanueBoundaries,
     canueYearMode,
     searchParams,
+    timelineId,
+    timelineLink,
     selectedCanueDatasetId,
     selectedCanueMonth,
     selectedCanueV2Cadence,
@@ -627,7 +660,13 @@ export default function MiscDataSection() {
     openLitterMap.showHeatmap,
     openLitterMap.showHexes,
     openLitterMap.showPoints,
+    water.layerMode,
+    water.showHeatmap,
+    water.showBoundaries,
+    water.boundaryLevel,
     walkability.displayMode,
+    walkability.heatmapOptionState,
+    walkability.heatmapFactorWeights,
     walkability.selectedHeatmapVariantId,
     walkability.selectedVariantId,
     evBoundarySource,
@@ -655,8 +694,8 @@ export default function MiscDataSection() {
     [forests],
   )
 
-  const visibleTrees = useMemo(() => trees.slice(0, 900), [trees])
-  const visibleFacilities = useMemo(() => facilities.slice(0, 350), [facilities])
+  const visibleTrees = useMemo(() => trees.slice(0, MAX_DRAWN_TREES), [trees])
+  const visibleFacilities = useMemo(() => facilities.slice(0, MAX_DRAWN_FACILITIES), [facilities])
   const evRegionLevelOptions = useMemo(
     () =>
       getLevelOptionsForSource(evBoundarySource).map((option) => ({
@@ -685,78 +724,14 @@ export default function MiscDataSection() {
       [Infinity, Infinity, -Infinity, -Infinity],
     )
   }, [activeEvStudyAreaRegions])
-  const filteredEvStations = useMemo<EvChargingFeatureCollection>(() => {
-    if (activeEvStudyAreaRegions.length === 0 || !evStudyAreaBounds) {
-      return { type: 'FeatureCollection', features: allEvStationFeatures }
-    }
-
-    const filtered = allEvStationFeatures.filter((feature) => {
-      const [longitude, latitude] = feature.geometry.coordinates
-      if (
-        longitude < evStudyAreaBounds[0] ||
-        longitude > evStudyAreaBounds[2] ||
-        latitude < evStudyAreaBounds[1] ||
-        latitude > evStudyAreaBounds[3]
-      ) {
-        return false
-      }
-
-      const stationPoint = point([longitude, latitude])
-      return activeEvStudyAreaRegions.some(
-        (region) =>
-          longitude >= region.bounds[0] &&
-          longitude <= region.bounds[2] &&
-          latitude >= region.bounds[1] &&
-          latitude <= region.bounds[3] &&
-          booleanPointInPolygon(stationPoint, region.feature),
-      )
-    })
-
-    return { type: 'FeatureCollection', features: filtered }
-  }, [activeEvStudyAreaRegions, allEvStationFeatures, evStudyAreaBounds])
-  const evCurrentScopeAreaKm2 = useMemo(
-    () =>
-      activeEvStudyAreaRegions.length > 0
-        ? activeEvStudyAreaRegions.reduce((sum, region) => sum + region.areaKm2, 0)
-        : null,
-    [activeEvStudyAreaRegions],
-  )
-  const evSummaryStats = useMemo(
-    () => summarizeEvChargingFeatures(filteredEvStations.features, allEvStationFeatures.length, evCurrentScopeAreaKm2),
-    [allEvStationFeatures.length, evCurrentScopeAreaKm2, filteredEvStations.features],
-  )
-  const evStudyAreaFeatureCollection = useMemo<EvBoundaryFeatureCollection | null>(() => {
-    if (activeEvStudyAreaRegions.length === 0) return null
-    return {
-      type: 'FeatureCollection',
-      features: activeEvStudyAreaRegions.map((region) => {
-        const stations = getEvStationsInRegion(allEvStationFeatures, region)
-        const summary = summarizeEvChargingFeatures(stations, allEvStationFeatures.length, region.areaKm2)
-        const boundaryId = region.code
-        const boundaryName = region.name
-        const properties: EvBoundaryFeatureProperties = {
-          ...(region.feature.properties ?? {}),
-          ...summary,
-          id: boundaryId,
-          code: boundaryId,
-          name: boundaryName,
-          boundaryId,
-          boundaryName,
-          metricValue: summary.densityPer1000Km2 ?? 0,
-        }
-
-        return {
-          ...region.feature,
-          id: boundaryId,
-          properties,
-        }
-      }),
-    }
-  }, [activeEvStudyAreaRegions, allEvStationFeatures])
-  const evBoundaryMaxDensity = useMemo(
-    () =>
-      Math.max(1, ...(evStudyAreaFeatureCollection?.features ?? []).map((feature) => feature.properties.metricValue)),
-    [evStudyAreaFeatureCollection],
+  const {
+    stations: filteredEvStations,
+    stats: evSummaryStats,
+    data: evStudyAreaFeatureCollection,
+    max: evBoundaryMaxDensity,
+  } = useMemo(
+    () => evScope(allEvStationFeatures, activeEvStudyAreaRegions),
+    [allEvStationFeatures, activeEvStudyAreaRegions],
   )
   const selectedEvBoundary = useMemo(
     () =>
@@ -785,6 +760,137 @@ export default function MiscDataSection() {
     setSelectedEvBoundaryId(null)
   }, [])
 
+  const evTable = useMemo<MiscTabTable>(
+    () => ({
+      tableSources: [
+        defineTableSource<EvChargingFeature>({
+          id: 'ev-stations',
+          label: 'Charging stations',
+          color: '#0ea5e9',
+          shape: 'point',
+          rows: filteredEvStations.features as EvChargingFeature[],
+          columns: EV_STATION_COLUMNS,
+          getRowId: evStationRowId,
+          getRowCenter: (station) => [station.geometry.coordinates[0], station.geometry.coordinates[1]],
+          status: evChargingStations.error ? 'error' : evChargingStations.data ? 'ready' : 'loading',
+        }),
+      ],
+      selectedTableRowId: selectedEvStation ? evStationRowId(selectedEvStation) : null,
+      selectTableRow: (station: EvChargingFeature) => setSelectedEvStation(station),
+    }),
+    [evChargingStations.data, evChargingStations.error, filteredEvStations.features, selectedEvStation],
+  )
+  // No selection on this tab, so a row only flies to its tree or facility.
+  const heatTable = useMemo<MiscTabTable>(() => {
+    const status = error ? 'error' : loading ? 'loading' : 'ready'
+    return {
+      tableSources: [
+        ...(activeLayers.includes('trees')
+          ? [
+              defineTableSource<HeatShadeTree>({
+                id: 'heat-trees',
+                label: 'Trees',
+                color: MISC_LAYERS[0].color,
+                shape: 'point',
+                rows: trees,
+                columns: HEAT_TREE_COLUMNS,
+                getRowId: (tree) => tree.id,
+                getRowCenter: (tree) => [tree.longitude, tree.latitude],
+                status,
+              }),
+            ]
+          : []),
+        ...(activeLayers.includes('facilities')
+          ? [
+              defineTableSource<HeatShadeFacility>({
+                id: 'heat-facilities',
+                label: 'Cooling facilities',
+                color: MISC_LAYERS[2].color,
+                shape: 'point',
+                rows: facilities,
+                columns: HEAT_FACILITY_COLUMNS,
+                getRowId: (facility) => `${facility.kind}:${facility.id}`,
+                getRowCenter: (facility) => [facility.longitude, facility.latitude],
+                status,
+              }),
+            ]
+          : []),
+      ],
+    }
+  }, [activeLayers, error, facilities, loading, trees])
+  const canueTable = useMemo<MiscTabTable>(() => {
+    if (!showCanueBoundaries || !renderedCanueBoundaryLayer) return NO_TAB_TABLE
+    const { data, property } = renderedCanueBoundaryLayer
+    const rowId = (boundary: CanueBoundaryRow) => String(boundary.properties?.boundaryId ?? boundary.id)
+    const value = (boundary: CanueBoundaryRow) => {
+      const raw = boundary.properties?.[property]
+      return raw == null ? null : Number(raw)
+    }
+    return {
+      tableSources: [
+        defineTableSource<CanueBoundaryRow>({
+          id: 'canue-boundaries',
+          label: 'CANUE boundaries',
+          color: '#0e7490',
+          shape: 'fill',
+          rows: data.features,
+          columns: [
+            textColumn<CanueBoundaryRow>('boundary', 'Boundary', (boundary) => boundary.properties?.boundaryName, {
+              width: 240,
+            }),
+            numberColumn<CanueBoundaryRow>(
+              'value',
+              selectedCanueV2Selection
+                ? getCanueV2VariableLabel(selectedCanueV2Selection)
+                : selectedCanueFile
+                  ? getCanueVariableLabel(selectedCanueFile, selectedCanueVariable ?? '')
+                  : 'Value',
+              value,
+              { width: 180 },
+            ),
+            numberColumn<CanueBoundaryRow>('records', 'Records', (boundary) => boundary.properties?.rowCount),
+          ],
+          getRowId: rowId,
+          getRowCenter: featureCenter,
+          getRowBounds: (boundary) => featuresBounds([boundary]),
+          flyZoom: 9,
+        }),
+      ],
+      selectedTableRowId: selectedCanueBoundaryId,
+      selectTableRow: (boundary: CanueBoundaryRow) => setSelectedCanueBoundaryId(rowId(boundary)),
+    }
+  }, [
+    renderedCanueBoundaryLayer,
+    selectedCanueBoundaryId,
+    selectedCanueFile,
+    selectedCanueV2Selection,
+    selectedCanueVariable,
+    setSelectedCanueBoundaryId,
+    showCanueBoundaries,
+  ])
+  // The tabs with their own layout set up their own table.
+  const tabTables: Partial<Record<MiscDataTab, MiscTabTable>> = {
+    heatShade: heatTable,
+    canue: canueTable,
+    ev: evTable,
+    icbc,
+    wars,
+    openLitterMap,
+    walkability,
+    water,
+    flood,
+    bcer,
+  }
+  const tabTable = tabTables[activeTab] ?? NO_TAB_TABLE
+  const tableState = useMapTableState()
+  const table = useMapTable({
+    sources: tabTable.tableSources,
+    state: tableState,
+    // A tab's selection is a row of its first source; Water's other sources point at facilities.
+    selectedRowId: tableState.activeId === tabTable.tableSources[0]?.id ? tabTable.selectedTableRowId : undefined,
+    onSelectRow: tabTable.selectTableRow,
+  })
+
   const toggleLayer = (layer: MiscLayerId) => {
     setActiveLayers((current) =>
       current.includes(layer) ? current.filter((item) => item !== layer) : [...current, layer],
@@ -795,13 +901,6 @@ export default function MiscDataSection() {
     <>
       {activeTab === 'heatShade' && <p>Heat/shade updated {formatDate(heatShadeManifest.data?.generatedAt)}.</p>}
       {activeTab === 'canue' && <p>CANUE raw extracts updated {formatDate(canueManifest.data?.generatedAt)}.</p>}
-      {activeTab === 'network' && (
-        <p>Network availability inventory updated {formatDate(networkAvailabilityManifest.data?.generatedAt)}.</p>
-      )}
-      {activeTab === 'network' && !networkAvailabilityLayer.data && !networkAvailabilityLayer.error && (
-        <p>Loading CRTC LTE/5G coverage snapshot...</p>
-      )}
-      {activeTab === 'network' && networkAvailabilityLayer.error && <p>{networkAvailabilityLayer.error}</p>}
       {activeTab === 'ev' && <p>EV charging inventory updated {formatDate(evChargingManifest.data?.generatedAt)}.</p>}
       {activeTab === 'ev' && evChargingStations.error && <p>{evChargingStations.error}</p>}
       {activeTab === 'icbc' && <IcbcSourceNotes icbc={icbc} />}
@@ -819,27 +918,25 @@ export default function MiscDataSection() {
   const activeMapTitle =
     activeTab === 'canue'
       ? 'CANUE'
-      : activeTab === 'network'
-        ? 'Network'
-        : activeTab === 'ev'
-          ? 'EV Chargers'
-          : activeTab === 'icbc'
-            ? 'ICBC'
-            : activeTab === 'wars'
-              ? 'WARS'
-              : activeTab === 'openLitterMap'
-                ? 'OpenLitterMap'
-                : activeTab === 'walkability'
-                  ? 'Walkability'
-                  : activeTab === 'water'
-                    ? 'Water'
-                    : activeTab === 'flood'
-                      ? 'Flood'
-                      : activeTab === 'drought'
-                        ? 'Drought'
-                        : activeTab === 'bcer'
-                          ? 'BCER'
-                          : 'Heat & Shade'
+      : activeTab === 'ev'
+        ? 'EV Chargers'
+        : activeTab === 'icbc'
+          ? 'ICBC'
+          : activeTab === 'wars'
+            ? 'WARS'
+            : activeTab === 'openLitterMap'
+              ? 'OpenLitterMap'
+              : activeTab === 'walkability'
+                ? 'Walkability'
+                : activeTab === 'water'
+                  ? 'Water'
+                  : activeTab === 'flood'
+                    ? 'Flood'
+                    : activeTab === 'drought'
+                      ? 'Drought'
+                      : activeTab === 'bcer'
+                        ? 'BCER'
+                        : 'Heat & Shade'
   const heatShadeSources = heatShadeManifest.data?.sources ?? []
   const landsatSource = heatShadeSources.find((source) => source.id.includes('landsat'))
   const evMapCenter = useMemo<[number, number]>(
@@ -877,47 +974,87 @@ export default function MiscDataSection() {
       ? mapLoadingCanue
       : activeTab === 'heatShade'
         ? loading
-        : activeTab === 'network'
-          ? !networkAvailabilityLayer.data && !networkAvailabilityLayer.error
-          : activeTab === 'ev'
-            ? (!evChargingStations.data && !evChargingStations.error) || (evShowBoundaries && evBoundaryLoading)
-            : activeTab === 'flood'
-              ? flood.loading
-              : activeTab === 'openLitterMap'
-                ? !openLitterMap.points.data && !openLitterMap.points.error
-                : activeTab === 'bcer'
-                  ? bcer.loading
-                  : false
-  const showLegendPanel = activeTab !== 'ev' || evShowPoints || evShowHeatmap || evShowBoundaries
+        : activeTab === 'ev'
+          ? (!evChargingStations.data && !evChargingStations.error) || (evShowBoundaries && evBoundaryLoading)
+          : activeTab === 'flood'
+            ? flood.loading
+            : activeTab === 'openLitterMap'
+              ? !openLitterMap.points.data && !openLitterMap.points.error
+              : activeTab === 'bcer'
+                ? bcer.loading
+                : false
+  // A legend explains what is drawn, so it goes once nothing is. Heat & shade,
+  // flood, BCER and water stay: their legend rows are the layers' own toggles.
+  const legendGroups =
+    activeTab === 'heatShade'
+      ? surfaceKeyGroups(thermal.shown)
+      : activeTab === 'icbc'
+        ? icbcLegendGroups(icbc)
+        : activeTab === 'openLitterMap'
+          ? litterLegendGroups(openLitterMap)
+          : activeTab === 'bcer'
+            ? bcerLegendGroups(bcer)
+            : activeTab === 'walkability'
+              ? walkabilityLegendGroups(walkability)
+              : []
+  const miscLegend = legendHeading(MISC_LEGEND_TITLES[activeTab], legendGroups)
+  // The grids have no yearly files, so their own year stands in for the period.
+  const canueStatus = selectedCanueV2Selection
+    ? `${getCanueV2VariableLabel(selectedCanueV2Selection)} | ${selectedCanueV2Selection.year}`
+    : selectedCanueDataset
+      ? `${selectedCanueDataset.label} | ${canuePeriodLabel}`
+      : 'Canadian urban environment data'
+  const canueLegendLabel = selectedCanueV2Selection
+    ? getCanueV2VariableLabel(selectedCanueV2Selection)
+    : selectedCanueFile
+      ? getCanueVariableLabel(selectedCanueFile, selectedCanueVariable ?? '')
+      : null
+  const showLegendPanel =
+    activeTab === 'ev'
+      ? evShowPoints || evShowHeatmap || evShowBoundaries
+      : activeTab === 'icbc'
+        ? icbc.showPoints || icbc.showHeatmap
+        : activeTab === 'wars'
+          ? wars.showPoints || wars.showHeatmap || wars.showHotspots || wars.showWinterRange
+          : activeTab === 'openLitterMap'
+            ? openLitterMap.showPoints || openLitterMap.showHeatmap || openLitterMap.showHexes
+            : true
+
+  const sidebarActions =
+    activeTab === 'ev' ? (
+      <div className="flex flex-wrap gap-2">
+        <ToggleChip active={evShowPoints} onClick={() => setEvShowPoints((current) => !current)} tone="sky">
+          {evShowPoints ? 'Hide points' : 'Show points'}
+        </ToggleChip>
+        <ToggleChip active={evShowHeatmap} onClick={() => setEvShowHeatmap((current) => !current)} tone="orange">
+          Heatmap
+        </ToggleChip>
+      </div>
+    ) : activeTab === 'icbc' ? (
+      <IcbcLayerControls icbc={icbc} />
+    ) : activeTab === 'wars' ? (
+      <WarsLayerControls wars={wars} />
+    ) : activeTab === 'openLitterMap' ? (
+      <OpenLitterMapLayerControls litter={openLitterMap} />
+    ) : activeTab === 'water' ? (
+      <WaterLayerControls water={water} />
+    ) : activeTab === 'flood' ? (
+      <FloodLayerControls flood={flood} />
+    ) : activeTab === 'bcer' ? (
+      <BcerLayerControls bcer={bcer} />
+    ) : undefined
 
   const sidebar = (
-    <div className="z-10 flex h-full min-h-0 w-full flex-col overflow-hidden border-r border-border bg-background/95 shadow-xl backdrop-blur">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/95 p-4">
-        <h1 className="text-xl font-bold text-foreground">{activeMapTitle}</h1>
-        {activeTab === 'ev' && (
-          <div className="flex flex-wrap gap-2">
-            <ToggleChip active={evShowPoints} onClick={() => setEvShowPoints((current) => !current)} tone="sky">
-              {evShowPoints ? 'Hide points' : 'Show points'}
-            </ToggleChip>
-            <ToggleChip active={evShowHeatmap} onClick={() => setEvShowHeatmap((current) => !current)} tone="orange">
-              Heatmap
-            </ToggleChip>
-          </div>
-        )}
-        {activeTab === 'icbc' && <IcbcLayerControls icbc={icbc} />}
-        {activeTab === 'wars' && <WarsLayerControls wars={wars} />}
-        {activeTab === 'openLitterMap' && <OpenLitterMapLayerControls litter={openLitterMap} />}
-        {activeTab === 'water' && <WaterLayerControls water={water} />}
-        {activeTab === 'flood' && <FloodLayerControls flood={flood} />}
-        {activeTab === 'bcer' && <BcerLayerControls bcer={bcer} />}
-      </div>
-
-      <DatasetInfo
-        dataset={{
-          ...(activeTab === 'heatShade'
-            ? DATASETS.heatShade
-            : activeTab === 'network'
-              ? DATASETS.networkAvailability
+    <MapSidebarShell
+      className={MAP_SIDEBAR_CLASS}
+      title={activeMapTitle}
+      actions={sidebarActions}
+      headerClassName={MISC_HEADER_CLASS}
+      metadata={
+        <DatasetInfo
+          dataset={{
+            ...(activeTab === 'heatShade'
+              ? DATASETS.heatShade
               : activeTab === 'ev'
                 ? DATASETS.evCharging
                 : activeTab === 'icbc'
@@ -935,11 +1072,9 @@ export default function MiscDataSection() {
                             : activeTab === 'bcer'
                               ? DATASETS.bcer
                               : DATASETS.canue),
-          updated:
-            activeTab === 'heatShade'
-              ? heatShadeManifest.data?.generatedAt
-              : activeTab === 'network'
-                ? networkAvailabilityManifest.data?.generatedAt
+            updated:
+              activeTab === 'heatShade'
+                ? heatShadeManifest.data?.generatedAt
                 : activeTab === 'ev'
                   ? evChargingManifest.data?.generatedAt
                   : activeTab === 'icbc'
@@ -951,198 +1086,199 @@ export default function MiscDataSection() {
                         : activeTab === 'walkability'
                           ? walkability.manifest.data?.generatedAt
                           : activeTab === 'water'
-                            ? water.manifest.data?.generatedAt
+                            ? (water.manifest.data?.generatedAt ?? water.scrapedAt?.toISOString())
                             : activeTab === 'flood'
                               ? undefined
                               : activeTab === 'bcer'
                                 ? bcer.meta?.importTimestamp
                                 : canueManifest.data?.generatedAt,
-        }}
-        sourceNotes={sourceNotes}
-      />
-
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {activeTab === 'heatShade' && (
-          <>
-            <div className="border-b border-border p-4">
-              <h2 className="mb-3 text-sm font-semibold text-foreground">Map Layers</h2>
-              <div className="space-y-2">
-                {MISC_LAYERS.map((layer) => (
-                  <label key={layer.id} className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={activeLayers.includes(layer.id)}
-                        onChange={() => toggleLayer(layer.id)}
-                        className="h-3.5 w-3.5 rounded border-input"
-                        style={{ accentColor: layer.color }}
-                      />
-                      <span className="text-sm text-foreground">{layer.label}</span>
-                    </div>
-                    <span className="text-xs text-muted-foreground">
-                      {layer.id === 'trees'
-                        ? trees.length.toLocaleString()
-                        : layer.id === 'forests'
-                          ? forests.length.toLocaleString()
-                          : facilities.length.toLocaleString()}
+          }}
+          sourceNotes={sourceNotes}
+        />
+      }
+    >
+      {activeTab === 'heatShade' && (
+        <>
+          <SidebarSection title="Map Layers">
+            <div className="space-y-2">
+              {MISC_LAYERS.map((layer) => (
+                <ToggleRow
+                  key={layer.id}
+                  tone="primary"
+                  active={activeLayers.includes(layer.id)}
+                  onClick={() => toggleLayer(layer.id)}
+                  leading={<MapSwatch color={layer.color} active={activeLayers.includes(layer.id)} />}
+                  label={layer.label}
+                  trailing={
+                    <span className="tabular-nums">
+                      {formatNumber(
+                        layer.id === 'trees'
+                          ? trees.length
+                          : layer.id === 'forests'
+                            ? forests.length
+                            : facilities.length,
+                      )}
                     </span>
-                  </label>
-                ))}
-              </div>
-              {loading && <div className="mt-3 text-xs text-muted-foreground">Loading heat and shade data...</div>}
-              {error && <div className="mt-3 text-xs text-red-500">{error}</div>}
+                  }
+                />
+              ))}
             </div>
+            {loading && (
+              <InlineAlert loading className="mt-3">
+                Loading heat and shade data...
+              </InlineAlert>
+            )}
+            {error && (
+              <InlineAlert tone="error" className="mt-3">
+                {error}
+              </InlineAlert>
+            )}
+          </SidebarSection>
 
-            <div className="border-b border-border p-4">
-              <div className="mb-3 flex items-center gap-2">
-                <Trees className="h-4 w-4 text-green-600" />
-                <h2 className="text-sm font-semibold text-foreground">Heat, Shade, and Canopy</h2>
-              </div>
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-md border border-border p-2">
-                  <div className="text-lg font-bold text-foreground">{trees.length.toLocaleString()}</div>
-                  <div className="text-xs text-muted-foreground">tree points</div>
-                </div>
-                <div className="rounded-md border border-border p-2">
-                  <div className="text-lg font-bold text-foreground">{forests.length.toLocaleString()}</div>
-                  <div className="text-xs text-muted-foreground">forest areas</div>
-                </div>
-                <div className="rounded-md border border-border p-2">
-                  <div className="text-lg font-bold text-foreground">{facilities.length.toLocaleString()}</div>
-                  <div className="text-xs text-muted-foreground">facilities</div>
-                </div>
-              </div>
-              <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                Tree points are shown as a canopy and shade proxy until a full canopy raster or canopy polygon layer is
-                available.
+          <SidebarSection title="Heat, Shade, and Canopy" icon={Trees} iconClassName="text-green-600">
+            <StatGroup
+              variant="tiles"
+              size="sm"
+              columns={3}
+              items={[
+                { label: 'tree points', value: formatNumber(trees.length) },
+                { label: 'forest areas', value: formatNumber(forests.length) },
+                { label: 'facilities', value: formatNumber(facilities.length) },
+              ]}
+            />
+            <p className="mt-3 text-xs leading-5 text-muted-foreground">
+              Tree points are shown as a canopy and shade proxy until a full canopy raster or canopy polygon layer is
+              available.
+            </p>
+            {(trees.length > MAX_DRAWN_TREES || facilities.length > MAX_DRAWN_FACILITIES) && (
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                The map draws the first {formatNumber(visibleTrees.length)} trees and{' '}
+                {formatNumber(visibleFacilities.length)} facilities. The table lists all of them.
               </p>
-            </div>
+            )}
+          </SidebarSection>
 
-            <div className="border-b border-border p-4">
-              <div className="mb-3 flex items-center gap-2">
-                <Satellite className="h-4 w-4 text-violet-600" />
-                <h2 className="text-sm font-semibold text-foreground">Remote Sensing Queue</h2>
-              </div>
-              <div className="rounded-md border border-border p-3 text-sm">
-                <div className="font-medium text-foreground">{landsatSource?.name ?? 'Landsat warm-season scenes'}</div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {landsatSource?.sceneCount ?? 0} scenes
-                  {landsatSource?.years?.length ? ` across ${landsatSource.years.join(', ')}` : ''}
-                </div>
+          <SurfaceControls choice={surface} change={setSurface} />
+          <SidebarSection title="Landsat scene catalogue" icon={Satellite} iconClassName="text-violet-600">
+            <div className="rounded-md border border-border p-3 text-sm">
+              <div className="font-medium text-foreground">{landsatSource?.name ?? 'Landsat warm-season scenes'}</div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                {landsatSource?.sceneCount ?? 0} scenes
+                {landsatSource?.years?.length ? ` across ${landsatSource.years.join(', ')}` : ''}
               </div>
             </div>
-          </>
-        )}
+          </SidebarSection>
+        </>
+      )}
 
-        {activeTab === 'canue' && (
-          <CanueSidebar
-            showCanueBoundaries={showCanueBoundaries}
-            canueBoundarySource={canueBoundarySource}
-            canueBoundaryLevel={canueBoundaryLevel}
-            canueBoundaryLevelOptions={canueBoundaryLevelOptions}
-            canueBoundaryConfig={canueBoundaryConfig}
-            canueTimelineAvailable={canueTimelineAvailable}
-            canueTimelineActive={canueTimelineActive}
-            canueGraphsAvailable={canueGraphsAvailable}
-            showCanueGraphs={showCanueGraphs}
-            canueV2Catalog={canueV2Catalog}
-            canueV2Metadata={canueV2Metadata}
-            canueV2Families={canueV2Families}
-            selectedCanueV2FamilyEntry={selectedCanueV2FamilyEntry}
-            selectedCanueV2FamilySelections={selectedCanueV2FamilySelections}
-            selectedCanueV2GridVariableKey={selectedCanueV2GridVariableKey}
-            selectedCanueV2GridVariableSelections={selectedCanueV2GridVariableSelections}
-            selectedCanueV2ResolvedCadence={selectedCanueV2ResolvedCadence}
-            selectedCanueV2CadenceSelections={selectedCanueV2CadenceSelections}
-            selectedCanueV2MeasureKey={selectedCanueV2MeasureKey}
-            selectedCanueV2ResolvedYear={selectedCanueV2ResolvedYear}
-            selectedCanueV2ResolvedMonth={selectedCanueV2ResolvedMonth}
-            selectedCanueV2Layer={selectedCanueV2Layer}
-            selectedCanueV2Selection={selectedCanueV2Selection}
-            selectedCanueV2DatasetHelp={selectedCanueV2DatasetHelp}
-            canueV2GridVariableOptions={canueV2GridVariableOptions}
-            canueV2CadenceOptions={canueV2CadenceOptions}
-            canueV2MeasureOptions={canueV2MeasureOptions}
-            canueV2YearOptions={canueV2YearOptions}
-            canueV2MonthOptions={canueV2MonthOptions}
-            activeCanueBoundaryData={activeCanueBoundaryData}
-            canueV2AggregateData={canueV2AggregateData}
-            canuePmtilesBoundaryData={canuePmtilesBoundaryData}
-            selectedCanueBoundary={selectedCanueBoundary}
-            selectedCanueDataset={selectedCanueDataset}
-            selectedCanueFile={selectedCanueFile}
-            selectedCanueVariable={selectedCanueVariable}
-            canueDatasetGroups={canueDatasetGroups}
-            canueYearMode={canueYearMode}
-            selectedCanueMonth={selectedCanueMonth}
-            canueRangeStartYear={canueRangeStartYear}
-            canueRangeEndYear={canueRangeEndYear}
-            canuePeriodLabel={canuePeriodLabel}
-            activeCanueBoundaryProperty={activeCanueBoundaryProperty}
-            canueManifest={canueManifest}
-            canueMembership={canueMembership}
-            canueBoundaries={canueBoundaries}
-            setShowCanueBoundaries={setShowCanueBoundaries}
-            handleCanueBoundarySourceChange={handleCanueBoundarySourceChange}
-            setCanueBoundaryLevel={setCanueBoundaryLevel}
-            setCanueTimelineEnabled={setCanueTimelineEnabled}
-            setShowCanueGraphs={setShowCanueGraphs}
-            setSelectedCanueV2Family={setSelectedCanueV2Family}
-            setSelectedCanueV2Cadence={setSelectedCanueV2Cadence}
-            setSelectedCanueV2Measure={setSelectedCanueV2Measure}
-            setSelectedCanueV2Year={setSelectedCanueV2Year}
-            setSelectedCanueV2Month={setSelectedCanueV2Month}
-            setSelectedCanueV2Property={setSelectedCanueV2Property}
-            setSelectedCanueDatasetId={setSelectedCanueDatasetId}
-            setSelectedCanueYear={setSelectedCanueYear}
-            setCanueYearMode={setCanueYearMode}
-            setCanueRangeStartYear={setCanueRangeStartYear}
-            setCanueRangeEndYear={setCanueRangeEndYear}
-            setSelectedCanueVariable={setSelectedCanueVariable}
-            setSelectedCanueMonth={setSelectedCanueMonth}
-          />
-        )}
+      {activeTab === 'canue' && (
+        <CanueSidebar
+          showCanueBoundaries={showCanueBoundaries}
+          canueBoundarySource={canueBoundarySource}
+          canueBoundaryLevel={canueBoundaryLevel}
+          canueBoundaryLevelOptions={canueBoundaryLevelOptions}
+          canueBoundaryConfig={canueBoundaryConfig}
+          canueTimelineAvailable={canueTimelineAvailable}
+          canueTimelineActive={canueTimelineActive}
+          canueGraphsAvailable={canueGraphsAvailable}
+          showCanueGraphs={showCanueGraphs}
+          canueV2Catalog={canueV2Catalog}
+          canueV2Metadata={canueV2Metadata}
+          canueV2Families={canueV2Families}
+          selectedCanueV2FamilyEntry={selectedCanueV2FamilyEntry}
+          selectedCanueV2FamilySelections={selectedCanueV2FamilySelections}
+          selectedCanueV2GridVariableKey={selectedCanueV2GridVariableKey}
+          selectedCanueV2GridVariableSelections={selectedCanueV2GridVariableSelections}
+          selectedCanueV2ResolvedCadence={selectedCanueV2ResolvedCadence}
+          selectedCanueV2CadenceSelections={selectedCanueV2CadenceSelections}
+          selectedCanueV2MeasureKey={selectedCanueV2MeasureKey}
+          selectedCanueV2ResolvedYear={selectedCanueV2ResolvedYear}
+          selectedCanueV2ResolvedMonth={selectedCanueV2ResolvedMonth}
+          selectedCanueV2Layer={selectedCanueV2Layer}
+          selectedCanueV2Selection={selectedCanueV2Selection}
+          selectedCanueV2DatasetHelp={selectedCanueV2DatasetHelp}
+          canueV2GridVariableOptions={canueV2GridVariableOptions}
+          canueV2CadenceOptions={canueV2CadenceOptions}
+          canueV2MeasureOptions={canueV2MeasureOptions}
+          canueV2YearOptions={canueV2YearOptions}
+          canueV2MonthOptions={canueV2MonthOptions}
+          activeCanueBoundaryData={activeCanueBoundaryData}
+          canueV2AggregateData={canueV2AggregateData}
+          canuePmtilesBoundaryData={canuePmtilesBoundaryData}
+          selectedCanueBoundary={selectedCanueBoundary}
+          selectedCanueDataset={selectedCanueDataset}
+          selectedCanueFile={selectedCanueFile}
+          selectedCanueVariable={selectedCanueVariable}
+          canueDatasetGroups={canueDatasetGroups}
+          canueYearMode={canueYearMode}
+          selectedCanueMonth={selectedCanueMonth}
+          canueRangeStartYear={canueRangeStartYear}
+          canueRangeEndYear={canueRangeEndYear}
+          canuePeriodLabel={canuePeriodLabel}
+          activeCanueBoundaryProperty={activeCanueBoundaryProperty}
+          canueManifest={canueManifest}
+          canueMembership={canueMembership}
+          canueBoundaries={canueBoundaries}
+          setShowCanueBoundaries={setShowCanueBoundaries}
+          handleCanueBoundarySourceChange={handleCanueBoundarySourceChange}
+          setCanueBoundaryLevel={setCanueBoundaryLevel}
+          setCanueTimelineEnabled={setCanueTimelineEnabled}
+          setShowCanueGraphs={setShowCanueGraphs}
+          setSelectedCanueV2Family={setSelectedCanueV2Family}
+          setSelectedCanueV2Cadence={setSelectedCanueV2Cadence}
+          setSelectedCanueV2Measure={setSelectedCanueV2Measure}
+          setSelectedCanueV2Year={setSelectedCanueV2Year}
+          setSelectedCanueV2Month={setSelectedCanueV2Month}
+          setSelectedCanueV2Property={setSelectedCanueV2Property}
+          setSelectedCanueDatasetId={setSelectedCanueDatasetId}
+          setSelectedCanueYear={setSelectedCanueYear}
+          setCanueYearMode={setCanueYearMode}
+          setCanueRangeStartYear={setCanueRangeStartYear}
+          setCanueRangeEndYear={setCanueRangeEndYear}
+          setSelectedCanueVariable={setSelectedCanueVariable}
+          setSelectedCanueMonth={setSelectedCanueMonth}
+        />
+      )}
 
-        {activeTab === 'network' && (
-          <NetworkAvailabilitySidebar manifest={networkAvailabilityManifest} layer={networkAvailabilityLayer} />
-        )}
+      {activeTab === 'ev' && (
+        <EvChargingSidebar
+          manifest={evChargingManifest}
+          summaryStats={evSummaryStats}
+          selectedBoundary={selectedEvBoundary}
+          boundariesVisible={evShowBoundaries}
+          boundarySource={evBoundarySource}
+          selectedRegionLevel={evRegionLevel}
+          regionLevelOptions={evRegionLevelOptions}
+          boundaryLoading={evShowBoundaries && evBoundaryLoading}
+          boundaryError={evShowBoundaries ? evBoundaryError : null}
+          onBoundarySourceChange={handleEvBoundarySourceChange}
+          onClearBoundaries={handleEvClearBoundaries}
+          onClearSelectedBoundary={() => setSelectedEvBoundaryId(null)}
+          onRegionLevelChange={handleEvBoundaryLevelChange}
+        />
+      )}
 
-        {activeTab === 'ev' && (
-          <EvChargingSidebar
-            manifest={evChargingManifest}
-            summaryStats={evSummaryStats}
-            selectedBoundary={selectedEvBoundary}
-            boundariesVisible={evShowBoundaries}
-            boundarySource={evBoundarySource}
-            selectedRegionLevel={evRegionLevel}
-            regionLevelOptions={evRegionLevelOptions}
-            boundaryLoading={evShowBoundaries && evBoundaryLoading}
-            boundaryError={evShowBoundaries ? evBoundaryError : null}
-            onBoundarySourceChange={handleEvBoundarySourceChange}
-            onClearBoundaries={handleEvClearBoundaries}
-            onClearSelectedBoundary={() => setSelectedEvBoundaryId(null)}
-            onRegionLevelChange={handleEvBoundaryLevelChange}
-          />
-        )}
+      {activeTab === 'icbc' && <IcbcSidebar icbc={icbc} />}
 
-        {activeTab === 'icbc' && <IcbcSidebar icbc={icbc} />}
+      {activeTab === 'wars' && <WarsSidebar wars={wars} />}
 
-        {activeTab === 'wars' && <WarsSidebar wars={wars} />}
+      {activeTab === 'openLitterMap' && <OpenLitterMapSidebar litter={openLitterMap} />}
 
-        {activeTab === 'openLitterMap' && <OpenLitterMapSidebar litter={openLitterMap} />}
+      {activeTab === 'walkability' && <WalkabilitySidebar walkability={walkability} />}
 
-        {activeTab === 'walkability' && <WalkabilitySidebar walkability={walkability} />}
-
-        {activeTab === 'water' && <WaterSidebar water={water} />}
-        {activeTab === 'flood' && <FloodSidebar flood={flood} />}
-        {activeTab === 'bcer' && <BcerSidebar bcer={bcer} />}
-      </div>
-    </div>
+      {activeTab === 'water' && <WaterSidebar water={water} />}
+      {activeTab === 'flood' && <FloodSidebar flood={flood} />}
+      {activeTab === 'bcer' && <BcerSidebar bcer={bcer} />}
+    </MapSidebarShell>
   )
 
-  const tabsBar = <SectionTabsBar tabs={MISC_TABS} activeTab={activeTab} onTabChange={setActiveTab} />
-
-  if (activeTab === 'drought' || activeTab === 'remediation' || activeTab === 'parcelmap' || activeTab === 'census') {
+  if (
+    activeTab === 'drought' ||
+    activeTab === 'remediation' ||
+    activeTab === 'parcelmap' ||
+    activeTab === 'census' ||
+    activeTab === 'network'
+  ) {
     return (
       <div className="flex h-full min-h-0 flex-col bg-background">
         {tabsBar}
@@ -1153,6 +1289,8 @@ export default function MiscDataSection() {
             <ParcelMapSection />
           ) : activeTab === 'census' ? (
             <CensusSection />
+          ) : activeTab === 'network' ? (
+            <NetworkCoverageSection />
           ) : (
             <DroughtSection yearParam="droughtYear" />
           )}
@@ -1166,56 +1304,55 @@ export default function MiscDataSection() {
       {tabsBar}
       <div className="min-h-0 flex-1">
         <MapSectionLayout
+          table={table}
           mobilePeek={
             <div className="min-w-0 text-left">
               <div className="truncate text-xs font-semibold text-foreground">
                 MISC Data |{' '}
                 {activeTab === 'canue'
                   ? 'CANUE'
-                  : activeTab === 'network'
-                    ? 'Network'
-                    : activeTab === 'ev'
-                      ? 'EV Chargers'
-                      : activeTab === 'icbc'
-                        ? 'ICBC'
-                        : activeTab === 'wars'
-                          ? 'WARS'
-                          : activeTab === 'openLitterMap'
-                            ? 'OpenLitterMap'
-                            : activeTab === 'walkability'
-                              ? 'Walkability'
-                              : activeTab === 'water'
-                                ? 'Water'
-                                : activeTab === 'flood'
-                                  ? 'Flood'
-                                  : activeTab === 'bcer'
-                                    ? 'BCER'
-                                    : 'Heat/shade'}
+                  : activeTab === 'ev'
+                    ? 'EV Chargers'
+                    : activeTab === 'icbc'
+                      ? 'ICBC'
+                      : activeTab === 'wars'
+                        ? 'WARS'
+                        : activeTab === 'openLitterMap'
+                          ? 'OpenLitterMap'
+                          : activeTab === 'walkability'
+                            ? 'Walkability'
+                            : activeTab === 'water'
+                              ? 'Water'
+                              : activeTab === 'flood'
+                                ? 'Flood'
+                                : activeTab === 'bcer'
+                                  ? 'BCER'
+                                  : 'Heat/shade'}
               </div>
               <div className="truncate text-xs text-muted-foreground">
                 {activeTab === 'canue'
-                  ? `${selectedCanueDataset?.label || 'Dataset'} | ${canuePeriodLabel}`
-                  : activeTab === 'network'
-                    ? `${networkAvailabilityLayer.data?.features.length ?? 0} coverage features | ${networkAvailabilityManifest.data?.datasets.length ?? 0} sources`
-                    : activeTab === 'ev'
-                      ? `${filteredEvStations.features.length.toLocaleString()} stations | ${evShowPoints ? 'points' : 'points off'}${evShowHeatmap ? ' + heatmap' : ''}`
-                      : activeTab === 'icbc'
-                        ? `${icbc.selectedDataset?.title || 'Crash locations'} | ${icbc.crashFeatures.length.toLocaleString()} mapped`
-                        : activeTab === 'wars'
-                          ? `${wars.selectedSpecies === 'all' ? 'All species' : wars.selectedSpecies} | ${wars.filteredFeatures.length.toLocaleString()} records`
-                          : activeTab === 'openLitterMap'
-                            ? `${openLitterMap.selectedCategory === 'all' ? 'All categories' : formatLitterName(openLitterMap.selectedCategory)}${openLitterMap.selectedObject === 'all' ? '' : ` › ${formatLitterName(openLitterMap.selectedObject)}`} | ${openLitterMap.filteredFeatures.length.toLocaleString()} records`
-                            : activeTab === 'walkability'
-                              ? walkability.displayMode === 'heatmap'
-                                ? `${walkability.selectedHeatmapVariant?.label || 'Citywide MI grid'}`
-                                : `${walkability.selectedVariant?.label || 'Variant'} | ${walkability.features.length.toLocaleString()} communities`
-                              : activeTab === 'water'
-                                ? `${water.facilities.length.toLocaleString()} facilities | ${water.filteredSamples.length.toLocaleString()} sample rows`
-                                : activeTab === 'flood'
-                                  ? `${flood.filteredStations.length.toLocaleString()} stations | ${flood.highRiskCount.toLocaleString()} above 2 year`
-                                  : activeTab === 'bcer'
-                                    ? `${bcer.filteredWells.length.toLocaleString()} wells | ${bcer.horizontalCount.toLocaleString()} horizontal`
-                                    : `${trees.length.toLocaleString()} trees | ${forests.length.toLocaleString()} forests`}
+                  ? canueStatus
+                  : activeTab === 'ev'
+                    ? `${filteredEvStations.features.length.toLocaleString(DEFAULT_LOCALE)} stations | ${evShowPoints ? 'points' : 'points off'}${evShowHeatmap ? ' + heatmap' : ''}`
+                    : activeTab === 'icbc'
+                      ? `${icbc.selectedDataset?.title || 'Crash locations'} | ${icbc.crashFeatures.length.toLocaleString(DEFAULT_LOCALE)} mapped`
+                      : activeTab === 'wars'
+                        ? `${wars.selectedSpecies === 'all' ? 'All species' : wars.selectedSpecies} | ${wars.filteredFeatures.length.toLocaleString(DEFAULT_LOCALE)} records`
+                        : activeTab === 'openLitterMap'
+                          ? `${openLitterMap.selectedCategory === 'all' ? 'All categories' : formatLitterName(openLitterMap.selectedCategory)}${openLitterMap.selectedObject === 'all' ? '' : ` › ${formatLitterName(openLitterMap.selectedObject)}`} | ${openLitterMap.filteredFeatures.length.toLocaleString(DEFAULT_LOCALE)} records`
+                          : activeTab === 'walkability'
+                            ? walkability.displayMode === 'heatmap'
+                              ? walkability.selectedHeatmapVariant
+                                ? walkabilityGridName(walkability.selectedHeatmapVariant)
+                                : 'Citywide MI grid'
+                              : `${walkability.selectedVariant?.label || 'Variant'} | ${walkability.features.length.toLocaleString(DEFAULT_LOCALE)} communities`
+                            : activeTab === 'water'
+                              ? `${water.facilities.length.toLocaleString(DEFAULT_LOCALE)} facilities | ${water.filteredSamples.length.toLocaleString(DEFAULT_LOCALE)} sample rows`
+                              : activeTab === 'flood'
+                                ? `${flood.filteredStations.length.toLocaleString(DEFAULT_LOCALE)} stations | ${flood.highRiskCount.toLocaleString(DEFAULT_LOCALE)} above 2 year`
+                                : activeTab === 'bcer'
+                                  ? `${bcer.filteredWells.length.toLocaleString(DEFAULT_LOCALE)} wells | ${bcer.horizontalCount.toLocaleString(DEFAULT_LOCALE)} horizontal`
+                                  : `${trees.length.toLocaleString(DEFAULT_LOCALE)} trees | ${forests.length.toLocaleString(DEFAULT_LOCALE)} forests`}
               </div>
             </div>
           }
@@ -1233,11 +1370,14 @@ export default function MiscDataSection() {
           sidebar={sidebar}
         >
           <div className="relative h-full">
-            <PgMap key={mapKey} center={mapCenter} zoom={mapZoom} loading={mapLoading}>
+            <PgMap key={mapKey} center={mapCenter} zoom={mapZoom} loading={mapLoading} deferResize={table.deferResize}>
+              <MapTableBridge table={table} />
+              {activeTab === 'heatShade' && <SurfaceLayer handoff={thermal} opacity={surface.opacity} />}
+              <MapScaleBar position="bottom-left" className="max-md:hidden" />
               <MapFillLayer
                 data={forestGeojson}
                 fillColor="#15803d"
-                fillOpacity={0.28}
+                fillOpacity={areaOpacity.heatShade}
                 lineColor="#166534"
                 lineWidth={1.2}
                 lineOpacity={0.8}
@@ -1269,26 +1409,23 @@ export default function MiscDataSection() {
                 ))}
 
               {activeTab === 'canue' && CANUE_V2_ENABLED && selectedCanueV2Selection && !showCanueBoundaries && (
-                <MapPmtilesFillLayer
-                  key={selectedCanueV2Selection.pmtilesUrl}
-                  url={selectedCanueV2Selection.pmtilesUrl}
-                  sourceLayer="canue"
-                  fillColor={canueV2Paint(selectedCanueV2Selection)}
-                  fillOpacity={0.64}
-                  lineColor="#0f172a"
-                  lineWidth={0.18}
-                  lineOpacity={0.22}
+                <CanueGridLayers
+                  selection={selectedCanueV2Selection}
+                  timelineSelections={canueTimelineActive ? canueTimelineSelections : NO_CANUE_SELECTIONS}
+                  scale={canueTimelineGridScale}
                 />
               )}
 
               {activeTab === 'canue' &&
                 showCanueBoundaries &&
                 renderedCanueBoundaryLayer &&
-                renderedCanueBoundaryLayer.data.features.length > 0 && (
+                canueBoundaryShapes &&
+                canueBoundaryShapes.features.length > 0 && (
                   <MapFillLayer
-                    data={renderedCanueBoundaryLayer.data}
+                    data={canueBoundaryShapes}
+                    featureState={renderedCanueFeatureState ?? NO_CANUE_FEATURE_STATE}
                     fillColor={renderedCanueFillColor}
-                    fillOpacity={0.74}
+                    fillOpacity={CANUE_BOUNDARY_FILL_OPACITY}
                     lineColor="#0e7490"
                     lineWidth={0.7}
                     lineOpacity={0.58}
@@ -1307,36 +1444,14 @@ export default function MiscDataSection() {
                 />
               )}
 
-              {activeTab === 'network' && networkAvailabilityLayer.data && (
-                <MapFillLayer
-                  data={networkAvailabilityLayer.data}
-                  fillColor={['match', ['get', 'technology'], '5G', '#0f766e', 'LTE', '#2563eb', '#64748b']}
-                  fillOpacity={0.56}
-                  lineColor="#083344"
-                  lineOpacity={0.18}
-                  lineWidth={0.45}
-                  hoverHtml={networkAvailabilityTooltipHtml}
-                />
-              )}
-
               {activeTab === 'ev' && evStudyAreaFeatureCollection && (
                 <MapFillLayer
                   data={evStudyAreaFeatureCollection}
-                  fillColor={[
-                    'interpolate',
-                    ['linear'],
-                    ['coalesce', ['to-number', ['get', 'metricValue']], 0],
-                    0,
-                    '#e0f2fe',
-                    evBoundaryMaxDensity * 0.5,
-                    '#38bdf8',
-                    evBoundaryMaxDensity,
-                    '#0369a1',
-                  ]}
-                  fillOpacity={0.24}
-                  lineColor="#0284c7"
-                  lineWidth={1}
-                  lineOpacity={0.7}
+                  fillColor={evDensityFill(evBoundaryMaxDensity)}
+                  fillOpacity={EV_AREA_PAINT.opacity}
+                  lineColor={EV_AREA_PAINT.line}
+                  lineWidth={EV_AREA_PAINT.width}
+                  lineOpacity={EV_AREA_PAINT.lineOpacity}
                   idProperty="boundaryId"
                   selectedId={selectedEvBoundaryId}
                   selectionColor="#0f172a"
@@ -1346,79 +1461,51 @@ export default function MiscDataSection() {
               )}
 
               {activeTab === 'ev' && evShowHeatmap && filteredEvStations.features.length > 0 && (
-                <MapHeatmapLayer
-                  data={filteredEvStations}
-                  intensityStops={[
-                    [0, 0.7],
-                    [5, 1.1],
-                    [10, 1.5],
-                  ]}
-                  radiusStops={[
-                    [0, 6],
-                    [5, 18],
-                    [10, 30],
-                  ]}
-                  opacity={0.78}
-                  colorRamp={[
-                    [0, 'rgba(14, 165, 233, 0)'],
-                    [0.2, '#67e8f9'],
-                    [0.5, '#22c55e'],
-                    [0.8, '#fde047'],
-                    [1, '#f97316'],
-                  ]}
-                />
+                <DensityLayer data={filteredEvStations} density={evDensity} />
               )}
 
               {activeTab === 'ev' && evShowPoints && filteredEvStations.features.length > 0 && (
-                <MapClusterLayer
-                  data={filteredEvStations}
-                  clusterColors={['#0ea5e9', '#22c55e', '#f97316']}
-                  clusterThresholds={[25, 125]}
-                  pointColor="#0ea5e9"
-                  onPointClick={(feature) => {
-                    const station = feature as EvChargingFeature
+                <CategoryClusterLayer
+                  data={filteredEvStations.features}
+                  colors={evLevelColors}
+                  describe={describeEvStation}
+                  onPointClick={(id) =>
                     setSelectedEvStation((current) =>
-                      current?.properties?.id === station.properties?.id ? null : station,
+                      String(current?.properties?.id) === id
+                        ? null
+                        : ((filteredEvStations.features as EvChargingFeature[]).find(
+                            (station) => String(station.properties?.id) === id,
+                          ) ?? null),
                     )
-                  }}
+                  }
                 />
               )}
 
-              {activeTab === 'ev' && selectedEvStation && !isMobileViewport && (
-                <MapPopup
-                  longitude={selectedEvStation.geometry.coordinates[0]}
-                  latitude={selectedEvStation.geometry.coordinates[1]}
-                  onClose={() => setSelectedEvStation(null)}
-                >
-                  <div className="min-w-48 text-xs">
-                    <div className="pr-5 text-sm font-semibold text-foreground">
-                      {selectedEvStation.properties?.name || 'EV charging station'}
-                    </div>
-                    <div className="text-muted-foreground">
-                      {[selectedEvStation.properties?.city, selectedEvStation.properties?.province]
-                        .filter(Boolean)
-                        .join(', ')}
-                    </div>
-                    <div className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                      <span className="text-muted-foreground">Network</span>
-                      <span className="font-medium text-foreground">
-                        {selectedEvStation.properties?.network || 'Unknown'}
-                      </span>
-                      <span className="text-muted-foreground">Connectors</span>
-                      <span className="font-medium text-foreground">
-                        {selectedEvStation.properties?.connectors || 'Unknown'}
-                      </span>
-                      <span className="text-muted-foreground">Level 2</span>
-                      <span className="font-medium text-foreground">{selectedEvStation.properties?.level2 ?? 0}</span>
-                      <span className="text-muted-foreground">DC fast</span>
-                      <span className="font-medium text-foreground">{selectedEvStation.properties?.dcFast ?? 0}</span>
-                    </div>
-                  </div>
-                </MapPopup>
-              )}
-
-              {activeTab === 'ev' && selectedEvStation && isMobileViewport && (
-                <MobileEvStationFeatureCard station={selectedEvStation} onClose={() => setSelectedEvStation(null)} />
+              {activeTab === 'ev' && selectedEvStation && (
+                <ResponsiveFeatureDetail
+                  popup={
+                    <MapPopup
+                      longitude={selectedEvStation.geometry.coordinates[0]}
+                      latitude={selectedEvStation.geometry.coordinates[1]}
+                      onClose={() => setSelectedEvStation(null)}
+                    >
+                      <MapPopupCard
+                        className="min-w-48"
+                        title={selectedEvStation.properties?.name || 'EV charging station'}
+                        subtitle={evStationLocation(selectedEvStation)}
+                        onClose={() => setSelectedEvStation(null)}
+                      >
+                        <KeyValueRows variant="grid" rows={evStationRows(selectedEvStation)} />
+                      </MapPopupCard>
+                    </MapPopup>
+                  }
+                  card={
+                    <MobileEvStationFeatureCard
+                      station={selectedEvStation}
+                      onClose={() => setSelectedEvStation(null)}
+                    />
+                  }
+                />
               )}
 
               {activeTab === 'walkability' && <WalkabilityLayer walkability={walkability} />}
@@ -1450,81 +1537,29 @@ export default function MiscDataSection() {
               )}
             </PgMap>
 
-            {activeTab === 'wars' && wars.timelineEnabled && wars.timelineDate && (
-              <Timeline
-                startDate={wars.accidentDateRange.start}
-                endDate={wars.accidentDateRange.end}
-                currentDate={wars.timelineDate}
-                onDateChange={wars.setTimelineDate}
-                onClose={wars.disableTimeline}
-                granularity="year"
-                bucketCounts={wars.bucketCounts}
-                compactBars
-                overflowBuckets
-                percentChangeMode={{ enabled: true, label: 'YoY' }}
-                windowMode={{
-                  size: wars.timelineWindowSize,
-                  onSizeChange: wars.setTimelineWindowSize,
-                  options: WARS_TIMELINE_WINDOW_OPTIONS,
-                }}
+            {activeTab === 'wars' && <MapRecordTimeline timeline={wars.timeline} counts={wars.bucketCounts} />}
+
+            {activeTab === 'openLitterMap' && (
+              <MapRecordTimeline
+                timeline={openLitterMap.timeline}
+                counts={openLitterMap.bucketCounts}
+                summary={`${openLitterMap.filteredFeatures.length.toLocaleString(DEFAULT_LOCALE)} records`}
               />
             )}
 
-            {activeTab === 'openLitterMap' && openLitterMap.timelineEnabled && openLitterMap.timelineDate && (
-              <Timeline
-                startDate={openLitterMap.dateRange.start}
-                endDate={openLitterMap.dateRange.end}
-                currentDate={openLitterMap.timelineDate}
-                onDateChange={openLitterMap.setTimelineDate}
-                onClose={openLitterMap.disableTimeline}
-                bucketCounts={openLitterMap.bucketCounts}
-                compactBars
-                overflowBuckets
-                windowMode={{
-                  size: openLitterMap.timelineWindowSize,
-                  onSizeChange: openLitterMap.setTimelineWindowSize,
-                  options: OPEN_LITTER_TIMELINE_WINDOW_OPTIONS,
-                }}
-                statsLabel={`${openLitterMap.filteredFeatures.length.toLocaleString()} records`}
+            {activeTab === 'icbc' && (
+              <MapRecordTimeline
+                timeline={icbc.timeline}
+                counts={icbc.yearCounts}
+                summary={`${icbc.totalCrashes.toLocaleString()} crashes`}
               />
             )}
 
-            {activeTab === 'icbc' && icbc.timelineEnabled && icbc.timelineDate && (
-              <Timeline
-                startDate={icbc.crashDateRange.start}
-                endDate={icbc.crashDateRange.end}
-                currentDate={icbc.timelineDate}
-                onDateChange={icbc.setTimelineDate}
-                onClose={icbc.disableTimeline}
-                granularity="year"
-                bucketCounts={icbc.yearCounts}
-                compactBars
-                overflowBuckets
-                percentChangeMode={{ enabled: true, label: 'YoY' }}
-                windowMode={{
-                  size: icbc.timelineWindowSize,
-                  onSizeChange: icbc.setTimelineWindowSize,
-                  options: ICBC_TIMELINE_WINDOW_OPTIONS,
-                }}
-              />
-            )}
-
-            {activeTab === 'water' && water.timelineEnabled && water.timelineDate && (
-              <Timeline
-                startDate={water.sampleDateRange.start}
-                endDate={water.sampleDateRange.end}
-                currentDate={water.timelineDate}
-                onDateChange={water.setTimelineDate}
-                onClose={water.disableTimeline}
-                bucketCounts={water.bucketCounts}
-                compactBars
-                overflowBuckets
-                windowMode={{
-                  size: water.timelineWindowSize,
-                  onSizeChange: water.setTimelineWindowSize,
-                  options: WATER_TIMELINE_WINDOW_OPTIONS,
-                }}
-                statsLabel={`${water.filteredSamples.length.toLocaleString()} sample rows`}
+            {activeTab === 'water' && (
+              <MapRecordTimeline
+                timeline={water.timeline}
+                counts={water.bucketCounts}
+                summary={`${water.filteredSamples.length.toLocaleString(DEFAULT_LOCALE)} sample rows`}
               />
             )}
 
@@ -1537,22 +1572,12 @@ export default function MiscDataSection() {
                 onClose={handleCanueTimelineDisable}
                 granularity={canueTimelineIsMonthly ? 'month' : 'year'}
                 bucketCounts={canueTimelineBucketCounts}
-                compactBars
-                overflowBuckets
-                percentChangeMode={{ enabled: !canueTimelineIsMonthly, label: 'YoY' }}
-                windowMode={{
-                  size: canueTimelineWindowSize,
-                  onSizeChange: setCanueTimelineWindowSize,
-                  options: CANUE_TIMELINE_WINDOW_OPTIONS.map((option) => ({
-                    ...option,
-                    label:
-                      option.value === -1 ? option.label : `${option.value} ${canueTimelineIsMonthly ? 'mo' : 'yr'}`,
-                  })),
-                }}
                 statsLabel={
-                  canueTimelinePrefetch.loading
-                    ? `Loading timeline ${canueTimelinePrefetch.loaded}/${canueTimelinePrefetch.total} | ${activeCanueBoundaryData.validBoundaryCount.toLocaleString()} areas`
-                    : `${activeCanueBoundaryData.validBoundaryCount.toLocaleString()} areas with values`
+                  !showCanueBoundaries
+                    ? `${(selectedCanueV2Layer?.features ?? 0).toLocaleString(DEFAULT_LOCALE)} grid cells`
+                    : canueTimelinePrefetch.loading
+                      ? `Loading timeline ${canueTimelinePrefetch.loaded}/${canueTimelinePrefetch.total} | ${canueAreasWithValuesLabel}`
+                      : `${canueAreasWithValuesLabel} with values`
                 }
               />
             )}
@@ -1573,78 +1598,56 @@ export default function MiscDataSection() {
 
             {showLegendPanel && (
               <MapLegendPanel
-                title={activeTab === 'ev' ? 'EV Map Layers' : MISC_LEGEND_TITLES[activeTab]}
+                title={
+                  activeTab === 'canue' && canueLegendLabel
+                    ? renderCanueDisplayLabel(canueLegendLabel)
+                    : miscLegend.title
+                }
                 icon={<Layers className="h-3.5 w-3.5" />}
                 collapsible
-                collapsed={!showMobileLegend}
-                onCollapsedChange={(collapsed) => setShowMobileLegend(!collapsed)}
+                defaultCollapsed="mobile"
                 contentClassName="space-y-1"
-                elevated={
-                  (activeTab === 'wars' && wars.timelineEnabled) ||
-                  (activeTab === 'openLitterMap' && openLitterMap.timelineEnabled) ||
-                  (activeTab === 'icbc' && icbc.timelineEnabled) ||
-                  (activeTab === 'water' && water.timelineEnabled) ||
-                  (activeTab === 'canue' && canueTimelineActive)
-                }
                 width="sm"
               >
                 {activeTab === 'heatShade' && (
-                  <div className="w-full space-y-1 text-xs text-muted-foreground">
-                    {MISC_LAYERS.map((layer) => (
-                      <LegendItem
-                        key={layer.id}
-                        color={layer.color}
-                        label={layer.label}
-                        active={activeLayers.includes(layer.id)}
-                        swatchShape={layer.id === 'forests' ? 'square' : 'circle'}
-                        onClick={() => toggleLayer(layer.id)}
-                      />
-                    ))}
-                  </div>
+                  <SurfaceKey
+                    shown={thermal.shown}
+                    activeLayers={activeLayers}
+                    toggleLayer={toggleLayer}
+                    grouped={miscLegend.grouped}
+                  />
                 )}
                 {activeTab === 'canue' && (
                   <div className="w-full space-y-2 text-xs text-muted-foreground">
                     <div>
-                      <div className="flex items-center justify-between gap-2 px-1 py-0.5 text-xs">
-                        <span className="truncate text-foreground">
-                          {selectedCanueV2Selection
-                            ? renderCanueDisplayLabel(getCanueV2VariableLabel(selectedCanueV2Selection))
-                            : selectedCanueFile
-                              ? renderCanueDisplayLabel(
-                                  getCanueVariableLabel(selectedCanueFile, selectedCanueVariable ?? ''),
-                                )
-                              : 'CANUE boundary layer'}
-                        </span>
-                        {activeCanueBoundaryData.loading && (
-                          <span className="shrink-0 text-muted-foreground">Loading</span>
-                        )}
-                      </div>
+                      {activeCanueBoundaryData.loading && <p className="px-1 text-muted-foreground">Loading</p>}
                       <MapGradientLegendItem
                         className="mt-1 px-1"
-                        colors={['#67e8f9', '#fde047', '#ef4444']}
-                        minLabel={formatNullableNumber(
-                          activeCanueBoundaryData.minValue ?? selectedCanueV2Selection?.min,
-                        )}
-                        maxLabel={formatNullableNumber(
-                          activeCanueBoundaryData.maxValue ?? selectedCanueV2Selection?.max,
-                        )}
+                        colors={CANUE_SCALE_COLORS}
+                        minLabel={
+                          canueSharedScale
+                            ? `${canueSharedScale.clippedLow ? '≤ ' : ''}${formatNullableNumber(canueSharedScale.low)}`
+                            : formatNullableNumber(activeCanueBoundaryData.minValue ?? selectedCanueV2Selection?.min)
+                        }
+                        maxLabel={
+                          canueSharedScale
+                            ? `${canueSharedScale.clippedHigh ? '≥ ' : ''}${formatNullableNumber(canueSharedScale.high)}`
+                            : formatNullableNumber(activeCanueBoundaryData.maxValue ?? selectedCanueV2Selection?.max)
+                        }
                       />
+                      {canueSharedScale && (
+                        <p className="mt-1 px-1 text-2xs leading-tight">One scale for every period on the timeline</p>
+                      )}
                     </div>
-                  </div>
-                )}
-                {activeTab === 'network' && (
-                  <div className="w-full space-y-1 text-xs text-muted-foreground">
-                    <div className="flex items-center justify-between gap-2 px-1 py-0.5 text-xs">
-                      <span className="truncate text-foreground">
-                        {networkAvailabilityLayer.data
-                          ? `${networkAvailabilityLayer.data.features.length.toLocaleString()} coverage features loaded`
-                          : networkAvailabilityLayer.error
-                            ? 'Coverage failed to load'
-                            : 'Loading coverage'}
-                      </span>
-                    </div>
-                    <LegendItem color="#0f766e" label="5G coverage" active swatchShape="square" />
-                    <LegendItem color="#2563eb" label="LTE coverage" active swatchShape="square" />
+                    {canueNoValueAreaCount > 0 && (
+                      <LegendItem
+                        className="px-1"
+                        color="#94a3b8"
+                        swatch={<MapSwatch color="#94a3b8" active={false} />}
+                        label="No data this period"
+                        value={canueNoValueAreaCount.toLocaleString()}
+                      />
+                    )}
                   </div>
                 )}
                 {activeTab === 'ev' && (
@@ -1654,13 +1657,15 @@ export default function MiscDataSection() {
                     showBoundaries={evShowBoundaries}
                   />
                 )}
-                {activeTab === 'icbc' && <IcbcLegend icbc={icbc} />}
+                {activeTab === 'icbc' && <IcbcLegend icbc={icbc} grouped={miscLegend.grouped} />}
                 {activeTab === 'wars' && <WarsLegend wars={wars} />}
-                {activeTab === 'openLitterMap' && <OpenLitterMapLegend litter={openLitterMap} />}
+                {activeTab === 'openLitterMap' && (
+                  <OpenLitterMapLegend litter={openLitterMap} grouped={miscLegend.grouped} />
+                )}
                 {activeTab === 'walkability' && <WalkabilityLegend walkability={walkability} />}
                 {activeTab === 'water' && <WaterLegend water={water} />}
                 {activeTab === 'flood' && <FloodLegend flood={flood} />}
-                {activeTab === 'bcer' && <BcerLegend bcer={bcer} />}
+                {activeTab === 'bcer' && <BcerLegend bcer={bcer} grouped={miscLegend.grouped} />}
               </MapLegendPanel>
             )}
           </div>

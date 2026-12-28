@@ -1,4 +1,6 @@
+import { RegistryContext } from '@effect/atom-react'
 import { useEffect } from 'react'
+import { testRegistry } from '@/lib/state/testing'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -121,14 +123,19 @@ function Harness() {
   })
   return null
 }
+// The workspace's registry (`LidarWorkspace` mounts one in `ToolState`), fresh for each test.
+let registry = testRegistry()
 function content(initial: string) {
   return (
-    <MemoryRouter initialEntries={[initial]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <Harness />
-    </MemoryRouter>
+    <RegistryContext.Provider value={registry}>
+      <MemoryRouter initialEntries={[initial]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <Harness />
+      </MemoryRouter>
+    </RegistryContext.Provider>
   )
 }
 beforeEach(() => {
+  registry = testRegistry()
   source.summary = summary
   source.tree = tree
   source.mobile = false
@@ -230,11 +237,12 @@ it('keeps browser-history navigation, transect width, raster actions and mobile 
   expect(current.tool?.id).toBe('transects')
   expect(current.transectControl).toMatchObject({ active: true, width: 6 })
   await act(async () => {
-    current.setPanelOpen(true)
     current.selectRaster('terrain' as RasterKey)
   })
   expect(current.raster).toBe('terrain')
   expect(current.surfaceVisible).toBe(true)
   expect(current.cloud).toBe(false)
-  expect(current.panelOpen).toBe(false)
+  // On phones a choice folds the bottom sheet so the result shows on the map.
+  expect(current.sheetCollapse).toBeGreaterThan(0)
+  expect(current.showPanel).toBe(true)
 })

@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react'
 import { Map as MapIcon, Plus } from 'lucide-react'
 import type { AirMonitor, BoundarySource, RegionLevel } from '@/maps/airquality'
-import { StudyAreaSelector } from '@/components/StudyAreaSelector'
 import { EmptyHint } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StatGroup } from '@/components/ui/stat-group'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { DEFAULT_LOCALE } from '@/lib/format'
-import { getLevelOptionsForSource } from '@/lib/studyArea'
-import { SCORE_BUILDER_BOUNDARY_SOURCE_OPTIONS } from '../constants'
 import { getUnavailableWeightedMetrics } from '../lib/metrics'
+import { equationSummary, type EquationModel } from '../lib/equationModel'
+import { IndexStudyArea } from './IndexStudyArea'
 import { MetricLibraryPanel, MetricPickerDialog } from './MetricLibrary'
 import { formatScore } from '../lib/metrics'
 import type { BaselineComparisonResult, BaselineSnapshot } from '../lib/baselineComparison'
@@ -27,13 +27,14 @@ import type {
   ScoreMethodSettings,
 } from '../types'
 import { BaselineComparisonCard } from './BaselineComparisonCard'
-import { PriorityMode, WeightDistribution } from './EquationComposer'
+import { PriorityMode } from './EquationComposer'
+import { EquationTerms } from './EquationTerms'
 import { IndexLabHeader } from './IndexLabHeader'
 import { MethodControls } from './MethodControls'
 import { NormalizationPreview } from './NormalizationPreview'
 import { ScoreBuilderMap } from './ScoreBuilderMap'
+import { WeightBar } from './WeightBar'
 import { CustomMetricBuilder } from './ScoreBuilderLeftPanel'
-import { CompactWeightRow } from './WeightRow'
 import { getDefaultMetricWeight } from './scoreBuilderPanelUtils'
 
 // Re-exported for the callers that historically imported the notice from here.
@@ -53,14 +54,13 @@ export interface ScoreBuilderBuildViewProps {
   onEnableDataSource: (source: ScoreDataSource) => void
   onWeightChange: (metric: ScoreMetricKey, value: number) => void
   onAddMetric: (metric: ScoreMetricKey, value: number) => void
-  totalAbsoluteWeight: number
+  equationModel: EquationModel
   methodSettings: ScoreMethodSettings
   onMethodSettingsChange: (settings: ScoreMethodSettings) => void
   boundarySource: BoundarySource
   onBoundarySourceChange: (source: BoundarySource) => void
   selectedRegionLevel: RegionLevel
   onRegionLevelChange: (level: RegionLevel) => void
-  boundaryLevelOptions: Array<{ value: RegionLevel; label: string }>
   equationPreview: string
   scoreSpread: { min: number; max: number; average: number }
   scoredRegions: ScoredBoundaryRegion[]
@@ -107,14 +107,13 @@ export function ScoreBuilderBuildView({
   onEnableDataSource,
   onWeightChange,
   onAddMetric,
-  totalAbsoluteWeight,
+  equationModel,
   methodSettings,
   onMethodSettingsChange,
   boundarySource,
   onBoundarySourceChange,
   selectedRegionLevel,
   onRegionLevelChange,
-  boundaryLevelOptions,
   equationPreview,
   scoreSpread,
   scoredRegions,
@@ -150,6 +149,7 @@ export function ScoreBuilderBuildView({
   const [focusedMetric, setFocusedMetric] = useState<ScoreMetricKey | null>(null)
   const [priorityOrder, setPriorityOrder] = useState<ScoreMetricKey[]>([])
 
+  const isMobile = useIsMobile()
   const activeTerms = useMemo(() => metrics.filter((metric) => weights[metric.key] !== 0), [metrics, weights])
   const unavailableTerms = useMemo(
     () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource),
@@ -213,12 +213,9 @@ export function ScoreBuilderBuildView({
         )}
 
         <div className="space-y-3 p-3 sm:p-4 lg:min-h-0 lg:overflow-y-auto">
-          <StudyAreaSelector<BoundarySource, RegionLevel>
+          <IndexStudyArea
             source={boundarySource}
-            sourceOptions={SCORE_BUILDER_BOUNDARY_SOURCE_OPTIONS}
             level={selectedRegionLevel}
-            levelOptions={boundaryLevelOptions}
-            levelOptionsForSource={getLevelOptionsForSource}
             onSourceChange={onBoundarySourceChange}
             onLevelChange={onRegionLevelChange}
             sectionClassName="rounded-lg border border-border bg-background p-3"
@@ -231,7 +228,7 @@ export function ScoreBuilderBuildView({
                 <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Equation</div>
                 <div className="mt-0.5 text-xs text-muted-foreground">
                   {builderMode === 'formula'
-                    ? 'Slide how much each metric matters. The +/− toggle sets whether high values raise or lower the score.'
+                    ? 'Slide how much each metric counts, and choose whether higher or lower values raise the score.'
                     : 'Rank the metrics from most to least important, then apply to set the weights.'}
                 </div>
               </div>
@@ -264,7 +261,14 @@ export function ScoreBuilderBuildView({
                 </button>
               </div>
             </div>
-            <WeightDistribution weights={weights} totalAbsoluteWeight={totalAbsoluteWeight} metrics={metrics} />
+            {activeTerms.length > 0 && (
+              <WeightBar
+                model={equationModel}
+                selectedKey={focusedMetric}
+                onSelect={setFocusedMetric}
+                unavailable={unavailableTerms}
+              />
+            )}
 
             {activeTerms.length === 0 ? (
               <EmptyHint className="mt-3 px-3 py-4">No active metrics. Add one to start the equation.</EmptyHint>
@@ -280,21 +284,17 @@ export function ScoreBuilderBuildView({
                 />
               </div>
             ) : (
-              <div className="mt-3 space-y-1.5">
-                {activeTerms.map((metric) => (
-                  <CompactWeightRow
-                    key={metric.key}
-                    metric={metric}
-                    value={weights[metric.key]}
-                    totalAbsoluteWeight={totalAbsoluteWeight}
-                    unavailable={unavailableTerms.get(metric.key) ?? null}
-                    onEnableDataSource={onEnableDataSource}
-                    onChange={(value) => onWeightChange(metric.key, value)}
-                    onRemove={() => onWeightChange(metric.key, 0)}
-                    onFocus={() => setFocusedMetric(metric.key)}
-                  />
-                ))}
-              </div>
+              <EquationTerms
+                className="mt-3"
+                compact={isMobile}
+                model={equationModel}
+                methodSettings={methodSettings}
+                onMethodSettingsChange={onMethodSettingsChange}
+                unavailableTerms={unavailableTerms}
+                onEnableDataSource={onEnableDataSource}
+                onWeightChange={onWeightChange}
+                onFocusMetric={setFocusedMetric}
+              />
             )}
           </section>
 
@@ -323,8 +323,8 @@ export function ScoreBuilderBuildView({
             <div className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">Formula</div>
             <div className="break-words font-mono text-xs text-foreground">{equationPreview}</div>
             <div className="mt-1 text-xs text-muted-foreground">
-              |weights| sum: {totalAbsoluteWeight.toLocaleString(DEFAULT_LOCALE)} — weights are divided by total
-              influence, so they do not need to equal 100.
+              {equationSummary(equationModel)[0].toUpperCase() + equationSummary(equationModel).slice(1)}. Weights are
+              read against each other, so they do not need to add up to 100.
             </div>
           </section>
 

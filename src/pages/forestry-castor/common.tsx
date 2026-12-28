@@ -1,6 +1,7 @@
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
+import { TableFrame } from '@/components/ui/table-frame'
 import { InlineAlert } from '@/components/ui/map-panels'
 
 const numberFormats = new Map<number, Intl.NumberFormat>()
@@ -29,7 +30,7 @@ export function Section({
 }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className={`min-w-0 rounded-xl border bg-card p-4 sm:p-5 ${className}`}>
+    <section aria-labelledby={id} className={`min-w-0 rounded-lg border bg-card p-4 sm:p-5 ${className}`}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id={id} className="font-semibold tracking-tight">
@@ -68,9 +69,9 @@ export function ResultTable<T>({
   const shown = rows.slice(safePage * pageSize, (safePage + 1) * pageSize)
   return (
     <div className="min-w-0 space-y-2">
-      <div className="max-h-[26rem] overflow-auto rounded-md border" tabIndex={0} aria-label={`${label} table`}>
+      <TableFrame maxHeight="max-h-[26rem]" label={`${label} table`}>
         <EngineeringTable aria-label={label}>
-          <thead className="sticky top-0 z-10">
+          <thead>
             <tr>
               {columns.map((column) => (
                 <ColumnHeader
@@ -101,7 +102,7 @@ export function ResultTable<T>({
             )}
           </tbody>
         </EngineeringTable>
-      </div>
+      </TableFrame>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
           {rows.length > pageSize

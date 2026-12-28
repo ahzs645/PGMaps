@@ -1,22 +1,29 @@
+import {
+  pointFilters,
+  pointFilterOperators,
+  pointFilterDraft,
+  type PointFilterDraft,
+  slugifyMetricId,
+  pointOperations,
+  compileCustomFormula,
+  recipeKeys,
+} from '../lib/customRecipes'
 import { useMemo, useRef, useState } from 'react'
 import { Layers, Plus, Trash2, Upload } from 'lucide-react'
-import { DatasetInfo } from '@/components/DatasetInfo'
-import { StudyAreaSelector } from '@/components/StudyAreaSelector'
-import { CollapsibleSection, InlineAlert } from '@/components/ui/map-panels'
+import { CollapsibleSection, InlineAlert, MapSidebarShell } from '@/components/ui/map-panels'
 import { AppSelect } from '@/components/ui/select'
 import { DEFAULT_LOCALE } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { DATASETS } from '@/lib/dataCatalog'
-import { getLevelOptionsForSource } from '@/lib/studyArea'
 import type { BoundarySource, RegionLevel } from '@/maps/airquality'
-import { SCORE_BUILDER_BOUNDARY_SOURCE_OPTIONS } from '../constants'
 import type { ScoreDataSource, ScoreMetricDefinition, ScoreMetricKey, ScoreMetricWeightMap } from '../types'
-import { getUnavailableWeightedMetrics } from '../lib/metrics'
+import { formatRegionCount, getUnavailableWeightedMetrics } from '../lib/metrics'
+import { IndexStudyArea } from './IndexStudyArea'
 import { DataSourceToggleList } from './DataSourceToggleList'
 import { InactiveTermNotice } from './WeightRow'
 import { MetricLibraryPanel } from './MetricLibrary'
 import { SCORE_BUILDER_DATASETS, type DatasetProfile } from '../lib/datasetCatalog'
-import type { MetricRecipe, MetricRecipeFilter, MetricRecipeOperation, MetricRecipeSource } from '../lib/metricRecipes'
+import type { MetricRecipe, MetricRecipeOperation, MetricRecipeSource } from '../lib/metricRecipes'
 import { isUserDatasetSource, userDatasetSourceId, type UserDatasetSummary } from '../lib/userDatasets'
 import type { UserDatasetUploadResult } from '../hooks/useUserDatasets'
 import { CENSUS_COMPOSER_PRESETS, censusPresetToMetricRecipe } from '../lib/censusComposer'
@@ -27,7 +34,6 @@ interface ScoreBuilderLeftPanelProps {
   onBoundarySourceChange: (source: BoundarySource) => void
   selectedRegionLevel: RegionLevel
   onRegionLevelChange: (level: RegionLevel) => void
-  boundaryLevelOptions: Array<{ value: RegionLevel; label: string }>
   weights: ScoreMetricWeightMap
   /** Built-ins plus the user's recipe metrics. */
   metrics: ScoreMetricDefinition[]
@@ -62,7 +68,6 @@ export function ScoreBuilderLeftPanel({
   onBoundarySourceChange,
   selectedRegionLevel,
   onRegionLevelChange,
-  boundaryLevelOptions,
   weights,
   metrics,
   onAddMetric,
@@ -101,179 +106,137 @@ export function ScoreBuilderLeftPanel({
   )
 
   return (
-    <div
-      className={cn(
-        'flex h-full min-h-0 w-full flex-col overflow-hidden border-r border-border bg-background/95 shadow-xl backdrop-blur',
-        className,
-      )}
+    <MapSidebarShell
+      className={className}
       data-score-builder-left-panel="true"
+      dataset={DATASETS.scoreBuilder}
+      title="Index Inputs"
+      icon={Layers}
+      iconClassName="h-auto w-auto rounded-none bg-transparent text-muted-foreground [&>svg]:size-4"
+      titleClassName="text-sm font-semibold"
+      headerClassName="px-4 py-3"
+      actions={<span className="text-xs text-muted-foreground">{formatRegionCount(regionCount)}</span>}
     >
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-        <Layers className="h-4 w-4 text-muted-foreground" />
-        <h2 className="text-sm font-semibold text-foreground">Index Inputs</h2>
-        <span className="ml-auto text-xs text-muted-foreground">{regionCount} regions</span>
-      </div>
+      <IndexStudyArea
+        source={displayedBoundarySource}
+        level={selectedRegionLevel}
+        onSourceChange={(source) => {
+          onBoundarySourceChange(source)
+          if (canUseWalkabilitySourceSurface) onMapSurfaceChange('boundary')
+        }}
+        onSourceClick={canUseWalkabilitySourceSurface ? () => onMapSurfaceChange('source') : undefined}
+        onLevelChange={onRegionLevelChange}
+      />
 
-      <div className="flex-1 min-h-0 overflow-y-auto" data-score-builder-scroll="true">
-        <DatasetInfo dataset={DATASETS.scoreBuilder} />
-
-        <StudyAreaSelector<BoundarySource, RegionLevel>
-          source={displayedBoundarySource}
-          sourceOptions={SCORE_BUILDER_BOUNDARY_SOURCE_OPTIONS}
-          level={selectedRegionLevel}
-          levelOptions={boundaryLevelOptions}
-          levelOptionsForSource={getLevelOptionsForSource}
-          onSourceChange={(source) => {
-            onBoundarySourceChange(source)
-            if (canUseWalkabilitySourceSurface) onMapSurfaceChange('boundary')
-          }}
-          onSelectedSourceClick={canUseWalkabilitySourceSurface ? () => onMapSurfaceChange('source') : undefined}
-          onLevelChange={onRegionLevelChange}
-          levelSelectId="score-builder-level"
-          dataPrefix="score-builder"
-        />
-
-        <MetricLibraryPanel
-          weights={weights}
-          metrics={metrics}
-          boundarySource={boundarySource}
-          onAddMetric={onAddMetric}
-          onRemoveMetric={(metric) => onWeightChange(metric, 0)}
-          renderCategoryExtras={(category) =>
-            category === 'airQuality' && enabledSet.has('airQuality') ? (
-              <div className="mb-1.5 space-y-1 rounded-md border border-cyan-200 bg-cyan-50/40 p-2 dark:border-cyan-900 dark:bg-cyan-950/20">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">{selectedNetworks.length} networks</span>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={onSelectAllNetworks}
-                      className="text-cyan-600 hover:text-cyan-700 dark:text-cyan-400"
-                    >
-                      All
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onClearNetworks}
-                      className="text-muted-foreground hover:text-foreground"
-                    >
-                      None
-                    </button>
-                  </div>
-                </div>
-                <div className="max-h-32 space-y-0.5 overflow-y-auto">
-                  {networkCounts.map(([network, count]) => (
-                    <button
-                      key={network}
-                      type="button"
-                      data-score-builder-network={network}
-                      onClick={() => onToggleNetwork(network)}
-                      className={cn(
-                        'flex w-full items-center justify-between rounded px-2 py-1 text-xs transition-colors',
-                        selectedNetworkSet.has(network)
-                          ? 'bg-cyan-100 text-cyan-900 dark:bg-cyan-950/50 dark:text-cyan-100'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      <span className="truncate">{network}</span>
-                      <span>{count.toLocaleString(DEFAULT_LOCALE)}</span>
-                    </button>
-                  ))}
+      <MetricLibraryPanel
+        weights={weights}
+        metrics={metrics}
+        boundarySource={boundarySource}
+        onAddMetric={onAddMetric}
+        onRemoveMetric={(metric) => onWeightChange(metric, 0)}
+        renderCategoryExtras={(category) =>
+          category === 'airQuality' && enabledSet.has('airQuality') ? (
+            <div className="mb-1.5 space-y-1 rounded-md border border-cyan-200 bg-cyan-50/40 p-2 dark:border-cyan-900 dark:bg-cyan-950/20">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">{selectedNetworks.length} networks</span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={onSelectAllNetworks}
+                    className="text-cyan-600 hover:text-cyan-700 dark:text-cyan-400"
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onClearNetworks}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    None
+                  </button>
                 </div>
               </div>
-            ) : null
-          }
-        />
+              <div className="max-h-32 space-y-0.5 overflow-y-auto">
+                {networkCounts.map(([network, count]) => (
+                  <button
+                    key={network}
+                    type="button"
+                    data-score-builder-network={network}
+                    onClick={() => onToggleNetwork(network)}
+                    className={cn(
+                      'flex w-full items-center justify-between rounded px-2 py-1 text-xs transition-colors',
+                      selectedNetworkSet.has(network)
+                        ? 'bg-cyan-100 text-cyan-900 dark:bg-cyan-950/50 dark:text-cyan-100'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <span className="truncate">{network}</span>
+                    <span>{count.toLocaleString(DEFAULT_LOCALE)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null
+        }
+      />
 
-        {/* Data sources follow the metrics in use; the list stays for overlay-only
+      {/* Data sources follow the metrics in use; the list stays for overlay-only
             sources and for switching one back on after an explicit turn-off. Metrics
             starved by a switched-off source are flagged above it whether or not the
             list is open. */}
-        <div className="border-t border-border" data-score-builder-section="filters">
-          {unavailableTerms.size > 0 && (
-            <div className="space-y-1 px-4 pt-4">
-              {[...unavailableTerms].map(([key, unavailable]) => {
-                const metric = metrics.find((entry) => entry.key === key)
-                if (!metric) return null
-                return (
-                  <InactiveTermNotice
-                    key={key}
-                    metric={metric}
-                    unavailable={unavailable}
-                    onEnableDataSource={onEnableDataSource}
-                  />
-                )
-              })}
-            </div>
-          )}
-          <CollapsibleSection
-            open={dataSourcesOpen}
-            onOpenChange={setDataSourcesOpen}
-            label={
-              <span className="font-semibold uppercase tracking-wider text-muted-foreground">
-                Data sources · {enabledDataSources.length} on
-              </span>
-            }
-            className="border-b-0 bg-transparent px-1 py-1"
-            contentClassName="px-3 pb-3"
-          >
-            <DataSourceToggleList
-              enabledSources={enabledSet}
-              onToggleDataSource={onToggleDataSource}
-              showPoints={showPoints}
-              onTogglePoints={onTogglePoints}
-              unavailableTerms={unavailableTerms}
-            />
-          </CollapsibleSection>
-        </div>
-
-        <CustomMetricBuilder
-          recipes={customMetricRecipes}
-          datasetProfiles={datasetProfiles}
-          onCreate={onCreateCustomMetric}
-          onRemove={onRemoveCustomMetric}
-          userDatasets={userDatasets}
-          onUploadUserDataset={onUploadUserDataset}
-          onRemoveUserDataset={onRemoveUserDataset}
-        />
+      <div className="border-t border-border" data-score-builder-section="filters">
+        {unavailableTerms.size > 0 && (
+          <div className="space-y-1 px-4 pt-4">
+            {[...unavailableTerms].map(([key, unavailable]) => {
+              const metric = metrics.find((entry) => entry.key === key)
+              if (!metric) return null
+              return (
+                <InactiveTermNotice
+                  key={key}
+                  metric={metric}
+                  unavailable={unavailable}
+                  onEnableDataSource={onEnableDataSource}
+                />
+              )
+            })}
+          </div>
+        )}
+        <CollapsibleSection
+          open={dataSourcesOpen}
+          onOpenChange={setDataSourcesOpen}
+          label={
+            <span className="font-semibold uppercase tracking-wider text-muted-foreground">
+              Data sources · {enabledDataSources.length} on
+            </span>
+          }
+          className="border-b-0 bg-transparent px-1 py-1"
+          contentClassName="px-3 pb-3"
+        >
+          <DataSourceToggleList
+            enabledSources={enabledSet}
+            onToggleDataSource={onToggleDataSource}
+            showPoints={showPoints}
+            onTogglePoints={onTogglePoints}
+            unavailableTerms={unavailableTerms}
+          />
+        </CollapsibleSection>
       </div>
-    </div>
+
+      <CustomMetricBuilder
+        recipes={customMetricRecipes}
+        datasetProfiles={datasetProfiles}
+        onCreate={onCreateCustomMetric}
+        onRemove={onRemoveCustomMetric}
+        userDatasets={userDatasets}
+        onUploadUserDataset={onUploadUserDataset}
+        onRemoveUserDataset={onRemoveUserDataset}
+      />
+    </MapSidebarShell>
   )
 }
 
-function slugifyMetricId(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, 48)
-}
-
-function parseFilterValue(value: string, operator: string) {
-  if (operator === 'exists') return undefined
-  if (operator === 'in' || operator === 'notIn') {
-    return value
-      .split(',')
-      .map((entry) => parseFilterScalar(entry.trim()))
-      .filter((entry) => entry !== '')
-  }
-  return parseFilterScalar(value.trim())
-}
-
-function parseFilterScalar(value: string): string | number | boolean {
-  if (value === 'true') return true
-  if (value === 'false') return false
-  const numeric = Number(value)
-  return value !== '' && Number.isFinite(numeric) ? numeric : value
-}
-
 const metricSelectTriggerClass = 'h-8 border-input bg-background px-2 py-1.5 text-xs text-foreground'
-const filterOperatorOptions = [
-  { value: 'equals', label: '=' },
-  { value: 'in', label: 'in' },
-  { value: 'exists', label: 'exists' },
-]
+const filterOperatorOptions = pointFilterOperators.map(({ value, symbol }) => ({ value, label: symbol }))
 
 export function CustomMetricBuilder({
   recipes,
@@ -295,13 +258,12 @@ export function CustomMetricBuilder({
   const [label, setLabel] = useState('School access 800m')
   const [source, setSource] = useState<MetricRecipeSource>('healthyplanPg.educationFacilities')
   const [operation, setOperation] = useState<MetricRecipeOperation>('countWithinCentroidRadius')
+  const [propertyField, setPropertyField] = useState('')
   const [radiusMeters, setRadiusMeters] = useState(800)
   const [filterField, setFilterField] = useState('category')
-  const [filterOperator, setFilterOperator] = useState<'equals' | 'in' | 'exists'>('equals')
+  const [filterOperator, setFilterOperator] = useState<PointFilterDraft['operator']>('equals')
   const [filterValue, setFilterValue] = useState('school_k12')
-  const [extraFilters, setExtraFilters] = useState<
-    Array<{ field: string; operator: 'equals' | 'in' | 'exists'; value: string }>
-  >([])
+  const [extraFilters, setExtraFilters] = useState<PointFilterDraft[]>([])
   const [expression, setExpression] = useState('shadeGap * cimdComposite')
   const [censusPresetId, setCensusPresetId] = useState(CENSUS_COMPOSER_PRESETS[0]?.id ?? '')
   const [direction, setDirection] = useState<'higherIsBetter' | 'higherIsWorse'>('higherIsBetter')
@@ -322,6 +284,21 @@ export function CustomMetricBuilder({
   const metricId = slugifyMetricId(label || 'custom_metric')
   const selectedIsFormula = source === 'custom' || operation === 'derivedExpression'
   const selectedIsCensus = source === 'census'
+  const issue = useMemo(() => {
+    if (selectedIsFormula) {
+      try {
+        if (!compileCustomFormula({ expression }, recipeKeys(recipes)).variables.length)
+          return 'Add at least one factor to the formula.'
+      } catch (error) {
+        return error instanceof Error ? error.message : 'Check the formula.'
+      }
+    }
+    if (operation === 'averagePropertyInPolygon' && !propertyField.trim())
+      return 'Choose a numeric field for the average.'
+    if (operation === 'countWithinCentroidRadius' || operation === 'accessWithinCentroidRadius') {
+      if (!Number.isFinite(radiusMeters) || radiusMeters <= 0) return 'Enter a positive radius in metres.'
+    }
+  }, [selectedIsFormula, expression, operation, radiusMeters, propertyField, recipes])
   const selectedCensusPreset =
     CENSUS_COMPOSER_PRESETS.find((preset) => preset.id === censusPresetId) ?? CENSUS_COMPOSER_PRESETS[0]
   const sourceOptions = [
@@ -465,8 +442,9 @@ export function CustomMetricBuilder({
                 } else if (operation === 'derivedExpression' || operation === 'censusVariable') {
                   setOperation('pointCountInPolygon')
                 }
-                if (isUserDatasetSource(next)) {
-                  // The prefilled education filter would silently zero out uploaded data.
+                if (next !== source) {
+                  // The prefilled education filter would silently zero out unrelated data.
+                  setExtraFilters([])
                   setFilterField('')
                   setFilterValue('')
                 }
@@ -523,17 +501,26 @@ export function CustomMetricBuilder({
               <>
                 <AppSelect
                   value={operation}
-                  onValueChange={(nextValue) => setOperation(nextValue as MetricRecipeOperation)}
-                  options={[
-                    { value: 'pointCountInPolygon', label: 'Count inside boundary' },
-                    { value: 'pointDensityInPolygon', label: 'Density inside boundary' },
-                    { value: 'countWithinCentroidRadius', label: 'Count within centroid radius' },
-                    { value: 'accessWithinCentroidRadius', label: 'Access within centroid radius' },
-                    { value: 'averagePropertyInPolygon', label: 'Average property inside boundary' },
-                  ]}
+                  onValueChange={(nextValue) => {
+                    const action = pointOperations.find((entry) => entry.value === nextValue)
+                    if (action) {
+                      setOperation(action.value)
+                      setFormat(action.format)
+                    }
+                  }}
+                  options={pointOperations.map(({ value, label }) => ({ value, label }))}
                   triggerClassName={metricSelectTriggerClass}
                   triggerAriaLabel="Metric operation"
                 />
+                {operation === 'averagePropertyInPolygon' && (
+                  <input
+                    value={propertyField}
+                    onChange={(event) => setPropertyField(event.target.value)}
+                    className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs text-foreground"
+                    placeholder="Numeric field"
+                    aria-label="Numeric field"
+                  />
+                )}
                 {(operation === 'countWithinCentroidRadius' || operation === 'accessWithinCentroidRadius') && (
                   <input
                     type="number"
@@ -620,9 +607,7 @@ export function CustomMetricBuilder({
                 ))}
                 <button
                   type="button"
-                  onClick={() =>
-                    setExtraFilters((current) => [...current, { field: '', operator: 'equals', value: '' }])
-                  }
+                  onClick={() => setExtraFilters((current) => [...current, pointFilterDraft()])}
                   className="text-left text-xs font-medium text-cyan-700 hover:text-cyan-800 dark:text-cyan-300"
                 >
                   Add another filter
@@ -662,8 +647,10 @@ export function CustomMetricBuilder({
                 triggerAriaLabel="Metric format"
               />
             </div>
+            {issue && <InlineAlert tone="error">{issue}</InlineAlert>}
             <button
               type="button"
+              disabled={!!issue}
               onClick={() => {
                 if (selectedIsCensus && selectedCensusPreset) {
                   onCreate(
@@ -674,37 +661,27 @@ export function CustomMetricBuilder({
                   )
                   return
                 }
-                const filters: MetricRecipeFilter[] = []
-                if (!selectedIsFormula && filterField.trim()) {
-                  filters.push({
-                    field: filterField.trim(),
-                    operator: filterOperator,
-                    value: parseFilterValue(filterValue, filterOperator),
-                  })
-                }
-                extraFilters.forEach((filter) => {
-                  if (!filter.field.trim()) return
-                  filters.push({
-                    field: filter.field.trim(),
-                    operator: filter.operator,
-                    value: parseFilterValue(filter.value, filter.operator),
-                  })
-                })
                 onCreate({
                   id: metricId || `custom_metric_${recipes.length + 1}`,
                   label: label.trim() || 'Custom metric',
                   source,
                   operation: selectedIsFormula ? 'derivedExpression' : operation,
                   radiusMeters,
+                  propertyField: operation === 'averagePropertyInPolygon' ? propertyField.trim() : undefined,
                   expression: selectedIsFormula ? expression : undefined,
-                  filters: filters.length ? filters : undefined,
+                  filters: selectedIsFormula
+                    ? undefined
+                    : pointFilters([
+                        { field: filterField, operator: filterOperator, value: filterValue },
+                        ...extraFilters,
+                      ]),
                   direction,
                   format,
                   proxyLevel: 'experimental',
                   sourcePath: dataset?.path,
                 })
               }}
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-cyan-600 px-3 py-2 text-xs font-semibold text-white hover:bg-cyan-700"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-cyan-600 px-3 py-2 text-xs font-semibold text-white hover:bg-cyan-700 disabled:opacity-50"
             >
               <Plus className="h-3.5 w-3.5" />
               Add recipe metric

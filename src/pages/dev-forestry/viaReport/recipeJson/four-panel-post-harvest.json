@@ -1,0 +1,20 @@
+{
+  "kind": "recipe",
+  "id": "four-panel-post-harvest",
+  "name": "Four-panel VIA, after harvest",
+  "extends": "four-panel-via",
+  "meta": {
+    "title": "Post-Harvest Visual Impact Assessment",
+    "sources": ["30"],
+    "format": "four-panel-gross",
+    "figureStyle": "bare-earth-landform-fill",
+    "purpose": "A check of a harvest already made against its objective: as the four-panel report, worded for the harvest, with the baseline assessment made before harvest set beside it and the harvest's completion and photograph dates confirmed."
+  },
+  "options": {
+    "harvestPhase": "harvested"
+  },
+  "changes": [
+    { "add": { "use": "baseline-assessment" }, "after": "viewpoint-selection" },
+    { "add": { "use": "harvest-confirmation" }, "after": "block-discussion" }
+  ]
+}

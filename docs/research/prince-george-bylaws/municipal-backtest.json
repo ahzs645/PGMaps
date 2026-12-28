@@ -1,0 +1,303 @@
+{
+  "edition": "8520cf8c1d1e5e7ebbc87ee33c4cfd65c36d772d99eb0ea8a07a43cea248c982",
+  "date": "2026-12-13",
+  "sourceFile": "434ff0f037661f23b8808ccd2eab42c4d4eb8d840c5fb1aecb4727e02af9c1b6",
+  "built": "2026-12-13T21:56:38.987612+00:00",
+  "sources": {
+    "zones": {
+      "url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Land_Use_Planning/FeatureServer/1",
+      "ordered_feature_sha256": "c5b5f578b71d75540abe8377f4dd83e70087f2b055c1a0257f4d801e0a50d0c9",
+      "records": 5037
+    },
+    "lots": {
+      "url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Cadastre/FeatureServer/6",
+      "ordered_feature_sha256": "3ae9421fb69612a35f76e0d9f3e440ac7e4b5514f35dae91e3852c10a27f2cd4",
+      "records": 33074
+    },
+    "servicing": {
+      "url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Administrative_Boundaries/FeatureServer/5",
+      "ordered_feature_sha256": "9e6815567cb41cc726b14b1248866abdea0c99ecac460d7221645f0a70add92e",
+      "records": 2243
+    },
+    "ocp-land-use": {
+      "url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Official_Community_Plan_2025/FeatureServer/53",
+      "ordered_feature_sha256": "b89443743fb396731907222d90bfcee5612895b6596959d0363d0e9e8d8392df",
+      "records": 3488
+    },
+    "flood": {
+      "url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Official_Community_Plan_2025/FeatureServer/51",
+      "ordered_feature_sha256": "608bab772b6b06818afb63b5beaad9a6880431f4d10860fa515e9ccdc646fde2",
+      "records": 8
+    },
+    "wildfire": {
+      "url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Official_Community_Plan_2025/FeatureServer/48",
+      "ordered_feature_sha256": "8a818e10480812cac5c183e8b08ced387115c369b214e0a16033019d9965d78e",
+      "records": 400
+    },
+    "slopes": {
+      "url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Official_Community_Plan_2025/FeatureServer/47",
+      "ordered_feature_sha256": "d80efb83720355df61a4da676b089bad5b628d99ac3fa8c403262b8d6ae3e3ff",
+      "records": 14003
+    },
+    "groundwater": {
+      "url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Official_Community_Plan_2025/FeatureServer/50",
+      "ordered_feature_sha256": "9f907cd8e6b57946b4e6f71f76c9cb26baec8da7065c28973528f0bb373ba987",
+      "records": 1
+    },
+    "riparian": {
+      "url": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Official_Community_Plan_2025/FeatureServer/52",
+      "ordered_feature_sha256": "c952056c9283c82922b3d1178a28d81ecb11fe0fd225b4e6daee3808ffcdd373",
+      "records": 22
+    },
+    "permit": {
+      "url": "https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/Building_Permit_Applications/FeatureServer/3/query",
+      "records": 13257,
+      "ordered_feature_sha256": "9c5af086b03153d325d8250b6b8191e89568410f48d1f414d8d4c7c0a7f00193"
+    },
+    "subdivision": {
+      "url": "https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/Subdivision_Permits/FeatureServer/2/query",
+      "records": 328,
+      "ordered_feature_sha256": "9d3a7065e9cb2910093673815b9772a9ad7d76c9a5352bb457399c62d1f29d07"
+    },
+    "planning": {
+      "url": "https://services2.arcgis.com/CnkB6jCzAsyli34z/arcgis/rest/services/Current_Planning_Applications/FeatureServer/1/query",
+      "records": 1669,
+      "ordered_feature_sha256": "0ff86dbbdcf7c50fccf9829fd8250118023ea1b49b58c3241a00a1f1fb1791bb"
+    }
+  },
+  "parcelComparison": {
+    "features": 33074,
+    "withPid": 32879,
+    "materialSplit": 761,
+    "noMaterialZone": 60,
+    "missingField": 231,
+    "compared": 32794,
+    "equal": 32646,
+    "different": 148,
+    "unknownCodes": 0,
+    "queueDigest": "b1ae72ee4a8bde6c53a7e7bf550c4f1f0be6b94a37afb4f823325495489e2454",
+    "crossCheck": {
+      "checked": 148,
+      "matchingCodes": 148,
+      "withoutNumericPid": 6,
+      "planReferences": 3,
+      "otherIdentifiers": 3,
+      "suffixOnly": 4,
+      "reversalsWithPlanReference": 1,
+      "reversalsWithMinimumsWithheld": 1
+    },
+    "unknownFieldCodes": {
+      "AF0-1": 1,
+      "AF0-2": 1
+    },
+    "noCommon": 24,
+    "cutoffFit": {
+      "absent": 63,
+      "order": 14,
+      "possible": 71
+    },
+    "sensitivity": [
+      {
+        "floor": 0,
+        "share": 0,
+        "gains": 26,
+        "losses": 2252,
+        "empty": 0
+      },
+      {
+        "floor": 5,
+        "share": 0,
+        "gains": 30,
+        "losses": 65,
+        "empty": 0
+      },
+      {
+        "floor": 5,
+        "share": 0.001,
+        "gains": 29,
+        "losses": 33,
+        "empty": 0
+      },
+      {
+        "floor": 5,
+        "share": 0.005,
+        "gains": 20,
+        "losses": 6,
+        "empty": 0
+      },
+      {
+        "floor": 5,
+        "share": 0.01,
+        "gains": 0,
+        "losses": 0,
+        "empty": 0
+      },
+      {
+        "floor": 5,
+        "share": 0.02,
+        "gains": 11,
+        "losses": 17,
+        "empty": 0
+      },
+      {
+        "floor": 5,
+        "share": 0.05,
+        "gains": 16,
+        "losses": 95,
+        "empty": 1
+      }
+    ],
+    "subdivisionReversals": 12,
+    "trial": "Single detached subdivision, 1000 m² and 25 m wide. Reversal of either minimum across two single codes. Hypothetical only.",
+    "singleCodeDifferences": 23,
+    "distinctCodes": 80,
+    "method": "Zone union > max(5 m², 1% of feature) against City cadastre Zoning. Disagreement is a review queue, not an adjudication."
+  },
+  "syntheticProposals": {
+    "features": {
+      "RS2": 11350,
+      "Z9": 49,
+      "Z19": 1,
+      "Z14": 90,
+      "RM9": 23
+    },
+    "method": "Hypothetical inputs on matching single-material-zone geography. Checks contradictory forms and area measures only."
+  },
+  "positiveOverlap": {
+    "slopes": 4432,
+    "riparian": 1974,
+    "wildfire": 1034,
+    "flood": 1734,
+    "groundwater": 912
+  },
+  "applications": {
+    "classes": {
+      "BUILDING PERMIT - C, I & I": {
+        "records": 1449,
+        "uniqueLocation": 573,
+        "completedWithDate": 408,
+        "routed": 408
+      },
+      "BUILDING PERMIT - MULT FAMILY": {
+        "records": 781,
+        "uniqueLocation": 139,
+        "completedWithDate": 99,
+        "routed": 99
+      },
+      "BUILDING PERMIT- SINGLE FAMILY": {
+        "records": 5066,
+        "uniqueLocation": 3081,
+        "completedWithDate": 2205,
+        "routed": 2205
+      },
+      "DEMOLITION PERMIT": {
+        "records": 289,
+        "uniqueLocation": 162,
+        "completedWithDate": 144,
+        "routed": 144
+      },
+      "PLUMBING PERMIT": {
+        "records": 4709,
+        "uniqueLocation": 2369,
+        "completedWithDate": 1836,
+        "routed": 1836
+      },
+      "SIGN PERMIT": {
+        "records": 963,
+        "uniqueLocation": 350,
+        "completedWithDate": 300,
+        "routed": 300
+      },
+      "SUBDIVISION - INFILL": {
+        "records": 192,
+        "uniqueLocation": 121,
+        "completedWithDate": 100,
+        "routed": 100
+      },
+      "SUBDIVISION - MULTI  LOT": {
+        "records": 136,
+        "uniqueLocation": 51,
+        "completedWithDate": 31,
+        "routed": 31
+      },
+      "OCP APPLICATION": {
+        "records": 155,
+        "uniqueLocation": 61,
+        "completedWithDate": 36,
+        "routed": 0
+      },
+      "DEVELOPMENT PERMIT": {
+        "records": 568,
+        "uniqueLocation": 289,
+        "completedWithDate": 227,
+        "routed": 0
+      },
+      "REZONING": {
+        "records": 478,
+        "uniqueLocation": 210,
+        "completedWithDate": 138,
+        "routed": 0
+      },
+      "DEVELOPMENT VARIANCE PERMIT": {
+        "records": 468,
+        "uniqueLocation": 278,
+        "completedWithDate": 217,
+        "routed": 0
+      }
+    },
+    "dpLocated": 227,
+    "dpWithOverlay": 132,
+    "withoutOverlayBefore2025": 83,
+    "distinctRoutedFeatures": 2827,
+    "routedBeforeNov30Consolidation": 5108,
+    "varianceCandidates": {
+      "completed": 217,
+      "distinctFeatures": 203,
+      "denied": 13,
+      "totalFeatures": 213,
+      "bothStatuses": 3
+    },
+    "councilBenchmark": {
+      "motions": 11,
+      "measurements": 16,
+      "defeated": 1,
+      "method": "Replayed separately by municipal:verify against cited baselines. Independent of address matches and approval outcomes."
+    },
+    "method": "Exact civic address on one current feature after case and whitespace normalization. Route completed dated permit classes through current referrals. Compare completed development permit locations with five current OCP areas. No historic entitlement or outcome inference."
+  },
+  "exhibits": {
+    "total": 50,
+    "bylaws": 49,
+    "independentGeometryReplays": 50,
+    "adoptionBoundaries": 50,
+    "minutesLinked": 9,
+    "materialGaps": 8,
+    "discrepancies": [
+      {
+        "number": "9446",
+        "expected": "RM5",
+        "different": [
+          "RS2"
+        ],
+        "areas": {
+          "RS2": 2792.24
+        },
+        "source": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=33461#page=3",
+        "adoption": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=33558#page=6"
+      },
+      {
+        "number": "9435",
+        "expected": "RM2",
+        "different": [
+          "RT1"
+        ],
+        "areas": {
+          "RT1": 1927.6
+        },
+        "source": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=24287#page=3",
+        "adoption": "https://pub-princegeorge.escribemeetings.com/filestream.ashx?DocumentId=28859#page=10"
+      }
+    ]
+  },
+  "limitations": "Public-source consistency, temporal regression and routing checks. Spatial sources may share upstream data. No independent professional determinations."
+}

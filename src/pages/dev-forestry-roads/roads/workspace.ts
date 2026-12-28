@@ -13,6 +13,9 @@ import {
   type NetworkPlanning,
   type NetworkTarget,
 } from './planning'
+import { DEFAULT_LOCALE } from '@/lib/format'
+import { csvValue } from '@/lib/csv'
+import { pointInRing } from '@/lib/geo/pointInRing'
 export { createNetworkPlanning, networkSeedReason, parseNetworkPlanning, parseNetworkScenario } from './planning'
 export type { NetworkPlanning, NetworkTarget } from './planning'
 
@@ -32,14 +35,7 @@ export interface PrepareNetworkOptions {
 }
 const yieldUi = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 function inRing(point: [number, number], ring: number[][]): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[j],
-      b = ring[i]
-    if (a[1] > point[1] !== b[1] > point[1] && point[0] < ((b[0] - a[0]) * (point[1] - a[1])) / (b[1] - a[1]) + a[0])
-      inside = !inside
-  }
-  return inside
+  return pointInRing(point[0], point[1], ring)
 }
 function inPolygon(point: [number, number], rings: number[][][]): boolean {
   return inRing(point, rings[0]) && !rings.slice(1).some((ring) => inRing(point, ring))
@@ -139,12 +135,12 @@ export async function prepareNetworkScenario(
   if (width * height > MAX_NETWORK_CELLS) {
     const suggested = Math.ceil(Math.sqrt(((maxX - minX) * (maxY - minY)) / (MAX_NETWORK_CELLS * 0.95)))
     throw Error(
-      `This area needs ${(width * height).toLocaleString()} cells; the limit is ${MAX_NETWORK_CELLS.toLocaleString()}. Use at least ${suggested} m cells, reduce the margin, or select shorter road sections.`,
+      `This area needs ${(width * height).toLocaleString(DEFAULT_LOCALE)} cells; the limit is ${MAX_NETWORK_CELLS.toLocaleString(DEFAULT_LOCALE)}. Use at least ${suggested} m cells, reduce the margin, or select shorter road sections.`,
     )
   }
   const grid: RoadsGrid = { origin: [minX, maxY], cellM, width, height, values: new Float64Array(width * height) }
   const elevations = new Float64Array(width * height)
-  onProgress?.(`Sampling ${grid.values.length.toLocaleString()} terrain cells…`)
+  onProgress?.(`Sampling ${grid.values.length.toLocaleString(DEFAULT_LOCALE)} terrain cells…`)
   let missing = 0
   for (let i = 0; i < grid.values.length; i++) {
     if (i % 2048 === 0) {
@@ -160,7 +156,7 @@ export async function prepareNetworkScenario(
   const warnings: string[] = []
   if (cellM > planning.cellM)
     warnings.push(`Grid spacing raised to source resolution (${cellM} m); no finer terrain was invented.`)
-  if (missing) warnings.push(`${missing.toLocaleString()} cells have missing terrain and are blocked.`)
+  if (missing) warnings.push(`${missing.toLocaleString(DEFAULT_LOCALE)} cells have missing terrain and are blocked.`)
   onProgress?.('Applying exclusion areas and relative crossing weights…')
   for (const feature of project.context) {
     signal?.throwIfAborted()
@@ -372,12 +368,6 @@ export function networkPathAlignment(
   }
 }
 
-function csv(value: unknown): string {
-  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : ''
-  let s = String(value ?? '')
-  if (/^[=+\-@]/.test(s)) s = `'${s}`
-  return `"${s.replace(/"/g, '""')}"`
-}
 export function networkResultsCsv(result: RoadsResultSummary): string {
   const rows: unknown[][] = [
     ['record', 'id', 'status', 'length_m', 'new_length_m', 'reused_length_m', 'relative_objective', 'target_ids'],
@@ -405,7 +395,7 @@ export function networkResultsCsv(result: RoadsResultSummary): string {
     ])
   for (const target of result.targets)
     rows.push(['target', target.id, target.status, '', '', '', '', target.pathIds.join(';')])
-  return rows.map((row) => row.map(csv).join(',')).join('\r\n') + '\r\n'
+  return rows.map((row) => row.map(csvValue).join(',')).join('\r\n') + '\r\n'
 }
 export function networkGridCsv(prepared: PreparedNetworkScenario, result?: RoadsResultSummary): string {
   const grid = prepared.input.grid,
@@ -423,7 +413,7 @@ export function networkGridCsv(prepared: PreparedNetworkScenario, result?: Roads
         proposed.has(i) ? 1 : 0,
         prepared.epsg,
       ]
-        .map(csv)
+        .map(csvValue)
         .join(','),
     )
   return rows.join('\r\n') + '\r\n'
@@ -432,7 +422,7 @@ export function networkDistanceCsv(prepared: PreparedNetworkScenario): string {
   const distance = getDistFromSource(prepared.input.grid, prepared.input.roadCells)
   const rows = ['cell,x_m,y_m,euclidean_distance_to_seed_m']
   for (let i = 0; i < distance.values.length; i++)
-    rows.push([i, ...cellCentre(distance, i), distance.values[i]].map(csv).join(','))
+    rows.push([i, ...cellCentre(distance, i), distance.values[i]].map(csvValue).join(','))
   return rows.join('\r\n') + '\r\n'
 }
 export function serializeNetworkScenario(prepared: PreparedNetworkScenario, results: RoadsResultSummary[]): string {

@@ -30,7 +30,7 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, ignoreHTTPSErrors: true })
   page.on('pageerror', (e) => report.errors.push(e.message))
-  await page.goto((args.includes('--base-url') ? value('--base-url') : 'http://127.0.0.1:5173') + '/dev/networks', {
+  await page.goto((args.includes('--base-url') ? value('--base-url') : 'http://127.0.0.1:5173') + '/misc?tab=network', {
     waitUntil: 'domcontentloaded',
   })
   for (const provider of ['TELUS', 'Bell', 'Rogers'])

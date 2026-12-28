@@ -356,11 +356,13 @@
       "legend": [
         {
           "label": "Williams Lake area CSDs",
-          "color": "#1d4ed8"
+          "color": "#1d4ed8",
+          "layerId": "census-north-south"
         },
         {
           "label": "Health Authority outline",
-          "color": "#0f172a"
+          "color": "#0f172a",
+          "layerId": "health-authorities"
         }
       ],
       "camera": {
@@ -427,15 +429,18 @@
       "legend": [
         {
           "label": "Census North",
-          "color": "#2563eb"
+          "color": "#2563eb",
+          "layerId": "census-north-south-dissolved"
         },
         {
           "label": "Census South",
-          "color": "#f59e0b"
+          "color": "#f59e0b",
+          "layerId": "census-north-south-dissolved"
         },
         {
           "label": "Health Authority outline",
-          "color": "#0f172a"
+          "color": "#0f172a",
+          "layerId": "health-authorities"
         }
       ],
       "layerOverrides": {

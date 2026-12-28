@@ -1,0 +1,22 @@
+{
+  "id": "village-of-cache-creek",
+  "name": "Village of Cache Creek",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://img1.wsimg.com/blobby/go/bf7007c2-9476-4485-8364-d7ab1d6e599d/downloads/b8e2ae6c-7b4c-46f6-a841-45cc7724d6bb/2025%20Annual%20Report%20(DRAFT).pdf?ver=1792599171975",
+  "retrieved": "2026-12-23",
+  "note": "2025 Annual Report, marked draft.",
+  "statement": "We acknowledge that the Village of Cache Creek is situated on the unceded ancestral and traditional territory of the Secwépemc and Nlaka’pamux Nations. The Village is committed to reconciliation with these Nations, who have lived on these lands since time immemorial.",
+  "statementKind": "exact_statement",
+  "statementBasis": "draft",
+  "statementCaveat": "From the 2025 annual report, marked draft.",
+  "acknowledges": ["Secwépemc", "Nlaka’pamux Nations"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 50.81318,
+      "longitude": -121.32392,
+      "acknowledges": ["Secwépemc", "Nlaka’pamux Nations"]
+    }
+  ]
+}

@@ -10,6 +10,10 @@ export interface RasterPreview {
 export interface AnalysisSummary {
   source_points: number
   source_sha256: string
+  crs?: string
+  width?: number
+  height?: number
+  bounds_utm?: [number, number, number, number]
   observed_area_ha: number
   supported_area_ha: number
   ground_supported_percent: number

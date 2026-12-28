@@ -2,7 +2,9 @@ import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { useMemo, useState } from 'react'
 import { AppSelect } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
+import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { InlineAlert, SearchInput } from '@/components/ui/map-panels'
+import { TableFrame } from '@/components/ui/table-frame'
 import { downloadText } from '@/lib/download'
 import { resolvePaletteScale, type PaletteClassification, type PaletteSampling } from '@/lib/paletteScale'
 import { PalettePreview } from './PalettePreview'
@@ -336,20 +338,20 @@ export function ScaleLab({ palette, counterpart }: { palette: CatalogPalette; co
                   ? ' · repeated thresholds or constant values reduced the class count'
                   : ''}
               </p>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+              <TableFrame label="Scale bins">
+                <EngineeringTable variant="text">
                   <thead>
-                    <tr className="border-b">
-                      <th className="py-2">Bin</th>
-                      <th>Light</th>
-                      <th>Dark</th>
-                      <th>Values</th>
+                    <tr>
+                      <ColumnHeader label="Bin" />
+                      <ColumnHeader label="Light" />
+                      <ColumnHeader label="Dark" />
+                      <ColumnHeader label="Values" className="text-right" />
                     </tr>
                   </thead>
                   <tbody>
                     {parsed.light.bins.map((b, i) => (
-                      <tr className="border-b" key={i}>
-                        <td className="py-2">
+                      <tr key={i}>
+                        <td className="tabular-nums">
                           {Number(b.min.toPrecision(6))} {b.includesMax ? 'to' : 'to <'} {Number(b.max.toPrecision(6))}
                         </td>
                         <td>
@@ -361,12 +363,14 @@ export function ScaleLab({ palette, counterpart }: { palette: CatalogPalette; co
                             style={{ background: parsed.dark.colors[i] }}
                           />
                         </td>
-                        <td>{parsed.values.filter((v) => parsed.light.indexForValue(v) === i).length}</td>
+                        <td className="text-right tabular-nums">
+                          {parsed.values.filter((v) => parsed.light.indexForValue(v) === i).length}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
-                </table>
-              </div>
+                </EngineeringTable>
+              </TableFrame>
               <p className="text-xs text-muted-foreground">
                 Threshold values enter the upper bin. Values outside the domain clamp to the end bins; null and
                 nonfinite values use the missing-data colour. Numeric labels are rounded for display; exported

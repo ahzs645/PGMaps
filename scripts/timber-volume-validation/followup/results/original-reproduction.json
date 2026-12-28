@@ -1,0 +1,197 @@
+{
+  "commit": "b40aed71e60ba119349f1db502ef553250f14063",
+  "input_sha256": "331cdd1a290f81bb48945d775f024472084a3d6f6c1a29e1551a6e5d08f4cd03",
+  "candidate_rows": 150,
+  "reference_rows": 147,
+  "excluded": [
+    {
+      "site": "2069120",
+      "reason": "original harvest filter"
+    },
+    {
+      "site": "6001585",
+      "reason": "no usable p95"
+    },
+    {
+      "site": "6001682",
+      "reason": "original harvest filter"
+    }
+  ],
+  "target": "Compiled net merchantable live volume at 12.5 cm utilization; m3/ha",
+  "model": "max(0, b0 + b1*p95 + b2*p95*cover + b3*cover + b4*height_std); least squares fitted only on training folds",
+  "split_notes": "The same 147 ordered observations and same groups are used for all eight OLS comparisons. Random folds reproduce numpy default_rng(1).integers(0,5,n), without shuffling or balancing.",
+  "cohort_notes": "Fresh public-source reconstruction; identity to original archival input bytes is not established. CCI omitted. Original harvest-year filter retained, including its measurement_year minus one allowance.",
+  "ols": [
+    {
+      "support": "csm9",
+      "sampling": "legacy_direct_albers_xy",
+      "split": "random_5fold_seed1",
+      "n": 147,
+      "mean_reference_m3ha": 163.73125170068028,
+      "mean_prediction_m3ha": 165.42105491146577,
+      "bias_m3ha": 1.6898032107855008,
+      "bias_pct_of_mean_reference": 1.032059056065031,
+      "rmse_m3ha": 75.51941916695108,
+      "rmse_pct_of_mean_reference": 46.12401015843288,
+      "r2_predictive": 0.8410443569117951
+    },
+    {
+      "support": "csm9",
+      "sampling": "legacy_direct_albers_xy",
+      "split": "leave_one_tsa_out",
+      "n": 147,
+      "mean_reference_m3ha": 163.73125170068028,
+      "mean_prediction_m3ha": 164.63488858280758,
+      "bias_m3ha": 0.9036368821273251,
+      "bias_pct_of_mean_reference": 0.5519025065411937,
+      "rmse_m3ha": 81.54339225873309,
+      "rmse_pct_of_mean_reference": 49.80319359422224,
+      "r2_predictive": 0.8146740576361801
+    },
+    {
+      "support": "csm9",
+      "sampling": "corrected_raster_crs",
+      "split": "random_5fold_seed1",
+      "n": 147,
+      "mean_reference_m3ha": 163.73125170068028,
+      "mean_prediction_m3ha": 165.40627376327356,
+      "bias_m3ha": 1.6750220625932837,
+      "bias_pct_of_mean_reference": 1.0230313670693842,
+      "rmse_m3ha": 75.16381983321149,
+      "rmse_pct_of_mean_reference": 45.906825393737094,
+      "r2_predictive": 0.8425377858205951
+    },
+    {
+      "support": "csm9",
+      "sampling": "corrected_raster_crs",
+      "split": "leave_one_tsa_out",
+      "n": 147,
+      "mean_reference_m3ha": 163.73125170068028,
+      "mean_prediction_m3ha": 164.7648477170589,
+      "bias_m3ha": 1.0335960163786224,
+      "bias_pct_of_mean_reference": 0.6312759510738707,
+      "rmse_m3ha": 81.36145680344225,
+      "rmse_pct_of_mean_reference": 49.69207525035015,
+      "r2_predictive": 0.8155001146480884
+    },
+    {
+      "support": "csm1",
+      "sampling": "legacy_direct_albers_xy",
+      "split": "random_5fold_seed1",
+      "n": 147,
+      "mean_reference_m3ha": 163.73125170068028,
+      "mean_prediction_m3ha": 165.33972213298642,
+      "bias_m3ha": 1.608470432306143,
+      "bias_pct_of_mean_reference": 0.9823844963004458,
+      "rmse_m3ha": 91.4622121262157,
+      "rmse_pct_of_mean_reference": 55.86118176963506,
+      "r2_predictive": 0.7668464295414212
+    },
+    {
+      "support": "csm1",
+      "sampling": "legacy_direct_albers_xy",
+      "split": "leave_one_tsa_out",
+      "n": 147,
+      "mean_reference_m3ha": 163.73125170068028,
+      "mean_prediction_m3ha": 167.45141356664098,
+      "bias_m3ha": 3.720161865960734,
+      "bias_pct_of_mean_reference": 2.2721147168419757,
+      "rmse_m3ha": 102.60465759695765,
+      "rmse_pct_of_mean_reference": 62.666507787121105,
+      "r2_predictive": 0.7065779012495166
+    },
+    {
+      "support": "csm1",
+      "sampling": "corrected_raster_crs",
+      "split": "random_5fold_seed1",
+      "n": 147,
+      "mean_reference_m3ha": 163.73125170068028,
+      "mean_prediction_m3ha": 166.09275855672038,
+      "bias_m3ha": 2.3615068560401395,
+      "bias_pct_of_mean_reference": 1.4423067261204647,
+      "rmse_m3ha": 86.65264658279952,
+      "rmse_pct_of_mean_reference": 52.923706184822066,
+      "r2_predictive": 0.7907225997679741
+    },
+    {
+      "support": "csm1",
+      "sampling": "corrected_raster_crs",
+      "split": "leave_one_tsa_out",
+      "n": 147,
+      "mean_reference_m3ha": 163.73125170068028,
+      "mean_prediction_m3ha": 164.9889012633269,
+      "bias_m3ha": 1.257649562646651,
+      "bias_pct_of_mean_reference": 0.7681182117545772,
+      "rmse_m3ha": 93.87050570899451,
+      "rmse_pct_of_mean_reference": 57.332063814305094,
+      "r2_predictive": 0.7544064349573735
+    }
+  ],
+  "vri_baselines": {
+    "study_mask_non_treed_zero_else_raw_missing_dropped": {
+      "n": 142,
+      "mean_reference_m3ha": 162.95345070422536,
+      "mean_prediction_m3ha": 155.54735211267607,
+      "bias_m3ha": -7.406098591549294,
+      "bias_pct_of_mean_reference": -4.544916698322642,
+      "rmse_m3ha": 114.51982998516452,
+      "rmse_pct_of_mean_reference": 70.27763418955021,
+      "r2_predictive": 0.6140439288859778
+    },
+    "raw_published_value_missing_dropped": {
+      "n": 134,
+      "mean_reference_m3ha": 167.11202238805973,
+      "mean_prediction_m3ha": 165.85589552238807,
+      "bias_m3ha": -1.2561268656716371,
+      "bias_pct_of_mean_reference": -0.7516675627051643,
+      "rmse_m3ha": 111.65536822090004,
+      "rmse_pct_of_mean_reference": 66.81468312412566,
+      "r2_predictive": 0.642850338276939
+    }
+  },
+  "deltas": [
+    {
+      "support": "csm9",
+      "split": "random_5fold_seed1",
+      "rmse_m3ha_corrected_minus_legacy": -0.3555993337395904,
+      "bias_m3ha_corrected_minus_legacy": -0.014781148192217097
+    },
+    {
+      "support": "csm9",
+      "split": "leave_one_tsa_out",
+      "rmse_m3ha_corrected_minus_legacy": -0.18193545529084076,
+      "bias_m3ha_corrected_minus_legacy": 0.12995913425129735
+    },
+    {
+      "support": "csm1",
+      "split": "random_5fold_seed1",
+      "rmse_m3ha_corrected_minus_legacy": -4.809565543416184,
+      "bias_m3ha_corrected_minus_legacy": 0.7530364237339966
+    },
+    {
+      "support": "csm1",
+      "split": "leave_one_tsa_out",
+      "rmse_m3ha_corrected_minus_legacy": -8.734151887963137,
+      "bias_m3ha_corrected_minus_legacy": -2.4625123033140826
+    }
+  ],
+  "plot_area_metadata": {
+    "field": "PLOT_AREA_MAIN",
+    "unit": "ha",
+    "scope": "fixed area plot types only",
+    "verified_definition": "Area (ha) of the main plot for fixed area plot types.",
+    "dictionary_sheet": "faib_plot_header",
+    "dictionary_row": 7,
+    "verified_in": [
+      "non_PSP_data_dictionary_2026Apr20.xlsx",
+      "PSP_data_dictionary_2026Apr20.xlsx"
+    ],
+    "source_base": "https://www.for.gov.bc.ca/ftp/HTS/external/!publish/ground_plot_compilations/"
+  },
+  "statistic_definitions": {
+    "bias_m3ha": "mean(prediction-reference)",
+    "rmse_m3ha": "sqrt(mean((prediction-reference)^2))",
+    "percent_metrics": "100 times the absolute-unit statistic divided by mean reference; not MAPE",
+    "r2_predictive": "1 - sum((prediction-reference)^2)/sum((reference-mean(reference))^2)"
+  }
+}

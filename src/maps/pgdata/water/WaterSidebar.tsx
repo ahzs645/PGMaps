@@ -1,4 +1,4 @@
-import { Beaker, Building2, FlaskConical } from 'lucide-react'
+import { Beaker, Building2, FlaskConical, TriangleAlert } from 'lucide-react'
 import { StudyAreaSelector } from '@/components/StudyAreaSelector'
 import { FilterChipGroup, KeyValueRows, SelectedItemCard, SidebarSection } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -7,9 +7,11 @@ import { StatGroup } from '@/components/ui/stat-group'
 import { TextButton } from '@/components/ui/text-button'
 import { formatNumber } from '@/lib/format'
 import { formatDate } from '../shared'
+import { WATER_VIEW_METRIC } from '../state/water'
 import { WATER_HAZARD_DOT_COLORS, WATER_SOURCE_OPTIONS } from './constants'
 import { firstDate, firstString, formatMetricValue, formatUnknown } from './utils'
 import { WaterDetailSection, WaterNoticeCard } from './WaterDetails'
+import { noticeKindColor, noticeKindLabel } from './noticeKinds'
 import { WaterSamplingReportModal } from './WaterSamplingReportModal'
 import type {
   WaterBoundaryLevel,
@@ -42,7 +44,7 @@ export function WaterSidebar({ water }: { water: WaterState }) {
     const pointCategory: WaterPointCategory =
       mode === 'notices' ? 'notice' : mode === 'samples' ? 'samples' : 'facility'
     water.setLayerMode(mode)
-    water.setBoundaryMetric(mode === 'notices' ? 'activeNotices' : mode === 'samples' ? 'sampleRows' : 'facilities')
+    water.setBoundaryMetric(WATER_VIEW_METRIC[mode])
     water.setShowPoints(true)
     if (!water.visiblePointCategories.includes(pointCategory)) water.togglePointCategory(pointCategory)
   }
@@ -115,6 +117,8 @@ export function WaterSidebar({ water }: { water: WaterState }) {
         </SidebarSection>
       )}
 
+      {water.layerMode === 'notices' && <WaterNoticeFilters water={water} />}
+
       {water.layerMode === 'samples' && (
         <SidebarSection title="Sampling filters" icon={FlaskConical}>
           <div className="space-y-4">
@@ -168,6 +172,56 @@ export function WaterSidebar({ water }: { water: WaterState }) {
   )
 }
 
+/** "from HealthSpace and WaterToday on 11 May 2026, and from Interior Health on 4 Dec 2026" */
+function noticeReadText(dates: WaterState['noticeSourceDates']): string {
+  const byDay = new Map<string, string[]>()
+  for (const { source, date } of dates) {
+    const day = formatDate(date.toISOString())
+    byDay.set(day, [...(byDay.get(day) ?? []), source])
+  }
+  const parts = [...byDay].map(([day, sources]) => `from ${joinWords(sources, ' and ')} on ${day}`)
+  return joinWords(parts, ', and ')
+}
+
+function joinWords(words: string[], last: string): string {
+  return words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')}${last}${words[words.length - 1]}`
+}
+
+function WaterNoticeFilters({ water }: { water: WaterState }) {
+  const selectedKinds = water.selectedNoticeKinds ?? water.noticeKindOptions
+  return (
+    <SidebarSection title="Notice filters" icon={TriangleAlert}>
+      <div className="space-y-3">
+        <div>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="text-xs font-medium text-foreground">Notice type</h3>
+            <span className="text-xs text-muted-foreground">
+              {formatNumber(water.shownNoticeCount)} of {formatNumber(water.notices.length)} notices
+            </span>
+          </div>
+          <FilterChipGroup
+            items={water.noticeKindOptions.map((kind) => ({
+              value: kind,
+              label: noticeKindLabel(kind),
+              count: formatNumber(water.noticeKindCounts[kind] ?? 0),
+              color: noticeKindColor(kind),
+            }))}
+            selectedValues={selectedKinds}
+            onToggle={water.toggleNoticeKind}
+            layout="wrap"
+          />
+        </div>
+        {water.noticeSourceDates.length > 0 && (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Notices as read {noticeReadText(water.noticeSourceDates)}. A notice may have been issued or lifted since;
+            check the health authority before relying on one.
+          </p>
+        )}
+      </div>
+    </SidebarSection>
+  )
+}
+
 function WaterLayerTabs({ value, onChange }: { value: WaterLayerMode; onChange: (value: WaterLayerMode) => void }) {
   return (
     <section className="border-b border-border p-4">
@@ -180,24 +234,28 @@ function WaterLayerTabs({ value, onChange }: { value: WaterLayerMode; onChange: 
 function WaterBoundarySummary({ water }: { water: WaterState }) {
   const properties = water.selectedBoundary?.properties
   if (!properties) return null
+  // The lists cover some health authorities only, so none listed is not a count of zero.
+  const listed = (count: number) => (count ? formatNumber(count) : 'None listed')
   const scopeRows =
     water.layerMode === 'notices'
       ? [
-          { label: 'Active notices', value: formatNumber(properties.activeNotices) },
-          { label: 'Notice points', value: formatNumber(properties.facilityCount) },
+          { label: 'Active notices', value: listed(properties.activeNotices) },
+          { label: 'Notice points', value: listed(properties.facilityCount) },
         ]
       : water.layerMode === 'samples'
         ? [
-            { label: 'Sample rows', value: formatNumber(properties.sampleRows) },
-            { label: 'Sample facilities', value: formatNumber(properties.facilityCount) },
+            { label: 'Sample rows', value: listed(properties.sampleRows) },
+            { label: 'Sample facilities', value: listed(properties.facilityCount) },
             {
               label: 'Avg / facility',
-              value: formatMetricValue(properties.avgSamplesPerFacility, 'avgSamplesPerFacility'),
+              value: properties.facilityCount
+                ? formatMetricValue(properties.avgSamplesPerFacility, 'avgSamplesPerFacility')
+                : 'None listed',
             },
           ]
         : [
-            { label: 'Facilities', value: formatNumber(properties.facilityCount) },
-            { label: 'Active notices', value: formatNumber(properties.activeNotices) },
+            { label: 'Facilities', value: listed(properties.facilityCount) },
+            { label: 'Active notices', value: listed(properties.activeNotices) },
           ]
   const scopeLabel =
     water.layerMode === 'notices'

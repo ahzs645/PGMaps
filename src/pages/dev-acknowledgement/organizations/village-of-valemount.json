@@ -1,0 +1,23 @@
+{
+  "id": "village-of-valemount",
+  "name": "Village of Valemount",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://valemount.ca/wp-content/uploads/2022/04/Valemount_EMP_July_2021.pdf",
+  "sourceDate": "2021-07",
+  "retrieved": "2026-12-23",
+  "note": "Emergency Management Plan, July 2021.",
+  "statement": "The Village of Valemount respectfully acknowledges the unceded territory of the Simpcw First Nation, on which we live. As one of 17 Bands of the Secwepemc (or Shuswap) Nation, the Simpcw First Nation lands extend well beyond the borders of the Village of Valemount.",
+  "statementKind": "exact_statement",
+  "statementCaveat": "From a 2021 plan. Check for newer wording.",
+  "acknowledges": ["Simpcw First Nation", "Secwepemc (or Shuswap) Nation"],
+  "territoryOf": ["Simpcw First Nation"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 52.8313,
+      "longitude": -119.28054,
+      "acknowledges": ["Simpcw First Nation", "Secwepemc (or Shuswap) Nation"]
+    }
+  ]
+}

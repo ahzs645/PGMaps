@@ -1,0 +1,26 @@
+{
+  "id": "central-coast-regional-district",
+  "name": "Central Coast Regional District",
+  "sector": "regional-district",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.ccrd.ca/",
+  "retrieved": "2026-12-22",
+  "note": "Reconciliation statement in the footer of the district’s site.",
+  "statement": "The Central Coast Regional District is committed to continual engagement and meaningful efforts in the ongoing and often complex process of Reconciliation. The CCRD shares overlapping jurisdiction with and within the traditional and unceded territories of the Heiltsuk Nation, Nuxalk Nation, and Wuikinuxv Nation, as well as the Kitasoo/Xai’Xais Nation and Ulkatcho Nation.",
+  "statementKind": "exact_statement",
+  "acknowledges": [
+    "Heiltsuk Nation",
+    "Nuxalk Nation",
+    "Wuikinuxv Nation",
+    "Kitasoo/Xai’Xais Nation",
+    "Ulkatcho Nation"
+  ],
+  "campuses": [
+    {
+      "name": "Regional District office",
+      "latitude": 52.37227,
+      "longitude": -126.75545,
+      "acknowledges": []
+    }
+  ]
+}

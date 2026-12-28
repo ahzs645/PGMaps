@@ -1,5 +1,7 @@
 # Forestry road design workspace
 
+The road designer opens in the interface you last used (Ribbon, Guided map, Engineering workbench or Dashboard), or the one a `?interface=` link names. With neither, it opens the Ribbon on the linked plan, profile and cross-section panels. Switch interface from **View** to keep the selected road, station and editing history. See [Workspace layouts](forestry-road-design/workspace-layouts.md) for the available controls and configuration.
+
 `/dev/forestry/road-design` is the road-planning workspace in the forestry toolkit.
 `/dev/forestry/roads` is its route alias. The layout follows the connected-view
 pattern used by the water-temperature workspace: a plan, longitudinal profile,
@@ -11,11 +13,31 @@ Before relying on a result, read the [limits and checks guides](forestry-road-de
 They cover terrain and point clouds, alignment and optimization, quantities and costs,
 drainage, and exports, and say what each assumes and how problems show up.
 
+**View → Map layers → Sentinel-2 imagery** draws Copernicus Sentinel-2 true colour, NDVI or the
+NDVI change between two scenes under the plan, as evidence only: never a constraint, never a
+route-search input, never proof of a road. See [Sentinel-2 imagery on the plan](forestry-road-design/sentinel-imagery.md)
+for its sources, limits and the "first seen between" interval.
+
+For preliminary stream classes, start with [the data checklist and worked examples](research/stream-planning/connected-drainage.md#what-we-have-and-what-a-new-road-needs).
+See [stream screening before road selection](forestry-road-design/stream-screening.md) for input fields and limits.
+The [printable guide](../src/pages/dev-streams/reports/Stream-screening-guide.pdf) is also in **Stream evidence → Reports and GIS**.
+
+**Terrain → Access history** reconstructs dated block-to-road-to-crossing candidates
+from explicit entrances, source records and physical events. It preserves reviewed
+assertions in project files separately from present road reuse. See the
+[worked example and BC data expansion plan](forestry-road-design/access-history.md).
+
 The **Design → Plan road network** workflow adds browser-native multi-landing
 network projection and raster utilities adapted from LandSciTech/roads. See the
 [network planning guide](forestry-road-design/network-planning.md) and
 [package compatibility inventory](forestry-road-design/roads-package-compatibility.md)
 for its scenarios, four algorithms, source attribution and differences from R.
+
+What is not built yet (curves that hold K, culverts that stay attached to a ditch,
+construction rules over station ranges, editing any selected object the way a culvert is
+edited, and adopting and designing a whole network with its shared roads and junctions) is
+listed, with where each stops today, in
+[design intent and networks: not built yet](forestry-road-design/design-intent-and-networks-follow-up-2026-11-20.md).
 
 See the [reference matrix](forestry-road-reference-matrix.md) for the functional
 comparison and completed checks, and the [workspace gallery](forestry-road-gallery.md)
@@ -42,7 +64,7 @@ vendor source code are included in this repository.
 | `image(20261021-050719).png`                                                                               | Manual/optimized alternatives, material layers, mass-haul and cost breakdown                                                                        | Editable alternatives, bounded terrain-cost route assistance, supplied material horizons, deterministic haul allocation and detailed scenario costs; no proprietary/global optimizer |
 | `Pasted text(20261021-051007).txt`, RoadEng “Forest Road Planning Basics” webinar transcript               | Crop/thin LiDAR; landing/D-line exploration; peg horizontal route; design vertical grade; widen by station; duplicate/spur; refine corridor terrain | Workflow ordering, separate horizontal/vertical controls, turnout/landing semantics and terrain provenance                                                                           |
 
-The supplied [RoadEng v11 resource-road tutorial](https://drive.google.com/file/d/1sMul7UhenA3b7ZXph6m6tz6UENylQQ33/view),
+The supplied RoadEng v11 resource-road tutorial (`V11_RoadEngResourceRoad - FINAL PDF.pdf`),
 document version 20 February 2025, is an additional primary workflow reference.
 Chapter 11 (pp89–98) demonstrates mass/haul reporting and pit inputs; chapter 13
 (pp105–115) separates ground materials and stripping; chapters 14–16 (pp116–142)
@@ -95,7 +117,8 @@ road-design criteria or universally appropriate LiDAR processing parameters.
   See [Forester constraints and route comparisons](forestry-road-design/planning-constraints.md).
 - `terrainDisplay.ts` makes bounded hillshade, slope, aspect, elevation and contour
   previews from the selected source; those display products never replace the
-  terrain sampler used for calculations.
+  terrain sampler used for calculations. Each picture is drawn the first time
+  the plan shows it (`TerrainDisplay.image`), not all five for every terrain.
 - `project.ts` and `engineeringProject.ts` validate versioned project files,
   portable template/material libraries and WGS84 line/polygon context. Outputs
   include projects, libraries, GeoJSON, station/engineering CSV and printable HTML.
@@ -116,14 +139,41 @@ road-design criteria or universally appropriate LiDAR processing parameters.
 
 ## Terrain choices
 
-The **Projects** dialog includes a built-in library of nine scenarios: the native Prince George
+Historical cutblocks, harvest ages, nearby-road candidates and physical road
+deactivation evidence are covered in the [cutblock history guide](forestry-road-design/cutblock-history.md).
+The **Terrain → Cutblocks & harvest history** panel keeps this evidence separate
+from constraint areas and from road-tenure dates.
+
+The **Projects** dialog includes a design and training scenario library: the native Prince George
 LiDAR tile; regional Tabor Mountain, Kamloops, Vernon and Smithers maps; and offline hillside,
-existing-road-reuse, local-gravel and connected full-cost access training scenes. `scenarios.ts` loads terrain and public
+existing-road-reuse, local-gravel, connected full-cost access and harvest-history training scenes. `scenarios.ts` loads terrain and public
 road/harvest context together, checks the sampled section corridor before opening, and retains
 load-time source warnings in `RoadProject.scenario`. Each load starts a new editable project.
 The regional draft screen tests bounded orientations/lengths and samples starting profile controls;
 it does not establish a recommended route. The [terrain guide](forestry-road-design/terrain-and-point-clouds.md#the-scenario-library)
 records provenance, limits and the distinction between a ground-coverage check and complete sections.
+
+**Projects → Find BC cutblocks** adds bounded live search by opening, licence,
+cutting permit, timber mark and block ID. A block with no RESULTS opening ID has no
+study; **Design from this block** opens it, with nearby FTEN roads, as a design with no
+road yet, framed on the block ([guide](forestry-road-design/bc-access-discovery.md#search-behavior-you-can-rely-on)).
+**Check LiDAR** places each LidarBC flight over a result before, during or after its harvest, and
+**LiDAR test blocks** lists 22 screened real blocks to test on ([guide](forestry-road-design/lidar-test-blocks.md)).
+The scenario library also contains four
+checked real-record studies. These open in persisted **Access investigation** mode:
+the source map, block/road-record counts and evidence panel replace the engineering
+dashboard. The internal compatibility alignment is neither drawn nor analysed;
+**Start design** opens a design with no road, keeping that alignment hidden as
+`designPlaceholderId` until a user adds a route from **Plan block access**, pegs, sketches
+or loads the first road. A road record's
+**Load as road** starts the design from that mapped road instead. Saved unedited legacy
+opening-60677 starter projects migrate to this mode. See [BC discovery and actual case findings](forestry-road-design/bc-access-discovery.md).
+
+**Load as road** (map card, Access history record or an empty design's list) turns a mapped
+road into a road held as recorded: its formation follows the ground, its line is read-only, and
+its build quantities are not compared. **Load mapped roads in view** loads every mapped road in the
+plan's view at once, each in its own colour, for the road switcher. **Sketch** and **Extend** draw a road freehand and continue
+it from an end. See [Mapped roads as roads, and sketched roads](forestry-road-design/mapped-roads-and-sketching.md).
 
 ### Offline training hillside
 
@@ -153,7 +203,7 @@ The real-data option reads the same published products as `/dev/lidar`:
   `f5246f351e8d5923bf8a5dfddc0753032dbe8cb6e687ae58818cc701cb398ecf`.
 - The loader checks the source hash in `summary.json`, reads the published
   terrain checksum from `checksums.json`, and delegates GeoTIFF SHA-256 and
-  1 m north-up/CRS checks to `dev-lidar/sourceGrids.ts`.
+  1 m north-up/CRS checks to `src/lib/lidar/sourceGrids.ts`.
 - `loadTerrainMetadata()` reopens a saved remote project against its recorded
   terrain checksum. It does not quietly replace the saved terrain with a
   newly published product. A mismatch is an error requiring explicit review.
@@ -171,7 +221,7 @@ not add measured resolution or establish survey accuracy.
 
 ### Imported LAS and LAZ
 
-"Import GeoTIFF, LAS or LAZ" accepts a LAS or LAZ point cloud of up to 1 GB. The page reads
+"Import GeoTIFF, LAS, LAZ or RoadEng" accepts a LAS or LAZ point cloud of up to 1 GB. The page reads
 the header and the SHA-256, then transfers the file (not a copy) to a worker
 (`pointCloud.worker.ts`) that reads it, classifies ground when needed and grids it, so the page
 stays responsive and only the grid comes back.
@@ -181,11 +231,13 @@ stays responsive and only the grid comes back.
   cloud is thinned to one point per cell, preferring ground and then the lowest non-noise
   return, and the summary says so.
 - **CRS.** The CRS comes from the GeoTIFF keys VLR or the OGC WKT VLR (EVLRs included).
-  An uncompressed LAS without one is refused from its header. For a LAZ without one, the
-  worker takes the CRS from whitebox's `lidar_info` once the cloud is decoded, posts it to
-  the page (`crs`) and waits; the page projects the breaklines into it, or refuses the cloud
-  if there is still none, before the ground filter runs. The vertical datum comes from the
-  entered field or, failing that, the header's vertical key.
+  An uncompressed LAS without one stops at its header and asks for the EPSG code. For a LAZ
+  without one, the worker takes the CRS from whitebox's `lidar_info` once the cloud is
+  decoded, posts it to the page (`crs`) and waits; the page projects the breaklines into it,
+  or asks for the code if there is still none, before the ground filter runs. A stated code
+  applies only to files that carry none and is recorded as entered. The vertical datum comes
+  from the entered field or, failing that, the header's vertical key; with neither, the
+  import asks for it. Several LAS/LAZ tiles chosen together import as one surface.
 - **Ground classification.**
   - "Use the file's; classify if none" (the default) runs the filter only when the cloud
     has no class 2 points. "Re-classify here" always runs it. "Use the file's only"
@@ -222,12 +274,15 @@ stays responsive and only the grid comes back.
 
 The grid then behaves exactly like an imported GeoTIFF, including checksum restoration.
 The import summary gives ground and total points, thinning, classification time, the grid,
-the breakline count and how many cells were left missing.
+the breakline count, how many cells were left missing, and whether the CRS and datum came
+from the file or were entered. It is kept in the terrain's preparation record and shown on
+the terrain card after its notice has gone.
 
 ### Imported GeoTIFF
 
 Import requires a north-up, single-band bare-earth elevation raster and a
-user-entered vertical reference. Preserve native cell values and no-data. Do
+user-entered vertical reference, asked for at import when the field is empty.
+Preserve native cell values and no-data. Do
 not treat a DSM/canopy-height surface as bare-earth ground. The application
 cannot establish from pixel values alone that the submitted raster represents
 bare earth; the source description matters.
@@ -250,6 +305,10 @@ coverage instead of returning to unrelated old roads. **Fit terrain coverage** i
 also available on the map; Map display settings contains **Fit selected road**.
 The all-road Fit control remains available, and existing roads are retained.
 Opening a saved project fits its active road when that road overlaps the terrain.
+
+### Native 1 m detail areas and map relief
+
+**Load 1 m DEM** prepares separate buffered boxes around imported blocks and roads, or the map view. It reads NRCan CanElevation native DTM windows, supports GeoTIFF ZIP downloads and optional nearby active FSR records. Map relief follows the viewport independently of calculation terrain. See [Detail DEM areas](forestry-road-design/detail-dem.md) for coverage, import behaviour and budgets.
 
 ### Regional DEM
 
@@ -303,34 +362,90 @@ its samples. Calculated station elevations, sections and routing checks query
 the native terrain adapter directly; they do not read a contour, rendered
 image, 3D mesh or MapLibre terrain LOD.
 
-The 3D view is a separate triangular display mesh: at most 128 cells on the longer
-side, with proportional rows/columns and a bounded selection of road stations
-for rendering. Cells containing missing centreline or cross-section samples are
-classified as unsupported even if their mesh corners have terrain.
+The 3D view uses a lazily loaded **Three.js 0.186.1 / WebGL2** renderer, with the
+existing canvas/SVG preview kept as a compatibility path. Its terrain, road,
+structures, camera and picking share one local frame in the terrain's export CRS.
+**Finished** and **Subgrade** select one exact `designSurface` TIN at a time, with
+the same faces as the engineering surface export. Incomplete intervals stay open;
+neither a better picture nor display gap infill completes those sections. The
+chosen TIN's triangle footprint is clipped out of the sampled display ground so
+original ground does not cover a designed cut. New ground-edge vertices retain
+the sampled ground face's interpolated elevation; the analytical source is unchanged.
+
+Natural ground uses indexed geometry with smooth normals; design faces keep their
+breaklines. The display mesh uses fixed local coordinates and discrete spacing.
+**Auto quality** allows 192 samples along the longer side, **High quality** 256,
+and **Efficient** 128; spacing never goes below the terrain's stated source
+resolution. Separate drawing-buffer budgets cap screen pixels and device pixel
+ratio. Auto reduces those pixels while moving and sharpens 350 ms after the
+camera stops. See [3D view: rendering, inspection and verification](forestry-road-design/3d-view.md)
+for the architecture, controls and complete budgets.
+
+Cells containing missing centreline or cross-section samples are classified as
+unsupported even if their mesh corners have terrain.
 **Fill gaps** is on by default for the 3D display: enclosed unsupported components
 no wider or taller than 80 m receive estimated display patches. Missing preview
 vertices are relaxed toward the mean of their four neighbours, bounded by the
 measured surrounding terrain (at most 128 iterations). Measured vertices are never
-changed. The preview labels these patches **Estimated patches · display only**;
+changed. While patches are drawn, the Fill gaps button's tooltip says so;
 turning Fill gaps off restores the source holes. Components touching a mesh edge
 and larger unsupported areas stay open; the display does not extrapolate outside
 coverage. Infill is never passed to the source sampler, analysis, quantities or
 exports. Profile and section charts still hatch missing terrain intervals, and
 the selected station still explains missing source coverage. Resolving those
 analysis gaps requires a DEM with coverage there.
-The road formation remains continuous wherever its designed elevations and
-widths are known, even if source ground is missing. Those spans identify ground
-as unverified on hover. Batters and ditch geometry still require their computed,
-supported sections; display infill never supplies missing earthwork geometry.
-The grid uses fixed local coordinates and discrete spacing, so moving the follow
-window does not move missing cells across the ground. Up to 65,536 sampled vertices
-(including missing values) are cached. Ground and batters paint onto one canvas;
-formation and structure overlays retain SVG selection. Camera-only redraws reuse
-the terrain geometry. Orbit and follow-station modes, camera rotation, zoom, pan
-and vertical exaggeration change the presentation only. Scroll or use +/− to zoom,
-drag to rotate, Shift-drag or right-drag to pan, and Fit/Home to reset.
-The follow window spans 240 m around the selected station. Neither the mesh nor
-vertical exaggeration changes profile elevations or quantities. Plan, profile,
+The simplified formation used when batters are hidden or the exact TIN is unavailable
+can remain continuous wherever its elevations and widths are known. The selected
+station still says when its ground is unverified. The hidden-batter path clips only
+the visible formation's footprint, preserving ground beside it. Batters and ditch
+geometry require supported calculated sections; infill never supplies them.
+The accelerated scene caches up to 262,144 finite or missing terrain samples;
+the sampler's default remains 65,536. Fixed-grid overlaps reuse those samples.
+
+GPU depth testing handles visible road, terrain and structure surfaces. **X-ray
+structures** exposes buried culverts; **Cutaway at selected station** clips the
+display at that cross-section. Culverts use their calculated endpoint elevations
+and entered dimensions/count; multiple-barrel spacing and arch outlines remain
+schematic. **Orthophoto** uses an already imported, visible RGB background and
+its own CRS, pixels, transparency and opacity. It fetches no new imagery.
+Camera-only changes reuse GPU geometry and request a frame on demand; there is
+no continuous animation loop while the view is still.
+
+The canvas/SVG preview stays available until the first GPU frame, after a failed
+or lost WebGL context, or when the footprint-clipping budget cannot be met. A
+notice explains the fallback. This path keeps its existing simplified formation,
+estimated ground, SVG selection and `terrainOcclusion.ts` software depth cover;
+it is labelled as a simplified subgrade preview. GPU-only inspection controls are
+disabled. **Whole road**, **Around station**, camera rotation, zoom, pan and
+vertical exaggeration change presentation only.
+
+The 3D camera works like the plan beside it: drag to pan, right-drag, Ctrl-drag or
+Alt-drag to rotate and tilt, scroll or pinch to zoom toward the pointer, and
+double-click to zoom in on a point (Shift-double-click zooms out). Arrow keys pan,
+Shift+arrows rotate and tilt, +/− zoom and Home fits. Zoom, rotation and pan all
+work around one focus point on the ground, held at the same place on screen
+(`previewCamera.ts`), so a zoom or a turn never throws what you are looking at off
+the pane. A press that moves less than 3 px is a click, so a click on the road still
+selects its station while a drag that starts on the road pans. The fit uses the actual
+coarse terrain and design vertices, avoiding empty corners of their enclosing box;
+loading a finer patch does not change that fit. The toolbar holds
+**Fit**, which resets the view, then zoom, a compass (click to turn north up), rotate
+buttons and **Centre on selected station**. The scale
+bar is measured at the focus, and perspective shortens distances beyond it.
+
+Zoomed in past 2×, the ground around the focus is meshed again at finer spacing,
+covering about twice the visible width and snapped to the coarse cells, and every
+road station inside it is drawn by the simplified preview. The patch uses the
+selected mesh budget and the same source-resolution floor. The camera fit, colour
+range and median elevation keep the coarse mesh, so the finer patch never moves the view. Vertical
+exaggeration defaults to **Auto**: the smallest of ×1, ×2 and ×4 that draws the
+road's ground relief at least a tenth of its extent. Hill shading follows the drawn
+exaggeration; slope colours always use true metres, and the legend says when
+heights are exaggerated.
+
+The Around station window spans 240 m around the selected station and recentres
+when the station changes. Neither the mesh nor vertical exaggeration changes
+profile elevations or quantities. Plan, profile,
 section, mass curve and station schedule share the selected horizontal chainage.
 
 ## Workspace layout and readouts
@@ -340,8 +455,12 @@ linked overview (plan | profile / detail) or the four-view plan · profile · se
 data and pegging layouts ((plan / data) | (profile / detail)), plus two panes and map-only.
 **Screen presets & panels** offers visual presets and checkboxes to restore closed
 panels. Each panel has a close button; remaining views fill its space, and the last
-visible panel cannot be closed. Visibility is saved per layout under
-`pgmaps-road-panels:<layout>` and copied into a named saved layout.
+visible panel cannot be closed. Picking a preset, from either control, always shows
+that preset as defined and drops panel changes made in it earlier. While the panels differ
+from the current preset the picker reads `<preset> · edited`, so the label cannot claim an
+arrangement that is not on screen. Visibility is saved per layout under
+`pgmaps-road-panels:<layout>` and copied into a named saved layout, which keeps its own
+panels; to keep a changed arrangement, save it.
 The tree keeps the same
 shape in every layout, so switching layouts keeps the plan's map mounted.
 
@@ -362,11 +481,21 @@ Cancel action in the notification. Completion removes progress, and failures
 show an error notification. Dismissing an initial restore error does not enable
 autosave; explicit source recovery is still required.
 
+The plan has its own error boundary. If its map cannot start, including when the browser cannot
+initialize WebGL 2, the plan pane states the reason and offers **Retry map**. The profile, section,
+data and design controls remain mounted, with their current state. Retrying remounts only the plan
+map; it does not reload the workspace or replace the project.
+
 Every pane boundary is a `ResizableSplit` separator (`src/components/ui/resizable-split.tsx`):
 drag it, or focus it and use the arrow keys (Shift for larger steps); double-click
 restores the default. The controls sidebar and the connected views share one more
-boundary. Maps keep their drawing buffer during pointer resizing and resize it
-once on release to avoid flashing. Chart labels cannot be selected by dragging.
+boundary. The plan map resizes and redraws on every frame of a drag, in the frame
+it is presented, so its markers follow without a blank frame. Chart labels cannot
+be selected by dragging.
+The left-hand Road summary has the same separator on its right edge: drag or use
+Left/Right (Shift for larger steps), and double-click to reset. Its width is saved
+per interface under `pgmaps-road-summary:<interface>:width`; the top row and the
+compact summary keep their automatic sizes.
 Each layout stores its own sizes in `localStorage` under
 `pgmaps-road-panes:<layout>:<split>` (`pgmaps-road-panes:sidebar` for the sidebar);
 storage that refuses writes leaves the defaults in place. The workspace fills its
@@ -380,6 +509,17 @@ At short desktop heights (up to 760 px), summary tiles become a compact horizont
 strip. Phones use a three-column, two-row summary with short labels and single-line
 values, so every metric fits without sideways scrolling. Large quantities and costs
 use compact display notation; full values remain in accessible text and the cost dialog.
+The estimate's tile never stands alone: its note says what the total leaves out
+("Leaves out: 120 m without complete sections · 3 culverts unpriced · haul not allocated"), and the
+cost dialog prints the same line under its total (`costExclusions`, `costReadiness.ts`, read from the
+rules behind Review's cost prompts). With nothing it can name, the note gives the cut and fill rates;
+an empty line is not a statement that the estimate is complete.
+Where a route search priced drainage, the tile is **Estimate with drainage**: the build plus the search's
+allowance for modelled streams and low points (`planningCost`, `foundRoadSearch.ts`). Compare, the road
+list, the cost dialog, Quantities and the reports give the same total. A culvert you place is priced in the
+build, so it takes one site of its kind out of the allowance. Moving the line drops the allowance, and the
+note then says drainage is no longer priced. A road added to a plan takes the estimate with it when every
+section is complete, and the plan's **Roads** tab shows it.
 Open and Save are icon-only on phones, retaining their accessible
 names; desktop shows their text labels. The page navigation title is “Road design”.
 Pane-header actions match the view dropdown's 32 px height, including in short
@@ -389,9 +529,12 @@ Mobile omits the duplicate workspace heading, back link, action subtitle and ter
 badge beneath that navigation; the desktop heading row remains visible.
 At 480 px high or less, **Show road summary** opens the numbers and cost action
 on demand over the views, reserving that space for the plot by default.
-The profile and detail panel headers carry a **Chart details layout** switch (`ChartHeader`,
-`Charts.tsx`): chart only, chart with its readouts below, or readouts only, so the details work
-as a tab. Until someone picks, a chart slot below 260 px shows the chart only and a taller one
+The profile and detail panel headers carry a **Details below chart** toggle (`ChartHeader`,
+`Charts.tsx`) that shows or hides the legend and readouts under the chart. The profile adds a
+**Grade, curve, template & material bands** toggle beside it, which opens the engineering bands
+directly under the plot, aligned to its stations, whether or not the details are shown. There is no
+readouts-only view: a legend and station readout mean nothing without the chart they describe.
+Until someone picks, a chart slot below 260 px shows the chart only and a taller one
 shows both. The choice is kept per panel in this browser and holds when the detail view changes. The pane tabs respect the selected
 screen preset and closed panels; resizing never changes the road or saved layout.
 On phones, the cross-section's four adjustment buttons share one row with their
@@ -403,16 +546,73 @@ under `pgmaps-road-panes:saved-<id>:<split>`, and can be deleted from the same d
 layouts stay on this device.
 
 The station table can report every 20–500 m instead of every calculated station. It reports
-the calculated station nearest each multiple, plus both ends, sums cut and fill since the
-previous row, and ends with a Cum. tot. row of the fully supported intervals. Its Columns
-menu shows or hides each column, including optional mass, width and coordinate columns, and
-remembers the choice. The cost dialog states the cost status (current; complete or partial)
-and the process time of the last recalculation, which runs on every edit.
+the calculated station nearest each multiple, plus both ends, and sums cut and fill since the
+previous row. A row whose road holds an interval with unknown earthwork reports the known part,
+in amber, with a flag stating the metres it leaves out; a row is blank only when none of its
+road is known. The Cum. tot. row is therefore the sum of the rows at every interval, and it
+states the total length left out. The first row starts the table and sums nothing.
 
-The detail pane (section, 3D, mass haul, stations, compare, D-line, pegs,
-quantities, landing) is chosen from a **Road detail view** combobox in that pane's
-title row, beside its title and any pane action such as Section CSV, so the pane
-spends no row on a tab strip.
+Besides cut and fill the table reports, per row and in the totals, **surfacing** (m³),
+**stripping** (bank m³: the cut of materials marked as stripping, which is part of the cut
+volume) and, once haul is allocated, **borrow** (compacted m³) and **waste** (bank m³). Borrow
+is the fill an interval takes from off the road and waste the cut it sends off the road or
+sidecasts, whether or not a site had room, so their totals are the haul summary's
+(`calculateEngineering`). The table's CSV button downloads the reported rows at the chosen
+interval with every column and a `total` row (`stationReportCsv`, `stationReport.ts`); the
+Station CSV in Save carries the same four volumes for every calculated station. Its Columns
+menu shows or hides each column, including optional mass, width and coordinate columns, and
+remembers the choice. The covered estimate table shows the share of road length with complete
+sections beside its total. Both figures update after edits.
+
+The detail pane (section, 3D, grade, mass haul, stations, compare, D-line, pegs,
+quantities, landing, drainage, swept path) is chosen from a combobox (accessible name **Road
+detail view**) that stands in the pane's title, through `FullscreenPanel`'s `heading`: the picker's
+value already names the view, so the title stays only as the pane's accessible name, a visually
+hidden heading and the detached window's title. Pane actions such as Section CSV follow it in the
+same row, so the pane spends no row on a tab strip. Section CSV drops to a download icon when
+the pane is narrower than 34 rem: the panel is an inline-size container, so it follows the pane, not
+the window. The section's Hold scale, Pin and Use this section for… are in its **Section view
+options** popover in the same row. The hydrology tools (streams, ponding,
+drain to point, watersheds) are the **Drainage** view. Engineering → Drainage, where culverts are
+entered, links to it with **Drainage check: streams, ponds, catchments**, and the view links back
+with **Culvert inputs**. The mass-haul view explains the term behind an (i).
+
+The **Grade** view (`gradeDiagram.ts`, `GradeChart`; ribbon Road → Design criteria → **Grade along
+road**) plots grade against chainage. The design grade is a step over the interval each station's
+grade describes (`gradeSpanOf`), the interval the grade standard measures a pitch on, so its red
+(over the standard) and amber (short pitch allowed) bands are `reviewGrades`' stations, the
+Review's grade row. The ground grade is a chord between calculated stations at least
+`GROUND_GRADE_CHORD_M` (12 m, the ground-trend window) apart, never interpolated between them: a
+0.5 m interval beside an event station would otherwise read micro-relief as a steep pitch. A
+chord over missing terrain is unknown and hatched, never zero. Dashed lines mark the sustained
+limit each way (favourable and adverse once a loaded direction and adverse limit are set), and a
+dotted amber line the short-pitch allowance where it is above them. With no profile designed the
+road follows the ground and is judged on its grade between stations, as the Review does. On a
+terrain profile it shows the ground grade and judges nothing.
+
+The grade chart's options button (**Grade chart options**, in the pane header) turns on a **rolling
+average** (`rollingGrade`, settings in `GradeAverageOptions.tsx`): the length-weighted mean grade
+over a window centred on each interval, which over complete ground is the rise across the window
+divided by its length. Its parameters are the line it averages (ground, design or both), the window
+(`GRADE_AVERAGE_LIMITS`, 12–1,000 m, default 50 m, presets 25/50/100/200 m) and the minimum known
+share of a window (default 50 %): below it the average is unknown, so a terrain gap is never smoothed
+over. The window is cut to the road at its ends. The average is a display aid kept in this browser
+(`pgmaps-road-grade-average`) and shared by every grade chart on the page; it never reaches the
+project, the grade standard, the red stretches or the Review. Shift-click measuring on the grade chart
+prints the same average ground slope and formation grade as on the profile (`averageSlopePercent`).
+
+The profile pane's title is a picker too (accessible name **Road profile view**, `roadProfileViews`):
+**Profile**, **Profile + grade**, where a grade strip under the profile takes the profile's zoom and
+station and leaves its readouts to the profile, and **Grade** alone. In **Profile + grade** the two
+charts share one station axis: the profile leaves out its labels and title (`hideXAxis`, a 6 px frame
+bottom) and the strip's axis serves both, so their plots line up pixel for pixel. A Shift-click
+measurement is one selection across both (`sharedMeasurement`): drawn on each plot, read out once,
+on the profile, with its average ground slope and formation grade. The choice is kept in this
+browser (`pgmaps-road-profile-view`).
+
+Deleting a road shows the road beside it in the list, not the first one, and a notice in the
+notification stack names the deleted road and the one now shown, with **Undo** (`roadLifecycle.ts`).
+The header's Undo also restores it.
 
 The plan keeps the road readable at every zoom (`planAnnotations.ts`). Station
 labels are small, unboxed and placed beside the line on the right of travel, at the
@@ -425,11 +625,57 @@ selected station, which follows the pointer along the road, always shows its ful
 readout (station · grade · ground Z) on the left of travel. The Labels checkbox hides
 labels, ticks and callouts together.
 
+A station typed into the station box is honoured exactly. Between two calculated stations
+the section is evaluated at the typed chainage (`roadStationAt`, `stationAt.ts`, through
+`createRoadStationSampler`), with the same terrain, template and reference rules as a
+calculated one, and the plan marker, profile, section and readout all show that station.
+A site, culvert or other item added "at the selected station" takes it. Such a station has
+no interval volumes, and its mass ordinate is read off the line between its neighbours. It
+carries the flags of the point itself (its section's, a radius below the minimum, an
+avoidance area) and the reasons an incomplete section could not be completed, because the
+engine builds it with the same `stationRecord` as a calculated station. The grade standard
+is judged over runs of calculated stations, so it takes the grade flag, or the lack of one,
+of the neighbour whose grade it has. A vertical-check message stays on the calculated
+station it was raised at. A value outside the road is held to the nearer end and the box
+says so. Pointing at a chart, the slider and the arrow keys still select calculated
+stations.
+
+The views follow each number as it is typed, and the text in the box is never rewritten
+during the entry: it stays as typed until Enter or blur (`StationBox.tsx`). While an input
+is invalid the typed station is evaluated on the road that is shown, the one with its last
+valid inputs (`calculatedAlignment`, `useRoadWorkspace.ts`). A terrain profile has ground
+at its calculated stations only, so there the views show the nearest one; once the entry
+is finished the box takes that station and a note beside the slider says the nearest
+calculated station is shown (`typedStationNote`). The same note appears on a road whose
+section cannot be evaluated at the typed station.
+
 Dense profiles stay readable. When PVIs fall under 44 px apart on screen (an optimized line,
 or a long road zoomed out), the profile drops curve bands and labels, thins station callouts
 to 30 px apart and shrinks the PVI handles. Zooming in brings them back. The mouse wheel or a
 trackpad pinch zooms about the pointer's chainage, and a horizontal scroll or Shift+wheel
 pans, without scrolling the page. The mass chart and bands follow the same range.
+
+**Measure on a graph.** Shift-click two points, or hold Shift and drag across a span, on the
+road/terrain profile, cross-section, mass-haul or D-line graph. A shaded span and dimension
+line mark the selection; the floating readout gives its **horizontal distance** in metres and
+the two stations (offsets in a section, distances on a D-line). This is the difference on the
+distance axis, not a slope length or a length measured off the vertically exaggerated picture.
+Elevation graphs also show **Avg ground slope**, with **Avg formation grade** on a road profile
+and **Avg formation slope** on a cross-section. These are signed net elevation change divided
+by horizontal distance. When ground and formation averages match to the displayed 0.1 %, they
+share one **Avg slope** line; different or unknown readings retain their separate labels.
+The averages can match even where the two lines differ between the selected endpoints.
+Slopes are measured toward increasing station or offset, with endpoints interpolated from
+the plotted samples (`chartSlope.ts`). They are distance-weighted net slopes, not averages of
+sample grades or absolute slopes. A zero-length selection, missing endpoint or gap in that
+line leaves its slope unknown (—); one unknown line does not hide the other's reading. The
+mass-haul graph has a volume axis and reports distance only.
+Zooming or changing vertical exaggeration keeps the reading. Shift-click again to start a new
+measurement; **×** or Escape clears it. Measuring never moves the selected station or edits the
+road. Changing the road clears its measurement; stepping to another section clears that
+section's. The profile's PVI/tangent handles keep their editing gestures, **Use this section
+for…** keeps its range picker, and an open D-line support editor keeps Shift-drag for no-support
+sectors (close it to measure). `ChartMeasurement.tsx` owns the temporary selection and readout.
 
 Click or drag the connected profile data bands to inspect stations in all linked views.
 Mouse and touch gestures capture the pointer and keep the starting visible range fixed;
@@ -438,8 +684,13 @@ or cancelling leaves the last inspected station selected and ends the gesture. T
 changes the shared station, without editing PVIs, templates or other road data. Left/right
 arrows still move by 10 m; Home and End select the full road's ends.
 
-The profile's pan, zoom, fit and vertical-exaggeration controls and its visible
-station range float in the top-right corner of the chart; the top-left carries a
+The profile's zoom and vertical-exaggeration controls sit in the profile panel's title
+row, ahead of its toggles (`ChartHeader`'s controls slot), so the plot starts right under
+the title; a profile outside a panel header floats them over its top-right corner
+instead. Each control shows only while it can act, so the bar stays small in a
+narrow pane: zoomed in, the visible station range and Fit join it, and pan arrows sit
+on the plot's left and right edges for whichever direction has more road; at the full
+road none of them show, because the axis already gives the range. The top-left carries a
 slope-profile summary (length, elevation difference, maximum and minimum grade,
 elevation range). Station ticks fall on round chainages with minor ticks, the
 elevation axis is titled on the left, PVIs carry a leader and rotated station
@@ -466,24 +717,96 @@ starting alignment on the published LiDAR tile is an editable example, not an
 existing or optimized road; its name says “review required”. It was chosen from the DTM
 (`loadLidarTerrain`) so that no no-data cell lies within 60 m of the centreline and the
 ground grade over any 50 m stays under 8 %: about 930 m with every section complete. Only
-a browser without a saved project gets it, or one replacing the training example. Action notices
-(exports, optimizer results, restores) replace the header subtitle for eight
-seconds in a polite live region instead of occupying a dismissible row.
+a browser without a saved project gets it, or one replacing the training example. The header
+line carries the open project's name (click to rename) beside the heading, and under it the save
+state: the time of the browser save and whether a project file holds the same thing. Action
+notices (exports, optimizer results, restores) take that line's place for eight seconds in a polite
+live region instead of occupying a dismissible row; a notice longer than the line has an (i) that
+shows all of it. A reopened session and a first visit's example each say so once in the
+notification stack. See
+[Autosave and restore](forestry-road-design/exports-and-project-files.md#autosave-and-restore).
+
+## The sidebar
+
+The sidebar states actions and current values; explanations sit behind (i) buttons. Each tab keeps
+its panels mounted but hidden, and each folded section's row shows its live values, so a section can
+be read without opening it (`RoadSection` with `summary`, `SidebarParts.tsx`). Keep to that when
+adding to it: a number or a button belongs in the panel, a paragraph belongs in an `InfoTip`, and a
+warning someone must see stays an `InlineAlert`.
+
+- **Terrain:** the source and its three loads, then [streams, constraints and terrain
+  profiles](forestry-road-design/streams-and-constraints.md). Cutblocks, reference layers, import
+  options, terrain preparation, imagery, the field book and existing roads fold.
+- **Design:** the road, then **Find the best route**. Everything hand-tuned folds below it, and tools
+  that open elsewhere are tiles at the end.
+- **Section:** the eight template numbers. Components and **Superelevation & widening** fold.
+- **Engineering:** four input tabs. The aggregate source sits under Haul.
+- **Review:** **Ready to review**, the checks a designer answers for on the active road, in three
+  states: met, needs attention, not assessed. A check the workspace could not make is never shown as
+  met. Each row states the result, the measured value and the limit it was judged on, and a row with
+  something outstanding has an action that leads to what clears it. The rows that need attention
+  lead, under a one-line verdict; **Not assessed** and **Met** fold to a line each that gives their
+  count. The rules are `readiness.ts`; the report prints every row. The **Crossing register** lists mapped and modelled crossings once and
+  says which are the same crossing. **Design standards** holds the job's limits, including the
+  short-pitch grade allowance. See
+  [Review checks, design standards and the crossing register](forestry-road-design/review-and-standards.md).
+  The FPPR's road and crossing rules for the active road are Review → *Legal review*: [Legal review of a designed road](forestry-road-design/legal-review.md).
+  Model flags, sampling, rates and D-lines fold.
 
 ## Editing the road path
 
 Design → **Peg road** starts a new alignment: click the start, any middle guide points and the end,
 then **Finish road**. **Inspect** selects roads and stations. **Edit points** shows draggable
 numbered controls for the start, end and middle points. **Select start** and **Select end** in
-Horizontal points also enter edit mode and reveal their numeric coordinates.
+Horizontal points also enter edit mode and reveal their numeric coordinates. In edit mode,
+Delete (or Backspace) removes the selected point, as **Remove selected point** does, unless the
+keys are being typed into a field or a dialog; a road keeps at least two points.
 
-In edit mode, click a **+** between two control points to insert a middle control, then drag it
+A profile's PVIs are stored by station, so a plan edit leaves the grade line where it was and
+puts different ground under it. Moving or removing a point on a road with PVIs says so in the
+header notice (`profileKeptNotice`, `horizontalTools.ts`).
+
+In edit mode, drag a **+** off the road to bend it there: the road is drawn through the handle as a
+circular arc, and letting go adds the middle control that arc belongs to, beyond the handle, with the
+radius its legs carry (`bendArc.ts`; [Bending a leg into an arc](forestry-road-design/plan-edit-limits.md#bending-a-leg-into-an-arc)).
+The selected point's round violet handle, inside its curve, changes that curve's radius by dragging. A click adds nothing, so a point always changes the road; Enter on a focused **+** adds one at
+the segment's middle for keyboard use. Handles show only where a segment has 48 px on screen, so zoom in to bend a
+short one. **Remove straight points** under Horizontal points clears points that do not turn the road. Then drag it
 to shape the pathway. The + sits on the control leg; changing controls can alter fitted curves,
 so inspect the curve warnings afterwards. The map previews the drag; releasing it updates the
 profile, sections and quantities and records one Undo action. Click **Duplicate road** before
 editing to keep the original path as an alternative, then switch paths with **Active road**.
 A corridor optimizer's middle guide points shape its search corridor; they are not mandatory
 waypoints. Manually edited control points remain part of the saved alignment.
+
+## Map notes and cutblock details
+
+The plan's **Map notes** button opens a notes bar with four tools: **Pen** (drag to draw; the map
+stops panning while it is in hand), **Pin**, **Line** (click points, double-click or Enter to finish,
+optional arrowhead) and **Area** (click corners, double-click or Enter). Escape drops the tool,
+Backspace removes the last point. Each finished note opens a card on the map for its text, colour,
+arrow and deletion, and shows a length or area. Text appears as a label on the plan.
+
+Notes are `project.notes` (`mapNotes.ts`): their own collection, validated on load, saved with the
+project file and exported alone as **Map notes** GeoJSON from Save & export. No calculation,
+fingerprint or route search reads them, so a note never stales a result. A note edit is an
+ordinary project edit, so Undo takes it back. Pen strokes are thinned (Ramer–Douglas–Peucker at
+about 1.5 screen pixels) before they are stored. The eye button in the bar, or **Map notes** in map
+settings, hides every note; the choice is kept in this browser.
+
+Clicking a cutblock on the plan opens a card there (`CutblockCard.tsx`) with its footprint area
+and perimeter measured on the sphere, the harvest-age summary, harvest years, opening ID and
+source. When the source records its own area and it differs from the footprint by more than 5%,
+both show. **Full history & nearby roads** opens the sidebar's cutblock history, which used to open
+straight away.
+
+An existing road works the same way. Clicking one on the plan highlights it (pink, the review
+highlight) and opens `ExistingRoadCard.tsx` with its length, tenure status, deactivation, record and
+whether route reuse is on; **Review road** opens it in Terrain → Existing roads & reuse. Picking a road
+in that panel's **Review existing road** list highlights it on the plan without moving the camera;
+the locate button beside the list brings the plan to it. The panel's evidence block is the road's
+condition followed by label/value rows. The cutblock history's **Nearby roads** list holds only
+distance and status and opens each road in that same panel, which owns the road's record.
 
 ## Geometry and calculations
 
@@ -495,7 +818,13 @@ horizontal distance, not slope length.
 Interior PIs may carry circular-curve radii. Tangents and circular fillets are
 used where they fit. A radius that cannot fit its neighbouring tangents or
 would overlap an adjacent curve leaves a sharp PI and an explicit warning;
-the model must not silently adjust the requested radius.
+the model must not silently adjust the requested radius. The selected point's
+radius field takes 0–10,000 m (`MAX_HORIZONTAL_RADIUS_M`); a value outside that is
+held to the range and the note under the field says so. When the radius is not
+fitted, the same note gives the tangent it needs, the leg (or the neighbouring
+curve) that is short, the largest radius that fits as the neighbours stand, and
+the remedies: shorten this curve, shorten a neighbour, or move the points
+(`horizontalCurveFits`, `engine.ts`; `curveFit.ts`).
 
 Station positions and arc lengths use the fitted geometry. Curved pieces are
 also represented by chords no longer than 5 m and no wider than 2 degrees of
@@ -512,10 +841,10 @@ lengths. A rejected requested radius must not appear as a fitted curve in the
 schedule. `planAnnotations.ts` shares BC/EC or TS/SC/CS/ST event stations between
 the map, curve schedule and profile band.
 
-Imported GeoJSON keeps the input vertices and initially assigns zero radii.
-A third GeoJSON coordinate is not taken as a ground observation or invented
-vertical grade. Explicit non-WGS84 CRS declarations are rejected instead of
-being treated as longitude/latitude.
+An imported road line keeps the input vertices and initially assigns zero radii.
+A third coordinate is not taken as a ground observation or invented vertical
+grade. A file in a CRS the workspace knows is reprojected to WGS84; one it does
+not know is refused instead of being treated as longitude/latitude.
 
 ### Vertical alignment
 
@@ -526,7 +855,10 @@ they fit. Overlapping/unfit curves retain the tangents and report the issue.
 `verticalCurveSummary()` reports each requested curve with a validity flag,
 incoming/outgoing grades in percent, and K in metres per percentage point of
 grade change. Zero grade change has no finite K. A requested curve that fails
-the fit/overlap checks is annotated as unfitted.
+the fit/overlap checks is annotated as unfitted, with the reason and the tangent
+left on each side. The PVI list in the sidebar states under that PVI the half
+length it needs, what is available and toward which PVI, the longest curve that
+fits, and the same remedies (`verticalFitNote`, `curveFit.ts`).
 A PVI beyond the shortened route end remains visible as a warning; the model
 does not silently discard a previously entered design control.
 
@@ -610,15 +942,19 @@ sketch highlights the selected one. A side value overrides the symmetric base; "
 value" clears it. The tree is an editor over these fixed components, not a way to add new
 component types.
 
-**Design speed** (Template → Design speed) turns on curve rules:
+**Design speed** (Section → Superelevation & widening → Design speed) turns on curve rules:
 
-- Superelevation e = V²/(127 R) − f, held between the normal crown and the entered maximum.
+- Superelevation e = V²/(127 R) − f, held between the normal crown and the entered maximum,
+  or (Superelevation from → Lookup table) a RoadEng-style table by radius and design speed,
+  or (Superelevation from → Side friction) RoadEng's side friction method,
+  e = e max · V²/(9.81 R) / (e max + f max).
   The section rotates about the centreline, so the inside falls by e and the outside rises
-  by e.
+  by e. Each curve can have its own speed, e max, e and runoff: choose it in the curve table.
 - Inside **widening** L²/(2R) for a vehicle of length L.
-- Both run in linearly over the runoff length before each curve and out after it. On a
-  spiralled curve they run in over the longer of the runoff and the spiral, ending at the SC
-  (see [Spirals](#spirals)).
+- Both run in linearly over the runoff length before each curve and out after it, unless a
+  share of the runoff is set inside the curve or a tangent runout is on (a road read from
+  RoadEng has both, as RoadEng applies them). On a spiralled curve they run in over the longer
+  of the runoff and the spiral, ending at the SC (see [Spirals](#spirals)).
 
 The widening counts in widths, sections, clearing and surfacing. These are entered planning
 rules, not a BC road-class standard.
@@ -628,6 +964,13 @@ that its bottom falls at the entered grade to the inlet invert, to at most 4 m b
 ditch hinge in total (`MAX_DITCH_DIP_DEPTH`). It needs a known inlet invert.
 
 Landing and turnout ranges add width after the station template resolves.
+Start and End are the outer ends of a range, so its tapers lie inside them and the
+whole extra width runs from Start + entry taper to End − exit taper; the form states
+that full-width range. The entry and exit tapers together cannot be longer than the
+range. A typed taper that would be is held to the room the other taper leaves, and
+the form says what it was held to and why (`limitedTaper`, `wideningEntry.ts`); an
+unset end follows the shared Taper, at most half the range. Duplicate asks for the
+copy's start station and refuses one that would run off the road.
 Their extra width tapers in/out; overlapping width overrides use the maximum
 extra width per side rather than stacking widths. Added landing width is
 unsurfaced; added turnout width uses that side's resolved surface depth. The
@@ -653,10 +996,13 @@ no assumed extra buffer. Coverage is supported interval length divided by route
 length. Adding stations can discover gaps or unresolved batters that a coarser
 run missed; more stations do not guarantee a larger supported quantity.
 
-Missing intervals cannot be bridged by an invented continuous mass curve:
-cumulative mass stops at the first gap. Quantities after that gap can still
-contribute to covered subtotals, and their interval quantities remain available.
-A numerical calculation error returns an unavailable analysis with an explicit
+No quantity is invented for a missing interval: its cut, fill, surfacing and
+clearing stay unknown, are left out of every total, and its stations are flagged.
+A gap in the terrain data is not a gap in the road, though. The cumulative mass
+ordinate is the known earthwork so far, so it holds its value across a missing
+interval and carries on after it. The mass-haul diagram draws the line through
+the interval, hatches it, and labels the end balance with the road length it
+excludes. A numerical calculation error returns an unavailable analysis with an explicit
 message, not a plausible complete road with zero quantities.
 
 ### Ground horizons and excavated materials
@@ -665,7 +1011,14 @@ Ground materials contain an entered excavation rate in CAD/bank m³, reusable
 fraction, and conversion factor in compacted m³ per reusable bank m³. Station
 ranges assign those materials between vertical depths below original ground.
 A null bottom depth extends the material below the entered finite horizons.
-Two horizons cannot overlap in both station and depth. Horizon endpoints become
+Where two horizons overlap in both station and depth, the later one in the list
+replaces the earlier one over the overlap (`resolveHorizons` in
+`groundHorizons.ts`), so a whole-road layer can be entered first and a local
+range after it; no depth is ever counted twice. The editor names the horizons a
+later one replaces, and the calculation and the project file follow the same
+rule: neither refuses an overlap. **Add material horizon** adds the next metre
+down over the whole road (`nextHorizon`); under an open-ended horizon it starts
+a metre below that horizon's top and replaces it there. Horizon endpoints become
 calculation stations. The approach-side horizon applies at the road endpoint.
 These layers are user-entered assumptions or observations: the bare-earth DTM
 does not identify rock, soil, organic depth or suitability.
@@ -695,6 +1048,16 @@ offsets bound that preparation footprint. Original and prepared ground remain se
 in views and exports; ordinary unclassified cut is never relabelled as stripping.
 See [section assemblies and site preparation](forestry-road-design/section-assemblies.md).
 
+A material can be marked **rock** (`GroundMaterial.rock`). The top of its shallowest horizon is the
+top of rock, drawn on the section. A template's optional `rockCut` (and `leftRockCut` /
+`rightRockCut`) gives the batter in rock, a ledge where the cut batter rises out of rock, a blasting
+level below the subgrade that falls to the ditch and rises at a drainage fall to the rock face, and a
+shallow-rock depth (`rockExcavation.ts`). Quantities then split common excavation, rock cut, shallow
+rock and overbreak, priced at the material's excavation, shallow-rock and overbreak rates; the
+overbreak is refilled in place, so only its swell reaches the mass. A stripping range can remove
+ground to the top of a named material instead of a fixed depth. Every one of these is optional and
+off by default. See [rock excavation](forestry-road-design/rock-excavation.md).
+
 Material-aware cumulative mass is usable compacted cut minus compacted fill.
 The reported covered balance applies the same expression to supported subtotals.
 When no engineering definitions are present, this reduces to the original
@@ -718,11 +1081,18 @@ costs, shared capacities, construction-direction ranges and sidecast limits. Inf
 unfinished prescriptions do not become complete estimates. See
 [material allocation](forestry-road-design/material-allocation.md) for conservation,
 pricing and solver budgets. In legacy nearest-source mode, fill intervals are visited in
-chainage order and draw from the nearest remaining reusable cut in the same
-continuously supported road section. Material conversion factors are retained
-for every movement. A site or source on the other side of a terrain/daylight gap
-cannot supply that interval. This can produce both borrow and waste even when
-the entire route's net mass balance appears favourable.
+chainage order and draw from the nearest remaining reusable cut anywhere on the
+road. Material conversion factors are retained for every movement.
+
+Both modes treat the road as one continuous haul route. An interval with unknown
+earthwork supplies and demands nothing, and material is hauled past it at its
+full chainage distance, so cut beyond a terrain or daylight gap can reach fill or
+a site before it. A site beside or inside such an interval is used like any
+other; a site beyond the road end is not on the road and is never used. Only a
+construction-direction range the user enters (forward, backward or blocked)
+stops a movement. Nearest-source order can still strand cut and produce both
+borrow and waste on a road whose net balance looks favourable; it never does so
+because of a gap in the data.
 
 Engineering → Haul keeps the allocation enable control visible. Enabling it
 opens **Haul & cost settings**, which groups rates, distances and borrow/waste
@@ -763,11 +1133,22 @@ compacted m³; waste movement volume is bank m³. The result stores their volume
 and m³·km summaries separately. Bank-waste work must not be added to a compacted
 haul-work statistic without an explicit conversion basis.
 
+The mass-haul diagram shows the allocation on the curve (`massHaul.ts`). A dashed line is
+the balance after borrow and waste. At each site's road station it steps up by the
+compacted volume borrowed there, or down by the reusable cut wasted there, converted to
+the compacted m³ the curve is drawn in. Unusable cut was never in the curve, so wasting
+it moves nothing. The line ends on zero when every surplus and deficit found a site;
+otherwise it ends on what is unallocated, and the end-balance line says how much. Each
+site is marked and labelled at its station and listed under the chart. Bars at the foot
+of the plot mark the road each haul class moves material over, and the legend gives each
+class its distance range and its compacted and bank volumes. Above zero the net haul
+runs up-station; below zero, down-station.
+
 Unallocated borrow/waste is reported when no reachable site capacity remains.
 Its default supply/disposal unit rate is included in the scenario subtotal, but
 its unknown haul distance, haul work and haul cost are excluded. The haul and
 engineering results remain incomplete. Nothing silently creates an unlimited
-pit, a zero-distance disposal site or a movement across missing terrain.
+pit, a zero-distance disposal site or a quantity for missing terrain.
 
 ### Culvert inventory, geometry and cover
 
@@ -876,7 +1257,10 @@ percentage of budget completeness is inferred.
 
 **BC cost references.** **BC references** opens a dialog over the estimate whose regional browser covers all eight natural
 resource regions with dated primary sources, local material lists and explicit
-quote gaps. The [BC cost evidence guide](forestry-road-design/bc-cost-evidence.md)
+quote gaps. Its **Evidence** tab holds the wider catalogue (supplier prices, contract
+awards, project costs, tender averages and worked estimates from BC and beyond), each
+record in its own currency, unit and price year and none written to a rate. The
+[BC cost evidence guide](forestry-road-design/bc-cost-evidence.md)
 records the source inventory, unit-basis cautions and remaining calculation work.
 The 2026 Interior and Coast appraisal comparisons use their published **2024 cost
 base**, separately from the itemized total. Neither is an automatic regional
@@ -901,13 +1285,56 @@ multiplier or a contractor price.
   m³. It provides no assumed density, swell, payload, cycle or production rate.
   Results are components to scope, not automatically applied prices.
 
+### Access from FSR
+
+Ribbon is the fresh-browser and recovery layout. **Road → Plan block access → Inside block → Check harvest access** opens a service and cost comparison before an alignment exists. The standard line comparison remains available. See [Harvest access comparison](forestry-road-design/planning-constraints.md#harvest-access-comparison) for the assumptions and [the historical replay](research/forestry-road-harvest-review-2026-12-11.md) for the British Columbia checks.
+
+**Before drawing a road**, open **Design → Plan block access** or use **Plan block access** on
+the Road ribbon. Choose a harvest polygon or draw one and finish the block. The plan shows
+where each nearby road could join a route to the same interior point. Compare the mapped
+sections, inspect the grades and skid reach, then choose **Add as road**. That one decision
+replaces the hidden placeholder. The same choices remain under **Access from FSR** after
+adding a road. See [the 60-block BC review](research/forestry-road-access-2026-12-11.md)
+and [the search assumptions and budgets](forestry-road-design/planning-constraints.md#access-from-fsr).
+
+Design → **Access from FSR** (`AccessReviewPanel.tsx`, `accessReview.ts`) works back from where a
+new road has to reach to the roads it could leave, since a new road has to start on an existing one.
+It replaced Block access and the FSR connector.
+
+- Choose **Inside block** for a shared destination or **Nearest edge** for a separate
+  approach from each start. You can also pick a point on the plan. **This road** connects
+  the active alignment’s start or end to another road.
+- **Mapped roads** includes permit roads. **Nearest FSRs** tries one to four active Forest
+  Service Road sections (`nearestFsrConnections`). **Find nearby FSRs** loads choices around
+  the destination. To choose an individual host, use the list or click an active road
+  on the plan (`pickActiveRoad`, within 250 m). Closing or retiring a chosen host blocks
+  the run. Unreviewed deactivations and changes requiring geometry review also prevent a
+  start. The plan labels the destination and junctions for the loaded network.
+- For each start, a terrain-cost route from the junction to the end is the corridor, and the route
+  goals are compared along it with `compareRoutes`. The start's own route stays in when it already
+  leads a goal; a start that finds nothing gives its reason. ★ marks the overall leader of each goal
+  across every start, judged by `ROUTE_GOAL_MEASURES` as one comparison judges its own roads.
+- Each variant lists length, maximum design grade, the steepest sampled ground climb **loaded**
+  (end → junction) and **empty** (junction → end), and price. Arrow keys move through them and the
+  plan draws every variant in its start's colour, the selected one thicker.
+- **Add as road** adds the selected variant from the junction (chainage 0) to the end. From **This
+  road** it is added as a connector instead (`accessConnector`): reversed (`reverseAlignment`:
+  points, profile controls and widenings measured from the other end, sides swapped) so it runs from
+  the road's endpoint to the exact junction, with an `fsrConnection` record (preference `chosen` for
+  a chosen road, otherwise `nearest`). The record is listed in the panel, with a warning once the
+  road's ends move, and its junction is marked on the plan. The junction, access rights and road
+  condition still need review.
+- **Search on regional terrain (screening)** loads the regional DEM across the end and every start.
+  Adding a road from such a run opens a separate reconnaissance project and leaves this one as it was.
+
 ### Deterministic terrain-cost route assistance
 
 “Suggest terrain-cost alternative” runs `A*` (`suggestRoutes` in `routing.ts`)
 on an eight-neighbour grid between the current road's endpoints. It is
 deterministic route assistance, not an AI model or a call to an external
 optimizer. It creates editable alternatives and keeps the original alignment.
-It does not design PVIs, fit road curves or compute earthworks.
+It does not design PVIs or compute earthworks. Each route found becomes a road with curves of at
+least the minimum radius where they fit and stay on the terrain (`routeFit.ts`).
 
 The search prices a route in dollars:
 
@@ -925,15 +1352,21 @@ Optional **start and end headings** keep the first and last legs within ±45° o
 bearing. **Alternatives** (1–5) are found by repeating the search with a 60% surcharge on
 edges that earlier routes used. A new route is kept only if no more than 70% of its edges
 are shared with a route already kept, and the routes are returned ranked by their own cost.
-Each becomes a separate road, named with its rank and cost. The entered maximum grade constrains sampled **ground** slope;
-it does not prove that a designed road can be constructed at that grade.
+Each becomes a separate road named `<road> · terrain-cost route <n>`. The search's score stays
+out of the name: it is kept on the road (`routeSearch`) and listed under **Routes found**, as a
+ranking figure and not an estimate. A later search replaces the found roads that have not been
+changed since; see the
+[alignment guide](forestry-road-design/alignment-and-optimization.md#built-in-assumptions). The
+entered maximum grade constrains sampled **ground** slope; it does not prove that a designed road
+can be constructed at that grade.
 
 Candidate grid edges are sampled at intervals no greater than 5 m during the
 search. Before returning a route, every chosen segment is checked again at
 intervals no greater than 1 m. A failing segment is excluded and the search
-can retry, up to four attempts. Returned vertices are retained without
-unconstrained smoothing, which could otherwise cross an exclusion or change
-the checked grade. All terrain reads still use the selected source: checking a
+can retry, up to four attempts. The search returns its vertices as found. Curves
+are fitted to them afterwards only where the whole fitted centreline has ground
+under it and stays out of blocked areas; the ground grade along those curves is
+not rechecked. All terrain reads still use the selected source: checking a
 coarse regional DEM at 1 m spacing does not turn it into 1 m terrain.
 
 The search is local and bounded. Endpoints must be at least 2 m and no more
@@ -966,12 +1399,16 @@ standards:
 - a minimum vertical-curve length and a minimum tangent between curves.
 
 Control points fix a formation elevation, a grade or both at a station, each with its own
-tolerance. “Get from alignment” copies the current design values.
+tolerance. “Get from alignment” sets both from the designed profile at the control's station
+and says what it read. On a road with no profile yet it sets the elevation from the ground and
+says there is no grade to read.
 
 Any value left empty is not checked, and the road-wide maximum grade still applies. Each
 failure becomes a station flag (in the tables and on the plan), a workspace warning and a
 line in the sidebar that selects the station when clicked. An unrounded grade break counts
-as K = 0. The profile draws control points as squares with tolerance bars, green when met and
+as K = 0, and so does a break whose entered curve does not fit its tangents or overlaps its
+neighbour: the engine does not apply that curve, so it is never judged on the length that was
+typed. The profile draws control points as squares with tolerance bars, green when met and
 red when not, and labels a failing curve in red. “Set every curve from K” gives each interior
 PVI a curve length of K × its grade change (and at least the minimum length). Curves are
 rounded up to 0.1 m, and a curve is shrunk only when its tangents cannot hold it.
@@ -979,10 +1416,23 @@ rounded up to 0.1 m, and a curve is shrunk only when its tangents cannot hold it
 “Optimize profile” (`verticalOptimizer.ts`) searches for the cheapest cut-and-fill grade line
 over the fixed horizontal alignment:
 
-- PVIs sit at the entered spacing, at both ends and at every control point.
+- PVIs sit at the entered spacing, at both ends and at every control point. A spacing PVI
+  close beside a control or a range boundary gives way to it.
 - Each PVI's formation may take one of a ladder of levels within ± the search depth of the
   ground, in the level step. An end can be tied to ground, and a control narrows its PVI
-  to its tolerance.
+  to its tolerance. A control's own elevation is a level exactly as entered, and the PVIs
+  beside a control also get the levels that run at exactly its grade from it or straight
+  through it, so a control held to ±0 at a value read off the ground or the profile is
+  always inside the search. A vertical curve at a control moves the line there, and the
+  search holds the control on that curve, not on the tangents.
+- A PVI the spacing puts on a gap in the terrain slides to the nearest station with ground.
+  Across a wider gap the line follows the straight line between the ground at the gap's
+  edges. An end tied to ground has to have ground under it, and so does at least half of
+  the road: less than that is refused before the search, with the widest gap named.
+- A returned profile has every vertical curve built at its full length. A line whose curve
+  the engine would drop is repaired by taking out a PVI, or fails naming the grade break.
+- The material plan never refuses a profile. When haul allocation cannot close, the profile
+  is returned and the log says what its earthwork needs.
 - Section cut and fill areas are solved with the engine's own section model once per sample
   station and level (`sectionAreasAt`), then interpolated between levels.
 - Dynamic programming over pairs of adjacent levels keeps every tangent inside its grade
@@ -1001,12 +1451,16 @@ balance, so this is a priced selection rather than a global haul optimum. It nev
 more than the cut-and-fill line.
 
 The search places a PVI at every spacing step. Afterwards the line is simplified
-(Douglas–Peucker, 0.3 m), and the simpler line is kept only if it still meets every limit
-at no more than 1 % extra cost. On the LiDAR road below, that gives 15 PVIs instead of 22. Curves are sized from K and the result becomes a new
+(Douglas–Peucker, 0.3 m, then half and a quarter of that), and the simpler line is kept only
+if every curve still fits and it still meets every limit at no more than 1 % extra cost. On the LiDAR road below, that gives 15 PVIs instead of 22. Curves are sized from K and the result becomes a new
 alternative road, with the covered estimates before and after in the notice. If no profile
-meets the limits after curve fitting, the optimizer says which standard or control failed
-instead of returning one. The search stops at 5,000,000 level transitions across all price
-runs (`maxTransitions`), so fine-level searches may need a coarser step or smaller depth.
+meets the limits, the optimizer names the interval, the limit or control that conflicts there
+and what to change, instead of returning one. The search stops at 5,000,000 level transitions
+across all price runs (`maxTransitions`), so fine-level searches may need a coarser step or
+smaller depth. It runs in slices on the page's thread: the progress line shows a percentage and
+Cancel stops it. **Last run**, under the button, then lists what the search sampled and used and
+what the returned line costs, including the waste or borrow it leaves; see the
+[alignment guide](forestry-road-design/alignment-and-optimization.md#reading-optimizer-and-route-results).
 
 On the published LiDAR tile's earlier example road (1,050 m, 22 PVIs at 50 m, ±12 m in 0.5 m steps, K 4, ends free)
 the search took about 1.3 s in a desktop browser. It lowered the covered estimate from
@@ -1051,6 +1505,12 @@ The [alignment guide](forestry-road-design/alignment-and-optimization.md) descri
 the sampling assumptions; [final connector checks](forestry-road-design/final-connector-checks.md)
 add denser adoption gates for local folds and excessive actual bank.
 
+**Reduce points, fit curves** (`fitPolylineAlignment` in `polylineFit.ts`), under Design →
+Horizontal points, is the polyline-to-alignment step for an imported line or a found route: as
+few points as hold the line within the entered maximum deviation, a curve of at least the minimum
+radius at each, and a notice with the point count before and after and the largest measured
+deviation.
+
 `fitHorizontalRadii` (`horizontalTools.ts`), under Design → Horizontal points, has two modes:
 
 - **Fit sharp corners** gives every corner that has no radius the default radius (35 m, as in
@@ -1067,10 +1527,15 @@ fall below the minimum radius.
 Detail view → **Drainage** asks how the road changes where water goes. It compares flow
 on the ground as it is with flow on the ground the road leaves behind.
 
-1. **Sample** (`surfaceGrid.ts`): the active terrain is sampled at its native resolution
-   (at least 1 m, grown to stay within 4.19 million cells). The area covered is the
-   catch-line corridor plus an upslope buffer, 250 m by default, so catchments above the
-   road can be included. Drainage uses a local UTM ground-metre grid, including for
+1. **Sample** (`corridorGrid.ts`, `surfaceGrid.ts`): the active terrain is sampled at its native
+   resolution or an explicitly requested coarser working resolution (at least 1 m, grown to
+   stay within 4.19 million routed cells). The actual cell size is recorded. The area covered
+   is the catch-line corridor plus an upslope buffer, 250 m by default, so catchments above the
+   road can be included: the grid over the corridor's box is held only in its 32-cell tiles
+   within the buffer of the road, so a long or winding road keeps its cell where the whole box
+   would not fit. A tile sampled with no ground is dropped unless the road reaches it. Scans
+   over the held tiles run in the full grid's row-major order, so where the box holds no ground
+   outside them the results are a dense run's, cell for cell. Drainage uses a local UTM ground-metre grid, including for
    imported Web Mercator rasters; projected Web Mercator distances and areas would
    distort the buffer, contributing areas and flow estimates. Export CRS stays unchanged.
    Missing ground stays missing. Results warn about the finite catchment, missing ground
@@ -1084,16 +1549,27 @@ on the ground as it is with flow on the ground the road leaves behind.
      pits that read as ponds every station.
    - Each culvert becomes a one-cell channel at its inverts across the footprint, plus up
      to 10 m of apron. A missing invert is taken as the lower end ground minus 0.3 m.
-3. **Route** (`hydrology.ts`): on both surfaces, depressions are filled (Priority-Flood with
-   ε), D8 directions are set, contributing area is accumulated and streams are extracted
-   from the entered threshold (1 ha by default).
+3. **Route** (`hydrology.ts`): both surfaces use the selected depression policy: legacy
+   full Priority-Flood, preservation, or whole-basin depth-limited filling. Potential spill
+   storage remains a separate diagnostic under every policy. D8 directions are set,
+   contributing area is accumulated and streams are extracted from the entered threshold
+   (1 ha by default). Each flow line records `thresholdRatio` and `widthCells`: its own
+   contributing area over the threshold and over its longest flow path, measured at its last
+   cell before the confluence it ends on, so a strip running into a ditch is not read as the
+   ditch.
 4. **Compare** (`analyzeDrainage`):
    - _Stream crossings._ For every existing-ground stream that enters the footprint, it
      finds where the same water leaves on the design surface. Water carried more than
      20 m along the road without passing a culvert is "redirected": the road turns the
      stream down its ditch.
-   - _Ditch low points._ Places where at least 0.05 ha of design flow leaves the prism or
-     ponds, with the culvert that carries it or "cross-drain candidate".
+   - _Cross-drain candidates._ Places where design flow of at least 0.05 ha, and at least four
+     cells (`LOW_POINT_MIN_CELLS`), leaves the prism or ponds against it. Outlets within 40 m of
+     the last along the road, on either side, are one site (`crossDrainSiteGroups`,
+     `CROSS_DRAIN_SITE_M`, the same distance route comparison prices a cross-drain by), with the
+     stretch it spans, its largest outlet and the culvert that carries it if any. Flow a culvert
+     carries never joins a site with flow it does not. On cells coarser than 2 m
+     (`DITCH_DETAIL_CELL_M`) the ditch is narrower than a cell, so candidates are a screen: the
+     panel says so and Review reads its row as not assessed rather than counting them.
    - _New ponding._ Groups of cells filled more than 0.05 m deep on the design surface
      where the existing ground did not pond.
    - _Culvert sizing._ Each culvert's catchment on both surfaces, the Rational-method peak
@@ -1102,19 +1578,24 @@ on the ground as it is with flow on the ground the road leaves behind.
 
 Rainfall intensity (50 mm/h by default), runoff C (0.35, forested hillside), pipe Manning n
 (0.024, corrugated steel), stream threshold and buffer are editable. On the plan, design
-streams are solid blue, widening with area, and existing streams are dashed. Redirected
-crossings are red lines from entry to exit, low points without a culvert amber, and new
-ponds small blue dots. The page keeps one run per road. A run is stale when that road's
+streams are solid blue, widening with area, and existing streams are dashed; zoomed out only the
+larger, convergent flow lines are drawn and the rest fade in by zoom 16 (`STREAM_ZOOM_STOPS`).
+Redirected crossings are red lines from entry to exit, and new ponds small blue dots. A
+cross-drain candidate without a culvert is a yellow sleeve along the road over its stretch, with
+a dashed yellow line across the road at its largest outlet from zoom 14.5 (`crossDrainMarks.ts`). The page keeps one run per road. A run is stale when that road's
 alignment, the road settings, the terrain or a drainage input changes; edits to other
 alternatives do not stale it. A stale run stays in the panel with a notice but is not drawn on
-the plan, whose header then reads "Drainage out of date · re-run it to show flow". The
+the plan. The
 project saves drainage inputs and compact, fingerprinted review evidence (run date, source/datum,
 crossing and culvert metrics, catchment/watershed polygons and warnings). Full grids are not saved,
 since they recompute in seconds and hold tens of megabytes. Older projects use browser input
 defaults (`pgmaps-road-drainage-settings`). Unchecksummed regional terrain requires a fresh run
 after reopening. Drain-to-point supports an arbitrary plan location and metric snap radius;
-optional watershed partitioning returns exact unions of D8 basin cells with boundary/no-data
-truncation flags. The [drainage guide](forestry-road-design/drainage.md) specifies the polygon,
+the snap policy explicitly chooses greatest contributing area or lowest pre-fill elevation.
+Optional watershed partitioning returns exact unions of D8 basin cells with boundary/no-data
+truncation flags. Users can save up to 12 compact numeric comparison runs, select a baseline,
+compare contributing/culvert areas and actual outlets, and export historical comparison evidence.
+The [drainage guide](forestry-road-design/drainage.md) specifies the polygon,
 portable-evidence and cell budgets, exports and interpretation limits.
 Selecting a drainage-table station updates linked views; focused mobile layouts also
 open the plan so the location and flow overlay can be inspected immediately.
@@ -1212,8 +1693,10 @@ instrument-specific construction stakeout package.
 - At most 500 vertical controls and 200 widening ranges per alignment.
 - Per alignment: at most 50 named templates, 200 template assignments,
   32 materials, 200 station/depth horizons, 100 culverts and 100 haul sites.
-  Same-side template overlaps and overlapping station/depth material horizons
-  are rejected. Side crossfall is −20% to 20%; template width is 0.1–50 m per side.
+  Same-side template overlaps are rejected. Material horizons may overlap in
+  station and depth: the later one replaces the earlier (`resolveHorizons`), and
+  the project file keeps them as entered. Side crossfall is −20% to 20%; template
+  width is 0.1–50 m per side.
 - Material intersections: at most 15,000,000 section-sample/layer pairs.
   Haul: at most 20,000,000 source comparisons and 20,000 emitted movements.
   Exceeding a budget returns an explicit calculation error, not truncated
@@ -1258,12 +1741,53 @@ sparse stations can miss small ditches, scarps or sharp cut/fill transitions.
 
 ## Exports and restoration
 
-The header's **Save** button opens the **Save & export** dialog. It owns project
-naming, project and line import, and all data/document exports; Files is no longer
-another sidebar tab. **Map PDF** downloads the current plan with its rendered
-terrain, roads, markers and scale. **Report PDF** writes the same report content as
-HTML, with paginated text/tables and profile/cross-section plots. Both are direct
-PDF downloads; the existing HTML report and A3 plot book remain available.
+**Save & export → Report → Designer** uses the [shared planning report controls](forestry-report-designer.md) on the active design.
+The selected report sections supply the available engineering tables. The optional
+[transport plan](forestry-road-design/exports-and-project-files.md#report-designer-and-transport-plan)
+adds annual costs, road lengths and capacity-constrained deliveries across scheduled project roads.
+The plan travels with the project file. The custom report definitions stay in the browser.
+
+The header's **Save** button opens the **Save & export** dialog. It only saves:
+the project file (with the project's name, edited on that row) and every data and
+document export. Opening a project file is under **Projects**, and road lines,
+including LandXML alignments, come in through **Import line** on the Design tab.
+Files is no longer another sidebar tab. Every output is a row in one grouped list (`exportCatalog.ts`
+holds its type, description and why it is unavailable); the selected one is
+previewed beside the list from the same content its download writes, built by
+`exportFile` in `DevForestryRoads.tsx`: documents render in a sandboxed frame,
+CSVs show their first rows, GeoJSON and shapefiles draw their geometry, and XML,
+grids and the project file show their opening lines. The report and the plot book
+are each one row with a format dropdown ("Report format": PDF or HTML,
+`EXPORT_FORMAT_FAMILIES`, `exportCatalog.ts`); each format keeps its own kind, so
+its Download label, file and last-export record are as before. The Report PDF
+previews its report page, the Plot book PDF its sheets and the Map PDF its
+captured plan. Every preview is drawn by the shared file viewers
+(`docs/shared-ui.md`, **File previews**): a PDF's pages, a picture and an HTML
+document zoom alike, and a page wider than the pane, such as a plot-book sheet, is
+fitted to the pane's width. Once the pane is about 900 px wide the output's
+settings (its setup or issue stamp) and its preview sit side by side, with no
+Preview tab (`SIDE_BY_SIDE_FOLD`, `FilesDialog.tsx`); the preview column shows the
+file in the chosen format, and the report's contents keep it on the selected
+part where it is HTML. The dialog keeps the previews it has written while the content is unchanged
+(`KEPT_PREVIEWS`, by output and `previewVersion`), so going back to an output shows
+its file at once; any change to what the files are made from drops them all. The Map
+PDF as shown is always written afresh, since it captures the plan's current view
+(`previewCacheable`). A drainage fingerprint keeps each terrain's canonical text by
+terrain object (`drainageEvidence.ts`), so the report's review no longer writes a 1 m
+grid out again for every preview. An output with nothing to write is greyed out
+with the reason: the stream register, for example, until the project has a stream. The dialog opens on the project file
+each time, since its Save button (`Save project JSON`) is what the header promises. **Map PDF** downloads the current plan with its rendered
+terrain, roads, station labels, crossing marks and scale bar. `mapImage` (`pdf.ts`)
+composes the WebGL canvas with the map's HTML overlays through html2canvas: buttons
+are left out as controls unless they sit in a marker (station labels are buttons),
+the clone is held at the on-screen size, because laid out again it grew about
+26 px and pushed the scale bar off the image, and each marker label is redrawn as
+one SVG of its box and text (`markerLabelAsSvg`), because html2canvas set the text
+about 5 px below its box and painted the translucent box over anything inside it. **Report PDF** writes the same report content as
+HTML, with paginated text/tables and profile/cross-section plots. **Plot book PDF**
+draws each plot-book sheet as vector pages on the book's paper (`plotBookPdf.ts`,
+svg2pdf.js pinned at an exact version). These are direct PDF downloads; the HTML
+report and plot book remain available.
 The plan uses the shared styled `AppSelect` for terrain display, a settings popover
 for overlays/context, and the shared collapsible `MapLegendPanel`. Fit is above zoom.
 The legend is anchored 8 px from the plan's bottom/right edges in both states;
@@ -1303,6 +1827,19 @@ terrain-fit and zoom buttons use the same 32 × 32 px size as Map display settin
   and flags; and its culverts. Fields widen to fit, numbers up to 19 characters and text up
   to 254 bytes; a value that still does not fit, or a number of 10²¹ or more, is blanked or
   cut and counted in the page notice.
+- GeoPackage and KMZ (`gisExports.ts`, writers in `src/lib/gis`): the QGIS project's layers
+  (the shapefile's three plus `context_lines` and `context_areas`), one road or every road, with a
+  `STATION` label in the road's own stationing on stations and culverts. The GeoPackage stores each
+  layer's `.qml` as QGIS's default style; the KMZ puts each road and each kind of context feature in
+  its own folder, coloured from `exportStyles.ts` as far as KML draws it, and lists what it
+  simplified. Both are refused while an input is invalid.
+- 3D surface model (`designModelExport.ts` over `designSurfaceModel.ts`): the active road's
+  subgrade and finished surface, face for face the LandXML TINs, with the ground beside the road
+  from the sections' own samples, as glTF, zipped OBJ + MTL or STL in local metres from a stated
+  origin. A picture for modelling software; the LandXML surfaces are the ones to build from.
+- **Save as…** beside Download opens the browser's save dialog (where it has one) with the name
+  Download uses (`exportFiles.ts`) and builds the same file after a place is chosen; the Map PDF and
+  the report package stay on Download only.
 - Plot book (`plotBook.ts`), configurable A3/A4 landscape with saved chapters, ranges,
   scales, subviews, label templates and schedule columns. The backward-compatible default
   remains A3 landscape in two chapters:
@@ -1338,9 +1875,18 @@ terrain-fit and zoom buttons use the same 32 × 32 px size as Map display settin
   costs, source provenance and assumptions. User text is escaped;
   the document has no scripts or network resources.
 
-The UI can import line/context GeoJSON and zipped shapefiles. Shapefile
-conversion produces geographic GeoJSON before the same geometry validation;
-check that the source's projection metadata is present and correct. Project
+The UI imports GeoJSON, zipped shapefiles, KML and KMZ through one reader
+(`spatialImport.ts`) for road lines, streams, cutblocks, existing roads and
+reference layers. [Company source-map PDFs](forestry-road-design/source-pdf-import.md) also
+provide georeferenced drawings, canopy/slope class grids with point queries and block summaries
+(exact not-drawn splits, JPEG estimates kept apart), and terrain from labelled contours, entirely in
+the browser. [Another company's sheets](forestry-road-design/map-pdf-profiles.md) need a profile.
+The plan's **Layers** pane also takes folders of shapefile
+parts. It reprojects from the file's CRS, keeps feature
+names, and asks what features are when neither the picker nor the file settles
+it; see [Bringing spatial files in](forestry-road-design/exports-and-project-files.md#bringing-spatial-files-in).
+Every imported feature then passes the same geometry validation a project file
+does. Check that the source's projection metadata is present and correct. Project
 JSON is the editable round-trip format. Importing an exported road GeoJSON as
 linework preserves its spatial vertices and names, but does not reconstruct
 independent PVIs, templates, widenings or every project field from those
@@ -1366,12 +1912,14 @@ the project remains the portable way to preserve work across browsers/devices.
 
 Meaningful unit checks cover analytical flat/cut/fill sections, slopes/ditches,
 short final intervals, circular and vertical curves, side-specific tapers,
-crossings, polygon holes, missing coverage and mass gaps. Engineering fixtures
+crossings, polygon holes, missing coverage and a mass balance carried across
+gaps. Engineering fixtures
 check asymmetric templates and superelevation, exact simultaneous width/depth
 transitions, short stepped assignments, clipped material-area conservation,
 cut-only stripping, material conversion factors, culvert skew/cover/unknowns,
-capacity-limited borrow/waste, separate volume bases and transfers prohibited
-across unsupported gaps. Cable checks cover moved supports, yarder orientation
+capacity-limited borrow/waste, separate volume bases, a nearly balanced road
+hauled across unknown ground without borrowing and wasting at once, and
+transfers stopped by an entered blocked range. Cable checks cover moved supports, yarder orientation
 and sag on the resolved span. Radial fixtures include flat ground, a valley,
 a ridge, support/interior gaps, bearing wrap, budget enforcement and adoption. Actual encoded
 GeoTIFF fixtures check PixelIsArea/PixelIsPoint centres, known bilinear values,

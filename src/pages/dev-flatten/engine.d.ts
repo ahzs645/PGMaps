@@ -60,6 +60,10 @@ export class Graph {
   m: number
   DM: number
   CM: number
+  indptr: Int32Array
+  arcFlags: Uint8Array
+  arcLen: Uint16Array
+  tree(src: number, mode: TravelMode, cost: ArrayLike<number>): { dist: Float64Array; prev: Int32Array }
   nodeFlags: Uint8Array
   head: Int32Array
   arcEdge: Int32Array

@@ -328,11 +328,12 @@ export function getMonitorNetworkValue(row: AqmapMonitorRow): string {
     .toUpperCase()
 }
 
-function toCsvValue(value: unknown): string {
+/** An API answer read by programs, so no formula guard; this module also runs in Node beside Vite's config. */
+function toCsvValue(value: unknown, delimiter: string): string {
   const text = value == null ? '' : String(value)
   const escaped = text.replace(/"/g, '""')
   const requiresQuote =
-    escaped.includes(',') || escaped.includes('\n') || escaped.includes('\r') || escaped.includes('"')
+    escaped.includes(delimiter) || escaped.includes('\n') || escaped.includes('\r') || escaped.includes('"')
   return requiresQuote ? `"${escaped}"` : escaped
 }
 
@@ -346,7 +347,7 @@ function serializeRows(rows: AqmapMonitorRow[], delimiter: string): string {
   const header = orderedKeys.join(delimiter)
   if (!rows.length) return header
 
-  const body = rows.map((row) => orderedKeys.map((key) => toCsvValue(row[key])).join(delimiter)).join('\n')
+  const body = rows.map((row) => orderedKeys.map((key) => toCsvValue(row[key], delimiter)).join(delimiter)).join('\n')
 
   return `${header}\n${body}`
 }

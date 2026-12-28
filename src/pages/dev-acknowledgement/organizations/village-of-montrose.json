@@ -1,0 +1,23 @@
+{
+  "id": "village-of-montrose",
+  "name": "Village of Montrose",
+  "sector": "municipality",
+  "framing": "single_specific",
+  "sourceUrl": "https://www.montrose.ca/wp-content/uploads/2025/01/2025-01-FMW-Accessibility-Plan-Final-2.pdf",
+  "sourceDate": "2025-01",
+  "retrieved": "2026-12-23",
+  "note": "Accessibility Plan 2025-2028, shared by Fruitvale, Montrose and Warfield; no acknowledgment was found in 2026 council minutes.",
+  "statement": "On the traditional and unceded territory of the Syilx, Secwepemc, Sinixt, and Ktunaxa Peoples, home of the South Kootenay Metis, Fruitvale, Montrose, and Warfield are bound by proximity, shared values, and a collective understanding that by working together, we can achieve more than any one village can on its own.",
+  "statementKind": "exact_excerpt",
+  "statementBasis": "plan_text",
+  "statementCaveat": "From an accessibility plan shared by Fruitvale, Montrose and Warfield.",
+  "acknowledges": ["Syilx", "Secwepemc", "Sinixt", "Ktunaxa Peoples", "South Kootenay Metis"],
+  "campuses": [
+    {
+      "name": "Village Office",
+      "latitude": 49.07907,
+      "longitude": -117.59397,
+      "acknowledges": ["Syilx", "Secwepemc", "Sinixt", "Ktunaxa Peoples", "South Kootenay Metis"]
+    }
+  ]
+}

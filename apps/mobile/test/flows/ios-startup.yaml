@@ -1,0 +1,17 @@
+# The development client must already have opened the running Metro project once.
+# A mounted map can still be covered by a native launch view. Exercise a real tap.
+appId: com.pgmaps.mobile.dev
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      id: map-tabs-.*
+    timeout: 35000
+- tapOn:
+    id: map-tab-maps
+- assertVisible: Search maps
+- assertNotVisible: Close
+- tapOn:
+    id: map-tab-explore
+- assertVisible: Search this map

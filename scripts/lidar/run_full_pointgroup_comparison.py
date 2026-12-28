@@ -23,6 +23,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--models", type=Path, required=True)
     parser.add_argument("--blas", type=Path, required=True)
+    parser.add_argument("--cache", choices=["auto", "npz", "zstd"], default="auto")
     parser.add_argument("--max-hours", type=float, default=72)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -71,6 +72,8 @@ def main():
                 str(args.models / weight),
                 "--model",
                 model,
+                "--cache",
+                args.cache,
                 "--threads",
                 "2",
             ]

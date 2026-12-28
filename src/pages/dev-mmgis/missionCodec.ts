@@ -1,8 +1,18 @@
 import type { FeatureCollection, Geometry } from 'geojson'
 import { RAMPS, type LayerStyle } from '@/lib/layerStyle'
-import { clampText, makeLayer, MAX_KEY_TEXT, MAX_TEXT, type Camera, type Mission, type MissionLayer } from './model'
+import {
+  clampText,
+  makeLayer,
+  MAX_TILE_OVERLAYS,
+  MAX_KEY_TEXT,
+  MAX_TEXT,
+  type Camera,
+  type Mission,
+  type MissionLayer,
+} from './model'
 export { clampText, MAX_KEY_TEXT, MAX_TEXT } from './model'
 import { identifyFeatures } from './featureIdentity'
+import { fromBase64Url, toBase64Url } from '@/lib/bytes'
 
 export const STORAGE_KEY = 'pgmaps:mmgis:mission:v1'
 /** Raw copy of a saved workspace this version could not read; never overwritten by autosave. */
@@ -182,9 +192,10 @@ export function parseMission(value: unknown): Mission {
     layers,
     camera: camera(m.camera),
     view: m.view as Mission['view'],
+    ...(m.hillshade === true && { hillshade: true }),
     terrain: m.terrain === true,
     time: { enabled: time.enabled === true, start, end },
-    tiles: list(m.tiles, 20).map((v) => {
+    tiles: list(m.tiles, MAX_TILE_OVERLAYS).map((v) => {
       const t = object(v),
         cog = t.cog ? object(t.cog) : null
       return {
@@ -198,6 +209,7 @@ export function parseMission(value: unknown): Mission {
         visible: t.visible === true,
         opacity: finite(t.opacity, 0, 1),
         attribution: label(t.attribution, 2000),
+        ...(t.maxZoom !== undefined && { maxZoom: Math.round(finite(t.maxZoom, 0, 24)) }),
         ...(cog
           ? {
               cog: {
@@ -225,7 +237,7 @@ export function parseMission(value: unknown): Mission {
           }
         })
       if (b.tiles !== undefined)
-        preset.tiles = list(b.tiles, 20).map((v) => {
+        preset.tiles = list(b.tiles, MAX_TILE_OVERLAYS).map((v) => {
           const t = object(v)
           return { id: text(t.id), visible: t.visible === true, opacity: finite(t.opacity, 0, 1) }
         })
@@ -241,6 +253,7 @@ export function parseMission(value: unknown): Mission {
         if (!['map', 'split', 'globe'].includes(String(b.view))) throw Error('Invalid saved site view.')
         preset.view = b.view as Mission['view']
       }
+      if (b.hillshade !== undefined) preset.hillshade = b.hillshade === true
       if (b.terrain !== undefined) preset.terrain = b.terrain === true
       return { ...preset, id: text(b.id), name: label(b.name), camera: camera(b.camera) }
     }),
@@ -257,10 +270,7 @@ export async function missionLink(mission: Mission): Promise<string> {
     throw new Error('Export this large mission as a file instead.')
   const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))
   const bytes = new Uint8Array(await new Response(stream).arrayBuffer())
-  const encoded = btoa(Array.from(bytes, (v) => String.fromCharCode(v)).join(''))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')
+  const encoded = toBase64Url(bytes)
   if (encoded.length > 30000)
     throw new Error('This mission is too large for a share link. Export the mission file instead.')
   const url = new URL(location.href)
@@ -271,7 +281,7 @@ export async function readMissionLink(hash: string): Promise<Mission | null> {
   if (!hash.startsWith('#mission=')) return null
   const encoded = hash.slice(9)
   if (encoded.length > 30000) throw new Error('This mission link is too large.')
-  const bytes = Uint8Array.from(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')), (v) => v.charCodeAt(0))
+  const bytes = fromBase64Url(encoded)
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()
   const chunks: Uint8Array[] = []
   let size = 0
