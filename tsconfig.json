@@ -42,7 +42,8 @@
     }
   },
   "include": [
-    "src"
+    "src",
+    "packages/geo-toolkit/src/map/layers/earcut.d.ts"
   ],
   "references": [
     {
