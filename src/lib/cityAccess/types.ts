@@ -35,6 +35,8 @@ export type Service = {
   who: Who
   everyday?: boolean
   places: { name: string; point: LonLat }[]
+  /** The place that serves each block, by its order in `places`; -1 for the nearest. Only where zones decide it. */
+  zone?: number[]
   times: Record<Season, ServiceTimes>
 }
 
@@ -45,6 +47,8 @@ export type CityAccess = {
   city: string
   name: string
   built: {
+    /** Goes up with every published build. docs/city-access.md says what changed. */
+    release: string
     timetable: string
     streets: string
     census: string

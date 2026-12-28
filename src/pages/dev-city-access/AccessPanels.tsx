@@ -214,6 +214,9 @@ export function BlockDetails({ city, block, modes, season }: BlockProps) {
               <KeyValueRows
                 variant="grid"
                 rows={[
+                  ...(service.zone && service.zone[block] >= 0
+                    ? [{ label: 'Catchment', value: service.places[service.zone[block]].name }]
+                    : []),
                   { label: 'Walk', value: minutesText(times.walk[block]) },
                   { label: 'Bus or walk', value: minutesText(times.bus[block]) },
                   { label: 'Calm cycling', value: minutesText(times.calm[block]) },

@@ -53,6 +53,14 @@ export function buildOrder(
     return wanted ? within / wanted : 0
   }
 
+  // No street further away than the furthest ride that counts can be part of one, so the search stops there.
+  const limits = rides.map(({ standard, people, near, times }) =>
+    origins.reduce(
+      (most, { node }, i) => (people[i] && near[i] ? Math.max(most, times[node]) : most),
+      standard * MINUTE,
+    ),
+  )
+
   const build = (link: number, partner?: number) => {
     const { arcs } = links[link]
     addArcs(overlay, arcs)
@@ -62,7 +70,7 @@ export function buildOrder(
     const helped = new Set<number>()
     rides.forEach((ride, r) => {
       const times = current[r]
-      const changed = improveTimes(graph, overlay, times, arcs)
+      const changed = improveTimes(graph, overlay, times, arcs, limits[r])
       for (const [node, before] of changed)
         for (const origin of byNode.get(node) ?? []) {
           gain += shorter(ride, origin, before, times[node])
@@ -107,7 +115,7 @@ export function buildOrder(
       if (!known || known.looked.some((node) => stale[r][node])) {
         const times = current[r]
         addArcs(overlay, candidate.arcs)
-        const changed = improveTimes(graph, overlay, times, candidate.arcs)
+        const changed = improveTimes(graph, overlay, times, candidate.arcs, limits[r])
         removeArcs(overlay, candidate.arcs)
         let added = 0
         for (const [node, before] of changed) {

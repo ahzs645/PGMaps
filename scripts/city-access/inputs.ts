@@ -20,6 +20,8 @@ type Rule = {
 }
 export type CityConfig = {
   id: string
+  /** Goes up with every published build. */
+  release: string
   name: string
   inputs: {
     blocks: string
@@ -66,6 +68,8 @@ export type CityConfig = {
     find?: Rule[]
     /** Pattern to the name a customer knows, for a source that has the company's or a misspelling. */
     names?: Record<string, string>
+    /** Areas each served by the place they are named after, and the property with that name. */
+    zones?: { path: string; name: string }
   })[]
   goals: { id: string; label: string; description: string; services: string[]; quintiles?: number[] }[]
   /** Other assumptions to build the order with. Ranges are drawn from evenly, `spread`s from a bell curve. */

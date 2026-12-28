@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { MapPinned } from 'lucide-react'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { NumberKinds } from '@/components/map/NumberKinds'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
 import { CheckboxField, SelectField } from '@/components/ui/form-field'
@@ -235,6 +236,11 @@ function Method({ city: { built, blocks } }: { city: CityAccess }) {
       label="How it is worked out"
       contentClassName="space-y-2 text-xs leading-5 text-muted-foreground"
     >
+      <NumberKinds
+        recorded="People, streets, bus timetable, school catchments, proposed links, crashes"
+        estimated="Travel times, who misses out, the build order"
+        assumed="Traffic, crossing waits, walking and riding speeds, how much snow slows them"
+      />
       <p>
         Trips start from up to five street points in each of {formatNumber(blocks.id.length)} census blocks, home to{' '}
         {formatNumber(people)} people. Walking is {built.walkKmh} km/h. Bus trips use the timetable for{' '}
@@ -252,15 +258,17 @@ function Method({ city: { built, blocks } }: { city: CityAccess }) {
       </p>
       <p>
         A clinic open to anyone sees people without a family doctor: the Urgent and Primary Care Centre and the Salveo
-        walk-in. Family doctors’ clinics are listed apart, since the ones that say so are not taking patients.
-        Superstore and grocery chains count as supermarkets; Walmart, Costco and corner stores do not.
+        walk-in. Family doctors’ clinics are listed apart, since the ones that say so are not taking patients. Children
+        go to the school whose catchment they live in, or the nearest where the city’s map shows none. Superstore and
+        grocery chains count as supermarkets; Walmart, Costco and corner stores do not.
       </p>
       <p>
         The build order was worked out again {built.tests.runs} times with other speeds, waits, costs and choices of
         what counts. A firm link is among the first {built.tests.first} in at least 80% of them.
       </p>
       <p>
-        {built.census}. Streets: {built.streets}. Links: {built.links}. Crashes: {built.crashes}.
+        {built.census}. Streets: {built.streets}. Links: {built.links}. Crashes: {built.crashes}. Release{' '}
+        {built.release}. <ExternalLink href={withBase(`/data/city-access/${CITY}.json`)}>Download</ExternalLink>
       </p>
       <p>
         The approach follows <ExternalLink href="https://www.betterplaces.auckland.ac.nz/">TEAM and SPAN</ExternalLink>{' '}

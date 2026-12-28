@@ -62,6 +62,9 @@ people with grips on their shoes walked 0 to 13% slower than on concrete
 ([Larsson and others, 2019](https://pmc.ncbi.nlm.nih.gov/articles/PMC6678553/)). Buses keep to the
 timetable here, which they may not.
 
+**Schools** go by catchment: a trip is to the school whose zone the block's middle is in, by
+every way of travelling, and the build order for schools counts the ride there. Blocks in no zone go to the nearest.
+
 **The bus** runs the whole timetable for one weekday, leaving every minute of the window: 10:00 to
 14:00, or 7:00 to 9:00 for schools and campuses. The figure is the middle time, so it includes the
 usual wait, and walking all the way when that is quicker. The best minute is kept too: it separates
@@ -121,8 +124,8 @@ Built 28 December 2026 with the timetable for 7 October 2026. Shares of people w
 | Family doctor's clinic, the nearest            |           45% |             34% |        41% |                         28% |
 | Pharmacy                                       |           69% |             50% |        66% |                         43% |
 | Library                                        |           30% |             10% |        24% |                          7% |
-| Elementary school (children 5–12)              |           76% |             47% |        67% |                         40% |
-| Secondary school (13–17)                       |           76% |             63% |        69% |                         54% |
+| Elementary school (children 5–12)              |           72% |             43% |        65% |                         37% |
+| Secondary school (13–17)                       |           75% |             58% |        67% |                         48% |
 | UNBC or CNC                                    |           62% |             57% |        58% |                         50% |
 
 - **The clinic decides the everyday figure.** Two places see anyone, one downtown and one on Ferry
@@ -155,8 +158,10 @@ Built 28 December 2026 with the timetable for 7 October 2026. Shares of people w
   licences, HealthLinkBC and a directory. Clinics open and close to new patients within months: check
   before using either list.
 - **Supermarkets** are Save-On-Foods, Superstore and Buy-Low. Walmart and Costco are left out.
-- **Schools** are the nearest regular public one in School District 57. The city publishes catchments and they are
-  not used yet; French immersion, choice and independent schools are not counted. The provincial file calls
+- **Schools** are the regular public one whose catchment, on the city's open map, a child lives in. That is not
+  the nearest for a third of elementary children. The map has no elementary catchment for 13% of them, in West Bowl,
+  Heritage, College Heights and the southwest, so they go to the nearest school. Check a catchment with School
+  District 57 before relying on it. French immersion, choice and independent schools are not counted. The provincial file calls
   Duchess Park and Prince George Secondary elementary schools; they go by their names here.
 - **Link names** are the commonest street name in OpenStreetMap along the line, so they can differ
   from the plan's. The plan does not say what kind of facility each link would be, or its cost.

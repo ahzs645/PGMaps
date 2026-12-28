@@ -54,7 +54,7 @@ function assumptions(config: CityConfig, links: number): Assumed[] {
 async function buildCity(config: CityConfig) {
   const started = Date.now()
   console.log(config.name)
-  const { transit, blocks, middles, areaOf, groups, places, counts, quintile, busesAnHour, links } = cityModel(
+  const { transit, blocks, middles, areaOf, groups, places, zones, counts, quintile, busesAnHour, links } = cityModel(
     config,
     (line) => console.log(`  ${line}`),
   )
@@ -69,6 +69,7 @@ async function buildCity(config: CityConfig) {
     who: service.who,
     ...(service.everyday && { everyday: true }),
     places: places[i].map(({ name, point }) => ({ name, point: [round(point[0], 5), round(point[1], 5)] })),
+    ...(zones[i] && { zone: zones[i] }),
     times: { usual: times[0][i], winter: times[1][i] },
   }))
   const [usual, ...runs] = orders
@@ -106,6 +107,7 @@ async function buildCity(config: CityConfig) {
     city: config.id,
     name: config.name,
     built: {
+      release: config.release,
       timetable: transit.meta.referenceDate,
       streets: config.labels.streets,
       census: config.labels.census,

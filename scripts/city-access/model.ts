@@ -4,7 +4,7 @@ import type { Feature, MultiPolygon, Polygon } from 'geojson'
 import { buildOrder, type Ride } from '../../src/lib/cityAccess/buildOrder'
 import { busScanner } from '../../src/lib/cityAccess/busTimes'
 import { addCrossings } from '../../src/lib/cityAccess/crossings'
-import { groupArcs, timesFrom, type Arc } from '../../src/lib/cityAccess/network'
+import { groupArcs, timesFrom, type Arc, type Arcs } from '../../src/lib/cityAccess/network'
 import { UNREACHED, type LonLat, type Season, type Service, type ServiceTimes } from '../../src/lib/cityAccess/types'
 import type { TransitData } from '../../src/pages/dev-transit/types'
 import { readCycling, readLinks, usualRiding, type Riding } from './cycling'
@@ -13,6 +13,8 @@ import { censusTable, findPlaces, readFeatures, readJson, type CityConfig } from
 import { cityStreets, crossingWaits } from './streets'
 
 type Area = Feature<Polygon | MultiPolygon>
+
+type Seed = [node: number, seconds: number]
 
 /** One set of assumptions to order the links by. */
 export type Assumed = {
@@ -83,6 +85,26 @@ function samplePoints(block: Area, streets: PointIndex, points: LonLat[], config
     chosen.push(inside.reduce((best, index) => (apart(index) > apart(best) ? index : best)))
   }
   return chosen
+}
+
+const plain = (name: string) => name.toLowerCase().replace(/[^a-z]/g, '')
+
+/** The place whose zone each block is in, -1 where the block is in none. */
+function zoneOf(
+  { path, name }: { path: string; name: string },
+  places: Service['places'],
+  middles: LonLat[],
+  log: (line: string) => void,
+) {
+  const zones = (readFeatures(path) as Area[]).map((area) => {
+    const named = String(area.properties?.[name])
+    const place = places.findIndex((one) => plain(one.name) === plain(named))
+    if (place < 0) throw new Error(`No place is called ${named}, which has a zone in ${path}`)
+    return { area, place }
+  })
+  for (const [i, place] of places.entries())
+    if (!zones.some((zone) => zone.place === i)) log(`${place.name} has no zone`)
+  return middles.map((middle) => zones.find(({ area }) => booleanPointInPolygon(middle, area))?.place ?? -1)
 }
 
 /** Everything read and joined for a city, and the two slow questions asked of it. */
@@ -173,23 +195,38 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
       ),
     )
   const limit = config.limitMinutes * 60
+  const seedsAt = (index: PointIndex, points: LonLat[]) =>
+    points.map((point): Seed[] => {
+      const nearest = index.within(point, config.walk.snapMetres)[0]
+      return nearest ? [[nearest.index, nearest.metres / walking]] : []
+    })
   const services = config.services.map((service) => {
     const places = findPlaces(service)
-    const seeds = (index: PointIndex, reach: number) =>
-      places.flatMap(({ name, point }): [number, number][] => {
-        const nearest = index.within(point, reach)[0]
-        if (nearest) return [[nearest.index, nearest.metres / walking]]
+    const seeds = (index: PointIndex) =>
+      seedsAt(
+        index,
+        places.map(({ point }) => point),
+      ).map((seed, i) => {
         // The walking network stops where the buses do.
-        log(`${name} is off the ${index === streets ? 'walking' : 'cycling'} network`)
-        return []
+        if (!seed.length) log(`${places[i].name} is off the ${index === streets ? 'walking' : 'cycling'} network`)
+        return seed
       })
-    return {
-      config: service,
-      places,
-      walkSeeds: seeds(streets, config.walk.snapMetres),
-      rideSeeds: seeds(rideStreets, config.walk.snapMetres),
-    }
+    const walkSeeds = seeds(streets)
+    const rideSeeds = seeds(rideStreets)
+    const zone = service.zones && zoneOf(service.zones, places, middles, log)
+    const near = (seed: Seed[][], one: number) => (one < 0 ? seed.flat() : seed[one])
+    // Every block goes to the nearest place, or the ones in a zone to its own.
+    const targets = [...new Set(zone ?? [-1])].map((one) => ({
+      walkSeeds: near(walkSeeds, one),
+      rideSeeds: near(rideSeeds, one),
+      serves: blocks.map((_, block) => (zone?.[block] ?? -1) === one),
+    }))
+    const targetOf = blocks.map((_, block) => targets.findIndex(({ serves }) => serves[block]))
+    return { config: service, places, zone, targets, targetOf }
   })
+  const targets = services.flatMap((service, i) => service.targets.map((target) => ({ ...target, service: i })))
+  const firstTarget = services.map((_, i) => targets.findIndex(({ service }) => service === i))
+  const targetFor = (service: number, block: number) => firstTarget[service] + services[service].targetOf[block]
 
   const departures = (window: Service['window']) => {
     const [from, to] = config.windows[window].map(seconds)
@@ -197,14 +234,22 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
   }
   const at = new Map(starts.map((node, i) => [node, i]))
   /** A block's figure is the middle one of its starting points. */
-  const blockMinutes = (time: (node: number, start: number) => number) =>
-    samples.map((nodes) => {
-      const value = nodes.length ? median(nodes.map((node) => time(node, at.get(node)!))) : Infinity
+  const blockMinutes = (time: (node: number, start: number, block: number) => number) =>
+    samples.map((nodes, block) => {
+      const value = nodes.length ? median(nodes.map((node) => time(node, at.get(node)!, block))) : Infinity
       return value <= limit ? round(value / 60) : UNREACHED
     })
-  const kilometres = services.map(({ places }) =>
-    middles.map((middle) => round(Math.min(...places.map(({ point }) => metresBetween(middle, point))) / 1000, 2)),
+  const kilometres = services.map(({ places, zone }) =>
+    middles.map((middle, block) => {
+      const own = zone && zone[block] >= 0 ? [places[zone[block]]] : places
+      return round(Math.min(...own.map(({ point }) => metresBetween(middle, point))) / 1000, 2)
+    }),
   )
+  /** The targets anyone at a starting point goes to. */
+  const wantedAt = starts.map(() => new Set<number>())
+  samples.forEach((nodes, block) => {
+    for (const node of nodes) services.forEach((_, i) => wantedAt[at.get(node)!].add(targetFor(i, block)))
+  })
 
   /** Every service's times from every block, for every minute of its window. */
   const timesIn = (season: Season): ServiceTimes[] => {
@@ -212,7 +257,7 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
     const { calm, any } = cycling.network({ ...usualRiding(config), season })
     const pace = walking * (season === 'winter' ? config.winter.walk.cleared : 1)
     const scan = busScanner({ ...transit, meta: { ...transit.meta, walkMetersPerSecond: pace } })
-    const onward = services.map(({ walkSeeds }) => {
+    const onward = targets.map(({ walkSeeds }) => {
       const walk = timesFrom(walks, walkSeeds)
       // Nearest first, so the search for the best stop can end early.
       const egress = transit.stops
@@ -221,14 +266,14 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
         .sort((a, b) => a.time - b.time)
       return { walk, egress }
     })
-    const reachable = starts.map((start) => {
+    const reachable = starts.map((start, s) => {
       const onFoot = timesFrom(walks, [[start, 0]], limit)
       const access = Float64Array.from(transit.stops, ({ access: near }) =>
         near ? onFoot[near[0]] + near[1] / pace : Infinity,
       )
-      const minutes = services.map((): number[] => [])
+      const minutes = targets.map((): number[] => [])
       for (const window of ['peak', 'offpeak'] as const) {
-        const wanted = services.flatMap((service, i) => (service.config.window === window ? [i] : []))
+        const wanted = [...wantedAt[s]].filter((i) => services[targets[i].service].config.window === window)
         for (const departure of departures(window)) {
           const arrival = scan(access, departure, limit)
           for (const i of wanted) {
@@ -241,16 +286,19 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
           }
         }
       }
-      return minutes.map((all) => ({ bus: median(all), busBest: Math.min(...all) }))
+      return minutes.map((all) => (all.length ? { bus: median(all), busBest: Math.min(...all) } : null))
     })
-    return services.map(({ rideSeeds }, i) => {
-      const ride = (times: Float64Array) => blockMinutes((node) => times[rideNode.get(node)!] ?? Infinity)
+    return services.map((service, i) => {
+      const ride = (graph: Arcs) => {
+        const times = service.targets.map(({ rideSeeds }) => timesFrom(graph, rideSeeds))
+        return blockMinutes((node, _, block) => times[service.targetOf[block]][rideNode.get(node)!] ?? Infinity)
+      }
       return {
-        walk: blockMinutes((node) => onward[i].walk[node]),
-        bus: blockMinutes((_, start) => reachable[start][i].bus),
-        busBest: blockMinutes((_, start) => reachable[start][i].busBest),
-        calm: ride(timesFrom(calm, rideSeeds)),
-        ride: ride(timesFrom(any, rideSeeds)),
+        walk: blockMinutes((node, _, block) => onward[targetFor(i, block)].walk[node]),
+        bus: blockMinutes((_, start, block) => reachable[start][targetFor(i, block)]!.bus),
+        busBest: blockMinutes((_, start, block) => reachable[start][targetFor(i, block)]!.busBest),
+        calm: ride(calm),
+        ride: ride(any),
         km: kilometres[i],
       }
     })
@@ -280,9 +328,9 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
     const { calm, any } = cycling.network(riding)
     const added = candidates(riding).map(({ km, arcs }, i) => ({ km: km * cost[i], arcs }))
     const times = new Map(
-      services.map(({ config: { id }, rideSeeds }) => [
+      services.map(({ config: { id }, targets: all }) => [
         id,
-        { calm: timesFrom(calm, rideSeeds), any: timesFrom(any, rideSeeds) },
+        all.map(({ rideSeeds }) => ({ calm: timesFrom(calm, rideSeeds), any: timesFrom(any, rideSeeds) })),
       ]),
     )
     return config.goals.map((goal) => {
@@ -294,16 +342,17 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
               return node < 0 ? [] : [{ node, block, share: 1 / nodes.length }]
             }),
       )
-      const rides = goal.services.map((id): Ride => {
-        const service = config.services.find((one) => one.id === (instead[id] ?? id))!
-        const { calm: gentle, any: quickest } = times.get(service.id)!
-        return {
+      const rides = goal.services.flatMap((id): Ride[] => {
+        const { config: service, targets: all } = services.find((one) => one.config.id === (instead[id] ?? id))!
+        return times.get(service.id)!.map(({ calm: gentle, any: quickest }, t) => ({
           times: gentle,
           standard: service.standard,
-          people: origins.map(({ block, share: part }) => counts[service.who][block] * part * (weight[id] ?? 1)),
+          people: origins.map(({ block, share: part }) =>
+            all[t].serves[block] ? counts[service.who][block] * part * (weight[id] ?? 1) : 0,
+          ),
           // Too far to ride on any street is too far for a new link to change.
           near: origins.map(({ node }) => quickest[node] <= rideMinutes * 60),
-        }
+        }))
       })
       return buildOrder(calm, origins, rides, added, { pairs, most })
     })
@@ -316,12 +365,19 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
     areaOf,
     groups,
     places: services.map(({ places }) => places),
+    zones: services.map(({ zone }) => zone),
     counts,
     quintile,
     busesAnHour: samples.map((nodes) =>
       nodes.length ? round(median(nodes.map((node) => buses[at.get(node)!])), 2) : 0,
     ),
     links,
+    /** Minutes by calm streets from each block to the nearest of some points. */
+    calmRideTo(points: LonLat[]) {
+      const { calm } = cycling.network(usualRiding(config))
+      const times = timesFrom(calm, seedsAt(rideStreets, points).flat())
+      return blockMinutes((node) => times[rideNode.get(node)!] ?? Infinity)
+    },
     timesIn,
     orders,
   }

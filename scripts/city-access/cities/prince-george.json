@@ -1,5 +1,6 @@
 {
   "id": "prince-george",
+  "release": "2026-12-28",
   "name": "Prince George",
   "inputs": {
     "blocks": "vendor:census/output/prince_george_db.geo.json",
@@ -170,11 +171,15 @@
             "districtNumber": "^057$"
           },
           "not": {
-            "name": "Secondary|Montessori|Lac Des Bois|Nusdeh Yoh|Buckhorn|Nukko Lake|Pineview"
+            "name": "Secondary|Montessori|Lac Des Bois|Nusdeh Yoh|Buckhorn|Nukko Lake"
           },
           "name": "name"
         }
-      ]
+      ],
+      "zones": {
+        "path": "vendor:citypg/output-boundaries/CityPG/elementary_school_catchments.geojson",
+        "name": "SchoolName"
+      }
     },
     {
       "id": "secondary",
@@ -194,7 +199,11 @@
           },
           "name": "name"
         }
-      ]
+      ],
+      "zones": {
+        "path": "vendor:citypg/output-boundaries/CityPG/secondary_school_catchments.geojson",
+        "name": "SchoolNam"
+      }
     },
     {
       "id": "tertiary",
@@ -219,7 +228,7 @@
     {
       "id": "schools",
       "label": "School trips",
-      "description": "Children’s rides to the nearest elementary and secondary school.",
+      "description": "Children’s rides to the elementary and secondary school for where they live.",
       "services": ["elementary", "secondary"]
     },
     {
