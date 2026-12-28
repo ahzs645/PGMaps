@@ -8,8 +8,9 @@
  * | Place | `view` | `guides` |
  * | --- | --- | --- |
  * | Terrain (visual quality) | a picture drawn by a worker, `live: false` | the terrain's skyline |
- * | Building from outside (campus) | a running 3D engine, `live: true` | walls, windows, rooflines |
- * | Inside a building (not built) | a running 3D engine, `live: true` | door frames, floor and ceiling lines |
+ * | Building from outside (campus) | a running 3D engine, `live: true` | walls, windows, rooflines, roads, curbs |
+ * | Inside a building (campus) | a running 3D engine, turned once a drag ends | walls, doorways, steps |
+ * | A panorama (campus) | a running 3D engine, `live: true`, with `PanoramaView` as the photo | as for the place it is in |
  *
  * What the parts do **not** assume, and must not start to:
  *

@@ -102,6 +102,21 @@ describe('a floor for someone who stands on it', () => {
     expect(levels('ceiling', x, z).every((height) => height > 12)).toBe(true)
   })
 
+  it('has no wall between the main hall and the great stairs', () => {
+    // Floor 2's drawing closes its opening over them with sides that go down to Floor 1.
+    const { positions: p } = parts.find(({ id }) => id === 'floor')!
+    let tall = 0
+    for (let i = 0; i < p.length; i += 9) {
+      const heights = [p[i + 1], p[i + 4], p[i + 7]].map((y) => y - ground.floor1)
+      const wide = Math.max(
+        Math.hypot(p[i] - p[i + 3], p[i + 2] - p[i + 5]),
+        Math.hypot(p[i] - p[i + 6], p[i + 2] - p[i + 8]),
+      )
+      if (Math.min(...heights) < 0.1 && Math.max(...heights) > 4.3 && wide > 20) tall++
+    }
+    expect(tall).toBe(0)
+  })
+
   it('leaves the doorways open', () => {
     let [doors, through] = [0, 0]
     for (const [a, b] of mainOpenings(first)) {

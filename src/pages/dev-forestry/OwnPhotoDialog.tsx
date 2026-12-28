@@ -27,6 +27,7 @@ import {
   Square,
 } from 'lucide-react'
 
+import { PHOTO_WINDOW_CLASS } from '@/components/photo-matching/PhotoLayers'
 import { PHOTO_TONE_DOT } from '@/components/photo-matching/photoTone'
 import { PairMarks } from '@/components/photo-matching/PointPairs'
 import { Button } from '@/components/ui/button'
@@ -307,7 +308,7 @@ export function OwnPhotoDialog({ photo, actions }: { photo: FieldPhotoState; act
         size="xl"
         // One height for every tab and photo: the window does not grow and shrink as cards come and go, and the
         // Camera tab's picture has a set space to fit.
-        className="workspace-sm:h-[92dvh] workspace-sm:max-w-6xl"
+        className={PHOTO_WINDOW_CLASS}
         title={ownPhotos.length > 1 ? 'Line up photos of my own' : 'Line up a photo of my own'}
         subtitle={
           own

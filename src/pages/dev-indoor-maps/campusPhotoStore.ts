@@ -9,6 +9,7 @@ import { readPairs } from '@/lib/photoMatching/pointPairs'
 import { indexedDbStore } from '@/lib/state/web/indexedDbStore'
 import type { Camera, Spot } from './campusPhoto'
 import type { Shot, ShotSource } from './campusShot'
+import { storeys } from './campusMarks'
 import type { Venue } from './mapFloors'
 
 /** `siteStorage.ts` lists it for the storage dialog. */
@@ -21,7 +22,7 @@ const place = (store: 'session' | 'photos') => ({
 })
 const SESSION = 'session'
 
-export type KeptShot = Pick<Shot, 'pose' | 'source' | 'points' | 'eye' | 'accepted'> & { name: string }
+export type KeptShot = Pick<Shot, 'floor' | 'pose' | 'source' | 'points' | 'eye' | 'accepted'> & { name: string }
 export type CampusSession = {
   venue: Venue
   /** Names this set's files, so a record is never read with another set's photos. */
@@ -62,8 +63,10 @@ export function readSession(raw: unknown): CampusSession | null {
     const source = SOURCES.find((s) => s === shot.source)
     const agreed = readPose(shot.accepted?.pose)
     const eye = shot.eye as Partial<Spot> | undefined
+    const floor = storeys.find((storey) => storey === shot.floor)
     return {
       name: typeof shot.name === 'string' ? shot.name : '',
+      ...(floor ? { floor } : {}),
       ...(pose ? { pose, source } : {}),
       ...(eye && finite(eye.lng) && finite(eye.lat) && finite(eye.elevation) ? { eye: eye as Spot } : {}),
       points: readPairs(shot.points) ?? undefined,
@@ -84,8 +87,9 @@ export function readSession(raw: unknown): CampusSession | null {
 export const sessionOf = (venue: Venue, batch: string, shots: readonly Shot[]): CampusSession => ({
   venue,
   batch,
-  shots: shots.map(({ file, pose, kept, source, points, eye, accepted }) => ({
+  shots: shots.map(({ file, floor, pose, kept, source, points, eye, accepted }) => ({
     name: file.name,
+    floor,
     // Before a photo is read again its camera is still the kept one.
     pose: pose ?? kept,
     source,

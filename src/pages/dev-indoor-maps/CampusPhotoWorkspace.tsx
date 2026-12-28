@@ -26,7 +26,7 @@ import { resizedCamera } from '@/lib/photoMatching/surfaceProjection'
 import { useRead } from '@/lib/state/web/hooks'
 import { cameraFromEye, campusViewInRange, metresUnderground, type Camera as Pose, type Spot } from './campusPhoto'
 import { CampusPhotoCandidates } from './CampusPhotoCandidates'
-import { CampusPhotoCompare } from './CampusPhotoCompare'
+import { CampusPhotoCompare, type ModelLook } from './CampusPhotoCompare'
 import CampusPhotoDialog from './CampusPhotoDialog'
 import { campusPhotoEdges } from './campusPhotoEdges'
 import { CampusPhotoPlan } from './CampusPhotoPlan'
@@ -49,6 +49,7 @@ import type { GroundHeight } from './campusGround'
 import type { OverlapRequest } from './campusOverlap'
 import type { Venue } from './mapFloors'
 import { belowToolbar } from './mobileToolbar'
+import { server } from './photos/photoServer'
 import { libraryShots, sendToLibrary, type LibraryShots } from './photos/matchLibrary'
 import {
   buildingSearchAtom,
@@ -61,11 +62,13 @@ import {
   wallIdle,
 } from './state/web'
 import { useCampusSession } from './useCampusSession'
+import { useRealisticModel } from './walk/ModelPicture'
 import { WindowComparisonDialog } from './WindowComparisonDialog'
 
 function LoadShot({
   file,
   saved,
+  byPhone,
   kept,
   model,
   ground,
@@ -73,6 +76,7 @@ function LoadShot({
 }: {
   file: File
   saved?: MatchedCamera
+  byPhone?: { error?: number }
   kept?: Pose
   model: Model
   ground?: GroundHeight
@@ -82,6 +86,13 @@ function LoadShot({
   const done = useEffectEvent((photo: Photo) => {
     if (kept) {
       change({ photo, pose: kept })
+      return
+    }
+    if (saved && byPhone) {
+      const pose = cameraFromEye(photo, spot(saved), saved)
+      const exif = { ...photo.exif, horizontalErrorMeters: byPhone.error }
+      const request = search(model, { ...photo, exif }, spot(saved), false, pose)
+      change({ photo, pose, source: 'GPS', request })
       return
     }
     if (saved) {
@@ -378,6 +389,9 @@ function Workspace({
     .slice(0, 2)
   const pose = active?.pose
   const photo = active?.photo
+  const [look, setLook] = useState<ModelLook>('realistic')
+  // Built once for all the photos of the set.
+  const realistic = useRealisticModel(active?.floor, false, look === 'realistic' && !!pose)
   const landmarks = useMemo(() => {
     const layer = (name: 'edges' | 'revit') =>
       model.venue === 'main'
@@ -725,6 +739,7 @@ function Workspace({
             <LoadShot
               key={i}
               saved={shot.saved}
+              byPhone={shot.byPhone}
               kept={shot.kept}
               file={shot.file}
               model={model}
@@ -745,6 +760,11 @@ function Workspace({
               photo={photo}
               pose={pose}
               model={model}
+              look={look}
+              onLook={setLook}
+              realistic={realistic}
+              floor={active.floor}
+              onFloor={(floor) => update({ floor })}
               adjust={(p) => update({ pose: p, request: undefined, source: 'adjusted' })}
             />
           </div>
@@ -825,7 +845,9 @@ function PhotoSet({ from, missing }: { from?: LibraryShots; missing: boolean }) 
   const [ids, setIds] = useState(from?.ids)
   const [sent, setSent] = useState('')
   const [cameraFileToOpen, openCameras] = useState<File>()
-  const [warning, warn] = useState(missing ? 'That photo is not in this browser. Add it to the photo map first.' : '')
+  const [warning, warn] = useState(
+    missing ? `That photo is not ${server ? 'on this server' : 'in this browser'}. Add it to the photo map first.` : '',
+  )
   function open(files: File[]) {
     const cameras = files.filter((f) => /\.json$/i.test(f.name))
     const photos = files.filter((f) => !cameras.includes(f))
@@ -862,7 +884,7 @@ function PhotoSet({ from, missing }: { from?: LibraryShots; missing: boolean }) 
         `${photos.length === 1 ? 'The photo is' : `${photos.length} photos are`} ${added ? 'on' : 'saved to'} the photo map.`,
       )
     } catch {
-      setSent('The photo map could not be saved in this browser.')
+      setSent(`The photo map could not be saved ${server ? 'on the server' : 'in this browser'}.`)
     }
   }
   const chooser = (

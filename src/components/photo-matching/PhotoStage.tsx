@@ -45,7 +45,8 @@ export function PhotoStage({
   testId?: string
 }) {
   const stage = useRef<HTMLDivElement>(null)
-  const space = useElementSize(stage)
+  // The box's own size: as it stands on screen it is smaller while a window opens, and nothing says when that ends.
+  const space = useElementSize(stage, { box: 'content' })
   // Where the pointer is over either picture set side by side, as a share of the picture: marked on both.
   const [cursor, setCursor] = useState<FramePoint | null>(null)
   const { zoomView, setZoomView, zoomed, photoStyle } = comparison
@@ -91,9 +92,12 @@ export function PhotoStage({
                 onPointerLeave={() => setCursor(null)}
                 data-testid={testId && `${testId}-${which}`}
               >
+                {/* Either picture is what is dragged. The photo stays, and what is drawn over it goes along. */}
                 {which === 'photo' ? (
-                  <div className="absolute inset-0" style={photoStyle}>
-                    {photo}
+                  <div className={turning.className} {...turning.bindings}>
+                    <div className="absolute inset-0" style={photoStyle}>
+                      {photo}
+                    </div>
                   </div>
                 ) : (
                   view && (

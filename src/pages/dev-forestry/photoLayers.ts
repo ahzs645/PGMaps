@@ -15,8 +15,8 @@
 import { catalogueEntry } from '@/lib/forestry/blockSheet/symbolCatalogue'
 import { LABEL_HALO } from '@/lib/forestry/blockSheet/styles'
 import { findPreset, VIA_STYLE_PRESETS, VQO_ZONE_ROLES, type ViaRole } from '@/lib/forestry/viaFigure/presets'
-import type { StrokeStyle } from '@/lib/mapSheet/drawOps'
-import { scaleStroke, type PointSymbol, type SheetSymbol } from '@/lib/mapSheet/symbols'
+import { photoStrokes } from '@/lib/photoMatching/photoDraw'
+import type { PointSymbol, SheetSymbol } from '@/lib/mapSheet/symbols'
 
 import { INVENTORY_COLORS, VIEW_OF_INTEREST_COLORS } from './planMapStyle'
 
@@ -437,38 +437,5 @@ export function customLayerVisibility(
   )
 }
 
-/**
- * Symbol sizes are points at print, measured on figures whose image was 900 pt wide (`presets.ts`). Scaling them by
- * the photo's width over that keeps a stroke the same share of the picture on the photo as on the sheet.
- */
-export const PHOTO_SYMBOL_REFERENCE_WIDTH_POINTS = 900
-export const photoSymbolScale = (photoWidth: number) => photoWidth / PHOTO_SYMBOL_REFERENCE_WIDTH_POINTS
-
-/**
- * The strokes an overlay run is drawn with, scaled to the photo: a line's layers, an area's outline (or its fill
- * colour as a line, for a style that marks blocks by fill alone), a marker's colour. The overlay's runs are open
- * pieces of an outline, so an area's fill and hatches are not drawn by these; a tint goes through `pixelsInFeature`.
- * The optional hidden-line aid uses a round dot every two widths.
- */
-/** Width a run takes from a symbol with no stroke of its own: the A sheets' outline width, points. */
-const RUN_WIDTH_POINTS = 0.96
-
-export function photoStrokes(symbol: SheetSymbol, k: number, hidden = false, opacity = 1): StrokeStyle[] {
-  const base: StrokeStyle[] =
-    symbol.kind === 'line'
-      ? symbol.layers.map(({ offset: _offset, ...stroke }) => stroke)
-      : symbol.kind === 'area'
-        ? symbol.outline.length
-          ? symbol.outline.map(({ inside: _inside, ...stroke }) => stroke)
-          : symbol.fill
-            ? [{ color: symbol.fill, width: RUN_WIDTH_POINTS, opacity: symbol.fillOpacity }]
-            : []
-        : symbol.kind === 'point'
-          ? [{ color: symbol.color, width: RUN_WIDTH_POINTS }]
-          : [{ color: symbol.color, width: RUN_WIDTH_POINTS, opacity: symbol.opacity }]
-  return base.map((stroke) => {
-    const scaled = scaleStroke(stroke, k)
-    if (!hidden) return opacity === 1 ? scaled : { ...scaled, opacity: (scaled.opacity ?? 1) * opacity }
-    return { ...scaled, dash: [0, scaled.width * 2], cap: 'round' }
-  })
-}
+// How a symbol is drawn on a photo is the same wherever photos are matched.
+export { PHOTO_SYMBOL_REFERENCE_WIDTH_POINTS, photoStrokes, photoSymbolScale } from '@/lib/photoMatching/photoDraw'
