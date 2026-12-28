@@ -1,0 +1,28 @@
+{
+  "id": "prince-george",
+  "name": "Prince George",
+  "release": "2026-12-28",
+  "labels": { "doors": "City of Prince George business licences and building outlines" },
+  "osm": "scripts/flatten-pg-source.json.gz",
+  "licences": {
+    "path": "vendor:healthyplan-pg/output/business_licences_bc_geocoded.geojson",
+    "not": { "licenceCategory": "HOME|MOBILE" }
+  },
+  "buildings": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Administrative_Boundaries/MapServer/1",
+  "walk": { "near": 100, "far": 400 },
+  "stages": [3, 2, 2],
+  "least": 0.02,
+  "tests": { "runs": 200, "near": [50, 150], "far": [250, 550], "leftOut": 0.25, "within": 100 },
+  "centres": [
+    { "id": "downtown", "name": "Downtown", "point": [-122.7475, 53.9155], "metres": 550, "doors": "licences" },
+    { "id": "unbc", "name": "UNBC", "osm": "University of Northern British Columbia", "doors": "buildings" },
+    { "id": "cnc", "name": "CNC", "osm": "College of New Caledonia (Prince George)", "doors": "buildings" },
+    {
+      "id": "hospital",
+      "name": "University Hospital",
+      "osm": "University Hospital of Northern British Columbia",
+      "doors": "buildings"
+    }
+  ],
+  "smallestBuilding": 300
+}

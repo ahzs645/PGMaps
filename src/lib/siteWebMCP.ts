@@ -31,6 +31,42 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     tags: ['government', 'air monitoring', 'aqhi', 'pollutants', 'data streams', 'catalog'],
   },
   {
+    id: 'city-access',
+    title: 'City access',
+    description:
+      'Who in Prince George can reach shops, a doctor, schools and campuses without a car, what would help, and which proposed cycle links to build first.',
+    path: '/dev/access',
+    stage: 'lab',
+    tags: ['access', 'equity', 'bus', 'cycling', 'walking', 'services', 'prince george'],
+  },
+  {
+    id: 'bike-parking',
+    title: 'Bike parking',
+    description:
+      'Where secure bike parking would serve the most doors downtown, at UNBC, at CNC and at the hospital in Prince George, in stages.',
+    path: '/dev/bike-parking',
+    stage: 'lab',
+    tags: ['cycling', 'bike parking', 'downtown', 'unbc', 'cnc', 'hospital', 'prince george'],
+  },
+  {
+    id: 'sidewalks',
+    title: 'Sidewalks',
+    description:
+      'How steep and how wide each Prince George sidewalk is for a wheelchair, power chair, pram or walker, where main streets and bus stops have none, and where kerbs are not recorded.',
+    path: '/dev/sidewalks',
+    stage: 'lab',
+    tags: ['sidewalks', 'accessibility', 'wheelchair', 'slope', 'kerbs', 'walking', 'prince george'],
+  },
+  {
+    id: 'tree-change',
+    title: 'Tree change',
+    description:
+      'Which trees stood, went and came in South Fort George, Prince George, between LiDAR surveys in 2019 and 2024, and the share of land under canopy.',
+    path: '/dev/tree-change',
+    stage: 'lab',
+    tags: ['trees', 'canopy', 'lidar', 'urban forest', 'change', 'prince george'],
+  },
+  {
     id: 'isochrone',
     title: 'Walking distance',
     description:

@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { templates } from '../fieldNotes/forms'
+import { serializeNotes, type FieldNote } from '../fieldNotes/notebook'
+import { accepted, addVisits, readVisits, type Visit } from './visits'
+
+const form = templates.find(({ id }) => id === 'kerb_visit')!
+const note = (id: string, extra: Partial<FieldNote> = {}): FieldNote =>
+  ({
+    id,
+    at: '2027-05-01T18:00:00.000Z',
+    kind: 'point',
+    points: [[-122.75, 53.91]],
+    title: 'Corner',
+    note: '',
+    submission: { form, answers: { visit: '2027-05-01', kerb: 'raised' } },
+    ...extra,
+  }) as FieldNote
+
+describe('visits', () => {
+  it('reads the visits a Field file holds, and nothing else in it', () => {
+    const file = JSON.parse(serializeNotes([note('a'), note('b', { submission: undefined })]))
+    expect(readVisits(file, 'kerb_visit')).toEqual([
+      {
+        id: 'a',
+        form: 'kerb_visit@1',
+        at: '2027-05-01T18:00:00.000Z',
+        point: [-122.75, 53.91],
+        answers: { visit: '2027-05-01', kerb: 'raised' },
+        decision: 'waiting',
+      },
+    ])
+    expect(readVisits(file, 'tree_visit')).toEqual([])
+  })
+  it('adds a visit once, keeps what a reviewer decided, and uses only what was accepted', () => {
+    const [visit] = readVisits(JSON.parse(serializeNotes([note('a')])), 'kerb_visit')
+    const list: Visit[] = [{ ...visit, decision: 'accepted' }]
+    expect(addVisits(list, [visit])).toEqual(list)
+    expect(accepted(addVisits(list, [{ ...visit, id: 'b' }])).map(({ id }) => id)).toEqual(['a'])
+  })
+})

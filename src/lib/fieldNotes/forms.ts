@@ -184,6 +184,16 @@ export const templates = [
     'asset | Asset ID | text*\nresult | Result | choice* | Pass, Repair, Review\nurgent | Urgent | yesno\nnext | Next visit | date\naction | Action | text',
   ),
   fromRows(
+    'kerb_visit',
+    'Kerb and sidewalk visit',
+    'visit | Recorded (UTC) | recorded*\nprecision | GPS accuracy (m) | accuracy\nkerb | Kerb at the crossing | choice* | lowered, flush, raised, no crossing here\nwidth | Narrowest clear width (m) | number | 0, 10\nblocked | Blocked or narrowed by | choice | nothing, pole or sign, tree or roots, parked vehicles, snow, other\nsteps | Steps | yesno\nsurface | Surface | choice | smooth, cracked or uneven, gravel',
+  ),
+  fromRows(
+    'tree_visit',
+    'Tree visit',
+    'visit | Recorded (UTC) | recorded*\nprecision | GPS accuracy (m) | accuracy\ntree | Tree number on the map | text\nfound | What is there | choice* | tree as mapped, tree gone, tree not on the map, not a tree\nspecies | Species, if sure | text\ndbh | Trunk diameter at 1.3 m (cm) | number | 0, 400\nheight | Height (m) | number | 0, 80\nhealth | Condition | choice | healthy, damaged, dead, unsure',
+  ),
+  fromRows(
     'pgmaps_site_visit',
     'Site visit',
     'parent | Inspect a saved record | related\nvisit | Recorded (UTC) | recorded*\nprecision | GPS accuracy (m) | accuracy\nwidth | Width (m) | number | 0,\ndepth | Depth (m) | number | 0,\narea | Cross-section (m²) | calculated | width * depth',

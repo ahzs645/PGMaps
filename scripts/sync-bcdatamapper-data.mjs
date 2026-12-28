@@ -68,6 +68,14 @@ const appOwnedDataPaths = [
   'brazil-infrastructure',
   // BC magnetic and gravity grids (docs/geophysics-rasters.md).
   'geophysics',
+  // Access to services and the order of cycle links, by scripts/city-access/build.ts (docs/city-access.md).
+  'city-access',
+  // Sites for secure bike parking, by scripts/bike-parking/build.ts (docs/bike-parking.md).
+  'bike-parking',
+  // Slope and width of each sidewalk, by scripts/sidewalks/build.ts (docs/sidewalks.md).
+  'sidewalks',
+  // Trees in two LiDAR surveys, by scripts/trees/build.ts (docs/tree-change.md).
+  'trees',
 ]
 
 // App-owned data is not published by a scraper host, so a remote folder that
