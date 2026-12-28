@@ -63,9 +63,14 @@ const indoorMaterialsAtom = toolRuntime
   .pipe(Atom.keepAlive, Atom.withLabel('indoor-maps:indoor-materials'))
 const indoorMaterialsIdle = notAsked<Inside, Error>('indoor-maps:indoor-materials-idle')
 
-/** What puts the floors in their real materials, once it is chosen and here. Until then they stay as they are. */
-export function useIndoorMaterials(wanted = true): Inside | undefined {
+/** What puts the floors in their real materials, once it is chosen and here. Until then they stay as they are.
+ * `coming` says that it is on its way, and no longer once it failed to come. */
+export function useIndoorMaterials(wanted = true): { materials?: Inside; coming: boolean } {
   const look = useAtomValue(buildingLookAtom)
-  const loaded = useAtomValue(wanted && look === 'real' ? indoorMaterialsAtom : indoorMaterialsIdle)
-  return AsyncResult.isSuccess(loaded) ? loaded.value : undefined
+  const real = wanted && look === 'real'
+  const loaded = useAtomValue(real ? indoorMaterialsAtom : indoorMaterialsIdle)
+  return {
+    materials: AsyncResult.isSuccess(loaded) ? loaded.value : undefined,
+    coming: real && AsyncResult.isInitial(loaded),
+  }
 }

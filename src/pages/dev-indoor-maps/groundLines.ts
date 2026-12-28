@@ -140,8 +140,14 @@ function finder(shapes: GroundShapes | Paving | Slabs, wanted: (kind: string) =>
       const [xs, ys] = [0, 1].map((k) => rings[0].map((place) => place[k]))
       return { rings, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }
     })
-  return (x: number, y: number) =>
-    parts.some(({ rings, box: [w, s, e, n] }) => x > w && x < e && y > s && y < n && holds(rings, x, y))
+  // Asked tens of thousands of times, and nearly every shape is ruled out by its box: all boxes in one row of numbers.
+  const boxes = Float64Array.from(parts.flatMap(({ box }) => box))
+  return (x: number, y: number) => {
+    for (let i = 0, k = 0; i < parts.length; i++, k += 4)
+      if (x > boxes[k] && x < boxes[k + 2] && y > boxes[k + 1] && y < boxes[k + 3] && holds(parts[i].rings, x, y))
+        return true
+    return false
+  }
 }
 
 /** What is left of a joint where a sloped slab, which has joints of its own, lies over a part of it. */

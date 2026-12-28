@@ -863,7 +863,7 @@ export default function CityMap({
     const frame = venueFrame(venueOf(step.storey), fit)
     return step.points.map(([x, z]) => frame.at(x, z))
   }, [step, fit])
-  const materials = useIndoorMaterials(inside && storeys.main !== '5')
+  const { materials } = useIndoorMaterials(inside && storeys.main !== '5')
   const campusLegend = [
     ...(sloped ? slopeLegend() : []),
     ...snowLegend(priority),
