@@ -45,6 +45,8 @@ export function matchTrees(a: Spot[], b: Spot[], slack = 1): number[] {
  */
 export const FATES = ['standing', 'gone', 'new', 'unclear'] as const
 export type Fate = (typeof FATES)[number]
+/** The order they are drawn in, what changed on top. */
+export const DRAWN: Fate[] = ['standing', 'unclear', 'new', 'gone']
 
 /** Whether most of a crown is missing from another survey: the canopy there is under half this tree's height. */
 export function missing(tree: Tree, other: Grid, most = 0.7) {

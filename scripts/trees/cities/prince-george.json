@@ -1,0 +1,25 @@
+{
+  "id": "prince-george",
+  "name": "Prince George",
+  "release": "2026-12-29",
+  "zone": 10,
+  "surveys": [2019, 2024],
+  "communities": { "path": "vendor:citypg/output/community_boundaries.geojson", "name": "CommunityName" },
+  "minHeight": 3,
+  "town": 30,
+  "streets": "vendor:citypg/output/roads.geojson",
+  "parkTrees": "vendor:citypg/output/parks_trees.geojson",
+  "notTrees": {
+    "service": "https://gishub.princegeorge.ca/server/rest/services/GroupMapServices",
+    "buildings": "Administrative_Boundaries/MapServer/1",
+    "layers": [
+      { "path": "Administrative_Boundaries/MapServer/1", "metres": 0.5 },
+      { "path": "Transportation_Infrastructure/MapServer/19", "metres": 1.5 },
+      { "path": "Transportation_Infrastructure/MapServer/7", "metres": 4 },
+      { "path": "Transportation_Infrastructure/MapServer/6", "metres": 2.5 }
+    ]
+  },
+  "mostlyOneReturn": 0.35,
+  "thin": 0.3,
+  "smallest": 4
+}

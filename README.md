@@ -161,11 +161,12 @@ proposed cycle links to build first, for Prince George. See the [method and how 
 city](docs/city-access.md), and [how it compares with the Better Places Lab's
 tools](docs/better-places-lab-comparison.md).
 
-Three more pages follow the same lab's ideas for Prince George:
+Four more pages follow the same lab's ideas for Prince George:
 
 - `/dev/sidewalks` — where sidewalks are too steep or narrow, and main streets with none. [Guide](docs/sidewalks.md).
-- `/dev/tree-change` — trees gone, new and standing in one neighbourhood, 2019 to 2024. [Guide](docs/tree-change.md).
+- `/dev/tree-change` — trees gone, new and standing across the city, 2019 to 2024. [Guide](docs/tree-change.md).
 - `/dev/bike-parking` — where to put secure bike parking first. [Guide](docs/bike-parking.md).
+- `/dev/visits` — read what people recorded on site, and accept it or not. [Guide](docs/sidewalks.md#visits).
 
 ## Brazil infrastructure
 
