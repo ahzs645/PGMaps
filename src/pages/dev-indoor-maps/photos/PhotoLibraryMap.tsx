@@ -38,6 +38,7 @@ const stateColours: Record<PhotoState, string> = {
   checked: '#15803d',
   good: '#2563eb',
   rough: '#d97706',
+  phone: '#9333ea',
   area: '#6b7280',
   none: '#9ca3af',
 }

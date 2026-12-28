@@ -164,6 +164,7 @@
     "typecheck:core": "node scripts/core-typecheck/check.mjs",
     "test:field-pages": "tsx scripts/check-field-pages.ts",
     "setup:check": "node scripts/check-setup.mjs",
+    "photo-server": "node --max-old-space-size=8192 scripts/photo-library-server/deploy.mjs",
     "ski:generate": "node scripts/ski-hills/register.mjs && node apps/mobile/scripts/ski-packages.mjs",
     "ski:field-files": "node scripts/ski-hills/build-field-files.mjs",
     "ski:check": "node scripts/ski-hills/register.mjs --check && node scripts/ski-hills/check.mjs",

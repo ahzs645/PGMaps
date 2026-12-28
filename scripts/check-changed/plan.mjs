@@ -86,7 +86,7 @@ const FORMAT_RULES = [
 const VITEST_ROOTS = ['src/', 'packages/geo-toolkit/src/', 'packages/legal-rules/', 'packages/map-apps/']
 // Script folders whose `.test.mjs` files vitest runs (vitest.config.ts `include`), so `node --test` must not:
 // they import vitest and stop at their first `describe` under node's own runner.
-const VITEST_SCRIPT_ROOTS = ['scripts/eslint-plugin-pgmaps/']
+const VITEST_SCRIPT_ROOTS = ['scripts/eslint-plugin-pgmaps/', 'scripts/photo-library-server/']
 const VITEST_INPUTS = /\.(ts|tsx|js|jsx|mjs|json|css)$/
 
 // Whether the core type check (scripts/core-typecheck) may be affected. Which files it reaches is

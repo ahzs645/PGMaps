@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { cameraCase } from '@/lib/photoMatching/matchedCamera'
+import { worthComparing } from './alike'
 import {
+  BY_PHONE,
   byTime,
   filtered,
+  isMatched,
   joined,
   libraryFile,
   libraryTable,
@@ -32,6 +35,27 @@ const photo: LibraryPhoto = {
 }
 let n = 0
 const newId = () => `new${++n}`
+
+it('tells a camera the phone recorded from one that was matched', () => {
+  const phone: LibraryPhoto = { ...photo, how: BY_PHONE, check: 'rough' }
+  expect(stateOf(phone)).toBe('phone')
+  expect(isMatched(phone)).toBe(false)
+  expect(isMatched({ ...phone, check: 'checked' })).toBe(true)
+  expect(isMatched({ ...phone, how: 'Placed by hand' })).toBe(true)
+  expect(isMatched({ id: 'b', name: 'b.jpg', spot: camera })).toBe(false)
+})
+
+it('compares a photo with the matched ones near it, on its side of the walls', () => {
+  const at = (id: string, north: number, level: LibraryPhoto['level']) => ({
+    photo: { id, name: id, level, camera: { ...camera, lat: camera.lat + north / 110574 } },
+  })
+  const asked: LibraryPhoto = { id: 'x', name: 'x', phone: { lng: camera.lng, lat: camera.lat, error: 10 } }
+  const among = [at('far', 90, 'outdoors'), at('near', 65, 'outdoors'), at('inside', 5, '1'), at('x', 0, 'outdoors')]
+  const ids = (one: LibraryPhoto) => worthComparing(one, among).map(({ photo }) => photo.id)
+  expect(ids(asked)).toEqual(['inside', 'near'])
+  expect(ids({ ...asked, level: 'outdoors' })).toEqual(['near'])
+  expect(ids({ id: 'y', name: 'y' })).toHaveLength(4)
+})
 
 describe('the library file', () => {
   it('reads back what it saved', () => {

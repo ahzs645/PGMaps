@@ -4456,8 +4456,9 @@ the private Revit file nor an upload of the photograph.
 ## Campus photo map
 
 **Campus photo map** in the sidebar, or `/dev/indoor-maps?view=photos`, shows where every photo was taken and which way it
-looks. It is empty until you add photos: they stay in the browser and are never uploaded, and none is kept in this
-repository. Its code is in `photos/`.
+looks. It is empty until you add photos: on the public site they stay in the browser and are never uploaded, and none is kept in
+this repository. A [photo library server](photo-library-server.md) keeps them for everyone on its network instead. Its code is in
+`photos/`.
 
 ### How the information is stored
 
@@ -4473,6 +4474,7 @@ versions can be compared.
 | `spot` | `lng` and `lat` only, where no more than the area is known |
 | `check`, `how` | `checked`, `good` or `rough`, and how it was found |
 | `points` | what was paired with the model, so a match can be done again |
+| `pano` | `true` for a photo of all round, 360 by 180 degrees. `bearing` is then the middle of the picture |
 | `time` | the exact time, with seconds and the zone the camera wrote: `2026-12-26T17:22:00.432-07:00` |
 | `phone` | what the phone itself recorded, which stays when the place is corrected: `lng`, `lat`, `error` (metres), `height`, `bearing`, `pitch`, `roll`, `hfov`, `g`, and `compass` where its north is not the true one |
 | `copy` | the hash of a smaller copy, where one is kept in the photo's place |
@@ -4489,7 +4491,7 @@ Why not something else:
 
 - In the photo itself (EXIF): most of the photos have lost theirs, a phone's compass is often wrong by tens of degrees, and
   writing to someone's originals is not ours to do.
-- In a database online: the photos are private and other people's, and it would need accounts and a server.
+- In a database online: the photos are private and other people's, and it would need accounts.
 - In the browser only: it can be cleared. The browser holds a working copy (IndexedDB `pgmaps-campus-photo-library-v1`).
 
 A photo finds its record by its contents, so it can be renamed or moved. A resized copy finds it by its name, if only one
@@ -4499,8 +4501,8 @@ A place that a person has checked is not replaced by one that nobody has.
 ### Add photos
 
 **Add photos**, or drop them on the page: pictures (JPEG, PNG, WebP, HEIC), a ZIP of them, the library file, cameras saved by
-the matching page, or a table (CSV). All can come at once and in any order. A photo with GPS starts at its own place as a
-*rough match*. A table needs one column, **File**. The others are found by their headings: Collection, Shows, Building,
+the matching page, or a table (CSV). All can come at once and in any order. A photo with GPS starts at its own place, marked
+**Phone’s own place**: metres out, and often facing another way. A table needs one column, **File**. The others are found by their headings: Collection, Shows, Building,
 Floor, Taken, Credit, Notes, Match, Longitude, Latitude, Metres above sea level, Faces, Tilt, Roll, Lens. The table that
 **Save** writes has them all.
 
@@ -4571,9 +4573,11 @@ place and the collection.
 
 - **By hand:** **Place on the map**, then a click. Drag the red dot to move it and the white one to turn it.
 - **From photos alike:** **Compare with … placed photos** looks for the same things in the photos that have a place
-  (`photos/alike.ts`, with the XFeat matcher in a worker). **Look for the photos without a place** does so for all of them.
-  It only suggests. **Use its place** works out the camera from the points in both photos and the model outdoors, or else stands it beside
-  the other photo, and calls it *rough*.
+  (`photos/alike.ts`, with the XFeat matcher in a worker). It only suggests. **Use its place** works out the camera, or else
+  stands it beside the other photo, and calls it *rough*.
+- **Many at once:** **Not matched yet** on the list counts the photos that have no more than the phone's own place.
+  **Compare with matched photos** goes through all that the filters show, in the browser, and gives each one it can a *rough*
+  camera. The others stay as they were. **Match the next 12 to the model** opens those taken outdoors on the matching page.
 - **On the model:** **Match to the model** opens the photo in the matching page above. **Save to photo map** brings
   the camera back, as *checked* once you have ticked **I checked the alignment**.
 - **Beside the model** shows the photo and the model of the walk from the same camera, side by side, swiped or blended
@@ -4582,6 +4586,17 @@ place and the collection.
 - **Stand here** opens the walk at the photo's place and direction, for a look at the model from there.
 
 Only a person marks a place as checked.
+
+**How a camera is worked out from photos alike.** What a photo shares with the others is put in place in one of two ways. Two
+photos whose cameras are known, taken 0.3 to 10 m apart, show the same thing along two lines, and it is where they meet
+(`photos/seenTwice.ts`). That needs no model, so it works indoors. Outdoors, the model gives the depth as well. Then the
+camera is fitted to those points, and it is only used when the points left out of the fit land where they should too. Only a
+*good* or *checked* camera is measured from: one worked out from others is not, or their errors would add up. So
+check a few that came out well, and compare again to go further along a walk.
+
+Tried on 30 of the 119 photos whose cameras were solved together, with their cameras taken away: 16 got one, 9 of 12
+outdoors and 7 of 18 indoors. All 16 were within 0.9 m and 2 degrees (middle values: 0.2 m outdoors and 0.1 m indoors), where the phone
+was 4 and 18 m out. It takes about 6 seconds a photo.
 
 ### Keep it
 

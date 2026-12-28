@@ -126,13 +126,13 @@ export function PhotoDetails({
                 }
               : null,
             phone?.error !== undefined ? { label: 'Phone’s place', value: `within about ${phone.error} m` } : null,
-            camera ? { label: 'Lens', value: `${Math.round(camera.hfov)}° across` } : null,
+            camera
+              ? { label: 'Lens', value: photo.pano ? 'All round, 360°' : `${Math.round(camera.hfov)}° across` }
+              : null,
           ]}
         />
         {!url && (
-          <p className="text-xs text-muted-foreground">
-            Its picture is not in this browser. Add the photo file to see it.
-          </p>
+          <p className="text-xs text-muted-foreground">Its picture is not kept here. Add the photo file to see it.</p>
         )}
       </SidebarSection>
       <SidebarSection title="Place" icon={MapPin} className="space-y-2">
@@ -146,14 +146,14 @@ export function PhotoDetails({
           >
             <MapPin /> {placing ? 'Pick on the map' : camera ? 'Move' : 'Place on the map'}
           </Button>
-          {url && (
+          {url && !photo.pano && (
             <Button size="sm" variant="outline" asChild>
               <Link to={`?view=photo&photos=${photo.id}`}>
                 <ScanLine /> Match to the model
               </Link>
             </Button>
           )}
-          {camera && (
+          {camera && !photo.pano && (
             <Button size="sm" variant={beside ? 'default' : 'outline'} aria-pressed={beside} onClick={onBeside}>
               <Columns2 /> Beside the model
             </Button>
@@ -179,7 +179,7 @@ export function PhotoDetails({
         )}
       </SidebarSection>
       <PhotoThings photo={photo} things={things} onAdd={onMissing} onOpen={onThing} onChange={onThingChange} />
-      {url && !checked && (
+      {url && !checked && !photo.pano && (
         <SidebarSection title="Find it by photos alike" icon={Sparkles} className="space-y-2">
           {looking !== undefined ? (
             <div className="flex items-center justify-between gap-2">

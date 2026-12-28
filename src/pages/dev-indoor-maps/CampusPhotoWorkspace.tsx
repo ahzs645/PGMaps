@@ -49,6 +49,7 @@ import type { GroundHeight } from './campusGround'
 import type { OverlapRequest } from './campusOverlap'
 import type { Venue } from './mapFloors'
 import { belowToolbar } from './mobileToolbar'
+import { server } from './photos/photoServer'
 import { libraryShots, sendToLibrary, type LibraryShots } from './photos/matchLibrary'
 import {
   buildingSearchAtom,
@@ -66,6 +67,7 @@ import { WindowComparisonDialog } from './WindowComparisonDialog'
 function LoadShot({
   file,
   saved,
+  byPhone,
   kept,
   model,
   ground,
@@ -73,6 +75,7 @@ function LoadShot({
 }: {
   file: File
   saved?: MatchedCamera
+  byPhone?: { error?: number }
   kept?: Pose
   model: Model
   ground?: GroundHeight
@@ -82,6 +85,13 @@ function LoadShot({
   const done = useEffectEvent((photo: Photo) => {
     if (kept) {
       change({ photo, pose: kept })
+      return
+    }
+    if (saved && byPhone) {
+      const pose = cameraFromEye(photo, spot(saved), saved)
+      const exif = { ...photo.exif, horizontalErrorMeters: byPhone.error }
+      const request = search(model, { ...photo, exif }, spot(saved), false, pose)
+      change({ photo, pose, source: 'GPS', request })
       return
     }
     if (saved) {
@@ -725,6 +735,7 @@ function Workspace({
             <LoadShot
               key={i}
               saved={shot.saved}
+              byPhone={shot.byPhone}
               kept={shot.kept}
               file={shot.file}
               model={model}
@@ -825,7 +836,9 @@ function PhotoSet({ from, missing }: { from?: LibraryShots; missing: boolean }) 
   const [ids, setIds] = useState(from?.ids)
   const [sent, setSent] = useState('')
   const [cameraFileToOpen, openCameras] = useState<File>()
-  const [warning, warn] = useState(missing ? 'That photo is not in this browser. Add it to the photo map first.' : '')
+  const [warning, warn] = useState(
+    missing ? `That photo is not ${server ? 'on this server' : 'in this browser'}. Add it to the photo map first.` : '',
+  )
   function open(files: File[]) {
     const cameras = files.filter((f) => /\.json$/i.test(f.name))
     const photos = files.filter((f) => !cameras.includes(f))
@@ -862,7 +875,7 @@ function PhotoSet({ from, missing }: { from?: LibraryShots; missing: boolean }) 
         `${photos.length === 1 ? 'The photo is' : `${photos.length} photos are`} ${added ? 'on' : 'saved to'} the photo map.`,
       )
     } catch {
-      setSent('The photo map could not be saved in this browser.')
+      setSent(`The photo map could not be saved ${server ? 'on the server' : 'in this browser'}.`)
     }
   }
   const chooser = (

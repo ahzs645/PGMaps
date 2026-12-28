@@ -17,6 +17,8 @@ export type Shot = {
   file: File
   /** A camera waiting for the photo to be read: from a file, or kept from last time. */
   saved?: MatchedCamera
+  /** `saved` is only what the phone recorded, this many metres out if it said: where the search starts. */
+  byPhone?: { error?: number }
   kept?: Pose
   photo?: Photo
   error?: string

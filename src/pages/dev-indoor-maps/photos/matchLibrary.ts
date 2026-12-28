@@ -1,9 +1,11 @@
 /** Photos going from the library to the match page and back with the camera found there. */
-import { smallPicture } from '../campusPhotoFile'
+import { readCampusPhoto, smallPicture } from '../campusPhotoFile'
 import { isAccepted, type Shot, type ShotSource } from '../campusShot'
 import { venueOf, type Venue } from '../mapFloors'
-import { cameraOf, floorOf, recordFor, type LibraryPhoto } from './library'
+import { COPY_SIDE, hashOf } from './importFiles'
+import { BY_PHONE, cameraOf, floorOf, recordFor, sideOf, stateOf, type LibraryPhoto } from './library'
 import { hasPicture, keepPhotoFile, keepRecords, loadRecords, photoFile } from './libraryStore'
+import { server } from './photoServer'
 
 export interface LibraryShots {
   ids: string[]
@@ -12,10 +14,10 @@ export interface LibraryShots {
 }
 
 const found: Record<ShotSource, string> = {
-  overlap: 'Worked out from a photo alike',
+  overlap: 'Worked out from photos alike',
   edges: 'Matched to the model’s edges',
   saved: 'From a camera file',
-  GPS: 'Recorded by the phone',
+  GPS: BY_PHONE,
   adjusted: 'Placed by hand',
   points: 'Matched to points on the model',
   outline: 'Matched to the building’s outline',
@@ -24,7 +26,7 @@ const found: Record<ShotSource, string> = {
 /** The photo's points on the file that is kept, which can be a smaller copy of the one they were paired on. */
 async function sizedTo(photo: LibraryPhoto, file: File): Promise<LibraryPhoto> {
   const { copy, points, width } = photo
-  if (!copy || !points || !width) return photo
+  if (!(copy || server) || !points || !width) return photo
   const bitmap = await createImageBitmap(file)
   const scale = bitmap.width / width
   bitmap.close()
@@ -35,6 +37,10 @@ async function sizedTo(photo: LibraryPhoto, file: File): Promise<LibraryPhoto> {
   return { ...photo, points: { ...points, pairs } }
 }
 
+/** The outline search looks at the outside of the buildings, so a photo from indoors keeps the phone's camera. */
+const startOf = (photo: LibraryPhoto) =>
+  stateOf(photo) === 'phone' && sideOf(photo) !== 'indoors' ? { error: photo.phone?.error } : undefined
+
 /** The library's photos ready to match, each from the camera it has. Null when none of their files is here. */
 export async function libraryShots(asked: readonly string[]): Promise<LibraryShots | null> {
   const photos = await loadRecords()
@@ -42,7 +48,7 @@ export async function libraryShots(asked: readonly string[]): Promise<LibrarySho
     asked.map(async (id) => {
       const photo = photos.find((one) => one.id === id)
       const file = photo && (await photoFile(id))
-      return photo && file ? { photo: await sizedTo(photo, file), file } : undefined
+      return photo && file ? { photo: await sizedTo(photo, file), byPhone: startOf(photo), file } : undefined
     }),
   )
   const ready = opened.flatMap((one) => one ?? [])
@@ -51,9 +57,11 @@ export async function libraryShots(asked: readonly string[]): Promise<LibrarySho
   return {
     ids: ready.map(({ photo }) => photo.id),
     venue: floor ? venueOf(floor) : 'main',
-    shots: ready.map(({ photo: { camera, points }, file }) => ({
+    shots: ready.map(({ photo: { camera, points }, byPhone, file }) => ({
       file,
       ...(camera && { saved: { ...camera, method: '', trusted: null, heldOut: [], photoName: file.name } }),
+      // The phone's own place is where to look from, not an answer.
+      ...(byPhone && { byPhone }),
       ...(points && { points }),
     })),
   }
@@ -86,7 +94,16 @@ export async function sendToLibrary(venue: Venue, shots: readonly Shot[], ids?: 
       photos.push({ ...facts, id, name: file.name })
       added++
     }
-    if (photo && !(await hasPicture(id))) await keepPhotoFile(id, await smallPicture(photo.pixels), file)
+    if (photo && !(await hasPicture(id))) {
+      // The server takes no original: only a picture that any browser shows, with nothing else in it.
+      const copy = server && (await readCampusPhoto(file, await file.arrayBuffer(), undefined, COPY_SIDE, true)).copy
+      if (copy) {
+        const at = photos.findIndex((one) => one.id === id)
+        photos[at] = { ...photos[at], copy: await hashOf(await copy.arrayBuffer()) }
+      }
+      const kept = copy && new File([copy], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' })
+      await keepPhotoFile(id, await smallPicture(photo.pixels), kept ?? file)
+    }
     sent.push(id)
   }
   await keepRecords(photos)
