@@ -73,6 +73,7 @@ const upright = (a: Spot, b: Spot, low: number, high: number, material: string):
     to: Math.max(...along),
     low,
     high,
+    drop: 0,
   }
 }
 

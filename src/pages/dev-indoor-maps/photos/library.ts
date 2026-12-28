@@ -78,6 +78,8 @@ export interface LibraryPhoto {
   notes?: string
   width?: number
   height?: number
+  /** It shows all round, 360 by 180 degrees. Its camera's bearing is the middle of the picture. */
+  pano?: boolean
   camera?: PhotoCamera
   /** Where only about where it was taken is known. */
   spot?: { lng: number; lat: number }
@@ -95,10 +97,19 @@ const WORDS = ['set', 'title', 'building', 'taken', 'credit', 'notes', 'how'] as
 type Word = (typeof WORDS)[number]
 
 export const placeOf = ({ camera, spot }: Pick<LibraryPhoto, 'camera' | 'spot'>) => camera ?? spot
-export type PhotoState = PhotoCheck | 'area' | 'none'
-export const stateOf = ({ camera, spot, check }: LibraryPhoto): PhotoState =>
-  camera ? (check ?? 'rough') : spot ? 'area' : 'none'
-export const states: Record<PhotoState, string> = { ...checks, area: 'Area only', none: 'No place yet' }
+/** `how` for a camera that is only what the phone recorded: metres out, and often facing another way. */
+export const BY_PHONE = 'Recorded by the phone'
+export type PhotoState = PhotoCheck | 'phone' | 'area' | 'none'
+export const stateOf = ({ camera, spot, check, how }: LibraryPhoto): PhotoState =>
+  !camera ? (spot ? 'area' : 'none') : check && check !== 'rough' ? check : how === BY_PHONE ? 'phone' : 'rough'
+export const states: Record<PhotoState, string> = {
+  ...checks,
+  phone: 'Phone’s own place',
+  area: 'Area only',
+  none: 'No place yet',
+}
+/** Whether its camera was found some better way than by the phone. */
+export const isMatched = (photo: LibraryPhoto) => ['checked', 'good', 'rough'].includes(stateOf(photo))
 
 /** When a photo was taken, milliseconds. A time without a zone is read alike everywhere, so the order never changes. */
 export function instantOf({ time }: Pick<LibraryPhoto, 'time'>): number | undefined {
@@ -193,6 +204,7 @@ function readPhoto(raw: unknown): (PhotoFacts & { id?: string }) | undefined {
     } catch {
       // A record with a camera that does not read still has its words.
     }
+  if (value.pano === true) facts.pano = true
   const spot = value.spot as LibraryPhoto['spot']
   if (spot && finite(spot.lng) && finite(spot.lat) && onCampus(spot)) facts.spot = { lng: spot.lng, lat: spot.lat }
   const points = readPairs(value.points)

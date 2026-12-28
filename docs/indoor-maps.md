@@ -575,7 +575,7 @@ has the same choice under **Directions**, and shows it too for a link that carri
 
 `closed-areas.json` blocks off part of a floor or of the outdoors. It has the fenced
 yards at Parking Lot C, at Lots B and C, at the Childcare Centre, behind the Forestry Laboratory and by the first botanical
-garden, and the fence of the Residence Parking Lot.
+garden, and the fences of the Residence Parking Lot, the Rotary Community Garden and the compost garden.
 
 ```json
 {
@@ -1704,13 +1704,21 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   meets the road, with the same points as the edge of the asphalt in `campus-roads.json`, and the curb is always on the right.
   A test checks this: when an edge of the asphalt changes, the curb must change with it. The lines are from the aerial photo
   of 2026, checked with lidar and street photos: half are within 6 cm of the lidar and 90 % within 17 cm. Edges in deep shade
-  beside buildings and under trees are less sure. The kinds are raised, wall and block, and heights are good to about 5 cm.
+  beside buildings and under trees are less sure.
+  In December 2026 each curb was fitted again as straight runs and arcs that go over into one another without a kink, within
+  0.44 m of the points before and mostly within 8 cm. Some fifteen corners and island ends that the photos show square or
+  round otherwise than drawn were put right first. A test holds
+  that no curb goes there and back within two steps.
+  The yellow paint at the south end of the second island of Lot B is on its outer edge, as at the other three ends of the
+  two islands: the photos of 2020, 2023 and 2026 show it there.
+  The kinds are raised, wall and block, and heights are good to about 5 cm.
   - `dips` are the places where a curb goes down: start, lip, end of the lip, end, height there, depth of the slope behind, and
     whether the lip is painted. They are from lidar of July 2024, street photos and the photo of 2026, good to about 2 cm in
     height. A slope whose depth was not measured is drawn 1.2 m deep or less, and nine have none, as it did not fit on the walk.
   - Ends that go into the ground take 0.45 m, which is drawn, not measured. `gutter` is the strip of concrete at the curb's
-    foot, 0.3 m, in Real materials only. The loose barrier blocks were placed one by one from the aerial photo; one south of
-    Lot A is in shade and less sure.
+    foot, 0.3 m, in Real materials only. It goes on from one curb to the next, and narrows to nothing over 1.2 m where no
+    other goes on. That end is drawn, not measured: the aerial photos do not tell a gutter from the asphalt. The loose
+    barrier blocks were placed one by one from the aerial photo; one south of Lot A is in shade and less sure.
   - Curbs show from zoom 16.7, not over satellite images, and in a past year only where the ground beside them was there,
     without the slopes and the gutter. Simple has them in one pale colour; the painted ones have their paint in Real materials.
   - Neither end of the crosswalk to Lot B (`health-crossing`) has a dip, nor has the north end of `west-crossing`. The blue
@@ -1768,21 +1776,37 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   as real ones would be a grey wall from any distance.
 - A fenced area is not drawn in red or amber, also while the fences are off. Its `mode` still says what directions do:
   `closed` and `avoid` as for any area, or `open`, which only a fenced area can be, where people walk in.
-- **Parking Lot C's yard** was measured on aerial photos to about 0.5 m, and its gate from two street photos as well, which
-  agree to 0.1 m. The height of 2.4 m is from the photos. A second, fainter line goes on north of the yard on the
-  aerial photos. Nobody has looked at whether that is a fence.
-  `open: true` on a fence leaves out the side from the last corner to the first, for a fence that does not go all the way
-  round. The fences of the yard between Lots B and C, the Residence Parking Lot, the garden society's shed yard and the
-  Forestry Laboratory's yard are from the aerial photos of 2023 and 2026, and their lines and heights from the lidar of 2024. Whether
-  they are mesh is a guess for the laboratory's yard. The maintenance yard needs none here: its board fence and its railed wall are in
-  `outside/north-east.json`. The fence of the residence lot goes on east under trees.
+- `open: true` on a fence leaves out the side from the last corner to the first, for a fence that does not go all the way
+  round. An area has one fence of one height, so a place with a tall and a low fence is more than one area.
+- **Where the fences are from.** Their lines are fitted to the lidar of July 2024, good to about 0.2 m unless it says
+  otherwise below, and checked on the aerial photos of 2018 to 2026. Heights are the top of the lidar's points.
+  - Parking Lot C's yard: its line was up to 1.5 m off and was fitted again. The gate is from two street photos. The
+    "second, fainter line" north of it is a real fence, about 1.7 m high, round a smaller yard. Street photos show thin
+    posts. That it is mesh is a guess, and its north side is from aerial photos only.
+  - The Residence Parking Lot has a mesh fence on all sides, which street photos show: 2.4 m high on the west, south and
+    east, and 1.15 m along the sidewalk in the north, with openings for the walk and the driveway. Trees hide most of the
+    south side from the lidar, so it is good to about 1 m there. In the north-east corner the last 3 m really slope up
+    from the low fence to the tall one. Drawn, they stay low.
+  - The Rotary Community Garden and the compost garden each have a mesh fence 2.4 m high, with gates where the paths go in.
+    The lidar has only parts of them, and the rest is from the aerial photo of 2026, good to about 0.3 m. The 2 m at the
+    compost garden's north tip are left out, as no fence can be seen there.
+  - The yard between Lots B and C, the garden society's shed yard and the Forestry Laboratory's yard did not change.
+    Whether the laboratory's is mesh is a guess. The maintenance yard needs none here: its board fence and its railed
+    wall are in `outside/north-east.json`. The boards beside Building 09 and the railing west of
+    Building 03 are in `outside/` too, and the screen round the bins behind Keyoh in `campus-gardens.json`.
+- **Looked at in the lidar and not a fence**: the blocks of the storage bays, dry walls and hedges in the botanical
+  gardens, the concrete barriers by the solar panels, the posts at the west edge of Lot B, trailers that stood in Lot A,
+  the greenhouse south of Building 11, and the steel barriers along University Way. A line 1.6 m high beside the path at
+  (-44, -64) is in the lidar only, on feet like a building site's fence, and is on no aerial photo. A straight line in the
+  woods at (217..226, -394..-392), metres from the map's origin, may be a fallen tree or an old fence. It is not drawn.
 - **The Childcare Centre's two yards** have a grey wire mesh 1.2 m high, with a fence between them. The south yard, that
   fence and the bends round the garden beds are from the lidar of July 2024 and the aerial photos of 2023 and 2026, which agree
   to about 0.5 m. The east side of the north yard and its gate by the steps are from street photos. Trees hide the corner by
   the front steps, so that part is good to about 1 m. Where a yard ends at the building, its ring runs just inside the
   wall, so no fence shows there. Beside the shed at the south end, drawn as a
-  roof on posts, the fence stands where the shed's wall is. Left out: the
-  higher fence west of the building, whose kind no photo shows. No path goes into either yard, and `open` keeps them out of directions.
+  roof on posts, the fence stands where the shed's wall is. The fence west
+  of the building is from the lidar and the aerial photos: 1.9 m high in the north, and lower to the south, where it really
+  goes down from 1.5 to 0.4 m and is drawn at 1 m. That it is boards is a guess from its solid shadow. No path goes into either yard, and `open` keeps them out of directions.
 
 #### Real materials
 
@@ -3454,14 +3478,17 @@ with its distance, so none switches as you pass. An engine takes four. A
 lamp's glass is where `outdoorPieces.ts` draws it (`lampGlasses`), so a
 moved post needs no second edit. Lit windows are not drawn.
 
-Next to a door, "Go in" opens the main building on that floor
+Next to a door, or by walking into it (`doorAhead` in `walk/ways.ts`), "Go in" opens the main building on that floor
 (`walk/indoors.ts`, made by `walk/indoor.worker.ts`), and next to stairs
 or a lift there are buttons to the other floors. Enter does the first of
 them. The floors are the visitor's own drawings, with their cut walls
 carried up to the slab over them, a ceiling, the measured halls and the
-closed buildings' windows. The outdoors goes down by `outdoorsDrop`, as a
-drawing has its own height, and its ground is left out wherever a room is
-(`walk/footprint.ts`). `at` then ends with the floor: `lng,lat,bearing,1`.
+closed buildings' windows. A drawing has its own height, so the outdoors
+moves up or down to meet it: at each outside door the ground is level with
+the floor, and it glides from one door's height to the next as the viewer
+walks (`dropAt` in `walk/outdoorsDrop.ts`, `walk/dropOf.ts`). Decks, outdoor
+steps and roofs on posts beside the rooms (`yardOf`) move with it. Its ground
+is left out wherever a room is (`walk/footprint.ts`). `at` then ends with the floor: `lng,lat,bearing,1`.
 An engine has one world for as long as it runs, so rooms are always in
 the own picture, and the engine goes on outdoors.
 
@@ -3470,9 +3497,23 @@ directions' network, which has only some of them, or from the stairwells'
 numbers, which differ from floor to floor in Buildings 03 and 09. Both
 ends stand where someone fits and can walk on. A hall with boards or a
 skylight of its own keeps that roof and gets no plain ceiling
-(`walk/indoorRoofs.ts`). Known faults: indoor walls show from the courtyard through a gap between
-the low roof near the Winter Garden and the terrace over it, and flights
-between Floors 2 and 4 rise the drawings' 3 m.
+(`walk/indoorRoofs.ts`). The drawings' flights rise 3 m, and the floors are
+4.2 m and more apart: `flightShift` draws each flight, its railing and its
+landing out to reach from floor to floor. A hall with a `gallery` in
+`indoor-halls.json`, the Winter Garden, ends the walls under its galleries
+and landings there. Known fault: indoor walls show from the courtyard through a gap between
+the low roof near the Winter Garden and the terrace over it.
+
+The outside doors of the walk are `floorDoors`: they stand on their floor,
+not on the real ground. One comes out past the glass
+that people see, which for 03-1052 is its porch's, 1.9 m on. Where a drawing has a wall behind one,
+`walk/doorways.ts` cuts the opening and lines it. Door 04-260's vestibule is
+in no floor drawing, so `vestibules` in `walk/indoors.ts` draws a plain one
+between the hallway and the door. Its size is from the outside walls.
+
+A drawing's floor stops up to half a metre short of many outside walls. It
+goes on under them, a little lower, so that no grass shows there. Not at a
+door, into a stair well or beside a hall's own floor.
 
 The Forestry Laboratory (11) and the Northern Sport Centre (14) open the
 same way, from their own drawings (`walk/venueFloor.ts`,
@@ -3743,6 +3784,8 @@ says what kinds there are and checks the file.
 - `shape` is what a sign or board looks like, a key of `signShapes`. With `faces`, the campus model builds it there
   (see "Signs and fences in 3D"). **In 3D** in the places editor sets it.
 - `flag` is what flies from a `flagpole` outdoors, a key of `flags`. **Flag** in the places editor sets it.
+- `searchOnly` is `true` for a mark that the map leaves out until somebody searches for it, whatever its kind, such as
+  the names on the Winter Garden's glass. **Show it only when it is searched for** in the places editor sets it.
 - `logo` names a picture in `logos/` for a mark outdoors. It stands in place of the kind's icon on the map, in the
   search and on the card, as for the two botanical gardens. **Logo** in the places editor sets it.
   `checked` is the last day somebody saw it on site, such as `2026-03-14`.
@@ -3772,6 +3815,8 @@ says what kinds there are and checks the file.
 - **Left off the map** until they are searched for: the `quiet` kinds, which are muster points, naloxone kits,
   help phones, accessible and pregnancy parking, signs and flagpoles. **Show safety points and reserved parking** in the page's panel
   shows them all but the signs, road signs and flagpoles, and one that is chosen always shows. Defibrillators stay.
+- **Over an open floor** (`marksOverFloor.ts`): with Floor 1 or the basement open, the page leaves out the outdoor marks
+  that stand on the decks over Floor 1, such as two bike racks. They would float over the rooms. The chosen one stays.
 - **Signs** are found only by a search with a word for them, such as `entrance sign`, so that a search for a lot does not
   list the sign that points to it. One that is chosen has an arrow for the way it faces.
 - **Flagpoles** are found only by a word such as `flag` or `pole`, and are left off printed plans.
@@ -3859,12 +3904,19 @@ in tenths of a metre east and north of a point on campus. `campusSite.ts` reads 
 UNBC's overhead map of March 2026 and its parking maps, and set on the ground by the
 corners of the buildings and by aerial photos. No imagery is in the repo. The Maintenance Building was moved to where the
 photos show it.
-In December 2026 every row of stalls was set on the painted lines of the aerial photos again. UNBC's overhead map
-draws a row of stalls as a box, and those boxes had been taken for kerbs, which doubled many rows. Each half of a row
-was then fitted by itself, as its two ends are not always painted at the same angle, and the line round the outside
-of a lot came out. `kerbs` now holds only the planted islands between the stalls.
+In December 2026 every row of stalls was set on the painted lines of the aerial photos, first line by line, then as whole
+rows. Fitted one by one and rounded to 0.1 m, the two halves of a double row missed each other and the line between them.
+Now a row is one fit to all its paint in the photos of 2018 to 2026: an even step, one length and one angle rule along a
+straight or evenly curved line. A double row's lines go straight through the line between them, which both halves share.
+A row along a kerb starts on that kerb, and a stall between short lines is a T or L whose parts join. What the photos show
+as uneven stayed so: a longer or turned line at some row ends, the fan in Lot A. Where a line was
+painted again in another place (one hatched space in the west lot, one at the Childcare Centre),
+the newest photo counts. The numbers are in tenths of a metre with one decimal.
+`kerbs` holds the closed planted islands, on the line of their curb in `campus-curbs.json`, for the count of the stalls and the
+printed map. The map draws the islands' edges as curbs only. `unpainted` lists the lines, by their place in `lines`, that
+only run along a curb: they close a stall for the count and are not drawn as paint. Tests hold all of this.
 
-- **On the map** `ParkingStalls.tsx` draws the stalls and the planted islands from zoom 16.5.
+- **On the map** `ParkingStalls.tsx` draws the painted lines and stripes from zoom 16.5.
   `keepOnGround` keeps them before the floors and buildings.
 - **How many there are** `stallsOf` in `parkingStalls.ts` counts the stalls of a lot from its lines, so the count follows
   the drawing. A stall is the space between two lines side by side, or between two short ticks along a kerb. In December
@@ -3879,9 +3931,10 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   City's aerial photos of 2018, 2023 and 2026, moved about a metre so that the photos' stalls in the Residence Parking Lot
   lie on ours. They are good to about 0.2 m. The Residence Court row was there in 2003, the other by 2006.
 - **Each line against the paint** In December 2026 every stall line was compared with the City's photo of 2026, with 2018,
-  2020 and 2023 where a car or shade hid it. Lines are good to about 0.3 m. A line with no paint stays only along a kerb that
-  closes a row. `notStalls` marks a gap that is no stall (the ramp in Lot A's north kerb), `alsoStalls` a stall with a line on
-  one side only (the two ends of the Power Plant row), and `yellow` the striped patches painted yellow, which Real materials
+  2020 and 2023 where a car or shade hid it. Lines are good to about 0.3 m. Where a gutter runs along the
+  kerb the paint starts 0.3 to 0.5 m from it, and most lines are drawn on to the kerb all the same. In the west row of Lot C
+  it starts 0.55 m out, and is drawn so. A line with no paint stays only along a kerb that closes a row, in `unpainted`.
+  `notStalls` marks a gap that is no stall (the ramp in Lot A's north kerb), `alsoStalls` a stall with a line on one side only (the two ends of the Power Plant row), and `yellow` the striped patches painted yellow, which Real materials
   shows in yellow. The Power Plant row was there by 2006, the Building 10 loop's by 2010.
 - **Stalls along the Ring Road** are in two places only: five by the Library (20 minutes at most, says the sign; painted by
   2006) and two near Neyoh, south of the road to the Power Plant (by 2018). Each is closed by short white lines from the kerb with a T
@@ -4416,6 +4469,14 @@ Visual Quality and the campus match photos with one set of parts.
 | Accepted, moved, put back | `AcceptedCamera` |
 | Open and save cameras | `CameraFiles`, `cameraAssignment.ts` |
 | Check sheet | `SaveCheckSheet`, `checkSheet.ts` |
+| The large window, the **Layers** button and its rows, what was chosen last | `PhotoLayers`, `photoLayerChoices.ts` |
+| Drawing lines, areas, points and labels over a photo in map symbols | `photoDraw.ts` |
+| Which part of a line something hides, from the distance each pixel sees | `photoOverlay.ts`, `photoHitBuffer.ts` |
+| Lines of a local model as the photo's camera sees them | `surfaceLines.ts` |
+| Looking around inside a panorama | `PanoramaView` |
+
+Each place has its own list of layers and symbols: `photoLayers.ts` in `src/pages/dev-forestry`, and
+`photos/photoLines.ts` on campus.
 
 Components are in `src/components/photo-matching`, logic without a page in
 `src/lib/photoMatching`. A new place fills in `PhotoScene` and passes it to
@@ -4456,8 +4517,23 @@ the private Revit file nor an upload of the photograph.
 ## Campus photo map
 
 **Campus photo map** in the sidebar, or `/dev/indoor-maps?view=photos`, shows where every photo was taken and which way it
-looks. It is empty until you add photos: they stay in the browser and are never uploaded, and none is kept in this
-repository. Its code is in `photos/`.
+looks. It is empty until you add photos: on the public site they stay in the browser and are never uploaded, and none is kept in
+this repository. A [photo library server](photo-library-server.md) keeps them for everyone on its network instead. Its code is in
+`photos/`.
+
+### How photos are drawn
+
+Photos whose dots would touch are drawn as one dot, a **stand** (`photos/stands.ts`), worked out again for each half step of zoom. Its
+size tells how many there are, and a click lists them. Zooming in alone would not do: a phone indoors often records one
+place for many photos, and in the first walks half of all photos were at exactly another's place.
+
+From zoom 17 a stand has a short nose for each way its photos look, and a panorama has a ring, as it shows all sides. Further out
+there are only dots. Only the chosen photo has its whole view drawn: a ring for a panorama, a wedge for others. With a wedge
+for each photo, 1,700 of them covered the buildings under them. Numbered groups were tried as well, and lost the shape
+of the walks and the directions.
+
+**Ground the photos look over** shades it as one flat area, 14 m out from each photo (`photos/seenArea.ts`). It is off to start. It shows
+where no photo looks from near by. Walls are left aside, so a photo beside a building shades some of its inside as well.
 
 ### How the information is stored
 
@@ -4473,6 +4549,7 @@ versions can be compared.
 | `spot` | `lng` and `lat` only, where no more than the area is known |
 | `check`, `how` | `checked`, `good` or `rough`, and how it was found |
 | `points` | what was paired with the model, so a match can be done again |
+| `pano` | `true` for a photo of all round, 360 by 180 degrees. `bearing` is then the middle of the picture |
 | `time` | the exact time, with seconds and the zone the camera wrote: `2026-12-26T17:22:00.432-07:00` |
 | `phone` | what the phone itself recorded, which stays when the place is corrected: `lng`, `lat`, `error` (metres), `height`, `bearing`, `pitch`, `roll`, `hfov`, `g`, and `compass` where its north is not the true one |
 | `copy` | the hash of a smaller copy, where one is kept in the photo's place |
@@ -4489,7 +4566,7 @@ Why not something else:
 
 - In the photo itself (EXIF): most of the photos have lost theirs, a phone's compass is often wrong by tens of degrees, and
   writing to someone's originals is not ours to do.
-- In a database online: the photos are private and other people's, and it would need accounts and a server.
+- In a database online: the photos are private and other people's, and it would need accounts.
 - In the browser only: it can be cleared. The browser holds a working copy (IndexedDB `pgmaps-campus-photo-library-v1`).
 
 A photo finds its record by its contents, so it can be renamed or moved. A resized copy finds it by its name, if only one
@@ -4499,8 +4576,8 @@ A place that a person has checked is not replaced by one that nobody has.
 ### Add photos
 
 **Add photos**, or drop them on the page: pictures (JPEG, PNG, WebP, HEIC), a ZIP of them, the library file, cameras saved by
-the matching page, or a table (CSV). All can come at once and in any order. A photo with GPS starts at its own place as a
-*rough match*. A table needs one column, **File**. The others are found by their headings: Collection, Shows, Building,
+the matching page, or a table (CSV). All can come at once and in any order. A photo with GPS starts at its own place, marked
+**Phone’s own place**: metres out, and often facing another way. A table needs one column, **File**. The others are found by their headings: Collection, Shows, Building,
 Floor, Taken, Credit, Notes, Match, Longitude, Latitude, Metres above sea level, Faces, Tilt, Roll, Lens. The table that
 **Save** writes has them all.
 
@@ -4571,17 +4648,65 @@ place and the collection.
 
 - **By hand:** **Place on the map**, then a click. Drag the red dot to move it and the white one to turn it.
 - **From photos alike:** **Compare with … placed photos** looks for the same things in the photos that have a place
-  (`photos/alike.ts`, with the XFeat matcher in a worker). **Look for the photos without a place** does so for all of them.
-  It only suggests. **Use its place** works out the camera from the points in both photos and the model outdoors, or else stands it beside
-  the other photo, and calls it *rough*.
+  (`photos/alike.ts`, with the XFeat matcher in a worker). It only suggests. **Use its place** works out the camera, or else
+  stands it beside the other photo, and calls it *rough*.
+- **Many at once:** **Not matched yet** on the list counts the photos that have no more than the phone's own place.
+  **Compare with matched photos** goes through all that the filters show, in the browser, and gives each one it can a *rough*
+  camera. The others stay as they were. **Match the next 12 to the model** opens those taken outdoors on the matching page.
 - **On the model:** **Match to the model** opens the photo in the matching page above. **Save to photo map** brings
-  the camera back, as *checked* once you have ticked **I checked the alignment**.
+  the camera back, as *checked* once you have ticked **I checked the alignment**. The page compares with the walk's realistic
+  model (`walk/ModelPicture.tsx`, which **Beside the model** uses too), with the rooms of the floor the photo was taken on. The list
+  beside **Realistic** and **Plain** changes the floor. **Plain** is the closed buildings that the outline search, the
+  edges, the plan and the paired points are measured on. It also shows until the realistic one is built.
 - **Beside the model** shows the photo and the model of the walk from the same camera, side by side, swiped or blended
   (`photos/BesideModel.tsx`). The map stays under it: drag either picture to turn the camera, or the red dot to move it. The next photo,
   and **Something is missing here**, are there too. One renderer stays open for all the photos.
+- **Full screen** opens the same view in a large window. The arrow keys go to the next photo there as well, and Escape goes back.
 - **Stand here** opens the walk at the photo's place and direction, for a look at the model from there.
 
 Only a person marks a place as checked.
+
+### Placing a whole indoor walk
+
+Photos taken one after another along a corridor were placed together, outside the app, and sent to the server as records.
+What made it work, for the next walk:
+
+- **Size comes from the floor.** Photos alone give a shape without a size, and a fit that may choose its size shrinks into a wall.
+  The eye is about 1.58 m over the floor it can see. Check it again after every adjustment: once it had quietly gone to 1.0 m.
+- **Direction and level come from the phone, its place does not.** Indoors a phone's own position was 5 to 20 m out.
+- **Same ceilings look the same.** Pairs of photos whose turn is not the one the phones felt are left out first.
+- **Each floor of the realistic model has its own heights**, so a camera's height is in the scene of the floor in its `level`.
+- *Good* is only for a camera solved with many others, that also passes the rules for tilt, direction, eye height and
+  shared marks. A photo that was only turned from the one beside it, or placed between two others, is *rough*.
+- A model that blocks a view the photo has is a fault in the model. The sides that Floor 2's drawing gives its openings stood
+  across the main hall that way (`WELL` in `walk/indoorFloor.ts`).
+
+**Lines on the photo.** **Layers**, on the corner of the picture, lays the model's lines over the photo and over the model view:
+roads and parking, curbs, paths, stairs, building corners and roofs, and indoors the walls and doorways. Crosswalks, windows
+and doors, and railings are there too, off to start. Where a line and the photo part, either the camera or the model is
+wrong there. If the lines are off everywhere, turn the camera. If one is off and the rest are on, the model needs that fixed.
+
+- The lines are made from the same files as the walk, in a worker (`walk/lines.ts`), and only once a layer is on. A floor's
+  own come with the floor. A road or a walk has a line where its kind of ground ends, not round each drawing it is made of.
+- What the model hides is left out. The stage draws the distance that each pixel sees (`sight` in `walk/stage.ts`).
+  **Lines behind things** shows the rest, dotted. Trees and glass hide nothing.
+- Lines stop at a distance of their own (`reach`), past which they are clutter: 40 m for walls indoors, 600 m for rooflines.
+- The browser keeps which layers are on.
+
+**Panoramas.** A panorama opens beside the model too. Drag to look around, and the model and the lines turn with it.
+**Lens** is how wide the view is. Looking around changes nothing that is kept. To correct which way the panorama itself
+faces, press **Line it up** and drag until the model is where the panorama has it.
+
+**How a camera is worked out from photos alike.** What a photo shares with the others is put in place in one of two ways. Two
+photos whose cameras are known, taken 0.3 to 10 m apart, show the same thing along two lines, and it is where they meet
+(`photos/seenTwice.ts`). That needs no model, so it works indoors. Outdoors, the model gives the depth as well. Then the
+camera is fitted to those points, and it is only used when the points left out of the fit land where they should too. Only a
+*good* or *checked* camera is measured from: one worked out from others is not, or their errors would add up. So
+check a few that came out well, and compare again to go further along a walk.
+
+Tried on 30 of the 119 photos whose cameras were solved together, with their cameras taken away: 16 got one, 9 of 12
+outdoors and 7 of 18 indoors. All 16 were within 0.9 m and 2 degrees (middle values: 0.2 m outdoors and 0.1 m indoors), where the phone
+was 4 and 18 m out. It takes about 6 seconds a photo.
 
 ### Keep it
 

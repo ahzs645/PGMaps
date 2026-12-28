@@ -847,6 +847,10 @@ src/lib/photoMatching/photoOverlap.ts
 src/lib/photoMatching/surfaceProjection.ts
 src/lib/photoMatching/windowComparison.ts
 src/lib/photoMatching/photoPose.ts
+src/lib/photoMatching/photoHitBuffer.ts
+src/lib/photoMatching/photoOverlay.ts
+src/lib/photoMatching/surfaceLines.ts
+src/lib/photoMatching/photoDraw.ts
 src/lib/photoMatching/refineAngles.ts
 src/lib/photoMatching/skylineAlign.ts
 src/lib/photoMatching/skylineFit.ts

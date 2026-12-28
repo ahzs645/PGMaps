@@ -7,8 +7,8 @@
  * Shown in a `ToolbarPopover` beside the docked photo, and inline in the photo window, whose modal focus trap a
  * popover's portal would sit outside.
  */
+import { photoLayerItem } from '@/components/photo-matching/PhotoLayers'
 import { LayerList, type LayerListGroup } from '@/components/ui/layer-list'
-import { SheetSymbolSwatch } from '@/components/ui/sheet-symbol-swatch'
 
 import {
   CUSTOM_LAYER_GROUP,
@@ -51,31 +51,31 @@ export function photoLayerGroups({
       const why = unavailable[layer.id]
       const note = notes[layer.id]
       const [symbol] = photoLayerLegend(layer.id, styleId)
-      return {
+      return photoLayerItem({
         id: layer.id,
         label: layer.label,
-        swatch: symbol ? <SheetSymbolSwatch symbol={symbol} /> : undefined,
-        help: (
+        symbol,
+        source: (
           <>
             {layer.source}.{layer.candidate ? ' A candidate: drawn, never adopted.' : ''}
             {why ? ` ${why}` : note ? ` ${note}` : ''}
           </>
         ),
         ...(why ? { unavailable: shortNote(why) } : note ? { status: shortNote(note) } : {}),
-      }
+      })
     }),
   }))
   const added = new Map<string, LayerListGroup>()
   for (const layer of custom) {
     const title = layer.group ?? CUSTOM_LAYER_GROUP
     const merged = builtIn.find((group) => group.title === title)
-    const item = {
+    const item = photoLayerItem({
       id: customLayerKey(layer.id),
       label: layer.label,
-      swatch: <SheetSymbolSwatch symbol={layer.symbol} />,
-      help: <>{layer.source}.</>,
+      symbol: layer.symbol,
+      source: `${layer.source}.`,
       ...(layer.features.length ? {} : { unavailable: 'Nothing to draw' }),
-    }
+    })
     // Under a built-in heading when it names one, so "The scene" stays one list.
     if (merged) merged.items = [...merged.items, item]
     else {

@@ -120,7 +120,7 @@ export function PhotoFilters({
           </option>
         ))}
       </SelectField>
-      <ul aria-label="Colours on the map" className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <ul aria-label="What the map shows" className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {Object.entries(colours.names)
           .filter(([value]) => inUse.has(value))
           .map(([value, name]) => (
@@ -128,6 +128,11 @@ export function PhotoFilters({
               <Dot colour={colours.colours[value]} /> {name}
             </li>
           ))}
+        {photos.some(({ pano }) => pano) && (
+          <li className="inline-flex items-center gap-1">
+            <Dot colour="currentColor" ring /> Panorama, 360°
+          </li>
+        )}
       </ul>
       {walks.length > 1 && (
         <SelectField label="Walk" value={walk} onChange={(event) => onWalk(event.target.value)}>
@@ -159,6 +164,7 @@ export function PhotoFilters({
 
 export function PhotoList({
   shown,
+  here,
   urls,
   colouring,
   last,
@@ -167,6 +173,8 @@ export function PhotoList({
   onShowAll,
 }: {
   shown: readonly LibraryPhoto[]
+  /** They are the photos of one spot on the map. */
+  here: boolean
   urls: ReadonlyMap<string, string>
   colouring: Colouring
   /** The photo that was open, to come back to. */
@@ -178,7 +186,8 @@ export function PhotoList({
 }) {
   const colours: { colours: Record<string, string>; of: (photo: LibraryPhoto) => string } = colourings[colouring]
   return (
-    <SidebarSection title={`Photos · ${shown.length}`} icon={Images}>
+    <SidebarSection title={`${here ? 'Taken here' : 'Photos'} · ${shown.length}`} icon={Images}>
+      {here && <TextButton onClick={onShowAll}>Back to all photos</TextButton>}
       <div className="-mx-3">
         <VirtualResultList
           items={shown}
@@ -201,7 +210,8 @@ export function PhotoList({
                   .join(' · ')}
                 meta={
                   <span className="inline-flex items-center gap-1">
-                    <Dot colour={colours.colours[colours.of(photo)]} />
+                    <Dot colour={colours.colours[colours.of(photo)]} ring={photo.pano} />
+                    {photo.pano && '360° · '}
                     {colouring === 'side' && sides[sideOf(photo)] + ' · '}
                     {!photo.camera && alike(photo.id) ? 'Photos alike found' : states[stateOf(photo)]}
                   </span>
@@ -219,7 +229,7 @@ export function PhotoList({
           }}
         </VirtualResultList>
       </div>
-      {!shown.length && <TextButton onClick={onShowAll}>Show all photos</TextButton>}
+      {!shown.length && !here && <TextButton onClick={onShowAll}>Show all photos</TextButton>}
     </SidebarSection>
   )
 }

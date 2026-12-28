@@ -39,6 +39,8 @@ export async function readCampusPhoto(
   signal?: AbortSignal,
   /** The long side of a JPEG copy to make as well, for a photo that is larger. */
   copySide?: number,
+  /** Makes the copy of a smaller photo too: what the page draws again holds nothing of where it was taken. */
+  always = false,
 ): Promise<Photo & { copy?: Blob }> {
   const [{ showablePhoto }, { readPhotoTags }, { readExif }] = await Promise.all([
     import('@/lib/heic/heicDecodeClient'),
@@ -52,7 +54,7 @@ export async function readCampusPhoto(
   try {
     const { canvas, context } = drawn(bitmap, LONG_SIDE)
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
-    const smaller = copySide && Math.max(width, height) > copySide && drawn(bitmap, copySide).canvas
+    const smaller = copySide && (always || Math.max(width, height) > copySide) && drawn(bitmap, copySide).canvas
     const copy = smaller ? await written(smaller, 'image/jpeg', 0.8) : undefined
     return {
       blob,
@@ -60,7 +62,7 @@ export async function readCampusPhoto(
       height,
       pixels,
       exif: readExif(tags, { width, height }),
-      ...(copy && copy.size < file.size && { copy }),
+      ...(copy && (always || copy.size < file.size) && { copy }),
     }
   } finally {
     bitmap.close()

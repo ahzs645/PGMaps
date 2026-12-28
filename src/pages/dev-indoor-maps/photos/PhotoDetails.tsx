@@ -1,7 +1,7 @@
 /** One photo of the library: its picture, what is known of it, and the ways to place it. */
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Columns2, Footprints, MapPin, ScanLine, Sparkles } from 'lucide-react'
+import { ArrowLeft, Columns2, Footprints, MapPin, Maximize2, ScanLine, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
@@ -9,6 +9,7 @@ import { KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import type { Alike } from './alike'
+import type { BesidePlace } from './BesideModel'
 import { levelName, levels, standAt, stateOf, states, type LibraryPhoto, type PhotoLevel } from './library'
 import { PhotoThings } from './PhotoThings'
 import type { Thing } from './things'
@@ -39,6 +40,7 @@ export function PhotoDetails({
   looking,
   placed,
   trying,
+  backTo,
   onBack,
   onChange,
   onPlacing,
@@ -61,8 +63,8 @@ export function PhotoDetails({
   hint?: { level: PhotoLevel; from: number }
   /** Everything seen in any photo. */
   things: readonly Thing[]
-  /** The model is open beside it. */
-  beside: boolean
+  /** Where the model is open beside it. */
+  beside: BesidePlace | false
   placing: boolean
   /** Photos found that show the same things. */
   alike?: readonly Alike[]
@@ -72,10 +74,13 @@ export function PhotoDetails({
   placed: number
   /** The photo alike whose camera is being worked out. */
   trying?: string
+  /** What `onBack` goes back to. */
+  backTo: string
   onBack: () => void
   onChange: (patch: Partial<LibraryPhoto>) => void
   onPlacing: (on: boolean) => void
-  onBeside: () => void
+  /** Opens it beside the model there, or closes that. */
+  onBeside: (place?: BesidePlace) => void
   /** Starts something new for the to-do list. */
   onMissing: () => void
   onThing: (id: string) => void
@@ -98,7 +103,7 @@ export function PhotoDetails({
         {/* The list may have been scrolled down. */}
         <div ref={toTop} className="flex items-center justify-between gap-2">
           <TextButton onClick={onBack} className="inline-flex items-center gap-1">
-            <ArrowLeft className="size-4" /> All photos
+            <ArrowLeft className="size-4" /> {backTo}
           </TextButton>
           {stepper}
         </div>
@@ -121,18 +126,18 @@ export function PhotoDetails({
             photo.how && camera ? { label: 'Found by', value: photo.how } : null,
             camera
               ? {
-                  label: 'Looks',
+                  label: photo.pano ? 'Middle of the picture' : 'Looks',
                   value: `${compass[Math.round(camera.bearing / 45) % 8]}, ${Math.round(camera.bearing)}°`,
                 }
               : null,
             phone?.error !== undefined ? { label: 'Phone’s place', value: `within about ${phone.error} m` } : null,
-            camera ? { label: 'Lens', value: `${Math.round(camera.hfov)}° across` } : null,
+            camera
+              ? { label: 'Lens', value: photo.pano ? 'All round, 360°' : `${Math.round(camera.hfov)}° across` }
+              : null,
           ]}
         />
         {!url && (
-          <p className="text-xs text-muted-foreground">
-            Its picture is not in this browser. Add the photo file to see it.
-          </p>
+          <p className="text-xs text-muted-foreground">Its picture is not kept here. Add the photo file to see it.</p>
         )}
       </SidebarSection>
       <SidebarSection title="Place" icon={MapPin} className="space-y-2">
@@ -146,7 +151,7 @@ export function PhotoDetails({
           >
             <MapPin /> {placing ? 'Pick on the map' : camera ? 'Move' : 'Place on the map'}
           </Button>
-          {url && (
+          {url && !photo.pano && (
             <Button size="sm" variant="outline" asChild>
               <Link to={`?view=photo&photos=${photo.id}`}>
                 <ScanLine /> Match to the model
@@ -154,8 +159,18 @@ export function PhotoDetails({
             </Button>
           )}
           {camera && (
-            <Button size="sm" variant={beside ? 'default' : 'outline'} aria-pressed={beside} onClick={onBeside}>
+            <Button
+              size="sm"
+              variant={beside ? 'default' : 'outline'}
+              aria-pressed={!!beside}
+              onClick={() => onBeside(beside ? undefined : 'pane')}
+            >
               <Columns2 /> Beside the model
+            </Button>
+          )}
+          {(url || camera) && (
+            <Button size="sm" variant="outline" onClick={() => onBeside('window')}>
+              <Maximize2 /> Full screen
             </Button>
           )}
           {at && (
@@ -167,7 +182,10 @@ export function PhotoDetails({
           )}
         </div>
         {camera && !checked && (
-          <p className="text-xs text-muted-foreground">Drag the red dot to move it, or the white one to turn it.</p>
+          <p className="text-xs text-muted-foreground">
+            Drag the red dot to move it, or the white one to turn it
+            {photo.pano && '. The white dot is the middle of the picture'}.
+          </p>
         )}
         {camera && (
           <ToggleRow
@@ -179,7 +197,7 @@ export function PhotoDetails({
         )}
       </SidebarSection>
       <PhotoThings photo={photo} things={things} onAdd={onMissing} onOpen={onThing} onChange={onThingChange} />
-      {url && !checked && (
+      {url && !checked && !photo.pano && (
         <SidebarSection title="Find it by photos alike" icon={Sparkles} className="space-y-2">
           {looking !== undefined ? (
             <div className="flex items-center justify-between gap-2">

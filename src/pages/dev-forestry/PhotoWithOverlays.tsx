@@ -12,18 +12,18 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Layers, Loader2, RefreshCw, X } from 'lucide-react'
 
+import { PhotoLayersButton } from '@/components/photo-matching/PhotoLayers'
+import { keepLayerChoices, keptLayerChoices } from '@/components/photo-matching/photoLayerChoices'
 import { PairMarks } from '@/components/photo-matching/PointPairs'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useElementSize } from '@/hooks/useElementSize'
 import { ToolbarPopover } from '@/components/ui/toolbar-popover'
 import { ZoomPan } from '@/components/ui/zoom-pan'
 import { fitBox } from '@/components/ui/zoomPanView'
 import { DEFAULT_FIGURE_STYLE } from '@/lib/forestry/viaFigure/presets'
-import { sheetSvg } from '@/lib/mapSheet/renderSvg'
-import { svgDataUrl } from '@/lib/mapSheet/symbolSvg'
 import { symbolKeyColor } from '@/lib/mapSheet/symbols'
 import { pairResiduals } from '@/lib/photoMatching/pairResiduals'
+import { photoDrawUrl } from '@/lib/photoMatching/photoDraw'
 import { cn } from '@/lib/utils'
 
 import { PHOTO_FEATURE_SOURCES, photoFeatureSummary, photoSeenBounds } from './photoFeatures'
@@ -53,23 +53,13 @@ import { usePhotoLaidLayers } from './usePhotoLaidLayers'
 const LAYERS_KEY = 'pgmaps.forestry-visual-quality.own-photo-layers'
 
 /** The viewer's own layer choices, kept in this browser; the defaults when storage is unavailable. */
-function storedVisibility() {
-  try {
-    return photoLayerVisibility(JSON.parse(window.localStorage.getItem(LAYERS_KEY) ?? 'null'))
-  } catch {
-    return photoLayerVisibility()
-  }
-}
+const storedVisibility = () => photoLayerVisibility(keptLayerChoices(LAYERS_KEY))
 
 /** The choices for layers a caller added, by key; read against the layers added now (`customLayerVisibility`). */
 const CUSTOM_LAYERS_KEY = 'pgmaps.forestry-visual-quality.own-photo-added-layers'
 function storedCustomVisibility(): Record<string, unknown> {
-  try {
-    const saved: unknown = JSON.parse(window.localStorage.getItem(CUSTOM_LAYERS_KEY) ?? 'null')
-    return saved && typeof saved === 'object' ? (saved as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
+  const saved = keptLayerChoices(CUSTOM_LAYERS_KEY)
+  return saved && typeof saved === 'object' ? (saved as Record<string, unknown>) : {}
 }
 
 const NO_PAGE_FEATURES: PhotoPageFeatures = {}
@@ -204,33 +194,26 @@ export function PhotoWithOverlays({
     return () => window.removeEventListener('keydown', close, { capture: true })
   }, [cardOpen])
 
-  const keep = (key: string, value: unknown) => {
-    try {
-      window.localStorage.setItem(key, JSON.stringify(value))
-    } catch {
-      /* A private window: the choice lasts this visit. */
-    }
-  }
   const setLayer = (id: string, on: boolean) => {
     if (isPhotoLayerId(id))
       setBuiltIn((current) => {
         const next = { ...current, [id]: on }
-        keep(LAYERS_KEY, next)
+        keepLayerChoices(LAYERS_KEY, next)
         return next
       })
     else
       setCustomSaved((current) => {
         const next = { ...current, [id]: on }
-        keep(CUSTOM_LAYERS_KEY, next)
+        keepLayerChoices(CUSTOM_LAYERS_KEY, next)
         return next
       })
   }
   const resetLayers = () => {
     const usual = photoLayerVisibility()
     setBuiltIn(usual)
-    keep(LAYERS_KEY, usual)
+    keepLayerChoices(LAYERS_KEY, usual)
     setCustomSaved({})
-    keep(CUSTOM_LAYERS_KEY, {})
+    keepLayerChoices(CUSTOM_LAYERS_KEY, {})
   }
 
   const pose = photo.activePose
@@ -311,20 +294,21 @@ export function PhotoWithOverlays({
     zoomStep
   const overlayUrl = useMemo(() => {
     if (!own) return null
-    const draw = photoDrawOps({
-      photoWidth: own.width,
-      photoHeight: own.height,
-      visibility,
-      symbols: customSymbols,
-      styleId,
-      skyline: photo.ownSkyline,
-      features: drawn,
-      aids,
-      labels: !compact,
-      emphasis: compact ? 2 : 1,
-      pixelPoints,
-    })
-    return draw.ops.length ? svgDataUrl(sheetSvg(draw.ops, draw.width, draw.height, undefined, null)) : null
+    return photoDrawUrl(
+      photoDrawOps({
+        photoWidth: own.width,
+        photoHeight: own.height,
+        visibility,
+        symbols: customSymbols,
+        styleId,
+        skyline: photo.ownSkyline,
+        features: drawn,
+        aids,
+        labels: !compact,
+        emphasis: compact ? 2 : 1,
+        pixelPoints,
+      }),
+    )
   }, [own, visibility, customSymbols, styleId, photo.ownSkyline, drawn, aids, compact, pixelPoints])
 
   // The last complete drawing stays where it was, faded, under the skyline that already follows the new camera, while
@@ -443,32 +427,9 @@ export function PhotoWithOverlays({
     customLayers.filter((layer) => layer.features.length && visibility[customLayerKey(layer.id)]).length
 
   const cornerLayers = layersMenu === 'corner' && (
-    // On the picture's corner, as a map keeps its layers: the list opens over the photo and scrolls inside
-    // what the window has room for, so the photo stays where it is while layers go on and off.
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          touchSize="default"
-          className="absolute right-2 top-2 z-10 bg-background/90 shadow-sm backdrop-blur"
-          aria-label={`Layers on the photo, ${layersOn} on`}
-          data-testid="own-photo-layers-button"
-        >
-          <Layers aria-hidden />
-          Layers
-          <span className="tabular-nums text-muted-foreground">{layersOn}</span>
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        aria-label="Layers on the photo"
-        className="max-h-[min(70dvh,var(--radix-popover-content-available-height))] w-[340px] max-w-[calc(100vw-16px)] overflow-y-auto p-0"
-      >
-        {layersPanel}
-      </PopoverContent>
-    </Popover>
+    <PhotoLayersButton on={layersOn} testId="own-photo-layers-button">
+      {layersPanel}
+    </PhotoLayersButton>
   )
   // Keep the reading outside the clipped, zoomed image so it also fits beside a portrait photo.
   const card = reading && (

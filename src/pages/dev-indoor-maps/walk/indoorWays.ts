@@ -6,6 +6,7 @@ import type { Floor } from '../campus'
 import ground from '../campus-ground.json'
 import { campusClimbs, type Climb } from '../climbs'
 import { campusShells } from '../closedBuildings'
+import { lookOf } from '../doorShapes'
 import { wallDoors, doorSill } from '../exteriorDoors'
 import { facilityDoors } from '../facilityDoors'
 import { connections, type FacilityLevel } from '../facilityRoutes'
@@ -154,13 +155,18 @@ export function indoorWays(network: Walking, floor: Storey, graph?: RouteGraph, 
   return [
     ...doors.flatMap((door): IndoorWay[] => {
       const { at, out, sill, exit } = door
-      const beside = (metres: number) => [at[0] + out[0] * metres, at[1] + out[1] * metres]
+      const { out: porch = 0, shift = 0 } = lookOf(door)
+      const beside = (metres: number, aside = 0) => [
+        at[0] + out[0] * metres + out[1] * aside,
+        at[1] + out[1] * metres - out[0] * aside,
+      ]
       // A stair's landing has the size of its plate, and only the floors are looked through for room.
       const inside = onLanding.has(door.id)
-        ? { at: campusSpot(venue, beside(-CLEAR)), y: zeroOf(floor) + sill }
-        : settle(floor, beside(-CLEAR), zeroOf(floor) + sill)
+        ? { at: campusSpot(venue, beside(-CLEAR, shift)), y: zeroOf(floor) + sill }
+        : settle(floor, beside(-CLEAR, shift), zeroOf(floor) + sill)
       if (!inside) return []
-      const to = { floor: 'outdoors' as const, at: campusSpot(venue, beside(CLEAR)), y: doorSill(door) }
+      // The glass of 03-1052's porch stands well in front of the drawing's door.
+      const to = { floor: 'outdoors' as const, at: campusSpot(venue, beside(porch + CLEAR, shift)), y: doorSill(door) }
       return [{ kind: 'door', ...inside, to, label: 'Go outside', ...(exit && { exit }) }]
     }),
     ...stairs,

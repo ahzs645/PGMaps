@@ -2,6 +2,7 @@ import type { ProjectMapExplorerWorkspaceDef, ProjectPortalMapDef } from '@/lib/
 import { buildPortalWmsTileUrl } from '@/lib/mapApps/projectMaps'
 import type { SceneLayer } from '@/lib/mapApps/projectScene'
 import { normalizeGeoJsonPoints } from '@/maps/project-explorer/adapters/normalizeGeoJsonPoints'
+import { normalizeHubs, matchHubMarket } from '@/maps/project-explorer/adapters/ieaHubs'
 import { summarizeResearchDecades } from '@/maps/project-explorer/adapters/filterResearchRecords'
 import {
   selectResearch,
@@ -81,6 +82,19 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
     const normalized = normalizeGeoJsonPoints(await r.json(d.url), d.categories)
     records = normalized[1]
     locations = normalized[2]
+  } else if (d.adapter === 'iea-hubs-v1') {
+    const path = d.baseUrl + d.files.records
+    if (path !== '/data/projects/iea-data-centres/hubs.json.gz') throw Error('Unknown IEA source.')
+    const input = await r.json(path).catch((error) => {
+      if (r.signal.aborted) throw error
+      throw Error('Open the IEA project in PGMaps on the web and select your local snapshot.')
+    })
+    const normalized = normalizeHubs(
+      input,
+      d.categories.map((c) => c.id),
+    )
+    records = normalized[1]
+    locations = normalized[2]
   } else {
     const paths = [d.files.records, d.files.locations].map((file) => d.baseUrl + file)
     if (!paths.every((path) => /^https:\/\/projects\.ahmadjalil\.com\/nwsviz\/data\/[a-z0-9.-]+\.json$/i.test(path)))
@@ -126,7 +140,10 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
       allResourceTypes,
       availableLocations,
     } = selectResearch({
-      submissions: records,
+      submissions:
+        d.adapter === 'iea-hubs-v1' && search?.fields.includes('tags')
+          ? matchHubMarket(records, filters.query ?? '')
+          : records,
       locations,
       regionalLocationIds: regions,
       categories: d.categories,
@@ -250,9 +267,12 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
               ? matched.length
               : metric === 'locations'
                 ? count
-                : Math.min(...years) + '–' + Math.max(...years)
+                : metric === 'groups'
+                  ? filteredStats.activeGroups
+                  : Math.min(...years) + '–' + Math.max(...years)
           if (metric === 'year-range') return [String(value)]
-          const singular = metric === 'records' ? w.labels.recordSingular : w.labels.locationSingular
+          const singular =
+            metric === 'records' ? w.labels.recordSingular : metric === 'groups' ? 'market' : w.labels.locationSingular
           return [value.toLocaleString('en-CA') + ' ' + (value === 1 ? singular : label).toLowerCase()]
         }) ?? []
     if (regionalOnlySubmissions.length) summary.push(regionalOnlySubmissions.length + ' regional only')
@@ -272,6 +292,7 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
           const { id, name, dominantType, count } = f.properties
           const src = sources.get(id)
           const categoryLabel = byCategory.get(dominantType)?.label
+          const measurement = byLocation.get(id)?.measurement
           return {
             ...f,
             properties: {
@@ -283,8 +304,15 @@ export async function loadRecords(r: Reader, w: ProjectMapExplorerWorkspaceDef) 
               dominant: dominantType,
               categoryLabel,
               url: src?.url,
-              detail:
-                d.adapter === 'geojson-points-v1'
+              detail: measurement
+                ? [
+                    measurement.group,
+                    categoryLabel,
+                    measurement.value == null
+                      ? 'Capacity unreported'
+                      : measurement.value.toLocaleString('en-CA') + ' ' + measurement.unit,
+                  ].join(' · ')
+                : d.adapter === 'geojson-points-v1'
                   ? [[categoryLabel, src?.month].filter(Boolean).join(' · '), src && storyThemes(src.tags)]
                       .filter(Boolean)
                       .join('\n')

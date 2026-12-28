@@ -43,6 +43,7 @@ import {
   type CampusMark,
 } from './dev-indoor-maps/campusMarks'
 import { endText, listedPlace } from './dev-indoor-maps/markEnds'
+import { withoutOver } from './dev-indoor-maps/marksOverFloor'
 import { useMarkEnds } from './dev-indoor-maps/useMarkEnds'
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -1397,6 +1398,10 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   const tripFloors = visited(trip?.floors)
   const storey = storeys[seen.venue]
   const here = seen.inside ? storey : undefined
+  const besideFloor = useMemo(
+    () => (visible && here && seen.venue === 'main' ? withoutOver(visible, here, keptMark) : visible),
+    [visible, here, seen.venue, keptMark],
+  )
   const plainCampus =
     mode === 'map' && aim.at === 'campus' && !routing && !editor && !review && !sport && !interior && !selection
   if (pastYear !== undefined && !plainCampus) setPastYear(undefined)
@@ -2701,7 +2706,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               tint={studyMap?.tint}
               tintKey={studyMap?.legend}
               buildingNotes={studyMap?.notes}
-              marks={measuring ? undefined : placing ? marks : editor ? editorMarks : visible}
+              marks={measuring ? undefined : placing ? marks : editor ? editorMarks : besideFloor}
               chosenMark={mark?.id}
               onMark={(item) => {
                 if (routing) walkToMark(item)

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Splat</title>
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #1c1f22;
+        color: #fff;
+        font:
+          15px/1.4 system-ui,
+          sans-serif;
+      }
+      canvas {
+        display: block;
+        touch-action: none;
+      }
+      nav {
+        position: fixed;
+        inset: auto 0 calc(12px + env(safe-area-inset-bottom));
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        align-items: center;
+      }
+      button {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 10px;
+        background: #fff;
+        color: #1c1f22;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 3px solid #6cb2ff;
+        outline-offset: 2px;
+      }
+      output {
+        min-width: 9em;
+        text-align: center;
+        text-shadow: 0 1px 3px #000;
+      }
+      p {
+        position: fixed;
+        inset: 40% 24px auto;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <p role="status">Loading…</p>
+    <nav hidden aria-label="Photos">
+      <button type="button" data-by="-1">Previous</button>
+      <output></output>
+      <button type="button" data-by="1">Next</button>
+    </nav>
+    <script type="module" src="./viewer.js"></script>
+  </body>
+</html>

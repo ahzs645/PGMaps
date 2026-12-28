@@ -6,8 +6,9 @@ import { describe, expect, it } from 'vitest'
 import * as materials from '../buildingMaterials'
 import type { Floor } from '../campus'
 import ground from '../campus-ground.json'
-import { closedDoors, closedFaces } from '../closedBuildings'
+import { closedDoors, closedFaces, floorDoors } from '../closedBuildings'
 import { mainOpenings } from '../doorOpenings'
+import type { WallDoor } from '../exteriorDoors'
 import { fromHall } from '../hallFrames'
 import { halls } from '../indoorMaterials'
 import { venueOf, type Storey } from '../mapFloors'
@@ -21,9 +22,11 @@ import type { DrawingFloor } from '../interiorDrawing'
 import { footing } from './footing'
 import { indoorParts, indoorWays, outdoorsDrop, type Drawings } from './indoors'
 import { mainFrame } from './outdoors'
+import type { Part } from './part'
 import { solids } from './solid'
 import { slabOf, zeroOf } from './storeys'
 import { campusSpot } from './venueFrames'
+import { doorAhead, facing } from './ways'
 import { buffersOf } from './world'
 
 const read = (name: string) => readFileSync(new URL('../' + name, import.meta.url))
@@ -40,19 +43,17 @@ function load(floor: Floor) {
 }
 const first = load('1')
 const drawings = { B: load('B'), '1': first, '2': load('2'), '3': load('3'), '4': load('4') }
-const parts = indoorParts({
-  floor: '1',
-  drawings,
-  closed: closedFaces(closedDoors(network), materials),
-})
+const doors = JSON.parse(floorDoors(network)) as WallDoor[]
+const closed = closedFaces(floorDoors(network), materials)
+const parts = indoorParts({ floor: '1', drawings, closed, doors })
 const stand = footing(solids(parts))
 const spot = (x: number, z: number) => {
   const [east, south] = mainFrame.put(x, z, 0)
   return [east / mainFrame.metre, south / mainFrame.metre] as const
 }
 /** The heights over Floor 1 where an upright line through a place meets the level faces of a part. */
-function levels(id: string, x: number, z: number) {
-  const { positions: p } = parts.find((part) => part.id === id)!
+function levels(id: string, x: number, z: number, of: readonly Part[] = parts) {
+  const { positions: p } = of.find((part) => part.id === id)!
   const found: number[] = []
   for (let i = 0; i < p.length; i += 9) {
     const [ax, az, bx, bz, cx, cz] = [p[i], p[i + 2], p[i + 3], p[i + 5], p[i + 6], p[i + 8]]
@@ -101,6 +102,21 @@ describe('a floor for someone who stands on it', () => {
     expect(levels('ceiling', x, z).every((height) => height > 12)).toBe(true)
   })
 
+  it('has no wall between the main hall and the great stairs', () => {
+    // Floor 2's drawing closes its opening over them with sides that go down to Floor 1.
+    const { positions: p } = parts.find(({ id }) => id === 'floor')!
+    let tall = 0
+    for (let i = 0; i < p.length; i += 9) {
+      const heights = [p[i + 1], p[i + 4], p[i + 7]].map((y) => y - ground.floor1)
+      const wide = Math.max(
+        Math.hypot(p[i] - p[i + 3], p[i + 2] - p[i + 5]),
+        Math.hypot(p[i] - p[i + 6], p[i + 2] - p[i + 8]),
+      )
+      if (Math.min(...heights) < 0.1 && Math.max(...heights) > 4.3 && wide > 20) tall++
+    }
+    expect(tall).toBe(0)
+  })
+
   it('leaves the doorways open', () => {
     let [doors, through] = [0, 0]
     for (const [a, b] of mainOpenings(first)) {
@@ -135,6 +151,114 @@ describe('a floor for someone who stands on it', () => {
       })
     })
     expect(walked.length / lines.length).toBeGreaterThan(0.98)
+  })
+})
+
+describe('the way out of a floor', () => {
+  const built = { '1': parts, '2': indoorParts({ floor: '2', drawings, closed, doors }) }
+  const feet = { '1': stand, '2': footing(solids(built['2'])) }
+  const main = (['1', '2'] as const).flatMap((floor) =>
+    doors.filter(({ venue, storey }) => venue === 'main' && storey === floor).map((door) => ({ floor, door })),
+  )
+  /** What an upright rectangle's middle line meets between two places, by part. */
+  const between = (of: readonly Part[], from: readonly number[], to: readonly number[], height: number) =>
+    of.flatMap(({ id, positions: p }) => {
+      if (id !== 'walls') return []
+      const met: number[] = []
+      const [dx, dz] = [to[0] - from[0], to[1] - from[1]]
+      for (let i = 0; i < p.length; i += 9) {
+        const cut: number[][] = []
+        for (let k = 0; k < 3; k++) {
+          const [a, b] = [i + 3 * k, i + 3 * ((k + 1) % 3)]
+          if (p[a + 1] < height === p[b + 1] < height) continue
+          const t = (height - p[a + 1]) / (p[b + 1] - p[a + 1])
+          cut.push([p[a] + t * (p[b] - p[a]) - from[0], p[a + 2] + t * (p[b + 2] - p[a + 2]) - from[1]])
+        }
+        if (cut.length < 2) continue
+        const [[ax, az], [bx, bz]] = cut
+        const [sa, sb] = [ax * dz - az * dx, bx * dz - bz * dx]
+        if (sa > 0 === sb > 0) continue
+        const t = sa / (sa - sb)
+        const along = ((ax + t * (bx - ax)) * dx + (az + t * (bz - az)) * dz) / (dx * dx + dz * dz)
+        if (along > 0 && along < 1) met.push(along)
+      }
+      return met
+    })
+  it('has doors that stand on it, with nothing drawn across them', () => {
+    expect(main.length).toBeGreaterThan(20)
+    for (const { floor, door } of main) {
+      const { id, at, out, sill } = door
+      const [inside, wall] = [1, 0].map((back) => spot(at[0] - back * out[0], at[1] - back * out[1]))
+      const height = ground.floor1 + sill
+      const under = feet[floor].under(...inside, height + 0.3)
+      expect(Math.abs((under ?? NaN) - height), id).toBeLessThan(0.12)
+      expect(between(built[floor], inside, wall, height + 1.5), id).toEqual([])
+    }
+  })
+  it('is a walk into any of its doors', () => {
+    for (const floor of ['1', '2'] as const)
+      for (const way of indoorWays(network, floor, graph, drawings).filter(({ kind }) => kind === 'door')) {
+        const { at, y, to } = way
+        const run = Math.hypot(to.at[0] - at[0], to.at[1] - at[1])
+        let foot: Parameters<typeof doorAhead>[1] = [at[0], feet[floor].under(...at, y, 0.6, 1.2)!, at[1]]
+        for (let i = 0; i < 40 && !doorAhead([way], foot, facing(way, 0)); i++)
+          foot = feet[floor].walk(foot, ((to.at[0] - at[0]) / run) * 0.05, ((to.at[1] - at[1]) / run) * 0.05)
+        expect(doorAhead([way], foot, facing(way, 0)), `a door by ${at.map(Math.round).join()}`).toBe(way)
+      }
+    // Its porch's glass is well in front of the drawing's door, and one goes out past that.
+    const porch = doors.find(({ id }) => id === '03-1052')!
+    const outside = indoorWays(network, '2', graph, drawings).map(({ to }) => to.at)
+    const past = spot(porch.at[0] + 2.9 * porch.out[0], porch.at[1] + 2.9 * porch.out[1])
+    expect(Math.min(...outside.map((at) => Math.hypot(at[0] - past[0], at[1] - past[1])))).toBeLessThan(0.5)
+  })
+  it('has a vestibule floor all the way to 04-260', () => {
+    const { at, out, sill } = doors.find(({ id }) => id === '04-260')!
+    for (const back of [0.3, 1, 1.7, 2.4, 3]) {
+      const under = feet['2'].under(...spot(at[0] - back * out[0], at[1] - back * out[1]), ground.floor1 + sill + 0.3)
+      expect(Math.abs((under ?? NaN) - ground.floor1 - sill), `${back} m in`).toBeLessThan(0.12)
+    }
+  })
+  it('looks down into the Winter Garden from Floor 2, with nothing across it', () => {
+    const garden = halls.find(({ id }) => id === 'winter-garden')!
+    for (const [t, u] of [
+      [-6, 0],
+      [-3, 2],
+      [2, 0],
+      [-8, -2],
+    ]) {
+      // prettier-ignore
+      const [x, z] = spot(...fromHall(garden, t, u))
+      for (const id of ['outside', 'ceiling', 'floor', 'halls'])
+        expect(
+          levels(id, x, z, built['2']).filter((height) => height > 3.2 && height < 6),
+          `${id} at ${t}, ${u}`,
+        ).toEqual([])
+    }
+    // The wall over the door on Floor 1 ends at the gallery, and does not go up to the roof.
+    const [one, two] = [fromHall(garden, 4.8, -2.6), fromHall(garden, 6, -2.6)].map((at) => spot(...at))
+    expect(between(built['2'], one, two, ground.floor1 + 6.5)).toEqual([])
+    // The walls under its landing end there.
+    const [from, to] = [fromHall(garden, 6.4, -2), fromHall(garden, 4.4, -2)].map((at) => spot(...at))
+    expect(between(built['2'], from, to, ground.floor1 + 5)).toEqual([])
+  })
+})
+
+describe('the flights between two floors', () => {
+  it('reach from one floor to the other', () => {
+    const up = indoorWays(network, '2', graph, drawings).filter(({ kind, to }) => kind === 'stairs' && to.floor === '3')
+    // The floors are 4.2 m and more apart, where the drawings have 3 m.
+    const high = slabOf('2') + 4.2
+    const { positions: p } = indoorParts({ floor: '2', drawings, closed, doors }).find(({ id }) => id === 'floor')!
+    let joined = 0
+    for (const { at } of up) {
+      const heights: number[] = []
+      for (let i = 0; i < p.length; i += 9)
+        if (Math.hypot(p[i] - at[0], p[i + 2] - at[1]) < 6 && Math.abs(p[i + 1] - p[i + 4]) < 1e-3)
+          heights.push(p[i + 1] - ground.floor1)
+      if (heights.some((height) => height > high - 0.3)) joined++
+    }
+    expect(up.length).toBeGreaterThan(10)
+    expect(joined / up.length).toBeGreaterThan(0.8)
   })
 })
 
@@ -346,7 +470,8 @@ describe('a room under outdoor stairs', () => {
       }
   })
   it('keeps the lower steps on the side of 07-239 where they are', () => {
-    expect(levels('outside', ...round(0, 5)).some((height) => height > 0 && height < 2)).toBe(true)
+    // They stand beside the rooms, with the ground there.
+    expect(levels('yard', ...round(0, 5)).some((height) => height > 0 && height < 2)).toBe(true)
   })
   it('has no blocks of the stairs beside the Cashier hanging in it', () => {
     for (const [x, z] of [
@@ -381,7 +506,9 @@ describe('the ways off a floor', () => {
     expect(doors.length).toBeGreaterThan(10)
     for (const { at, to } of doors) {
       expect(to.floor).toBe('outdoors')
-      expect(Math.hypot(at[0] - to.at[0], at[1] - to.at[1])).toBeCloseTo(2, 1)
+      const far = Math.hypot(at[0] - to.at[0], at[1] - to.at[1])
+      expect(far).toBeGreaterThan(1.95)
+      expect(far).toBeLessThan(2.2)
     }
     const labels = ways.map(({ label }) => label)
     expect(labels).toContain('Take the lift up to Floor 3')
