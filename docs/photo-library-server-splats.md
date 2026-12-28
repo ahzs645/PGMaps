@@ -1,6 +1,8 @@
 # Making Gaussian splats on the photo server: a proposal
 
-Not built yet. Researched on 27 December 2026 from the projects' own pages. No engine was run, so times marked *estimate* are guesses.
+The first engine is built: gsplat on a rented Colab machine ([how to use it](photo-library-server.md#making-splats-on-colab)). It is
+started by a command, not from the page. The rest below, choosing photos and an engine on the map, is not built. Researched on
+27 December 2026 from the projects' own pages. None of the engines in the table was run, so times marked *estimate* are guesses.
 The server can already show a finished splat view ([3D views beside the photos](photo-library-server.md#3d-views-beside-the-photos)).
 
 ## The idea

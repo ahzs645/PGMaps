@@ -108,7 +108,32 @@ npm run photo-server -- --view <folder> --page <page.html> --title "Campus walk 
 The folder holds the page and all it needs. The same title again replaces it. A view comes this way only, never from a
 browser: it runs as the server's own page.
 
-[Making splats on the server](photo-library-server-splats.md) is a proposal, not built yet.
+More ways to make splats, and starting one from the map, are [a proposal](photo-library-server-splats.md).
+
+## Making splats on Colab
+
+`npm run splats` puts a second container beside the server, the splat maker. For each job it rents one GPU machine from Google Colab with
+[Google's own command](https://github.com/googlecolab/google-colab-cli), sends the photos, trains with
+[gsplat](https://github.com/nerfstudio-project/gsplat) (Apache-2.0), fetches the splat, and gives the machine back. The splat then
+appears among the project's 3D views. The computer that asked for it can be turned off meanwhile.
+
+```sh
+npm run splats -- set-up        # puts it there, or brings it up to date
+npm run splats -- sign-in       # the first time: a link to open, and the code Google shows
+npm run splats -- start <folder> --title "Courtyard" --gpu T4 --minutes 60
+npm run splats -- status        # what it is doing, and the compute units left
+npm run splats -- stop          # stops the job and gives the machine back
+npm run splats -- get <job> <folder>
+```
+
+The folder is a COLMAP one: `images/` without lens distortion, and `sparse/0/`. The splat keeps the metres its cameras are in.
+
+- **A machine costs compute units while it is on.** It is given back when the job is done, fails, is stopped, or runs past `--minutes`
+  (60 unless said, 180 at most), and when the splat maker itself was restarted. `status` warns when it could not be sure. One job at a time.
+- **It has no address.** Only someone who may run commands on the cluster can start a job, because the photo server has no password.
+- The Google sign-in is kept on its own disk. Of the photo server's disk it sees the 3D views only.
+- The photos of a job are sent to Google while it runs.
+- The Colab command is held at 0.7.5: later ones keep the sign-in in the system's keyring, which a container has none of.
 
 ## Another project
 

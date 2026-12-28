@@ -35,7 +35,7 @@ export default defineConfig({
       // PGMaps' own lint rules and their allowlist.
       'scripts/eslint-plugin-pgmaps/**/*.test.mjs',
       'scripts/forestry/shimmer/*.test.ts',
-      'scripts/photo-library-server/*.test.mjs',
+      'scripts/photo-library-server/**/*.test.mjs',
     ],
   },
 })
