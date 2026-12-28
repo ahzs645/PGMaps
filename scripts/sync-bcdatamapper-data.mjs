@@ -52,6 +52,7 @@ const appOwnedDataPaths = [
   // from its own repository (vendor/pgmaps-story-prague).
   'story-documents/native-example',
   'story-documents/bc-rule-of-road',
+  'story-documents/unbc',
   // User-supplied Flatten SF graph and hillshade, owned by this dev page.
   'flatten-sf',
   'flatten-pg',
