@@ -5,6 +5,7 @@
  */
 import type { IndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import type { FittedTransformation } from '../dev-georeference/transforms'
+import { runToCompletion } from '../dev-forestry-roads/cooperative'
 import { pixel } from './alignment'
 import { floorName, type Campus, type Floor, type Outline } from './campus'
 import ground from './campus-ground.json'
@@ -17,10 +18,11 @@ import placement from './floor-placement.json'
 import { carRing, liftCar } from './liftCars'
 import type { FloorLook } from './floorMesh'
 import type { DrawingFloor } from './interiorDrawing'
+import { PAUSE } from './pause'
 import { drawingColours, drawnRgb } from './presentation'
 import { roomLabel, type RoomLabel } from './roomLabels'
-import { roomArea, mainAreas, type FloorDetails, type RoomAreas } from './roomAreas'
-import { stepFronts } from './stepFronts'
+import { roomArea, mainAreaSteps, type FloorDetails, type RoomAreas } from './roomAreas'
+import { stepFrontSteps } from './stepFronts'
 import type { XY } from './walking'
 
 /** A floor of the main building, or a level of the Sport Centre or the Forestry Laboratory. */
@@ -320,12 +322,14 @@ const wallBands = new Set([0x758c9c, 0x7895a5, 0x8a9da9, 0x96abb4])
 
 /** Vertical shell faces below the active slab, in the floor's own depth
  * space. Reusing the prepared exterior keeps the courtyards open. */
-export function exteriorWalls(
+export const exteriorWalls = (...from: Parameters<typeof exteriorWallSteps>) =>
+  runToCompletion(exteriorWallSteps(...from))
+export function* exteriorWallSteps(
   shell: Outline,
   frame: Frame,
   storey: DisplayStorey,
   floor?: Pick<FloorScene, 'positions' | 'indices' | 'common' | 'depthOrder'>,
-) {
+): Generator<void, Float32Array<ArrayBuffer>> {
   if (storey === 'B') return new Float32Array()
   const venue = venueOf(storey)
   const base = venue === 'main' ? ground.floor1 : storeyElevation(venue === '14' ? '14-1' : '11-1')
@@ -339,6 +343,7 @@ export function exteriorWalls(
   const same = (a: number, b: number) => p[a] === p[b] && p[a + 2] === p[b + 2]
   const point = (i: number) => vertices.push(p[i], p[i + 2], Math.min(height(i), ceiling))
   for (let i = 0; i < indices.length; i += 3) {
+    if (i % PAUSE === 0) yield
     const a = 3 * indices[i]
     if (venue === 'main' && !wallBands.has((colors[a] << 16) | (colors[a + 1] << 8) | colors[a + 2])) continue
     const b = 3 * indices[i + 1]
@@ -370,6 +375,7 @@ export function exteriorWalls(
     const length = (a: number, b: number) =>
       Math.hypot(positions[a] - positions[b], positions[a + 1] - positions[b + 1])
     for (let i = 0; i < common; i += 3) {
+      if (i % PAUSE === 0) yield
       const a = indices[i] * 3,
         b = indices[i + 1] * 3,
         c = indices[i + 2] * 3
@@ -407,7 +413,10 @@ export function exteriorWalls(
     }
   }
   const result = new Float32Array(vertices.length + edges.length)
-  for (let i = 0; i < vertices.length; i += 3) frame.write(result, i, vertices[i], vertices[i + 1], vertices[i + 2])
+  for (let i = 0; i < vertices.length; i += 3) {
+    if (i % PAUSE === 0) yield
+    frame.write(result, i, vertices[i], vertices[i + 1], vertices[i + 2])
+  }
   result.set(edges, vertices.length)
   return result
 }
@@ -500,7 +509,8 @@ function liftSurfaces(floor: Floor, frame: Frame, base: number) {
   return { lifts, positions, colours, indices }
 }
 
-export function mainFloorScene(
+export const mainFloorScene = (...from: Parameters<typeof mainFloorSteps>) => runToCompletion(mainFloorSteps(...from))
+export function* mainFloorSteps(
   floor: Floor,
   drawing: IndoorDrawing & { details?: FloorDetails },
   directory: Campus['directory'],
@@ -509,12 +519,12 @@ export function mainFloorScene(
   doors?: DoorDisplay,
   vestibuleMode: VestibuleMode = 'plan',
   own?: OwnMaterials,
-): FloorScene {
+): Generator<void, FloorScene> {
   const base = storeyElevation(floor)
   const { positions: source, colors } = drawing
   const { details, indices: entryIndices, groups } = vestibuleSurfaces(drawing.details, vestibuleMode)
   const mesh = details?.mesh
-  const { rooms, labels, visitorCount } = mainAreas(frame, base, { ...drawing, details })
+  const { rooms, labels, visitorCount } = yield* mainAreaSteps(frame, base, { ...drawing, details })
   const lockers = lockerSurfaces(rooms)
   const lockerOffset = source.length + (mesh?.positions.length ?? 0)
   const cars = liftSurfaces(floor, frame, base)
@@ -528,20 +538,25 @@ export function mainFloorScene(
   colours.set(cars.colours, carOffset)
   // The visitor's horizontal door faces share the exact depth of the
   // walkway. Give the plate, walking tint and threshold distinct heights.
-  const steps = stepFronts(drawing)
+  const steps = yield* stepFrontSteps(drawing)
   for (let i = 0; i < source.length; i += 3) {
+    if (i % PAUSE === 0) yield
     const rgb = (colors[i] << 16) | (colors[i + 1] << 8) | colors[i + 2]
     const offset = rgb === 0x9ecbf1 ? 0.018 : rgb === 0xf7f7f5 ? -0.01 : 0
     const [x, y, z] = steps.corners.get(i) ?? [source[i], source[i + 1], source[i + 2]]
     frame.write(positions, i, x, z, base + y + offset)
   }
+  yield
   trimThresholds(drawing, frame, base, positions)
   if (mesh) {
     const p = mesh.positions
     colours.set(mesh.colors, source.length)
-    for (let i = 0; i < p.length; i += 3)
+    for (let i = 0; i < p.length; i += 3) {
+      if (i % PAUSE === 0) yield
       frame.write(positions, source.length + i, p[i], p[i + 2], ground.floor1 + p[i + 1])
+    }
   }
+  yield
   // Merge like ranges so flat aisles and stepped seating stay mutually
   // exclusive. The depth-only deck remains at the start of the shared pass.
   // Copy runs between retired triangles. The GPU and the native contour
@@ -597,6 +612,7 @@ export function mainFloorScene(
   const plain = write
   visitorRange(drawing.indices.length)
   extraRange(mesh?.solidEnd ?? 0, mesh?.indices.length ?? 0)
+  yield
   for (const members of groups.values()) {
     const rings = members.flatMap((id) => rooms.get(id)?.rings ?? [])
     for (const id of members) {
@@ -652,6 +668,7 @@ export function mainFloorScene(
       })
     }
   }
+  yield
   return {
     storey: floor,
     frame,

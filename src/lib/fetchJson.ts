@@ -87,6 +87,9 @@ export async function fetchGzipText(url: string, signal?: AbortSignal): Promise<
   return text
 }
 
+/** Gzip bytes inflated by the browser, off the calling thread. */
+export const inflated = async (bytes: Uint8Array) => new Uint8Array(await inflateGzip(bytes).arrayBuffer())
+
 /** Fetch a packed binary file, inflated wherever the host left it compressed. */
 export async function fetchGzipBytes(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
   const { bytes, contentType } = await fetchBytes(url, signal)

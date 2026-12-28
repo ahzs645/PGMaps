@@ -8,8 +8,10 @@
  * A group has axes of its own on the drawing's plan: `t` metres along it, `u` to the left of that, seen from above, and
  * `h` above Floor 1. Rings run anticlockwise from above, and a wall's outside is on the right of its line.
  */
+import { runToCompletion } from '../dev-forestry-roads/cooperative'
 import type { Venue } from './mapFloors'
 import { beam, flat, type Point } from './hallFrames'
+import { PAUSE } from './pause'
 import type { Shell } from './shellFaces'
 import { kindOf, split, turned, type Point as Spot, type SurfaceKind } from './shellSurfaces'
 
@@ -497,15 +499,23 @@ const cutsOf = (groups: readonly OutsideGroup[], look: Look) =>
   )
 
 /** What the groups' cuts leave of each triangle that they touch, by where its corners start in `indices`. */
-export function cutTriangles(shell: Shell, groups: readonly OutsideGroup[], look: Look): Map<number, Spot[][]> {
+export function* cutTriangleSteps(
+  shell: Shell,
+  groups: readonly OutsideGroup[],
+  look: Look,
+): Generator<void, Map<number, Spot[][]>> {
   const find = cutFinder(cutsOf(groups, look))
   const found = new Map<number, Spot[][]>()
   for (let i = 0; i < shell.indices.length; i += 3) {
+    if (i % PAUSE === 0) yield
     const cut = cutTriangle(shell, find, i)
-    if (cut) found.set(i, cut.rest)
+    if (!cut) continue
+    found.set(i, cut.rest)
+    if (found.size % 64 === 0) yield
   }
   return found
 }
+export const cutTriangles = (...from: Parameters<typeof cutTriangleSteps>) => runToCompletion(cutTriangleSteps(...from))
 
 /** The drawing without what the cuts take out of it. */
 function cutShell<T extends Shell>(shell: T, cuts: Cut[]): T {
@@ -565,11 +575,13 @@ export const emptyShell = (): Shell => ({
 })
 
 /** The drawing as the groups say its outside is, for one of the two looks. */
-export function withOutside<T extends Shell>(
+export const withOutside = <T extends Shell>(shell: T, groups: readonly OutsideGroup[], look: Look) =>
+  runToCompletion(withOutsideSteps(shell, groups, look))
+export function* withOutsideSteps<T extends Shell>(
   shell: T,
   groups: readonly OutsideGroup[],
   look: Look,
-): T & { own: OwnFaces } {
+): Generator<void, T & { own: OwnFaces }> {
   const base = cutShell(shell, cutsOf(groups, look))
   const first = base.positions.length / 3
   const points: number[] = []
@@ -579,7 +591,8 @@ export function withOutside<T extends Shell>(
   const standing: number[] = []
   const clear: number[] = []
   for (const group of groups)
-    for (const part of group.parts)
+    for (const part of group.parts) {
+      yield
       for (const { corners, place, look: own, material, ground } of outsideFaces(part, look)) {
         const start = first + points.length / 3
         const colour = plainLooks[own]
@@ -604,6 +617,7 @@ export function withOutside<T extends Shell>(
         }
         for (let k = 1; k + 1 < spots.length; k++) (ground ? standing : clear).push(start, start + k, start + k + 1)
       }
+    }
   const { common, solidEnd } = base
   const indices = new Uint32Array(base.indices.length + standing.length + clear.length)
   indices.set(base.indices.subarray(0, common))

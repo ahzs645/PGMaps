@@ -285,9 +285,10 @@ export function addGroundTextures(map: MapGL, source: string, tones: GroundTones
       order[road >= 0 && road < flat ? road : flat],
     )
   }
-  const drawLines = (shapes: GroundShapes) => {
-    const slabs = curbGround((curbs as unknown as CampusCurbs).curbs)
-    map.addSource(LINES, { type: 'geojson', data: groundLines(shapes, paving as Paving, slabs), tolerance: 0 })
+  let slabs: ReturnType<typeof curbGround>
+  let lines: ReturnType<typeof groundLines>
+  const drawLines = () => {
+    map.addSource(LINES, { type: 'geojson', data: lines, tolerance: 0 })
     const joint = line('joint', LINES, kindIs('joint'), 17.8, {
       'line-color': dark,
       'line-width': metres(0.02, 0.5),
@@ -324,7 +325,9 @@ export function addGroundTextures(map: MapGL, source: string, tones: GroundTones
           .map((name) => () => draw(name)),
         () => map.addSource(PAVED, { type: 'geojson', data: paving as Paving, tolerance: 0 }),
         lay,
-        () => drawLines(shapes),
+        () => (slabs = curbGround((curbs as unknown as CampusCurbs).curbs)),
+        () => (lines = groundLines(shapes, paving as Paving, slabs)),
+        drawLines,
         () => drawEdge(shapes),
       ])
     },

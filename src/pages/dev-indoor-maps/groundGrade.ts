@@ -8,6 +8,7 @@
  */
 import * as maplibregl from 'maplibre-gl'
 import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
+import { runCooperatively, runToCompletion, yieldToHost } from '../dev-forestry-roads/cooperative'
 import gradeUrl from './campus-grade.bin?url'
 import { gradedHeight, gradeGrid, readGrade, type Grade } from './groundLimits'
 
@@ -73,9 +74,18 @@ export function nearCampus(z: number, x: number, y: number) {
 }
 
 /** Moves a tile's heights within the limits, in place. */
-export function gradeTile(grade: Grade, heights: Float32Array, size: number, z: number, x: number, y: number) {
+export const gradeTile = (...from: Parameters<typeof gradeTileSteps>) => runToCompletion(gradeTileSteps(...from))
+function* gradeTileSteps(
+  grade: Grade,
+  heights: Float32Array,
+  size: number,
+  z: number,
+  x: number,
+  y: number,
+): Generator<void, void> {
   const across = Array.from({ length: size }, (_, i) => longitude(x + (i + 0.5) / size, z))
   for (let r = 0; r < size; r++) {
+    if (r % 16 === 0) yield
     const lat = latitude(y + (r + 0.5) / size, z)
     for (let c = 0; c < size; c++) {
       const i = r * size + c
@@ -144,7 +154,9 @@ async function groundTile(z: number, x: number, y: number) {
   // Without the limits the ground is still the ground.
   const [source, limits] = await Promise.all([readTile(url), near ? readLimits(gradeUrl).catch(() => null) : null])
   const heights = dz ? enlarged(source, TILE, dz, x, y) : source.slice()
-  if (limits) gradeTile(limits, heights, TILE, z, x, y)
+  // Several tiles come at once as the map moves, so none keeps it waiting for long.
+  if (limits) await runCooperatively(gradeTileSteps(limits, heights, TILE, z, x, y))
+  await yieldToHost()
   return picture(heights)
 }
 
