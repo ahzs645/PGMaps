@@ -1,5 +1,13 @@
 import { Trails, TrailActions } from './Trails'
-import { isViewpoint, trailCoverage, trailPlaces, trailSummary, VIEWPOINT } from '@/lib/library/trailItems'
+import {
+  hasTrails,
+  isViewpoint,
+  toggleViewpointTags,
+  trailCoverage,
+  trailPlaces,
+  trailSummary,
+  VIEWPOINT,
+} from '@/lib/library/trailItems'
 import { FieldGroup, ListItem, Picker, Text } from '@expo/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert } from 'react-native'
@@ -186,8 +194,8 @@ export function LibrarySheet(props: Props) {
           done={(listId) => {
             finishImport()
             const content = incoming.kind === 'share' ? incoming.read.list.items : incoming.read.items
-            const hasTrails = props.trails && content.some((item) => item.kind === 'track' || item.kind === 'route')
-            setView(listId && !hasTrails ? { screen: 'list', id: listId } : { screen: 'home' })
+            const inTrails = props.trails && hasTrails(content)
+            setView(listId && !inTrails ? { screen: 'list', id: listId } : { screen: 'home' })
           }}
         />
       ) : view.screen === 'item' ? (
@@ -619,8 +627,7 @@ function ItemView(props: {
             onPress={() =>
               void run(async () => {
                 const marked = isViewpoint(item)
-                const tags = marked ? item.tags.filter((t) => t !== VIEWPOINT.toLowerCase()) : [VIEWPOINT, ...item.tags]
-                await store.update(item.id, { tags })
+                await store.update(item.id, { tags: toggleViewpointTags(item) })
                 return marked ? 'Kept as a waypoint.' : 'Saved as a viewpoint.'
               })
             }

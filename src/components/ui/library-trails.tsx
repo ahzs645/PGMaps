@@ -11,13 +11,18 @@ import { useOnline } from '@/lib/offline/useOnline'
 import { formatBytes } from '@/lib/format'
 import { itemLabel, MAX_TITLE_LENGTH, MAX_VERTICES, type LibraryItem, type LibraryRecords } from '@/lib/library/model'
 import type { LibraryStore } from '@/lib/library/store'
-import { queryItems } from '@/lib/library/query'
 import { itemStats } from '@/lib/library/stats'
 import {
   chosenShape,
   isViewpoint,
   returnRoute,
-  SHAPES,
+  ALL_TRAILS,
+  TRAIL_FILTERS,
+  TRAIL_ROW_LIMIT,
+  TRAIL_SHAPES,
+  TRAIL_PLACE_METRES,
+  trailRows,
+  trailShapeTags,
   trailCoverage,
   trailPlaces,
   trailSummary,
@@ -174,20 +179,12 @@ export interface TrailBrowserProps {
 
 export function TrailBrowser({ imports, tools, records, store, run, busy, show, exportGpx }: TrailBrowserProps) {
   const [text, setText] = useState('')
-  const [filter, setFilter] = useState('')
+  const [filter, setFilter] = useState<string>(ALL_TRAILS)
   const [selected, select] = useState<string | null>(null)
   const { kind, name, draft, sketch } = tools
   const { points, mode } = sketch.state
   const item = records.items.find((i) => !i.deleted && i.id === selected)
-  const rows = useMemo(
-    () =>
-      queryItems(records.items, { text, sort: 'name', kinds: ['route', 'track', 'waypoint'] }).flatMap((row) => {
-        if (filter === 'Viewpoints') return isViewpoint(row) ? [{ row, description: VIEWPOINT }] : []
-        const summary = trailSummary(row)
-        return summary && (!filter || filter === summary.shape) ? [{ row, description: summary.text }] : []
-      }),
-    [records.items, text, filter],
-  )
+  const rows = useMemo(() => trailRows(records.items, text, filter), [records.items, text, filter])
   const places = useMemo(
     () => (item?.geometry?.type === 'LineString' ? trailPlaces(item, records) : []),
     [item, records],
@@ -231,7 +228,7 @@ export function TrailBrowser({ imports, tools, records, store, run, busy, show, 
             const [saved] = await store.save([draft], { dedupe: true })
             sketch.clear()
             setText('')
-            setFilter('')
+            setFilter(ALL_TRAILS)
             open(saved.item)
             return saved.existing ? 'Already saved in your library.' : 'Saved ' + itemLabel(saved.item) + '.'
           })
@@ -260,7 +257,9 @@ export function TrailBrowser({ imports, tools, records, store, run, busy, show, 
         )}
         <p className="text-xs text-muted-foreground">
           {point
-            ? 'Pick a point or use your location. Viewpoints within 100 m of a trail appear with it.'
+            ? 'Pick a point or use your location. Viewpoints within ' +
+              TRAIL_PLACE_METRES +
+              ' m of a trail appear with it.'
             : kind === 'Loop'
               ? 'Pick at least three points. Saving joins the last point to the first.'
               : kind === 'Out and back'
@@ -349,14 +348,13 @@ export function TrailBrowser({ imports, tools, records, store, run, busy, show, 
               onChange={(e) => {
                 const value = e.target.value
                 void run(async () => {
-                  const tags = item.tags.filter((t) => !chosenShape([t]))
-                  await store.update(item.id, { tags: value ? [value, ...tags] : tags })
+                  await store.update(item.id, { tags: trailShapeTags(item.tags, value) })
                   return 'Updated the label. The path is unchanged.'
                 })
               }}
             >
               <option value="">Estimate from line</option>
-              {SHAPES.map((s) => (
+              {TRAIL_SHAPES.map((s) => (
                 <option key={s}>{s}</option>
               ))}
             </StyledSelect>
@@ -368,7 +366,7 @@ export function TrailBrowser({ imports, tools, records, store, run, busy, show, 
                 onClick={() =>
                   void run(async () => {
                     const [saved] = await store.save([retrace], { dedupe: true })
-                    setFilter('')
+                    setFilter(ALL_TRAILS)
                     setText('')
                     open(saved.item)
                     return saved.existing
@@ -436,8 +434,7 @@ export function TrailBrowser({ imports, tools, records, store, run, busy, show, 
       />
       <div className="flex items-center gap-2">
         <StyledSelect aria-label="Filter trails" value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="">All trails</option>
-          {[...SHAPES, 'Viewpoints'].map((s) => (
+          {TRAIL_FILTERS.map((s) => (
             <option key={s}>{s}</option>
           ))}
         </StyledSelect>
@@ -448,11 +445,13 @@ export function TrailBrowser({ imports, tools, records, store, run, busy, show, 
       </p>
       {rows.length === 0 ? (
         <p className="py-2 text-xs">
-          {text || filter ? 'No matches. Try another filter.' : 'Draw a trail or import a GPX file or PGMaps list.'}
+          {text || filter !== ALL_TRAILS
+            ? 'No matches. Try another filter.'
+            : 'Draw a trail or import a GPX file or PGMaps list.'}
         </p>
       ) : (
         <ul className="divide-y divide-border">
-          {rows.slice(0, 150).map(({ row, description }) => (
+          {rows.slice(0, TRAIL_ROW_LIMIT).map(({ item: row, detail: description }) => (
             <li key={row.id}>
               <button
                 type="button"
@@ -469,7 +468,9 @@ export function TrailBrowser({ imports, tools, records, store, run, busy, show, 
           ))}
         </ul>
       )}
-      {rows.length > 150 && <p className="text-2xs">First 150 shown. Search to narrow the list.</p>}
+      {rows.length > TRAIL_ROW_LIMIT && (
+        <p className="text-2xs">First {TRAIL_ROW_LIMIT} shown. Search to narrow the list.</p>
+      )}
     </div>
   )
 }

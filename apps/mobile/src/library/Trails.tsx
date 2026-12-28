@@ -1,38 +1,39 @@
 import { FieldGroup, ListItem, Picker, Text } from '@expo/ui'
 import { useMemo, useState } from 'react'
-import { itemLabel, type LibraryItem, type LibraryRecords } from '@/lib/library/model'
-import { queryItems } from '@/lib/library/query'
+import { itemLabel, MAX_TITLE_LENGTH, type LibraryItem, type LibraryRecords } from '@/lib/library/model'
 import type { LibraryStore } from '@/lib/library/store'
 import { distanceMetres } from '@/lib/library/geometry'
 import { ROW_ICONS, RowIcon } from '../components/native/RowIcon'
 import { Supporting } from '../components/native/Supporting'
 import { Input } from '../field/Fields'
-import { SHAPES, VIEWPOINT, chosenShape, isViewpoint, returnRoute, trailSummary } from '@/lib/library/trailItems'
+import {
+  ALL_TRAILS,
+  TRAIL_FILTERS,
+  TRAIL_ROW_LIMIT,
+  TRAIL_SHAPES,
+  TRAIL_PLACE_METRES,
+  VIEWPOINT,
+  chosenShape,
+  isViewpoint,
+  returnRoute,
+  trailRows,
+  trailShapeTags,
+  trailSummary,
+  viewpointAt,
+} from '@/lib/library/trailItems'
 import { haptic } from '../components/haptics'
 
 export function Trails({ records, text, open }: { records: LibraryRecords; text: string; open(id: string): void }) {
-  const [filter, setFilter] = useState('All trails')
-  const matches = useMemo(
-    () => queryItems(records.items, { text, sort: 'name', kinds: ['route', 'track', 'waypoint'] }),
-    [records.items, text],
-  )
-  const rows = useMemo(
-    () =>
-      matches.flatMap((item) => {
-        if (filter === 'Viewpoints') return isViewpoint(item) ? [{ item, detail: VIEWPOINT }] : []
-        const summary = trailSummary(item)
-        return summary && (filter === 'All trails' || summary.shape === filter) ? [{ item, detail: summary.text }] : []
-      }),
-    [matches, filter],
-  )
+  const [filter, setFilter] = useState<string>(ALL_TRAILS)
+  const rows = useMemo(() => trailRows(records.items, text, filter), [records.items, text, filter])
   return (
     <FieldGroup.Section title={'Saved · ' + rows.length}>
       <Picker testID="trail-filter" accessibilityLabel="Trail type" selectedValue={filter} onValueChange={setFilter}>
-        {['All trails', ...SHAPES, 'Viewpoints'].map((label) => (
+        {TRAIL_FILTERS.map((label) => (
           <Picker.Item key={label} label={label} value={label} />
         ))}
       </Picker>
-      {rows.slice(0, 150).map(({ item, detail }, i) => (
+      {rows.slice(0, TRAIL_ROW_LIMIT).map(({ item, detail }, i) => (
         <ListItem
           key={item.id}
           testID={'trail-row-' + i}
@@ -46,15 +47,16 @@ export function Trails({ records, text, open }: { records: LibraryRecords; text:
       ))}
       {!rows.length ? (
         <Text>
-          {text || filter !== 'All trails'
+          {text || filter !== ALL_TRAILS
             ? 'No matches. Try another filter.'
             : 'Open a GPX file or a shared list to add trails.'}
         </Text>
       ) : null}
       <FieldGroup.SectionFooter>
         <Text>
-          {(rows.length > 150 ? 'Showing the first 150. Search to narrow the list. ' : '') +
-            'Trail types are estimated from the line unless labelled. Distances follow the saved line only.'}
+          {(rows.length > TRAIL_ROW_LIMIT
+            ? 'Showing the first ' + TRAIL_ROW_LIMIT + '. Search to narrow the list. '
+            : '') + 'Trail types are estimated from the line unless labelled. Distances follow the saved line only.'}
         </Text>
       </FieldGroup.SectionFooter>
     </FieldGroup.Section>
@@ -81,7 +83,7 @@ export function TrailActions({
   const retraced = useMemo(() => (summary?.shape === 'Point to point' ? returnRoute(item) : undefined), [item, summary])
   if (!summary) return null
   const chosen = chosenShape(item.tags)
-  const here = near && distanceMetres(near, item.geometry) <= 100
+  const here = near && distanceMetres(near, item.geometry) <= TRAIL_PLACE_METRES
   return (
     <>
       <FieldGroup.Section title={itemLabel(item)}>
@@ -103,13 +105,12 @@ export function TrailActions({
           selectedValue={chosen ?? ''}
           onValueChange={(value: string) =>
             void run(async () => {
-              const tags = item.tags.filter((t) => !chosenShape([t]))
-              await store.update(item.id, { tags: value ? [value, ...tags] : tags })
+              await store.update(item.id, { tags: trailShapeTags(item.tags, value) })
             })
           }
         >
           <Picker.Item value="" label="Estimate from line" />
-          {SHAPES.map((s) => (
+          {TRAIL_SHAPES.map((s) => (
             <Picker.Item key={s} value={s} label={s} />
           ))}
         </Picker>
@@ -149,23 +150,20 @@ export function TrailActions({
         ))}
         {here && near ? (
           <>
-            <Input label="Viewpoint name" initial="" change={setName} max={120} id="trail-viewpoint-name" />
+            <Input
+              label="Viewpoint name"
+              initial=""
+              change={setName}
+              max={MAX_TITLE_LENGTH}
+              id="trail-viewpoint-name"
+            />
             <ListItem
               testID="trail-viewpoint-save"
               leading={<RowIcon name={ROW_ICONS.gps} />}
               onPress={() =>
                 void run(async () => {
-                  await store.save(
-                    [
-                      {
-                        kind: 'waypoint',
-                        title: name.trim() || 'Viewpoint · ' + itemLabel(item),
-                        tags: [VIEWPOINT],
-                        geometry: { type: 'Point', coordinates: near },
-                      },
-                    ],
-                    { dedupe: true },
-                  )
+                  const point = viewpointAt(near, name.trim() || 'Viewpoint · ' + itemLabel(item))
+                  await store.save([point], { dedupe: true })
                   haptic.done()
                   return 'Viewpoint saved in your library.'
                 })
@@ -178,10 +176,12 @@ export function TrailActions({
         <FieldGroup.SectionFooter>
           <Text>
             {(places.length > 30 ? 'First 30 shown. ' : '') +
-              'Includes places from the same list and saved viewpoints within 100 m of the line. ' +
+              'Includes places from the same list and saved viewpoints within ' +
+              TRAIL_PLACE_METRES +
+              ' m of the line. ' +
               (here
                 ? 'Your location stays in your library.'
-                : 'Move within 100 m of the trail to save a viewpoint here.')}
+                : 'Move within ' + TRAIL_PLACE_METRES + ' m of the trail to save a viewpoint here.')}
           </Text>
         </FieldGroup.SectionFooter>
       </FieldGroup.Section>

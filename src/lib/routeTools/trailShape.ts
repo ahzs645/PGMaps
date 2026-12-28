@@ -1,7 +1,8 @@
 import { nearestSegment } from './edit'
 import { cumulativeMetres, pointAtMetres, segmentMetres, type LngLat } from './geometry'
 
-export type TrailShape = 'Loop' | 'Out and back' | 'Point to point'
+export const TRAIL_SHAPES = ['Loop', 'Out and back', 'Point to point'] as const
+export type TrailShape = (typeof TRAIL_SHAPES)[number]
 
 /** A display hint only. Never close a gap or add a return leg. Compare samples
  * with the return path, since a small detour can shift all the paired distances.

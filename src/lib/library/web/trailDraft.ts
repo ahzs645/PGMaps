@@ -1,22 +1,14 @@
 import { appendVertex, outAndBack } from '@/lib/routeTools/edit'
 import { lineMetres, type LngLat } from '@/lib/routeTools/geometry'
 import { MAX_VERTICES, normaliseContent, type LibraryContent } from '../model'
-import { VIEWPOINT } from '../trailItems'
+import { VIEWPOINT, viewpointAt } from '../trailItems'
 
 export type DraftKind = 'Path' | 'Loop' | 'Out and back' | 'Viewpoint'
 
 /** The closing edge only exists for an explicitly drawn loop. A GPX import
  * never passes through this function. Preview and save use the same line. */
 export function draftTrail(kind: DraftKind, points: LngLat[], name: string): LibraryContent | null {
-  if (kind === VIEWPOINT)
-    return points.length === 1
-      ? normaliseContent({
-          kind: 'waypoint',
-          title: name,
-          tags: [VIEWPOINT],
-          geometry: { type: 'Point', coordinates: points[0] },
-        })
-      : null
+  if (kind === VIEWPOINT) return points.length === 1 ? normaliseContent(viewpointAt(points[0], name)) : null
   const coordinates =
     kind === 'Loop' && points.length
       ? appendVertex(points, points[0])

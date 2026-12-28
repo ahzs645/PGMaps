@@ -8,16 +8,27 @@ import {
   type LibraryRecords,
 } from '@/lib/library/model'
 import { itemLine } from '@/lib/library/stats'
+import { queryItems } from '@/lib/library/query'
 import { outAndBack } from '@/lib/routeTools/edit'
-import { sampleAlong, segmentMetres } from '@/lib/routeTools/geometry'
-import { trailShape, type TrailShape } from '@/lib/routeTools/trailShape'
+import { sampleAlong, segmentMetres, type LngLat } from '@/lib/routeTools/geometry'
+import { TRAIL_SHAPES, trailShape } from '@/lib/routeTools/trailShape'
 
-export const SHAPES: TrailShape[] = ['Loop', 'Out and back', 'Point to point']
+export { TRAIL_SHAPES }
 export const VIEWPOINT = 'Viewpoint'
+export const ALL_TRAILS = 'All trails'
+export const TRAIL_FILTERS = [ALL_TRAILS, ...TRAIL_SHAPES, 'Viewpoints'] as const
+export const TRAIL_ROW_LIMIT = 150
+export const TRAIL_PLACE_METRES = 100
 
 /** A saved choice takes priority over an estimate from a GPS recording. */
 export function chosenShape(tags: readonly string[]) {
-  return SHAPES.find((label) => tags.includes(label.toLowerCase()))
+  return TRAIL_SHAPES.find((label) => tags.includes(label.toLowerCase()))
+}
+
+/** Replace just the shape label, preserving unrelated tags and the saved geometry. */
+export function trailShapeTags(tags: readonly string[], value: string) {
+  const rest = tags.filter((tag) => !chosenShape([tag]))
+  return TRAIL_SHAPES.some((shape) => shape === value) ? [value, ...rest] : rest
 }
 
 export function trailSummary(item: Pick<LibraryContent, 'geometry' | 'kind' | 'tags'>) {
@@ -30,6 +41,31 @@ export function trailSummary(item: Pick<LibraryContent, 'geometry' | 'kind' | 't
 
 export function isViewpoint(item: LibraryContent) {
   return item.kind === 'waypoint' && item.tags.includes(VIEWPOINT.toLowerCase())
+}
+
+export function toggleViewpointTags(item: LibraryContent) {
+  return isViewpoint(item) ? item.tags.filter((t) => t !== VIEWPOINT.toLowerCase()) : [VIEWPOINT, ...item.tags]
+}
+
+export function viewpointAt(coordinates: LngLat, title: string): LibraryItemInput {
+  return { kind: 'waypoint', title, tags: [VIEWPOINT], geometry: { type: 'Point', coordinates } }
+}
+
+/** A points-only import opens its list so the new places are immediately visible. */
+export function hasTrails(items: readonly Pick<LibraryItemInput, 'kind'>[]) {
+  return items.some((item) => item.kind === 'route' || item.kind === 'track')
+}
+
+/** The Trails tab on both clients shows lines by default. The Viewpoints
+ * filter includes only explicitly marked points, never ordinary waypoints. */
+export function trailRows(items: readonly LibraryItem[], text: string, filter: string) {
+  const points = filter === 'Viewpoints'
+  const matches = queryItems(items, { text, sort: 'name', kinds: points ? ['waypoint'] : ['route', 'track'] })
+  return matches.flatMap((item) => {
+    if (points) return isViewpoint(item) ? [{ item, detail: VIEWPOINT }] : []
+    const summary = trailSummary(item)
+    return summary && (filter === ALL_TRAILS || summary.shape === filter) ? [{ item, detail: summary.text }] : []
+  })
 }
 
 /** Make a separate planned route by retracing the same path. Never bridge the
@@ -46,7 +82,7 @@ export function returnRoute(item: LibraryContent): LibraryItemInput | undefined 
     kind: 'route',
     title: 'Out and back · ' + itemLabel(item),
     geometry: { type: 'LineString', coordinates: outAndBack(line.points) },
-    tags: ['Out and back', ...item.tags.filter((t) => !chosenShape([t]))],
+    tags: trailShapeTags(item.tags, 'Out and back'),
     notes: item.notes,
     colour: item.colour,
     source: item.source,
@@ -68,7 +104,7 @@ export function trailPlaces(item: LibraryItem, records: LibraryRecords) {
     if (p.tags.includes('start') || / · Start$/i.test(p.title)) return segmentMetres([lng, lat], [x, y]) <= 10
     if (lat < bounds[1] - 0.002 || lat > bounds[3] + 0.002 || lng < bounds[0] - 0.03 || lng > bounds[2] + 0.03)
       return false
-    return distanceMetres([lng, lat], item.geometry) <= 100
+    return distanceMetres([lng, lat], item.geometry) <= TRAIL_PLACE_METRES
   })
 }
 

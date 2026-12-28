@@ -33,7 +33,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useClipboardText } from '@/hooks/useClipboardText'
 import { downloadText } from '@/lib/download'
 import { TrailBrowser, type useTrailWorkspace } from './library-trails'
-import { isViewpoint, VIEWPOINT } from '@/lib/library/trailItems'
+import { hasTrails, isViewpoint, toggleViewpointTags } from '@/lib/library/trailItems'
 import { trailAddress } from '@/lib/library/links/trailDownload'
 import { itemsToGeoJson } from '@/lib/library/files'
 import { libraryGpx } from '@/lib/library/gpxExport'
@@ -343,8 +343,7 @@ export function LibraryPanel({
       setLocalPending(null)
       if (pending === incoming) onIncomingDone?.()
       const savedItems = listItems(list, fresh.items)
-      const inTrails =
-        view === 'trails' && savedItems.some((i) => i.kind === 'route' || i.kind === 'track' || isViewpoint(i))
+      const inTrails = view === 'trails' && hasTrails(savedItems)
       setView(inTrails ? 'trails' : 'lists')
       setOpenListId(inTrails ? null : list.id)
       show(savedItems, list.name)
@@ -477,10 +476,7 @@ export function LibraryPanel({
             label: isViewpoint(item) ? 'Remove viewpoint label' : 'Mark as viewpoint',
             onSelect: () =>
               run(async () => {
-                const tags = isViewpoint(item)
-                  ? item.tags.filter((t) => t !== VIEWPOINT.toLowerCase())
-                  : [VIEWPOINT, ...item.tags]
-                await store.update(item.id, { tags })
+                await store.update(item.id, { tags: toggleViewpointTags(item) })
                 return 'Updated ' + itemLabel(item) + '.'
               }),
           },
