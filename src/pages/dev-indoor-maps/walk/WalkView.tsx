@@ -30,7 +30,7 @@ import { metres, placeOf } from './outdoors'
 import { createWalkStage } from './stage'
 import { useIndoors } from './useIndoors'
 import { useWorld } from './useWorld'
-import { facing, waysNear } from './ways'
+import { doorAhead, facing, waysNear } from './ways'
 import type { Indoors } from './indoor.worker'
 import type { IndoorWay } from './indoorWays'
 import { slabOf, zeroOf } from './storeys'
@@ -153,6 +153,15 @@ export default function WalkView() {
     },
     [goOutside],
   )
+  /** Has someone who walks into a door go through it, once each time that they come to it. */
+  const enter = useRef<(way: IndoorWay | undefined) => void>(undefined)
+  useEffect(() => {
+    let at: IndoorWay | undefined
+    enter.current = (way) => {
+      if (way && way !== at) take(way)
+      at = way
+    }
+  }, [take])
 
   useEffect(() => {
     const host = box.current
@@ -238,6 +247,9 @@ export default function WalkView() {
         seconds,
         here.current.feet ?? feet,
       )
+      const walks = Math.hypot(asked.ahead, asked.right) > 0.05
+      const heading = walker.current.bearing + (Math.atan2(asked.right, asked.ahead) * 180) / Math.PI
+      enter.current?.(walks ? doorAhead(here.current.ways, walker.current.foot, heading) : undefined)
       const view = looking(walker.current)
       const picture = [...view.eye, view.bearing, view.pitch, JSON.stringify(lit.current)].join()
       if (picture === shown && time - shownAt < STILL) return
@@ -420,7 +432,8 @@ export default function WalkView() {
       </div>
       {drawnBy && !touch && (
         <p className="pointer-events-none absolute bottom-3 left-3 rounded bg-black/50 px-2 py-1 text-xs text-white">
-          Drag to look. W A S D or arrows to walk, Shift to run, Enter for a door or stairs beside you.
+          Drag to look. W A S D or arrows to walk, Shift to run. Walk into a door to go through it. Enter for stairs
+          beside you.
         </p>
       )}
     </div>

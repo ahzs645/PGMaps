@@ -26,6 +26,7 @@ import type { Part } from './part'
 import { solids } from './solid'
 import { slabOf, zeroOf } from './storeys'
 import { campusSpot } from './venueFrames'
+import { doorAhead, facing } from './ways'
 import { buffersOf } from './world'
 
 const read = (name: string) => readFileSync(new URL('../' + name, import.meta.url))
@@ -178,6 +179,22 @@ describe('the way out of a floor', () => {
       expect(Math.abs((under ?? NaN) - height), id).toBeLessThan(0.12)
       expect(between(built[floor], inside, wall, height + 1.5), id).toEqual([])
     }
+  })
+  it('is a walk into any of its doors', () => {
+    for (const floor of ['1', '2'] as const)
+      for (const way of indoorWays(network, floor, graph, drawings).filter(({ kind }) => kind === 'door')) {
+        const { at, y, to } = way
+        const run = Math.hypot(to.at[0] - at[0], to.at[1] - at[1])
+        let foot: Parameters<typeof doorAhead>[1] = [at[0], feet[floor].under(...at, y, 0.6, 1.2)!, at[1]]
+        for (let i = 0; i < 40 && !doorAhead([way], foot, facing(way, 0)); i++)
+          foot = feet[floor].walk(foot, ((to.at[0] - at[0]) / run) * 0.05, ((to.at[1] - at[1]) / run) * 0.05)
+        expect(doorAhead([way], foot, facing(way, 0)), `a door by ${at.map(Math.round).join()}`).toBe(way)
+      }
+    // Its porch's glass is well in front of the drawing's door, and one goes out past that.
+    const porch = doors.find(({ id }) => id === '03-1052')!
+    const outside = indoorWays(network, '2', graph, drawings).map(({ to }) => to.at)
+    const past = spot(porch.at[0] + 2.9 * porch.out[0], porch.at[1] + 2.9 * porch.out[1])
+    expect(Math.min(...outside.map((at) => Math.hypot(at[0] - past[0], at[1] - past[1])))).toBeLessThan(0.5)
   })
   it('has a vestibule floor all the way to 04-260', () => {
     const { at, out, sill } = doors.find(({ id }) => id === '04-260')!
@@ -474,7 +491,9 @@ describe('the ways off a floor', () => {
     expect(doors.length).toBeGreaterThan(10)
     for (const { at, to } of doors) {
       expect(to.floor).toBe('outdoors')
-      expect(Math.hypot(at[0] - to.at[0], at[1] - to.at[1])).toBeCloseTo(2, 1)
+      const far = Math.hypot(at[0] - to.at[0], at[1] - to.at[1])
+      expect(far).toBeGreaterThan(1.95)
+      expect(far).toBeLessThan(2.2)
     }
     const labels = ways.map(({ label }) => label)
     expect(labels).toContain('Take the lift up to Floor 3')

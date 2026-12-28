@@ -3454,7 +3454,7 @@ with its distance, so none switches as you pass. An engine takes four. A
 lamp's glass is where `outdoorPieces.ts` draws it (`lampGlasses`), so a
 moved post needs no second edit. Lit windows are not drawn.
 
-Next to a door, "Go in" opens the main building on that floor
+Next to a door, or by walking into it (`doorAhead` in `walk/ways.ts`), "Go in" opens the main building on that floor
 (`walk/indoors.ts`, made by `walk/indoor.worker.ts`), and next to stairs
 or a lift there are buttons to the other floors. Enter does the first of
 them. The floors are the visitor's own drawings, with their cut walls
@@ -3481,7 +3481,8 @@ and landings there. Known fault: indoor walls show from the courtyard through a 
 the low roof near the Winter Garden and the terrace over it.
 
 The outside doors of the walk are `floorDoors`: they stand on their floor,
-not on the real ground. Where a drawing has a wall behind one,
+not on the real ground. One comes out past the glass
+that people see, which for 03-1052 is its porch's, 1.9 m on. Where a drawing has a wall behind one,
 `walk/doorways.ts` cuts the opening and lines it. Door 04-260's vestibule is
 in no floor drawing, so `vestibules` in `walk/indoors.ts` draws a plain one
 between the hallway and the door. Its size is from the outside walls.
