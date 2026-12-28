@@ -1,0 +1,154 @@
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { useEffect, type ReactNode } from 'react'
+import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
+import { Map, MapControls, MapScaleBar, MapMarker, MarkerContent, useMap } from '@/components/ui/map'
+import { MapSidebarShell } from '@/components/ui/map-panels'
+import { NativeSelect } from '@/components/ui/form-field'
+import { MapCircleLayer } from '@/components/ui/map-layers'
+import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
+import { TrafficSources } from './TrafficSources'
+import { views, ViewPicker, type ViewProps, type View } from './ViewPicker'
+import type { Study } from './model'
+
+export type AnalysisProps = ViewProps & { view: Exclude<View, 'volumes'> }
+type Coords = [number, number]
+function Follow({ center, zoom }: { center: Coords; zoom: number }) {
+  const { map } = useMap()
+  const mobile = useIsMobile()
+  const [lng, lat] = center
+  useEffect(() => {
+    map?.easeTo({
+      center: [lng, lat],
+      zoom,
+      duration: 380,
+      offset: [0, mobile ? -map.getContainer().clientHeight * 0.21 : 0],
+    })
+  }, [map, lng, lat, zoom, mobile])
+  return null
+}
+
+export function Frame({
+  db,
+  view,
+  onView,
+  center,
+  zoom,
+  children,
+  mapContent,
+  peek,
+  subtitle,
+}: AnalysisProps & {
+  center: Coords
+  zoom: number
+  children: ReactNode
+  mapContent: ReactNode
+  peek: string
+  subtitle: string
+}) {
+  const item = views.find((v) => v.value === view)!
+  return (
+    <MapSectionLayout
+      desktopSidebarWidth={410}
+      mobileSnapTo="half"
+      mobileSnapKey={view}
+      mobilePeekTitle={peek}
+      mobilePeekSubtitle={subtitle}
+      sidebar={
+        <MapSidebarShell
+          className={MAP_SIDEBAR_CLASS}
+          title={view === 'vehicles' ? 'Vehicle mix' : item.label}
+          icon={item.icon}
+          iconClassName="bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
+          actions={<TrafficSources db={db} />}
+        >
+          <div className="space-y-4 p-4 text-sm tabular-nums">{children}</div>
+        </MapSidebarShell>
+      }
+    >
+      <Map
+        center={center}
+        zoom={zoom}
+        styles={mapStyles}
+        controls={<MapControls position="top-right" showZoom showFullscreen />}
+      >
+        <Follow center={center} zoom={zoom} />
+        {mapContent}
+        <ViewPicker view={view} onView={onView} />
+        <MapScaleBar />
+      </Map>
+    </MapSectionLayout>
+  )
+}
+const mapStyles = { light: 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json' }
+
+export function Pin({ position, value, caption }: { position: Coords; value: string; caption: string }) {
+  return (
+    <MapMarker longitude={position[0]} latitude={position[1]}>
+      <MarkerContent>
+        <div className="pointer-events-none flex -translate-y-[calc(50%-8px)] flex-col items-center">
+          <div className="mb-1 rounded-xl border-2 border-white bg-indigo-700 px-3 py-2 text-center text-white shadow-lg">
+            <div className="whitespace-nowrap text-base font-bold tabular-nums">{value}</div>
+            <div className="whitespace-nowrap text-[11px]">{caption}</div>
+          </div>
+          <span className="size-4 rounded-full border-[3px] border-white bg-indigo-700 shadow-md" />
+        </div>
+      </MarkerContent>
+    </MapMarker>
+  )
+}
+
+export function StudySelect({ items, study, choose }: { items: Study[]; study: Study; choose: (id: string) => void }) {
+  return (
+    <label className="block space-y-1 text-xs font-medium">
+      <span>Location and survey date</span>
+      <NativeSelect aria-label="Location and survey date" value={study.id} onChange={(e) => choose(e.target.value)}>
+        {items.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.title} · {s.day} · {s.source}
+          </option>
+        ))}
+      </NativeSelect>
+    </label>
+  )
+}
+
+export function StudyMap({
+  items,
+  study,
+  choose,
+  caption,
+  value,
+}: {
+  items: Study[]
+  study: Study
+  choose: (id: string) => void
+  caption: string
+  value: string
+}) {
+  // Show a single marker per coordinate. The selector retains every survey date.
+  const points = new globalThis.Map<string, Study>()
+  for (const s of items) {
+    const key = [s.lon, s.lat].join(',')
+    if (!points.has(key) || s.id === study.id) points.set(key, s)
+  }
+  return (
+    <>
+      <MapCircleLayer
+        data={{
+          type: 'FeatureCollection',
+          features: Array.from(points.values(), (s) => ({
+            type: 'Feature' as const,
+            geometry: { type: 'Point' as const, coordinates: [s.lon, s.lat] },
+            properties: { id: s.id, title: s.title, day: s.day },
+          })),
+        }}
+        color="#6551c9"
+        radius={7}
+        strokeWidth={2}
+        onFeatureClick={choose}
+        hoverHtml={(p) => mapTooltipHtml({ title: String(p.title), subtitle: String(p.day) })}
+      />
+      <Pin position={[study.lon, study.lat]} value={value} caption={caption} />
+    </>
+  )
+}

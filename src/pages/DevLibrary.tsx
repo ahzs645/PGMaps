@@ -1,5 +1,6 @@
 import {
   Beaker,
+  CarFront,
   CircleDollarSign,
   CircleDot,
   Clock3,
@@ -203,6 +204,15 @@ const devEntries: DevEntry[] = [
     icon: CircleDollarSign,
     color: 'bg-rose-600',
     label: '/dev/health/msp',
+  },
+  {
+    title: 'Traffic explorer',
+    description:
+      'Compare daily traffic, rush hour, turning movements, vehicle mix and road safety around Prince George. Browse the B.C. count map.',
+    href: '/dev/traffic',
+    icon: CarFront,
+    color: 'bg-indigo-700',
+    label: '/dev/traffic',
   },
   {
     title: 'Transit Travel Times',

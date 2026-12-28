@@ -52,6 +52,7 @@ const DevForestry = lazy(() => import('@/pages/DevForestry'))
 const DevForestDrought = lazy(() => import('@/pages/DevForestDrought'))
 const DevForestryCastor = lazy(() => import('@/pages/DevForestryCastor'))
 const DevForestryRoads = lazy(() => import('@/pages/DevForestryRoads'))
+const DevTraffic = lazy(() => import('@/pages/DevTraffic'))
 const DevTransit = lazy(() => import('@/pages/DevTransit'))
 const DevFlatten = lazy(() => import('@/pages/DevFlatten'))
 const DevOutdoors = lazy(() => import('@/pages/DevOutdoors'))
@@ -171,6 +172,7 @@ function App() {
             <Route path="/dev/networks" element={<DevNetworks />} />
             <Route path="/dev/viewshed" element={<DevViewshed />} />
             <Route path="/dev/viewshed/terrain" element={<DevViewshedTerrain />} />
+            <Route path="/dev/traffic" element={<DevTraffic />} />
             <Route path="/dev/transit" element={<DevTransit />} />
             <Route path="/dev/flatten" element={<DevFlatten key="sf" />} />
             <Route path="/dev/flatten/pg" element={<DevFlatten key="pg" cityId="pg" />} />

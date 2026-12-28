@@ -93,6 +93,7 @@ const pathMappings = [
   ['datascrapers/transit/output', 'transit'],
   ['datascrapers/icbc/output', 'icbc'],
   ['datascrapers/bc/wars/output', 'wars'],
+  ['datascrapers/bc/traffic/output', 'traffic'],
   ['datascrapers/bc/nechako-portal/output', 'nechako-portal'],
   ['datascrapers/ev-charging/output', 'ev-charging'],
   ['datascrapers/network-availability/output', 'network-availability'],
