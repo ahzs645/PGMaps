@@ -36,7 +36,7 @@ describe('what a walker is next to', () => {
       [[1, 0, 0.6], 180], // Beside the door.
       [[0, 4.4, 0.6], 180], // On the floor over it.
     ] as const)
-      expect(doorAhead([out], foot, heading)).toBeUndefined()
+      expect(doorAhead([out], [...foot], heading)).toBeUndefined()
     const [back] = waysIn('1', [out])
     expect(doorAhead([back], [0, 0, 1.3], 0)).toBe(back)
     // Who has just come through goes on.

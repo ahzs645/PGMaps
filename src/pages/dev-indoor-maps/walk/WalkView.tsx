@@ -47,7 +47,7 @@ interface Stage {
 }
 type OwnStage = ReturnType<typeof createWalkStage>
 /** Where someone is on their way to on a floor: the other end of a door, a stair or a lift, or a spot. */
-type Going = { floor: Storey; way: IndoorWay } | { floor: Storey; spot: Spot }
+type Going = { floor: Storey; way: IndoorWay; walked?: boolean } | { floor: Storey; spot: Spot }
 /** A still picture is drawn again this often, milliseconds, for what an engine has loaded since. */
 const STILL = 500
 const PLACE = { lng: -122.814, lat: 53.8925 }
@@ -63,7 +63,10 @@ function setDown(spot: Spot, world: World, feet: ReturnType<typeof footing>): Wa
 function setInside(going: Going, feet: ReturnType<typeof footing>, bearing: number): Walker {
   if ('way' in going) {
     const { at, y } = going.way.to
-    return standing([at[0], feet.under(...at, y, 0.6, 1.2) ?? y, at[1]], facing(going.way, bearing))
+    return standing(
+      [at[0], feet.under(...at, y, 0.6, 1.2) ?? y, at[1]],
+      going.walked ? bearing : facing(going.way, bearing),
+    )
   }
   const [x, z] = metres.at([going.spot.lng, going.spot.lat])
   const slab = zeroOf(going.floor) + slabOf(going.floor)
@@ -144,11 +147,13 @@ export default function WalkView() {
     setNear([])
     arrange.current?.()
   }, [going, indoors])
+  /** Someone who `walked` into a door goes on as they looked, or one who went backwards would turn and go back. */
   const take = useCallback(
-    (way: IndoorWay) => {
+    (way: IndoorWay, walked = false) => {
       const { to } = way
-      if (to.floor !== 'outdoors') return setGoing({ floor: to.floor, way })
-      const bearing = facing(way, walker.current?.bearing ?? 0)
+      if (to.floor !== 'outdoors') return setGoing({ floor: to.floor, way, walked })
+      const before = walker.current?.bearing ?? 0
+      const bearing = walked ? before : facing(way, before)
       goOutside((feet) => standing([to.at[0], feet.under(...to.at, to.y, 0.8, 1.5) ?? to.y, to.at[1]], bearing))
     },
     [goOutside],
@@ -158,7 +163,7 @@ export default function WalkView() {
   useEffect(() => {
     let at: IndoorWay | undefined
     enter.current = (way) => {
-      if (way && way !== at) take(way)
+      if (way && way !== at) take(way, true)
       at = way
     }
   }, [take])
