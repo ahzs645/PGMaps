@@ -40,6 +40,15 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     tags: ['access', 'equity', 'bus', 'cycling', 'walking', 'services', 'prince george'],
   },
   {
+    id: 'visits',
+    title: 'Visits',
+    description:
+      'Read the kerb and tree visits people bring back from PGMaps Field, accept or reject each one, and save the list the Sidewalks and Tree change maps use.',
+    path: '/dev/visits',
+    stage: 'lab',
+    tags: ['field', 'visits', 'review', 'kerbs', 'trees', 'prince george'],
+  },
+  {
     id: 'bike-parking',
     title: 'Bike parking',
     description:

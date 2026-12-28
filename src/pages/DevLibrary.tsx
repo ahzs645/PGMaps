@@ -4,6 +4,7 @@ import { surveyLinks } from './dev-lidar/change/demos'
 import {
   Accessibility,
   Bike,
+  ClipboardCheck,
   Trees,
   Caravan,
   Waves,
@@ -255,6 +256,15 @@ const devEntries: DevEntry[] = [
       { label: 'What would help', href: '/dev/access?view=help' },
       { label: 'Build order', href: '/dev/access?view=build' },
     ],
+  },
+  {
+    title: 'Visits',
+    description:
+      'Read the kerb and tree visits people bring back from the field, accept or reject each one, and save the list the maps use.',
+    href: '/dev/visits',
+    icon: ClipboardCheck,
+    color: 'bg-emerald-700',
+    label: '/dev/visits',
   },
   {
     title: 'Bike parking',

@@ -1,7 +1,7 @@
 {
   "id": "prince-george",
   "name": "Prince George",
-  "release": "2026-12-28",
+  "release": "2026-12-29",
   "bbox": [-122.92, 53.81, -122.62, 54.02],
   "utm": 10,
   "sidewalks": "vendor/bcdatamapper/datascrapers/citypg/output/sidewalks.geojson",

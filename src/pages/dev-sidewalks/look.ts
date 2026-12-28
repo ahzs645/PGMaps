@@ -9,6 +9,7 @@ export const VERDICT_LOOK: Record<Verdict, { label: string; color: string; width
 }
 export const GAP_COLOR = '#111827'
 export const STOP_COLOR = '#cc79a7'
+export const STEPS_COLOR = '#0891b2'
 export const KERB_COLORS = { lowered: '#2166ac', raised: '#b2182b', unknown: '#9ca3af' }
 
 export const gradeText = (grade: number | null) => (grade === null ? 'Not measured' : `${grade.toFixed(1)}%`)

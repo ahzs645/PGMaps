@@ -93,6 +93,7 @@ const StreamExamples = lazy(() => import('@/pages/dev-streams/StreamExamples'))
 const DevTransit = lazy(() => import('@/pages/DevTransit'))
 const DevCityAccess = lazy(() => import('@/pages/DevCityAccess'))
 const DevBikeParking = lazy(() => import('@/pages/DevBikeParking'))
+const DevVisits = lazy(() => import('@/pages/DevVisits'))
 const DevSidewalks = lazy(() => import('@/pages/DevSidewalks'))
 const DevTreeChange = lazy(() => import('@/pages/DevTreeChange'))
 const DevIsochrone = lazy(() => import('@/pages/DevIsochrone'))
@@ -319,6 +320,7 @@ function Application() {
             <Route path="/dev/transit" element={<DevTransit />} />
             <Route path="/dev/access" element={<DevCityAccess />} />
             <Route path="/dev/bike-parking" element={<DevBikeParking />} />
+            <Route path="/dev/visits" element={<DevVisits />} />
             <Route path="/dev/sidewalks" element={<DevSidewalks />} />
             <Route path="/dev/tree-change" element={<DevTreeChange />} />
             <Route path="/dev/isochrone" element={<DevIsochrone />} />

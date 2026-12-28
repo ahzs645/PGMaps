@@ -36,6 +36,8 @@ export type SidewalkCity = {
   pieces: Piece[]
   crossings: { point: [number, number]; kerb: Kerb; signal: boolean }[]
   stops: { point: [number, number]; name: string }[]
+  /** The middle of each flight of steps on OpenStreetMap. */
+  steps: { point: [number, number]; handrail: boolean }[]
   /** Arterial and collector streets where people live: kilometres in all, and the stretches with no sidewalk beside them. */
   streets: { km: number; gaps: { name: string; metres: number; people: number; center: [number, number] }[] }
 }

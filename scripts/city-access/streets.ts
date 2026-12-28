@@ -2,7 +2,7 @@ import type { LineString } from 'geojson'
 import proj4 from 'proj4'
 import { gapWait, signalWait } from '../../src/lib/cityAccess/crossings'
 import type { LonLat } from '../../src/lib/cityAccess/types'
-import { along, PointIndex } from './geo'
+import { along, PointIndex } from '../../src/lib/cityAccess/geo'
 import { readFeatures, readJson, type CityConfig } from './inputs'
 
 /** How far apart the city's street lines and the networks drawn from them, or from OpenStreetMap, can be. */

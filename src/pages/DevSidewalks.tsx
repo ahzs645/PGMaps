@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Accessibility, Download, Footprints } from 'lucide-react'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { DataRelease } from '@/components/map/DataRelease'
 import { NumberKinds } from '@/components/map/NumberKinds'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
@@ -31,12 +32,12 @@ const travellerCodec: UrlCodec<string> = {
   encode: (id) => (id === TRAVELLERS[0].id ? null : id),
   decode: (raw) => TRAVELLERS.find(({ id }) => id === raw)?.id ?? TRAVELLERS[0].id,
 }
-const LAYERS = ['gaps', 'stops', 'kerbs'] as const
+const LAYERS = ['gaps', 'stops', 'kerbs', 'steps'] as const
 const shownCodec: UrlCodec<Shown> = {
   encode: (shown) => LAYERS.filter((layer) => shown[layer]).join() || null,
   decode: (raw) => {
     const on = raw?.split(',') ?? []
-    return { gaps: on.includes('gaps'), stops: on.includes('stops'), kerbs: on.includes('kerbs') }
+    return Object.fromEntries(LAYERS.map((layer) => [layer, on.includes(layer)])) as Shown
   },
 }
 
@@ -219,6 +220,11 @@ function SidewalkPage({ city }: { city: SidewalkCity }) {
               checked={shown.kerbs}
               onCheckedChange={toggle('kerbs')}
             />
+            <CheckboxField
+              label={`Steps on OpenStreetMap (${city.steps.length}; most are not on it)`}
+              checked={shown.steps}
+              onCheckedChange={toggle('steps')}
+            />
             <p className="text-xs leading-5 text-muted-foreground">
               A raised kerb stops a wheelchair, and almost none are recorded. The form below opens in PGMaps Field and
               Explorer; what it brings back is read by someone before it goes on this map.
@@ -295,7 +301,7 @@ function Method({ city: { built, release } }: { city: SidewalkCity }) {
       </p>
       <p>
         Sidewalks: {built.sidewalks}. Ground: {built.ground}. Crossings: {built.crossings}. People: {built.census}.
-        Release {release}. <ExternalLink href={withBase(`/data/sidewalks/${CITY}.json`)}>Download</ExternalLink>
+        <DataRelease release={release} path={`/data/sidewalks/${CITY}.json`} />
       </p>
       <p>
         After <ExternalLink href="https://www.betterplaces.auckland.ac.nz/">MATE</ExternalLink> by the Better Places

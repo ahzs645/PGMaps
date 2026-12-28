@@ -55,19 +55,35 @@ describe('buildOrder', () => {
       { km: 1, arcs: both(3, 1, 300) },
     ]
     expect(buildOrder(wide, homes, [ride], links).steps).toEqual([])
-    const { steps } = buildOrder(wide, homes, [ride], links, { pairs: [[0, 1]] })
+    const { steps } = buildOrder(wide, homes, [ride], links, { together: [[0, 1]] })
     expect(steps.map((step) => [step.link, step.with, step.km])).toEqual([
-      [0, 1, 1],
-      [1, 0, 2],
+      [0, [1], 1],
+      [1, [0], 2],
     ])
     expect(steps[0].gain + steps[1].gain).toBeCloseTo(100 * (3000 / 3600))
+  })
+  it('finds three in a row that do nothing until all are there', () => {
+    const wide = groupArcs(5, [...both(0, 1, 3600), ...both(0, 2, 3600)])
+    const ride = { ...shop, times: timesFrom(wide, [[0, 0]]) }
+    const links = [both(0, 3, 300), both(3, 4, 300), both(4, 1, 300)].map((arcs) => ({ km: 1, arcs }))
+    const twos = [
+      [0, 1],
+      [1, 2],
+    ]
+    expect(buildOrder(wide, homes, [ride], links, { together: twos }).steps).toEqual([])
+    const { steps } = buildOrder(wide, homes, [ride], links, { together: [...twos, [0, 1, 2]] })
+    expect(steps.map((step) => [step.link, step.with])).toEqual([
+      [0, [1, 2]],
+      [1, [0, 2]],
+      [2, [0, 1]],
+    ])
   })
   it('keeps to single links when a pair is no better, and stops when asked', () => {
     const links = [
       { km: 1, arcs: both(0, 1, 900) },
       { km: 1, arcs: both(0, 2, 900) },
     ]
-    const { steps } = buildOrder(graph, homes, [shop], links, { pairs: [[0, 1]] })
+    const { steps } = buildOrder(graph, homes, [shop], links, { together: [[0, 1]] })
     expect(steps.map((step) => [step.link, step.with])).toEqual([
       [0, undefined],
       [1, undefined],

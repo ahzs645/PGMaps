@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Bike } from 'lucide-react'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { DataRelease } from '@/components/map/DataRelease'
 import { NumberKinds } from '@/components/map/NumberKinds'
 import { SelectField } from '@/components/ui/form-field'
 import { CollapsibleSection, KeyValueRows, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
@@ -17,14 +18,14 @@ import { heldText, STAGE_LOOK } from './dev-bike-parking/look'
 import { ParkingMap } from './dev-bike-parking/ParkingMap'
 
 const TITLE = 'Bike parking'
-const PATH = withBase('/data/bike-parking/prince-george.json')
+const PATH = '/data/bike-parking/prince-george.json'
 
 const textCodec: UrlCodec<string> = { encode: (value) => value || null, decode: (raw) => raw ?? '' }
 const percent = (share: number) => `${Math.round(share * 100)}%`
 
 export default function DevBikeParking() {
   useDocumentTitle(`${TITLE} · PGMaps`)
-  const { data, loading, error, retry } = useFetchData<BikeParking>(PATH)
+  const { data, loading, error, retry } = useFetchData<BikeParking>(withBase(PATH))
   if (data) return <ParkingPage parking={data} />
   return (
     <div className="p-6">
@@ -135,7 +136,7 @@ function ParkingPage({ parking }: { parking: BikeParking }) {
             </p>
             <p>
               Doors: {built.doors}; the outlines are from 2014, so newer buildings are missing. Streets: {built.streets}
-              . People: {built.census}. Release {release}. <ExternalLink href={PATH}>Download</ExternalLink>
+              . People: {built.census}. <DataRelease release={release} path={PATH} />
             </p>
             <p>
               The three stages follow <ExternalLink href="https://www.betterplaces.auckland.ac.nz/">STAND</ExternalLink>{' '}

@@ -41,6 +41,9 @@ Of 222.8 km of paths:
 
 - **"Clear" is slope and width only.** Kerb ramps, steps, cracks, slope across the path, poles, snow and
   ice are not in it.
+- **Steps are mostly not mapped.** The page can show the 12 flights on OpenStreetMap. They are not in the verdicts.
+- **Slope across the path is not worked out.** It takes a height every few centimetres. The ground here is every metre,
+  and the lines are a metre or two off.
 - **The city's lines can be a metre or two off.** Moved 2 m to either side, 107 and 132 of the 152 paths steeper than
   8.33% still are, and 49 and 112 others become so. Visit a place before acting on it.
 - **Not measured**: 2.8 km on bridges, 0.7 km where the ground has gaps, and 0.4 km steeper than 20%, which is likely
@@ -60,11 +63,9 @@ its sidewalks with widths, its streets, and LidarBC ground.
 The page offers a **Kerb and sidewalk visit** form for PGMaps Field. To add what people bring back:
 
 1. Export the notes from Field as GeoJSON.
-2. Add them to the list, where each starts as `waiting`:
+2. On `/dev/visits`, open that file and the list so far, `scripts/sidewalks/visits/prince-george.json`.
+3. Read each new visit on the map, accept or reject it, and say why. The page keeps nothing, so save the list when done.
+4. Put the saved list back in its place and rebuild. Only accepted visits reach the map.
 
-   ```bash
-   npm run visits:add -- kerb_visit notes.geojson scripts/sidewalks/visits/prince-george.json
-   ```
-
-3. Read each one, set `decision` to `accepted` or `rejected`, and rebuild. Only accepted visits reach the map.
-   Nothing is taken off the list; a mistake is corrected by a later visit.
+Nothing is taken off the list; a mistake is corrected by a later visit. Tree visits work the same way, with their own
+list. `npm run visits:add` adds a file to a list without the page.

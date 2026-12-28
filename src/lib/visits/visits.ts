@@ -36,6 +36,24 @@ export function readVisits(notes: GeoJSON.FeatureCollection, formId: string): Vi
   })
 }
 
+/** The forms whose visits a map uses, and the list each one's are kept in. */
+export const VISIT_LISTS: Record<string, string> = {
+  kerb_visit: 'scripts/sidewalks/visits/prince-george.json',
+  tree_visit: 'scripts/trees/visits/prince-george.json',
+}
+
+/** The visits in a file: one shared from Field, or a list already kept. */
+export function openVisits(text: string): Visit[] {
+  const file = JSON.parse(text) as Visit[] | GeoJSON.FeatureCollection
+  if (Array.isArray(file)) {
+    if (!file.every(({ id, form, point, decision }) => id && form && point && decision))
+      throw new Error('This is not a list of visits')
+    return file
+  }
+  if (file?.type !== 'FeatureCollection') throw new Error('This is not a file of notes')
+  return Object.keys(VISIT_LISTS).flatMap((form) => readVisits(file, form))
+}
+
 /** Adds visits a list does not have yet to its end. */
 export function addVisits(list: Visit[], more: Visit[]) {
   const known = new Set(list.map(({ id }) => id))

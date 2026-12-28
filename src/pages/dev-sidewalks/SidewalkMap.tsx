@@ -9,11 +9,11 @@ import { VERDICTS, verdictOf, type Traveller, type Verdict } from '@/lib/sidewal
 import type { SidewalkCity } from '@/lib/sidewalks/types'
 import { withBase } from '@/lib/dataUrl'
 import { formatNumber } from '@/lib/format'
-import { GAP_COLOR, KERB_COLORS, reasonText, STOP_COLOR, VERDICT_LOOK } from './look'
+import { GAP_COLOR, KERB_COLORS, reasonText, STEPS_COLOR, STOP_COLOR, VERDICT_LOOK } from './look'
 
 /** A place chosen from the list, to go to. The nonce goes up each time, so the same place can be chosen twice. */
 export type Focus = { center: [number, number]; nonce: number }
-export type Shown = { gaps: boolean; stops: boolean; kerbs: boolean }
+export type Shown = { gaps: boolean; stops: boolean; kerbs: boolean; steps: boolean }
 
 const points = <T extends { point: [number, number] }>(items: T[]): GeoJSON.FeatureCollection => ({
   type: 'FeatureCollection',
@@ -51,6 +51,7 @@ export function SidewalkMap({ city, traveller, shown, selected, focus, onSelect,
   }, [city, traveller])
   const crossings = useMemo(() => points(city.crossings), [city])
   const stops = useMemo(() => points(city.stops), [city])
+  const steps = useMemo(() => points(city.steps), [city])
   return (
     <BaseMap
       bounds={[-122.83, 53.86, -122.72, 53.95]}
@@ -137,6 +138,19 @@ export function SidewalkMap({ city, traveller, shown, selected, focus, onSelect,
         visible={shown.stops}
         hoverHtml={({ name }) => mapTooltipHtml({ title: String(name), subtitle: 'Bus stop with no sidewalk' })}
       />
+      <MapCircleLayer
+        data={steps}
+        layerOrder={32}
+        pickPriority={2}
+        color={STEPS_COLOR}
+        radius={5}
+        strokeColor="#ffffff"
+        strokeWidth={1.2}
+        visible={shown.steps}
+        hoverHtml={({ handrail }) =>
+          mapTooltipHtml({ title: 'Steps', subtitle: handrail ? 'With a handrail' : 'Handrail not recorded' })
+        }
+      />
       <MapLegendPanel title={traveller.label} collapsible defaultCollapsed="mobile">
         {VERDICTS.map((verdict) => (
           <LegendItem
@@ -150,6 +164,7 @@ export function SidewalkMap({ city, traveller, shown, selected, focus, onSelect,
         {shown.stops && <LegendItem label="Bus stop, no sidewalk" color={STOP_COLOR} />}
         {shown.kerbs && <LegendItem label="Crossing, kerb not recorded" color={KERB_COLORS.unknown} />}
         {shown.kerbs && <LegendItem label="Crossing, kerb lowered" color={KERB_COLORS.lowered} />}
+        {shown.steps && <LegendItem label="Steps" color={STEPS_COLOR} />}
         <MapLegendNote>From slope and width only. Kerbs, cross slope, cracks and snow are not known.</MapLegendNote>
       </MapLegendPanel>
     </BaseMap>

@@ -15,7 +15,7 @@ import { gradePieces, type GradePiece } from '../../src/lib/sidewalks/grade'
 import { metresByVerdict, TRAVELLERS } from '../../src/lib/sidewalks/travellers'
 import type { Kerb, Piece, SidewalkCity, Walk } from '../../src/lib/sidewalks/types'
 import { accepted, type Visit } from '../../src/lib/visits/visits'
-import { metresBetween, metresToLine, PointIndex } from '../city-access/geo'
+import { metresBetween, metresToLine, PointIndex } from '../../src/lib/cityAccess/geo'
 import { readFeatures, readJson, root } from '../city-access/inputs'
 import { readGround, utm, type Projection } from './ground'
 
@@ -247,6 +247,13 @@ async function buildCity(config: Config) {
         point: pointOf(stop).map((value) => round(value, 5)) as LonLat,
         name: String(stop.properties?.StopName ?? 'Bus stop').trim(),
       })),
+    steps: osm.elements
+      .filter(({ type, tags }) => type === 'way' && tags?.highway === 'steps')
+      .flatMap(({ nodes, tags }) => {
+        const line = nodes!.map((id) => node.get(id)).filter((point) => point !== undefined)
+        const point = line[line.length >> 1]?.map((value) => round(value, 5)) as LonLat | undefined
+        return point ? [{ point, handrail: tags!.handrail === 'yes' }] : []
+      }),
     streets: { km: round(streetMetres / 1000, 1), gaps: gaps.map(({ line: _, ...gap }) => gap) },
   }
   mkdirSync(out, { recursive: true })
