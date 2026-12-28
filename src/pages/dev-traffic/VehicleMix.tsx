@@ -5,7 +5,7 @@ import { StyledSelect } from '@/components/ui/form-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ExternalLink } from '@/components/ui/text-button'
 import { formatNumber } from '@/lib/format'
-import { Frame, Pin, StudyMap, StudySelect, type AnalysisProps } from './Frame'
+import { Frame, Pin, StudyMap, StudySelect, StudySource, type AnalysisProps } from './Frame'
 import { query, sourceUrl } from './database'
 import { studies, years } from './model'
 import { stationPoint } from './RushHour'
@@ -53,7 +53,7 @@ export function VehicleMix(props: AnalysisProps) {
   const caption = classes
     ? study.day + ' · ' + classHours + ' h'
     : year + (metric === 'speed' ? ' · Mean speed' : ' · Vehicle length')
-  const src = classes ? study.url : sourceUrl(db, (metric === 'speed' ? 'AS01' : 'AL01') + '-' + year + '-0')
+  const src = classes ? undefined : sourceUrl(db, (metric === 'speed' ? 'AS01' : 'AL01') + '-' + year + '-0')
   const table = useStudyTable(classes ? items : [], id, setId)
   return (
     <Frame
@@ -131,11 +131,8 @@ export function VehicleMix(props: AnalysisProps) {
           ? 'Classes come from the survey workbook. Sites and time windows differ. Mixed categories retain their original grouping.'
           : 'Annual report distribution. Counts and shares are rounded separately. Length alone does not identify trucks.'}
       </p>
-      {src && (
-        <ExternalLink href={src}>
-          {classes ? 'Classification workbook (ZIP)' : 'Ministry distribution (CSV)'}
-        </ExternalLink>
-      )}
+      {classes && <StudySource db={db} study={study} />}
+      {src && <ExternalLink href={src}>Ministry distribution (CSV)</ExternalLink>}
     </Frame>
   )
 }

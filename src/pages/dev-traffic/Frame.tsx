@@ -5,6 +5,8 @@ import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSect
 import { Map, MapControls, MapScaleBar, MapMarker, MarkerContent, useMap } from '@/components/ui/map'
 import { MapSidebarShell } from '@/components/ui/map-panels'
 import { StyledSelect } from '@/components/ui/form-field'
+import { ExternalLink } from '@/components/ui/text-button'
+import { query } from './database'
 import { MapCircleLayer } from '@/components/ui/map-layers'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { TrafficSources } from './TrafficSources'
@@ -119,6 +121,22 @@ export function StudySelect({ items, study, choose }: { items: Study[]; study: S
         ))}
       </StyledSelect>
     </label>
+  )
+}
+
+export function StudySource({ db, study }: Pick<AnalysisProps, 'db'> & { study: Study }) {
+  const note = query<{ detail: string }>(
+    db,
+    "SELECT detail FROM survey_imports WHERE survey=? AND status='turns' AND detail LIKE '%encrypted%'",
+    [study.id],
+  )[0]?.detail
+  return (
+    <>
+      {note && <p className="text-xs leading-relaxed text-muted-foreground">{note}</p>}
+      <ExternalLink href={study.url}>
+        {study.source === 'BC' ? 'Original survey workbook (ZIP)' : 'City count sheet (PDF)'}
+      </ExternalLink>
+    </>
   )
 }
 

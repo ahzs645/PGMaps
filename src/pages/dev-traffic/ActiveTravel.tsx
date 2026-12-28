@@ -3,11 +3,10 @@ import { useMemo, useState } from 'react'
 import { Bike, Footprints } from 'lucide-react'
 import { StyledSelect } from '@/components/ui/form-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { ExternalLink } from '@/components/ui/text-button'
 import { formatNumber } from '@/lib/format'
 import { inPG } from './data'
 import { span } from './model'
-import { Frame, StudyMap, StudySelect, type AnalysisProps } from './Frame'
+import { Frame, StudyMap, StudySelect, StudySource, type AnalysisProps } from './Frame'
 import { activeRows, activeStudies, byApproach, observedWindows, type Mode } from './active'
 
 const sides = { N: 'North', S: 'South', E: 'East', W: 'West' }
@@ -183,9 +182,7 @@ export function ActiveTravel(props: AnalysisProps) {
       <p className="text-xs leading-relaxed text-muted-foreground">
         Counts cover observed periods only. A person can be counted more than once. Gaps between shifts are excluded.
       </p>
-      <ExternalLink href={study.url}>
-        {study.source === 'BC' ? 'Survey workbook (ZIP)' : 'City count sheet (PDF)'}
-      </ExternalLink>
+      <StudySource db={db} study={study} />
     </Frame>
   )
 }

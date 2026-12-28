@@ -2,11 +2,10 @@ import { useStudyTable } from './studyTable'
 import { useMemo, useState } from 'react'
 import { StyledSelect } from '@/components/ui/form-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { ExternalLink } from '@/components/ui/text-button'
 import { formatNumber } from '@/lib/format'
 import { query } from './database'
 import { directions, intervals, maneuvers, movements, span, studies, type Turn } from './model'
-import { Frame, StudyMap, StudySelect, type AnalysisProps } from './Frame'
+import { Frame, StudyMap, StudySelect, StudySource, type AnalysisProps } from './Frame'
 
 const angles = { N: 0, S: 180, E: 90, W: 270 }
 const names = { N: 'North', S: 'South', E: 'East', W: 'West' }
@@ -199,9 +198,7 @@ export function Intersections(props: AnalysisProps) {
         Surveyed intervals only. An hour requires four consecutive counts. Arrows follow the approach labels on the
         survey sheet.
       </p>
-      <ExternalLink href={study.url}>
-        {study.source === 'BC' ? 'Survey workbook (ZIP)' : 'City count sheet (PDF)'}
-      </ExternalLink>
+      <StudySource db={db} study={study} />
     </Frame>
   )
 }

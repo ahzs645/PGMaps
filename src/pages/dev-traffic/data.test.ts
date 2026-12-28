@@ -199,6 +199,14 @@ describe('Observed traffic history and active travel', () => {
     expect(activeStudies(db, 'cycle').find((r) => r.id === '933')).toMatchObject({ count: 24, periods: 28 })
     expect(activeStudies(db, 'walk').find((r) => r.id === '933')).toMatchObject({ count: 6, periods: 28 })
   })
+  it('keeps the supplied survey observations without treating unused PED sheets as counts', () => {
+    const walks = activeStudies(db, 'walk')
+    expect(walks.find((s) => s.id === '65')).toMatchObject({ count: 245, periods: 32 })
+    expect(walks.find((s) => s.id === '69')).toMatchObject({ count: 151, periods: 32 })
+    expect(walks.some((s) => ['73', '78'].includes(s.id))).toBe(false)
+    expect(studies(db, true).some((s) => s.id === '78')).toBe(true)
+    expect(byApproach(activeRows(db, 'walk', '50'), 0, 0).map((r) => r.count)).toEqual([3, 0, 7, 4])
+  })
   it('does not join morning and afternoon, or infer a missing quarter-hour', () => {
     const rows = activeRows(db, 'walk', 'pg-106-2008-04-07')
     expect(observedWindows(rows, 60).map((o) => o.start)).not.toContain(900)
