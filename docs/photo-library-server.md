@@ -110,6 +110,24 @@ browser: it runs as the server's own page.
 
 More ways to make splats, and starting one from the map, are [a proposal](photo-library-server-splats.md).
 
+## Making splats on your own Mac
+
+```sh
+npm run splats -- here <folder> --title "Courtyard"
+```
+
+This costs nothing, and the photos stay on the computer. The first time it fetches [Spirula Studio](https://github.com/harry7557558/spirula-studio)
+(89 MB, one version, held to its checksum). It then trains, packs the splat small, and puts it among the project's 3D views. The same
+title again replaces it.
+
+- **The folder** has `images/`. With `sparse/0/` as well, as COLMAP leaves it, those cameras are used, and the splat keeps the metres
+  they are in. Without it Spirula works out the cameras first, and the splat is then not in campus metres.
+- **How long:** the courtyard's 46 photos took about 50 minutes on an M2 with 16 GB, at the settings it starts with. Leave the Mac awake.
+- `--steps`, `--splats` and `--shrink` (2 halves the photos' sides) trade time for detail. `--keep` leaves what it worked with in
+  `node_modules/.cache/splats`; after a failure that is there anyway.
+- Spirula is GPL-3. It stays a program of its own that is run, never copied into this repository or into the page. It runs with its
+  network shut off. On another kind of computer install it yourself and put its path in `SPIRULA`.
+
 ## Making splats on Colab
 
 `npm run splats` puts a second container beside the server, the splat maker. For each job it rents one GPU machine from Google Colab with

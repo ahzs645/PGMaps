@@ -2,6 +2,8 @@
  * The splat maker beside the photo server: a container of its own on the same cluster, which rents a Colab machine for
  * each job and gives it back (`docs/photo-library-server.md`).
  *
+ *   npm run splats -- here <folder> --title <name>
+ *                                               makes one on this computer instead, for nothing (`here.mjs`)
  *   npm run splats -- set-up                    puts it there, or brings it up to date
  *   npm run splats -- sign-in                   signs it in to Google, the first time
  *   npm run splats -- start <folder> --title <name> [--gpu T4] [--minutes 60] [--steps 15000] [--splats 600000]
@@ -15,11 +17,13 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import console from 'node:console'
-import { copyFile, mkdir, readdir, readFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath, URL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { makeHere } from './here.mjs'
+import { buildViewer } from './viewer-page.mjs'
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 try {
@@ -36,6 +40,7 @@ const { values, positionals } = parseArgs({
     steps: { type: 'string' },
     splats: { type: 'string' },
     shrink: { type: 'string' },
+    keep: { type: 'boolean' },
     project: { type: 'string', default: 'unbc' },
     namespace: { type: 'string', default: 'pgmaps-photos' },
   },
@@ -82,17 +87,7 @@ async function setUp() {
   if (busy) throw Error('It is making a splat. Wait for it, or stop it first.')
 
   const viewer = path.join(ROOT, 'node_modules/.cache/splat-viewer')
-  await mkdir(viewer, { recursive: true })
-  const { build } = await import('esbuild')
-  await build({
-    entryPoints: [fileURLToPath(new URL('./viewer.js', import.meta.url))],
-    outfile: path.join(viewer, 'viewer.js'),
-    bundle: true,
-    minify: true,
-    format: 'esm',
-    logLevel: 'warning',
-  })
-  await copyFile(new URL('./viewer.html', import.meta.url), path.join(viewer, 'index.html'))
+  await buildViewer(viewer)
 
   const code = {
     'worker.mjs': await readFile(new URL('./worker.mjs', import.meta.url), 'utf8'),
@@ -198,7 +193,15 @@ async function setUp() {
   console.log('It is there. The first time, sign it in: npm run splats -- sign-in')
 }
 
-if (doing === 'set-up') await setUp()
+const numbers = () =>
+  Object.fromEntries(
+    ['minutes', 'steps', 'splats', 'shrink'].flatMap((key) =>
+      values[key] === undefined ? [] : [[key, Number(values[key])]],
+    ),
+  )
+if (doing === 'here' && rest.length === 1)
+  await makeHere(path.resolve(rest[0]), { ...numbers(), title: values.title, project, keep: values.keep })
+else if (doing === 'set-up') await setUp()
 else if (doing === 'sign-in') {
   // It shows a link to open, and asks for the code Google shows at the end.
   const run = spawn('ssh', ['-t', ssh, `${kubectl} exec -it deploy/${app} -c ${app} -- /data/bin/colab usage`], {
@@ -210,12 +213,7 @@ else if (doing === 'sign-in') {
   const has = await readdir(folder)
   if (!has.includes('images') || !(await readdir(path.join(folder, 'sparse/0'))).length)
     throw Error('The folder needs images/ and sparse/0/.')
-  const numbers = ['minutes', 'steps', 'splats', 'shrink'].filter((key) => values[key] !== undefined)
-  const options = {
-    title: values.title,
-    gpu: values.gpu,
-    ...Object.fromEntries(numbers.map((key) => [key, Number(values[key])])),
-  }
+  const options = { title: values.title, gpu: values.gpu, ...numbers() }
   process.stdout.write(
     await inside(worker('add', JSON.stringify(options)), { input: pack(folder, 'images', 'sparse/0') }),
   )
@@ -237,6 +235,8 @@ else if (doing === 'sign-in') {
   const unpack = spawn('tar', ['-xf', '-', '-C', folder], { stdio: ['pipe', 'inherit', 'inherit'] })
   await inside(`tar -cf - -C /data/jobs/${id} .`, { output: unpack.stdin })
 } else {
-  console.error('One of: set-up, sign-in, start <folder> --title <name>, status, stop, get <job> <folder>')
+  console.error(
+    'One of: here <folder> --title <name>, set-up, sign-in, start <folder> --title <name>, status, stop, get <job> <folder>',
+  )
   process.exit(2)
 }

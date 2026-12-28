@@ -225,8 +225,9 @@ export function photoLibraryServer({ data, site, upstream = 'https://pgmaps.ahma
     const headers = {
       'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',
       'cache-control': 'no-cache',
-      // It asks nothing of any other site.
-      'content-security-policy': "default-src 'self' 'unsafe-inline' data: blob:; connect-src 'self' data: blob:",
+      // It asks nothing of any other site. What draws splats is WebAssembly.
+      'content-security-policy':
+        "default-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' data: blob:; connect-src 'self' data: blob:",
     }
     if (!(await sendFile(request, response, file, headers))) throw new Refused(404, 'There is no such view.')
   }

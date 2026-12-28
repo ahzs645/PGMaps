@@ -143,6 +143,9 @@ it('serves the 3D views kept beside the photos, and only them', async () => {
   opened.resume()
   expect(opened.statusCode).toBe(200)
   expect(opened.headers['content-type']).toContain('text/html')
+  // A splat is drawn by WebAssembly. Text is still not made into code.
+  expect(opened.headers['content-security-policy']).toContain("'wasm-unsafe-eval'")
+  expect(opened.headers['content-security-policy']).not.toContain("'unsafe-eval'")
   expect(await (await fetch(`${at}walk/parts/a.js`)).text()).toBe('part()')
   for (const no of ['walk/..%2f..%2frecords.json', 'walk/none.js', 'walk', '..%2f..%2frecords.json'])
     expect((await fetch(at + no)).status, no).toBe(404)

@@ -1,9 +1,32 @@
 # Making Gaussian splats on the photo server: a proposal
 
-The first engine is built: gsplat on a rented Colab machine ([how to use it](photo-library-server.md#making-splats-on-colab)). It is
-started by a command, not from the page. The rest below, choosing photos and an engine on the map, is not built. Researched on
-27 December 2026 from the projects' own pages. None of the engines in the table was run, so times marked *estimate* are guesses.
-The server can already show a finished splat view ([3D views beside the photos](photo-library-server.md#3d-views-beside-the-photos)).
+Two engines are built, both started by a command: [Spirula Studio on your own Mac](photo-library-server.md#making-splats-on-your-own-mac),
+which is the one to use, and gsplat on a rented Colab machine ([how](photo-library-server.md#making-splats-on-colab)). The rest below,
+choosing photos and an engine on the map, is not built. Researched on 27 December 2026 from the projects' own pages, so times marked
+*estimate* are guesses.
+
+## What was tried
+
+On 28 December 2026, on an M2 with 16 GB, with the courtyard's 46 photos at 875 × 1167, 10,000 steps and 600,000 splats. Six photos
+were held back and drawn from the finished splat:
+
+| | Spirula 2026.12.15 | Brush 0.3.0 |
+| --- | --- | --- |
+| Likeness to the six photos, colours fitted | 24.6 dB, SSIM 0.856 | 24.7 dB, SSIM 0.857 |
+| Faults | a few dark blots close to the camera | grey streaks across the sky |
+| Time, with other work beside it | about 50 minutes | 33 minutes |
+| Works out cameras, reads panoramas, packs to SOG | yes | no |
+
+So the pictures are as good as each other, and what decides it is the last row. gsplat on Colab was never seen to finish: one hour went
+by while its CUDA code was built.
+
+**Spirula's cameras**, tried on the 73 photos of Building 7 and the first 130 of the walk of 22 December, with every fifth known camera held back:
+
+- Its usual matcher took 7 minutes and placed 53 of the 73. All but two were within a metre, and the photos held back were 2 and 12 cm off (middle
+  values of its two pieces). 60 of the walk's 130 came out as one piece, joined to nothing whose place is known.
+- Its learned matcher (`aliked`, `lightglue`) took far longer and placed 66 and 76. But **22 of the 65 that could be checked were 1.5 to 23 m off**,
+  some facing backwards, as one end of a corridor was taken for the other. It did not say so. Check a solved piece against the phones' compasses
+  before using it: the walk's 77 photos agree with theirs, all but one to within 15 degrees after one common turn.
 
 ## The idea
 
@@ -18,9 +41,9 @@ The photos' matched cameras are the input. A photo with only the phone's own pla
 
 | Engine | Licence | Runs on | For |
 | --- | --- | --- | --- |
-| [Brush](https://github.com/ArthurBrussee/brush) | Apache-2.0 | AMD through Vulkan, Apple Silicon | **First.** Takes known cameras. It has a Dockerfile |
-| [PERF-GS](https://github.com/electronicarts/perf-gs) | BSD-3, with an [open question](https://github.com/electronicarts/perf-gs/issues/20) | Vulkan, tried on a Radeon and an M2 | Second. Much the fastest in its own figures |
-| [Spirula Studio](https://github.com/harry7557558/spirula-studio) | GPL-3, so only as a program of its own | Vulkan, Mac | Photos without good cameras: it solves them itself |
+| [Brush](https://github.com/ArthurBrussee/brush) | Apache-2.0 | AMD through Vulkan, Apple Silicon | Known cameras. It has a Dockerfile |
+| [PERF-GS](https://github.com/electronicarts/perf-gs) | BSD-3, with an [open question](https://github.com/electronicarts/perf-gs/issues/20) | Vulkan, tried on a Radeon and an M2 | Much the fastest in its own figures |
+| [Spirula Studio](https://github.com/harry7557558/spirula-studio) | GPL-3, so only as a program of its own | Vulkan, Mac | **Built.** Also photos without good cameras: it solves them itself |
 | [SplatAnything](https://huggingface.co/spaces/ritianyu/SplatAnything) | Weights labelled Apache-2.0, but the Space carries [Tencent's licence](https://huggingface.co/spaces/ritianyu/SplatAnything/blob/main/License.txt), which bars use and display in the EU, the UK and South Korea | **NVIDIA.** 16 GB of weights | An optional worker on a rented machine |
 
 Left out: LichtFeld Studio and Postshot (NVIDIA only), OpenSplat (AGPL, with open faults on AMD), SHARP and the splat models of
