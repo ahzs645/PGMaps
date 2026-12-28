@@ -572,7 +572,16 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
           }
         : undefined,
     )
-    writeWaterLink(params, activeTab === 'water' ? { view: water.layerMode, heat: water.showHeatmap } : undefined)
+    writeWaterLink(
+      params,
+      activeTab === 'water'
+        ? {
+            view: water.layerMode,
+            heat: water.showHeatmap,
+            areas: water.showBoundaries ? water.boundaryLevel : undefined,
+          }
+        : undefined,
+    )
     if (activeTab === 'walkability' && walkability.selectedVariantId !== WALKABILITY_DEFAULT_VARIANT)
       params.set('walkability', walkability.selectedVariantId)
     else params.delete('walkability')
@@ -653,6 +662,8 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
     openLitterMap.showPoints,
     water.layerMode,
     water.showHeatmap,
+    water.showBoundaries,
+    water.boundaryLevel,
     walkability.displayMode,
     walkability.heatmapOptionState,
     walkability.heatmapFactorWeights,

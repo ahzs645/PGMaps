@@ -98,7 +98,7 @@ export const LINK_CONTROLS: Partial<Record<MapAppId, readonly string[]>> = {
     'amendmentYear',
   ],
   crime: [...TIMELINE, 'heatmap'],
-  water: [...TIMELINE, 'waterView', 'waterHeatmap'],
+  water: [...TIMELINE, 'waterView', 'waterHeatmap', 'waterAreas'],
   icbc: [...TIMELINE, 'icbcDataset', 'icbcPoints', 'icbcHeatmap'],
   wars: [...TIMELINE, 'warsSpecies', 'warsPoints', 'warsHeatmap', 'warsHeatmapOptions', 'warsWinterRange'],
   openLitterMap: [...TIMELINE, 'litterCategory', 'litterObject', 'litterPoints', 'litterHeatmap', 'litterHexes'],

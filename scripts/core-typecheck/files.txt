@@ -777,6 +777,8 @@ src/lib/resolveDataPath.ts
 src/maps/parks/parkData.ts
 src/maps/scorebuilder/lib/transitStops.ts
 src/maps/foodmap/roulette.ts
+src/maps/foodmap/listOrder.ts
+src/maps/pgdata/water/areas.ts
 src/pages/climate-vulnerability/areaProfile.ts
 src/pages/climate-vulnerability/climate.ts
 src/pages/climate-vulnerability/climateChart.ts

@@ -1,16 +1,18 @@
 import { evRegions, evOverlay } from './evAreas'
+import { waterOverlay, waterRegions } from './waterAreas'
 import { useEffect, useMemo, useState } from 'react'
 import { areaLevels, regions, type AreaLevel } from '@/lib/mapApps/boundaries'
 import type { MapAppId } from '@/lib/mapApps/catalogue'
 import { referenceShapes, referencePlaces } from '@/lib/mapApps/referenceAreas'
 import type { Place } from '@/lib/mapApps/places'
 import { reader } from './source'
+import type { WaterView } from './useWater'
 
 type Loaded = { app: MapAppId; level: AreaLevel; areas: Place[]; ev?: ReturnType<typeof evRegions> }
 type Selections = Partial<Record<MapAppId, AreaLevel>>
 /** Keep the previous outlines in place until their replacement is usable.
  * A map owns its choice, never a copy of every other map's polygons. */
-export function useBoundaries(app: MapAppId, online: boolean, results: Place[]) {
+export function useBoundaries(app: MapAppId, online: boolean, results: Place[], waterView: WaterView = 'facilities') {
   const [requested, set] = useState<Selections>({})
   const [last, show] = useState<Loaded>()
   const [issue, report] = useState('')
@@ -44,12 +46,22 @@ export function useBoundaries(app: MapAppId, online: boolean, results: Place[]) 
     () => (current?.ev && chargers ? evOverlay(current.ev, current.level, chargers) : undefined),
     [current, chargers],
   )
+  const outlines = app === 'water' ? current?.areas : undefined
+  const systems = useMemo(() => outlines && waterRegions(outlines), [outlines])
+  const facilities = app === 'water' ? results : undefined
+  const water = useMemo(
+    () => (systems && current && facilities ? waterOverlay(systems, current.level, facilities, waterView) : undefined),
+    [systems, current, facilities, waterView],
+  )
+  /** Areas shaded by what this map lists in them, which open their own details. */
+  const counted = ev ?? water
   const overlay = useMemo(
-    () => ev ?? (current ? referenceShapes(current.areas, stations) : undefined),
-    [current, stations, ev],
+    () => counted ?? (current ? referenceShapes(current.areas, stations) : undefined),
+    [current, stations, counted],
   )
   return {
     overlay,
+    counted,
     ev,
     level,
     displayed: current?.level,

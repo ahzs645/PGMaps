@@ -26,11 +26,11 @@ import {
   FACILITY_TYPE_OPTIONS,
   HAZARD_RATING_OPTIONS,
   MARKER_STYLE_OPTIONS,
-  SORT_OPTIONS,
   type FoodMapFilters,
   type FoodMapFilterActions,
 } from '../hooks/useFoodMapFilters'
 import type { RatingChange } from '../inspectionTimeline'
+import { FOOD_SORT_OPTIONS } from '../listOrder'
 import type { FoodSortOrder, MarkerStyle } from '../types'
 import type { RestaurantWithStats, RestaurantStats, TimelineStats, HazardStatsAtDate, HazardRating } from '../types'
 
@@ -296,7 +296,7 @@ export function Sidebar({
           <AppSelect
             value={sortOrder}
             onValueChange={(value) => filterActions.setSortOrder(value as FoodSortOrder)}
-            options={SORT_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label }))}
+            options={[...FOOD_SORT_OPTIONS]}
             className="w-40"
             triggerAriaLabel="Sort establishments"
             triggerClassName="h-8 rounded text-xs focus:ring-2 focus:ring-sky-500 touch:h-10"

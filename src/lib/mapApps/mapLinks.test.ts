@@ -58,8 +58,11 @@ describe('a link opens the same view on the web and in Field', () => {
   })
   it('keeps the water view and the assessment metric, year and property', () => {
     const water = new URLSearchParams()
-    writeWaterLink(water, { view: 'notices', heat: true })
-    expect(readWaterLink(carried('water', water))).toEqual({ notices: true, heat: true })
+    writeWaterLink(water, { view: 'notices', heat: true, areas: 'lha' })
+    expect(readWaterLink(carried('water', water))).toEqual({ notices: true, heat: true, areas: 'lha' })
+    // The map opens on its points alone, so a link names the areas only while they are shaded.
+    writeWaterLink(water, { view: 'facilities', heat: false })
+    expect(water.toString()).toBe('')
     const params = new URLSearchParams('property=012-345')
     writeAssessmentLink(params, { metric: 'yearBuilt', year: 2019 })
     expect(readAssessmentLink(carried('assessment', params))).toMatchObject({

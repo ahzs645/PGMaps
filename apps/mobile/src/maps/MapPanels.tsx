@@ -11,7 +11,7 @@ import { Legend, LegendDisplay, Swatch } from './Legend'
 import { filterTitle } from '@/lib/mapApps/insights'
 import { FieldGroup, ListItem, Picker, Text } from '@expo/ui'
 import { resultSubtitle } from '@/lib/mapApps/featureDetails'
-import { nearbyRows } from '@/lib/mapApps/proximity'
+import { openingOrder, orderedRows, resultOrders } from '@/lib/mapApps/resultOrder'
 import type { RecordTarget } from '../components/RecordSheet'
 import { Component, useEffectEvent, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alert, Share } from 'react-native'
@@ -108,11 +108,19 @@ function Results({ w }: { w: Workspace }) {
   useEffect(() => {
     if (gps && !fix && position) setFix(position)
   }, [gps, fix, position])
-  const origin = w.ordering === 'original' ? undefined : gps && fix ? fix : center
-  const sorted = useMemo(() => (origin ? nearbyRows(w.results, origin) : undefined), [w.results, origin])
-  const ordered = sorted?.slice(0, limit) ?? nearbyRows(w.results.slice(0, limit))
-  const sortable =
-    w.features.points.features.length + w.features.shapes.features.length > 0 && !w.pending && !w.previous
+  const near = gps || w.ordering === 'center'
+  const origin = !near ? undefined : gps && fix ? fix : center
+  const domain = w.toolInputs.places
+  const sorted = useMemo(
+    () => orderedRows(w.results, w.ordering, origin, domain),
+    [w.results, w.ordering, origin, domain],
+  )
+  const ordered = sorted.slice(0, limit)
+  // An order someone chose puts the list straight under the choice. The one a map opens on keeps its place below.
+  const chosen = w.ordering !== openingOrder(w.app.id)
+  const located = w.features.points.features.length + w.features.shapes.features.length > 0 && !w.pending && !w.previous
+  const orders = resultOrders(w.app.id, located)
+  const sortable = located && orders.some(({ value }) => value === w.ordering)
   const rows =
     (!w.offline || w.offline.records > 0) && searchable(w.app) && !w.pending ? (
       <FieldGroup.Section title={w.results.length.toLocaleString() + (w.results.length === 1 ? ' result' : ' results')}>
@@ -196,9 +204,9 @@ function Results({ w }: { w: Workspace }) {
               w.setOrdering(order)
             }}
           >
-            <Picker.Item label="Original order" value="original" />
-            <Picker.Item label="Near me" value="gps" />
-            <Picker.Item label="Nearest to map centre" value="center" />
+            {orders.map(({ value, label }) => (
+              <Picker.Item key={value} label={label} value={value} />
+            ))}
           </Picker>
           <ListItem onPress={() => w.fitResults(w.results)}>Fit results on map</ListItem>
           {gps && w.toolInputs.position ? (
@@ -247,7 +255,7 @@ function Results({ w }: { w: Workspace }) {
           </Picker>
         </FieldGroup.Section>
       ) : null}
-      {!searching && (origin || projects) ? rows : null}
+      {!searching && (chosen || projects) ? rows : null}
       {w.note || w.error || w.pending ? (
         <FieldGroup.Section>
           <Text>{w.error || (w.pending ? 'Loading…' : w.note)}</Text>
@@ -266,7 +274,7 @@ function Results({ w }: { w: Workspace }) {
       {!searching && w.lab ? <LabEditor w={w} key={w.lab.input.kind + w.lab.input.level} /> : null}
       {!projects && w.layers.length > 1 ? <DatasetLayers w={w} /> : null}
       {!projects || w.offline ? <Links w={w} /> : null}
-      {!projects && !searching && !origin ? rows : null}
+      {!projects && !searching && !chosen ? rows : null}
       {!projects && searching ? <Tools w={w} /> : null}
     </>
   )

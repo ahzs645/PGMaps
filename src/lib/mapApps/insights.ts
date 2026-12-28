@@ -37,6 +37,8 @@ export type ToolData = {
     unique: boolean
     type?: string
     kinds?: import('../../maps/pgdata/water/noticeKinds').WaterNoticeKind[]
+    /** Mapped far from its own town, so it is left out of a count by area. */
+    misplaced?: true
   }
   assessed?: Reading
   assessmentHistory?: number[]
