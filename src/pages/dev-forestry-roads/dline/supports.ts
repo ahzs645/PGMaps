@@ -12,6 +12,7 @@ import type { EditedLayout, SupportCategory, SupportIdentity } from '../cableLay
 import { DEFAULT_SUPPORT_LAYOUT } from '../cableLayout/settings'
 import type { CableLine, Coordinate, TerrainSource } from '../types'
 import { dLineFrame, type DLineFrame } from './frame'
+import { csvPlain } from '@/lib/csv'
 
 export interface DLineSupportRow {
   /** Short label on the chart, plan and sheet: Y yarder, S start support, 1… intermediate, E end, A anchor. */
@@ -270,8 +271,7 @@ const STAKEOUT_COLUMNS = [
 const cell = (v: string | number | null, digits = 3) => {
   if (v === null || (typeof v === 'number' && !Number.isFinite(v))) return ''
   if (typeof v === 'number') return v.toFixed(digits)
-  const guarded = /^\s*[=+\-@\t\r]/.test(v) ? `'${v}` : v
-  return /[",\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded
+  return csvPlain(v)
 }
 
 /** The stake-out table as CSV, numbers only beside a guarded D-line name. */

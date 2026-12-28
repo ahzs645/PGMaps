@@ -10,6 +10,7 @@
 import type { Border, CellInput, RichText, TableBlock, TableCell, TableRow, TextStyle, ThemeInput } from 'document-kit'
 import type { ExportBrand } from './model'
 import { tableCell, tableDesign, type ReportLook, type TableDesign, type TableRule } from './reportLook'
+import { dataUrlBytes } from '@/lib/bytes'
 
 /** The look a Word file is written in, with its design worked out once. */
 export interface WordLook {
@@ -237,8 +238,7 @@ export interface WordFonts {
   faces: NamedFont[]
 }
 
-const bytesOf = (dataUrl: string) =>
-  Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (c) => c.charCodeAt(0))
+const bytesOf = (dataUrl: string) => dataUrlBytes(dataUrl)
 
 /** The export brand's faces for a Word file, with **Use brand fonts in PDF and Word** on; none otherwise. */
 export function wordFonts(selected: ExportBrand | undefined): WordFonts | null {

@@ -12,6 +12,7 @@ import {
 } from './model'
 export { clampText, MAX_KEY_TEXT, MAX_TEXT } from './model'
 import { identifyFeatures } from './featureIdentity'
+import { fromBase64Url, toBase64Url } from '@/lib/bytes'
 
 export const STORAGE_KEY = 'pgmaps:mmgis:mission:v1'
 /** Raw copy of a saved workspace this version could not read; never overwritten by autosave. */
@@ -269,10 +270,7 @@ export async function missionLink(mission: Mission): Promise<string> {
     throw new Error('Export this large mission as a file instead.')
   const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))
   const bytes = new Uint8Array(await new Response(stream).arrayBuffer())
-  const encoded = btoa(Array.from(bytes, (v) => String.fromCharCode(v)).join(''))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')
+  const encoded = toBase64Url(bytes)
   if (encoded.length > 30000)
     throw new Error('This mission is too large for a share link. Export the mission file instead.')
   const url = new URL(location.href)
@@ -283,7 +281,7 @@ export async function readMissionLink(hash: string): Promise<Mission | null> {
   if (!hash.startsWith('#mission=')) return null
   const encoded = hash.slice(9)
   if (encoded.length > 30000) throw new Error('This mission link is too large.')
-  const bytes = Uint8Array.from(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')), (v) => v.charCodeAt(0))
+  const bytes = fromBase64Url(encoded)
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()
   const chunks: Uint8Array[] = []
   let size = 0

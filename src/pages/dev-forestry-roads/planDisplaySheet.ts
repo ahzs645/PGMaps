@@ -25,9 +25,7 @@ import {
 import { displayDashKey, styledRoadFeatures, type RoadDisplayFeatures } from './planDisplayFeatures'
 import { lookProperties, lookSymbol, lookSymbolKey } from './planDisplayLook'
 import type { Alignment, Coordinate, RoadAnalysis, RoadStation } from './types'
-
-const esc = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+import { escapeXml } from '@/lib/escapeXml'
 
 /** A dash key's lengths in line widths, or none for a solid line. */
 export function dashLengths(key: unknown): readonly number[] | null {
@@ -189,7 +187,7 @@ export function sheetDisplaySvg(input: SheetDisplayInput): { svg: string; legend
           ),
         )
       const d = polygons.flatMap((rings) => rings.map((ring) => `${input.path(ring as Coordinate[])} Z`)).join(' ')
-      return `<path d="${d}" fill="${esc(color)}" fill-opacity="${opacity}" stroke="none"/>`
+      return `<path d="${d}" fill="${escapeXml(color)}" fill-opacity="${opacity}" stroke="none"/>`
     }
     if (g.type === 'LineString' || g.type === 'MultiLineString') {
       const lines = lineParts(g)
@@ -203,7 +201,7 @@ export function sheetDisplaySvg(input: SheetDisplayInput): { svg: string; legend
           { label, color, shape: p.role === 'band' ? 'area' : 'line', dash, ...(symbol ? { symbol } : {}) },
           p.interval,
         )
-      const stroke = `<path d="${lines.map((l) => input.path(l)).join(' ')}" fill="none" stroke="${esc(color)}" stroke-opacity="${opacity}" stroke-width="${width.toFixed(2)}"${p.role === 'band' ? ' stroke-linecap="butt"' : ''}${dash ? ` stroke-dasharray="${dash.map((v) => (v * width).toFixed(2)).join(' ')}"` : ''}/>`
+      const stroke = `<path d="${lines.map((l) => input.path(l)).join(' ')}" fill="none" stroke="${escapeXml(color)}" stroke-opacity="${opacity}" stroke-width="${width.toFixed(2)}"${p.role === 'band' ? ' stroke-linecap="butt"' : ''}${dash ? ` stroke-dasharray="${dash.map((v) => (v * width).toFixed(2)).join(' ')}"` : ''}/>`
       // Marks over the stroke, along each whole part, by the sheet's own marker drawing.
       return symbol?.kind === 'line'
         ? stroke + fragment(lineSymbolOps(lines.map(points), { ...symbol, layers: [] }, input.unitsPerPt))
@@ -270,7 +268,7 @@ export function sheetDisplaySvg(input: SheetDisplayInput): { svg: string; legend
     .sort((a, b) => a.order - b.order)
     .map(({ label, color, shape, dash, symbol }) => ({ label, color, shape, dash, ...(symbol ? { symbol } : {}) }))
   return {
-    svg: `<g data-role="plan-display" data-configuration="${esc(configuration.name)}">${svg}</g>`,
+    svg: `<g data-role="plan-display" data-configuration="${escapeXml(configuration.name)}">${svg}</g>`,
     legend: entries,
   }
 }
@@ -326,7 +324,7 @@ export function sheetDisplayLegendSvg(
   const size = 10
   let cx = x + textWidth(title, size) + 8
   const cy = y
-  const parts = [`<text x="${x}" y="${y}" font-size="${size}" fill="#4b5563">${esc(title)}</text>`]
+  const parts = [`<text x="${x}" y="${y}" font-size="${size}" fill="#4b5563">${escapeXml(title)}</text>`]
   let swatches = 0
   for (const entry of entries) {
     const w = 18 + 4 + textWidth(entry.label, size) + 12
@@ -338,9 +336,11 @@ export function sheetDisplayLegendSvg(
     const swatch = entry.symbol
       ? sheetSvgFragment(swatchOps(entry.symbol, { x: cx, y: cy - 9, w: 18, h: 10 }, 1), `${idPrefix}-${++swatches}-`)
       : entry.shape === 'area'
-        ? `<rect x="${cx}" y="${cy - 8}" width="18" height="8" fill="${esc(entry.color)}" fill-opacity="0.8"/>`
-        : `<line x1="${cx}" x2="${cx + 18}" y1="${cy - 4}" y2="${cy - 4}" stroke="${esc(entry.color)}" stroke-width="2"${entry.dash ? ` stroke-dasharray="${entry.dash.map((v) => v * 2).join(' ')}"` : ''}/>`
-    parts.push(`${swatch}<text x="${cx + 22}" y="${cy}" font-size="${size}" fill="#111827">${esc(entry.label)}</text>`)
+        ? `<rect x="${cx}" y="${cy - 8}" width="18" height="8" fill="${escapeXml(entry.color)}" fill-opacity="0.8"/>`
+        : `<line x1="${cx}" x2="${cx + 18}" y1="${cy - 4}" y2="${cy - 4}" stroke="${escapeXml(entry.color)}" stroke-width="2"${entry.dash ? ` stroke-dasharray="${entry.dash.map((v) => v * 2).join(' ')}"` : ''}/>`
+    parts.push(
+      `${swatch}<text x="${cx + 22}" y="${cy}" font-size="${size}" fill="#111827">${escapeXml(entry.label)}</text>`,
+    )
     cx += w
   }
   return `<g data-role="plan-display-legend">${parts.join('')}</g>`

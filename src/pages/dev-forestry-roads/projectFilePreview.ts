@@ -6,9 +6,7 @@
  */
 import type { RoadProject } from './types'
 import { screenColour } from '@/lib/screenPage'
-
-const escape = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+import { escapeHtml } from '@/lib/escapeHtml'
 
 const STYLE = `<style>
 body{font:13px/1.45 system-ui,sans-serif;margin:16px;color:${screenColour('fg')};background:${screenColour('bg')}}
@@ -68,10 +66,10 @@ export function projectFileRows(project: RoadProject): { label: string; value: s
 
 export function projectFilePreviewHtml(project: RoadProject, fileName: string): string {
   const rows = projectFileRows(project)
-    .map((row) => `<tr><th>${escape(row.label)}</th><td>${escape(row.value)}</td></tr>`)
+    .map((row) => `<tr><th>${escapeHtml(row.label)}</th><td>${escapeHtml(row.value)}</td></tr>`)
     .join('')
   return `<!doctype html><html><head><meta charset="utf-8">${STYLE}</head><body>
-<h2>${escape(fileName)}</h2>
+<h2>${escapeHtml(fileName)}</h2>
 <p class="muted">Everything needed to reopen this design in the road designer with Open. The file is written when you save it.</p>
 <table><tbody>${rows}</tbody></table>
 </body></html>`

@@ -6,6 +6,7 @@
  * DOM and network free.
  */
 import type { RasterStyle, RasterValues } from './types'
+import { escapeXml } from '@/lib/escapeXml'
 
 const HEX = /^#[0-9a-f]{6}$/i
 
@@ -148,8 +149,6 @@ export function styleProblems(style: RasterStyle): string[] {
 }
 
 const rgbText = (hex: string) => hexRgb(hex).join(' ')
-const xml = (text: string) =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /**
  * An ArcGIS colour map (`.clr`): one line a cell, `cell red green blue`, for every cell from 0 to
@@ -206,7 +205,7 @@ ${items.join('\n')}
   if (style.kind === 'categories') {
     const entries = style.categories.map(
       (c) =>
-        `        <paletteEntry value="${c.value}" alpha="${c.color ? 255 : 0}" color="${c.color ?? '#ffffff'}" label="${xml(c.label)}"/>`,
+        `        <paletteEntry value="${c.value}" alpha="${c.color ? 255 : 0}" color="${c.color ?? '#ffffff'}" label="${escapeXml(c.label)}"/>`,
     )
     return `<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
 <qgis version="3.28" styleCategories="Symbology">
@@ -224,8 +223,8 @@ ${entries.join('\n')}
     const value = c.max === undefined ? maxCell : Math.round(toCell(c.max) * 1e6) / 1e6
     const label = `${c.label.replace(/\s*-\s*/, '–')}${unit}`
     return c.color
-      ? `          <item alpha="255" value="${value}" label="${xml(label)}" color="${c.color}"/>`
-      : `          <item alpha="0" value="${value}" label="${xml(label)} (clear)" color="#ffffff"/>`
+      ? `          <item alpha="255" value="${value}" label="${escapeXml(label)}" color="${c.color}"/>`
+      : `          <item alpha="0" value="${value}" label="${escapeXml(label)} (clear)" color="#ffffff"/>`
   })
   return `<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>
 <qgis version="3.28" styleCategories="Symbology">

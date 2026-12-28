@@ -8,6 +8,7 @@ import type { Point } from '@/lib/mapSheet/drawOps'
 import { ICONS, ICON_IDS, type IconId, type IconPaint } from '@/lib/mapSheet/icons'
 import { sheetSvg } from '@/lib/mapSheet/renderSvg'
 import { iconOps } from '@/lib/mapSheet/symbols'
+import { toBase64, fromBase64 } from '@/lib/bytes'
 
 export interface IconColors {
   primary: string
@@ -45,14 +46,10 @@ export function iconFromSvg(svg: string): IconId | null {
 
 /** Base64 of UTF-8 text, without `btoa`'s Latin-1 limit. */
 export function base64Utf8(text: string): string {
-  const bytes = new TextEncoder().encode(text)
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(binary)
+  return toBase64(new TextEncoder().encode(text))
 }
 export function utf8FromBase64(value: string): string {
-  const binary = atob(value.replace(/\s+/g, ''))
-  return new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)))
+  return new TextDecoder().decode(fromBase64(value.replace(/\s+/g, '')))
 }
 
 /** One drawn part of an icon in the unit box (−0.5…0.5, y down), circles as polygons. */

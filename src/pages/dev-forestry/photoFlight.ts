@@ -18,6 +18,7 @@
 import { readExif, gpsTimeUtc } from './exifPose'
 import { wrapHeading } from './photoAcceptance'
 import type { WideSearchInput } from './wideOrientation'
+import { haversineMeters } from './visibility'
 
 const RAD = Math.PI / 180
 
@@ -183,14 +184,6 @@ export function groupFlights<P extends FlightPhoto>(photos: readonly P[]): Fligh
   return flights
 }
 
-/** Metres across the ground between two places (haversine). */
-export function metresBetween(a: { lng: number; lat: number }, b: { lng: number; lat: number }): number {
-  const dLat = (b.lat - a.lat) * RAD,
-    dLng = (b.lng - a.lng) * RAD
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(dLng / 2) ** 2
-  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)))
-}
-
 export type PlacedPhoto = {
   id: string
   takenAtUtc: string | null
@@ -223,7 +216,7 @@ export function burstNeighbour<A extends PlacedPhoto>(
     if (u === null) continue
     const gapSeconds = (u - t) / 1000
     if (Math.abs(gapSeconds) > BURST_MAX_SECONDS) continue
-    const distanceMeters = metresBetween(here, { lng: other.lng, lat: other.lat })
+    const distanceMeters = haversineMeters(here, { lng: other.lng, lat: other.lat })
     if (distanceMeters > BURST_MAX_METERS) continue
     if (!best || Math.abs(gapSeconds) < Math.abs(best.gapSeconds)) best = { photo: other, gapSeconds, distanceMeters }
   }

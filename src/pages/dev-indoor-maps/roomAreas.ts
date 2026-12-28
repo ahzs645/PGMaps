@@ -4,6 +4,7 @@ import { isStairNumber, rotunda, type LockerBank, type ModelRoom } from './model
 import { drawingColours } from './presentation'
 import type { Frame } from './mapFloors'
 import type { XY } from './walking'
+import { pointInRings } from '@/lib/geo/pointInRing'
 
 /** Visitor room tops and cutaway details in millimetres, prepared by floor_details.py. */
 export interface FloorDetails {
@@ -173,15 +174,7 @@ export type RoomAreas = Map<
 
 /** Even-odd across all rings, including columns and holes in the floor. */
 export function containsPoint(rings: readonly (readonly number[])[][], x: number, y: number) {
-  let inside = false
-  for (const ring of rings) {
-    let a = ring[ring.length - 1]
-    for (const b of ring) {
-      if (a[1] > y !== b[1] > y && x < a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1])) inside = !inside
-      a = b
-    }
-  }
-  return inside
+  return pointInRings(x, y, rings)
 }
 
 const corners = (ring: number[]): XY[] =>

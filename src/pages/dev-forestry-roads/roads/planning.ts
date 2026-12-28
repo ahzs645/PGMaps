@@ -4,6 +4,8 @@ import type { RoadsOptions, RoadsLanding } from './types'
 import { assessRoadCondition } from '../roadCondition'
 import { MAX_ROADS_CELLS, MAX_ROADS_TARGETS, normalizeRoadsOptions } from './graph'
 import { DEFAULT_LOCALE } from '@/lib/format'
+import { localDayOf } from '@/lib/localDay'
+import { object } from '@/lib/jsonGuards'
 
 export const MAX_NETWORK_CELLS = MAX_ROADS_CELLS
 export const MAX_NETWORK_TARGETS = MAX_ROADS_TARGETS
@@ -53,7 +55,7 @@ export function networkSeedReason(road: ContextFeature): string | null {
     return 'Closed roads or structures cannot seed a proposed network.'
   if (evidence.network?.access === 'permission-required') return 'Resolve the recorded access permission first.'
   const assessment = assessRoadCondition(evidence.observations ?? [], {
-    asOf: new Date().toISOString().slice(0, 10),
+    asOf: localDayOf(),
     policy: evidence.conditionPolicy ?? { maxInspectionAgeDays: null, maxImageryAgeDays: null },
   })
   if (assessment.hasOpenClosureEvidence)
@@ -91,10 +93,6 @@ export function createNetworkPlanning(project?: RoadProject): NetworkPlanning {
   }
 }
 
-function object(raw: unknown, label: string): Record<string, unknown> {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error(`${label} must be an object.`)
-  return raw as Record<string, unknown>
-}
 function number(raw: unknown, label: string, min: number, max: number, integer = false): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < min || raw > max || (integer && !Number.isInteger(raw)))
     throw Error(`${label} must be ${integer ? 'an integer ' : ''}from ${min} to ${max}.`)

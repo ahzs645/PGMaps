@@ -14,12 +14,7 @@ import { multiply } from './paths'
 import type { ImageLayerProfile, PdfTemplateProfile } from './profiles'
 import { mosaicPlacement, scanRasterContent, type DecodedPdfImage } from './rasterRead'
 import { PDF_LIMITS, type PdfImageMosaic, type PdfLayer, type PdfMosaicTile, type PdfSource, type XY } from './types'
-
-const base64 = (bytes: Uint8Array) => {
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-  return btoa(binary)
-}
+import { toBase64 } from '@/lib/bytes'
 
 /**
  * Colour components of a JPEG file, from its frame header; 0 when none is found. One (grey) and
@@ -145,7 +140,7 @@ export async function extractImageMosaics({
       if (stored > PDF_LIMITS.mosaicBytes)
         throw Error(`its tiles hold more than ${PDF_LIMITS.mosaicBytes / 1_000_000} MB`)
       tiles.push({
-        image: `data:image/${type};base64,${base64(bytes)}`,
+        image: `data:image/${type};base64,${toBase64(bytes)}`,
         col: tile.col,
         row: tile.row,
         width: image.width,

@@ -1,4 +1,5 @@
 import type { CorePoints } from './pointIndex'
+import { fromBase64 } from '../../../lib/bytes.ts'
 
 const maxRows = 2_000_000
 const maxHeader = 4096
@@ -66,10 +67,7 @@ export async function readCore(response: Response, legacy: boolean): Promise<Cor
   if (!legacy) return decodePointColumns(await inflate(response.body, 8 + maxHeader + stride * maxRows))
   const packed = await response.json()
   if (packed.encoding !== 'gzip-base64') throw Error('Unsupported core point encoding')
-  const binary = atob(packed.data)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-  const raw = await inflate(new Blob([bytes]).stream(), maxRows * 160)
+  const raw = await inflate(new Blob([fromBase64(packed.data)]).stream(), maxRows * 160)
   const core = identity(JSON.parse(new TextDecoder().decode(raw)))
   if (
     !Array.isArray(core.points) ||

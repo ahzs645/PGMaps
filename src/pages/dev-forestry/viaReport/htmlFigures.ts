@@ -4,7 +4,7 @@
  * picture, or a dashed box saying what goes there; only the draft has a place without a picture (`ReportContext.draft`),
  * a file's parts leave it out. No DOM or network access.
  */
-import { escapeHtml as e } from '@/branding/presentation'
+import { escapeHtml as e } from '@/lib/escapeHtml'
 
 import { panoramaBand } from '../figureFraming'
 import { layoutBlockMarks, MARK_LINE_HEIGHT, markRows } from './blockMarks'

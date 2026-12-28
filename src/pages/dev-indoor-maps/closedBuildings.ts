@@ -22,11 +22,11 @@ import type { Shell } from './shellFaces'
 import sportUrl from './sport-exterior.bin?url&inline'
 import storeys from './wall-storeys.json'
 import type { Walking } from './walking'
+import { dataUrlBytes } from '@/lib/bytes'
 
 // The Revit and CAD shells use the same compact drawing.
 // Decode once with the map chunk to avoid a second request when zooming out.
-const decodeShell = (url: string) =>
-  decodeOpenIndoorDrawing(gunzipSync(Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0))))
+const decodeShell = (url: string) => decodeOpenIndoorDrawing(gunzipSync(dataUrlBytes(url)))
 const exterior = withLawn(hideWalls(plainShell(decodeShell(exteriorUrl), JSON.parse(exteriorPiers)), buried))
 /** The closed buildings. The floors keep the walls as drawn, which end at their own slabs. */
 const walled = wallLedges(storeyWalls(exterior, storeys), storeys)

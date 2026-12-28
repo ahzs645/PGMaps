@@ -24,6 +24,7 @@ import {
   referenceStyleProperties,
   type ReferenceLayerStyle,
 } from './referenceStyles'
+import { dataUrlBytes } from '@/lib/bytes'
 
 /** Point names drawn on the plan; beyond this the dots stay and the sidebar list names them. */
 export const MAX_REFERENCE_LABELS = 80
@@ -303,11 +304,8 @@ const objectUrls = new Map<string, { url: string; users: number }>()
 function objectUrlFor(image: string) {
   let entry = objectUrls.get(image)
   if (!entry) {
-    const binary = atob(image.slice(image.indexOf(',') + 1))
-    const bytes = new Uint8Array(binary.length)
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
     entry = {
-      url: URL.createObjectURL(new Blob([bytes], { type: image.slice(5, image.indexOf(';')) })),
+      url: URL.createObjectURL(new Blob([dataUrlBytes(image)], { type: image.slice(5, image.indexOf(';')) })),
       users: 0,
     }
     objectUrls.set(image, entry)

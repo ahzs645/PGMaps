@@ -10,6 +10,7 @@ import type { OverviewSheetStyle } from '../reportMaps'
 import { FIGURE_PAGE_MAP_ASPECT, overviewSheetAspect, REPORT_MAP_ASPECT } from '../reportMaps'
 import type { ReportFigure } from './model'
 import type { ReportImages } from './parts'
+import { escapeXml } from '@/lib/escapeXml'
 
 /**
  * A picture group the draft can draw on its own. `before:<saved view id>` is one view's before picture,
@@ -21,9 +22,6 @@ export type DraftPictureId = 'maps' | 'renders' | 'engine' | `before:${string}` 
 export const STAND_IN_PREFIX = 'data:image/svg+xml;charset=utf-8,'
 /** Stand-in widths, pixels: the pictures' sizes, so the draft lays out as the file does. */
 const STAND_IN_WIDTH = 1200
-
-const escapeXml = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** Lines of at most `width` characters, at word breaks. */
 function wrap(value: string, width: number): string[] {

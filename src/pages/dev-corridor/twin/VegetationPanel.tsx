@@ -12,6 +12,7 @@ import { sources } from './sources'
 import { Clearance } from './SpanChart'
 import { useTwin } from './store'
 import { TallTrees } from './TallTrees.tsx'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 /** Canadian fire weather index classes, as British Columbia names them. */
 const dangerOf = (fwi: number) => (fwi >= 30 ? 'Extreme' : fwi >= 19 ? 'High' : fwi >= 9 ? 'Moderate' : 'Low')
@@ -244,10 +245,5 @@ export function VegetationPanel() {
 }
 
 function inside([x, y]: Point, ring: readonly Point[]) {
-  let hit = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [[x1, y1], [x2, y2]] = [ring[i], ring[j]]
-    if (y1 > y !== y2 > y && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1) hit = !hit
-  }
-  return hit
+  return pointInRing(x, y, ring)
 }

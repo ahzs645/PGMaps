@@ -13,6 +13,7 @@ import { releaseKey, type Pack } from '../../../packages/legal-rules/src/contrac
 import { assessCase, caseWatersheds, reviewRecord, type LegalCase, type ReviewFile } from './reviewFile'
 import { pitFindingEntries } from './pit/findings'
 import { reviewSummaryDocument } from './summaryReport'
+import { localDayOf } from '@/lib/localDay'
 
 const fileName = (title: string | undefined) =>
   (title?.trim() || 'legal-review')
@@ -48,7 +49,7 @@ export function ExportDialog({
   const [findingsError, setFindingsError] = useState('')
   const of: SummaryOf = selected ? summaryOf : 'all'
   // The day goes in the document's properties, not on its pages; a preview is built only while the dialog is open.
-  const day = new Date().toISOString().slice(0, 10)
+  const day = localDayOf()
   const document = useMemo(
     () =>
       open && file.cases.length

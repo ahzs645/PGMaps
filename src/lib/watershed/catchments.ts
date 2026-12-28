@@ -12,6 +12,7 @@ import {
 } from './surfaceGrid'
 import type { Coordinate } from './surfaceGrid'
 import { parseSnapPolicy, type SnapPolicy } from './drainagePolicies'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export const MAX_CATCHMENT_CELLS = 4_194_304
 export const MAX_CATCHMENT_BOUNDARY_EDGES = 200_000
@@ -252,14 +253,7 @@ type Vertex = [number, number]
 const signedArea = (ring: Vertex[]) =>
   ring.slice(1).reduce((sum, p, i) => sum + ring[i][0] * p[1] - p[0] * ring[i][1], 0) / 2
 function contains(ring: Vertex[], point: Vertex) {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i],
-      b = ring[j]
-    if (a[1] > point[1] !== b[1] > point[1] && point[0] < ((b[0] - a[0]) * (point[1] - a[1])) / (b[1] - a[1]) + a[0])
-      inside = !inside
-  }
-  return inside
+  return pointInRing(point[0], point[1], ring)
 }
 
 /** Exact union of occupied raster cells, retaining holes and separate components at diagonal touches. */

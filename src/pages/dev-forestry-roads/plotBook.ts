@@ -66,6 +66,7 @@ import {
   type PlotNeeds,
   type PlotPanelId,
 } from './plotSheetLayout'
+import { escapeHtml } from '@/lib/escapeHtml'
 
 /** A station label under the road's stationing (`roadStationing.ts`). */
 const formatRoadStation = (value: number) => labelStation(value)
@@ -82,8 +83,6 @@ const H = 1123
 /** Drawing units per paper millimetre across the sheet, for a fixed print scale. */
 const unitsPerMm = (settings: RoadReportSettings) =>
   REPORT_PAPERS[settings.paper].viewWidth / REPORT_PAPERS[settings.paper].widthMm
-const html = (value: string) =>
-  value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 const fmt = (n: number | null | undefined, d = 1) =>
   n == null || !Number.isFinite(n)
     ? '—'
@@ -164,7 +163,7 @@ function titleBlock(
   const preparedBy = author
     ? `Prepared by ${author}`
     : emptyFieldText(emptyFields, 'Prepared by: not recorded', 'Prepared by:')
-  return `<g font-family="system-ui,sans-serif" fill="#111827" data-role="title-block"><rect x="${x}" y="${y}" width="${TITLE_BLOCK.width}" height="${TITLE_BLOCK.height}" fill="#fff" stroke="#111827" stroke-width="${SHEET_FRAME.stroke}"/><line x1="${x}" x2="${x + TITLE_BLOCK.width}" y1="${y + 30}" y2="${y + 30}" stroke="#111827"/><line x1="${split}" x2="${split}" y1="${y + 30}" y2="${y + TITLE_BLOCK.height}" stroke="#111827"/><text x="${x + 10}" y="${y + 21}" ${size(project, 44, 16)} font-weight="700">${html(shown(project, 44))}</text><text x="${x + 610}" y="${y + 21}" ${size(revision, 22, 13)} font-weight="700" text-anchor="end" data-role="revision">${html(shown(revision, 22))}</text><text x="${x + 10}" y="${y + 45}" ${size(road, 62, 12)}>${html(shown(road, 62))}</text><text x="${x + 10}" y="${y + 60}" ${size(sheet, 62, 12)} font-weight="600">${html(shown(sheet, 62))}</text><text x="${x + 10}" y="${y + 75}" ${size(`${terrain.name} · ${terrain.verticalReference}`, 84, 10)} fill="#4b5563">${html(shown(`${terrain.name} · ${terrain.verticalReference}`, 84))}</text><text x="${x + 10}" y="${y + 89}" ${size(preparedBy, 84, 10)} data-role="prepared-by">${html(shown(preparedBy, 84))}</text><text x="${x + 10}" y="${y + 104}" font-size="10" fill="#b45309">${html(PLANNING_CAVEAT)}</text><text x="${split + 10}" y="${y + 48}" font-size="12" font-weight="600">Sheet ${number} of ${total}</text><text x="${split + 10}" y="${y + 63}" ${size(scale, 24, 10)}>${html(shown(scale, 24))}</text><text x="${split + 10}" y="${y + 80}" font-size="10" font-weight="600" data-role="issued">Issued ${html(stamp.date)}</text>${brand || logo ? printedLogoSvg(brand, logo, split + 10, y + 82, 130, 28, unitsPerMm) : `<text x="${split + 10}" y="${y + 104}" font-size="10" fill="#4b5563">DDC Access</text>`}</g>`
+  return `<g font-family="system-ui,sans-serif" fill="#111827" data-role="title-block"><rect x="${x}" y="${y}" width="${TITLE_BLOCK.width}" height="${TITLE_BLOCK.height}" fill="#fff" stroke="#111827" stroke-width="${SHEET_FRAME.stroke}"/><line x1="${x}" x2="${x + TITLE_BLOCK.width}" y1="${y + 30}" y2="${y + 30}" stroke="#111827"/><line x1="${split}" x2="${split}" y1="${y + 30}" y2="${y + TITLE_BLOCK.height}" stroke="#111827"/><text x="${x + 10}" y="${y + 21}" ${size(project, 44, 16)} font-weight="700">${escapeHtml(shown(project, 44))}</text><text x="${x + 610}" y="${y + 21}" ${size(revision, 22, 13)} font-weight="700" text-anchor="end" data-role="revision">${escapeHtml(shown(revision, 22))}</text><text x="${x + 10}" y="${y + 45}" ${size(road, 62, 12)}>${escapeHtml(shown(road, 62))}</text><text x="${x + 10}" y="${y + 60}" ${size(sheet, 62, 12)} font-weight="600">${escapeHtml(shown(sheet, 62))}</text><text x="${x + 10}" y="${y + 75}" ${size(`${terrain.name} · ${terrain.verticalReference}`, 84, 10)} fill="#4b5563">${escapeHtml(shown(`${terrain.name} · ${terrain.verticalReference}`, 84))}</text><text x="${x + 10}" y="${y + 89}" ${size(preparedBy, 84, 10)} data-role="prepared-by">${escapeHtml(shown(preparedBy, 84))}</text><text x="${x + 10}" y="${y + 104}" font-size="10" fill="#b45309">${escapeHtml(PLANNING_CAVEAT)}</text><text x="${split + 10}" y="${y + 48}" font-size="12" font-weight="600">Sheet ${number} of ${total}</text><text x="${split + 10}" y="${y + 63}" ${size(scale, 24, 10)}>${escapeHtml(shown(scale, 24))}</text><text x="${split + 10}" y="${y + 80}" font-size="10" font-weight="600" data-role="issued">Issued ${escapeHtml(stamp.date)}</text>${brand || logo ? printedLogoSvg(brand, logo, split + 10, y + 82, 130, 28, unitsPerMm) : `<text x="${split + 10}" y="${y + 104}" font-size="10" fill="#4b5563">DDC Access</text>`}</g>`
 }
 
 /** One plan-and-profile sheet for the stations between `start` and `end`. */
@@ -274,7 +273,7 @@ function planProfileSheet(
   const note = settings.subviews.contours
     ? contourNote(contours, terrainCellM)
     : { text: 'Contours hidden', available: true }
-  const noteSvg = `<text x="${plan.left + plan.width}" y="${plan.top - 10}" font-size="12" text-anchor="end"${note.available ? ' fill="#4b5563"' : ' fill="#b45309" font-weight="700"'}>${html(note.text)}</text>`
+  const noteSvg = `<text x="${plan.left + plan.width}" y="${plan.top - 10}" font-size="12" text-anchor="end"${note.available ? ' fill="#4b5563"' : ' fill="#b45309" font-weight="700"'}>${escapeHtml(note.text)}</text>`
   const tickEvery = niceStep(end - start, 12)
   const ticks = inWindow
     .filter(
@@ -303,7 +302,7 @@ function planProfileSheet(
       const half = textWidth(text, 11) / 2 + 2
       const x = label[0] + settings.labelOffsetX
       const labelX = inside ? Math.min(Math.max(x, plan.left + half), plan.left + plan.width - half) : x
-      return `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#111827"/><text x="${labelX.toFixed(1)}" y="${(label[1] + settings.labelOffsetY).toFixed(1)}" font-size="11" text-anchor="middle">${html(text)}</text>`
+      return `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#111827"/><text x="${labelX.toFixed(1)}" y="${(label[1] + settings.labelOffsetY).toFixed(1)}" font-size="11" text-anchor="middle">${escapeHtml(text)}</text>`
     })
     .join('')
   const north = (-angle * 180) / Math.PI
@@ -414,7 +413,7 @@ function planProfileSheet(
     .filter((s, i) => i % Math.max(1, Math.round(inWindow.length / 10)) === 0 && s.gradePercent !== null)
     .map(
       (s) =>
-        `<text x="${(sx(s.chainage) + settings.labelOffsetX).toFixed(1)}" y="${(Math.min(sy(s.designElevation ?? zLow), sy(s.groundElevation ?? s.designElevation ?? zLow)) - 6 + settings.labelOffsetY).toFixed(1)}" font-size="10" text-anchor="middle" fill="#0f766e">${html(formatDrawingLabel(settings.gradeLabel, { grade: s.gradePercent, station: formatRoadStation(s.chainage), ground: s.groundElevation, design: s.designElevation, radius: s.curveRadiusM, road: alignment.name, project: projectName }))}</text>`,
+        `<text x="${(sx(s.chainage) + settings.labelOffsetX).toFixed(1)}" y="${(Math.min(sy(s.designElevation ?? zLow), sy(s.groundElevation ?? s.designElevation ?? zLow)) - 6 + settings.labelOffsetY).toFixed(1)}" font-size="10" text-anchor="middle" fill="#0f766e">${escapeHtml(formatDrawingLabel(settings.gradeLabel, { grade: s.gradePercent, station: formatRoadStation(s.chainage), ground: s.groundElevation, design: s.designElevation, radius: s.curveRadiusM, road: alignment.name, project: projectName }))}</text>`,
     )
     .join('')
   const preparedLine = prepared.some((z) => z !== null)
@@ -470,7 +469,7 @@ function planProfileSheet(
     settings.subviews.legend && displayed
       ? legendEntries.length - sheetDisplayLegendShown(legendEntries, W - 120, 'Legend:')
       : 0
-  const svg = `${settings.subviews.plan ? planSvg + curves : ''}<clipPath id="profile-${clipId}"><rect x="0" y="${profile.top - 32}" width="${W}" height="${profile.height + 58}"/></clipPath>${settings.subviews.profile ? `<g clip-path="url(#profile-${clipId})">${profileOnly}</g>${bandsSvg}` : ''}${settings.subviews.mass ? massOnly : ''}${legend}<text x="60" y="1000" font-size="10">${html(scaleNote)} · profile vertical exaggeration ${physicalScale === null ? `${drawnExaggeration.toFixed(1)}× on this sheet` : `${chapter.verticalExaggeration}×`}${chapter.horizontalScale !== null || chapter.verticalExaggeration !== 1 ? ' · plots clipped to their frames' : ''}</text>`
+  const svg = `${settings.subviews.plan ? planSvg + curves : ''}<clipPath id="profile-${clipId}"><rect x="0" y="${profile.top - 32}" width="${W}" height="${profile.height + 58}"/></clipPath>${settings.subviews.profile ? `<g clip-path="url(#profile-${clipId})">${profileOnly}</g>${bandsSvg}` : ''}${settings.subviews.mass ? massOnly : ''}${legend}<text x="60" y="1000" font-size="10">${escapeHtml(scaleNote)} · profile vertical exaggeration ${physicalScale === null ? `${drawnExaggeration.toFixed(1)}× on this sheet` : `${chapter.verticalExaggeration}×`}${chapter.horizontalScale !== null || chapter.verticalExaggeration !== 1 ? ' · plots clipped to their frames' : ''}</text>`
   return { svg, needs, legendLeftOut }
 }
 
@@ -482,7 +481,7 @@ function framingNote(framing: PlanSheetFraming | undefined) {
     framing.rightM ? `moved ${fmt(Math.abs(framing.rightM), 1)} m ${framing.rightM > 0 ? 'right' : 'left'}` : '',
     framing.upM ? `moved ${fmt(Math.abs(framing.upM), 1)} m ${framing.upM > 0 ? 'up' : 'down'}` : '',
   ].filter(Boolean)
-  return parts.length ? ` · framing set by hand: ${html(parts.join(', '))}` : ''
+  return parts.length ? ` · framing set by hand: ${escapeHtml(parts.join(', '))}` : ''
 }
 
 /** The framing set for the plan sheet whose window holds its station; the first listed wins. */
@@ -642,10 +641,10 @@ function sectionSheet(
       const labelSize = Math.min(11, (11 * (cellW - 28)) / Math.max(1, textWidth(labelText, 11, 'bold')))
       const labelWidth = textWidth(labelText, labelSize, 'bold') + 8
       const culvertLabel = here.length
-        ? `<rect x="${(ox + cellW / 2 - labelWidth / 2).toFixed(1)}" y="${oy + 28}" width="${labelWidth.toFixed(1)}" height="${(labelSize + 5).toFixed(1)}" fill="#fff"/><text x="${ox + cellW / 2}" y="${(oy + 28 + labelSize + 1).toFixed(1)}" font-size="${Number(labelSize.toFixed(2))}" font-weight="600" text-anchor="middle" fill="#1d4ed8" data-role="culvert-section">${html(labelText)}</text>`
+        ? `<rect x="${(ox + cellW / 2 - labelWidth / 2).toFixed(1)}" y="${oy + 28}" width="${labelWidth.toFixed(1)}" height="${(labelSize + 5).toFixed(1)}" fill="#fff"/><text x="${ox + cellW / 2}" y="${(oy + 28 + labelSize + 1).toFixed(1)}" font-size="${Number(labelSize.toFixed(2))}" font-weight="600" text-anchor="middle" fill="#1d4ed8" data-role="culvert-section">${escapeHtml(labelText)}</text>`
         : ''
       const barrels = here.map((c) => culvertBarrelSvg(s, c.analysis, x, y)).join('')
-      return `<g${here.length ? ' data-culvert="true"' : ''}><rect x="${ox + 4}" y="${oy + 4}" width="${cellW - 8}" height="${cellH - 8}" fill="none" stroke="${here.length ? '#1d4ed8' : '#d1d5db'}"/><text x="${ox + cellW / 2}" y="${oy + 22}" font-size="13" font-weight="600" text-anchor="middle">${html(formatDrawingLabel(settings.stationLabel, { station: formatRoadStation(s.chainage), grade: s.gradePercent, ground: s.groundElevation, design: s.designElevation, radius: s.curveRadiusM, road: roadName, project: projectName }))}</text><clipPath id="section-${chapter.id}-${index}"><rect x="${ox + 8}" y="${oy + 28}" width="${cellW - 16}" height="${cellH - 54}"/></clipPath><g clip-path="url(#section-${chapter.id}-${index})"><line x1="${x(0)}" x2="${x(0)}" y1="${oy + 28}" y2="${oy + cellH - 26}" stroke="#e11d48" stroke-dasharray="4 3"/><path d="${pathOf('ground')}" fill="none" stroke="#6b7280" stroke-width="1.3"/><path d="${pathOf('design')}" fill="none" stroke="#0d9488" stroke-width="2"/>${s.section.some((p) => p.preparedGround !== undefined) ? `<path d="${pathOf('preparedGround')}" fill="none" stroke="#d97706" stroke-dasharray="4 3" stroke-width="1.3" data-role="prepared-ground"/>` : ''}${(
+      return `<g${here.length ? ' data-culvert="true"' : ''}><rect x="${ox + 4}" y="${oy + 4}" width="${cellW - 8}" height="${cellH - 8}" fill="none" stroke="${here.length ? '#1d4ed8' : '#d1d5db'}"/><text x="${ox + cellW / 2}" y="${oy + 22}" font-size="13" font-weight="600" text-anchor="middle">${escapeHtml(formatDrawingLabel(settings.stationLabel, { station: formatRoadStation(s.chainage), grade: s.gradePercent, ground: s.groundElevation, design: s.designElevation, radius: s.curveRadiusM, road: roadName, project: projectName }))}</text><clipPath id="section-${chapter.id}-${index}"><rect x="${ox + 8}" y="${oy + 28}" width="${cellW - 16}" height="${cellH - 54}"/></clipPath><g clip-path="url(#section-${chapter.id}-${index})"><line x1="${x(0)}" x2="${x(0)}" y1="${oy + 28}" y2="${oy + cellH - 26}" stroke="#e11d48" stroke-dasharray="4 3"/><path d="${pathOf('ground')}" fill="none" stroke="#6b7280" stroke-width="1.3"/><path d="${pathOf('design')}" fill="none" stroke="#0d9488" stroke-width="2"/>${s.section.some((p) => p.preparedGround !== undefined) ? `<path d="${pathOf('preparedGround')}" fill="none" stroke="#d97706" stroke-dasharray="4 3" stroke-width="1.3" data-role="prepared-ground"/>` : ''}${(
         s.structures ?? []
       )
         .filter((st) => st.outline.every(([o, z]) => Number.isFinite(o) && Number.isFinite(z)))
@@ -679,7 +678,7 @@ function curveInset(alignment: Alignment, start: number, end: number, W: number,
     width = 450,
     height = 50 + Math.min(8, rows.length) * 22
   const headers = ['Curve', 'BC', 'EC', 'R (m)', 'L (m)']
-  return `<g><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#fff" fill-opacity="0.95" stroke="#9ca3af"/><text x="${x + 8}" y="${y + 18}" font-size="12" font-weight="600">Horizontal curves${rows.length > 8 ? ' · first 8 in this window' : ''}</text>${[headers, ...rows.slice(0, 8)].map((row, i) => row.map((cell, j) => `<text x="${x + 8 + j * 88}" y="${y + 38 + i * 22}" font-size="10">${html(cell)}</text>`).join('')).join('')}</g>`
+  return `<g><rect x="${x}" y="${y}" width="${width}" height="${height}" fill="#fff" fill-opacity="0.95" stroke="#9ca3af"/><text x="${x + 8}" y="${y + 18}" font-size="12" font-weight="600">Horizontal curves${rows.length > 8 ? ' · first 8 in this window' : ''}</text>${[headers, ...rows.slice(0, 8)].map((row, i) => row.map((cell, j) => `<text x="${x + 8 + j * 88}" y="${y + 38 + i * 22}" font-size="10">${escapeHtml(cell)}</text>`).join('')).join('')}</g>`
 }
 /** The table design the book being drawn sets its tables in (`plotBookHtml` sets it); null keeps PGMaps' grid. */
 let SHEET_TABLE: TableDesign | null = null
@@ -715,14 +714,14 @@ function tableSheets(title: string, headers: string[], rows: string[][], note: s
       const spec = heading ? d.header : j === 0 && d.first ? d.first : null
       const label = !!spec?.label
       const size = label ? fontSize * 0.85 : fontSize
-      return `<text x="${68 + j * width}" y="${top + 17}" font-size="${size}"${spec ? ` fill="${spec.colour}"` : ''}${spec?.bold ? ' font-weight="600"' : ''}${label ? ` letter-spacing="${d.tracking}em"` : ''}>${lines.map((line, k) => `<tspan x="${68 + j * width}" dy="${k ? 13 : 0}">${html(label ? line.toUpperCase() : line)}</tspan>`).join('')}</text>`
+      return `<text x="${68 + j * width}" y="${top + 17}" font-size="${size}"${spec ? ` fill="${spec.colour}"` : ''}${spec?.bold ? ' font-weight="600"' : ''}${label ? ` letter-spacing="${d.tracking}em"` : ''}>${lines.map((line, k) => `<tspan x="${68 + j * width}" dy="${k ? 13 : 0}">${escapeHtml(label ? line.toUpperCase() : line)}</tspan>`).join('')}</text>`
     }
     return `<g>${fill ? `<rect x="60" y="${top}" width="${W - 120}" height="${height}" fill="${fill}"/>` : ''}${heading ? sheetRule(d.frame.top ?? d.frame.outer, 60, W - 60, top) : ''}${sheetRule(heading ? (d.header.rule ?? d.body.rule) : d.body.rule, 60, W - 60, top + height)}${cells.map(text).join('')}</g>`
   }
   const drawRow = (cells: string[][], top: number, height: number, heading: boolean, rowIndex: number) =>
     d
       ? designedRow(d, cells, top, height, heading, rowIndex)
-      : `<g><rect x="60" y="${top}" width="${W - 120}" height="${height}" fill="${heading ? '#e5e7eb' : rowIndex % 2 ? '#fff' : '#f9fafb'}" stroke="#d1d5db"/>${cells.map((lines, j) => `<text x="${68 + j * width}" y="${top + 17}" font-size="${fontSize}"${heading ? ' font-weight="600"' : ''}>${lines.map((line, k) => `<tspan x="${68 + j * width}" dy="${k ? 13 : 0}">${html(line)}</tspan>`).join('')}</text>`).join('')}</g>`
+      : `<g><rect x="60" y="${top}" width="${W - 120}" height="${height}" fill="${heading ? '#e5e7eb' : rowIndex % 2 ? '#fff' : '#f9fafb'}" stroke="#d1d5db"/>${cells.map((lines, j) => `<text x="${68 + j * width}" y="${top + 17}" font-size="${fontSize}"${heading ? ' font-weight="600"' : ''}>${lines.map((line, k) => `<tspan x="${68 + j * width}" dy="${k ? 13 : 0}">${escapeHtml(line)}</tspan>`).join('')}</text>`).join('')}</g>`
   const headingHeight = rowHeight(headerLines)
   let y = 120 + headingHeight
   let table = drawRow(headerLines, 120, headingHeight, true, 0)
@@ -731,7 +730,7 @@ function tableSheets(title: string, headers: string[], rows: string[][], note: s
       throw Error('The report table exceeds the sheet budget; increase its interval or shorten the range.')
     result.push({
       title,
-      body: `<text x="60" y="65" font-size="20" font-weight="600">${html(title)}</text><text x="60" y="90" font-size="11" fill="#4b5563">${html(note)}</text>${table}`,
+      body: `<text x="60" y="65" font-size="20" font-weight="600">${escapeHtml(title)}</text><text x="60" y="90" font-size="11" fill="#4b5563">${escapeHtml(note)}</text>${table}`,
       scale: 'Tabulated engineering values',
     })
     table = drawRow(headerLines, 120, headingHeight, true, 0)
@@ -1241,12 +1240,12 @@ function plotBookHtmlInChainage({
   const pages = sheets
     .map(
       (sheet, i) =>
-        `<section class="sheet"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif" role="img" aria-label="${html(sheet.title)}"${sheet.chapter ? ` data-chapter="${html(sheet.chapter)}"` : ''}><rect width="${W}" height="${H}" fill="#fff"/><rect x="${SHEET_FRAME.x}" y="${SHEET_FRAME.y}" width="${W - 2 * SHEET_FRAME.x}" height="${H - 2 * SHEET_FRAME.y}" fill="none" stroke="#111827" stroke-width="${SHEET_FRAME.stroke}"/>${sheet.body}${titleBlock(projectName, alignment.name, terrain, sheet.title, i + 1, sheets.length, sheet.scale ?? 'Tabulated values', stamp, W, branding?.brand, W / REPORT_PAPERS[settings.paper].widthMm, logo, settings.emptyFields)}</svg></section>`,
+        `<section class="sheet"><svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,sans-serif" role="img" aria-label="${escapeHtml(sheet.title)}"${sheet.chapter ? ` data-chapter="${escapeHtml(sheet.chapter)}"` : ''}><rect width="${W}" height="${H}" fill="#fff"/><rect x="${SHEET_FRAME.x}" y="${SHEET_FRAME.y}" width="${W - 2 * SHEET_FRAME.x}" height="${H - 2 * SHEET_FRAME.y}" fill="none" stroke="#111827" stroke-width="${SHEET_FRAME.stroke}"/>${sheet.body}${titleBlock(projectName, alignment.name, terrain, sheet.title, i + 1, sheets.length, sheet.scale ?? 'Tabulated values', stamp, W, branding?.brand, W / REPORT_PAPERS[settings.paper].widthMm, logo, settings.emptyFields)}</svg></section>`,
     )
     .join('')
   const paper = REPORT_PAPERS[settings.paper]
   return {
     fits,
-    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${html(projectName)} · plot book</title><style>@page{size:${paper.cssSize};margin:0}body{margin:0;background:#e5e7eb}.sheet{width:${paper.widthMm}mm;height:${paper.heightMm}mm;margin:12px auto;background:#fff;break-after:page}.sheet svg{width:100%;height:100%;display:block}@media print{body{background:none}.sheet{margin:0}}</style></head><body>${pages}</body></html>`,
+    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${escapeHtml(projectName)} · plot book</title><style>@page{size:${paper.cssSize};margin:0}body{margin:0;background:#e5e7eb}.sheet{width:${paper.widthMm}mm;height:${paper.heightMm}mm;margin:12px auto;background:#fff;break-after:page}.sheet svg{width:100%;height:100%;display:block}@media print{body{background:none}.sheet{margin:0}}</style></head><body>${pages}</body></html>`,
   }
 }

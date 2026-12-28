@@ -14,11 +14,11 @@ import {
   type DisturbanceReportOptions,
   type DisturbanceReportRow,
 } from '@/features/forestry-castor/disturbanceReport'
-import { castorCsvCell } from '@/features/forestry-castor/outputs'
 import { FIRE_REGIME_TYPES, type FireRegimeType } from '@/features/forestry-castor/fireEscape'
 import type { CastorProject, CastorResult } from '@/features/forestry-castor/types'
 import { number, ResultTable, Section } from './common'
 import type { DisturbanceRequest, DisturbanceResponse } from './disturbance.worker'
+import { csvPlain } from '@/lib/csv'
 
 /** Headline indicators: early cutblocks, roads, and both buffered by 500 m (caribou range practice). */
 const HEADLINES = [
@@ -39,8 +39,8 @@ const ALL = '\u0000all'
 function csv(rows: readonly DisturbanceReportRow[]) {
   const columns = rows.length ? (Object.keys(rows[0]) as Array<keyof DisturbanceReportRow>) : []
   return [
-    columns.map(castorCsvCell).join(','),
-    ...rows.map((row) => columns.map((column) => castorCsvCell(row[column])).join(',')),
+    columns.map(csvPlain).join(','),
+    ...rows.map((row) => columns.map((column) => csvPlain(row[column])).join(',')),
   ].join('\r\n')
 }
 

@@ -10,6 +10,7 @@
  */
 import { validateVehicleCheck, VEHICLE_LIMITS } from './sweptPath'
 import type { DesignVehicle, LoadSpan, VehicleUnit } from './types'
+import { object } from '@/lib/jsonGuards'
 
 /** Vehicles a project keeps in its library. */
 export const MAX_LIBRARY_VEHICLES = 40
@@ -17,10 +18,6 @@ export const MAX_LIBRARY_VEHICLES = 40
 export const MAX_VEHICLE_FILE_BYTES = 1_000_000
 export const VEHICLE_FILE_SCHEMA = 'pgmaps-vehicle-library-v1'
 
-function object(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(`${label} must be an object.`)
-  return value as Record<string, unknown>
-}
 function number(value: unknown, label: string, [min, max]: readonly [number, number]): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)
     throw Error(`${label} must be between ${min} and ${max}.`)

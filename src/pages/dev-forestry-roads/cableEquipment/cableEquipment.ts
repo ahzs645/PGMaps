@@ -51,6 +51,7 @@
 import { EXAMPLE_RIGGING, parseRigging, riggingErrors, STANDARD_GRAVITY, type CableRigging } from '../cableMechanics'
 import { MAX_RIGGING_SET_NAME } from '../dline/riggingSetName'
 import type { RiggingSet } from '../dline/riggingSets'
+import { object } from '@/lib/jsonGuards'
 
 export const CABLE_EQUIPMENT_SCHEMA = 'pgmaps-cable-equipment-v1'
 
@@ -183,10 +184,6 @@ export interface CableEquipmentLibrary {
 // ---------------------------------------------------------------------------------------------
 // Reading the library
 
-function obj(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(`${label} must be an object.`)
-  return value as Record<string, unknown>
-}
 function str(value: unknown, label: string): string {
   if (typeof value !== 'string' || !value.trim()) throw Error(`${label} must be text.`)
   return value
@@ -209,14 +206,14 @@ function notes(value: unknown, label: string): string[] {
   return [...(value as string[])]
 }
 function sheetRow<T extends number | string | null>(value: unknown, label: string): Record<string, T> {
-  const row = obj(value, `${label} sheet row`)
+  const row = object(value, `${label} sheet row`)
   for (const [key, v] of Object.entries(row))
     if (v !== null && typeof v !== 'string' && (typeof v !== 'number' || !Number.isFinite(v)))
       throw Error(`${label} sheet value ${key} is not a number or text.`)
   return { ...(row as Record<string, T>) }
 }
 function recordSource(value: unknown, label: string): EquipmentRecordSource {
-  const s = obj(value, `${label} source`)
+  const s = object(value, `${label} source`)
   const date = (v: unknown, what: string) => {
     const text = str(v, `${label} ${what}`)
     if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw Error(`${label} ${what} must be a date (YYYY-MM-DD).`)
@@ -241,7 +238,7 @@ const range = (value: unknown, label: string): [number, number] => {
 }
 
 function parseRope(raw: unknown): WireRope {
-  const r = obj(raw, 'Wire rope')
+  const r = object(raw, 'Wire rope')
   const label = `Rope ${String(r.id)}`
   const rope: WireRope = {
     id: str(r.id, 'Rope id'),
@@ -263,13 +260,13 @@ function parseRope(raw: unknown): WireRope {
 }
 
 function parseYarder(raw: unknown, ropes: readonly WireRope[]): Yarder {
-  const r = obj(raw, 'Yarder')
+  const r = object(raw, 'Yarder')
   const label = `Yarder ${String(r.id)}`
-  const rawLines = obj(r.lines, `${label} lines`)
+  const rawLines = object(r.lines, `${label} lines`)
   const lines: Yarder['lines'] = {}
   for (const role of CABLE_LINE_ROLES) {
     if (rawLines[role] === undefined) continue
-    const l = obj(rawLines[role], `${label} ${role}`)
+    const l = object(rawLines[role], `${label} ${role}`)
     const line: YarderLine = {
       diameterIn: num(l.diameterIn, `${label} ${role} diameter (in)`, [0.1, 4]),
       diameterMm: num(l.diameterMm, `${label} ${role} diameter`, L.diameterMm),
@@ -286,11 +283,11 @@ function parseYarder(raw: unknown, ropes: readonly WireRope[]): Yarder {
   if (!Object.keys(lines).length) throw Error(`${label} has no lines.`)
   let drums: Yarder['drums']
   if (r.drums !== undefined) {
-    const d = obj(r.drums, `${label} drums`)
+    const d = object(r.drums, `${label} drums`)
     drums = {}
     for (const role of ['mainline', 'haulback'] as const) {
       if (d[role] === undefined) continue
-      const x = obj(d[role], `${label} ${role} drum`)
+      const x = object(d[role], `${label} ${role} drum`)
       drums[role] = {
         widthMm: num(x.widthMm, `${label} ${role} drum width`, [0, 5000]),
         diameterMm: num(x.diameterMm, `${label} ${role} drum diameter`, [0, 5000]),
@@ -315,11 +312,11 @@ function parseYarder(raw: unknown, ropes: readonly WireRope[]): Yarder {
 }
 
 function parseCarriage(raw: unknown): Carriage {
-  const r = obj(raw, 'Carriage')
+  const r = object(raw, 'Carriage')
   const label = `Carriage ${String(r.id)}`
   let dropline: Carriage['dropline']
   if (r.dropline !== undefined) {
-    const d = obj(r.dropline, `${label} dropline`)
+    const d = object(r.dropline, `${label} dropline`)
     dropline = {
       lengthM: num(d.lengthM, `${label} dropline length`, L.lengthM),
       diameterMm: num(d.diameterMm, `${label} dropline diameter`, L.diameterMm),
@@ -346,10 +343,10 @@ function parseCarriage(raw: unknown): Carriage {
 
 /** Reads a library file, refusing any record out of range, without a source, or with a repeated id. */
 export function parseCableEquipmentLibrary(raw: unknown): CableEquipmentLibrary {
-  const r = obj(raw, 'Cable equipment library')
+  const r = object(raw, 'Cable equipment library')
   if (r.schema !== CABLE_EQUIPMENT_SCHEMA)
     throw Error(`Cable equipment library schema must be ${CABLE_EQUIPMENT_SCHEMA}.`)
-  const s = obj(r.source, 'Library source')
+  const s = object(r.source, 'Library source')
   const source = {} as CableEquipmentLibrary['source']
   for (const [key, value] of Object.entries(s)) source[key] = str(value, `Library source ${key}`)
   for (const key of [
@@ -365,7 +362,7 @@ export function parseCableEquipmentLibrary(raw: unknown): CableEquipmentLibrary 
     'sheet',
   ])
     str(source[key], `Library source ${key}`)
-  const units = obj(r.units, 'Library units')
+  const units = object(r.units, 'Library units')
   for (const [key, value] of Object.entries(units)) str(value, `Library unit ${key}`)
   const list = (value: unknown, label: string) => {
     if (!Array.isArray(value) || !value.length || value.length > 500) throw Error(`${label} must be a list of 1–500.`)
@@ -502,18 +499,18 @@ export const MAX_PROVENANCE_TEXT = 600
 
 /** Reads a saved equipment record (project file), refusing anything out of range. */
 export function parseRiggingSetEquipment(raw: unknown): RiggingSetEquipment {
-  const r = obj(raw, 'Rigging set equipment')
+  const r = object(raw, 'Rigging set equipment')
   const text = (v: unknown, label: string, max = MAX_EQUIPMENT_TEXT) => {
     if (typeof v !== 'string' || v.length > max) throw Error(`${label} must be text of at most ${max} characters.`)
     return v
   }
   const optional = (key: string) =>
     r[key] !== undefined ? { [key]: text(r[key], `Rigging set equipment ${key}`) } : {}
-  const rawLines = obj(r.lines, 'Rigging set equipment lines')
+  const rawLines = object(r.lines, 'Rigging set equipment lines')
   const lines: RiggingSetEquipment['lines'] = {}
   for (const role of CABLE_LINE_ROLES) {
     if (rawLines[role] === undefined) continue
-    const l = obj(rawLines[role], `Equipment ${role}`)
+    const l = object(rawLines[role], `Equipment ${role}`)
     lines[role] = {
       maxTensionN: num(l.maxTensionN, `Equipment ${role} tension`, [0, L.forceN[1]]),
       weightNPerM: num(l.weightNPerM, `Equipment ${role} weight`, [0, 500]),

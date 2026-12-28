@@ -27,6 +27,7 @@ import type { Plan } from './plan'
 import type { PlanAnalysis } from './planAnalysis'
 
 import type { PatchMethods } from './patchMethods/usePatchMethods'
+import { localDayOf } from '@/lib/localDay'
 
 const BlockReportDesigner = lazy(() => import('./BlockReportDesigner'))
 
@@ -77,7 +78,7 @@ export function SaveExportDialog({
     setChosen(startAt)
   } else if (!open && openedAt) setOpenedAt(undefined)
   const output = BLOCK_PLANNING_EXPORTS.find((o) => o.id === chosen)!
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDayOf()
   const waiting = output.needsResult && !result
   let file: string | null = null
   let problem = ''

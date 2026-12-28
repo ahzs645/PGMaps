@@ -47,6 +47,7 @@ import {
   type ToLonLat,
 } from './surfaceGrid'
 import type { Coordinate, TerrainSource } from './types'
+import { object } from '@/lib/jsonGuards'
 
 /** The widest upslope margin sampled around an analysis area, m (the road check's buffer limit). */
 export const MAX_GROUND_DRAINAGE_MARGIN_M = 2_000
@@ -98,10 +99,6 @@ export interface GroundDrainageState {
   outlet?: Coordinate
 }
 
-const object = (value: unknown, label: string) => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(`${label} must be an object.`)
-  return value as Record<string, unknown>
-}
 const number = (value: unknown, min: number, max: number, label: string) => {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)
     throw Error(`${label} must be a number from ${min} to ${max.toLocaleString('en-CA')}.`)

@@ -19,9 +19,9 @@ import {
 import { CROSSING_ALIAS_LABELS } from './key'
 import { CrossingAirphotos } from './CrossingAirphotos'
 import type { CrossingRecord } from './record'
+import { localDayOf } from '@/lib/localDay'
 
 const metres = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
-const today = () => new Date().toISOString().slice(0, 10)
 
 const valueText = (v: Scalar | undefined) =>
   v === true ? 'Yes' : v === false ? 'No' : v === undefined || v === null ? 'Not answered' : String(v)
@@ -106,7 +106,7 @@ function Dating({ record, edit }: { record: CrossingRecord; edit: (change: (plan
   const [date, setDate] = useState('')
   const [reference, setReference] = useState('')
   const add = () => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today()) return
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > localDayOf()) return
     const sighting: CrossingSighting = { source, date, state }
     if (reference.trim()) sighting.reference = reference.trim()
     edit((p) => addCrossingSighting(p, record.key, sighting))
@@ -185,7 +185,7 @@ function Dating({ record, edit }: { record: CrossingRecord; edit: (change: (plan
             type="date"
             className={FORM_INPUT_CLASS}
             value={date}
-            max={today()}
+            max={localDayOf()}
             aria-label="Sighting date"
             onChange={(e) => setDate(e.target.value)}
           />

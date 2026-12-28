@@ -7,6 +7,7 @@
  */
 import type { Pack } from '../../../packages/legal-rules/src/contract'
 import { orderRefs, parseProvision } from './provisions'
+import { csvPlain } from '@/lib/csv'
 
 export type Relevance =
   | 'block'
@@ -183,10 +184,7 @@ export function gapsOf(reviews: CoverageReview[]) {
 
 /** The review as CSV, one row a section, for working through the gaps outside PGMaps. */
 export function coverageCsv(reviews: CoverageReview[], index: Map<string, Citing[]>) {
-  const cell = (v: unknown) => {
-    const s = Array.isArray(v) ? v.join('; ') : v == null ? '' : String(v)
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-  }
+  const cell = (v: unknown) => csvPlain(Array.isArray(v) ? v.join('; ') : v)
   const rows = [
     [
       'source',

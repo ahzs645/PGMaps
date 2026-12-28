@@ -11,11 +11,8 @@ import { parseMaterialVolumeFactorProvenance } from './materialFactors'
 import { MAX_HORIZON_DEPTH_M } from './groundHorizons'
 import { parseParameterOverrides } from './templateParameterOverrides'
 import { parseCulvertCostDefault } from './culvertCostDefaults'
+import { object } from '@/lib/jsonGuards'
 
-const record = (v: unknown, label: string): Record<string, unknown> => {
-  if (!v || typeof v !== 'object' || Array.isArray(v)) throw Error(`${label} must be an object.`)
-  return v as Record<string, unknown>
-}
 const items = (v: unknown, label: string, max: number): unknown[] => {
   if (!Array.isArray(v) || v.length > max) throw Error(`${label} must contain at most ${max} entries.`)
   return v
@@ -49,13 +46,13 @@ function unique(values: { id: string }[], label: string) {
 }
 
 export function parseEngineering(raw: unknown, parseTemplate: (raw: unknown) => RoadTemplate): AlignmentEngineering {
-  const r = record(raw, 'Engineering design')
+  const r = object(raw, 'Engineering design')
   const templates = items(r.templates, 'Template library', 50).map((raw) => {
-    const v = record(raw, 'Template definition')
+    const v = object(raw, 'Template definition')
     return { id: key(v.id, 'Template ID'), name: name(v.name, 'Template name'), template: parseTemplate(v.template) }
   })
   const assignments = items(r.assignments, 'Template assignments', 200).map((raw) => {
-    const v = record(raw, 'Template assignment')
+    const v = object(raw, 'Template assignment')
     return {
       id: key(v.id, 'Template assignment ID'),
       ...range(v, 'Template assignment'),
@@ -71,7 +68,7 @@ export function parseEngineering(raw: unknown, parseTemplate: (raw: unknown) => 
     }
   })
   const materials = items(r.materials, 'Ground materials', 32).map((raw) => {
-    const v = record(raw, 'Ground material'),
+    const v = object(raw, 'Ground material'),
       color = name(v.color, 'Material color', 7)
     if (!/^#[a-f0-9]{6}$/i.test(color)) throw Error('Material colors must use #RRGGBB.')
     const compactionFactor = numeric(v.compactionFactor, 'Compaction factor', 0.1, 2)
@@ -108,7 +105,7 @@ export function parseEngineering(raw: unknown, parseTemplate: (raw: unknown) => 
     }
   })
   const strata = items(r.strata, 'Material horizons', 200).map((raw) => {
-    const v = record(raw, 'Material horizon'),
+    const v = object(raw, 'Material horizon'),
       topDepthM = numeric(v.topDepthM, 'Horizon top depth', 0, MAX_HORIZON_DEPTH_M),
       bottomDepthM =
         v.bottomDepthM === null ? null : numeric(v.bottomDepthM, 'Horizon bottom depth', 0, MAX_HORIZON_DEPTH_M)
@@ -123,7 +120,7 @@ export function parseEngineering(raw: unknown, parseTemplate: (raw: unknown) => 
     }
   })
   const culverts = items(r.culverts, 'Culverts', 100).map((raw) => {
-    const v = record(raw, 'Culvert')
+    const v = object(raw, 'Culvert')
     const invert = (value: unknown, label: string) => (value === null ? null : numeric(value, label, -12000, 12000))
     return {
       id: key(v.id, 'Culvert ID'),
@@ -150,7 +147,7 @@ export function parseEngineering(raw: unknown, parseTemplate: (raw: unknown) => 
     }
   })
   const sites = items(r.sites, 'Borrow and waste sites', 100).map((raw) => {
-    const v = record(raw, 'Haul site')
+    const v = object(raw, 'Haul site')
     if (v.enabled !== undefined && typeof v.enabled !== 'boolean') throw Error('Haul site enabled must be a boolean.')
     return {
       id: key(v.id, 'Haul site ID'),
@@ -176,7 +173,7 @@ export function parseEngineering(raw: unknown, parseTemplate: (raw: unknown) => 
       ...(v.materialId === undefined ? {} : { materialId: key(v.materialId, 'Site material') }),
     }
   })
-  const h = record(r.haul, 'Haul settings')
+  const h = object(r.haul, 'Haul settings')
   if (typeof h.enabled !== 'boolean') throw Error('Haul enabled must be a boolean.')
   const haul = {
     enabled: h.enabled,
@@ -241,7 +238,7 @@ export function parseEngineering(raw: unknown, parseTemplate: (raw: unknown) => 
     r.surfacingSupply === undefined
       ? undefined
       : (() => {
-          const s = record(r.surfacingSupply, 'Surfacing supply')
+          const s = object(r.surfacingSupply, 'Surfacing supply')
           if (typeof s.enabled !== 'boolean') throw Error('Surfacing supply enabled must be a boolean.')
           if (typeof s.sourceNotes !== 'string' || s.sourceNotes.length > 2000)
             throw Error('Surfacing source notes must contain at most 2,000 characters.')

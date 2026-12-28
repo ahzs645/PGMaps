@@ -6,6 +6,7 @@
  */
 import type { jsPDF as JsPdf } from 'jspdf'
 import type { SheetPdfFonts } from './renderPdf'
+import { toBase64 } from '@/lib/bytes'
 
 /** The committed files, under `public/illustrated-map/fonts/great-forest/`. */
 export const GREAT_FOREST_FILES = {
@@ -22,12 +23,6 @@ export const GREAT_FOREST_DIRECTORY = 'illustrated-map/fonts/great-forest'
 
 const PDF_NAMES = { 'great-forest': 'GreatForestSmallCaps', 'great-forest-display': 'GreatForestSimplified' } as const
 
-const base64 = (bytes: Uint8Array) => {
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(binary)
-}
-
 /**
  * Adds the faces whose TTF bytes are given to `pdf` and returns the `families` entry of
  * `SheetPdfFonts` that sets text in them.
@@ -41,7 +36,7 @@ export function registerGreatForestPdf(
     const bytes = ttf[family]
     if (!bytes) continue
     const file = GREAT_FOREST_FILES[family].ttf
-    pdf.addFileToVFS(file, base64(bytes))
+    pdf.addFileToVFS(file, toBase64(bytes))
     pdf.addFont(file, PDF_NAMES[family], 'normal', 'Identity-H')
     families[family] = PDF_NAMES[family]
   }
@@ -49,4 +44,4 @@ export function registerGreatForestPdf(
 }
 
 /** A WOFF as a `data:` URL, to embed in a standalone SVG. */
-export const woffDataUrl = (bytes: Uint8Array) => `data:font/woff;base64,${base64(bytes)}`
+export const woffDataUrl = (bytes: Uint8Array) => `data:font/woff;base64,${toBase64(bytes)}`

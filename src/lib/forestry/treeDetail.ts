@@ -1,6 +1,7 @@
 import { fetchJson } from '@/lib/fetchJson'
 import { catalog } from './forestSimulation'
 import type { TreeStem } from '@/lib/trees/treeModel'
+import { fromBase64 } from '@/lib/bytes'
 
 export type TreeForm = string
 export type TreeMesh = { vertices: Uint8Array; indices: Uint16Array }
@@ -12,18 +13,12 @@ type Packed = {
   needle: string
   broad: string
 }
-function decode(text: string) {
-  const s = atob(text),
-    a = new Uint8Array(s.length)
-  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i)
-  return a
-}
 
 /** Read the interleaved vertex format written by scripts/trees/build.mjs. */
 export function decodeTreeLibrary(data: Packed): TreeLibrary {
   const models = {} as TreeLibrary['models']
-  const needle = decode(data.needle),
-    broad = decode(data.broad)
+  const needle = fromBase64(data.needle),
+    broad = fromBase64(data.broad)
   if (
     data.version !== 2 ||
     data.revision !== catalog.revision ||
@@ -35,8 +30,8 @@ export function decodeTreeLibrary(data: Packed): TreeLibrary {
     const levels = data.models[form]
     if (levels?.length !== 3) throw Error('Missing tree detail level')
     models[form] = levels.map((p) => {
-      const vertices = decode(p.vertices),
-        indices = new Uint16Array(decode(p.indices).buffer)
+      const vertices = fromBase64(p.vertices),
+        indices = new Uint16Array(fromBase64(p.indices).buffer)
       if (
         !vertices.length ||
         vertices.length % 16 ||

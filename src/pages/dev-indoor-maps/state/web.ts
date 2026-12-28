@@ -58,6 +58,7 @@ import type { RouteWorker } from '../ruledRoute'
 import { shippedRules } from '../shippedRules'
 import { decodeOpenIndoorDrawing, runIndoorWorker } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
+import { sha256Hex } from '@/lib/sha256'
 
 const failed = (error: unknown) => (error instanceof Error ? error : new Error('Unable to open the campus map.'))
 
@@ -230,9 +231,8 @@ export const floorAtom = Atom.family((floor: Floor) =>
               files.bytes(url, signal),
               files.bytes(detailUrls['../floor-details-' + floor + '.bin'], signal),
             ])
-            const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))
-            if (Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('') !== expected)
-              throw Error('This floor does not match the visitor.')
+            const hash = await sha256Hex(bytes)
+            if (hash !== expected) throw Error('This floor does not match the visitor.')
             const details = readDetails(
               extra,
               expected,

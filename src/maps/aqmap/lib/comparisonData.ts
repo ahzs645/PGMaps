@@ -1,5 +1,6 @@
 import type { AirMonitor } from '@/maps/airquality'
 import type { AqPlotPoint } from './plotData'
+import { seededRandom } from '@/lib/seededRandom'
 
 export interface AbPoint {
   date: number
@@ -27,18 +28,6 @@ export function validateAb(a: number, b: number): boolean {
   return !(err > 5 && err > 0.5 * mean)
 }
 
-// Deterministic PRNG so synthesized comparison points don't reshuffle on every
-// re-render (e.g. when the chart resizes).
-function mulberry32(seed: number): () => number {
-  let state = seed >>> 0
-  return () => {
-    state = (state + 0x6d2b79f5) | 0
-    let t = Math.imul(state ^ (state >>> 15), 1 | state)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
 function hashString(value: string): number {
   let hash = 2166136261
   for (let index = 0; index < value.length; index += 1) {
@@ -60,7 +49,8 @@ export function buildAbPoints(monitor: AirMonitor, points: AqPlotPoint[]): AbPoi
     }))
   }
 
-  const random = mulberry32(hashString(monitor.id) ^ 0x0a11)
+  // Seeded, so the made-up points do not reshuffle on every re-render (a chart resizing).
+  const random = seededRandom(hashString(monitor.id) ^ 0x0a11)
   return points.map((point) => {
     const base = Math.max(0, point.pm25)
     const a = Math.max(0, base + (random() - 0.5) * Math.max(1, base * 0.08))
@@ -85,7 +75,7 @@ export function buildPaFemPoints(monitor: AirMonitor, points: AqPlotPoint[]): Pa
     }))
   }
 
-  const random = mulberry32(hashString(monitor.id) ^ 0x00fe)
+  const random = seededRandom(hashString(monitor.id) ^ 0x00fe)
   return points.map((point) => {
     const fem = Math.max(0, point.pm25 + (random() - 0.5) * Math.max(1, point.pm25 * 0.1))
     const corrected = Math.max(0, fem + (random() - 0.5) * Math.max(1, fem * 0.12))

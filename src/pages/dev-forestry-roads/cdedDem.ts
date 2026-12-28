@@ -15,6 +15,7 @@
 import { unzipSync } from 'fflate'
 import { MAX_ROAD_RASTER_CELLS, preparedTerrain } from './terrain'
 import type { Coordinate } from './types'
+import { sha256Hex } from '@/lib/sha256'
 
 export const CDED_BASE_URL = 'https://pub.data.gov.bc.ca/datasets/175624'
 export const CDED_VERTICAL_REFERENCE = 'CGVD28 · per the CDED product specification; not verified for this file'
@@ -163,8 +164,6 @@ export function cdedFromDownload(bytes: Uint8Array, fileName: string): CdedGrid 
   return parseCdedDem(bytes, fileName)
 }
 
-const hex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('')
-
 /**
  * The posts of `grids` around `area` (lon/lat, widened by `bufferM`) as one road terrain in WGS84
  * degrees, native posts, voids kept. Adjoining half-sheets share their edge post; the first grid
@@ -220,7 +219,7 @@ export async function cdedWindow(
   const sources = await Promise.all(
     grids.map(async (grid, i) => ({
       name: grid.name.slice(0, 200),
-      sha256: hex(await crypto.subtle.digest('SHA-256', (fileBytes[i] ?? new Uint8Array()) as BufferSource)),
+      sha256: await sha256Hex(fileBytes[i] ?? new Uint8Array()),
       epsg: 4326,
       verticalReference: CDED_VERTICAL_REFERENCE,
     })),

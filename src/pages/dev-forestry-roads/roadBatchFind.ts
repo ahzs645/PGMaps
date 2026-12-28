@@ -22,6 +22,7 @@ import {
   type RoadFindProgress,
   type RoadFindResult,
 } from './roadRelocation'
+import { pointInRings } from '@/lib/geo/pointInRing'
 
 /** At most this many roads are searched in one run. */
 export const ROAD_BATCH_MAX_ROADS = 25
@@ -88,14 +89,7 @@ export function selectBatchRoads(
 
 /** Even-odd test of a point against polygon rings (outer first, holes after). */
 export function insidePolygon(rings: readonly XY[][], p: XY): boolean {
-  let inside = false
-  for (const ring of rings)
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const a = ring[i],
-        b = ring[j]
-      if (a[1] > p[1] !== b[1] > p[1] && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside
-    }
-  return inside
+  return pointInRings(p[0], p[1], rings)
 }
 
 export interface BatchFindInput extends Omit<RoadFindInput, 'line'> {

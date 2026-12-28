@@ -2,6 +2,7 @@
 import { SCALE_FACTOR_LIMITS } from './scaleFactor'
 import type { SoftreeStationExtras, SoftreeTraverseDetails, SoftreeTraverseSource } from './softreeTraverse'
 import { checkStationEquations, fieldStation, type StationEquation } from './stationEquations'
+import { csvValue } from '@/lib/csv'
 
 export interface TraverseLeg {
   id: string
@@ -358,8 +359,6 @@ export function parseTraverseLegs(text: string): TraverseLeg[] {
     }
   })
 }
-const csv = (value: string | number) =>
-  typeof value === 'number' ? String(value) : `"${/^[=+\-@\t\r]/.test(value) ? "'" : ''}${value.split('"').join('""')}"`
 /**
  * The reduced traverse as CSV. `chainage_m` is grid distance from the start; `field_station` is the
  * station the field uses there: the start station plus the ground distance, through any equations.
@@ -375,11 +374,11 @@ export function traverseCsv(
     'id,kind,chainage_m,field_station,easting_m,northing_m,elevation_m,epsg,vertical_reference,adjustment',
     ...result.stations.map((s) =>
       [s.id, 'traverse', s.chainage, field(s.chainage), ...s.adjusted, epsg, verticalReference, result.adjustment]
-        .map(csv)
+        .map(csvValue)
         .join(','),
     ),
     ...result.sideShots.map((s) =>
-      [s.id, 'side-shot', '', '', ...s.coordinate, epsg, verticalReference, result.adjustment].map(csv).join(','),
+      [s.id, 'side-shot', '', '', ...s.coordinate, epsg, verticalReference, result.adjustment].map(csvValue).join(','),
     ),
   ].join('\r\n')
 }

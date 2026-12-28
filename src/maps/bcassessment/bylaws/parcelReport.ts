@@ -12,6 +12,7 @@ import { drawParcelComparisonMap } from './parcelComparisonCanvas'
 import type { ComparisonSide, ParcelComparison } from './parcelComparison'
 import type { ParcelReviewItem } from './parcelReviewEvidence'
 import type { BylawLink } from './sources'
+import { fromBase64 } from '@/lib/bytes'
 
 const percent = new Intl.NumberFormat('en-CA', { style: 'percent', maximumFractionDigits: 1 })
 const sqm = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 1 })
@@ -37,7 +38,7 @@ export interface ParcelReportInput {
 /** A map's PNG as the kit takes a picture: its bytes, with the size it was drawn at. */
 function mapImage(dataUrl: string): ImageData | null {
   if (!dataUrl.startsWith(PNG_PREFIX)) return null
-  const bytes = Uint8Array.from(atob(dataUrl.slice(PNG_PREFIX.length)), (c) => c.charCodeAt(0))
+  const bytes = fromBase64(dataUrl.slice(PNG_PREFIX.length))
   return { bytes, format: 'png', ...MAP_PX }
 }
 

@@ -18,6 +18,8 @@ import {
 import { pictureTypes, readRecords, type Picture, type PictureType } from '../logoSizes'
 import sizesUrl from '../logos/sizes.json?url&no-inline'
 import sourcesUrl from '../logos/sources.json?url&no-inline'
+import { sha256Hex } from '@/lib/sha256'
+import { toBase64 } from '@/lib/bytes'
 
 const failed = (error: unknown) => (error instanceof Error ? error : new Error('The logos could not be opened.'))
 type SavedLogos = LogoFile & { hash: string }
@@ -35,9 +37,9 @@ const readLogosAtom = toolRuntime
           const [records, sources] = (
             await Promise.all([sizesUrl, sourcesUrl].map((url) => files.bytes(url, signal)))
           ).map((bytes) => new TextDecoder().decode(bytes))
-          const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(listsText(records, sources)))
+          const hash = await sha256Hex(listsText(records, sources))
           return {
-            hash: Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join(''),
+            hash,
             ...read(records, sources),
           }
         },
@@ -129,9 +131,7 @@ export const projectPictureAtom = Atom.family((url: string) =>
             const ending = /\.(\w+)(\?|$)/.exec(url)?.[1] as PictureType | undefined
             const type = ending && pictureTypes.includes(ending) ? ending : 'svg'
             if (type === 'svg') return { type, data: new TextDecoder().decode(bytes) }
-            let text = ''
-            for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192))
-            return { type, data: btoa(text) }
+            return { type, data: toBase64(bytes) }
           },
           catch: failed,
         })

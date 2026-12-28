@@ -78,6 +78,7 @@ import {
   type PageKind,
   type Part,
 } from './pdf'
+import { fromBase64 } from '@/lib/bytes'
 
 /** What this module takes from document-kit: its picture header reader and its Word writer. */
 export interface WordKit {
@@ -193,7 +194,7 @@ class Pictures {
     const m = /^data:image\/(png|jpe?g);base64,/i.exec(url)
     if (m) {
       try {
-        const bytes = base64Bytes(url.slice(m[0].length))
+        const bytes = fromBase64(url.slice(m[0].length))
         const info = this.kit.imageInfo(bytes)
         if (info) image = { bytes, format: info.format, width: info.width, height: info.height }
       } catch {
@@ -203,13 +204,6 @@ class Pictures {
     this.cache.set(url, image)
     return image
   }
-}
-
-function base64Bytes(text: string): Uint8Array {
-  const binary = atob(text.replace(/\s+/g, ''))
-  const out = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i)
-  return out
 }
 
 /**

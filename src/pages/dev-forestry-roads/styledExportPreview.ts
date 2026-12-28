@@ -9,12 +9,10 @@ import { symbolSwatchSvg, svgDataUrl } from '@/lib/mapSheet/symbolSvg'
 import type { ExchangeDiagnostic, ExchangeFile, RuleFilter } from '@/lib/styleExchange/model'
 import type { StyledExportBundle } from './styledExports'
 import { screenColour } from '@/lib/screenPage'
-
-const escape = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+import { escapeHtml } from '@/lib/escapeHtml'
 
 const swatch = (symbol: SheetSymbol) =>
-  `<img class="sw" alt="" width="40" height="20" src="${escape(svgDataUrl(symbolSwatchSvg(symbol, 30, 15)))}">`
+  `<img class="sw" alt="" width="40" height="20" src="${escapeHtml(svgDataUrl(symbolSwatchSvg(symbol, 30, 15)))}">`
 
 export function filterText(filter: RuleFilter | null): string {
   if (!filter) return 'everything else'
@@ -41,7 +39,10 @@ function diagnosticsHtml(diagnostics: readonly ExchangeDiagnostic[]) {
   if (!shown.length) return '<p>Every symbol is written exactly in every format.</p>'
   const seen = new Set<string>()
   const rows = shown
-    .map((d) => `<tr><td>${escape(d.format)}</td><td>${escape(d.subject ?? '')}</td><td>${escape(d.message)}</td></tr>`)
+    .map(
+      (d) =>
+        `<tr><td>${escapeHtml(d.format)}</td><td>${escapeHtml(d.subject ?? '')}</td><td>${escapeHtml(d.message)}</td></tr>`,
+    )
     .filter((row) => !seen.has(row) && seen.add(row))
   return `<table><thead><tr><th>Format</th><th>Symbol</th><th>Approximated</th></tr></thead><tbody>${rows.join('')}</tbody></table>`
 }
@@ -56,19 +57,19 @@ th{font-weight:600;color:${screenColour('muted', '#57534e')}}.sw{display:block}.
 </style>`
 
 export function styledExportPreviewHtml(title: string, bundle: StyledExportBundle): string {
-  const body: string[] = [`<h2>${escape(title)}</h2>`]
+  const body: string[] = [`<h2>${escapeHtml(title)}</h2>`]
   if (bundle.document)
     for (const layer of [...bundle.document.layers].reverse()) {
-      body.push(`<h3>${escape(layer.name)} <span class="muted"><code>${escape(layer.id)}</code></span></h3>`)
+      body.push(`<h3>${escapeHtml(layer.name)} <span class="muted"><code>${escapeHtml(layer.id)}</code></span></h3>`)
       body.push(
         `<table><tbody>${layer.rules
           .map(
             (rule) =>
-              `<tr><td style="width:48px">${swatch(rule.symbol)}</td><td>${escape(rule.label)}</td><td class="muted">${escape(filterText(rule.filter))}</td></tr>`,
+              `<tr><td style="width:48px">${swatch(rule.symbol)}</td><td>${escapeHtml(rule.label)}</td><td class="muted">${escapeHtml(filterText(rule.filter))}</td></tr>`,
           )
           .join('')}</tbody></table>`,
       )
-      if (layer.label) body.push(`<p class="muted">Labelled with ${escape(layer.label.field)}.</p>`)
+      if (layer.label) body.push(`<p class="muted">Labelled with ${escapeHtml(layer.label.field)}.</p>`)
     }
   if (bundle.library) {
     const categories = new Map<string, typeof bundle.library.symbols>()
@@ -77,8 +78,8 @@ export function styledExportPreviewHtml(title: string, bundle: StyledExportBundl
     body.push(`<p>${bundle.library.symbols.length} symbols in ${categories.size} groups.</p>`)
     for (const [category, entries] of categories)
       body.push(
-        `<h3>${escape(category)}</h3><div class="grid">${entries
-          .map((entry) => `<div>${swatch(entry.symbol)}<span>${escape(entry.name)}</span></div>`)
+        `<h3>${escapeHtml(category)}</h3><div class="grid">${entries
+          .map((entry) => `<div>${swatch(entry.symbol)}<span>${escapeHtml(entry.name)}</span></div>`)
           .join('')}</div>`,
       )
   }
@@ -86,7 +87,7 @@ export function styledExportPreviewHtml(title: string, bundle: StyledExportBundl
   body.push(
     `<table><tbody>${bundle.files
       .filter((file) => !/\.(shx|dbf|prj|cpg)$/.test(file.path))
-      .map((file) => `<tr><td><code>${escape(file.path)}</code></td><td class="muted">${size(file)}</td></tr>`)
+      .map((file) => `<tr><td><code>${escapeHtml(file.path)}</code></td><td class="muted">${size(file)}</td></tr>`)
       .join('')}</tbody></table>`,
   )
   body.push('<h2>What each format approximates</h2>', diagnosticsHtml(bundle.diagnostics))

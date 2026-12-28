@@ -22,6 +22,7 @@ import { ZONING_SOURCE, zoneProvision, type BylawLink } from './sources'
 import { zoningExhibitNumbers } from './zoningExhibits'
 import { amendmentLink, amendmentsOnExhibits } from './zoningHistory'
 import type { ParcelScreen } from './screen'
+import { StyledSelect } from '@/components/ui/styled-select'
 
 export interface ComparisonSelection {
   open: boolean
@@ -239,7 +240,8 @@ export function ParcelComparisonPanel({
           <div className="grid grid-cols-2 gap-2">
             <label className="min-w-0">
               Earlier source
-              <select
+              <StyledSelect
+                aria-label="Earlier source"
                 className="block w-full rounded border bg-background p-1"
                 value={from}
                 onChange={({ target }) => onSelection({ ...selection, from: target.value })}
@@ -258,11 +260,12 @@ export function ParcelComparisonPanel({
                     {captureLabel(observedAt)} · City archive
                   </option>
                 ))}
-              </select>
+              </StyledSelect>
             </label>
             <label className="min-w-0">
               Later source
-              <select
+              <StyledSelect
+                aria-label="Later source"
                 className="block w-full rounded border bg-background p-1"
                 value={to}
                 onChange={({ target }) => onSelection({ ...selection, to: target.value })}
@@ -278,7 +281,7 @@ export function ParcelComparisonPanel({
                       {captureLabel(observedAt)} · City archive
                     </option>
                   ))}
-              </select>
+              </StyledSelect>
             </label>
           </div>
           {index?.[0] && <p>Earliest City GIS date in this archive · {captureLabel(index[0].observedAt)}</p>}

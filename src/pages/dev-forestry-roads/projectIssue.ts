@@ -1,6 +1,7 @@
 import { nameWithDesignation } from '@/branding/profile'
 import { parseDocumentTitle, withDocumentTitle } from '@/lib/documentTitle'
 import { emptyFieldText, type EmptyFields } from '@/lib/mapSheet/emptyFields'
+import { localDayOf } from '@/lib/localDay'
 
 /**
  * The issue stamp printed on documents that leave the workspace: who prepared them, for whom, which
@@ -71,12 +72,6 @@ export function parseProjectIssue(raw: unknown): ProjectIssue {
   }
 }
 
-/** Local calendar date as YYYY-MM-DD, the form the stamp stores and prints. */
-export function isoDate(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
 export interface IssueStamp {
   /** The stored date of issue, or today's when none is stored. */
   date: string
@@ -101,7 +96,7 @@ export function issueStamp(issue: ProjectIssue | undefined, today: Date = new Da
   if (!value.preparedBy.trim()) missing.push('prepared by')
   if (!value.revision.trim()) missing.push('revision')
   return {
-    date: value.issuedOn || isoDate(today),
+    date: value.issuedOn || localDayOf(today),
     dateDefaulted: !value.issuedOn,
     preparedBy: nameWithDesignation(value.preparedBy, value.designation ?? ''),
     organisation: value.organisation.trim(),

@@ -14,6 +14,7 @@ import { readPairs, type PointPairs } from '@/lib/photoMatching/pointPairs'
 import { parseCsvRows } from '@/lib/parseCsv'
 import { storeys } from '../campusMarks'
 import { storeyElevation, storeyName, venueNames, venueOf, type Storey } from '../mapFloors'
+import { csvPlain } from '@/lib/csv'
 
 export type PhotoCamera = Pick<MatchedCamera, 'lng' | 'lat' | 'altitudeMeters' | 'bearing' | 'pitch' | 'roll' | 'hfov'>
 /** How far a camera can be relied on. Only a person sets `checked`. */
@@ -317,7 +318,7 @@ export function readLibraryTable(text: string, ground?: (at: [number, number]) =
   const columns = head.map(columnOf)
   if (!columns.includes('name')) throw Error('The table needs a column named File, with each photo’s file name.')
   return rows.flatMap((row): PhotoFacts[] => {
-    const cell = (column: Column) => (row[columns.indexOf(column)]?.trim() ?? '').replace(/^'(?=[=+@-])/, '')
+    const cell = (column: Column) => (row[columns.indexOf(column)]?.trim() ?? '').replace(/^'(?=\s*[=+@-])/, '')
     const number = (column: Column) => {
       const value = cell(column)
       return value && Number.isFinite(Number(value)) ? Number(value) : undefined
@@ -352,15 +353,6 @@ export function readLibraryTable(text: string, ground?: (at: [number, number]) =
   })
 }
 
-const FORMULA = /^[=+@\t\r-]/
-export const quoted = (value: unknown) => {
-  // A cell that starts like a formula would run as one in a spreadsheet.
-  const text =
-    typeof value === 'string' && FORMULA.test(value) && !Number.isFinite(Number(value))
-      ? `'${value}`
-      : String(value ?? '')
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-}
 export function libraryTable(photos: readonly LibraryPhoto[]) {
   const titles = HEADINGS.map(([, [first]]) => first[0].toUpperCase() + first.slice(1))
   const rows = photos.map((photo) => {
@@ -384,9 +376,9 @@ export function libraryTable(photos: readonly LibraryPhoto[]) {
       >),
       'phone compass': photo.phone?.compass,
     }
-    return HEADINGS.map(([column]) => (typeof cells[column] === 'number' ? cells[column] : quoted(cells[column]))).join(
-      ',',
-    )
+    return HEADINGS.map(([column]) =>
+      typeof cells[column] === 'number' ? cells[column] : csvPlain(cells[column]),
+    ).join(',')
   })
   return '\uFEFF' + [titles.join(','), ...rows].join('\r\n') + '\r\n'
 }

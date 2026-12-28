@@ -1,6 +1,7 @@
 import { project, unresolvedFrames, type FacadeRequest, type FeatureEdge } from './facade'
 import { surfaceCamera, surfaceDepth, type SurfaceCamera, type Vec3 } from './surfaceProjection'
 import type { Pixels } from './skylineFit'
+import { median } from '@/lib/median'
 
 export type WindowRequest = Omit<FacadeRequest, 'view' | 'pixels'> & {
   frames: { photo: number; view: SurfaceCamera; pixels: Pixels }[]
@@ -134,10 +135,6 @@ function measure({ width: w, height: h, data }: Pixels, [left, right]: Pair) {
   return { measured, shift: (a + b - span) / 2, ratio: (b - a) / span }
 }
 
-const median = (values: number[]) => {
-  const a = values.slice().sort((x, y) => x - y)
-  return (a[Math.floor((a.length - 1) / 2)] + a[Math.floor(a.length / 2)]) / 2
-}
 function describe(item: Glazing, eyes: Map<number, Vec3>) {
   // Bracket a representative width with independent cameras. A duplicate
   // may be useful to inspect but cannot make a one-view diagnosis repeat.
@@ -155,7 +152,7 @@ function describe(item: Glazing, eyes: Map<number, Vec3>) {
     independent.push(v)
   }
   const widths = independent.map((v) => v.width!)
-  const measuredWidth = widths.length ? median(widths) : undefined
+  const measuredWidth = widths.length ? median(widths)! : undefined
   const photos = independent.map((v) => v.photo)
   const verdict = () => {
     if (item.views.every((v) => v.unresolved)) return 'unresolved'
@@ -176,7 +173,7 @@ function describe(item: Glazing, eyes: Map<number, Vec3>) {
       return 'span'
     if (widths.some((x) => Math.abs(x - item.originalWidth) > item.originalWidth * 0.25)) return 'uncertain'
     if (independent.some((v) => v.sharedShift)) return 'camera'
-    return median(independent.map((v) => Math.abs(v.shift!))) > 3 ? 'shift' : 'aligned'
+    return median(independent.map((v) => Math.abs(v.shift!)))! > 3 ? 'shift' : 'aligned'
   }
   return { ...item, photos, measuredWidth, verdict: verdict() } as const
 }

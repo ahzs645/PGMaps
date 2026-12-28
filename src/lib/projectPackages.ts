@@ -62,6 +62,7 @@ import type { ScoreBuilderShareState } from '@/maps/scorebuilder/lib/shareState'
 import { encodeWalkabilitySurfaceTuning, walkabilitySurfaceTuningFor } from '@/maps/scorebuilder/lib/walkabilitySurface'
 import type { ScoreMetricWeightMap } from '@/maps/scorebuilder/types'
 import { withBase } from './dataUrl'
+import { localDayOf } from '@/lib/localDay'
 
 const MANIFEST_URL = '/data/projects/index.json'
 const LOCAL_STORAGE_KEY = 'pgmaps.projects.local'
@@ -1177,7 +1178,7 @@ export function buildProjectPackageFromShareState(
     kind: 'index-preset',
     theme: 'slate',
     owner: 'Local export',
-    updated: new Date().toISOString().slice(0, 10),
+    updated: localDayOf(),
     region: 'Prince George',
     status: 'Draft',
     summary: description || 'Custom index exported from the PGMaps Index Lab.',

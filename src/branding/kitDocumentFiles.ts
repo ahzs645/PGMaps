@@ -10,6 +10,7 @@
  * foot, as `brandedHtml` gives an HTML report.
  */
 import type { Block, DarkOptions, Document, ImageData, InlineImage, ParagraphBlock } from 'document-kit'
+import { dataUrlBytes } from '@/lib/bytes'
 
 export const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 
@@ -22,8 +23,7 @@ export interface KitFileOptions {
   dark?: boolean | DarkOptions
 }
 
-const bytesOf = (dataUrl: string) =>
-  Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)), (c) => c.charCodeAt(0))
+const bytesOf = (dataUrl: string) => dataUrlBytes(dataUrl)
 
 /** The printed logo fitted into its box, as a line of a page's head (set in the theme's header look by the writer). */
 function logoLine(logo: { dataUrl: string; format: string; width: number; height: number }): ParagraphBlock {

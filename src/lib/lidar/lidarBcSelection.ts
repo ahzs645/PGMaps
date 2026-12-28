@@ -11,6 +11,7 @@ import { blockNames } from '@/lib/featureNames'
 import { joinShapes } from '@/lib/geo/albersOverlay'
 import { productById, storedFile, type LidarBcProductId } from './bcLidarIndex'
 import type { AreaShape, TileOutline } from './lidarBcArea'
+import { csvPlain } from '@/lib/csv'
 
 export interface AreaChoice {
   label: string
@@ -58,11 +59,6 @@ export interface PickedTile {
   tile: TileOutline
 }
 
-const csvCell = (value: unknown) => {
-  const text = value == null ? '' : String(value)
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-}
-
 const linkOf = (picked: PickedTile) => storedFile(productById(picked.productId)!, picked.tile.properties).url
 
 /** One download link a line, in the order picked, for `wget -i` or a download manager. */
@@ -100,7 +96,7 @@ export function pickedCsv(picked: readonly PickedTile[]): string {
       file.url,
     ]
   })
-  return [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\n') + '\n'
+  return [header, ...rows].map((row) => row.map(csvPlain).join(',')).join('\n') + '\n'
 }
 
 export function pickedGeoJson(picked: readonly PickedTile[]): FeatureCollection {

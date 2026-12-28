@@ -18,6 +18,7 @@ import { Fetch } from '@/lib/state/services'
 import { bcDayOf, pitCatalogue } from '../gravelPit'
 import { caseFootprint, caseGroundKey, CASE_SCHEDULE, saveCaseGroundRead, type LegalCase } from '../reviewFile'
 import { reviewFileAtom } from './review'
+import { localDayOf } from '@/lib/localDay'
 
 export type CaseGroundReadState =
   | { status: 'idle' }
@@ -45,9 +46,9 @@ export const groundStageState = (stage: GroundStage): CaseGroundReadState => ({
   ...(stage.kind === 'layer' ? { layers: { done: stage.done, total: stage.total } } : { layersRead: true }),
 })
 
-/** The day a read is stamped with: British Columbia's for a gravel pit's parts, else today in UTC, as before. */
+/** The day a read is stamped with: British Columbia's for a gravel pit's parts, else today on this device. */
 export const groundReadOn = (legalCase: Pick<LegalCase, 'pitPart'>, millis: number) =>
-  legalCase.pitPart ? bcDayOf(millis) : new Date(millis).toISOString().slice(0, 10)
+  legalCase.pitPart ? bcDayOf(millis) : localDayOf(millis)
 
 /**
  * The click: reads the ground under the case as it stood when clicked. Its value runs from "Starting the read…"

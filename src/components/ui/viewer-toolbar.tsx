@@ -8,6 +8,7 @@ import { ExternalLink, Maximize, Minus, Plus } from 'lucide-react'
 
 import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { fromBase64 } from '@/lib/bytes'
 
 export const viewerControlClass = buttonVariants({
   variant: 'ghost',
@@ -83,10 +84,7 @@ export function dataUrlBlob(url: string): Blob {
   const body = url.slice(comma + 1)
   const type = head.split(';')[0] || 'application/octet-stream'
   if (!/;base64$/i.test(head)) return new Blob([decodeURIComponent(body)], { type })
-  const text = atob(body)
-  const bytes = new Uint8Array(text.length)
-  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i)
-  return new Blob([bytes], { type })
+  return new Blob([fromBase64(body)], { type })
 }
 
 /** An address made for a new tab is let go this long after its viewer closes, so a tab still loading it keeps it. */

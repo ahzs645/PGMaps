@@ -8,6 +8,7 @@ import { planarBounds, type Planar, type PlanarBounds, type XY } from './geometr
 import type { RouteCardMatch } from './query'
 import type { RouteCardRowState } from './results'
 import type { ConsiderationId } from './rows'
+import { escapeXml } from '@/lib/escapeXml'
 
 export const FIGURE_SIZE = { width: 960, height: 720 }
 
@@ -32,9 +33,6 @@ const STYLE: Record<Layer['style'], { fill: string; stroke: string; opacity: num
     uwr: { fill: '#d36ddf', stroke: '#a32fb3', opacity: 0.14, dash: '10 6', swatch: '#d36ddf' },
     uwrNoHarvest: { fill: '#a32fb3', stroke: '#7a1f87', opacity: 0.35, swatch: '#a32fb3' },
   }
-
-const esc = (text: string) =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** A row's features near the block and along its road, each once. */
 function matchesOf(state: RouteCardRowState | undefined): RouteCardMatch[] {
@@ -118,7 +116,7 @@ function scaleLength(frameWidth: number): number {
 }
 
 function text(x: number, y: number, label: string, options: { size?: number; anchor?: string; weight?: string } = {}) {
-  return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="Arial, Helvetica, sans-serif" font-size="${options.size ?? 15}" font-weight="${options.weight ?? 'normal'}" text-anchor="${options.anchor ?? 'middle'}" fill="#1f1f1f" stroke="#ffffff" stroke-width="3.5" paint-order="stroke">${esc(label)}</text>`
+  return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="Arial, Helvetica, sans-serif" font-size="${options.size ?? 15}" font-weight="${options.weight ?? 'normal'}" text-anchor="${options.anchor ?? 'middle'}" fill="#1f1f1f" stroke="#ffffff" stroke-width="3.5" paint-order="stroke">${escapeXml(label)}</text>`
 }
 
 function mapSvg(blockName: string, block: Planar, access: Planar | null, layers: readonly Layer[]): string {
@@ -182,7 +180,7 @@ function mapSvg(blockName: string, block: Planar, access: Planar | null, layers:
       entry.kind === 'line'
         ? `<path d="M24 ${y + 8}H54" stroke="${entry.swatch}" stroke-width="5" stroke-linecap="round"/>`
         : `<rect x="24" y="${y}" width="30" height="16" fill="${entry.swatch}" fill-opacity="0.75" stroke="#555555"/>`,
-      `<text x="64" y="${y + 13}" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#1f1f1f">${esc(entry.label)}</text>`,
+      `<text x="64" y="${y + 13}" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#1f1f1f">${escapeXml(entry.label)}</text>`,
     )
   })
   parts.push(

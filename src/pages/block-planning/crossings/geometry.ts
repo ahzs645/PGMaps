@@ -7,6 +7,7 @@
  * DOM- and network-free.
  */
 import type { Position } from 'geojson'
+import { pointInPolygons } from '@/lib/geo/pointInRing'
 
 const R = 6_371_008.8
 const RAD = Math.PI / 180
@@ -123,22 +124,9 @@ export function alongLineM(line: Position[], index: number, t: number): number {
   return n
 }
 
-/** Whether a point lies inside a polygon's outer rings and outside their holes (even-odd). */
-export function pointInPolygons(p: Position, polygons: Position[][][]): boolean {
-  let inside = false
-  for (const rings of polygons)
-    for (const ring of rings)
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, yi] = ring[i]
-        const [xj, yj] = ring[j]
-        if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside
-      }
-  return inside
-}
-
 /** Metres from a point to the nearest edge of the polygons, 0 inside them. */
 export function distanceToPolygonsM(p: Position, polygons: Position[][][]): number {
-  if (pointInPolygons(p, polygons)) return 0
+  if (pointInPolygons(p[0], p[1], polygons)) return 0
   let best = Infinity
   for (const rings of polygons) for (const ring of rings) best = Math.min(best, nearestOnLine(p, ring).distanceM)
   return best

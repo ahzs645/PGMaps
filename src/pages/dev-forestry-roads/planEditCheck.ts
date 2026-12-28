@@ -16,6 +16,7 @@ import {
   type HorizontalCurveFit,
 } from './engine'
 import type { Alignment, ContextFeature, Coordinate } from './types'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export interface PlanEditRefusal {
   kind: 'crossing' | 'curve' | 'clearance' | 'excluded'
@@ -327,13 +328,7 @@ export function surfaceOverlap(
 
 /** Longitude/latitude ring containment, even-odd. */
 function ringContains(ring: GeoJSON.Position[], [x, y]: Coordinate): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i],
-      [xj, yj] = ring[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
+  return pointInRing(x, y, ring)
 }
 
 type ExcludedArea = { name: string; rings: GeoJSON.Position[][]; box: [number, number, number, number] }

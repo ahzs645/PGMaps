@@ -1,5 +1,6 @@
 import type { SourceGrid } from './sourceGrids'
 import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
+import { sha256Hex } from '@/lib/sha256'
 
 /**
  * Fetches a published 1 m source grid, checks its bytes against `hash` and decodes it. Runs in
@@ -10,9 +11,7 @@ export async function fetchSourceGrid(url: string, name: string, hash: string): 
   const response = await fetch(url)
   if (!response.ok) throw Error(`Source raster unavailable: ${name}`)
   const bytes = await response.arrayBuffer()
-  const actual = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('')
+  const actual = await sha256Hex(bytes)
   if (actual !== hash) throw Error(`Source raster hash mismatch: ${name}`)
   const { fromArrayBuffer } = await openGeoTiffModule(),
     image = await (await fromArrayBuffer(bytes)).getImage()

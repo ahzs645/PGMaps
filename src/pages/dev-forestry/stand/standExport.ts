@@ -8,6 +8,7 @@ import { snagFates } from './snagDecay'
 import { readClumps } from './standMetrics'
 import { KEPT, type PrescriptionResult, type StandPrescription } from './prescription'
 import type { Stand } from './standTrees'
+import { csvPlain } from '@/lib/csv'
 
 export type PrescribedStandFile = {
   blockName: string
@@ -93,12 +94,6 @@ function rowsOf(files: ReadonlyArray<PrescribedStandFile>): TreeRow[] {
   return rows
 }
 
-const csvCell = (value: unknown) => {
-  if (value === null || value === undefined) return ''
-  const text = String(value)
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-}
-
 /** Every prescribed tree, one row each. */
 export function standTreeCsv(files: ReadonlyArray<PrescribedStandFile>): string {
   const rows = rowsOf(files)
@@ -120,7 +115,7 @@ export function standTreeCsv(files: ReadonlyArray<PrescribedStandFile>): string 
     'clump_size_after',
     'snag_falls_after_years',
   ]
-  return [header.join(','), ...rows.map((row) => header.map((key) => csvCell(row[key])).join(','))].join('\n') + '\n'
+  return [header.join(','), ...rows.map((row) => header.map((key) => csvPlain(row[key])).join(','))].join('\n') + '\n'
 }
 
 /** Every prescribed tree as a GeoJSON point (WGS84), with the CSV's columns as properties. */

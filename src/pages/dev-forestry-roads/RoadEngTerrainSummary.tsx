@@ -14,6 +14,7 @@ import { MAX_RETAINED_TIN_INDICES, MAX_RETAINED_TIN_VERTICES } from './terrainPr
 import { terrainGridCellM, tinGroundFacts } from './tinGround'
 import { planTerrainCellM } from './terrainDisplay'
 import type { TerrainMetadata } from './types'
+import { sha256Hex } from '@/lib/sha256'
 
 const fmt = (n: number) => n.toLocaleString('en-CA')
 const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`
@@ -78,7 +79,7 @@ export function RoadEngTerrainSummary({ terrain }: { terrain: TerrainMetadata })
     if (!original) return
     setChosen(null)
     try {
-      const [{ roadEngTerCandidates, sha256Hex }, { storeRoadEngOriginal }] = await Promise.all([
+      const [{ roadEngTerCandidates }, { storeRoadEngOriginal }] = await Promise.all([
         import('./roadEngTerrainOriginal'),
         import('./roadEngTerrainStore'),
       ])

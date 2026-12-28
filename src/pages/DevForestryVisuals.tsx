@@ -665,6 +665,8 @@ import { DEFAULT_VISUAL_QUALITY_CLASS_ID, visualQualityClass } from './dev-fores
 import { bearingDegrees, lineLengthMeters, polygonAreaMeters, polygonBounds } from './dev-forestry/visibility'
 import { useOfflineTool } from '@/lib/offline/offlineTools'
 import { keptCopySource } from '@/lib/offline/keptReads'
+import { localDayOf } from '@/lib/localDay'
+import { dataUrlBytes } from '@/lib/bytes'
 
 /** The look a road view video's take starts each placement with: no yaw or tilt of the reviewer's on top. */
 const VIDEO_LOOK = { yaw: 0, tilt: 0 }
@@ -2892,7 +2894,7 @@ function DevForestryVisuals({
     })
     return {
       blob: new Blob([text], { type: 'text/markdown' }),
-      fileName: `visual-quality-worksheet-${new Date().toISOString().slice(0, 10)}.md`,
+      fileName: `visual-quality-worksheet-${localDayOf()}.md`,
     }
   }, [result, scene])
 
@@ -4791,7 +4793,7 @@ function DevForestryVisuals({
             .map((image) => ({
               consideration: 'visuals' as const,
               caption: image.caption,
-              bytes: Uint8Array.from(atob(image.dataUrl.slice(image.dataUrl.indexOf(',') + 1)), (c) => c.charCodeAt(0)),
+              bytes: dataUrlBytes(image.dataUrl),
               format: isPngImage(image) ? ('png' as const) : ('jpeg' as const),
               width: image.width,
               height: image.height,

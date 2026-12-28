@@ -18,13 +18,13 @@ import {
   MAP_THEME_VERSION,
   mapThemeOptions,
   readMapTheme,
-  sha256,
   writeMapTheme,
   type MapThemeFiles,
   type MapThemeMap,
 } from '@/lib/illustratedMap/mapTheme'
 import { MAP_THEME_PRESETS } from '@/lib/illustratedMap/mapThemePresets'
 import { deleteMapTheme, listMapThemes, saveMapTheme, type StoredMapTheme } from '@/lib/illustratedMap/mapThemeStore'
+import { sha256Hex } from '@/lib/sha256'
 
 export interface MapThemePanelProps {
   /** The workshop's settings now, as a theme's hatch and map settings. */
@@ -43,7 +43,7 @@ async function presetFiles(id: string): Promise<MapThemeFiles> {
       const response = await fetch(withBase(`/${fontPath}`))
       if (!response.ok) throw new Error(`Could not load ${font.family} (${response.status}).`)
       const bytes = new Uint8Array(await response.arrayBuffer())
-      return { font, bytes, sha256: await sha256(bytes) }
+      return { font, bytes, sha256: await sha256Hex(bytes) }
     }),
   )
   const fonts = new Map(loaded.map(({ font, bytes }) => [font.id, bytes]))
@@ -105,7 +105,7 @@ export default function MapThemePanel({ current, onApply }: MapThemePanelProps) 
     run(async () => {
       const zip = new Uint8Array(await file.arrayBuffer())
       const files = await readMapTheme(zip)
-      const id = (await sha256(zip)).slice(0, 16)
+      const id = (await sha256Hex(zip)).slice(0, 16)
       await saveMapTheme({ id, name: files.theme.name, savedAt: new Date().toISOString(), zip })
       setSaved(await listMapThemes())
       setSelected(`saved:${id}`)

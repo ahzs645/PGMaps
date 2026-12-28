@@ -19,11 +19,11 @@ import {
   ROADENG_AUTO_WIDENING_INSIDE_BIT,
 } from './roadEngDesignSettings'
 import { roadEngProject, withRoadEngOriginal } from './roadEngProject'
-import { sha256Hex } from './roadEngTerrainOriginal'
 import { roadEngExportGrid, roadEngProjectExport } from './roadEngProjectExport'
 import { roadEngCurveChanges, roadEngOutsideAutoNote } from './roadEngSectionExport'
 import { createDemoProject, DEFAULT_ROAD_SETTINGS, DEFAULT_TEMPLATE, exportGrid, terrainFromMetadata } from './terrain'
 import type { Alignment, Coordinate, CurveDesign, RoadProject } from './types'
+import { sha256Hex } from '@/lib/sha256'
 
 // RoadEng's example widening table (radius m down, deflection ° across, widening m), as PGMaps rows.
 const roadEngTable = {

@@ -26,6 +26,7 @@ import {
   type GisPolygonFeature,
   type GisPosition,
 } from './layers'
+import { escapeXml, NOT_XML } from '@/lib/escapeXml'
 
 export const KML_NAMESPACE = 'http://www.opengis.net/kml/2.2'
 
@@ -69,25 +70,16 @@ export interface KmlResult {
   warnings: string[]
 }
 
-/** Characters XML 1.0 cannot carry even escaped: C0 controls but tab, newline and return, U+FFFE/U+FFFF and lone surrogates. */
-const NOT_XML =
-  // eslint-disable-next-line no-control-regex -- these are the characters being found
-  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g
-
 /** Escapes text for XML, counting each character it had to replace. Adapted from GeoLibre's `xmlSafeText` (MIT). */
 class XmlText {
   replaced = 0
   escape(value: string): string {
-    return value
-      .replace(NOT_XML, () => {
+    return escapeXml(
+      value.replace(NOT_XML, () => {
         this.replaced += 1
         return '\uFFFD'
-      })
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&apos;')
+      }),
+    )
   }
 }
 

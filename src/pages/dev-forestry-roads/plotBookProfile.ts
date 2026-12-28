@@ -15,9 +15,7 @@ import {
 } from './profileAnnotations'
 import { bandTextWidth, bandValueAnchor, profileValueBands } from './profileBands'
 import type { Alignment, RoadAnalysis } from './types'
-
-const html = (value: string) =>
-  value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+import { escapeHtml } from '@/lib/escapeHtml'
 
 /** Sheet pixels per band row and for the curvature diagram. */
 export const SHEET_BAND_ROW_PX = 17
@@ -74,10 +72,10 @@ export function sheetBandsSvg({
         .map((v) => {
           // Values at the plot's ends keep inside it, clear of the row titles in the margin.
           const at = bandValueAnchor(sx(v.chainage), bandTextWidth(v.text, 10), left, left + width)
-          return `<text x="${at.x.toFixed(1)}" y="${y + 12}" font-size="10" text-anchor="${at.anchor}"${v.tone ? ` fill="${color[v.tone]}"` : ''}${v.tone === 'super' ? ' font-weight="700"' : ''}>${html(v.text)}</text>`
+          return `<text x="${at.x.toFixed(1)}" y="${y + 12}" font-size="10" text-anchor="${at.anchor}"${v.tone ? ` fill="${color[v.tone]}"` : ''}${v.tone === 'super' ? ' font-weight="700"' : ''}>${escapeHtml(v.text)}</text>`
         })
         .join('')
-      return `<g data-role="band-${row.key}"><line x1="${left}" x2="${left + width}" y1="${y + SHEET_BAND_ROW_PX}" y2="${y + SHEET_BAND_ROW_PX}" stroke="#d1d5db"/><text x="${left - 8}" y="${y + 12}" font-size="10" text-anchor="end" fill="#374151">${html(row.title)}</text>${values}</g>`
+      return `<g data-role="band-${row.key}"><line x1="${left}" x2="${left + width}" y1="${y + SHEET_BAND_ROW_PX}" y2="${y + SHEET_BAND_ROW_PX}" stroke="#d1d5db"/><text x="${left - 8}" y="${y + 12}" font-size="10" text-anchor="end" fill="#374151">${escapeHtml(row.title)}</text>${values}</g>`
     })
     .join('')
   const curveTop = top + bands.rows.length * SHEET_BAND_ROW_PX
@@ -90,7 +88,7 @@ export function sheetBandsSvg({
     .filter((label) => sx(label.end) - sx(label.start) > label.text.length * 6 + 6)
     .map(
       (label) =>
-        `<text x="${sx(label.chainage).toFixed(1)}" y="${(label.direction === 'right' ? zero + 12 : zero - 4).toFixed(1)}" font-size="10" text-anchor="middle" fill="#0369a1">${html(label.text)}</text>`,
+        `<text x="${sx(label.chainage).toFixed(1)}" y="${(label.direction === 'right' ? zero + 12 : zero - 4).toFixed(1)}" font-size="10" text-anchor="middle" fill="#0369a1">${escapeHtml(label.text)}</text>`,
     )
     .join('')
   const curvature = `<g data-role="band-curvature"><text x="${left - 8}" y="${zero + 4}" font-size="10" text-anchor="end" fill="#374151">Curvature</text><line x1="${left}" x2="${left + width}" y1="${zero}" y2="${zero}" stroke="#d1d5db"/>${path ? `<path d="${path}" fill="none" stroke="#0369a1" stroke-width="1.4"/>` : ''}${labels}</g>`
@@ -142,7 +140,7 @@ export function sheetProfileLabelsSvg({
           : point.kind === 'low'
             ? `<path d="M${(x - 5).toFixed(1)},${(y - 1).toFixed(1)} L${(x + 5).toFixed(1)},${(y - 1).toFixed(1)} L${x.toFixed(1)},${(y + 7).toFixed(1)} Z" fill="${color}"/>`
             : `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${(y - 6).toFixed(1)}" y2="${(y + 6).toFixed(1)}" stroke="${color}" stroke-width="1.6"/>`
-      return `<g data-role="curve-point" data-kind="${point.kind}"${point.noCulvert ? ' data-no-culvert="true"' : ''}>${mark}<text x="${(x + 3).toFixed(1)}" y="${labelY.toFixed(1)}" transform="rotate(-90 ${(x + 3).toFixed(1)} ${labelY.toFixed(1)})" font-size="10" text-anchor="${above ? 'start' : 'end'}" fill="${color}" stroke="#fff" stroke-width="2.5" paint-order="stroke">${html(text)}</text></g>`
+      return `<g data-role="curve-point" data-kind="${point.kind}"${point.noCulvert ? ' data-no-culvert="true"' : ''}>${mark}<text x="${(x + 3).toFixed(1)}" y="${labelY.toFixed(1)}" transform="rotate(-90 ${(x + 3).toFixed(1)} ${labelY.toFixed(1)})" font-size="10" text-anchor="${above ? 'start' : 'end'}" fill="${color}" stroke="#fff" stroke-width="2.5" paint-order="stroke">${escapeHtml(text)}</text></g>`
     })
     .join('')
   const trouble = tangentGrades(alignment, analysis.length, limits)
@@ -162,7 +160,7 @@ export function sheetProfileLabelsSvg({
         })
         .join(' ')
       return d.trim()
-        ? `<path d="${d}" fill="none" stroke="#dc2626" stroke-width="3.2" data-role="grade-trouble"><title>${html(t.message)}</title></path>`
+        ? `<path d="${d}" fill="none" stroke="#dc2626" stroke-width="3.2" data-role="grade-trouble"><title>${escapeHtml(t.message)}</title></path>`
         : ''
     })
     .join('')

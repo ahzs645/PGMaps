@@ -47,6 +47,7 @@ import {
 import type { ContextFeature, Coordinate, Crossing } from './types'
 import type { RoadWorkspace } from './useRoadWorkspace'
 import { ProvincialStreamsPanel, ProvincialStreamSourceView } from './ProvincialStreamsPanel'
+import { localDayOf } from '@/lib/localDay'
 
 type Filter = 'all' | 'unassessed' | 'no-fish' | 'no-width' | 'this-road' | 'needs-review'
 const FILTERS: Record<Filter, string> = {
@@ -57,7 +58,6 @@ const FILTERS: Record<Filter, string> = {
   'this-road': 'Crossing the active road',
   'needs-review': 'Assessment needs review',
 }
-const today = () => new Date().toISOString().slice(0, 10)
 
 /** Streams and their evidence. A stream row opens its assessment; its profile is one action inside it. */
 export function StreamsPanel({
@@ -217,7 +217,7 @@ export function StreamsPanel({
                 onChoose={choose}
                 recordedWidthM={open.streamAssessment?.channelWidthM ?? null}
                 onUseWidth={(channelWidthM) =>
-                  save(open.id, { channelWidthM, widthBasis: 'estimate', widthDate: today() })
+                  save(open.id, { channelWidthM, widthBasis: 'estimate', widthDate: localDayOf() })
                 }
               />
             }
@@ -228,7 +228,9 @@ export function StreamsPanel({
                 terrain={w.source}
                 terrainMeta={project.terrain}
                 recordedWidthM={open.streamAssessment?.channelWidthM ?? null}
-                onUse={(channelWidthM) => save(open.id, { channelWidthM, widthBasis: 'estimate', widthDate: today() })}
+                onUse={(channelWidthM) =>
+                  save(open.id, { channelWidthM, widthBasis: 'estimate', widthDate: localDayOf() })
+                }
                 culvertsAt={(crossing) => {
                   for (const [alignmentId, result] of analyses) {
                     if (!result.crossings.includes(crossing)) continue
@@ -621,7 +623,7 @@ function StreamDetails({
                     reviewedClass: decision as RiparianClass,
                     reviewedFingerprint: assessmentFingerprint(assessment, stream.geometry.coordinates),
                     reviewedRules: `${RIPARIAN_RULES.id}@${RIPARIAN_RULES.consolidatedTo}`,
-                    assessedOn: today(),
+                    assessedOn: localDayOf(),
                   })
                   setReviewing(false)
                 }}

@@ -18,6 +18,7 @@ import {
 } from './zoningHistory'
 import type { BylawLink } from './sources'
 import { ZONING_EXHIBITS } from './zoningExhibits'
+import { StyledSelect } from '@/components/ui/styled-select'
 
 const date = new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeZone: 'UTC' })
 function Citation({ link }: { link: BylawLink }) {
@@ -56,8 +57,9 @@ export function ZoningAmendmentMap({
         </p>
         <label className="flex items-center gap-2">
           Adoption year
-          <select
-            className="rounded border bg-background px-2 py-1"
+          <StyledSelect
+            aria-label="Adoption year"
+            className="min-w-28 rounded border bg-background px-2 py-1"
             value={year}
             onChange={({ target }) => onYear(target.value)}
           >
@@ -67,7 +69,7 @@ export function ZoningAmendmentMap({
                 {value}
               </option>
             ))}
-          </select>
+          </StyledSelect>
         </label>
         <p>{parcels} linked assessment records in the current map filters.</p>
         <p>

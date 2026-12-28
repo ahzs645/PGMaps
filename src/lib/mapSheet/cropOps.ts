@@ -6,6 +6,7 @@
  */
 import { boundsOf, rectRing, type DrawOp, type Point } from './drawOps'
 import { textWidth } from './textMetrics'
+import { pointInRings } from '@/lib/geo/pointInRing'
 
 type Box = NonNullable<ReturnType<typeof boundsOf>>
 interface Clip {
@@ -39,14 +40,7 @@ function readClip(parts: Point[][]): Clip {
 
 /** Even-odd, as the sheet's own clips are. */
 function isInside([x, y]: Point, rings: readonly Point[][]): boolean {
-  let inside = false
-  for (const ring of rings)
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [ax, ay] = ring[i]
-      const [bx, by] = ring[j]
-      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside
-    }
-  return inside
+  return pointInRings(x, y, rings)
 }
 
 /** The pieces of a line inside the rings. A closed line gives open pieces, joined over its first point. */

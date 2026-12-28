@@ -1,6 +1,8 @@
 /** Bounded terrain preparation in source grid metres. Null cells stay unknown. */
 import type { LocalRaster } from '@/lib/forestry/terrain/localRaster'
 import { DEFAULT_LOCALE } from '@/lib/format'
+import { escapeXml } from '@/lib/escapeXml'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export const MAX_PREPARED_CELLS = 4_194_304
 export const MAX_TERRAIN_SOURCES = 12
@@ -226,15 +228,6 @@ function allIndices(values: unknown[], n: number) {
   return true
 }
 
-function inRing(x: number, y: number, ring: Array<[number, number]>) {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [a, b] = ring[i],
-      [c, d] = ring[j]
-    if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a) inside = !inside
-  }
-  return inside
-}
 function segmentDistanceSquared(x: number, y: number, a: [number, number], b: [number, number]) {
   const dx = b[0] - a[0],
     dy = b[1] - a[1],
@@ -266,7 +259,7 @@ export function preservedPointMask(
     throw Error('Preservation region budget exceeded; simplify the corridor or crop the cloud.')
   const mask = new Uint8Array(x.length)
   for (let i = 0; i < x.length; i++) {
-    if (rings.some((r) => inRing(x[i], y[i], r))) mask[i] = 1
+    if (rings.some((r) => pointInRing(x[i], y[i], r))) mask[i] = 1
     if (!mask[i] && corridor)
       for (let j = 1; j < corridor.points.length; j++)
         if (
@@ -538,8 +531,6 @@ export function gradePad(r: LocalRaster, pad: GradedPad): LocalRaster {
   if (!touched) throw Error('The pad does not intersect known terrain cells.')
   return { ...r, name: pad.name.slice(0, 200) || 'Graded pad', values }
 }
-const xml = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!)
 export function terrainAscii(r: LocalRaster): string {
   if (Math.abs(r.pixelSize[0] + r.pixelSize[1]) > 1e-8)
     throw Error('ESRI ASCII requires square cells; use LandXML for this grid.')
@@ -596,5 +587,5 @@ export function terrainSurfaceLandXml(r: LocalRaster, retained?: TerrainPreparat
           if (t.every((i) => r.values[i] !== null)) faces.push(`<F>${t.map((i) => i + 1).join(' ')}</F>`)
       }
   }
-  return `<?xml version="1.0" encoding="UTF-8"?><LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2"><Units><Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" angularUnit="decimal degrees" directionUnit="decimal degrees"/></Units><CoordinateSystem epsgCode="${r.epsg}" name="EPSG:${r.epsg}"/><!-- Vertical reference: ${xml(r.verticalReference)}; ${r.sha256}. Null cells are omitted; no extrapolation. --><Surfaces><Surface name="${xml(r.name)}"><Definition surfType="TIN"><Pnts>${points.join('')}</Pnts><Faces>${faces.join('')}</Faces></Definition></Surface></Surfaces></LandXML>`
+  return `<?xml version="1.0" encoding="UTF-8"?><LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2"><Units><Metric areaUnit="squareMeter" linearUnit="meter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="milliBars" angularUnit="decimal degrees" directionUnit="decimal degrees"/></Units><CoordinateSystem epsgCode="${r.epsg}" name="EPSG:${r.epsg}"/><!-- Vertical reference: ${escapeXml(r.verticalReference)}; ${r.sha256}. Null cells are omitted; no extrapolation. --><Surfaces><Surface name="${escapeXml(r.name)}"><Definition surfType="TIN"><Pnts>${points.join('')}</Pnts><Faces>${faces.join('')}</Faces></Definition></Surface></Surfaces></LandXML>`
 }

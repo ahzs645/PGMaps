@@ -1,3 +1,4 @@
+import { seededRandom } from '@/lib/seededRandom'
 /**
  * What the ground of campus is made of, as small square pictures that repeat: the "Real materials" look of
  * `CampusRoads.tsx`. Every picture is drawn here from noise and simple shapes, the same each time, and its middle
@@ -18,16 +19,6 @@ export interface GroundImage {
 }
 
 const TAU = 2 * Math.PI
-/** Always the same numbers for the same seed, from 0 to 1. */
-export function dice(seed: number) {
-  let a = seed | 0
-  return () => {
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
 export const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as RGB
 const wrap = (v: number, n: number) => ((v % n) + n) % n
 
@@ -380,7 +371,7 @@ export function halved({ width, height, data }: GroundImage): GroundImage {
 
 /** The picture of a kind of ground, `GROUND_PERIOD` metres square. */
 export const groundTile = (kind: GroundKind, colour: string) =>
-  finished(drawings[kind](dice(41 + 97 * groundKinds.indexOf(kind))), rgbOf(colour))
+  finished(drawings[kind](seededRandom(41 + 97 * groundKinds.indexOf(kind))), rgbOf(colour))
 
 export interface GroundLevel {
   zoom: number
@@ -410,7 +401,10 @@ const PATCHES = 16
  */
 export function patches(): GroundLevel[] {
   const size = 128
-  const { rgb } = new Sheet(size, dice(7)).clouds(7, [0.5, 0, 0]).clouds(13, [0.45, 0, 0]).clouds(29, [0.3, 0, 0])
+  const { rgb } = new Sheet(size, seededRandom(7))
+    .clouds(7, [0.5, 0, 0])
+    .clouds(13, [0.45, 0, 0])
+    .clouds(29, [0.3, 0, 0])
   let middle = 0
   for (let i = 0; i < rgb.length; i += 3) middle += (3 * rgb[i]) / rgb.length
   const data = new Uint8ClampedArray(4 * size * size)
@@ -431,7 +425,7 @@ export const STRIP_WIDE = GROUND_PERIOD / 8
  */
 export function strip(kind: 'dirt' | 'verge', colour: string): GroundLevel[] {
   const [width, height] = [256, 32]
-  const roll = dice(kind === 'dirt' ? 5 : 11)
+  const roll = seededRandom(kind === 'dirt' ? 5 : 11)
   const cover = new Float32Array(width * height)
   /** A round spot. Along the strip it goes round, across it stops. */
   const spot = (x: number, y: number, r: number, most: number) => {

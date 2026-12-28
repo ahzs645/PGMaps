@@ -1,7 +1,8 @@
 /// <reference lib="webworker" />
 /** Paints a poster's ground: sky, snow, woods, roads and buildings, on a worker's canvas. Runs and names come after. */
-import { blurred, interpolate, randoms, Raster, type Spot } from './ground'
+import { blurred, interpolate, Raster, type Spot } from './ground'
 import type { Page } from './page'
+import { seededRandom } from '@/lib/seededRandom'
 
 export type Ink = OffscreenCanvasRenderingContext2D
 export interface Scenery {
@@ -106,7 +107,7 @@ export const trace = (ink: Ink, points: ReadonlyArray<readonly [number, number]>
 
 /** One tree, `tall` pixels high: boughs in tiers, lit from the left, some with snow on them. */
 function conifer(tall: number, kind: number, glow: number, dull: number): OffscreenCanvas {
-  const random = randoms(kind * 7919 + 13)
+  const random = seededRandom(kind * 7919 + 13)
   const wide = tall * 0.52
   const ink = sketch(wide + 2, tall + 2)
   ink.translate(1, 1)
@@ -199,7 +200,7 @@ export function paintGround(
   const { land } = view
   const { near, land: wide } = land.parts
   const L = view.length
-  const random = randoms(7)
+  const random = seededRandom(7)
 
   // Light: from the upper left of the page, on ground smoothed as a brush would.
   const slopes = (r: Raster, soft: number) => {

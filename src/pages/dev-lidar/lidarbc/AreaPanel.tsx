@@ -34,6 +34,7 @@ import { DATA_KINDS, type DataKind, type DownloadOption } from '@/lib/lidar/lida
 import { pickedBytes, pickedCsv, pickedGeoJson, pickedLinks, type PickedTile } from '@/lib/lidar/lidarBcSelection'
 import { cn } from '@/lib/utils'
 import type { AreaState, useDemMeasure } from './useLidarBcArea'
+import { localDayOf } from '@/lib/localDay'
 
 export const VERDICT_COLOURS: Record<TileVerdict, string> = {
   listed: '#0284c7',
@@ -84,7 +85,7 @@ const GEOJSON_FILE = { mime: 'application/geo+json', extension: 'geojson', descr
 
 /** Links, CSV and outlines of some tiles; the links file, the one a download manager reads, also by Save as. */
 function TileFiles({ tiles, name }: { tiles: readonly PickedTile[]; name: string }) {
-  const stamp = new Date().toISOString().slice(0, 10)
+  const stamp = localDayOf()
   const files = [
     { label: 'Links (.txt)', type: TEXT_FILE, content: () => pickedLinks(tiles) },
     { label: 'CSV', type: CSV_FILE, content: () => pickedCsv(tiles) },

@@ -9,6 +9,7 @@ import {
   type GroundPoint,
 } from '@pgmaps/geo-toolkit/terrain/sightline'
 import { type ElevationSource } from '@/lib/forestry/terrain/terrain'
+import { pointInRing } from '@/lib/geo/pointInRing'
 export {
   bearingDegrees,
   DEFAULT_SIGHTLINE_OPTIONS,
@@ -69,13 +70,7 @@ export type Bounds = [number, number, number, number]
 const ringsOf = (geometry: PolygonGeometry): GeoJSON.Position[][][] =>
   geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
 function inRing(ring: GeoJSON.Position[], x: number, y: number): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i],
-      [xj, yj] = ring[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
+  return pointInRing(x, y, ring)
 }
 export function pointInPolygon(geometry: PolygonGeometry, lng: number, lat: number): boolean {
   return ringsOf(geometry).some(

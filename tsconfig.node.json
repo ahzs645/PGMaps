@@ -50,6 +50,7 @@
     "src/maps/aqmap/server/**/*.ts",
     "src/types/shpjs.d.ts",
     "src/maps/aqmap/lib/smokeLayers.ts",
+    "src/lib/geo/pointInRing.ts",
     "src/lib/parseCsv.ts"
   ]
 }

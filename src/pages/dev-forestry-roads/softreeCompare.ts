@@ -55,6 +55,7 @@ import {
   type RoadEngStoredResults,
 } from './roadEngStoredResults'
 import type { RoadAnalysis } from './types'
+import { csvPlain } from '@/lib/csv'
 
 /** The three files, and the results a RoadEng design stores in itself (`roadEngStoredResults.ts`). */
 export type SoftreeCompareKind = 'mass-haul' | 'optimal-haul' | 'optimal-areas' | 'roadeng-design'
@@ -752,11 +753,6 @@ export function compareRoadEngDesignResults(
  * The comparison's CSV
  * --------------------------------------------------------------------------------------------- */
 
-/** A cell, quoted where needed; text that would run as a spreadsheet formula goes behind an apostrophe. */
-const csvCell = (value: string) => {
-  const v = /^[=+\-@]/.test(value) && !/^-?\d+(\.\d+)?$/.test(value) ? `'${value}` : value
-  return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v
-}
 const number = (value: number | null, digits: number) => (value === null ? '' : value.toFixed(digits))
 
 /** The comparison as a CSV: what was compared, the tolerance, the totals, every row, and what each side holds alone. */
@@ -791,5 +787,5 @@ export function comparisonCsv(c: SoftreeComparison, fileName: string): string {
   for (const r of c.rows) add('Row', r)
   for (const item of c.onlyTheirs) lines.push(['Only in the file', item])
   for (const item of c.onlyOurs) lines.push(['Only in PGMaps', item])
-  return lines.map((cells) => cells.map(csvCell).join(',')).join('\r\n') + '\r\n'
+  return lines.map((cells) => cells.map(csvPlain).join(',')).join('\r\n') + '\r\n'
 }

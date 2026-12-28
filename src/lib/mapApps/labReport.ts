@@ -6,6 +6,7 @@ import type {
   ScoreMetricWeightMap,
 } from '../../maps/scorebuilder/types'
 import type { ScoreSpread } from '../../maps/scorebuilder/lib/scoreSummaries'
+import { localDayOf } from '@/lib/localDay'
 
 export function formatNormalizationMethod(method: ScoreMethodSettings['normalization']): string {
   if (method === 'percentile') return 'percentile rank'
@@ -53,7 +54,7 @@ export function indexReport(
   activeMetricCount: number,
   scoreSpread: ScoreSpread,
   scoredRegions: ScoredBoundaryRegion[],
-  date = new Date().toISOString().slice(0, 10),
+  date = localDayOf(),
 ) {
   const rows = scoredRegions.slice(0, 30)
   const columns: Array<{ label: string; width: number; value: (region: ScoredBoundaryRegion) => string }> = [

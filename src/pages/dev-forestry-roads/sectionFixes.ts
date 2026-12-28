@@ -13,6 +13,7 @@ import { MAX_SECTION_REACH_M } from './sectionLimits'
 import { batterMisses, planSectionRange, type SectionRangePlan } from './sectionRangeApply'
 import { sideValue, templateAt, validateTemplate } from './templates'
 import type { Alignment, RoadStation } from './types'
+import { median } from '@/lib/median'
 
 /** Ground within this many percentage points of the batter is treated as running parallel to it. */
 export const PARALLEL_MARGIN_PERCENT = 3
@@ -75,13 +76,6 @@ export type StretchFix =
   | { kind: 'steeper-cut' }
   /** The ground ran out before the batter met it. */
   | { kind: 'terrain' }
-
-const median = (values: number[]) => {
-  if (!values.length) return null
-  const sorted = [...values].sort((a, b) => a - b),
-    middle = Math.floor(sorted.length / 2)
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
-}
 
 /** Least-squares slope of ground against distance out from the centreline, beyond the formation. */
 function outwardGroundSlope(station: Station, side: 'left' | 'right'): number | null {

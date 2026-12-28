@@ -10,6 +10,8 @@ import { groupNamedWarnings } from './reportWarnings'
 import { parseConcentrationSettings } from './timeOfConcentration'
 import { idfLabel } from './idfCurve'
 import type { WholeCatchmentPoint, WholeCatchmentRun } from './wholeCatchments'
+import { escapeHtml } from '@/lib/escapeHtml'
+import { object } from '@/lib/jsonGuards'
 
 export const MAX_DRAINAGE_RECORDS = 20
 export const MAX_DRAINAGE_EVIDENCE_VERTICES = 200_000
@@ -98,10 +100,6 @@ export interface DrainageFingerprintInput {
   settings: DrainageSettings
   pourPoint?: PourPoint
   watershedMinAreaHa?: number
-}
-function object(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(`${label} must be an object.`)
-  return value as Record<string, unknown>
 }
 function number(value: unknown, min: number, max: number, label: string) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)
@@ -699,15 +697,10 @@ export function drainageReportHtml(
   currentFingerprint: string,
   { hasLiveRun = false }: { hasLiveRun?: boolean } = {},
 ): string {
-  const escape = (value: unknown) =>
-    String(value ?? '').replace(
-      /[&<>"']/g,
-      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
-    )
   const fmt = (value: unknown, digits = 3) =>
     typeof value === 'number' && Number.isFinite(value)
       ? value.toLocaleString('en-CA', { maximumFractionDigits: digits })
-      : escape(value)
+      : escapeHtml(value)
   const stale =
     record.fingerprint !== currentFingerprint ||
     record.algorithmVersion !== DRAINAGE_ALGORITHM_VERSION ||
@@ -716,18 +709,18 @@ export function drainageReportHtml(
   const features = (role: string) => record.features.features.filter((f) => f.properties?.role === role)
   const table = (headings: string[], rows: string[][]) =>
     rows.length
-      ? `<table><thead><tr>${headings.map((h) => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+      ? `<table><thead><tr>${headings.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`
       : '<p>None recorded.</p>'
   return `<section><h2>Drainage review evidence</h2><p><strong>${stale ? 'Historical / out of date — recompute before use.' : 'Inputs match this record.'}</strong></p>
-<p>Run ${escape(record.createdAt)}. Source: ${escape(record.terrain.name)}; ${escape(record.terrain.verticalReference)}; native ${fmt(record.terrain.resolutionM)} m, analysis ${fmt(record.grid.cellM)} m cells (${record.grid.routedCells === undefined ? `${fmt(record.grid.width, 0)} × ${fmt(record.grid.height, 0)}` : `${fmt(record.grid.routedCells, 0)} routed along the road in a ${fmt(record.grid.width, 0)} × ${fmt(record.grid.height, 0)} grid`}). ${record.terrain.sha256 ? `Source SHA-256: ${escape(record.terrain.sha256)}.` : record.terrain.sourceKind === 'regional' ? 'Unchecksummed regional terrain requires recomputation after reopening.' : ''}</p>
-<p>Calculation: ${escape(record.algorithmVersion ?? 'Legacy calculation; rerun for current results')}.</p>
+<p>Run ${escapeHtml(record.createdAt)}. Source: ${escapeHtml(record.terrain.name)}; ${escapeHtml(record.terrain.verticalReference)}; native ${fmt(record.terrain.resolutionM)} m, analysis ${fmt(record.grid.cellM)} m cells (${record.grid.routedCells === undefined ? `${fmt(record.grid.width, 0)} × ${fmt(record.grid.height, 0)}` : `${fmt(record.grid.routedCells, 0)} routed along the road in a ${fmt(record.grid.width, 0)} × ${fmt(record.grid.height, 0)} grid`}). ${record.terrain.sha256 ? `Source SHA-256: ${escapeHtml(record.terrain.sha256)}.` : record.terrain.sourceKind === 'regional' ? 'Unchecksummed regional terrain requires recomputation after reopening.' : ''}</p>
+<p>Calculation: ${escapeHtml(record.algorithmVersion ?? 'Legacy calculation; rerun for current results')}.</p>
 <p>${
     record.settings.concentration?.enabled && record.settings.concentration.idf
-      ? `Intensity per culvert: the IDF curve at each culvert's Kirpich (1940) time of concentration, Tc = 0.0195·L^0.77·S^−0.385 (min, m, m/m), ${escape(record.settings.concentration.slopeMethod)} slope of the longest flow path, at least ${fmt(record.settings.concentration.minimumTcMin)} min. IDF: ${escape(idfLabel(record.settings.concentration.idf))}. Rainfall`
+      ? `Intensity per culvert: the IDF curve at each culvert's Kirpich (1940) time of concentration, Tc = 0.0195·L^0.77·S^−0.385 (min, m, m/m), ${escapeHtml(record.settings.concentration.slopeMethod)} slope of the longest flow path, at least ${fmt(record.settings.concentration.minimumTcMin)} min. IDF: ${escapeHtml(idfLabel(record.settings.concentration.idf))}. Rainfall`
       : 'Rainfall'
   } ${fmt(record.settings.rainfallMmPerHr)} mm/h${record.settings.concentration?.enabled ? ' (not used for culverts)' : ''}; runoff C ${fmt(record.settings.runoffCoefficient)}; Manning n ${fmt(record.settings.manningN)}; stream threshold ${fmt(record.settings.streamThresholdHa)} ha; buffer ${fmt(record.settings.bufferM)} m.</p>
-<p>Depression policy: ${escape(record.settings.depressionPolicy?.mode ?? 'fill-all')}${record.settings.depressionPolicy?.mode === 'depth-limited' ? `; maximum whole-basin fill ${fmt(record.settings.depressionPolicy.maxDepthM)} m` : ''}. Requested working cell: ${record.settings.workingResolutionM === undefined ? 'source resolution (minimum 1 m)' : `${fmt(record.settings.workingResolutionM)} m`}. Potential ponding is measured to the spill level independently of the selected routing treatment.</p>
-${record.pourPoint ? `<p>Requested pour point ${record.pourPoint.coordinate.map((c) => fmt(c, 6)).join(', ')}; ${escape(record.pourPoint.surface)} surface; snap radius ${fmt(record.pourPoint.snapRadiusM)} m; policy ${escape(record.pourPoint.snapPolicy ?? 'max-accumulation')}.</p>` : ''}
+<p>Depression policy: ${escapeHtml(record.settings.depressionPolicy?.mode ?? 'fill-all')}${record.settings.depressionPolicy?.mode === 'depth-limited' ? `; maximum whole-basin fill ${fmt(record.settings.depressionPolicy.maxDepthM)} m` : ''}. Requested working cell: ${record.settings.workingResolutionM === undefined ? 'source resolution (minimum 1 m)' : `${fmt(record.settings.workingResolutionM)} m`}. Potential ponding is measured to the spill level independently of the selected routing treatment.</p>
+${record.pourPoint ? `<p>Requested pour point ${record.pourPoint.coordinate.map((c) => fmt(c, 6)).join(', ')}; ${escapeHtml(record.pourPoint.surface)} surface; snap radius ${fmt(record.pourPoint.snapRadiusM)} m; policy ${escapeHtml(record.pourPoint.snapPolicy ?? 'max-accumulation')}.</p>` : ''}
 ${record.selectedCatchment ? `<p>Selected outlet ${record.selectedCatchment.snappedCoordinate.map((c) => fmt(c, 6)).join(', ')}; cell ${fmt(record.selectedCatchment.outletCell, 0)}; snap distance ${fmt(record.selectedCatchment.snappedDistanceM)} m; contributing area ${fmt(record.selectedCatchment.areaHa)} ha (${fmt(record.selectedCatchment.cells, 0)} cells).</p>` : ''}
 <p>${fmt(record.summary.crossings, 0)} stream crossings; ${fmt(record.summary.redirected, 0)} redirected without a passing culvert; ${fmt(record.summary.lowPoints, 0)} cross-drain candidates without a culvert${record.grid.cellM > DITCH_DETAIL_CELL_M ? ` (screening on ${fmt(record.grid.cellM)} m cells)` : ''}; ${fmt(record.summary.pondingAreaM2)} m² new ponding; ${fmt(record.summary.undersized, 0)} of ${fmt(record.summary.culverts, 0)} culverts below modeled capacity.</p>
 <h3>Catchments and watersheds</h3>${change ? `<p>At the same outlet, existing ground drains ${fmt(change.existingAreaHa, 4)} ha and the design drains ${fmt(change.designAreaHa, 4)} ha. Gained ${fmt(change.gainedHa, 4)} ha, lost ${fmt(change.lostHa, 4)} ha. Catchment overlap ${fmt(100 * change.overlapFraction, 1)}%.${change.comparisonTruncated ? ' Either catchment may extend beyond sampled ground.' : ''}</p>` : ''}${table(
@@ -735,8 +728,8 @@ ${record.selectedCatchment ? `<p>Selected outlet ${record.selectedCatchment.snap
     [...features('catchment'), ...features('watershed')].map((f) => {
       const p = f.properties!
       return [
-        escape(p.id),
-        escape(p.surface),
+        escapeHtml(p.id),
+        escapeHtml(p.surface),
         fmt(p.areaHa),
         p.truncated ? 'Sample edge or missing terrain — may be truncated' : 'No sampled boundary contact',
       ]
@@ -746,7 +739,7 @@ ${record.selectedCatchment ? `<p>Selected outlet ${record.selectedCatchment.snap
     ['ID', 'Station (m)', 'Area (ha)', 'Carried (m)', 'Redirected'],
     features('crossing').map((f) => {
       const p = f.properties!
-      return [escape(p.id), fmt(p.chainage), fmt(p.areaHa), fmt(p.divertedM), p.redirected ? 'Yes' : 'No']
+      return [escapeHtml(p.id), fmt(p.chainage), fmt(p.areaHa), fmt(p.divertedM), p.redirected ? 'Yes' : 'No']
     }),
   )}
 ${
@@ -756,7 +749,7 @@ ${
         features('whole-catchment').map((f) => {
           const p = f.properties!
           return [
-            escape(p.crossingId),
+            escapeHtml(p.crossingId),
             fmt(p.areaHa),
             fmt(p.snappedM, 0),
             p.atLeast ? 'Reaches the edge of the DEM read or missing ground: at least this area' : 'To the ridge',
@@ -772,15 +765,15 @@ ${
         features('culvert-check').map((f) => {
           const p = f.properties!
           return [
-            escape(p.name),
+            escapeHtml(p.name),
             fmt(p.pathLengthM, 0),
             p.pathSlope === undefined
               ? 'none measurable'
-              : `${fmt(Number(p.pathSlope) * 100, 1)}% (${escape(p.slopeMethod)})`,
+              : `${fmt(Number(p.pathSlope) * 100, 1)}% (${escapeHtml(p.slopeMethod)})`,
             `${p.kirpichTcMin === undefined ? '—' : fmt(p.kirpichTcMin, 1)} / ${fmt(p.tcMin, 1)}`,
             fmt(p.intensityMmPerHr, 1),
             `${fmt(p.returnPeriodYears, 0)}-year`,
-            escape(p.timingFlags ?? ''),
+            escapeHtml(p.timingFlags ?? ''),
           ]
         }),
       )}`
@@ -799,7 +792,7 @@ ${
     features('culvert-check').map((f) => {
       const p = f.properties!
       return [
-        escape(p.name),
+        escapeHtml(p.name),
         fmt(p.chainage),
         `${fmt(p.designAreaHa)} / ${fmt(p.existingAreaHa)}`,
         `${fmt(p.designFlowM3s)} / ${fmt(p.capacityM3s)}`,
@@ -812,9 +805,9 @@ ${
 ${
   record.warnings.length
     ? `<ul>${groupNamedWarnings(record.warnings)
-        .map((w) => `<li>${escape(w)}</li>`)
+        .map((w) => `<li>${escapeHtml(w)}</li>`)
         .join('')}</ul>`
     : ''
 }
-<p>Fingerprint ${escape(record.fingerprint)}. Geometry contains catchment boundaries and review locations; full raster grids and stream linework are recomputed. This D8 surface-runoff / Rational / full-pipe Manning screen does not model inlet control, headwater, scour, fish passage or a design hydrograph.</p></section>`
+<p>Fingerprint ${escapeHtml(record.fingerprint)}. Geometry contains catchment boundaries and review locations; full raster grids and stream linework are recomputed. This D8 surface-runoff / Rational / full-pipe Manning screen does not model inlet control, headwater, scour, fish passage or a design hydrograph.</p></section>`
 }

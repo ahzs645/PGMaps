@@ -22,6 +22,7 @@ import {
   type GeographicMapOptions,
 } from './geographic'
 import { COMPASS_INSET_FROM_ALBERS } from './symbols'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 proj4.defs(
   'EPSG:3005',
@@ -189,13 +190,7 @@ const filterKey = (filter: LandFilter) =>
   `${filter.lakes ?? true}:${filter.minIslandKm2 ?? 0}:${filter.minLakeKm2 ?? 0}`
 
 function inside([x, y]: readonly [number, number], ring: LngLatRings[number]) {
-  let hit = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]
-    const [xj, yj] = ring[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit
-  }
-  return hit
+  return pointInRing(x, y, ring)
 }
 
 const signedArea = (ring: LngLatRings[number]) => {

@@ -19,10 +19,10 @@ import { describe, expect, it } from 'vitest'
 import { readRoadEngSettings, roadEngTemplateToPgmaps } from './roadEngDesignSettings'
 import { roadEngProject, withRoadEngOriginal } from './roadEngProject'
 import { roadEngExportGrid, roadEngProjectExport } from './roadEngProjectExport'
-import { sha256Hex } from './roadEngTerrainOriginal'
 import { parseProject } from './project'
 import { createDemoProject, DEFAULT_ROAD_SETTINGS, DEFAULT_TEMPLATE, exportGrid, terrainFromMetadata } from './terrain'
 import type { Coordinate } from './types'
+import { sha256Hex } from '@/lib/sha256'
 
 const hunt = process.env.ROADENG_HUNT
 const have = (...paths: string[]) => !!hunt && paths.every((p) => existsSync(join(hunt, p)))

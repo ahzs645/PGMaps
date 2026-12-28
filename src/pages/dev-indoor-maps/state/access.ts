@@ -41,6 +41,7 @@ import outagesUrl from '../out-of-service.json?url'
 import { floorOf, planOf } from '../routeGraph'
 import { shippedRules } from '../shippedRules'
 import { campusAtom, floorAtom, interiorAtom, routeWorkerAtom } from './web'
+import { sha256Hex } from '@/lib/sha256'
 
 const failed = (error: unknown) => (error instanceof Error ? error : new Error('The door times could not be opened.'))
 type SavedAccess = { hash: string; rules: AccessRules }
@@ -55,10 +56,10 @@ const readAccessAtom = toolRuntime
         try: async (signal): Promise<SavedAccess> => {
           const read = await Promise.all(accessLists.map((list) => files.bytes(urls[list], signal)))
           const all = new Uint8Array(await new Blob(read as Uint8Array<ArrayBuffer>[]).arrayBuffer())
-          const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', all))
+          const hash = await sha256Hex(all)
           const lists = read.map((bytes) => readAccess(JSON.parse(new TextDecoder().decode(bytes))))
           return {
-            hash: Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join(''),
+            hash,
             rules: Object.assign({}, noAccess, ...lists) as AccessRules,
           }
         },

@@ -19,6 +19,7 @@ import { firstSeenLabel } from './render'
 import { readIndexBands } from './resample'
 import { SentinelError, type LonLatBounds, type SentinelScene } from '@/lib/sentinel2/stac'
 import { SCL_CLEAR, SENTINEL_NATIVE_PIXEL_M, utm, type RasterReader, type SceneWindow } from '@/lib/sentinel2/window'
+import { median } from '@/lib/median'
 
 export type AreaGeometry = GeoJSON.Polygon | GeoJSON.MultiPolygon
 
@@ -281,18 +282,12 @@ export type SeriesDrop = {
 const clearByDate = (points: readonly SeriesPoint[]) =>
   points.filter((point) => point.mean !== null && !point.gap).sort((a, b) => a.datetime.localeCompare(b.datetime))
 
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b)
-  const middle = sorted.length >> 1
-  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
-}
-
 /** The level fall at each split between consecutive clear scenes, and the pair's own fall. */
 function splits(clear: readonly SeriesPoint[]) {
   const values = clear.map((point) => point.mean!)
   return values.slice(1).map((value, k) => {
     const i = k + 1
-    return { i, step: values[i - 1] - value, fall: median(values.slice(0, i)) - median(values.slice(i)) }
+    return { i, step: values[i - 1] - value, fall: median(values.slice(0, i))! - median(values.slice(i))! }
   })
 }
 

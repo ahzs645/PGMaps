@@ -7,8 +7,10 @@
  *
  * No DOM and no network: the file is passed in.
  */
+import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
+
 export async function blobTiff(file: Blob) {
-  const { BaseClient, fromCustomClient } = await import('geotiff')
+  const { BaseClient, fromCustomClient } = await openGeoTiffModule()
   class BlobClient extends BaseClient {
     async request(options?: { headers?: HeadersInit }) {
       const range = /bytes=(\d+)-(\d+)/.exec(new Headers(options?.headers).get('Range') ?? '')

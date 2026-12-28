@@ -89,6 +89,7 @@ import {
 import type { Coordinate } from './types'
 import { DEFAULT_CABLE_RULE, validateCableRule, type CableCoverageRule } from './cableCoverageRule'
 import { resolveLandings, type LandingInput, type ResolvedLanding } from './extractionLandings'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 type XY = [number, number]
 
@@ -1349,13 +1350,7 @@ export function maskPolygons(sg: SkidGrid, inMask: (index: number) => boolean): 
     return sum / 2
   }
   const inside = (p: XY, ring: XY[]) => {
-    let hit = false
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [ax, ay] = ring[j],
-        [bx, by] = ring[i]
-      if (ay > p[1] !== by > p[1] && p[0] < ax + ((p[1] - ay) * (bx - ax)) / (by - ay)) hit = !hit
-    }
-    return hit
+    return pointInRing(p[0], p[1], ring)
   }
   // Outer rings run anticlockwise (the mask on their left), holes clockwise.
   const outers = rings.filter((ring) => area(ring) > 0).map((ring) => ({ ring, area: area(ring), holes: [] as XY[][] }))

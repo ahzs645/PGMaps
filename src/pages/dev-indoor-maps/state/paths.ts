@@ -30,6 +30,7 @@ import trailsUrl from '../trails.json?url'
 import roadsUrl from '../unbc-roads.geojson?url'
 import { createWalking, type TrailPacket, type Walking, type XY } from '../walking'
 import { campusAtom } from './web'
+import { sha256Hex } from '@/lib/sha256'
 
 const failed = (error: unknown) => (error instanceof Error ? error : new Error('The paths could not be opened.'))
 type SavedPaths = { hash: string; edits: PathEdits }
@@ -50,10 +51,10 @@ const readPathsAtom = toolRuntime
           ])
           const edits = readEdits(JSON.parse(new TextDecoder().decode(bytes)))
           if (!edits) throw Error('The project’s path changes could not be read.')
-          const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))
+          const hash = await sha256Hex(bytes)
           const walks = createWalking(packet, paths, approaches).reviewed
           return {
-            saved: { hash: Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join(''), edits } as SavedPaths,
+            saved: { hash, edits } as SavedPaths,
             walks,
             held: heldPlaces(walks, approaches),
             roads: readRoads(roads),

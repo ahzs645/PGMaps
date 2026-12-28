@@ -1,9 +1,8 @@
 import { logoDataUrl, type BrandFace, type BrandRecord, type ExportBrand, type UploadedLogo } from './model'
 import { exportLook, type ReportLook } from './reportLook'
 import { lookCss } from './reportLookCss'
+import { escapeHtml } from '@/lib/escapeHtml'
 
-export const escapeHtml = (value: string) =>
-  value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 const quoted = (value: string) =>
   '"' + value.replace(/[<>"\\\n\r\f]/g, (c) => '\\' + c.charCodeAt(0).toString(16) + ' ') + '"'
 function fontFamily(face: BrandFace) {

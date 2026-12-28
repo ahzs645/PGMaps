@@ -7,6 +7,7 @@ import {
 } from '@pgmaps/geo-toolkit/calculations/corridor-geometry'
 import type { RiskLevel } from '@pgmaps/geo-toolkit/calculations/watch'
 import type { Intervention, Point, TwinCondition, TwinLine, TwinSite } from './model'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export interface Exposure {
   line: string
@@ -39,12 +40,7 @@ const reaches: Partial<Record<TwinCondition['kind'], number>> = {
 }
 const STEP = 200
 export const inside = ([x, y]: Point, ring: readonly Point[]) => {
-  let odd = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [[ax, ay], [bx, by]] = [ring[i], ring[j]]
-    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) odd = !odd
-  }
-  return odd
+  return pointInRing(x, y, ring)
 }
 
 /** Where a fire's edge and an asset's lines are closest: the edge, the line, and how far apart. */

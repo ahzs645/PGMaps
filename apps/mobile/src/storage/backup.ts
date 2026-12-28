@@ -9,6 +9,7 @@ import { backupState, restoreState, statePhotos, type RestoreSummary } from './b
 import { photoFile } from './expoStorage'
 import { cipher } from './cipher'
 import { parseAppState, serializeAppState, type AppState } from './state'
+import { localDayOf } from '@/lib/localDay'
 
 const STATE = 'field.json'
 const LIBRARY = 'library.json'
@@ -27,7 +28,7 @@ export interface MadeBackup {
 
 export async function makeBackup(state: AppState, progress: (label: string) => void): Promise<MadeBackup> {
   const code = newBackupCode(cipher)
-  const day = new Date().toISOString().slice(0, 10)
+  const day = localDayOf()
   const file = new File(Paths.cache, 'PGMaps-Field-' + day + BACKUP_EXTENSION)
   if (file.exists) file.delete()
   file.create()

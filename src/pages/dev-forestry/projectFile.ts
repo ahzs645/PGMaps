@@ -17,6 +17,7 @@ import { parseScene, serializeScene, type ForestryScene } from './scene'
 import { sceneFingerprint } from './sceneInput'
 import { earlierCaptureCount } from './viewsOfInterest'
 import { OWN_RECIPE_PREFIX } from './viaReport/userRecipes'
+import { toBase64, fromBase64 } from '@/lib/bytes'
 
 export const PROJECT_FORMAT = 'pgmaps-visual-quality-project'
 export const PROJECT_VERSION = 1
@@ -88,19 +89,6 @@ async function through(bytes: Uint8Array, stream: { readable: ReadableStream; wr
 }
 const gzip = (bytes: Uint8Array) => through(bytes, new CompressionStream('gzip'))
 const gunzip = (bytes: Uint8Array) => through(bytes, new DecompressionStream('gzip'))
-
-export function toBase64(bytes: Uint8Array): string {
-  let binary = ''
-  const step = 0x8000
-  for (let i = 0; i < bytes.length; i += step) binary += String.fromCharCode(...bytes.subarray(i, i + step))
-  return btoa(binary)
-}
-export function fromBase64(text: string): Uint8Array {
-  const binary = atob(text)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-  return bytes
-}
 
 /** `value` as plain JSON: typed arrays gzipped, sets and maps spelled out, functions and `undefined` left out. */
 async function pack(value: unknown): Promise<unknown> {

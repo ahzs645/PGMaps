@@ -13,8 +13,9 @@ import type { StrokeStyle } from '@/lib/mapSheet/drawOps'
 import type { IconId } from '@/lib/mapSheet/icons'
 import type { AreaSymbol, LineMarker, LineSymbol, OutlineLayer, PointSymbol, SheetSymbol } from '@/lib/mapSheet/symbols'
 import { base64Utf8, iconSvg } from '../iconGeometry'
-import { el, escapeXml, num, type XmlNodeSpec } from '../xml'
+import { el, num, type XmlNodeSpec } from '../xml'
 import { optionMap, qgisColor, type OptionValue } from './qgisXml'
+import { escapeXml } from '@/lib/escapeXml'
 
 export type QgisSymbolType = 'line' | 'fill' | 'marker'
 

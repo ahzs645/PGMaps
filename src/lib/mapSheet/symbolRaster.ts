@@ -14,6 +14,7 @@
 import { organicHatchRecipe, organicHatchTile, sdfPatternAlpha } from '@pgmaps/geo-toolkit/patterns'
 import { ICONS, type IconId, type IconPaint, type IconPart } from './icons'
 import type { AreaSymbol } from './symbols'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 /** CSS pixels per point. */
 export const PX_PER_PT = 96 / 72
@@ -75,16 +76,6 @@ function segmentDistance(x: number, y: number, ax: number, ay: number, bx: numbe
   return Math.hypot(x - (ax + dx * t), y - (ay + dy * t))
 }
 
-function insidePolygon(x: number, y: number, points: readonly (readonly [number, number])[]) {
-  let inside = false
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const [xi, yi] = points[i],
-      [xj, yj] = points[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
-}
-
 type Colors = { primary: string; secondary?: string }
 const resolve = (value: IconPaint | undefined, colors: Colors) =>
   value === undefined
@@ -144,7 +135,7 @@ function paintIcon(
       } else {
         const points = part.points
         if (fillColor && part.closed)
-          paint(image, fillColor, 1, (x, y) => near(x, y, (u, v) => insidePolygon(u, v, points)))
+          paint(image, fillColor, 1, (x, y) => near(x, y, (u, v) => pointInRing(u, v, points)))
         if (strokeColor && half > 0) {
           const segments = part.closed ? [...points, points[0]] : points
           paint(image, strokeColor, 1, (x, y) =>

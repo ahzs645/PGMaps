@@ -540,7 +540,8 @@ export function analyse(saved, { grids, clouds }, views, maplibregl) {
           className: 'wide',
           onclick: () => {
             if (!profile) return
-            const quoted = (text) => `"${text.replaceAll('"', '""')}"`
+            // The quote mark keeps a spreadsheet from running a layer's name as a formula, as `src/lib/csv.ts` does.
+            const quoted = (text) => `"${text.replace(/^\s*(?=[=+@-])/, "'$&").replaceAll('"', '""')}"`
             const shown = profile.charts.flatMap(({ lines }) => lines)
             const head = [
               'metres',

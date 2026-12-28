@@ -24,8 +24,8 @@ import type { PlanRoad } from '@/lib/forestry/planRoad'
 import { planRoadReadAtom } from '../state/crossingReads'
 import { usePanelRead } from '@/lib/state/web/hooks'
 import { DEFAULT_CORRIDOR_M, MAX_CORRIDOR_M, type Corridor } from './mappedRead'
+import { localDayOf } from '@/lib/localDay'
 
-const today = () => new Date().toISOString().slice(0, 10)
 const metres = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
 
 const IDLE: CrossingReadState = { status: 'idle' }
@@ -289,7 +289,7 @@ export function CrossingReads({
         await file.text(),
         file.name,
         { block: block.id, schedule, shape: shape.id, footprint: signature, geometry: shape.geometry },
-        today(),
+        localDayOf(),
       )
       edit((p) => saveCrossingRead(p, read))
       setDesignerNote(

@@ -11,6 +11,7 @@ import type { SpeciesContext, SpeciesData } from '../../species'
 import { checkVriVolumeData, type VriVolumeData } from '../../volume/vri'
 import { readFamily } from '@/lib/state/reads'
 import { timedRead } from '../reads'
+import { sha256Hex } from '@/lib/sha256'
 
 export interface WorkflowProducts {
   workflows: WorkflowData
@@ -35,8 +36,6 @@ export interface WorkflowRequest {
   attempt: number
 }
 
-const hex = (digest: ArrayBuffer) => Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
-
 /**
  * The analysis workflows (`useWorkflowData`), every product checked against the source, the
  * checksums and each other, as before: 30 s.
@@ -50,8 +49,7 @@ export const workflowReadAtom = readFamily('lidar:workflows', (request: Workflow
         const response = await fetch(url, { signal })
         if (!response.ok) throw Error('Workflow data unavailable')
         const body = await response.text()
-        if (url === urls.forestry || url === urls.species)
-          digests[url] = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body)))
+        if (url === urls.forestry || url === urls.species) digests[url] = await sha256Hex(body)
         return JSON.parse(body)
       }
       const [workflows, models, checksums, forestry, heatmaps, species, speciesContext] = (await Promise.all([

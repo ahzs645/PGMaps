@@ -6,6 +6,8 @@ import { loadBrandFonts } from 'brandkit/fonts'
 import { object } from '../lib/jsonGuards'
 import { parseBrandProfile, parseBrandRecord, parseLogo, type BrandFont, type BrandRecord } from './model'
 import { reportLookFromBrand } from './reportLook'
+import { sha256Hex } from '@/lib/sha256'
+import { toBase64 } from '@/lib/bytes'
 
 const MAX_ZIP = 32 * 1024 * 1024,
   MAX_EXPANDED = 64 * 1024 * 1024
@@ -15,12 +17,6 @@ const library = import.meta.glob('../../vendor/brandkit/library/fonts/**/*', {
 }) as Record<string, () => Promise<string>>
 const decode = (bytes: Uint8Array) => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as unknown
 const buffer = (bytes: Uint8Array) => bytes.slice().buffer as ArrayBuffer
-const hex = (data: ArrayBuffer) => [...new Uint8Array(data)].map((n) => n.toString(16).padStart(2, '0')).join('')
-const base64 = (bytes: Uint8Array) => {
-  let result = ''
-  for (let i = 0; i < bytes.length; i += 8192) result += String.fromCharCode(...bytes.subarray(i, i + 8192))
-  return btoa(result)
-}
 
 /** Inspect declared sizes and paths before allocating each expanded member. Nothing is extracted or executed. */
 export function brandArchive(bytes: Uint8Array) {
@@ -44,7 +40,7 @@ export function brandArchive(bytes: Uint8Array) {
 export async function importBrand(file: File): Promise<BrandRecord> {
   if (file.size > MAX_ZIP) throw Error('Choose a brand file smaller than 32 MB.')
   const bytes = new Uint8Array(await file.arrayBuffer())
-  const key = hex(await crypto.subtle.digest('SHA-256', buffer(bytes)))
+  const key = await sha256Hex(bytes)
   if (/\.json$/i.test(file.name)) {
     if (bytes.length > 4 * 1024 * 1024) throw Error('The consumer profile exceeds 4 MB.')
     return parseBrandRecord({ key, profile: parseBrandProfile(decode(bytes)), fonts: [], notices: [] })
@@ -86,7 +82,7 @@ export async function importBrand(file: File): Promise<BrandRecord> {
     if (!response.ok) throw Error('The shared Brandkit font could not be loaded.')
     const data = await response.arrayBuffer()
     const expected = (selected.manifest?.library as Record<string, string> | undefined)?.[path]
-    if (expected && hex(await crypto.subtle.digest('SHA-256', data)) !== expected)
+    if (expected && (await sha256Hex(data)) !== expected)
       throw Error('The pack requires another version of its shared font. Export a complete pack from Brandkit.')
     return data
   }
@@ -121,7 +117,7 @@ export async function importBrand(file: File): Promise<BrandRecord> {
       weight: Number(font.weight ?? 400),
       style: String(font.style ?? 'normal'),
       file: font.file,
-      dataUrl: `data:font/${format};base64,${base64(data)}`,
+      dataUrl: `data:font/${format};base64,${toBase64(data)}`,
     })
   }
   const notices = [...selected.files]

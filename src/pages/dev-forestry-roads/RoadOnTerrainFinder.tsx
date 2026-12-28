@@ -36,6 +36,7 @@ import type { Coordinate } from './types'
 import type { RoadWorkspace } from './useRoadWorkspace'
 import { describeVegetationEvidence } from './vegetationEvidence'
 import { useVegetationEvidence } from './vegetationEvidenceStore'
+import { localDayOf } from '@/lib/localDay'
 
 const CANDIDATE_COLOR = '#7c3aed'
 const PHASES: Record<RoadFindProgress['phase'], string> = {
@@ -224,9 +225,7 @@ export function RoadOnTerrainFinder({
           foundPercent: Math.round(r.foundShare * 100),
           terrainName: project.terrain.name.slice(0, 300),
         },
-        ...(reviewer.trim()
-          ? { review: { reviewer: reviewer.trim().slice(0, 200), reviewedAt: new Date().toISOString().slice(0, 10) } }
-          : {}),
+        ...(reviewer.trim() ? { review: { reviewer: reviewer.trim().slice(0, 200), reviewedAt: localDayOf() } } : {}),
       }
       w.update((p) =>
         parseProject({

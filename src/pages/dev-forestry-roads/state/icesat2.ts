@@ -17,8 +17,8 @@ import { fetchGroundPhotons, granuleDate } from '@/lib/forestry/canopy/sliderule
 import { Fetch, GeoTiff } from '@/lib/state/services'
 import { toolRuntime } from '@/lib/state/runtime'
 import { icesat2Check, type Icesat2CheckResult } from '../canopy/icesat2Check'
-import { isoDate } from '../projectIssue'
 import type { TerrainMetadata } from '../types'
+import { localDayOf } from '@/lib/localDay'
 
 export type Icesat2Run =
   | { status: 'running'; startedAt: number; bytes: number; stage: string }
@@ -97,7 +97,7 @@ export const icesat2CheckAtom = Atom.family((key: string) =>
           terrainName: ask.terrainName,
           terrainDatum: ask.terrainDatum,
           box: ask.box,
-          checkedOn: isoDate(new Date(finishedAt)),
+          checkedOn: localDayOf(new Date(finishedAt)),
           seconds: (finishedAt - startedAt) / 1000,
         })
         get.set(run, { status: 'done', result: checked })

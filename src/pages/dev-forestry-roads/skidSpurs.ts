@@ -36,6 +36,7 @@ import {
   type SkidRoad,
 } from './skidReach'
 import type { ContextFeature, Coordinate, RoadSettings, TerrainSource } from './types'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 type XY = [number, number]
 
@@ -333,13 +334,7 @@ function streamCrossings(line: readonly XY[], streams: readonly XY[][]): number 
 }
 
 const inRing = (p: XY, ring: readonly XY[]) => {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, ay] = ring[i],
-      [bx, by] = ring[j]
-    if (ay > p[1] !== by > p[1] && p[0] < ((bx - ax) * (p[1] - ay)) / (by - ay) + ax) inside = !inside
-  }
-  return inside
+  return pointInRing(p[0], p[1], ring)
 }
 
 /** Points of a convex hull, for the farthest-point test of an aim. */

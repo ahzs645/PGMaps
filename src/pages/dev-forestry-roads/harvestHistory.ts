@@ -9,6 +9,7 @@ import {
   type HarvestEvidence,
 } from '@/lib/forestry/bcHarvest'
 import type { ContextFeature } from './types'
+import { object } from '@/lib/jsonGuards'
 
 export const MAX_HARVEST_FEATURES = 500
 export const MAX_HARVEST_VERTICES = 50_000
@@ -16,10 +17,6 @@ export const MAX_HARVEST_QUERY_SPAN = 0.3
 export const MAX_HARVEST_RESPONSE_BYTES = 10 * 1024 * 1024
 export const MAX_NEARBY_ROAD_CHECKS = 2_000_000
 
-function record(raw: unknown, label: string): Record<string, unknown> {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error(`${label} must be an object.`)
-  return raw as Record<string, unknown>
-}
 function optionalText(value: unknown, label: string, max = 1000): string | undefined {
   if (value == null || value === '') return undefined
   if (typeof value !== 'string' || !value.trim() || value.length > max)
@@ -90,17 +87,17 @@ export function importHarvestHistory(
       throw Error('Cutblock GeoJSON is not valid JSON.')
     }
   }
-  const root = record(raw, 'Cutblock GeoJSON')
+  const root = object(raw, 'Cutblock GeoJSON')
   if (root.error)
-    throw Error(String(record(root.error, 'BC harvest error').message ?? 'The BC harvest service rejected the query.'))
+    throw Error(String(object(root.error, 'BC harvest error').message ?? 'The BC harvest service rejected the query.'))
   if (
     root.exceededTransferLimit === true ||
-    (root.properties && record(root.properties, 'Collection properties').exceededTransferLimit === true)
+    (root.properties && object(root.properties, 'Collection properties').exceededTransferLimit === true)
   )
     throw Error('The harvest query reached its record limit; narrow the extent.')
   if (root.crs !== undefined) {
-    const crs = record(root.crs, 'GeoJSON CRS'),
-      props = record(crs.properties, 'CRS properties')
+    const crs = object(root.crs, 'GeoJSON CRS'),
+      props = object(crs.properties, 'CRS properties')
     if (
       crs.type !== 'name' ||
       !['urn:ogc:def:crs:OGC:1.3:CRS84', 'urn:ogc:def:crs:EPSG::4326', 'EPSG:4326'].includes(String(props.name))
@@ -113,15 +110,15 @@ export function importHarvestHistory(
   const result: ContextFeature[] = []
   let vertices = 0
   for (const rawFeature of input) {
-    const f = record(rawFeature, 'Cutblock feature')
+    const f = object(rawFeature, 'Cutblock feature')
     if (f !== root && f.crs !== undefined)
       throw Error('Per-feature CRS is not supported; reproject all cutblocks to WGS84.')
-    const geometry = f.type === 'Feature' ? record(f.geometry, 'Cutblock geometry') : f
+    const geometry = f.type === 'Feature' ? object(f.geometry, 'Cutblock geometry') : f
     if (geometry.crs !== undefined && geometry !== root)
       throw Error('Geometry-level CRS is not supported; reproject all cutblocks to WGS84.')
     if (!['Polygon', 'MultiPolygon'].includes(String(geometry.type)))
       throw Error('Cutblock imports require Polygon or MultiPolygon geometry.')
-    const properties = f.type === 'Feature' && f.properties != null ? record(f.properties, 'Cutblock properties') : {}
+    const properties = f.type === 'Feature' && f.properties != null ? object(f.properties, 'Cutblock properties') : {}
     if (properties.kind !== undefined && properties.kind !== 'harvest')
       throw Error('Import only harvest polygons in the cutblock history panel.')
     const isBc =

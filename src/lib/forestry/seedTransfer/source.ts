@@ -14,7 +14,8 @@ import {
   type SeedlotRow,
   type TransferRow,
 } from './cbst'
-import { pointInPolygons, queryFgb, type ReadRange } from './fgb'
+import { queryFgb, type ReadRange } from './fgb'
+import { pointInPolygons } from '@/lib/geo/pointInRing'
 
 export const CBST_TOOL_URL = 'https://bcgov.github.io/nr-seedtransfer-map/index.html'
 export const CBST_DATA_BASE = 'https://bcgov.github.io/nr-seedtransfer-map/Version_7_0/'
@@ -114,7 +115,7 @@ export async function variantAt(read: ReadRange, longitude: number, latitude: nu
     maxX: longitude + POINT_BOX,
     maxY: latitude + POINT_BOX,
   })
-  const hit = features.find((feature) => pointInPolygons(feature.polygons, longitude, latitude))
+  const hit = features.find((feature) => pointInPolygons(longitude, latitude, feature.polygons))
   const label = hit?.properties.map_label
   return typeof label === 'string' && label ? label : null
 }

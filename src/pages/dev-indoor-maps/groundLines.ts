@@ -1,3 +1,5 @@
+import { pointInRings } from '@/lib/geo/pointInRing'
+
 /**
  * The fine lines of the ground in "Real materials" that follow from its shapes: the joints across the concrete
  * sidewalks, and where grass meets a walk and creeps over its edge. A picture that repeats cannot turn with each walk,
@@ -37,14 +39,7 @@ const area = (ring: XY[]) =>
     return sum + (ax * by - bx * ay) / 2
   }, 0)
 const holds = (rings: XY[][], x: number, y: number) => {
-  let odd = false
-  for (const ring of rings)
-    for (let i = 1; i < ring.length; i++) {
-      const [ax, ay] = ring[i - 1]
-      const [bx, by] = ring[i]
-      if (ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) odd = !odd
-    }
-  return odd
+  return pointInRings(x, y, rings)
 }
 
 /** Straight across the walk from one side to the other, wherever its two sides run together. */

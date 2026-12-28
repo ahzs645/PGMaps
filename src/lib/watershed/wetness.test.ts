@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Coordinate, SurfaceGrid } from './surfaceGrid'
 import { hornSlope, MIN_TAN_SLOPE, screenWetness, wetnessIndex, type WetnessGrid } from './wetness'
+import { seededRandom } from '@/lib/seededRandom'
 
 function grid(width: number, height: number, cellM: number, z: (row: number, col: number) => number): SurfaceGrid {
   const values = new Float64Array(width * height)
@@ -74,20 +75,10 @@ describe('wetness screen along a road', () => {
   })
 })
 
-/** Seeded uniform [0, 1) (mulberry32), so the statistical checks below are fixed numbers, not flaky. */
-function random(seed: number) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
 /** A wetness grid whose TWI is i.i.d. noise: no cell is wetter than another for any reason. */
 function noiseWetness(width: number, height: number, cellM: number, seed: number): WetnessGrid {
   const g = grid(width, height, cellM, () => 0)
-  const next = random(seed),
+  const next = seededRandom(seed),
     twi = new Float64Array(width * height)
   for (let i = 0; i < twi.length; i++) twi[i] = next() * 10
   return { grid: g, twi, slope: new Float64Array(twi.length), sca: new Float64Array(twi.length) }
@@ -137,7 +128,7 @@ describe('wetness screen ranks like against like', () => {
   it('still flags a wet hollow crossing a road on rough terrain', () => {
     // A gentle slope with half a metre of random roughness, and a shallow hollow (a 4 m deep
     // Gaussian trough along x = 200) running downslope across the road at row 60.
-    const next = random(11)
+    const next = seededRandom(11)
     const rough = grid(
       100,
       100,
