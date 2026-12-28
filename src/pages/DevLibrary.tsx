@@ -2,6 +2,9 @@ import { INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
 import sentinelStudy from './dev-sentinel-lab/study.json'
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
+  Accessibility,
+  Bike,
+  Trees,
   Caravan,
   Waves,
   RadioTower,
@@ -238,6 +241,47 @@ const devEntries: DevEntry[] = [
     color: 'bg-rose-700',
     label: '/dev/drillholes',
     subpages: [{ label: 'Interpolation checks', href: '/dev/drillholes?check=1' }],
+  },
+  {
+    title: 'City access',
+    description:
+      'Who in Prince George can reach shops, a doctor, schools and campuses without a car, who misses out, what would help, and which proposed cycle links to build first.',
+    href: '/dev/access',
+    icon: MapPinned,
+    color: 'bg-blue-700',
+    label: '/dev/access',
+    subpages: [
+      { label: 'Who misses out', href: '/dev/access?view=who' },
+      { label: 'What would help', href: '/dev/access?view=help' },
+      { label: 'Build order', href: '/dev/access?view=build' },
+    ],
+  },
+  {
+    title: 'Bike parking',
+    description:
+      'Where secure bike parking would serve the most doors downtown, on two campuses and at the hospital, in stages.',
+    href: '/dev/bike-parking',
+    icon: Bike,
+    color: 'bg-blue-700',
+    label: '/dev/bike-parking',
+  },
+  {
+    title: 'Sidewalks',
+    description:
+      'How steep and how wide each Prince George sidewalk is for a wheelchair, a pram or a walker, where there is none, and what nobody has recorded.',
+    href: '/dev/sidewalks',
+    icon: Accessibility,
+    color: 'bg-red-700',
+    label: '/dev/sidewalks',
+  },
+  {
+    title: 'Tree change',
+    description:
+      'Which trees stood, went and came in one Prince George neighbourhood between two LiDAR surveys, each with a number that lasts.',
+    href: '/dev/tree-change',
+    icon: Trees,
+    color: 'bg-green-700',
+    label: '/dev/tree-change',
   },
   {
     title: 'Walking distance',
