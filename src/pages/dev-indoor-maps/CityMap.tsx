@@ -63,7 +63,7 @@ import { isBump } from './bumpPieces'
 import { marksOfYear, markThings } from './markThings'
 import { sceneryThings } from './sceneryPieces'
 import { signThing, stands } from './signPieces'
-import { STANDING_SINCE } from './standing'
+import { STANDING_SINCE, standingPieces } from './standing'
 import { treeThing } from './treePieces'
 import { buildingLookAtom } from './state/buildingLook'
 import { labelsOffAtom } from './state/mapLabels'
@@ -680,18 +680,10 @@ export default function CityMap({
   const tapShut = accessEditor?.onTap ?? setTapped
   const [refit, setRefit] = useState<{ from: Aim; aim: Aim }>()
   const floors = useRef<FloorPicker>(null)
-  const standing = useRef<Float32Array | undefined>(undefined)
+  const [standing] = useState(standingPieces)
   const whole = useRef<WholeBuildings>({})
   const keepWhole = useCallback((buildings: WholeBuildings) => {
     whole.current = { ...whole.current, ...buildings }
-  }, [])
-  const stood = useRef<Record<string, Float32Array | undefined>>({})
-  const keepStanding = useCallback((layer: string, vertices?: Float32Array) => {
-    stood.current[layer] = vertices
-    const all = Object.values(stood.current).filter((own) => own !== undefined)
-    const joined = new Float32Array(all.reduce((sum, { length }) => sum + length, 0))
-    all.reduce((from, own) => (joined.set(own, from), from + own.length), 0)
-    standing.current = all.length ? joined : undefined
   }, [])
   // A visitor's are left out until they are asked for. The editor has its own switches, in its Layers menu.
   const ownShown = {
@@ -1015,7 +1007,7 @@ export default function CityMap({
             <CampusModel
               fit={fit}
               floors={floors}
-              onStanding={keepStanding}
+              onStanding={standing.keep}
               onWhole={keepWhole}
               dark={dark && base === 'map'}
               upperWalk={data.upperWalk ?? editedDeck}

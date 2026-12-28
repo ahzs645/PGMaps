@@ -44,6 +44,13 @@ export function useBuildingMaterials(): Materials | undefined {
   return AsyncResult.isSuccess(loaded) ? loaded.value : undefined
 }
 
+/** Whether the chosen materials are still on their way. They no longer are once they failed to come. */
+export function useMaterialsComing() {
+  const look = useAtomValue(buildingLookAtom)
+  const loaded = useAtomValue(look === 'real' ? buildingMaterialsAtom : buildingMaterialsIdle)
+  return look === 'real' && AsyncResult.isInitial(loaded)
+}
+
 type Inside = typeof import('../indoorMaterials')
 /** The materials of the floors, which load with the choice once the map is close enough to see inside. */
 const indoorMaterialsAtom = toolRuntime
