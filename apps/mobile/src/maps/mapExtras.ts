@@ -1,5 +1,6 @@
 import { inReportRange, validRange, type Range } from '@/lib/mapApps/reportRange'
 import { explorerLayers } from '@/lib/mapApps/explorer'
+import { DEFAULT_PARK_LAYERS } from '@/maps/parks/constants'
 import { EXPLORER_DATASETS, datasetById, explorerHeatColors } from '@/maps/explorer/constants'
 import type { ExplorerDatasetId } from '@/maps/explorer/types'
 import type { MapAppId } from '@/lib/mapApps/catalogue'
@@ -13,6 +14,7 @@ import {
 } from '@/maps/networks/wirelessCoverage'
 import { readDataset, type Dataset } from './datasets'
 import { transitRoutes } from './local'
+import { withParams } from './mapLink'
 import { reader } from './source'
 
 export type ExtraId = Exclude<ExplorerDatasetId, keyof typeof explorerLayers>
@@ -79,6 +81,26 @@ export function linkedExplorerLayers(datasets?: readonly string[]) {
     hidden: Object.entries(explorerLayers).flatMap(([id, { layer }]) => (shown(id) ? [] : [layer])),
     extra: explorerOptions.flatMap(({ id }) => (shown(id) ? [id] : [])),
   }
+}
+
+const parkLayers = { parks: 'Parks', trails: 'Trails', amenities: 'Amenities' } as const
+
+/** The Parks layers off the map: those a link leaves out, or those off when the site's Parks map opens. */
+export function hiddenParkLayers(asked?: string | null): string[] {
+  const listed = asked?.split(',').filter(Boolean)
+  const shown: readonly string[] = listed?.length ? listed : DEFAULT_PARK_LAYERS
+  return Object.entries(parkLayers).flatMap(([id, layer]) => (shown.includes(id) ? [] : [layer]))
+}
+
+/** Which layers a map opens without. */
+export const openingHidden = (map: string): string[] => (map === 'parks' ? hiddenParkLayers() : [])
+
+/** The Parks map with the layers on show. A link cannot name a map with none. */
+export function parksWebLink(url: string, hidden: readonly string[]) {
+  const shown = Object.entries(parkLayers).flatMap(([id, layer]) => (hidden.includes(layer) ? [] : [id]))
+  return withParams(url, (params) => {
+    if (shown.length && shown.join(',') !== DEFAULT_PARK_LAYERS.join(',')) params.set('layers', shown.join(','))
+  })
 }
 
 /** Carry public filter choices to /explorer. Never add personal search text or local data. */

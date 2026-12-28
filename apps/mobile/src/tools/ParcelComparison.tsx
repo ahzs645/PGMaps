@@ -2,7 +2,12 @@ import { FieldGroup, ListItem, Picker, RNHostView, Text } from '@expo/ui'
 import { useMemo, useState } from 'react'
 import Svg, { Path, Line, Text as SvgText } from 'react-native-svg'
 import type { Shape } from '@/lib/geo/albersOverlay'
-import { captureLabel, historicalExhibit, type ComparisonSide } from '@/maps/bcassessment/bylaws/parcelComparisonCore'
+import {
+  captureLabel,
+  defaultComparisonFrom,
+  historicalExhibit,
+  type ComparisonSide,
+} from '@/maps/bcassessment/bylaws/parcelComparisonCore'
 import { parcelDrawing, polygons, zoneColor } from '@/maps/bcassessment/bylaws/parcelDrawing'
 import type { BylawLink } from '@/maps/bcassessment/bylaws/sources'
 import { cityDates, compareDates, type Site, type DatedPair } from './parcelReads'
@@ -66,9 +71,9 @@ function Diagram({ side, shapes, source }: { side: ComparisonSide; shapes: Shape
 export function ParcelComparison({ site, source }: { site: Site; source: Source }) {
   const dates = useRead('city', cityDates)
   const exhibit = useMemo(() => historicalExhibit(site.pid), [site.pid])
-  const [from, choose] = useState(exhibit ? 'exhibit' : '')
+  const [from, choose] = useState('')
   const [to, until] = useState('live')
-  const start = from || dates.value?.[0]?.observedAt || ''
+  const start = from || defaultComparisonFrom(dates.value, exhibit)
   const pair = useMemo((): DatedPair | undefined => {
     const earlier = start === 'exhibit' ? 'exhibit' : dates.value?.find((e) => e.observedAt === start)
     const later = to === 'live' ? 'live' : dates.value?.find((e) => e.observedAt === to)

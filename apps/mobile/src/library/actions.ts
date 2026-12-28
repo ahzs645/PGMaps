@@ -1,5 +1,6 @@
 // Sharing a library list from the phone, and reading what comes in: a link or a picked file.
 import type { File } from 'expo-file-system'
+import { fetch as expoFetch } from 'expo/fetch'
 import * as Sharing from 'expo-sharing'
 import { Alert, Share } from 'react-native'
 import { isFitFile } from '@/lib/fieldNotes/watch'
@@ -8,7 +9,8 @@ import { listShareFile, shareList, type SharedList } from '@/lib/library/share'
 import { readSkiRoute, type SharedSkiRoute } from '@/lib/share/skiRoute'
 import { readShareAsList } from '@/lib/trips/share'
 import { SiteTripError, fetchSiteTrip, tripSite } from '@/lib/trips/site'
-import type { LibraryList } from '@/lib/library/model'
+import type { LibraryItem, LibraryList } from '@/lib/library/model'
+import { libraryGpx } from '@/lib/library/gpxExport'
 import { listToShare } from '@/lib/library/privacy'
 import { SHARE_ALL, describeLeftOut, type SharePrivacy } from '@/lib/share/privacy'
 import type { LibraryStore } from '@/lib/library/store'
@@ -17,6 +19,7 @@ import { readDocument } from '../native/documents'
 import { parseKml } from '../shared/roadDesigner'
 import { writeExport } from '../storage/expoStorage'
 import { shareOrigins } from './links'
+import { downloadTrail, trailAddress } from '@/lib/library/links/trailDownload'
 
 /** What came in, before anything is saved. */
 export type PendingImport =
@@ -24,7 +27,7 @@ export type PendingImport =
   | { kind: 'file'; name: string; read: ReadItems }
 
 /** A share link holds its list or trip. A site's plain address is asked for the trip it publishes. */
-export async function readLibraryAddress(text: string, fetcher: typeof fetch = fetch): Promise<PendingImport> {
+export async function readLibraryAddress(text: string, fetcher?: typeof fetch): Promise<PendingImport> {
   const at = text.indexOf(SHARE_FRAGMENT)
   if (at >= 0) {
     const envelope = readShareLink(text.slice(at).trim(), shareOrigins())
@@ -34,10 +37,12 @@ export async function readLibraryAddress(text: string, fetcher: typeof fetch = f
     }
     return { kind: 'share', read: readShareAsList(envelope) }
   }
+  const trail = trailAddress(text)
+  if (trail) return { kind: 'file', name: trail.name, read: await downloadTrail(trail, fetcher ?? expoFetch) }
   const site = tripSite(text)
-  if (!site) throw Error('Paste a trip or list link, or the address of a site that shares its trip.')
+  if (!site) throw Error('Paste an HTTPS GPX link, a Hiking Prince George trail page, or a shared trip or list.')
   try {
-    return { kind: 'share', read: readShareAsList(await fetchSiteTrip(site, fetcher)) }
+    return { kind: 'share', read: readShareAsList(await fetchSiteTrip(site, fetcher ?? fetch)) }
   } catch (e) {
     if (e instanceof SiteTripError)
       throw Error(e.message + ' Open the site in your browser and choose Open in PGMaps there, if it has it.')
@@ -101,6 +106,15 @@ export async function shareLibraryFile(store: LibraryStore, full: LibraryList, p
   const uri = await writeExport(file.name, file.text)
   await Sharing.shareAsync(uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'Share list' })
   return describeLeftOut(left) || undefined
+}
+
+export async function exportLibraryGpx(items: readonly LibraryItem[], name: string, privacy: SharePrivacy) {
+  const { file, message } = libraryGpx(items, name, privacy)
+  if (!file) throw Error(message)
+  if (!(await Sharing.isAvailableAsync())) throw Error('Sharing is unavailable.')
+  const uri = await writeExport(file.name, file.text)
+  await Sharing.shareAsync(uri, { mimeType: file.mimeType, UTI: 'com.topografix.gpx', dialogTitle: 'Export GPX' })
+  return message || undefined
 }
 
 /** The list as it leaves the phone: a copy without what the person's privacy choice leaves out. */

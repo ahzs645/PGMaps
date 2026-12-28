@@ -40,7 +40,6 @@ import {
   presentationBackgroundInteraction,
   presentationDetents,
   presentationDragIndicator,
-  scrollContentBackground,
   scrollDisabled,
   scrollDismissesKeyboard,
   buttonStyle,
@@ -52,12 +51,16 @@ import {
 } from '@expo/ui/swift-ui/modifiers'
 import { useReduceMotion } from '../useMapMotion'
 import { MapDark, useTheme } from '../theme'
+import { FormLeadContext, useFormLead } from './formLead'
 import type { SheetProps } from './Sheet.types'
 
 export { useNativeState as useSheetSearch } from '@expo/ui/swift-ui'
 export const tableUsesSheet = true
 export const supportsPeek = true
 export type { SheetProps } from './Sheet.types'
+
+/** What SwiftUI leaves for the title of a first section that has none, less the space every section keeps. */
+const UNTITLED_GAP = -26
 
 /**
  * iOS: a SwiftUI sheet holding a navigation stack, so the title, the close button and the
@@ -81,11 +84,15 @@ export function Sheet(next: SheetProps) {
   const theme = useTheme()
   const preview = usePreview()
   const reduced = useReduceMotion()
+  const { lead, untitled } = useFormLead()
   if (!next.visible && !retained) return null
   // Keep project text readable over saturated choropleths in both appearances.
-  const surface =
-    props.containerColor ??
-    (props.ownsScroll ? theme.surface : props.reader ? ({ type: 'material', material: 'thick' } as const) : undefined)
+  // Every other sheet keeps the system's own background: glass at rest, solid once it is pulled up.
+  const surface = props.ownsScroll
+    ? theme.surface
+    : props.reader
+      ? ({ type: 'material', material: 'thick' } as const)
+      : undefined
   const resting = props.compactHeight ? { height: props.compactHeight } : 'medium'
   const selected: PresentationDetent =
     props.full || props.expanded ? 'large' : props.peek?.minimized ? { height: props.peek.stripHeight } : resting
@@ -96,16 +103,19 @@ export function Sheet(next: SheetProps) {
         {props.searchAccessory}
       </HStack>
     ) : null
+  const drawer = props.page || props.ownsScroll ? undefined : props.search
   const contentModifiers = [
     navigationTitle(props.title),
     navigationBarTitleDisplayMode('inline'),
-    ...(props.search && !props.page && !props.ownsScroll
+    // A page in a tab, a side panel and a full screen take the app's accent as a sheet does.
+    tint(theme.tint),
+    ...(drawer
       ? [
-          searchable(props.search.value, {
+          searchable(drawer.value, {
             placement: 'navigationBarDrawer',
-            prompt: props.search.prompt,
+            prompt: drawer.prompt,
             onChange: (text) => {
-              props.search?.onChange(text)
+              drawer.onChange(text)
             },
           }),
         ]
@@ -124,6 +134,7 @@ export function Sheet(next: SheetProps) {
       {props.title}
     </Text>
   )
+  const searchRow = props.page && !props.onSearch ? props.search : undefined
   const body =
     props.ownsScroll || props.reader === 'story' ? (
       <VStack spacing={0} modifiers={contentModifiers}>
@@ -136,7 +147,6 @@ export function Sheet(next: SheetProps) {
           ...contentModifiers,
           scrollDismissesKeyboard('interactively'),
           listSectionSpacing(10),
-          ...(props.containerColor ? [scrollContentBackground('hidden')] : []),
           ...(props.holdPosition !== undefined ? [scrollDisabled(props.holdPosition)] : []),
           ...(props.onPageScroll
             ? [
@@ -147,18 +157,19 @@ export function Sheet(next: SheetProps) {
             : []),
           // Use the system fade beneath the navigation bar on every scrolling form.
           scrollEdgeEffectStyle('soft', 'top'),
-          ...(props.page && props.search && !props.onSearch ? [padding({ top: -36 })] : []),
-          ...(props.compactHeader ? [padding({ top: -26 })] : []),
+          ...(searchRow ? [padding({ top: -36 })] : []),
+          // Under the system's search drawer the first section already sits close.
+          ...(untitled && !searchRow && !drawer ? [padding({ top: UNTITLED_GAP })] : []),
         ]}
       >
         {/* SwiftUI can hide the search drawer after a pop. Keep search in
               the first row so the user can start typing without a pull-down. */}
-        {props.page && props.search && !props.onSearch ? (
+        {searchRow ? (
           <BareRow>
-            <FilterSearch {...props.search} regular />
+            <FilterSearch {...searchRow} regular />
           </BareRow>
         ) : null}
-        {props.children}
+        <FormLeadContext.Provider value={lead}>{props.children}</FormLeadContext.Provider>
       </Form>
     )
   const toolbar = (
@@ -277,11 +288,12 @@ export function Sheet(next: SheetProps) {
       <NavigationStack>{toolbar}</NavigationStack>
     </MapDark>
   )
-  if (props.visible && props.fullScreen) return <Host style={{ flex: 1 }}>{content}</Host>
+  const tinted = <Group modifiers={[tint(theme.tint)]}>{content}</Group>
+  if (props.visible && props.fullScreen) return <Host style={{ flex: 1 }}>{tinted}</Host>
   if (props.visible && props.sideWidth)
     return (
       <SidePanel width={props.sideWidth}>
-        <Host style={{ flex: 1 }}>{content}</Host>
+        <Host style={{ flex: 1 }}>{tinted}</Host>
       </SidePanel>
     )
   const sheet = (

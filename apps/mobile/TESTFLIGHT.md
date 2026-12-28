@@ -7,11 +7,14 @@ projects first. The development and preview apps keep their own identifiers.
 ## Xcode Cloud by default
 
 Use [**Release**](https://appstoreconnect.apple.com/teams/6b15de65-b6cd-4a22-bbbe-3070f738256b/xcode-cloud/products/e0d87b9b-82d1-4adc-a4cb-5ef849c41857/workflows/E7B6D5A5-666B-4F4C-A942-2807D1D984E5)
-for a requested Field beta. Start it manually on `ahzs645/PGMaps` branch `main`.
+for a requested Field beta. [Push a new `field-testflight-` tag](#release-from-main-with-a-git-tag)
+to `ahzs645/PGMaps` or [start the workflow manually](#manual-release) on `main`.
+Choose one method per beta.
 Successful archives go to **PGMaps Field Internal** and **PGMaps Field External**
-in TestFlight. Apple may hold external delivery for beta review. No push, pull
-request, tag or GitHub release starts the workflow. Public App Review is separate.
-Use the unsigned checks below for rehearsals.
+in TestFlight. Apple may hold external delivery for beta review. Public App Review is separate.
+
+Ordinary branch pushes, pull requests and other tags leave TestFlight alone.
+Use the [unsigned checks](#unsigned-checks) for rehearsals.
 
 The Expo SDK, prebuild and Metro still produce the app. Apple runs Xcode and manages
 signing. Do not use EAS Build, including local mode. Leave over-the-air updates off for
@@ -30,38 +33,86 @@ An existing embedded-only beta needs a new native build to start receiving updat
 
 ### Verify the connected workflow
 
-1. Confirm the intended commit is at the tip of `main` on GitHub. In Xcode, open
+1. In Xcode, open
    `apps/mobile/xcode-cloud/PGMapsField.xcworkspace` and choose **Integrate → Manage Workflows**.
    Select the existing **Release** workflow for PGMapsField. Keep the development
    project under `apps/mobile/ios` untouched.
 2. Check the shared scheme, automatic signing, a current stable Xcode
-   on Apple silicon and the iOS **Archive** action in Release configuration. Use only
-   [Manual Start](https://developer.apple.com/documentation/xcode/configuring-start-conditions)
-   for the custom branch `main`. Keep push, pull request and tag triggers off. Check that
+   on Apple silicon and the iOS **Archive** action in Release configuration. Under
+   [Start Conditions](https://developer.apple.com/documentation/xcode/configuring-start-conditions),
+   keep **Manual Start → Branch** on `main` and **Tag Changes → Custom Tags → Tags beginning with**
+   on `field-testflight-`. Leave manual tag selection, branch changes and pull requests off. Check that
    [Distribution Preparation](https://developer.apple.com/documentation/xcode/configuring-your-xcode-cloud-workflow-s-actions)
    is **App Store Connect**. Confirm both TestFlight post-actions use the iOS archive
    and the groups above. Apple restricts edits to the Account Holder, Admins and App Managers
    for external distribution. The workflow needs no Expo login, distribution certificate,
    private key or App Store Connect API key. Apple stores the workflow settings outside Git.
-3. In App Store Connect, open **Xcode Cloud → Settings → Build Number** and check
+3. At setup and after any fallback upload, open **Xcode Cloud → Settings → Build Number** and check
    [Next Build Number](https://developer.apple.com/documentation/xcode/setting-the-next-build-number-for-xcode-cloud-builds).
    Before delivery, it must exceed every uploaded or processing Field build, including
    any fallback upload. Only raise the counter. A local rehearsal reserves no number.
 
-### When a beta is requested
+### Release from main with a Git tag
 
-1. Run `npm --prefix apps/mobile run testflight:check` on the intended commit and
-   verify the workflow above. The marketing version comes from `apps/mobile/package.json`.
-   Apple assigns the build number, so another beta can keep the same marketing version.
-2. Choose **Start Build → Release → main** in App Store Connect or start **Release**
-   in Xcode's **Report navigator → Cloud → PGMapsField**. Check the commit, the
-   post-clone log for pinned MapLibre and the final archive verification message.
-   Check the version, permissions, embedded bundle and symbols.
-3. Check **TestFlight → iOS Builds** and the **Builds** tab for each group.
-   Look for **Testing** on the new build. If beta review is pending, check the
-   review status and automatic notifications. Never upload a Cloud build again
-   from the mini. Only submit a tested version and build to public App Review
-   after a separate decision.
+**Pushing the tag starts the release.** Creating or moving a remote tag beginning
+with `field-testflight-` triggers Xcode Cloud. Use a fresh tag for each beta.
+You can trigger a beta from Git without signing in to App Store Connect or publishing
+a GitHub release.
+
+For example, `field-testflight-1.3.1` is a valid tag. The suffix is a label. The app
+version comes from [package.json](package.json), and Apple assigns the build number.
+The commands below use a UTC timestamp so you can ship multiple betas of the same version.
+
+For optional [tester notes](https://developer.apple.com/documentation/xcode/including-notes-for-testers-with-a-beta-release-of-your-app),
+commit `apps/mobile/xcode-cloud/TestFlight/WhatToTest.en-CA.txt` before tagging.
+Xcode Cloud uses the file for **What to Test** in both groups.
+Update or remove it for the next beta so testers see current instructions.
+
+From the repository root, switch to a clean `main` checkout and run
+`git pull --ff-only origin main`. Refresh the [mobile dependencies and submodules](#unsigned-checks)
+at their pins. When ready to distribute, run this block. It stops if the checks fail,
+the checkout changes or the tested commit differs from the latest `origin/main`.
+
+```sh
+(
+  set -eu
+  test "$(git branch --show-current)" = main
+  commit=$(git rev-parse HEAD)
+  test -z "$(git status --porcelain)"
+  npm --prefix apps/mobile run testflight:check
+  git fetch origin main
+  test "$commit" = "$(git rev-parse origin/main)"
+  test "$commit" = "$(git rev-parse HEAD)"
+  test -z "$(git status --porcelain)"
+  tag="field-testflight-$(date -u +%Y%m%d-%H%M%S)"
+  git tag "$tag" "$commit"
+  git push origin "refs/tags/$tag"
+)
+```
+
+The `main` check is local. Xcode Cloud builds the tagged commit even if it is off
+`main`. If a push fails, check whether the tag reached GitHub before retrying.
+
+### Manual release
+
+Run `npm --prefix apps/mobile run testflight:check` on the current tip of `main`.
+Choose **Start Build → Release → main**
+in App Store Connect or start **Release** in Xcode's **Report navigator → Cloud → PGMapsField**.
+
+### Verify delivery to both groups
+
+1. In Xcode Cloud, confirm the source commit, pinned MapLibre revision in the post-clone
+   log and final archive verification message. Check the version, permissions, embedded bundle and symbols.
+2. Check that both **TestFlight Internal Testing** and **TestFlight External Testing**
+   show **Succeeded**. Apple can show **Pending Beta Review** for the external group
+   while internal testers already have access. Check the review status and automatic
+   notifications before taking further action.
+3. In [TestFlight](https://appstoreconnect.apple.com/apps/6846574919/testflight), open
+   **PGMaps Field Internal → Builds** and **PGMaps Field External → Builds**.
+   Confirm the same version and build number show **Testing** in both groups.
+
+Never upload a Cloud build again from the mini. Only submit a tested version and build to
+public App Review after a separate decision.
 
 ### How the workspace stays current
 

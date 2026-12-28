@@ -53,8 +53,6 @@ export const READ_BY_PATH = [
       'src/pages/DevSkiHills.tsx',
       'apps/mobile/src/ski/',
       'apps/mobile/assets/ski/',
-      'apps/mobile/plugins/skiAssets.js',
-      'apps/mobile/plugins/rawFiles.js',
       'apps/mobile/scripts/ski-packages.mjs',
       'src/lib/share/skiRoute.ts',
     ],

@@ -6,7 +6,7 @@ import { skiDestinations } from '../skiDestinations'
 import { chosenLines, copyFor, pressLines, wholePicture, withinPicture, type TrailPicture } from '../trailMap'
 import { frameOf, Land, Raster, readLand } from './ground'
 import { POSTER_H, POSTER_W } from './messages'
-import { Page } from './page'
+import { grazing, Page } from './page'
 import { chooseView } from './view'
 
 const data = 'src/pages/dev-ski-hills/data/'
@@ -23,6 +23,13 @@ function coarse(id: string) {
   const cover = new Raster(new Float32Array(4), 2, 2, -frame.extent, frame.extent, frame.extent)
   return { hill, land: new Land(frame, { near: land, land, cover }) }
 }
+
+it('keeps a line whole along a crest, and hides what is well behind it', () => {
+  const seen = [true, false, false, true, false, false, false]
+  expect(grazing(seen, [0, 9, 31, 0, 30, 52, 20], 46)).toEqual([true, true, true, true, false, false, false])
+  // Past the edge of the page nothing is known to be in view.
+  expect(grazing([true, false], [0, Infinity], 46)).toEqual([true, false])
+})
 
 describe.each(hills)('the poster of $name', ({ id, name }) => {
   const { hill, land } = coarse(id)

@@ -144,6 +144,22 @@ A line that ends at a hidden place is cut back whatever the choice, since it wou
 
 An item can hold **visits** (`visits`: a time and an optional note, at most `MAX_VISITS`). **Check in** adds one from an item's page on the web and in Field, and Field offers it for saved places near the phone. Lists show how often and when an item was last visited, and search reads visit notes. Visits are the person's own: they are never put in a share, an export or a content hash.
 
+## Trails and GPX
+
+On the website, open [Library → Trails](/library?view=trails). Choose **Open GPX or shared list**, review the items on the map and save them. Search by name or filter by trail type. Opening one trail shows its line and nearby places on the main map.
+
+To make a trail, choose **Draw trail**, enter a name and pick points on the map. **Path** follows the points in order. **Loop** adds a straight segment back to the first point. **Out and back** retraces the outward line. Check the preview before choosing **Save trail**. The editor joins points with straight lines and does not check where a trail exists. For an existing one-way route, **Save out-and-back copy** leaves the original intact.
+
+Use **Add viewpoint** to pick a place on the map or choose **Use my location**. You can also mark a saved waypoint as a viewpoint under **Items**. Browser and Field libraries are separate. Use a shared list or GPX file to move a copy between them.
+
+In Field, **Notes → Trails** is a filtered view of the personal library. A `.pgmaps.json` list imports its routes and points into that library. The routes can be shown separately on the main map. On iOS, **Share → PGMaps Field** from Files opens a GPX copy for review. The original stays in Files. For a private Drive file, save a copy to Files and use the file picker.
+
+Both link boxes accept direct HTTPS GPX links and public hiking.princegeorge.tech articles with an embedded Waymark track. They read map data without running page scripts. Downloads allow up to 6 MB and 20 seconds. If the address needs a sign-in, redirects or blocks browser access, choose **Open source** on the website and import a downloaded GPX file or a saved Hiking Prince George HTML page. A page without a usable recording cannot supply a route.
+
+Trail type is an estimate from the endpoints and the overlap of the outward and return paths. Changing the label adds a tag and leaves the line intact. **Show trail on map** includes places from the same list and saved viewpoints within 100 m. Labelled starts must be within 10 m of the first fix. Saving street tiles samples the route at intervals up to 300 m, for lines up to 120 km and within the existing 40 MB download limit. A street basemap alone does not establish access or current conditions.
+
+On the website, choose **Export GPX** from an item's options, beside a selection, or under a list's **More** menu. In Field use **Export GPX…** on an item or list. To include nearby places with one trail, select the export that names the number of places. Both clients apply **Private copy** to the selected items before writing GPX 1.1. Entries without geometry are omitted. Routes stay routes, track heights stay on track points, areas become outline tracks and viewpoints are marked in the waypoint type. The original items and private journal stay on the device.
+
 ## Files from a watch
 
 The library and field notes open Garmin **FIT** and **TCX** activities beside GPX, GeoJSON and KML (`src/lib/fieldNotes/watch.ts`, over the toolkit's parser). A FIT file is recognized by its header as well as its name. An activity without a name is called by its sport and date. An indoor activity has no track, and the reader says so. Heart rate, power and laps are not kept.

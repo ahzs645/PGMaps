@@ -22,6 +22,7 @@ import {
 } from '../src/relief/choices'
 import { measureRelief, paintRelief, reliefPicture, type ReliefGrid } from '../src/relief/picture'
 import { trails } from '../src/ski/trails'
+import { hillContent, readHillFile } from './skiFiles'
 import { hills } from '../src/ski/catalogue'
 import { plannerHill } from '../src/ski/planner'
 import { skiGrid, skiReliefGrid } from '../src/ski/terrain'
@@ -173,16 +174,8 @@ describe('a relief picture', () => {
 describe('relief over the bundled hills', () => {
   for (const { id, ride } of hills)
     it('draws every view the ' + id + ' grid can carry', async () => {
-      const { items } = trails(id)
-      const { hill } = await plannerHill(
-        items,
-        async (name) =>
-          new Uint8Array(
-            readFileSync(
-              new URL('../../../vendor/hart-ski-hill/public/hills/' + ride.package + '/' + name, import.meta.url),
-            ),
-          ),
-      )
+      const { items } = trails(id, hillContent(id))
+      const { hill } = await plannerHill(items, readHillFile(id))
       const g = skiReliefGrid(skiGrid(hill))
       expect(g.cellSizeMeters).toBe({ hart: 2, revelstoke: 16, troll: 12 }[id])
       const choices = reliefChoices(g.cellSizeMeters)

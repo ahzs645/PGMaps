@@ -75,6 +75,7 @@ import {
   type InteriorHealthFile,
 } from './noticeMerge'
 
+import { DEFAULT_WATER_AREAS, linkedWaterAreas, misplacedFacility } from './areas'
 import { NOTICE_WEIGHT } from './density'
 import { withFacilityNotices } from './facilityNotices'
 import { WATER_ROOT, waterFiles, waterSamples, waterNotices, waterNoticeDates } from './records'
@@ -85,13 +86,17 @@ function useWaterJson<T>(active: boolean, filename: string) {
 
 /** Opens the tab on the view its address names. Only the first address counts; after it, the page writes the address. */
 export function useWaterLink(params: URLSearchParams) {
-  const { heat } = readWaterLink(params)
+  const { heat, areas } = readWaterLink(params)
+  const linked = linkedWaterAreas(areas)
   const named = params.get('waterView')
   const view = named === 'notices' || named === 'samples' ? named : 'facilities'
   useAtomInitialValues([
     [waterLayerModeAtom, view],
     [waterBoundaryMetricAtom, WATER_VIEW_METRIC[view]],
     [waterShowHeatmapAtom, heat],
+    [waterShowBoundariesAtom, linked ? true : DEFAULT_WATER_AREAS.shown],
+    [waterBoundarySourceAtom, linked?.source ?? DEFAULT_WATER_AREAS.source],
+    [waterBoundaryLevelAtom, linked?.level ?? DEFAULT_WATER_AREAS.level],
   ])
 }
 
@@ -561,8 +566,10 @@ export function useWaterData(active: boolean, opensWith: URLSearchParams | null 
   const areasAt = useMemo(() => areaLookup(boundaries.features), [boundaries])
   const boundaryFacilities = useMemo(() => {
     const inside: WaterFacility[][] = boundaries.features.map(() => [])
-    for (const facility of mappedFacilities)
+    for (const facility of mappedFacilities) {
+      if (misplacedFacility(facility.source)) continue
       for (const area of areasAt(facility.longitude as number, facility.latitude as number)) inside[area].push(facility)
+    }
     return inside
   }, [areasAt, boundaries, mappedFacilities])
 

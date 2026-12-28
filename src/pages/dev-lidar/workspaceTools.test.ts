@@ -35,6 +35,14 @@ describe('focused LiDAR routes', () => {
     expect(resolveLidarRoute('/dev/lidar/inventory/', '?property=1&stock=bad').canonical).toBe(
       '/dev/lidar/inventory/?property=1',
     )
+    const inventory = '/dev/lidar/inventory/'
+    expect(resolveLidarRoute(inventory, '?stems=1').canonical).toBe(inventory + '?stems=1')
+    expect(resolveLidarRoute(inventory, '?stems=1&property=1').canonical).toBe(inventory + '?property=1&stems=1')
+    expect(resolveLidarRoute(inventory, '?stems=1&property=1&stock=carbon').canonical).toBe(
+      inventory + '?property=1&stock=carbon',
+    )
+    expect(resolveLidarRoute(inventory, '?stems=other').canonical).toBe(inventory)
+    expect(resolveLidarRoute('/dev/lidar/trees/', '?stems=1').canonical).toBe('/dev/lidar/trees/')
     expect(resolveLidarRoute('/dev/lidar/trees/', '?property=1').canonical).toBe('/dev/lidar/trees/')
   })
   it('keeps a workshop lesson and study area only on the Forsite page', () => {

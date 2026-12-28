@@ -3,15 +3,14 @@ import { FieldGroup, ListItem, Switch, Text } from '@expo/ui'
 import { RowIcon, ROW_ICONS } from '../components/native/RowIcon'
 import { Sheet } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
-import { useTheme } from '../components/theme'
 import { RideWeather, type WeatherSettings } from './RideSettings'
 import { HillCredits } from './HillCredits'
-import type { SkiId } from './catalogue'
+import type { HillCredit } from './trails'
 import type { RideControlState, RidePause, SendCommand } from './rideControls'
 import type { RideDisplay } from './rideEngine'
 
 type Props = WeatherSettings & {
-  id: SkiId
+  credits: HillCredit[]
   state: RideControlState
   paused: RidePause | null
   display?: RideDisplay
@@ -26,7 +25,7 @@ type Props = WeatherSettings & {
 export function RideMenu({
   conditions,
   changeConditions,
-  id,
+  credits,
   state,
   paused,
   display,
@@ -37,7 +36,6 @@ export function RideMenu({
   startRun,
 }: Props) {
   const [panel, show] = useState<'controls' | 'times'>()
-  const theme = useTheme()
   function resume() {
     closeOptions()
     if (paused) send('resume')
@@ -48,8 +46,6 @@ export function RideMenu({
       visible={!!paused || options}
       onClose={resume}
       onDismiss={() => show(undefined)}
-      containerColor={theme.card}
-      compactHeader={!!paused}
     >
       {paused && (
         <FieldGroup.Section>
@@ -142,7 +138,7 @@ export function RideMenu({
           )}
         </FieldGroup.Section>
       )}
-      <HillCredits id={id} />
+      <HillCredits credits={credits} />
     </Sheet>
   )
 }

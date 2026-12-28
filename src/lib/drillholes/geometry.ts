@@ -178,6 +178,16 @@ export function sliceThrough({ site, top }: PlacedHole, width: number): Slice {
   return { bearing: steep ? 90 : Math.round(site.azimuth!) % 180, offset: 0, width, through: top }
 }
 
+/** A transverse section crosses the mark, or the middle of the selected hole when no depth is marked. */
+export function crossSection(hole: PlacedHole, width: number, depth?: number): Slice {
+  const along = sliceThrough(hole, width)
+  return {
+    ...along,
+    bearing: (along.bearing + 90) % 180,
+    through: pointAt(hole, depth ?? hole.length / 2),
+  }
+}
+
 /**
  * The hole and depth a press points at. A press on a hole's bar takes the nearest bar to the eye;
  * one that misses them all takes the closest hole within `slack` radians. Only what a slice shows
@@ -190,7 +200,9 @@ export function pickHole<Hole extends PlacedHole>(
   holes: readonly Hole[],
   slice: Slice | null,
   slack: number,
-  radiusOf: (hole: Hole) => number,
+  radiusOf: (hole: Hole, depth: number) => number,
+  /** Parallel rays have a fixed scale at every depth. */
+  parallelDistance?: number,
 ): { hole: Hole; depth: number } | null {
   let best: { hole: Hole; depth: number; miss: number; distance: number } | null = null
   for (const hole of holes) {
@@ -205,7 +217,7 @@ export function pickHole<Hole extends PlacedHole>(
     const distance = dot(point, ray)
     if (distance <= 0) continue
     const apart = Math.hypot(...minus(point, [ray[0] * distance, ray[1] * distance, ray[2] * distance]))
-    const miss = Math.max(0, apart - radiusOf(hole)) / distance
+    const miss = Math.max(0, apart - radiusOf(hole, depth)) / (parallelDistance ?? distance)
     if (miss > slack) continue
     if (!best || miss < best.miss || (miss === best.miss && distance < best.distance))
       best = { hole, depth, miss, distance }

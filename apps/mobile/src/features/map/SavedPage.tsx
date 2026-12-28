@@ -1,5 +1,6 @@
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { useContext, useDeferredValue, useEffect, useState } from 'react'
+import { DangerButton } from '../../components/native/DangerButton'
 import { PageActive } from '../../components/native/FullScreen'
 import { Alert, Share } from 'react-native'
 import { mapApp } from '@/lib/mapApps/catalogue'
@@ -126,7 +127,8 @@ export function FavouriteDetails({ w, item }: { w: Workspace; item: SavedPlace }
         </ListItem>
       </FieldGroup.Section>
       <FieldGroup.Section>
-        <ListItem
+        <DangerButton
+          label="Remove favourite…"
           testID="remove-favourite"
           onPress={() =>
             Alert.alert('Remove favourite?', item.title, [
@@ -134,9 +136,7 @@ export function FavouriteDetails({ w, item }: { w: Workspace; item: SavedPlace }
               { text: 'Remove', style: 'destructive', onPress: () => w.remove(item) },
             ])
           }
-        >
-          Remove favourite…
-        </ListItem>
+        />
       </FieldGroup.Section>
     </>
   )

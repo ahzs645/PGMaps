@@ -43,7 +43,7 @@ from rasterio.warp import transform as warp_transform
 from rasterio.windows import from_bounds
 from scipy import ndimage
 
-from build_hills import CACHE, GAME, HILLS, OUT, OVERPASS, REGISTRY, Terrain, get
+from build_hills import CACHE, GAME, HILLS, NORDIC, OUT, OVERPASS, REGISTRY, Terrain, get
 
 sys.path.insert(0, str(GAME / "scripts"))
 from treetops import HRDEM, package_trees, read_canopy, trees_in  # noqa: E402
@@ -52,6 +52,7 @@ from treetops import HRDEM, package_trees, read_canopy, trees_in  # noqa: E402
 # `cell` is what trees are found in, and the map's own filters drawn in: 1 m where every tree is
 # kept, 2 m where most are thinned out.
 FOREST = {key: entry["build"]["forest"] for key, entry in REGISTRY.items()}
+FOREST.update({key: entry["build"]["forest"] for key, entry in NORDIC.items()})
 MOST_TREES = 48_000
 OUTSIDE_SHARE = 0.3  # of the trees at the margin's outer edge, against those inside the boundary
 CLEAR_OF_LIFT_M, CLEAR_OF_RUN_M = 7, 6
@@ -117,7 +118,7 @@ def build(hill_id, trees_only=False):
         return min(xs) - m, min(ys) - m, max(xs) + m, max(ys) + m
 
     print(hill_id)
-    folder = GAME / "public/hills" / REGISTRY[hill_id]["package"]
+    folder = GAME / "public/hills" / REGISTRY[hill_id]["package"] if hill_id in REGISTRY else None
     box = box_past(how["cover_margin"])
     if not trees_only:
         size = how["cover_cell"] * stretch

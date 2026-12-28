@@ -643,6 +643,10 @@ src/maps/outdoors/railways.ts
 
 # LiDAR tools: the portable state modules (docs/state-atoms.md), leaving out their web bindings
 # (`src/pages/dev-lidar/state/web.ts`, `state/web/`).
+src/pages/dev-lidar/inventory/stems/assessment.ts
+src/pages/dev-lidar/inventory/stems/scan.ts
+src/pages/dev-lidar/inventory/stems/las.ts
+src/pages/dev-lidar/inventory/stems/themes.ts
 src/pages/dev-lidar/state/catalogue.ts
 src/pages/dev-lidar/state/frame.ts
 src/pages/dev-lidar/state/products.ts
@@ -773,6 +777,8 @@ src/lib/resolveDataPath.ts
 src/maps/parks/parkData.ts
 src/maps/scorebuilder/lib/transitStops.ts
 src/maps/foodmap/roulette.ts
+src/maps/foodmap/listOrder.ts
+src/maps/pgdata/water/areas.ts
 src/pages/climate-vulnerability/areaProfile.ts
 src/pages/climate-vulnerability/climate.ts
 src/pages/climate-vulnerability/climateChart.ts
@@ -786,6 +792,8 @@ src/pages/dev-ski-hills/skiHill.ts
 src/pages/dev-ski-hills/rideScene.ts
 src/pages/dev-ski-hills/terrainOptions.ts
 src/pages/dev-ski-hills/sunHours.ts
+src/pages/dev-ski-hills/conditionMap.ts
+src/pages/dev-ski-hills/skiWeather.ts
 src/pages/dev-ski-hills/routeLibrary.ts
 src/pages/dev-ski-hills/dive.ts
 src/lib/avalancheCanada/forecast.ts
@@ -881,6 +889,7 @@ src/lib/drillholes/intervals.ts
 src/lib/drillholes/package.ts
 src/lib/drillholes/sites.ts
 src/lib/drillholes/summary.ts
+src/lib/drillholes/validation.ts
 
 # Relief views: the state the web page shares with Field, and Field's grid-to-picture and file readers
 src/components/map/sheetPadding.ts

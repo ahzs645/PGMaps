@@ -7,6 +7,7 @@
  * still derives everything else from them and the files, and returns the same shape.
  */
 import { Atom } from 'effect/reactivity'
+import { DEFAULT_WATER_AREAS } from '../water/areas'
 import type { WaterNoticeKind } from '../water/noticeKinds'
 import {
   WATER_POINT_CATEGORIES,
@@ -21,9 +22,9 @@ import {
 const choice = <A>(name: string, initial: A) =>
   Atom.make<A>(initial).pipe(Atom.keepAlive, Atom.withLabel(`pgdata:water-${name}`))
 
-export const waterBoundarySourceAtom = choice<WaterBoundarySource>('boundary-source', 'bcHealth')
-export const waterBoundaryLevelAtom = choice<WaterBoundaryLevel>('boundary-level', 'chsa')
-export const waterShowBoundariesAtom = choice('show-boundaries', true)
+export const waterBoundarySourceAtom = choice<WaterBoundarySource>('boundary-source', DEFAULT_WATER_AREAS.source)
+export const waterBoundaryLevelAtom = choice<WaterBoundaryLevel>('boundary-level', DEFAULT_WATER_AREAS.level)
+export const waterShowBoundariesAtom = choice('show-boundaries', DEFAULT_WATER_AREAS.shown)
 export const waterBoundaryMetricAtom = choice<WaterBoundaryMetric>('boundary-metric', 'facilities')
 export const waterSelectedBoundaryAtom = choice<string | null>('selected-boundary', null)
 export const waterLayerModeAtom = choice<WaterLayerMode>('layer-mode', 'facilities')

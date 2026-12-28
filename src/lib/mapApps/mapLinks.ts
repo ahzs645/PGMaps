@@ -152,14 +152,26 @@ export function readAssessmentLink(params: Reader): AssessmentLink {
   }
 }
 
-export type WaterLink = { notices: boolean; heat: boolean }
+/** `areas` is the boundaries shaded by count, and undefined for the points alone. */
+export type WaterLink = { notices: boolean; heat: boolean; areas?: string }
 export function readWaterLink(params: Reader): WaterLink {
-  return { notices: params.get('waterView') === 'notices', heat: params.get('waterHeatmap') === '1' }
+  return {
+    notices: params.get('waterView') === 'notices',
+    heat: params.get('waterHeatmap') === '1',
+    areas: params.get('waterAreas') || undefined,
+  }
 }
 /** `view` may be the web's `samples`, which Field opens as its facilities. */
-export function writeWaterLink(params: Writer, link?: { view: 'facilities' | 'samples' | 'notices'; heat: boolean }) {
+export function writeWaterLink(
+  params: Writer,
+  link?: { view: 'facilities' | 'samples' | 'notices'; heat: boolean; areas?: string },
+) {
   put(params, 'waterView', link && link.view !== 'facilities' && link.view)
   put(params, 'waterHeatmap', link?.heat && '1')
+  writeWaterAreas(params, link?.areas)
+}
+export function writeWaterAreas(params: Writer, level?: string) {
+  put(params, 'waterAreas', level)
 }
 export function writeAssessmentLink(params: Writer, { metric, year }: { metric: ColorMetric; year?: number }) {
   put(params, 'metric', metric !== 'totalAssessed' && metric)

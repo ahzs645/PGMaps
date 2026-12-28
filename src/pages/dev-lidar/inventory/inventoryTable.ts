@@ -1,3 +1,4 @@
+import { changes, priorities } from './stems/assessment'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import type { MapFeatureTableColumn } from '@/components/map/mapTableModel'
 import { defineTableSource, type MapTableSource } from '@/components/map/useMapTable'
@@ -14,6 +15,20 @@ const COLUMNS: Column[] = [
   numberColumn('crown', 'Crown area (m²)', (row) => row.tree.properties.crown_area_m2),
   numberColumn('dbh', 'DBH (cm)', (row) => row.dbh),
   textColumn('dbh-source', 'DBH source', (row) => row.dbhSource),
+  numberColumn('jucker', 'Jucker DBH (cm)', (r) => r.stem.global),
+  numberColumn('alt', 'Alternative DBH (cm)', (r) => r.stem.alternative),
+  numberColumn('delta', 'Alternative − Jucker (cm)', (r) => r.stem.delta),
+  textColumn('source', 'Alternative source', (r) => r.stem.source),
+  numberColumn('global-hd', 'Jucker H/D', (r) => r.stem.globalHD),
+  numberColumn('alt-hd', 'Alternative H/D', (r) => r.stem.alternativeHD),
+  textColumn('hd-change', 'H/D change', (r) => changes[r.stem.change]),
+  numberColumn('near', 'Returns at 1.15–1.45 m', (r) => r.stem.fit?.nearBreast ?? null),
+  numberColumn('fitted', 'Fitted DBH (cm)', (r) => r.stem.direct),
+  numberColumn('lean', 'Lower lean (°)', (r) => r.stem.lean),
+  numberColumn('sweep', 'Lower sweep (cm)', (r) => r.stem.sweep),
+  numberColumn('curve', 'Curvature (1/m)', (r) => r.stem.curvature),
+  textColumn('inspection', 'Inspection', (r) => priorities[r.stem.priority]),
+  textColumn('reason', 'Evidence', (r) => r.stem.reason),
   numberColumn('total', 'Total stem (m³)', (row) => row.total),
   numberColumn('merchant', 'Merchantable (m³)', (row) => row.merchant),
   textColumn('review', 'Review', (row) => row.review.status),

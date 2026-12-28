@@ -5,6 +5,7 @@
  */
 import Dexie, { type Table } from 'dexie'
 import { keepStoragePersistent } from '@/lib/offline/persistentStorage'
+import { removeTrailMaps } from '@/lib/trips/web/tripStore'
 import { contentHash } from '../hash'
 import { readFolder, readItem, readList, type LibraryFolder, type LibraryItem, type LibraryList } from '../model'
 import { createLibraryStore, type LibraryBackend, type LibraryStore } from '../store'
@@ -47,6 +48,9 @@ export function indexedDbBackend(): LibraryBackend {
       })
       keepStoragePersistent()
       channel?.postMessage('changed')
+      // A failed cache cleanup must not report the committed library write as failed.
+      const deleted = change.items?.filter((i) => i.deleted && i.geometry?.type === 'LineString')
+      if (deleted?.length) await removeTrailMaps(deleted.map((i) => i.id)).catch(() => {})
     },
     subscribe(listener) {
       if (!channel) return () => {}

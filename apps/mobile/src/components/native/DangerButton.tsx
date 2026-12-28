@@ -5,9 +5,18 @@ export interface DangerButtonProps {
   label: string
   onPress(): void
   disabled?: boolean
+  testID?: string
 }
 
-/** A row that removes something. iOS: the system's destructive button role, which colours it. */
+/** A row that deletes something saved. iOS: the system's destructive button role, which colours it. */
 export function DangerButton(props: DangerButtonProps) {
-  return <Button role="destructive" label={props.label} onPress={props.onPress} modifiers={[disabled(!!props.disabled)]} />
+  return (
+    <Button
+      testID={props.testID}
+      role="destructive"
+      label={props.label}
+      onPress={props.onPress}
+      modifiers={[disabled(!!props.disabled)]}
+    />
+  )
 }

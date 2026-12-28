@@ -4,6 +4,8 @@
 
 ## Map layer loading
 
+- Ski conditions reuse one `MapImageLayer` below the trails. Keep the packaged grid independent of the camera and update the same image on an hour or layer change. Test with `scripts/map-loading/setups/ski-conditions.mjs`. Never fill gaps in model snowfall from adjacent cells or infer a lift opening from a mapped lift.
+
 - In Sentinel-2 Lab, keep the last complete scene and comparison together while a replacement loads. Identify the displayed choice and withhold the download until the new pair is ready so an export cannot describe the wrong map. Check both layers with `scripts/map-loading/setups/sentinel-lab.mjs`.
 
 - The offline Prince George tree atlas decodes its private point and prediction columns once. Keep the same peak predicate for the overview, individual dots, ranking, selection and export. Measure the compiled file with `pg-tree-atlas.mjs` and run the atlas verifier. See **Prince George offline tree atlas** in `docs/map-layer-loading.md`.

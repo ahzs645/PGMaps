@@ -177,6 +177,8 @@ export function featureDetails(mode: MapAppId, p: Place, km?: number, measuremen
       if (lines.length > 1) take(context, lines[0])
       break
     case 'water':
+      // An area shaded by its facilities is served by many systems.
+      if (p.geometry && p.geometry.type !== 'Point') [section, note] = ['Area', undefined]
       take(
         context,
         lines.find((v) => !v.startsWith('Facility rating')),

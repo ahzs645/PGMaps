@@ -1,28 +1,11 @@
 import { Asset } from 'expo-asset'
 import { File } from 'expo-file-system'
 import { readCoverBox, readTreeInstances, ROOM_PER_TREE } from '@/pages/dev-ski-hills/forest'
-import type { SkiId } from './catalogue'
+import type { OpenHillFiles } from './storage'
 
-// Metro resolves this generated index to asset references. Release builds
-// carry the bytes inside the app. In development Metro supplies them.
-const assets = () => require('pgmaps-ski-assets') as Record<SkiId, Record<string, number>>
-async function localUri(module: number) {
-  const asset = Asset.fromModule(module)
-  if (!asset.localUri) await asset.downloadAsync()
-  if (!asset.localUri) throw Error('Missing bundled hill data.')
-  return asset.localUri
-}
-export const elevationUri = (id: SkiId) => localUri(assets()[id].elevation)
-export async function hillBytes(id: SkiId, name: string) {
-  return new File(await localUri(assets()[id][name])).bytes()
-}
-export async function standingForest(id: SkiId, dark: boolean) {
-  const [bytes, atlas] = await Promise.all([
-    hillBytes(id, 'trees'),
-    localUri(dark ? require('../../assets/standing-trees-night.png') : require('../../assets/standing-trees.png')).then(
-      (uri) => new File(uri).bytes(),
-    ),
-  ])
+/** The single trees in 3D, with the picture they are drawn from, which ships with the app. */
+export async function standingForest(files: OpenHillFiles, dark: boolean) {
+  const [bytes, atlas] = await Promise.all([files.bytes('trees.bin'), treePicture(dark)])
   const { instances, origin, perSquareMetre } = readTreeInstances(bytes)
   return {
     below: 'ski-boundary',
@@ -32,13 +15,21 @@ export async function standingForest(id: SkiId, dark: boolean) {
     atlas,
   }
 }
+async function treePicture(dark: boolean) {
+  const asset = Asset.fromModule(
+    dark ? require('../../assets/standing-trees-night.png') : require('../../assets/standing-trees.png'),
+  )
+  if (!asset.localUri) await asset.downloadAsync()
+  if (!asset.localUri) throw Error('Missing the tree picture.')
+  return new File(asset.localUri).bytes()
+}
 
 /** The snow and woods of the hill as one picture, so the cut runs show as cuts (`scripts/ski-hills/field-map-images.mjs`). */
-export async function hillCover(id: SkiId) {
+export async function hillCover(files: OpenHillFiles) {
   const [bytes, day, night] = await Promise.all([
-    hillBytes(id, 'trees'),
-    localUri(assets()[id].day),
-    localUri(assets()[id].night),
+    files.bytes('trees.bin'),
+    files.uri('cover-day.webp'),
+    files.uri('cover-night.webp'),
   ])
   const [west, south, east, north] = readCoverBox(bytes)
   const coordinates: [[number, number], [number, number], [number, number], [number, number]] = [

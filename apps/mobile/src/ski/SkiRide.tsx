@@ -20,6 +20,8 @@ type Props = {
   id: SkiId
   run: string | null
   plan?: PlannedRide
+  /** The simulator's files for this hill. */
+  names: string[]
   nativeThumbs: boolean
   preferEngine: boolean
   conditions: Conditions
@@ -96,7 +98,14 @@ export default function SkiRide({ ref, ...props }: Props) {
       if (plan.engine) release = warmEngineWorker(plan.url, plan.label, rideWarmScene(skiDestinations[id].ride.forest))
       return plan
     })
-    const loading = loadRide(id, run, (name) => latest.current.read(name), stop.signal, latest.current.plan)
+    const loading = loadRide(
+      id,
+      run,
+      latest.current.names,
+      (name) => latest.current.read(name),
+      stop.signal,
+      latest.current.plan,
+    )
     void Promise.all([loading, choosing])
       .then(([{ hill, start }, plan]) => {
         if (stop.signal.aborted) return

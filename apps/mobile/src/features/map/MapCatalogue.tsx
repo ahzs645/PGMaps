@@ -23,6 +23,7 @@ import {
   type RecentMap,
 } from '../../indoor/catalogue'
 import { skiEntry, firstHill, matchingHills, type SkiDestination } from '../../ski/catalogue'
+import { hasRide, skiMaps } from '@/pages/dev-ski-hills/skiDestinations'
 import { matchesCampus } from '../../indoor/model'
 
 const symbols = {
@@ -229,6 +230,22 @@ const MapCard = memo(function MapCard({
   }
   if (app.id === skiEntry.id) {
     const id = skiTarget?.id ?? w.skiId
+    if (!hasRide(id)) {
+      const open = () => w.openSki(id)
+      return (
+        <Card
+          app={app}
+          cellWidth={cellWidth}
+          selected={selected && id === w.skiId}
+          downloaded={false}
+          id="open-ski-hills"
+          title={skiMaps[id].name}
+          onPress={open}
+          summary="Cross-country trails and snow conditions · Online"
+          actions={[{ id: 'open', label: 'Open online map', icon: 'open', onPress: open }]}
+        />
+      )
+    }
     const home = typeof w.library.home === 'object' && 'ski' in w.library.home && w.library.home.ski === id
     const same = selected && id === w.skiId
     const saved = w.skiCopies.some((copy) => copy.id === id)

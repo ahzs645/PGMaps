@@ -1,4 +1,3 @@
-import { EV_AREA_PAINT, evDensityFill } from '@/maps/pgdata/evChargingModel'
 import { ICBC_CRASH_TYPE_LEGEND } from '@/maps/pgdata/icbcData'
 import { clusterCount } from './clusterCount'
 import { CanueGrid } from './CanueGrid'
@@ -30,7 +29,7 @@ import { openingViews } from '@/lib/mapApps/defaults'
 import { CANUE_BOUNDARY_FILL_OPACITY } from '@/maps/pgdata/canue/paint'
 import { parcels } from '@/lib/mapApps/legend'
 import { droughtPaint } from '@/maps/drought/constants'
-import { explorerPaint } from '@/lib/mapApps/explorer'
+import { areaOpacity, areaOpacityOf, explorerPaint, parkTrailPaint } from '@/lib/mapApps/explorer'
 import { memo, useMemo, useRef, useState } from 'react'
 import { useLiveAction } from '../components/useLiveAction'
 import { ClusterImages, categoryBands, clusterBands, carrierBands, ringPalettes } from './ClusterImages'
@@ -104,6 +103,7 @@ export function MapLayers({ workspace: w, ...props }: Props) {
     <NativeLayers
       {...props}
       overlay={w.boundary.reference.overlay}
+      counted={w.boundary.reference.counted}
       features={w.features}
       icbcPoints={w.extras?.icbc?.points}
       heat={w.extras?.heat || w.airDensity}
@@ -140,13 +140,14 @@ export function MapLayers({ workspace: w, ...props }: Props) {
 const NativeLayers = memo(function NativeLayers({
   styleRevision,
   overlay,
+  counted,
   ...props
 }: MapLayerProps & {
   styleRevision: number
   overlay: Workspace['boundary']['reference']['overlay']
+  counted: Workspace['boundary']['reference']['counted']
 }) {
   const [icons, setIcons] = useState(0)
-  const chargers = props.shown === 'ev' && overlay && 'stats' in overlay ? overlay : undefined
   const categories = props.features.palette
   const records = props.projectFrame?.layers.some((l) => l.recordColors)
   // Once a map has drawn rings, their shapes stay for the next one: Android is slow to add them again.
@@ -169,10 +170,10 @@ const NativeLayers = memo(function NativeLayers({
           id="map-reference-areas"
           data={overlay.data}
           onPress={
-            !chargers || props.drawing
+            !counted || props.drawing
               ? undefined
               : (event) => {
-                  const area = chargers.areas[Number(event.nativeEvent.features[0]?.properties?.row)]
+                  const area = counted.areas[Number(event.nativeEvent.features[0]?.properties?.row)]
                   if (area) props.inspect(area, true)
                 }
           }
@@ -183,12 +184,10 @@ const NativeLayers = memo(function NativeLayers({
               id="map-reference-counts"
               beforeId={above.reference}
               paint={
-                chargers
+                counted
                   ? {
-                      'fill-color': evDensityFill(overlay.max) as NonNullable<
-                        FillLayerSpecification['paint']
-                      >['fill-color'],
-                      'fill-opacity': EV_AREA_PAINT.opacity,
+                      'fill-color': counted.paint.fill as NonNullable<FillLayerSpecification['paint']>['fill-color'],
+                      'fill-opacity': counted.paint.opacity,
                     }
                   : { 'fill-color': boundaryFill(openingViews.air.boundaryMetric, overlay.max), 'fill-opacity': 0.26 }
               }
@@ -201,11 +200,11 @@ const NativeLayers = memo(function NativeLayers({
             id="map-reference"
             beforeId={above.reference}
             paint={
-              chargers
+              counted
                 ? {
-                    'line-color': EV_AREA_PAINT.line,
-                    'line-opacity': EV_AREA_PAINT.lineOpacity,
-                    'line-width': EV_AREA_PAINT.width,
+                    'line-color': counted.paint.line,
+                    'line-opacity': counted.paint.lineOpacity,
+                    'line-width': counted.paint.width,
                   }
                 : referenceLine
             }
@@ -433,7 +432,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
             beforeId={above.shapes}
             type="fill"
             layout={{ visibility }}
-            paint={{ 'fill-color': ['get', 'color'], 'fill-opacity': 0.85 }}
+            paint={{ 'fill-color': ['get', 'color'], 'fill-opacity': areaOpacity.walkabilityGrid }}
           />
         </GeoJSONSource>
       ) : null}
@@ -464,7 +463,7 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
                   ? droughtPaint.fillOpacity
                   : w.shown === 'canue'
                     ? CANUE_BOUNDARY_FILL_OPACITY
-                    : 0.58,
+                    : areaOpacityOf(w.shown ?? ''),
             'fill-outline-color':
               w.contrast && !drought ? '#475569' : w.shown === 'canue' ? 'rgba(51,65,85,0.38)' : color,
           }}
@@ -478,8 +477,16 @@ function DatasetLayers(w: MapLayerProps & { icons: number }) {
           filter={['==', ['geometry-type'], drought ? 'Polygon' : 'LineString']}
           paint={{
             'line-color': drought ? (w.colours?.basinLine ?? droughtPaint.lineColor) : color,
-            'line-width': drought ? droughtPaint.lineWidth : explorer ? explorerPaint.lineWidth : 3,
-            'line-opacity': drought ? droughtPaint.lineOpacity : explorer ? explorerPaint.lineOpacity : 0.85,
+            'line-width': drought
+              ? droughtPaint.lineWidth
+              : explorer
+                ? explorerPaint.lineWidth
+                : parkTrailPaint.lineWidth,
+            'line-opacity': drought
+              ? droughtPaint.lineOpacity
+              : explorer
+                ? explorerPaint.lineOpacity
+                : parkTrailPaint.lineOpacity,
           }}
         />
       </GeoJSONSource>

@@ -8,7 +8,9 @@ import { DANGER_RATING_COLOURS, forecastUrls } from '@/lib/avalancheCanada/forec
 import { hills } from '../src/ski/catalogue'
 import { plannerHill } from '../src/ski/planner'
 import { trails } from '../src/ski/trails'
-import { analysisPng, hillOptions, skiGrid } from '../src/ski/terrain'
+import { hillContent, readHillFile } from './skiFiles'
+import { hillOptions } from '../src/ski/choices'
+import { analysisPng, skiGrid } from '../src/ski/terrain'
 import { currentForecast, forecastAt, hillForecast } from '../src/ski/forecast'
 import { contourLayers, contourLocation, hillContours } from '../src/ski/contours'
 import { WINTER_INTERVALS, CONTOUR_LABEL_ZOOM } from '@/pages/dev-ski-hills/winterStyle'
@@ -16,16 +18,8 @@ import { WINTER_INTERVALS, CONTOUR_LABEL_ZOOM } from '@/pages/dev-ski-hills/wint
 describe('Field ski overlays', () => {
   for (const { id, ride, terrainBand } of hills) {
     it('draws contours and the six web filters over the bundled ' + id + ' routing grid', async () => {
-      const { items, data } = trails(id)
-      const { hill } = await plannerHill(
-        items,
-        async (name) =>
-          new Uint8Array(
-            readFileSync(
-              new URL('../../../vendor/hart-ski-hill/public/hills/' + ride.package + '/' + name, import.meta.url),
-            ),
-          ),
-      )
+      const { items, data } = trails(id, hillContent(id))
+      const { hill } = await plannerHill(items, readHillFile(id))
       const defaults = hillOptions(id)
       expect(defaults).toMatchObject({
         minElevation: terrainBand.minElevation,

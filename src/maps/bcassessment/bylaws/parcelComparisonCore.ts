@@ -153,6 +153,12 @@ export function historicalExhibit(pid: string | null): ComparisonLayer | undefin
   }
 }
 
+/** The earlier side a comparison opens on: the city's first dated copy, or the exhibit when it has none. */
+export const defaultComparisonFrom = (
+  index: readonly { observedAt: string }[] | null | undefined,
+  exhibit: ComparisonLayer | undefined,
+): string => index?.[0]?.observedAt ?? (index && exhibit ? 'exhibit' : '')
+
 export async function readLiveComparison(
   extent: ReturnType<typeof boundsOf>,
   signal: AbortSignal,

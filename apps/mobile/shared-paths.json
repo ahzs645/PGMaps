@@ -129,7 +129,6 @@
   ],
   "watch": [
     "packages/legal-rules/spatial",
-    "vendor/hart-ski-hill/public/hills",
     "vendor/hart-ski-hill/src",
     "vendor/graph-kit/src/react",
     "scripts/indoor-maps",

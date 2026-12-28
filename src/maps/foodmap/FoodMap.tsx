@@ -39,6 +39,7 @@ import {
 } from './inspectionTimeline'
 import { formatFullAddress } from './address'
 import { foodTableColumns } from './foodTable'
+import { compareRanks, foodRank } from './listOrder'
 import { useFoodMapWebMCP } from './foodWebMCP'
 import { useCrimeData } from '@/maps/pgdata/hooks/useCrimeData'
 import { FOOD_VIOLATION_BUCKETS, getViolationBucket, type FoodViolationBucket } from './violationBuckets'
@@ -224,17 +225,14 @@ function FoodMapPage() {
       Math.max(0, ...(r.inspections || []).map((insp) => inspectionDate(insp)?.getTime() || 0))
     const keyed = filteredRestaurants.map((r) => ({
       r,
-      key:
-        sortOrder === 'violations'
-          ? [r.violationStats?.inspectionCount ? 1 : 0, r.violationStats?.total || 0, r.violationStats?.critical || 0]
-          : [latestTime(r)],
+      key: foodRank(sortOrder, {
+        inspections: r.violationStats?.inspectionCount || 0,
+        violations: r.violationStats?.total || 0,
+        critical: r.violationStats?.critical || 0,
+        latest: latestTime(r),
+      }),
     }))
-    keyed.sort((a, b) => {
-      for (let i = 0; i < a.key.length; i++) {
-        if (a.key[i] !== b.key[i]) return b.key[i] - a.key[i]
-      }
-      return a.r.name.localeCompare(b.r.name)
-    })
+    keyed.sort((a, b) => compareRanks(a.key, b.key) || a.r.name.localeCompare(b.r.name))
     return keyed.map((entry) => entry.r)
   }, [filteredRestaurants, sortOrder])
 

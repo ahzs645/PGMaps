@@ -6,7 +6,7 @@
 Shapes, names and ratings come from OpenStreetMap (ODbL) through Overpass; heights come from the
 Mapterhorn terrain tiles the page itself draws, so a run's figures agree with the ground under it.
 Needs Pillow and NumPy. Downloads are kept in tmp/ski-hills; --refresh asks Overpass again.
-To add a hill, register its ride package in hills.json.
+Register ride packages in hills.json, cross-country trail maps in nordic.json.
 """
 
 import io
@@ -35,6 +35,7 @@ USER_AGENT = "ski-hill-map-builder/1.0"
 # The registry can widen the ride's OSM box for the map. "slow" records
 # the full-length slow zones marked on the 2026/27 resort map (docs/ski-hills.md).
 REGISTRY = json.loads(Path(__file__).with_name("hills.json").read_text())
+NORDIC = json.loads(Path(__file__).with_name("nordic.json").read_text())
 
 
 def settings(entry):
@@ -47,6 +48,7 @@ def settings(entry):
 
 
 HILLS = {key: settings(entry) for key, entry in REGISTRY.items()}
+HILLS.update({key: entry["build"] for key, entry in NORDIC.items()})
 
 RATINGS = {
     "novice": "easy",
@@ -296,12 +298,29 @@ def area(element, name, kind, polygons, terrain):
     }
 
 
+def weather_ground(boundary, terrain):
+    """A local east/south grid for maps without ride terrain, with a margin for near shadows."""
+    west, east = min(p[0] for p in boundary), max(p[0] for p in boundary)
+    south, north = min(p[1] for p in boundary), max(p[1] for p in boundary)
+    # Each sample is at the centre of a square, in decimetres above sea level.
+    dy = math.degrees(16 / EARTH)
+    dx = dy / math.cos(math.radians((north + south) / 2))
+    columns, rows = math.ceil((east - west) / dx) + 24, math.ceil((north - south) / dy) + 24
+    west, north = west - 12 * dx, north + 12 * dy
+    samples = [
+        round(terrain.height(west + (x + .5) * dx, north - (y + .5) * dy) * 10)
+        for y in range(rows) for x in range(columns)
+    ]
+    return dict(west=west, north=north, dx=dx, dy=dy, columns=columns, rows=rows, step=16, decimetres=samples)
+
+
 def build(hill_id, refresh):
     hill = HILLS[hill_id]
     source = overpass(hill_id, refresh)
     terrain = Terrain()
     boundary, groups, areas, lifts = None, {}, [], []
-    excluded = set(hill["excluded"])
+    nordic = hill_id in NORDIC
+    excluded = set(hill.get("excluded", []))
     if "model" in hill:
         config = json.loads((GAME / "scripts/hills" / (hill["model"] + ".json")).read_text())
         footprint = json.loads((GAME / config["out"] / "boundary.geojson").read_text())
@@ -323,6 +342,13 @@ def build(hill_id, refresh):
             continue
         name = (tags.get("piste:name") or tags.get("name") or "").strip() or None
         kind = tags.get("piste:type")
+        if nordic:
+            # Keep each mapped section and its original direction. Nordic loops,
+            # junctions and two-way trails cannot be joined by steepest descent.
+            if (way["type"] == "way" and kind == "nordic" and len(points) >= 2
+                    and tags.get("access") not in ("private", "no") and tags.get("area") != "yes"):
+                groups[f"way-{way['id']}"] = [(way, name, kind, points)]
+            continue
         if way["type"] == "relation":
             if kind in ("downhill", "snow_park"):
                 areas.append(area(way, name, kind, polygons_of(way["members"]), terrain))
@@ -378,23 +404,23 @@ def build(hill_id, refresh):
             {
                 "way": way["id"],
                 "rating": RATINGS.get(way["tags"].get("piste:difficulty")),
-                "line": downhill(sampled(points, terrain)),
+                "line": sampled(points, terrain) if nordic else downhill(sampled(points, terrain)),
             }
             for way, _, _, points in ways
         ]
         main = main_line(parts)
         heights = [p[2] for part in parts for p in part["line"]]
         along = length(main)
-        drop = main[0][2] - main[-1][2]
+        drop = abs(main[0][2] - main[-1][2])
         name = ways[0][1]
         runs.append(
             {
-                "id": slug(name) if name else key,
+                "id": slug(name) if name and not nordic else key,
                 "name": name,
                 "slow": name in hill.get("slow", ()),
                 "park": any(kind == "snow_park" for _, _, kind, _ in ways),
                 "gladed": any(way["tags"].get("gladed") == "yes" for way, _, _, _ in ways),
-                "groomed": next(
+                "groomed": None if nordic else next(
                     (
                         way["tags"]["piste:grooming"] != "backcountry"
                         for way, _, _, _ in ways
@@ -407,7 +433,7 @@ def build(hill_id, refresh):
                 "topM": whole(max(heights)),
                 "bottomM": whole(min(heights)),
                 "averageGrade": round(drop / along * 100) if along else 0,
-                "steepestGrade": steepest(main),
+                "steepestGrade": None if nordic else steepest(main),
                 "profile": main if len(parts) > 1 else None,
                 "parts": parts,
             }
@@ -440,6 +466,9 @@ def build(hill_id, refresh):
         "lifts": lifts,
         "areas": areas,
     }
+    if nordic:
+        result["nordic"] = weather_ground(boundary, terrain)
+        result["licence"] = "Nordic trails and boundary © OpenStreetMap contributors, ODbL 1.0. Heights: Mapterhorn."
     if "model" in hill:
         result["approximateExtent"] = True
         result["licence"] = "Runs, lifts and derived model extent © OpenStreetMap contributors, ODbL 1.0. Heights: Mapterhorn."

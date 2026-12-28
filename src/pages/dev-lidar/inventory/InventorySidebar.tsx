@@ -38,6 +38,7 @@ interface Props {
 }
 const TABS = [
   { value: 'tree', label: 'Tree' },
+  { value: 'stems', label: 'Stems' },
   { value: 'models', label: 'Models' },
   { value: 'list', label: 'Browse' },
   { value: 'help', label: 'Methods' },

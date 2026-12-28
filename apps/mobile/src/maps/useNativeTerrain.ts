@@ -23,10 +23,13 @@ export function useNativeTerrain(
   {
     loadForest,
     waitForGround = false,
+    patience,
     onUnavailable,
   }: {
     loadForest?: () => Promise<NativeForest>
     waitForGround?: boolean
+    /** How long the ground may take to arrive, in milliseconds. */
+    patience?: number
     onUnavailable?: () => void
   } = {},
 ) {
@@ -46,15 +49,13 @@ export function useNativeTerrain(
     const id = findNodeHandle(container.current)
     if (!id) return unavailable()
     const next = { tag: id, source, revision, exaggeration }
-    const stop = attachTerrain(nativeMapData, id, source, exaggeration, waitForGround, (ready) => {
-      if (ready) bind(next)
-      else unavailable()
-    })
+    const settle = (ready: boolean) => (ready ? bind(next) : unavailable())
+    const stop = attachTerrain(nativeMapData, id, source, exaggeration, waitForGround, settle, patience)
     return () => {
       // Retain the source until the native map has cleared its terrain reference.
       void stop().then(() => bind((current) => (current === next ? undefined : current)))
     }
-  }, [source, revision, exaggeration, waitForGround, unavailable])
+  }, [source, revision, exaggeration, waitForGround, patience, unavailable])
 
   useEffect(() => {
     if (!tag || !loadForest || !nativeMapData?.setForest) return

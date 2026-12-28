@@ -1,3 +1,4 @@
+import { areaOpacity, parkTrailPaint } from '@/lib/mapApps/explorer'
 import { circleClusters } from '@/lib/mapApps/clusters'
 import { useEffect, useMemo } from 'react'
 import * as MapLibreGL from 'maplibre-gl'
@@ -145,7 +146,7 @@ export function ParksMap({
         <MapFillLayer
           data={parkGeojson}
           fillColor={['get', 'color']}
-          fillOpacity={0.25}
+          fillOpacity={areaOpacity.parks}
           lineColor={['get', 'color']}
           lineWidth={1.5}
           lineOpacity={0.7}
@@ -166,8 +167,8 @@ export function ParksMap({
         <MapLineLayer
           data={trailGeojson}
           color={['get', 'color']}
-          width={3}
-          opacity={0.8}
+          width={parkTrailPaint.lineWidth}
+          opacity={parkTrailPaint.lineOpacity}
           dashArray={[2, 1.5]}
           lineCap="butt"
           selectedId={selectedTrail?.id ?? null}

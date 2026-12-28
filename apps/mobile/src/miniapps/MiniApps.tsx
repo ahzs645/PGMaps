@@ -253,7 +253,7 @@ export function MiniApps({
               Open ZIP
             </ListItem>
           </FieldGroup.Section>
-          <FieldGroup.Section title="Trip, Google Drive or ZIP link">
+          <FieldGroup.Section title="GPX, trip, Google Drive or ZIP link">
             <TextInput
               testID="mini-app-url"
               value={address}
@@ -271,7 +271,7 @@ export function MiniApps({
             ) : null}
             <FieldGroup.SectionFooter>
               <Text>
-                {'A trip or list link, the address of a site that shares its trip, or a mini map ZIP up to ' +
+                {'A GPX link, Hiking Prince George trail page, shared trip or list, or a mini map ZIP up to ' +
                   sizeLabel(MAX_MINI_APP_BYTES) +
                   '. Anyone with the Drive link must be able to download the file.'}
               </Text>

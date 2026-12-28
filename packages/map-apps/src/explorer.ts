@@ -14,3 +14,25 @@ export const explorerPaint = {
   lineOpacity: 0.75,
   fillOpacity: 0.28,
 }
+
+/** How strongly each map shades its areas, on the site and in PGMaps Field. */
+export const areaOpacity = {
+  parks: 0.25,
+  heatShade: 0.28,
+  census: 0.72,
+  assessment: 0.65,
+  index: 0.72,
+  density: 0.72,
+  correlate: 0.72,
+  walkabilityGrid: 0.78,
+} as const
+
+/** The areas of a map without a strength of its own. */
+export const DEFAULT_AREA_OPACITY = 0.58
+
+export function areaOpacityOf(map: string): number {
+  return (areaOpacity as Partial<Record<string, number>>)[map] ?? DEFAULT_AREA_OPACITY
+}
+
+/** The Parks map's trails. */
+export const parkTrailPaint = { lineWidth: 3, lineOpacity: 0.8 } as const

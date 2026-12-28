@@ -185,9 +185,10 @@ class Page:
 
     def scenery(p):
         """Roads as lines and buildings as outlines, in the hill's metres. From the ride package, so OpenStreetMap's."""
-        folder = (
-            GAME / "public/hills" / json.loads((ROOT / "scripts/ski-hills/hills.json").read_text())[p.h.id]["package"]
-        )
+        packages = json.loads((ROOT / "scripts/ski-hills/hills.json").read_text())
+        if p.h.id not in packages:  # Nordic trail maps have no downhill ride package.
+            return [], []
+        folder = GAME / "public/hills" / packages[p.h.id]["package"]
         read = lambda name: json.loads((folder / f"{name}.geojson").read_text())["features"]
         parts = lambda g: g["coordinates"] if g["type"].startswith("Multi") else [g["coordinates"]]
         roads = [

@@ -95,7 +95,7 @@ import {
   type HuntZoneSpecies,
   type Openness,
 } from '@/maps/outdoors/bcLayers'
-import { IMAGERY_FEEDS, imageryFeedById, GIBS_HLS_FEED } from '@/lib/imageryFeeds'
+import { IMAGERY_FEEDS, imageryFeedById, DEFAULT_DATED_FEED } from '@/lib/imageryFeeds'
 import { simplifyToBudget } from '@/lib/routeTools/edit'
 import type { LngLat } from '@/lib/routeTools/geometry'
 import type { NetworkLine } from '@/lib/routeTools/snapping'
@@ -156,9 +156,9 @@ const DATED_FEED_STORAGE_KEY = 'pgmaps.bc-outdoors-imagery-feed.v1'
 
 function readDatedFeedId(): string {
   try {
-    return window.localStorage.getItem(DATED_FEED_STORAGE_KEY) ?? GIBS_HLS_FEED.id
+    return window.localStorage.getItem(DATED_FEED_STORAGE_KEY) ?? DEFAULT_DATED_FEED.id
   } catch {
-    return GIBS_HLS_FEED.id
+    return DEFAULT_DATED_FEED.id
   }
 }
 
@@ -544,7 +544,7 @@ function DevOutdoors() {
   const [forestRoads, setForestRoads] = useState<ForestRoadCollection | null>(null)
   // The day is read once per visit, so the date limits cannot move while the page is open.
   const [datedFeedId, setDatedFeedId] = useState(readDatedFeedId)
-  const datedFeed = imageryFeedById(datedFeedId) ?? GIBS_HLS_FEED
+  const datedFeed = imageryFeedById(datedFeedId) ?? DEFAULT_DATED_FEED
   const chooseDatedFeed = useCallback((id: string) => {
     setDatedFeedId(id)
     try {

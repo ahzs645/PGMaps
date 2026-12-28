@@ -5,6 +5,7 @@ import type { Shape } from '@/lib/geo/albersOverlay'
 import {
   captureLabel,
   compareParcelLayers,
+  defaultComparisonFrom,
   historicalExhibit,
   observedParcelExtent,
   readLiveComparison,
@@ -145,7 +146,7 @@ export function ParcelComparisonPanel({
     return () => controller.abort()
   }, [selection.open, index, retry])
 
-  const from = selection.from ?? index?.[0]?.observedAt ?? (index && exhibit ? 'exhibit' : '')
+  const from = selection.from ?? defaultComparisonFrom(index, exhibit)
   const to = selection.to ?? 'live'
   const earlier = index?.find((value) => value.observedAt === from)
   const later = index?.find((value) => value.observedAt === to)

@@ -1,5 +1,8 @@
 import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
+import { validatePackage } from './validation'
+import { checkHole } from './checks'
+import { highestByHole } from './summary'
 import { packageBytes, PACKAGE_FORMAT, PackageError, partOf, readPackage } from './package'
 import { readHole, readSites } from './sites'
 
@@ -55,6 +58,27 @@ describe('the drillhole package', () => {
     expect(hole.assays).toEqual([{ from: 10, to: 12, values: [0.5, null, 1200, null, null, null] }])
   })
 
+  it('never creates an interval from a missing end or a zero length, or turns qualifiers into grades', () => {
+    const data = readPackage(
+      zip(
+        files({
+          'logs-01.csv': 'id,from,to,group,unit\n7,5,5,2,Vein\n7,5,4,2,Tuff\n',
+          'assays-01.csv': 'id,from,to,Au,Ag,Cu,Mo,Zn,Pb\n7,,3,90,,,,,\n7,-1,1,80,,,,,\n7,2,4,<1,0,-9, ,3,\n',
+        }),
+      ),
+    )
+    const sites = readSites(data)
+    const hole = readHole(data, sites[0])
+    expect(hole.log).toEqual([])
+    expect(hole.invalidDepths).toBe(4)
+    expect(hole.invalidGrades).toBe(2)
+    expect(hole.assays).toEqual([{ from: 2, to: 4, values: [null, 0, null, null, 3, null] }])
+    expect(highestByHole(data).get('h7')).toEqual(hole.assays[0].values)
+    expect(checkHole(sites[0], hole, sites).map((f) => f.title)).toEqual(
+      expect.arrayContaining(['invalid depths', 'unreadable grades']),
+    )
+  })
+
   it('leaves out a record with no coordinates rather than placing it at 0, 0', () => {
     const coal = 'year,lat,lon,name,prop,depth,type,rpt\n1975,,,C-1,Example,120,,9\n'
     expect(readSites(readPackage(zip(files({ 'coal.csv': coal })))).some((site) => site.view === 'coal')).toBe(false)
@@ -87,5 +111,43 @@ describe('the drillhole package', () => {
     const folder = Object.entries(files()).map(([name, text]) => ({ file: file(text), path: `package/${name}` }))
     expect(readSites(readPackage(await packageBytes(folder)))).toHaveLength(4)
     await expect(packageBytes([{ file: file('x'), path: 'photo.jpg' }])).rejects.toThrow(PackageError)
+  })
+})
+
+describe('package interpolation checks', () => {
+  it('hides a whole hole at all reaches and pools counts only after testing within each report', () => {
+    // Holes in report 33 are 20 m apart. A fourth hole is near them but in its own report.
+    const data = readPackage(
+      zip(
+        files({
+          'collars.csv':
+            'id,ar,name,lon,lat,elev,az,dip,len,type,date,rel,flags,nl,na\n' +
+            [7, 8, 9, 10]
+              .map(
+                (id, i) => `${id},${id === 10 ? 49 : 33},DH-${id},-123,${54 + i * 0.00018},700,90,-90,10,DD,,3,0,0,1`,
+              )
+              .join('\n'),
+          'assays-01.csv':
+            'id,from,to,Au,Ag,Cu,Mo,Zn,Pb\n7,0,10,1,,,,,\n8,0,10,1,,,,,\n9,0,10,1,,,,,\n10,0,10,1,,,,,\n',
+          'logs-01.csv': 'id,from,to,group,unit\n',
+        }),
+      ),
+    )
+    const progress: number[][] = []
+    const { inputs, results, examples } = validatePackage(data, (done, total) => progress.push([done, total]))
+    expect(progress).toEqual([[2, 2]])
+    expect(inputs).toMatchObject({ holes: 4, reports: 2, assays: 4 })
+    expect(results).toHaveLength(72)
+    const gold = results.filter(({ metal, cutoff }) => metal === 'Au' && cutoff === 0.1)
+    expect(gold.map((r) => [r.reach, r.testedHoles, r.compared, r.coverage])).toEqual([
+      [25, 1, 5, 0.25],
+      [50, 3, 15, 0.75],
+      [100, 3, 15, 0.75],
+    ])
+    expect(gold[0]).toMatchObject({ available: 20, precision: 1, recall: 1, solidReports: 0 })
+    expect(examples[0].map((row) => row[1])).toEqual(['h7', 'h7', 'h7'])
+    expect(examples[1].map((row) => row[1])).toEqual(['', '', ''])
+    expect(results.find((r) => r.metal === 'Ag')).toMatchObject({ coverage: null, precision: null, recall: null })
+    expect(results.find((r) => r.metal === 'Au' && r.cutoff === 2)).toMatchObject({ recall: null, measured: 0 })
   })
 })

@@ -78,23 +78,24 @@ export function TableSources({ options, selected, title, metric, status, total, 
       </Button>
       <Sheet
         nested
-        compactHeader
         visible={open}
         title="Table layers"
         onClose={() => setOpen(false)}
         action={{ label: 'Done', onPress: apply }}
       >
         {options.length > 3 ? (
-          <BareRow>
-            <FilterSearch
-              regular
-              hasText={!!search}
-              value={value}
-              testID="search-layers"
-              prompt="Search layers"
-              onChange={filter}
-            />
-          </BareRow>
+          <FieldGroup.Section>
+            <BareRow>
+              <FilterSearch
+                regular
+                hasText={!!search}
+                value={value}
+                testID="search-layers"
+                prompt="Search layers"
+                onChange={filter}
+              />
+            </BareRow>
+          </FieldGroup.Section>
         ) : null}
         <FieldGroup.Section>
           {visibleOnly !== undefined ? (

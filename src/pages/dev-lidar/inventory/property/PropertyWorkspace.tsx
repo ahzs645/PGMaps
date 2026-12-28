@@ -1,3 +1,6 @@
+import { EMPTY_REVIEW, type TreeReview } from '../types'
+import { useMatchedStems } from '../stems/useStemScans'
+import { StemPanel } from '../stems/StemPanel'
 import { useMemo, useState, useEffect } from 'react'
 import { ArrowLeft, Check, Download, Eraser, Layers, Maximize, PenLine, Save, Trees, Undo2, X } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
@@ -24,7 +27,7 @@ import type { Basemap } from '../../basemaps'
 import { InventoryToolbar } from '../InventoryToolbar'
 import { drawnPolygon } from '../geometry'
 import { frame, projected, examples, exampleShape, area, type Shape, type XY } from './grid'
-import { defaults, type Inventory } from './inventory'
+import { defaults, withStemEvidence, type Inventory } from './inventory'
 import type { Source } from './sources'
 import { PropertyMap, propertyLegend } from './PropertyMap'
 import { panels, themes } from './themes'
@@ -82,8 +85,21 @@ export default function PropertyWorkspace({
   const trial = testing ? lesson?.trial : undefined
   const [runState, run] = useOwnedRun(inventoryRunAtom),
     [readState, read] = useOwnedRun(boundaryAtom)
-  const { data, error } = shownRead(runState),
+  const { data: original, error } = shownRead(runState),
     boundary = shownRead(readState)
+  const scans = useMatchedStems(original)
+  const [reviews, setReviews] = useState<Record<string, TreeReview>>({})
+  const data = useMemo(
+    () => (original ? withStemEvidence(original, reviews, scans.fits) : null),
+    [original, reviews, scans.fits],
+  )
+  const stemItems = useMemo(
+    () =>
+      data?.cells.flatMap((c) =>
+        c.trees.map((t) => ({ id: t.key, label: t.key, stem: t.stem, review: t.observations })),
+      ) ?? [],
+    [data],
+  )
   // Each workshop link opens one named public run. The same owned worker
   // handles cancellation and file-based reruns in the property workspace.
   const initialSettings = useMemo(
@@ -109,9 +125,12 @@ export default function PropertyWorkspace({
   const [preference, prefer] = useState<Search>('fine')
   const method = data ? availableSearch(data.review, preference) : preference
   const initialMode = trial?.mode ?? lesson?.mode ?? (!lesson && preset === 'carbon' ? 'carbonOverlay' : 'net')
-  const initialGroup = trial?.mode
-    ? 'single'
-    : (trial?.group ?? lesson?.group ?? (!lesson && preset === 'biomass' ? 'stocks' : 'single'))
+  const initialGroup =
+    !lesson && params.get('stems') === '1'
+      ? 'stemChecks'
+      : trial?.mode
+        ? 'single'
+        : (trial?.group ?? lesson?.group ?? (!lesson && preset === 'biomass' ? 'stocks' : 'single'))
   const [mode, setMode] = useState(initialMode),
     [group, setGroup] = useState(initialGroup),
     [selected, pick] = useState('')
@@ -179,6 +198,8 @@ export default function PropertyWorkspace({
   })
   const sample = examples.find((e) => e.value === source)
   function clear() {
+    scans.reset()
+    setReviews({})
     setSmallerPaths(false)
     setCustom(true)
     run(Atom.Reset)
@@ -238,6 +259,7 @@ export default function PropertyWorkspace({
     content: file,
   })
   const maps = group === 'single' ? [mode] : panels[group].maps
+  const stemView = maps.some((k) => k.startsWith('stem'))
   const legends = maps.filter((k) => themes[k].legend.length > 0)
   const reviewing = maps.some((k) => themes[k].review)
   const candidate = data?.review[method]?.find((p) => p.key === selected)
@@ -319,6 +341,16 @@ export default function PropertyWorkspace({
                     )}
                     <Button
                       size="sm"
+                      variant={stemView ? 'default' : 'outline'}
+                      onClick={() => {
+                        setGroup('stemChecks')
+                        setMode('stemDelta')
+                      }}
+                    >
+                      Compare stems
+                    </Button>
+                    <Button
+                      size="sm"
                       variant={group === 'stocks' ? 'default' : 'outline'}
                       onClick={() => setGroup('stocks')}
                     >
@@ -395,6 +427,18 @@ export default function PropertyWorkspace({
                           </option>
                         ))}
                     </SelectField>
+                  )}
+                  {stemView && (
+                    <StemPanel
+                      items={stemItems}
+                      selected={selected}
+                      pick={pick}
+                      property
+                      scans={scans}
+                      review={(patch) =>
+                        setReviews((old) => ({ ...old, [selected]: { ...EMPTY_REVIEW, ...old[selected], ...patch } }))
+                      }
+                    />
                   )}
                   {stockMap && (
                     <p className="text-xs">

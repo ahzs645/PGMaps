@@ -271,6 +271,10 @@ export default defineConfig({
           extras: ['visuals-layouts.json', 'interface-previews/'],
         },
         {
+          id: 'library',
+          roots: /^Library-/,
+        },
+        {
           id: 'trips',
           roots: /^(Trips|SharedLink)-/,
         },

@@ -1,3 +1,4 @@
+import { stemFields, stemDefinition } from '../stems/assessment'
 import type { FeatureCollection } from 'geojson'
 import { strToU8, zipSync } from 'fflate'
 import { albersToLngLat } from '@/lib/geo/bcAlbers'
@@ -147,6 +148,12 @@ export function treeRow(t: Tree): Row {
     'Crown m²': t.area,
     'Width m': Math.sqrt((4 * t.area) / Math.PI),
     'DBH cm': t.dbh,
+    ...stemFields(t.stem),
+    entered_dbh_cm: t.observations.dbh_cm,
+    recent_lean: t.observations.recentLean ? 'Observed' : null,
+    root_movement: t.observations.rootMovement ? 'Observed' : null,
+    stem_damage: t.observations.damage ? 'Observed' : null,
+    exposed_target: t.observations.target ? 'Observed' : null,
     ...massFields('Tree', t.mass, 'kg'),
     'Mass range': t.mass ? (beyondMassFit(t.dbh, t.h) ? 'Outside' : 'Within') : null,
     'DBH range': t.extrapolated ? 'Outside' : 'Within',
@@ -345,7 +352,7 @@ export function archive(
     collection(
       trees.map((t) => ({
         type: 'Feature',
-        properties: { id: t.key, cell: t.cell, ...massFields('Tree', t.mass, 'kg') },
+        properties: treeRow(t),
         geometry: { type: 'MultiLineString', coordinates: lonLat([t.outline])[0] },
       })),
     ),
@@ -370,6 +377,7 @@ export function archive(
     )
   }
   json('run.json', {
+    stems: stemDefinition,
     review: review
       ? {
           method: searches[method],

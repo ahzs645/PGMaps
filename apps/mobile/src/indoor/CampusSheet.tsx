@@ -109,7 +109,6 @@ export function CampusSheet({
   return (
     <Sheet
       visible={!!panel}
-      compactHeader={panel !== 'about'}
       full={panel !== 'about'}
       title={titles[panel ?? 'search']}
       onClose={c.closePanel}
