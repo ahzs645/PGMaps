@@ -5,15 +5,17 @@
  * `indoor-materials.json`. The simple drawing raises every room as a block of its use's colour. Here the rooms
  * become floors between their walls. Loaded only when the choice is made. No DOM and no map.
  */
+import { runToCompletion } from '../dev-forestry-roads/cooperative'
 import ground from './campus-ground.json'
 import data from './indoor-materials.json'
 import hallData from './indoor-halls.json'
 import { floorVertex, type FloorLook } from './floorMesh'
 import { awayFrom, shownParts, toHall, within, type Hall } from './hallFrames'
-import { hallMesh, planOf, type Upright } from './hallMesh'
+import { hallMeshSteps, planOf, type Upright } from './hallMesh'
 import { indoorColour, indoorRow, indoorTable, materialOf, type Rgb } from './indoorPalette'
 import { storeyElevation, venueOf, type DisplayFloor, type Frame } from './mapFloors'
 import { patternShader } from './materialPatterns'
+import { PAUSE } from './pause'
 import { drawnRgb } from './presentation'
 import type { RoomAreas } from './roomAreas'
 
@@ -135,11 +137,12 @@ function picketsOf(own: Hall[], storey: string, positions: Float32Array, frame: 
 }
 
 /** Moves the steps of the drawing that a hall has at other heights. */
-function raiseSteps(own: Hall[], positions: Float32Array, frame: Frame) {
+function* raiseSteps(own: Hall[], positions: Float32Array, frame: Frame) {
   const inPlan = planOf(frame)
   for (const hall of own)
     for (const { area, heights } of hall.steps ?? [])
       for (let i = 0; i < positions.length; i += 3) {
+        if (i % PAUSE === 0) yield
         const h = positions[i + 2] / frame.metre - ground.floor1
         const step = heights.find(([drawn]) => Math.abs(h - drawn) < 0.01)
         if (step && within(area, toHall(hall, ...inPlan(positions[i], positions[i + 1]))))
@@ -148,7 +151,9 @@ function raiseSteps(own: Hall[], positions: Float32Array, frame: Frame) {
 }
 
 /** `scene` in its light colours, which say what each face is. */
-export function dressFloor<Scene extends DisplayFloor>(scene: Scene, dark: boolean): Scene {
+export const dressFloor = <Scene extends DisplayFloor>(scene: Scene, dark: boolean) =>
+  runToCompletion(dressFloorSteps(scene, dark))
+export function* dressFloorSteps<Scene extends DisplayFloor>(scene: Scene, dark: boolean): Generator<void, Scene> {
   const { frame, colours: drawn, indices, depth = 0, rooms } = scene
   const by = RISE * frame.metre
   const near = 0.004 * frame.metre
@@ -164,7 +169,10 @@ export function dressFloor<Scene extends DisplayFloor>(scene: Scene, dark: boole
   const keys = new Uint32Array(count)
   const seen = new Map<number, { row: number; rgb: Rgb }>()
   for (let i = 0; i < count; i++) {
-    const [r, g, b] = [drawn[3 * i], drawn[3 * i + 1], drawn[3 * i + 2]]
+    if (i % PAUSE === 0) yield
+    const r = drawn[3 * i]
+    const g = drawn[3 * i + 1]
+    const b = drawn[3 * i + 2]
     const key = (r << 16) | (g << 8) | b
     keys[i] = key
     let look = seen.get(key)
@@ -174,7 +182,9 @@ export function dressFloor<Scene extends DisplayFloor>(scene: Scene, dark: boole
       seen.set(key, look)
     }
     kinds[i] = look.row
-    colours.set(look.rgb, 3 * i)
+    colours[3 * i] = look.rgb[0]
+    colours[3 * i + 1] = look.rgb[1]
+    colours[3 * i + 2] = look.rgb[2]
   }
 
   // Its colour can mean something else indoors, and the parts of rooms are found by theirs.
@@ -189,26 +199,37 @@ export function dressFloor<Scene extends DisplayFloor>(scene: Scene, dark: boole
   const main = venueOf(scene.storey) === 'main'
   const inPlan = planOf(frame)
   const own = halls.filter((hall) => scene.storey in hall.floors)
-  raiseSteps(own, positions, frame)
+  yield
+  yield* raiseSteps(own, positions, frame)
   const picket = picketsOf(own, scene.storey, positions, frame)
 
   const lowered = new Uint8Array(count)
   const kept = new Uint32Array(indices.length)
   let write = 0
+  let asked = 0
   const ends = [scene.common, scene.plain]
   for (let i = 0; i < indices.length; i += 3) {
-    for (const k of [0, 1]) if (i === [scene.common, scene.plain][k]) ends[k] = write
-    const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]]
+    if (i % PAUSE === 0) yield
+    if (i === scene.common) ends[0] = write
+    if (i === scene.plain) ends[1] = write
+    const a = indices[i]
+    const b = indices[i + 1]
+    const c = indices[i + 2]
     if (i >= depth) {
-      const [p, q, r] = [positions[3 * a + 2], positions[3 * b + 2], positions[3 * c + 2]]
-      const [low, high] = [Math.min(p, q, r), Math.max(p, q, r)]
+      const low = Math.min(positions[3 * a + 2], positions[3 * b + 2], positions[3 * c + 2])
+      const high = Math.max(positions[3 * a + 2], positions[3 * b + 2], positions[3 * c + 2])
       if (high - low < near) {
         if (isRoomFloor(keys[a]) && onTop(high)) lowered[a] = lowered[b] = lowered[c] = 1
       } else if (blockSides.has(keys[a]) && high - low < 0.63 * frame.metre && onTop(high)) continue
-      if (picket && kinds[a] === picketRow && picket(a, b, c)) continue
+      if (picket && kinds[a] === picketRow) {
+        // Each is held against every railing.
+        if (++asked % 32 === 0) yield
+        if (picket(a, b, c)) continue
+      }
     }
-    kept.set([a, b, c], write)
-    write += 3
+    kept[write++] = a
+    kept[write++] = b
+    kept[write++] = c
   }
   if (scene.common === indices.length) ends[0] = write
   if (scene.plain === indices.length) ends[1] = write
@@ -230,6 +251,7 @@ export function dressFloor<Scene extends DisplayFloor>(scene: Scene, dark: boole
         ]),
       )
       for (let i = 0; i < count; i++) {
+        if (i % PAUSE === 0) yield
         const swap = swaps.get(kinds[i])
         if (!swap || !within(area, toHall(hall, ...inPlan(positions[3 * i], positions[3 * i + 1])))) continue
         kinds[i] = swap.row
@@ -238,9 +260,10 @@ export function dressFloor<Scene extends DisplayFloor>(scene: Scene, dark: boole
     }
   // Floor 1's drawing starts a metre under its own floor.
   const base = Math.max(ground.floor1, storeyElevation(scene.storey))
-  const uprights = (hall: Hall) => {
+  function* uprights(hall: Hall): Generator<void, Upright[]> {
     const walls: Upright[] = []
     for (let i = depth; i < ends[1]; i += 3) {
+      if ((i - depth) % PAUSE === 0) yield
       if (keys[kept[i]] !== WALL_SIDE) continue
       const corners = [kept[i], kept[i + 1], kept[i + 2]]
       const high = Math.max(...corners.map((v) => positions[3 * v + 2]))
@@ -261,7 +284,7 @@ export function dressFloor<Scene extends DisplayFloor>(scene: Scene, dark: boole
       gl.uniform1f(gl.getUniformLocation(program, 'metre'), frame.metre)
       gl.uniform4fv(gl.getUniformLocation(program, 'looks'), indoorTable)
     },
-    halls: hallMesh(own, scene.storey, base, frame, dark, uprights, {
+    halls: yield* hallMeshSteps(own, scene.storey, base, frame, dark, uprights, {
       shader: patternShader,
       table: indoorTable,
       row: indoorRow,
