@@ -88,6 +88,7 @@
     "outdoors:pmtiles": "npm --prefix vendor/bcdatamapper run outdoors:pmtiles --",
     "outdoors:pmtiles:publish": "npm --prefix vendor/bcdatamapper run outdoors:pmtiles:publish --",
     "outdoors:kml:import": "npm --prefix vendor/bcdatamapper run outdoors:kml:import --",
+    "city-access:build": "tsx scripts/city-access/build.ts",
     "outdoors:sample-plan": "tsx scripts/generate-outdoors-sample-plan.ts",
     "phone:send": "tsx scripts/send-to-phone.ts",
     "bcforestmap:big-tree-registry:import": "npm --prefix vendor/bcdatamapper run bcforestmap:big-tree-registry:import --",

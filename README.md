@@ -154,6 +154,13 @@ shared views. See the [map guide](docs/dev-transit.md) and
 [pipeline and city-adaptation guide](docs/transit-pipeline.md) for source ownership,
 rebuilding, coverage checks and the configuration refactor needed for other cities.
 
+## City access
+
+`/dev/access` shows what people can reach without a car, who misses out, what would help and which
+proposed cycle links to build first, for Prince George. See the [method and how to add a
+city](docs/city-access.md), and [how it compares with the Better Places Lab's
+tools](docs/better-places-lab-comparison.md).
+
 ## Brazil infrastructure
 
 `/dev/brazil-infrastructure` plays a day of scheduled power flow along Brazil's transmission

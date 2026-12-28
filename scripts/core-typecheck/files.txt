@@ -936,3 +936,11 @@ src/lib/forestry/crownRecords.ts
 src/lib/offlineSearch/index.ts
 src/lib/backup/format.ts
 src/lib/transfer/index.ts
+
+# City access: the model behind /dev/access and scripts/city-access
+src/lib/cityAccess/types.ts
+src/lib/cityAccess/network.ts
+src/lib/cityAccess/busTimes.ts
+src/lib/cityAccess/buildOrder.ts
+src/lib/cityAccess/measures.ts
+src/lib/cityAccess/need.ts

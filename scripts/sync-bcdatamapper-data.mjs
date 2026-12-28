@@ -67,6 +67,8 @@ const appOwnedDataPaths = [
   'brazil-infrastructure',
   // BC magnetic and gravity grids (docs/geophysics-rasters.md).
   'geophysics',
+  // Access to services and the order of cycle links, by scripts/city-access/build.ts (docs/city-access.md).
+  'city-access',
 ]
 
 // App-owned data is not published by a scraper host, so a remote folder that

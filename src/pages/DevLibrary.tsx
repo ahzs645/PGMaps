@@ -240,6 +240,20 @@ const devEntries: DevEntry[] = [
     subpages: [{ label: 'Interpolation checks', href: '/dev/drillholes?check=1' }],
   },
   {
+    title: 'City access',
+    description:
+      'Who in Prince George can reach shops, a doctor, schools and campuses without a car, who misses out, what would help, and which proposed cycle links to build first.',
+    href: '/dev/access',
+    icon: MapPinned,
+    color: 'bg-blue-700',
+    label: '/dev/access',
+    subpages: [
+      { label: 'Who misses out', href: '/dev/access?view=who' },
+      { label: 'What would help', href: '/dev/access?view=help' },
+      { label: 'Build order', href: '/dev/access?view=build' },
+    ],
+  },
+  {
     title: 'Walking distance',
     description:
       'Drag from the blue dot to light up walkable streets, then search for places within that time in San Francisco or Prince George.',

@@ -1,0 +1,198 @@
+{
+  "id": "prince-george",
+  "name": "Prince George",
+  "inputs": {
+    "blocks": "vendor:census/output/prince_george_db.geo.json",
+    "age": "vendor:census/output/variables/da/age.json",
+    "income": "vendor:census/output/variables/da/income_100.json",
+    "indigenous": "vendor:census/output/variables/da/indigenous_identity_status_and_ancestry.json",
+    "deprivation": "public/data/cimd/prince_george_cimd_2021.json",
+    "areas": { "path": "vendor:citypg/output/community_boundaries.geojson", "name": "CommunityName" },
+    "timetable": "vendor:transit/output/prince_george_travel_time.json.gz",
+    "cycling": { "data": "src/pages/dev-flatten/data-pg.json", "folder": "public/data/flatten-pg" },
+    "links": {
+      "path": "vendor:citypg/output/ocp_2025_cycle_pedestrian_network.geojson",
+      "where": { "LifeCycleStatus": "PRP", "NetworkType": "Cycle" }
+    },
+    "crashes": "vendor:icbc/output/prince_george_cyclist_crashes.geojson"
+  },
+  "labels": {
+    "census": "Statistics Canada, Census of Population 2021",
+    "streets": "OpenStreetMap, 8 October 2026",
+    "links": "City of Prince George, Official Community Plan 2025, proposed cycle links",
+    "crashes": "ICBC, crashes involving cyclists, 2020–2024"
+  },
+  "windows": { "peak": ["07:00", "09:00"], "offpeak": ["10:00", "14:00"] },
+  "walk": { "kmh": 4.5, "snapMetres": 350 },
+  "cycle": { "kmh": 15, "climbSecondsPerMetre": 6, "snapMetres": 200 },
+  "samplesPerBlock": 5,
+  "limitMinutes": 90,
+  "busStopWalkMetres": 400,
+  "links": { "stepMetres": 25, "snapMetres": 25, "crashMetres": 30, "rideMinutes": 30 },
+  "services": [
+    {
+      "id": "supermarket",
+      "label": "Supermarket",
+      "noun": "a supermarket",
+      "standard": 20,
+      "window": "offpeak",
+      "who": "everyone",
+      "everyday": true,
+      "names": { "sa[fv]e.?on": "Save-On-Foods" },
+      "find": [
+        {
+          "path": "vendor:healthyplan-pg/output/business_pois.geojson",
+          "match": { "osmTags.shop": "^supermarket$" },
+          "not": { "osmTags.name": "bulk barn" },
+          "name": "osmTags.name"
+        }
+      ]
+    },
+    {
+      "id": "gp",
+      "label": "Family doctor",
+      "noun": "a family doctor’s clinic",
+      "standard": 20,
+      "window": "offpeak",
+      "who": "everyone",
+      "everyday": true,
+      "places": [{ "name": "1600 15th Ave", "point": [-122.7586, 53.9098] }],
+      "find": [
+        {
+          "path": "vendor:healthyplan-pg/output/business_licences_bc_geocoded.geojson",
+          "match": {
+            "licenceDescription": "family (practice|medicine|physic|doctor)|general (practice|practioner|practitioner|physician)|physicians offices - gene"
+          },
+          "name": "address",
+          "titleCase": true
+        }
+      ]
+    },
+    {
+      "id": "pharmacy",
+      "label": "Pharmacy",
+      "noun": "a pharmacy",
+      "standard": 20,
+      "window": "offpeak",
+      "who": "everyone",
+      "everyday": true,
+      "names": {
+        "shoppers": "Shoppers Drug Mart",
+        "hart drug": "IDA Hart Drugs",
+        "phoenix": "Phoenix Pharmacy",
+        "third avenue": "Third Avenue Pharmacy",
+        "tang's": "Tang’s Prescriptions",
+        "rexall": "Rexall",
+        "pharmasave": "Pharmasave",
+        "whole health": "Whole Health Pharmacy"
+      },
+      "find": [
+        {
+          "path": "vendor:healthyplan-pg/output/business_pois.geojson",
+          "match": { "osmTags.amenity": "^pharmacy$" },
+          "name": "osmTags.name"
+        },
+        {
+          "path": "vendor:healthyplan-pg/output/business_licences_bc_geocoded.geojson",
+          "match": { "name": "pharma(cy|cies|save)|drug mart|prescriptions" },
+          "not": { "name": "homeopathy|northern pharmacy services" },
+          "name": "name",
+          "titleCase": true
+        }
+      ]
+    },
+    {
+      "id": "library",
+      "label": "Library",
+      "noun": "a public library",
+      "standard": 20,
+      "window": "offpeak",
+      "who": "everyone",
+      "places": [
+        { "name": "Bob Harkins Branch", "point": [-122.75, 53.912] },
+        { "name": "Nechako Branch", "point": [-122.7873, 53.9884] }
+      ]
+    },
+    {
+      "id": "elementary",
+      "label": "Elementary school",
+      "noun": "an elementary school",
+      "standard": 15,
+      "window": "peak",
+      "who": "elementary",
+      "find": [
+        {
+          "path": "vendor:healthyplan-pg/output/education_facilities.geojson",
+          "match": {
+            "publicOrIndependent": "^Public School$",
+            "educationFacilityType": "^Standard School$",
+            "districtNumber": "^057$"
+          },
+          "not": {
+            "name": "Secondary|Montessori|Lac Des Bois|Nusdeh Yoh|Buckhorn|Nukko Lake|Pineview"
+          },
+          "name": "name"
+        }
+      ]
+    },
+    {
+      "id": "secondary",
+      "label": "Secondary school",
+      "noun": "a secondary school",
+      "standard": 30,
+      "window": "peak",
+      "who": "secondary",
+      "find": [
+        {
+          "path": "vendor:healthyplan-pg/output/education_facilities.geojson",
+          "match": {
+            "name": "Secondary",
+            "publicOrIndependent": "^Public School$",
+            "educationFacilityType": "^Standard School$",
+            "districtNumber": "^057$"
+          },
+          "name": "name"
+        }
+      ]
+    },
+    {
+      "id": "tertiary",
+      "label": "University or college",
+      "noun": "UNBC or CNC",
+      "standard": 45,
+      "window": "peak",
+      "who": "everyone",
+      "places": [
+        { "name": "University of Northern British Columbia", "point": [-122.8131, 53.893] },
+        { "name": "College of New Caledonia", "point": [-122.784, 53.9056] }
+      ]
+    }
+  ],
+  "goals": [
+    {
+      "id": "everyday",
+      "label": "Everyday trips",
+      "description": "Everyone’s rides to a supermarket, a family doctor, a pharmacy and a library.",
+      "services": ["supermarket", "gp", "pharmacy", "library"]
+    },
+    {
+      "id": "schools",
+      "label": "School trips",
+      "description": "Children’s rides to the nearest elementary and secondary school.",
+      "services": ["elementary", "secondary"]
+    },
+    {
+      "id": "deprived",
+      "label": "Deprived areas",
+      "description": "The same everyday rides, counting only the two-fifths of the city living in its most deprived areas.",
+      "services": ["supermarket", "gp", "pharmacy", "library"],
+      "quintiles": [4, 5]
+    },
+    {
+      "id": "campuses",
+      "label": "UNBC and CNC",
+      "description": "Everyone’s rides to the university and the college.",
+      "services": ["tertiary"]
+    }
+  ]
+}

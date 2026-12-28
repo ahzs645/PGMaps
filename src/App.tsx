@@ -91,6 +91,7 @@ const DevForestryRoads = lazy(() => import('@/pages/ForestryRoadWorkspace'))
 const Help = lazy(() => import('@/pages/help/Help'))
 const StreamExamples = lazy(() => import('@/pages/dev-streams/StreamExamples'))
 const DevTransit = lazy(() => import('@/pages/DevTransit'))
+const DevCityAccess = lazy(() => import('@/pages/DevCityAccess'))
 const DevIsochrone = lazy(() => import('@/pages/DevIsochrone'))
 const DevTripPlanner = lazy(() => import('@/pages/DevTripPlanner'))
 const DevAskMap = lazy(() => import('@/pages/DevAskMap'))
@@ -313,6 +314,7 @@ function Application() {
             <Route path="/dev/viewshed" element={<DevViewshed />} />
             <Route path="/dev/viewshed/terrain" element={<DevViewshedTerrain />} />
             <Route path="/dev/transit" element={<DevTransit />} />
+            <Route path="/dev/access" element={<DevCityAccess />} />
             <Route path="/dev/isochrone" element={<DevIsochrone />} />
             <Route path="/dev/trip-planner" element={<DevTripPlanner />} />
             <Route path="/dev/ask-map" element={<DevAskMap />} />

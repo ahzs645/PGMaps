@@ -31,6 +31,15 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     tags: ['government', 'air monitoring', 'aqhi', 'pollutants', 'data streams', 'catalog'],
   },
   {
+    id: 'city-access',
+    title: 'City access',
+    description:
+      'Who in Prince George can reach shops, a doctor, schools and campuses without a car, what would help, and which proposed cycle links to build first.',
+    path: '/dev/access',
+    stage: 'lab',
+    tags: ['access', 'equity', 'bus', 'cycling', 'walking', 'services', 'prince george'],
+  },
+  {
     id: 'isochrone',
     title: 'Walking distance',
     description:

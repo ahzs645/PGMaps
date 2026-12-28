@@ -103,6 +103,7 @@ const spaRoutes = [
   'dev/relief-lens',
   'dev/viewshed',
   'dev/viewshed/terrain',
+  'dev/access',
   'dev/isochrone',
   'dev/trip-planner',
   'dev/ask-map',
