@@ -4460,6 +4460,17 @@ looks. It is empty until you add photos: on the public site they stay in the bro
 this repository. A [photo library server](photo-library-server.md) keeps them for everyone on its network instead. Its code is in
 `photos/`.
 
+### How photos are drawn
+
+Photos whose dots would touch are drawn as one dot, a **stand** (`photos/stands.ts`), worked out again for each half step of zoom. Its
+size tells how many there are, and a click lists them. Zooming in alone would not do: a phone indoors often records one
+place for many photos, and in the first walks half of all photos were at exactly another's place.
+
+From zoom 17 a stand has a short nose for each way its photos look, and a panorama has a ring, as it shows all sides. Further out
+there are only dots. Only the chosen photo has its whole view drawn: a ring for a panorama, a wedge for others. With a wedge
+for each photo, 1,700 of them covered the buildings under them. Numbered groups were tried as well, and lost the shape
+of the walks and the directions.
+
 ### How the information is stored
 
 The photos stay ordinary files in their owner's own folder, a Google Drive folder for instance. Beside them goes **one small

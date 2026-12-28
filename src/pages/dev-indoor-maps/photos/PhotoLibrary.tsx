@@ -71,6 +71,8 @@ export default function PhotoLibrary() {
   const [walk, setWalk] = useState('')
   const [thingFilter, setThingFilter] = useState(toDo)
   const [showThings, setShowThings] = useState(true)
+  /** The photos of one spot on the map, to choose from. */
+  const [here, setHere] = useState<readonly string[]>()
   const [colouring, setColouring] = useState<Colouring>('side')
   const [picking, setPicking] = useState<Picking>()
   /** Something being added, not on the list yet. */
@@ -92,6 +94,7 @@ export default function PhotoLibrary() {
   const walks = useMemo(() => walksOf(photos), [photos])
   const onWalk = walks.find(({ id }) => id === walk)
   const shown = useMemo(() => filtered(onWalk?.photos ?? photos, filter), [photos, onWalk, filter])
+  const listed = useMemo(() => (here ? shown.filter(({ id }) => here.includes(id)) : shown), [shown, here])
   const shownThings = useMemo(() => filteredThings(things, onList ? thingFilter : toDo), [things, onList, thingFilter])
 
   // Back on the list, what was open is in view again.
@@ -115,7 +118,7 @@ export default function PhotoLibrary() {
   }
   const choose = (id?: string) => (id ? open({ photo: id }, ['thing']) : open({}, ['photo', 'thing', 'beside']))
   /** The photos to step through: those on the list, or all when the open one is not on it. */
-  const steps = chosen && !shown.includes(chosen) ? photos : shown
+  const steps = chosen && !listed.includes(chosen) ? photos : listed
   const at = chosen ? steps.indexOf(chosen) : -1
   const step = (by: 1 | -1) => {
     const next = steps[at + by]
@@ -291,7 +294,25 @@ export default function PhotoLibrary() {
       )}
     </div>
   )
-  const list = (
+  const photoList = (
+    <PhotoList
+      shown={listed}
+      here={!!here}
+      urls={urls}
+      colouring={colouring}
+      last={last}
+      alike={(id) => !!found.get(id)?.length}
+      onChoose={choose}
+      onShowAll={() => {
+        if (here) return setHere(undefined)
+        setFilter(noFilter)
+        setWalk('')
+      }}
+    />
+  )
+  const list = here ? (
+    photoList
+  ) : (
     <>
       <SidebarSection className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -430,18 +451,7 @@ export default function PhotoLibrary() {
               {trouble && <p className="text-xs">{trouble}</p>}
             </SidebarSection>
           )}
-          <PhotoList
-            shown={shown}
-            urls={urls}
-            colouring={colouring}
-            last={last}
-            alike={(id) => !!found.get(id)?.length}
-            onChoose={choose}
-            onShowAll={() => {
-              setFilter(noFilter)
-              setWalk('')
-            }}
-          />
+          {photoList}
           {/* On a server it is everyone's: photos are removed one by one there. */}
           {!server && (
             <SidebarSection>
@@ -564,6 +574,7 @@ export default function PhotoLibrary() {
                 looking={looking}
                 placed={among.filter(({ photo }) => photo !== chosen).length}
                 trying={trying}
+                backTo={here ? 'Photos from here' : 'All photos'}
                 onBack={() => choose()}
                 onChange={(patch) => library.change(chosen.id, patch)}
                 onPlacing={(on) => setPicking(on ? { what: 'photo' } : undefined)}
@@ -640,7 +651,11 @@ export default function PhotoLibrary() {
             thing={thing}
             picking={picking}
             locked={locked}
-            onChoose={choose}
+            here={here?.[0]}
+            onChoose={(ids) => {
+              setHere(ids.length > 1 ? ids : undefined)
+              choose(ids.length > 1 ? undefined : ids[0])
+            }}
             onChooseThing={(id) => open({ thing: id })}
             onPlace={(to) => chosen && place(chosen, to)}
             onPlaceThing={placeThing}

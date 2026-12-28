@@ -39,6 +39,7 @@ export function PhotoDetails({
   looking,
   placed,
   trying,
+  backTo,
   onBack,
   onChange,
   onPlacing,
@@ -72,6 +73,8 @@ export function PhotoDetails({
   placed: number
   /** The photo alike whose camera is being worked out. */
   trying?: string
+  /** What `onBack` goes back to. */
+  backTo: string
   onBack: () => void
   onChange: (patch: Partial<LibraryPhoto>) => void
   onPlacing: (on: boolean) => void
@@ -98,7 +101,7 @@ export function PhotoDetails({
         {/* The list may have been scrolled down. */}
         <div ref={toTop} className="flex items-center justify-between gap-2">
           <TextButton onClick={onBack} className="inline-flex items-center gap-1">
-            <ArrowLeft className="size-4" /> All photos
+            <ArrowLeft className="size-4" /> {backTo}
           </TextButton>
           {stepper}
         </div>
@@ -121,7 +124,7 @@ export function PhotoDetails({
             photo.how && camera ? { label: 'Found by', value: photo.how } : null,
             camera
               ? {
-                  label: 'Looks',
+                  label: photo.pano ? 'Middle of the picture' : 'Looks',
                   value: `${compass[Math.round(camera.bearing / 45) % 8]}, ${Math.round(camera.bearing)}°`,
                 }
               : null,
@@ -167,7 +170,10 @@ export function PhotoDetails({
           )}
         </div>
         {camera && !checked && (
-          <p className="text-xs text-muted-foreground">Drag the red dot to move it, or the white one to turn it.</p>
+          <p className="text-xs text-muted-foreground">
+            Drag the red dot to move it, or the white one to turn it
+            {photo.pano && '. The white dot is the middle of the picture'}.
+          </p>
         )}
         {camera && (
           <ToggleRow
