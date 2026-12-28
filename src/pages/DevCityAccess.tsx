@@ -234,7 +234,7 @@ function Method({ city: { built, blocks } }: { city: CityAccess }) {
   return (
     <CollapsibleSection
       label="How it is worked out"
-      contentClassName="space-y-2 text-xs leading-5 text-muted-foreground"
+      contentClassName="space-y-2 px-3 pb-3 text-xs leading-5 text-muted-foreground"
     >
       <NumberKinds
         recorded="People, streets, bus timetable, school catchments, proposed links, crashes"

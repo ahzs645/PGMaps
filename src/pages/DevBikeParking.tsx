@@ -112,7 +112,7 @@ function ParkingPage({ parking }: { parking: BikeParking }) {
           })}
           <CollapsibleSection
             label="How it is worked out"
-            contentClassName="space-y-2 text-xs leading-5 text-muted-foreground"
+            contentClassName="space-y-2 px-3 pb-3 text-xs leading-5 text-muted-foreground"
           >
             <NumberKinds
               recorded="Businesses, buildings, streets, people"

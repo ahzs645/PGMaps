@@ -15,14 +15,14 @@ type Props = {
 export function NumberKinds({ recorded, measured, estimated, assumed }: Props) {
   return (
     <KeyValueRows
-      variant="divided"
-      valueMaxWidth="max-w-[17rem]"
-      valueClassName="text-left font-normal"
+      variant="grid"
+      className="grid-cols-[5rem_minmax(0,1fr)]"
+      valueClassName="font-normal"
       rows={[
-        recorded && { label: 'Recorded', value: recorded },
-        measured && { label: 'Measured', value: measured },
-        estimated && { label: 'Estimated', value: estimated },
-        assumed && { label: 'Assumed', value: assumed },
+        !!recorded && { label: 'Recorded', value: recorded },
+        !!measured && { label: 'Measured', value: measured },
+        !!estimated && { label: 'Estimated', value: estimated },
+        !!assumed && { label: 'Assumed', value: assumed },
       ]}
     />
   )

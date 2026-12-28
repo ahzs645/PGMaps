@@ -276,7 +276,7 @@ function Method({ city: { built, release } }: { city: SidewalkCity }) {
   return (
     <CollapsibleSection
       label="How it is worked out"
-      contentClassName="space-y-2 text-xs leading-5 text-muted-foreground"
+      contentClassName="space-y-2 px-3 pb-3 text-xs leading-5 text-muted-foreground"
     >
       <NumberKinds
         recorded="Where paths are, their width and surface, bus stops, the few kerbs"

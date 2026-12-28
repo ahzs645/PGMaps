@@ -232,7 +232,7 @@ function Method({ area: { checked, parkTrees, runs, release, sheet, surveys, gro
   return (
     <CollapsibleSection
       label="How it is worked out"
-      contentClassName="space-y-2 text-xs leading-5 text-muted-foreground"
+      contentClassName="space-y-2 px-3 pb-3 text-xs leading-5 text-muted-foreground"
     >
       <NumberKinds
         recorded="Buildings, street lights, the city’s park trees"
