@@ -6,6 +6,7 @@ import { useMap } from '@/components/ui/map'
 import { MapTerrain } from '@/components/ui/map-layers'
 import { sceneLayer, type SurfacePattern } from '@/lib/geo/sceneLayers'
 import type { ReadonlyRef } from '@/lib/readonlyRef'
+import { runCooperatively, runToCompletion } from '../dev-forestry-roads/cooperative'
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import { campusShells, closedDoors, closedWith, type Materials } from './closedBuildings'
 import { BURIED } from './courtyard'
@@ -269,19 +270,34 @@ function useThings(
     const onFloor = thingDrawer(frame, dark, things, 0)
     let shown: Float32Array | undefined
     let done = false
-    const update = () => {
-      const next = places.map((at, i) => {
-        const key = at.join(' ')
-        const height = map.queryTerrainElevation(at) || known.current.get(key)
-        if (height !== undefined) known.current.set(key, height)
-        return done ? height : likelyGround(height, beside[i])
-      })
+    const keys = places.map((at) => at.join(' '))
+    function* read(): Generator<void, (number | undefined)[]> {
+      const next: (number | undefined)[] = []
+      for (const [i, at] of places.entries()) {
+        if (i % 64 === 0) yield
+        const height = map!.queryTerrainElevation(at) || known.current.get(keys[i])
+        if (height !== undefined) known.current.set(keys[i], height)
+        next.push(done ? height : likelyGround(height, beside[i]))
+      }
+      return next
+    }
+    const draw = (next: (number | undefined)[]) => {
       const slack = groundSlack(map.getZoom(), map.getCenter().lat)
       const vertices = standing(next, slack)
       if (vertices === shown) return
       shown = vertices
       onStanding?.(id, () => onFloor(next, slack))
       addStanding(map, id, frame, vertices, from)
+    }
+    // There are thousands of places, so the page has turns between them. The map asks again after a move.
+    let reading: AbortController | undefined
+    const stop = () => reading?.abort()
+    const update = () => {
+      stop()
+      const { signal } = (reading = new AbortController())
+      runCooperatively(read(), { signal }).then(draw, (error: unknown) => {
+        if (!signal.aborted) throw error
+      })
     }
     // A slow map is busy for long after the ground is there. Look now and then until it is done, and once more after
     // the last frame.
@@ -300,11 +316,15 @@ function useThings(
     }
     map.on('render', early)
     map.on('idle', settled)
-    update()
+    map.on('movestart', stop)
+    // At once, so that nothing is gone for a moment when one of them changes.
+    draw(runToCompletion(read()))
     return () => {
       map.off('render', early)
       map.off('idle', settled)
+      map.off('movestart', stop)
       clearTimeout(timer)
+      stop()
       onStanding?.(id)
       if (map.getLayer(id)) map.removeLayer(id)
     }

@@ -4156,6 +4156,7 @@ the basement show the selected drawing alone.
 | `roomSigns.ts`, `roomNames.ts`, `room-names.json` | The names on the campus signs, where the drawings use another; shared with PGMaps Field            |
 | `roomLabels.ts`                                   | Which rooms are labelled, with what words, and how close the map must be; shared with PGMaps Field |
 | `FloorLayers.tsx`                                 | Loads the floors and swaps them                                                                    |
+| `state/mainFloor.ts`                              | Works out a floor of the main building in slices                                                   |
 | `tripShape.ts`                                    | Which floor and stretch each indoor step of a trip covers                                          |
 | `tripGuide.ts`, `stepCamera.ts`                   | A trip as a guide walks it, and the camera that follows; shared with PGMaps Field                  |
 | `floor-placement.json`                            | Heights and placements, written by `scripts/indoor-maps/place-floors.py`                           |
@@ -4171,6 +4172,12 @@ the basement show the selected drawing alone.
   and keeps the last floor, or the exterior and the building numbers. A failed
   read keeps them too and offers **Retry**. See the
   [zoom measurements](map-layer-loading.md#unbc-campus).
+- **Slices.** Cutting a floor out of the shells, laying it out and putting it in
+  its materials took a phone up to 1.4 s in one go. `state/mainFloor.ts` now does it
+  a few milliseconds at a time, so the map keeps moving, and stops when another
+  floor is asked for. The file is unzipped by the browser away from the page's
+  thread (`inflated` in `src/lib/fetchJson.ts`). Slicing changes nothing in the
+  result: `state/mainFloor.test.ts` compares it with the work done in one go.
 - **Cutaway.** Each exterior uses its own drawn floor's elevation. A shader
   keeps the lower part opaque while the upper part fades. Both passes
   use the same vertex buffer. The main campus uses its fitted ground and

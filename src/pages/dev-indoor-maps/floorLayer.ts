@@ -128,6 +128,7 @@ export function floorLayer(
   standing?: () => Float32Array | undefined,
   whole?: () => Float32Array | undefined,
   around?: () => FloorSurround | undefined,
+  walls = exteriorWalls(shell, scene.frame, scene.storey, scene),
 ): FloorLayer {
   const venue = venueOf(scene.storey)
   let map: MapGL | undefined
@@ -138,7 +139,7 @@ export function floorLayer(
     const { lng, lat } = map.getCenter()
     return { at: scene.frame.locate([lng, lat], 0), zoom: map.getZoom() }
   }
-  const mesh = floorMesh(scene, () => map!.getCanvas(), exteriorWalls(shell, scene.frame, scene.storey, scene))
+  const mesh = floorMesh(scene, () => map!.getCanvas(), walls)
   let covered: { from: Float32Array; hides: ReturnType<typeof behindBuildings> } | undefined
   const behind = (at: readonly number[]) => {
     const from = whole?.()
