@@ -1675,6 +1675,12 @@ are wires, posts and walls. Beside single trees counted in an aerial photo the l
 along Lot A). In a dense clump one crown can be two trees. What a tree is comes from its crown's shape only: against its colour in the photo a
 conifer was right about 2 times in 3, so nothing on the page names a kind.
 
+The map reads its ground from other tiles at each zoom, so every height shifts a little with each. A piece is drawn
+again only when the ground under it moved by more than a quarter of a pixel, and never for less than 2 cm
+(`groundSlack` in `standing.ts`). `thingDrawer` keeps the drawing of each sign, fence, tree and curb whose own ground
+stayed. The copy for an open floor (`standingPieces`) is only made once a floor reads it. Before that, one height that
+moved by 2 cm had all of them drawn again, twice, each time the map settled.
+
 #### Signs and fences in 3D
 
 The campus model builds the signs and fences from what the editor holds, so moving, turning or adding one shows at once. They
