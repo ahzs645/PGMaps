@@ -506,7 +506,7 @@ describe('someone set down on a floor', () => {
   it("stands on Building 06's Floor 3, which is higher than the others', and not on the storey under it", () => {
     const floor = footing(solids(indoorParts({ floor: '3', drawings, closed, doors })))
     // Along the hallway, where an address with only a place and a floor put people on Floor 2 or its ceiling.
-    for (const at of [
+    for (const [x, z] of [
       [-1.21, 115.34],
       [-0.68, 114.56],
       [-1.47, 115.67],
@@ -514,7 +514,7 @@ describe('someone set down on a floor', () => {
       [-10.2, 128.85],
       [-16.8, 130.65],
     ] as const)
-      expect(floor.under(...at, standsAt('3', ...drawnSpot('main', at)), 1.6, 3), at.join()).toBeCloseTo(
+      expect(floor.under(x, z, standsAt('3', ...drawnSpot('main', [x, z])), 1.6, 3), `${x},${z}`).toBeCloseTo(
         ground.floor1 + 9.16,
         1,
       )
