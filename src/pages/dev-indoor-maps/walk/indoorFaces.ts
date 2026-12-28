@@ -48,8 +48,17 @@ export function collector(venue: Venue, zero: number, dark: boolean) {
     return known
   }
   const lists = new Map<string, { at: Numbers; tint: Numbers; face: Numbers }>()
-  /** A flat face by its corners. `up` is false for what is only seen from below. */
-  function put(part: string, corners: readonly Spot[], material: string | { row: number; rgb: Rgb }, up = true) {
+  /**
+   * A flat face by its corners. `up` is false for what is only seen from below. `place` is where each corner is on the
+   * material, for what has a grain of its own, such as a post whose boards run up it.
+   */
+  function put(
+    part: string,
+    corners: readonly Spot[],
+    material: string | { row: number; rgb: Rgb },
+    up = true,
+    place?: readonly (readonly [number, number])[],
+  ) {
     let list = lists.get(part)
     if (!list) lists.set(part, (list = { at: numbers(), tint: numbers(), face: numbers() }))
     const { row, rgb } = typeof material === 'string' ? materialOf(material) : material
@@ -69,12 +78,14 @@ export function collector(venue: Venue, zero: number, dark: boolean) {
     if (tx < 0 || (tx === 0 && tz < 0)) [tx, tz] = [-tx, -tz]
     for (let k = 1; k + 1 < corners.length; k++)
       for (let n = 0; n < 3; n++) {
-        const [cx, py, cz] = corners[n && k + n - 1]
+        const at = n && k + n - 1
+        const [cx, py, cz] = corners[at]
         /** East, up over the sea and south. */
         const [px, pz] = [ox + cx * xx + cz * zx, oz + cx * xz + cz * zz]
         list.at.push(px, py + zero, pz)
         list.tint.push(red, green, blue)
-        if (level) list.face.push(turn[0] * px + turn[2] * pz, turn[1] * px + turn[3] * pz, row)
+        if (place) list.face.push(...place[at], row)
+        else if (level) list.face.push(turn[0] * px + turn[2] * pz, turn[1] * px + turn[3] * pz, row)
         else list.face.push(px * tx + pz * tz, py + zero, row)
       }
   }

@@ -5,6 +5,7 @@ import type { Camera } from '../campusPhoto'
 import type { Indoors } from '../walk/indoor.worker'
 import type { CampusLines } from '../walk/lines'
 import { metres } from '../walk/outdoors'
+import { dropAt } from '../walk/outdoorsDrop'
 import type { WalkStage } from '../walk/stage'
 import { campusPhotoPaths, linePose, symbolOf, type LayersOn } from './photoLines'
 
@@ -38,7 +39,7 @@ export function useModelLines({
     const fov = (Math.atan(small.height / 2 / small.focalPx) * 360) / Math.PI
     const distance = stage.sight({ eye, ...pose }, small.width, small.height, fov)
     const sources = [
-      ...(outdoors ? [{ lines: outdoors, lift: -(indoors?.drop ?? 0) }] : []),
+      ...(outdoors ? [{ lines: outdoors, lift: indoors ? -dropAt(indoors.drop, x, z) : 0 }] : []),
       ...(inside ? [{ lines: inside, lift: 0 }] : []),
     ]
     const drawn = campusPhotoPaths(sources, { eye, pose: small, distance }, on)

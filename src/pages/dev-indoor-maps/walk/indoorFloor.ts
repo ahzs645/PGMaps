@@ -22,6 +22,8 @@ export type FloorDrawing = MainDrawing | DrawingFloor
 /** Each floor's drawing by its name, as far as they are here. */
 export type Drawings = Partial<Record<Storey, FloorDrawing>>
 type Heights = (x: number, z: number) => number
+/** The same for a wall that stands at `foot`. */
+type Tops = (x: number, z: number, foot: number) => number
 
 /** The drawing's own colours for a cut wall, its top, a cut pane, its top, a door to the outside and a slab. */
 const [WALL, WALL_TOP, PANE, PANE_TOP, DOOR, PLATE] = [0xa3a3a0, 0xdeded9, 0x8bbac7, 0x557e8c, 0x83b9eb, 0xf7f7f5]
@@ -36,6 +38,13 @@ const COUNTERS = [drawingColours.counter, drawingColours.counterSide].map((hex) 
 const COUNTER_REST = 0.45
 /** The head of a door, and the widest opening that is taken to have one. */
 const [HEAD, WIDEST] = [2.1, 2.6]
+/** The galleries that stand inside a storey, and how far at least they are over the walls and door heads under them. */
+const galleries = halls.flatMap((hall) => (hall.gallery ? [{ hall, ...hall.gallery }] : []))
+const UNDER_GALLERY = 0.5
+/** What flights of stairs are made of, and their railings, with how high the hand is over a step. */
+const STAIR = /-tread$|-riser$|^stair-|-rail$|^maroon-steel$/
+const RAIL = /-rail$|^maroon-steel$/
+const RAILING = 1.1
 /** A place and the four next to it, as half of a wall's thickness is off its floor. */
 export const around = [
   [0, 0],
@@ -93,8 +102,8 @@ export interface FloorInput {
   /** Where a wall ends, and the slabs of this floor. */
   top: Heights
   slabs: HeightGrid
-  /** How far this floor is from where its own drawing has it. */
-  shift: Heights
+  /** How far this floor is from where its own drawing has it, and what is at a height between it and the next one. */
+  shift: (x: number, z: number, y?: number) => number
   /** Whether a place has neither a slab nor a roof over it. */
   bare: (x: number, z: number) => boolean
   /** Whether a place is outside, where the closed buildings have the better face of a wall. */
@@ -193,12 +202,17 @@ export function addFloor(
     const [low, high] = [Math.min(ya, yb, yc), Math.max(ya, yb, yc)]
     const by = shift(x, z)
     const level = high - low < 0.01
+    // The flights, and the landings under this floor.
+    const between = STAIR.test(names[kinds[a]]) || high < slabOf(floor) - 0.3
     if (!level && low < slabOf(floor) && blocks?.([spot(a), spot(b), spot(c)])) continue
     if (key === WALL_TOP) {
       // The undersides of the walls have the same colour, the other way round.
       const [ux, uz, vx, vz] = [at[3 * b] - x, at[3 * b + 2] - z, at[3 * c] - x, at[3 * c + 2] - z]
       if (own) walls.push([spot(a), spot(b), spot(c)])
-      else if (level && ux * vz - vx * uz < 0) walls.push([spot(a, by - CUT), spot(b, by - CUT), spot(c, by - CUT)])
+      else if (level && ux * vz - vx * uz < 0) {
+        const lift = (high - CUT < slabOf(floor) - 0.3 ? shift(x, z, high - CUT) : by) - CUT
+        walls.push([spot(a, lift), spot(b, lift), spot(c, lift)])
+      }
       continue
     }
     if (isCut(high - low) && (key === WALL || key === PANE)) {
@@ -208,7 +222,10 @@ export function addFloor(
         (own ? sides : panes).push([spot(upper[0]), spot(upper[1]), low + by])
       continue
     }
-    if (level && !mask && low > slabOf(floor) - 2) under.add([spot(a), spot(b), spot(c)], 'low')
+    if (level && !mask && low > slabOf(floor) - 2) {
+      const lift = between ? shift(x, z, low) : 0
+      under.add([spot(a, lift), spot(b, lift), spot(c, lift)], 'low')
+    }
     // Of a floor that is seen from below, only the slab's underside shows.
     if (level && seen === 'below' && high + by < slabs.at(x, z) + 0.7) continue
     // Nearly everywhere the plate is under its own thin top.
@@ -220,7 +237,15 @@ export function addFloor(
     // The edges of the thin tops.
     if (!level && high - low < 0.035) continue
     const rest = LOCKERS.includes(key) ? LOCKER_REST : COUNTERS.includes(key) ? COUNTER_REST : 0
-    const lifted = (v: number) => spot(v, by + (level || at[3 * v + 1] > low + 0.3 ? rest : 0))
+    // A railing goes with the step that it stands on.
+    const rail = between && RAIL.test(names[kinds[a]])
+    const post =
+      rail && high - low > 0.7 && Math.max(...[b, c].map((v) => Math.hypot(at[3 * v] - x, at[3 * v + 2] - z))) < 0.15
+    const lifted = (v: number) => {
+      const y = at[3 * v + 1]
+      if (!between) return spot(v, by + (level || y > low + 0.3 ? rest : 0))
+      return spot(v, shift(x, z, rail && !(post && y < low + 0.3) ? y - RAILING : y))
+    }
     const material = { row: kinds[a], rgb: [colours[k], colours[k + 1], colours[k + 2]] as const }
     faces.put(isGlass(names[kinds[a]]) ? 'glass' : 'floor', [lifted(a), lifted(b), lifted(c)], material)
     // A room is inside, whether or not the closed buildings have a roof for it.
@@ -230,6 +255,12 @@ export function addFloor(
     }
   }
 
+  /** A wall under a gallery ends there. */
+  const end: Tops = (x, z, foot) => {
+    for (const { hall, areas, height } of galleries)
+      if (foot < height - UNDER_GALLERY && areas.some((area) => within(area, toHall(hall, x, z)))) return height - 0.05
+    return top(x, z)
+  }
   const raised = halls.flatMap((hall) =>
     hall.parts.flatMap((part) =>
       floor in hall.floors && part.shape === 'raise' && (!part.floors || part.floors.includes(floor))
@@ -253,9 +284,9 @@ export function addFloor(
       if (height < foot && height > a[1] - 1.6) foot = height
     }
     const material = raised.find(({ hall, area }) => within(area, toHall(hall, x, z), 0.05))?.material ?? 'plaster'
-    addWall(faces, a, b, foot, top, material)
+    addWall(faces, a, b, foot, end, material)
   }
-  for (const [a, b, low] of panes) addWall(faces, a, b, low, top, 'indoor-glass')
+  for (const [a, b, low] of panes) addWall(faces, a, b, low, end, 'indoor-glass')
 
   for (const [a, b] of openings) {
     const [dx, dz] = [b[0] - a[0], b[1] - a[1]]
@@ -270,14 +301,14 @@ export function addFloor(
       head,
       q[1] + (s * dx * 0.09) / run,
     ]
-    for (const s of [1, -1]) addWall(faces, corner(a, s), corner(b, s), head, top, 'plaster')
+    for (const s of [1, -1]) addWall(faces, corner(a, s), corner(b, s), head, end, 'plaster')
     faces.put('walls', [corner(a, 1), corner(b, 1), corner(b, -1), corner(a, -1)], 'plaster', false)
   }
   return under
 }
 
 /** One side of a wall, from `low` to the ceiling. In pieces where that is not level. */
-function addWall(faces: Collector, a: Spot, b: Spot, low: number, top: Heights, material: string) {
+function addWall(faces: Collector, a: Spot, b: Spot, low: number, top: Tops, material: string) {
   const pieces = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 1.2))
   const place = (k: number, y: number): Spot => [
     a[0] + ((b[0] - a[0]) * k) / pieces,
@@ -287,7 +318,7 @@ function addWall(faces: Collector, a: Spot, b: Spot, low: number, top: Heights, 
   // A little into the slab, so that nothing shines through where they meet.
   const tops = Array.from({ length: pieces + 1 }, (_, k) => {
     const [x, , z] = place(k, 0)
-    return Math.max(low, top(x, z)) + 0.02
+    return Math.max(low, top(x, z, low)) + 0.02
   })
   const same = (k: number, from: number) => Math.abs(tops[k] - tops[from]) < 0.01
   for (let k = 0; k < pieces; ) {

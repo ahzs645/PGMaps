@@ -63,6 +63,11 @@ export interface Hall {
    * at `posts` stay. Without `posts` all of it goes, for a hall that has the whole railing.
    */
   glassRails?: { floors: string[]; line: number[][]; posts?: number[][] }[]
+  /**
+   * A gallery inside a storey, for the walk through the rooms: the walls under it end at its height, and in `open` the
+   * closed building has no wall over it.
+   */
+  gallery?: { height: number; areas: number[][]; open: number[] }
   /** Steps of the drawing that stand higher: within `area`, what the drawing has at the first height is at the second. */
   steps?: { area: number[]; heights: number[][] }[]
   parts: HallPart[]

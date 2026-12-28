@@ -5,7 +5,7 @@ import type { DressedShell } from './buildingMaterials'
 import buried from './buried-walls.json'
 import exteriorUrl from './campus-exterior.bin?url&inline'
 import { withTerrace } from './diningTerrace'
-import { doorGroup } from './doorShapes'
+import { doorGroup, lookOf } from './doorShapes'
 import exteriorPiers from './exterior-walls.json?raw'
 import { wallDoors, type WallDoor } from './exteriorDoors'
 import { hideWalls, plainShell, rootedWalls, storeyWalls, wallLedges } from './exteriorShell'
@@ -30,7 +30,8 @@ const decodeShell = (url: string) =>
 const exterior = withLawn(hideWalls(plainShell(decodeShell(exteriorUrl), JSON.parse(exteriorPiers)), buried))
 /** The closed buildings. The floors keep the walls as drawn, which end at their own slabs. */
 const walled = wallLedges(storeyWalls(exterior, storeys), storeys)
-const coloured = rootedWalls(leavesOnGround(withTerrace(withLoadingBay(walled))))
+const whole = withTerrace(withLoadingBay(walled))
+const coloured = rootedWalls(leavesOnGround(whole))
 const sport = decodeShell(sportUrl)
 const forestry = decodeShell(labUrl)
 export const campusShells = { main: exterior, '11': forestry, '14': sport }
@@ -45,11 +46,14 @@ let latest: Closed | undefined
 /** The closed buildings with their ways in, and with what `outside/` adds to them and takes away. They are kept until
  * a door changes. */
 export function closedWith(doors: string, materials?: Materials) {
-  const groups = (JSON.parse(doors) as WallDoor[]).map(doorGroup)
+  const list = JSON.parse(doors) as WallDoor[]
+  const groups = list.map(doorGroup)
+  // For someone inside, the model's own doors stay on their floor too.
+  const main = list.some(({ inside }) => inside) ? rootedWalls(whole) : coloured
   const all = (look: 'simple' | 'real') => {
     const dress = (venue: Venue, shell: Shell) =>
       withOutside(shell, [...outsideOf(venue), ...groups.filter(({ on }) => on === venue)], look)
-    return { main: dress('main', coloured), '11': dress('11', forestry), '14': dress('14', sport) }
+    return { main: dress('main', main), '11': dress('11', forestry), '14': dress('14', sport) }
   }
   if (latest?.doors !== doors) latest = { doors, simple: all('simple') }
   if (materials && !latest.real) {
@@ -72,6 +76,14 @@ export function closedDoors(network: Walking) {
   known.set(network, own)
   return own
 }
+
+/** How far the ground at a door is really over the floor behind it, as the drawings have the two. */
+export const doorStep = (door: WallDoor) => door.lift + (lookOf(door).up ?? 0)
+/** The same doors for someone inside, on the floors that they lead to. The outdoors comes to them (`walk/outdoorsDrop.ts`). */
+export const floorDoors = (network: Walking) =>
+  JSON.stringify(
+    (JSON.parse(closedDoors(network)) as WallDoor[]).map((door): WallDoor => ({ ...door, lift: 0, inside: true })),
+  )
 
 /** The closed exterior, with the name of what each corner is made of where the look has materials. */
 export type ClosedFaces = Pick<Outline, 'positions' | 'colors' | 'indices'> & { material?: (index: number) => string }

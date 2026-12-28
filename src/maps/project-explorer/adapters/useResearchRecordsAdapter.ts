@@ -1,6 +1,7 @@
 import { selectResearch, activeResearchDecade, toggleResearchId } from './researchMap'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { normalizeHubs, matchHubMarket } from './ieaHubs'
 import { fetchJson } from '@/lib/fetchJson'
 import type { ProjectMapExplorerWorkspaceDef } from '@/lib/projectPackages'
 
@@ -50,12 +51,19 @@ export function useResearchRecordsAdapter(config: ProjectMapExplorerWorkspaceDef
     const load =
       source.adapter === 'geojson-points-v1'
         ? loadGeoJsonPoints(source, signal)
-        : Promise.all([
-            fetchJson<ResearchRecordsOverview>(`${source.baseUrl}${source.files.overview}`, signal),
-            fetchJson<ResearchRecord[]>(`${source.baseUrl}${source.files.records}`, signal),
-            fetchJson<ResearchRecordsLocation[]>(`${source.baseUrl}${source.files.locations}`, signal),
-            fetchJson<ResearchRecordsTimelineBucket[]>(`${source.baseUrl}${source.files.timeline}`, signal),
-          ])
+        : source.adapter === 'iea-hubs-v1'
+          ? fetchJson<unknown>(source.baseUrl + source.files.records, signal).then((input) =>
+              normalizeHubs(
+                input,
+                source.categories.map((c) => c.id),
+              ),
+            )
+          : Promise.all([
+              fetchJson<ResearchRecordsOverview>(`${source.baseUrl}${source.files.overview}`, signal),
+              fetchJson<ResearchRecord[]>(`${source.baseUrl}${source.files.records}`, signal),
+              fetchJson<ResearchRecordsLocation[]>(`${source.baseUrl}${source.files.locations}`, signal),
+              fetchJson<ResearchRecordsTimelineBucket[]>(`${source.baseUrl}${source.files.timeline}`, signal),
+            ])
 
     load
       .then(([nextOverview, nextSubmissions, nextLocations, nextDecades]) => {
@@ -93,7 +101,10 @@ export function useResearchRecordsAdapter(config: ProjectMapExplorerWorkspaceDef
   } = useMemo(
     () =>
       selectResearch({
-        submissions,
+        submissions:
+          config.data.adapter === 'iea-hubs-v1' && searchFields.includes('tags')
+            ? matchHubMarket(submissions, searchQuery)
+            : submissions,
         locations,
         regionalLocationIds,
         categories: config.data.categories,
@@ -109,7 +120,7 @@ export function useResearchRecordsAdapter(config: ProjectMapExplorerWorkspaceDef
       submissions,
       locations,
       regionalLocationIds,
-      config.data.categories,
+      config.data,
       decades,
       searchFields,
       searchQuery,
@@ -137,9 +148,25 @@ export function useResearchRecordsAdapter(config: ProjectMapExplorerWorkspaceDef
     [filteredLocations, selectedLocationId],
   )
 
-  const toggleResourceType = useCallback((type: string) => {
-    setSelectedTypes((current) => toggleResearchId(current, type))
-  }, [])
+  // Retain all visible measurements at an exactly coincident marker.
+  const selectedMeasurements = selectedLocation?.measurement
+    ? filteredLocations.flatMap((location) =>
+        location.measurement &&
+        location.name === selectedLocation.name &&
+        location.coordinates?.lat === selectedLocation.coordinates?.lat &&
+        location.coordinates?.lon === selectedLocation.coordinates?.lon
+          ? [location.measurement]
+          : [],
+      )
+    : undefined
+
+  const toggleResourceType = useCallback(
+    (type: string) => {
+      if (config.data.adapter === 'iea-hubs-v1') setSelectedLocationId(null)
+      setSelectedTypes((current) => toggleResearchId(current, type))
+    },
+    [config.data.adapter],
+  )
 
   const clearFilters = useCallback(() => {
     setSelectedDecade(null)
@@ -180,10 +207,14 @@ export function useResearchRecordsAdapter(config: ProjectMapExplorerWorkspaceDef
     setSelectedTypes,
     toggleResourceType,
     searchQuery,
-    setSearchQuery,
+    setSearchQuery: (query: string) => {
+      if (config.data.adapter === 'iea-hubs-v1') setSelectedLocationId(null)
+      setSearchQuery(query)
+    },
     selectedLocationId,
     setSelectedLocationId,
     selectedLocation,
+    selectedMeasurements,
     clearFilters,
     resourceTypeColors,
     resourceTypeLabels,

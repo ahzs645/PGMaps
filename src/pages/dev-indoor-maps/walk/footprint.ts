@@ -43,7 +43,9 @@ export function footprint(parts: readonly Pick<Solid, 'positions' | 'indices'>[]
           from = Math.min(from, x)
           to = Math.max(to, x)
         })
-        if (to > from) cells.fill(255, row * across + Math.floor(from), row * across + Math.floor(to) + 1)
+        // Only squares whose middle it covers, or the ground would end short of the wall, with a gap before a glass door.
+        const [first, end] = [Math.ceil(from - 0.5), Math.ceil(to - 0.5)]
+        if (end > first) cells.fill(255, row * across + first, row * across + end)
       }
     }
   return { corner: [west, north], cell: CELL, across, down, cells }
@@ -71,6 +73,28 @@ function spread(cells: Uint8Array, across: number, value: number) {
   return pass(rows, across, down, (line, k) => k * across + line)
 }
 
+/** Holes in the rooms smaller than this, square metres, are under walls. A courtyard is larger. */
+const HOLE = 1
+/** Fills the small holes that have rooms all round. */
+function withoutHoles(cells: Uint8Array, across: number) {
+  const seen = cells.slice()
+  for (let start = 0; start < cells.length; start++) {
+    if (seen[start]) continue
+    const hole = [start]
+    let open = false
+    seen[start] = 1
+    for (const cell of hole) {
+      const column = cell % across
+      if (!column || column === across - 1 || cell < across || cell >= cells.length - across) open = true
+      else
+        for (const next of [cell - 1, cell + 1, cell - across, cell + across])
+          if (!seen[next]) seen[hole[hole.push(next) - 1]] = 1
+    }
+    if (!open && hole.length * CELL ** 2 < HOLE) for (const cell of hole) cells[cell] = 255
+  }
+  return cells
+}
+
 /** Where the rooms of a floor are: under its ceilings, but not under the roof of a porch, which has no floor. */
 export function roomsOf(parts: readonly Pick<Solid, 'id' | 'positions' | 'indices'>[]): Footprint {
   const of = (...ids: string[]) => parts.filter(({ id }) => ids.includes(id))
@@ -84,5 +108,11 @@ export function roomsOf(parts: readonly Pick<Solid, 'id' | 'positions' | 'indice
       if (floor.cells[row * floor.across + k] && row + below < all.down && k + right < all.across)
         cells[(row + below) * all.across + k + right] = 255
   const near = spread(spread(cells, all.across, 255), all.across, 0)
-  return { ...all, cells: all.cells.map((cell, i) => cell && (near[i] || cells[i])) }
+  return {
+    ...all,
+    cells: withoutHoles(
+      all.cells.map((cell, i) => cell && (near[i] || cells[i])),
+      all.across,
+    ),
+  }
 }

@@ -30,6 +30,8 @@ export interface Face {
   to: number
   low: number
   high: number
+  /** How far under its real height it is. */
+  drop: number
   /** The front or side of a step over a room, which shows from under it: no wall. */
   step?: boolean
 }
@@ -53,7 +55,7 @@ export function shellFaces(closed: ClosedFaces, floor: Storey): Face[] {
     const size = Math.hypot(...normal)
     if (size < 1e-6) continue
     const heights = [a[1], b[1], c[1]]
-    const face: Face = { shape, material: name, off: 0, from: 0, to: 0, low: Math.min(...heights), high: 0 }
+    const face: Face = { shape, material: name, off: 0, from: 0, to: 0, low: Math.min(...heights), high: 0, drop }
     face.high = Math.max(...heights)
     if (Math.abs(normal[1]) < 0.02 * size) {
       const run = Math.hypot(normal[0], normal[2])
@@ -76,6 +78,26 @@ export function shellFaces(closed: ClosedFaces, floor: Storey): Face[] {
     faces.push(face)
   }
   return faces
+}
+
+/**
+ * Takes what stands on the ground beside the rooms out of the shell: decks, outdoor steps, roofs on posts. It has its real
+ * height back, as it goes up and down with the outdoors.
+ */
+export function yardOf(faces: readonly Face[], rooms: HeightGrid): { shell: Face[]; yard: Face[] } {
+  const wide = rooms.round(1)
+  const inYard = ({ shape, way }: Face) => {
+    const [x, z] = [0, 2].map((k) => shape.reduce((sum, p) => sum + p[k], 0) / shape.length)
+    return way
+      ? !wide.has(x, z)
+      : shape.every((p) => [0, 0.4, 0.8].every((by) => !rooms.has(x + (p[0] - x) * by, z + (p[2] - z) * by)))
+  }
+  const [shell, yard]: [Face[], Face[]] = [[], []]
+  for (const face of faces) (inYard(face) ? yard : shell).push(face)
+  return {
+    shell,
+    yard: yard.map((face) => ({ ...face, shape: face.shape.map(([x, y, z]): Point => [x, y + face.drop, z]) })),
+  }
 }
 
 /** What is left of a flat shape outside all of the planes' common inside. */

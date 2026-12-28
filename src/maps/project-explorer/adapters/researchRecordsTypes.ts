@@ -27,6 +27,7 @@ export interface ResearchRecordsLocation {
   source?: { url: string; tags: string[]; month?: string }
   coordinates: { lat: number; lon: number } | null
   coordinateSource: string | null
+  measurement?: { group: string; value: number | null; unit: string; category: string }
   totalPublications: number
   byDecade: Record<string, number>
   resourceTypes: Record<string, number>

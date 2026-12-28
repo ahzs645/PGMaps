@@ -415,6 +415,12 @@ export default function PlaceForm({
             onValueChange={(value) => set({ width: value }, 'width')}
           />
         )}
+        <CheckboxField
+          label="Show it only when it is searched for"
+          checked={!!mark.searchOnly || !!markKinds[mark.kind].quiet}
+          disabled={!!markKinds[mark.kind].quiet}
+          onCheckedChange={(on) => set({ searchOnly: on || undefined })}
+        />
         <p className="text-xs leading-5 text-muted-foreground">
           Drag it on the map, or use the arrow keys: 20 cm a press, 2 m with Shift.
           {inside && ' The numbers are the floor drawing’s own metres.'}

@@ -27,6 +27,8 @@ export interface WallDoor {
   width: number
   /** Nobody is led in by it. */
   exit?: true
+  /** It is for someone inside: it stands on its floor, whatever is outside (`floorDoors` in `closedBuildings.ts`). */
+  inside?: true
 }
 
 /** How far the doors are drawn over their height in the model (`door-heights.json`, worked out by `groundGradeBuild.ts`). */

@@ -4,7 +4,7 @@ import { holds } from '../shellSurfaces'
 import { readSpot, spotAddress, spots } from './address'
 import type { IndoorWay } from './indoorWays'
 import { mainFrame, metres } from './outdoors'
-import { facing, waysIn, waysNear } from './ways'
+import { doorAhead, facing, waysIn, waysNear } from './ways'
 
 const way = (x: number, y: number, label: string, floor: IndoorWay['to']['floor'] = '2'): IndoorWay => ({
   kind: floor === 'outdoors' ? 'door' : 'stairs',
@@ -25,6 +25,22 @@ describe('what a walker is next to', () => {
   it('is behind them once they are through a door', () => {
     expect(facing({ ...way(0, 0, '', 'outdoors') }, 45)).toBe(180)
     expect(facing(way(0, 0, 'Go up'), 45)).toBe(45)
+  })
+  it('is a door that they go through by walking into it, either way', () => {
+    // From z 0 inside to z 2 outside, so the door is at z 1 and south of who is inside.
+    const out = way(0, 0, 'Go outside', 'outdoors')
+    expect(doorAhead([way(0, 0, 'Go up'), out], [0, 0, 0.6], 170)).toBe(out)
+    for (const [foot, heading] of [
+      [[0, 0, 0], 180], // Not there yet.
+      [[0, 0, 0.6], 90], // Along the wall.
+      [[1, 0, 0.6], 180], // Beside the door.
+      [[0, 4.4, 0.6], 180], // On the floor over it.
+    ] as const)
+      expect(doorAhead([out], [...foot], heading)).toBeUndefined()
+    const [back] = waysIn('1', [out])
+    expect(doorAhead([back], [0, 0, 1.3], 0)).toBe(back)
+    // Who has just come through goes on.
+    expect(doorAhead([back], [0, 0, 2], 180)).toBeUndefined()
   })
   it('is a door from outside too', () => {
     const out = way(3, 760, 'Go outside', 'outdoors')
