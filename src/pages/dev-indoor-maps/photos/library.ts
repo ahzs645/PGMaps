@@ -112,6 +112,33 @@ export const states: Record<PhotoState, string> = {
 /** Whether its camera was found some better way than by the phone. */
 export const isMatched = (photo: LibraryPhoto) => ['checked', 'good', 'rough'].includes(stateOf(photo))
 
+/** Only a camera found with care is measured from. One worked out from others is not, or their errors would add up. */
+export const isTrusted = ({ check, camera }: Pick<LibraryPhoto, 'check' | 'camera'>) =>
+  !!camera && (check === 'good' || check === 'checked')
+
+/** Whether two cameras stand and look alike: to a centimetre or so and a fiftieth of a degree, more than sums lose. */
+export function sameCamera(a: PhotoCamera | undefined, b: PhotoCamera | undefined): boolean {
+  if (!a || !b) return false
+  const turned = Math.abs(((a.bearing - b.bearing + 540) % 360) - 180)
+  return (
+    Math.abs(a.lng - b.lng) < 2e-7 &&
+    Math.abs(a.lat - b.lat) < 1e-7 &&
+    Math.abs(a.altitudeMeters - b.altitudeMeters) < 0.01 &&
+    [turned, a.pitch - b.pitch, a.roll - b.roll, a.hfov - b.hfov].every((angle) => Math.abs(angle) < 0.02)
+  )
+}
+
+/**
+ * What "I checked this place" makes of a photo, or takes back. `before` is the photo as it was when it was ticked: only
+ * a camera that was good then, and is the same still, is good again. Taking a tick back says nothing good of any other.
+ */
+export const tickedCheck = (photo: LibraryPhoto, before?: LibraryPhoto): PhotoCheck =>
+  photo.check !== 'checked'
+    ? 'checked'
+    : before?.check === 'good' && sameCamera(before.camera, photo.camera)
+      ? 'good'
+      : 'rough'
+
 /** When a photo was taken, milliseconds. A time without a zone is read alike everywhere, so the order never changes. */
 export function instantOf({ time }: Pick<LibraryPhoto, 'time'>): number | undefined {
   const at = time ? Date.parse(/([zZ]|[+-]\d{2}:\d{2})$/.test(time) ? time : time + 'Z') : NaN

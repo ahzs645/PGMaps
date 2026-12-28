@@ -15,7 +15,9 @@ import {
   readLibraryTable,
   recordFor,
   standAt,
+  sameCamera,
   stateOf,
+  tickedCheck,
   type LibraryPhoto,
 } from './library'
 
@@ -35,6 +37,25 @@ const photo: LibraryPhoto = {
 }
 let n = 0
 const newId = () => `new${++n}`
+
+it('makes no photo good by taking a tick back', () => {
+  const rough: LibraryPhoto = { ...photo, check: 'rough' }
+  expect(tickedCheck(rough)).toBe('checked')
+  const checked: LibraryPhoto = { ...rough, check: 'checked' }
+  expect(tickedCheck(checked, rough)).toBe('rough')
+  // Ticked on another day: nothing says that it was good before.
+  expect(tickedCheck(checked)).toBe('rough')
+  expect(tickedCheck({ ...photo, check: 'checked' }, photo)).toBe('good')
+  expect(tickedCheck({ ...photo, check: 'checked', camera: { ...camera, bearing: 91 } }, photo)).toBe('rough')
+})
+
+it('knows a camera again, and not one that stands or looks elsewhere', () => {
+  expect(sameCamera(camera, { ...camera, bearing: 90.001 })).toBe(true)
+  expect(sameCamera({ ...camera, bearing: 359.995 }, { ...camera, bearing: 0.005 })).toBe(true)
+  expect(sameCamera(camera, { ...camera, lng: camera.lng + 1e-6 })).toBe(false)
+  expect(sameCamera(camera, { ...camera, pitch: 2.1 })).toBe(false)
+  expect(sameCamera(undefined, undefined)).toBe(false)
+})
 
 it('tells a camera the phone recorded from one that was matched', () => {
   const phone: LibraryPhoto = { ...photo, how: BY_PHONE, check: 'rough' }

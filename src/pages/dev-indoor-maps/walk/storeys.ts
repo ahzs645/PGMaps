@@ -71,6 +71,14 @@ export function outdoorsDrop(floor: Storey, x?: number, z?: number) {
   const height = block?.floors[n - 1]
   return height === undefined ? (usual[floor] ?? 0) : height - slabOf(floor)
 }
+/**
+ * About how high a floor is at a place of its drawing, over the sea: where to look for what someone set down there
+ * stands on. From the others' height, those in Building 06 were put on Floor 2.
+ */
+export function standsAt(floor: Storey, x: number, z: number) {
+  const block = floor === '3' ? blockAt(x, z) : undefined
+  return zeroOf(floor) + (block?.building === '06' ? block.floors[1] : slabOf(floor))
+}
 /** The same for the storeys inside. */
 export function storeyDrop(floor: Storey, x: number, z: number) {
   const n = order.indexOf(floor)

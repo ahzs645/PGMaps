@@ -12,7 +12,7 @@ import { cameraFromEye } from '../campusPhoto'
 import { picturePixels } from '../campusPhotoFile'
 import type { Model } from '../campusPhotoScene'
 import { spot } from '../campusShot'
-import { cameraOf, placeOf, sideOf, type LibraryPhoto, type PhotoCamera } from './library'
+import { cameraOf, isTrusted, placeOf, sideOf, type LibraryPhoto, type PhotoCamera } from './library'
 import { cameraFrom, seenTwice, type Seen } from './seenTwice'
 import { metresBetween, whereOf } from './walks'
 
@@ -49,8 +49,6 @@ export function worthComparing<P extends { photo: LibraryPhoto }>(asked: Library
     .map(({ one }) => one)
 }
 
-/** Only a camera found with care is measured from. One worked out from others is not, or their errors would add up. */
-const isKnown = ({ check, camera }: LibraryPhoto) => !!camera && (check === 'good' || check === 'checked')
 /** Photos of a photo's own surroundings: far enough apart to measure between, near enough to show the same things. */
 const APART = [0.3, 10] as const
 const TURNED = 60
@@ -102,7 +100,7 @@ export async function findAlike(
       const near = among
         .flatMap((other) => {
           const theirs = other.photo.camera
-          if (!theirs || !isKnown(other.photo) || other.photo.level !== one.photo.level) return []
+          if (!theirs || !isTrusted(other.photo) || other.photo.level !== one.photo.level) return []
           const metres = metresBetween(camera, theirs)
           const turned = Math.abs(((theirs.bearing - camera.bearing + 540) % 360) - 180)
           return metres >= APART[0] && metres <= APART[1] && turned <= TURNED ? [{ other, theirs, metres }] : []
@@ -122,7 +120,7 @@ export async function findAlike(
     /** Its camera, from the points it shares with known photos, taken together. */
     async function solve(photo: LibraryPhoto, alike: readonly Found[]) {
       const known = alike
-        .filter((one) => isKnown(one.photo))
+        .filter((one) => isTrusted(one.photo))
         .sort((a, b) => b.shared - a.shared)
         .slice(0, TRIED)
       const seen: Seen[] = []
@@ -160,7 +158,7 @@ export async function findAlike(
             matches,
           })
         progress((i + (j + 1) / near.length) / asked.length)
-        if (asked.length > 1 && isKnown(other.photo) && matches.length >= ENOUGH) solved = await solve(photo, alike)
+        if (asked.length > 1 && isTrusted(other.photo) && matches.length >= ENOUGH) solved = await solve(photo, alike)
         if (solved) break
       }
       progress((i + 1) / asked.length)

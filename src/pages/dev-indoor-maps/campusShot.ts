@@ -42,7 +42,7 @@ export type Shot = {
 }
 export type Change = (patch: Partial<Shot>) => void
 
-export const isAccepted = (shot: Shot) => !!shot.accepted && shot.accepted.pose === shot.pose
+export const isAccepted = (shot: Pick<Shot, 'accepted' | 'pose'>) => !!shot.accepted && shot.accepted.pose === shot.pose
 
 export const spot = (pose: Pick<Pose, 'lng' | 'lat' | 'altitudeMeters'>): Spot => ({
   lng: pose.lng,
