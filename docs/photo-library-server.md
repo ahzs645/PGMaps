@@ -122,7 +122,7 @@ title again replaces it.
 
 - **The folder** has `images/`. With `sparse/0/` as well, as COLMAP leaves it, those cameras are used, and the splat keeps the metres
   they are in. Without it Spirula works out the cameras first, and the splat is then not in campus metres.
-- **How long:** the courtyard's 46 photos took about 50 minutes on an M2 with 16 GB, at the settings it starts with. Leave the Mac awake.
+- **How long:** the courtyard's 46 photos took about 35 minutes on an M2 with 16 GB, at the settings it starts with. Leave the Mac awake.
 - `--steps`, `--splats` and `--shrink` (2 halves the photos' sides) trade time for detail. `--keep` leaves what it worked with in
   `node_modules/.cache/splats`; after a failure that is there anyway.
 - Spirula is GPL-3. It stays a program of its own that is run, never copied into this repository or into the page. It runs with its
