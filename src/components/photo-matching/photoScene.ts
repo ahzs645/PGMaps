@@ -42,6 +42,11 @@ export interface PhotoScene {
   camera?: PhotoPose | null
   /** Takes the camera a drag asks for. Absent: dragging does not turn the camera. */
   turn?: (angles: CameraAngles) => void
+  /**
+   * A finger turns the camera only once **Turn** on the picture is pressed. For a place that keeps what a drag does: on
+   * a phone a hand that scrolls or pinches would else change the photo's camera. A mouse is not asked.
+   */
+  askOnTouch?: boolean
   /** Lines over the photo and the scene, in a box the size of the photo. They take no clicks. */
   guides?: ReactNode
   /** A CSS clip that leaves only part of the view: the building without its background. */

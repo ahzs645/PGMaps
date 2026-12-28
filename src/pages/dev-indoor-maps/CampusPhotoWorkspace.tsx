@@ -16,6 +16,7 @@ import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { downloadText } from '@/lib/download'
+import { cn } from '@/lib/utils'
 import type { BuildingSearch, BuildingView } from '@/lib/photoMatching/buildingFit'
 import { assignCameras } from '@/lib/photoMatching/cameraAssignment'
 import { compareReviews, edgeReview } from '@/lib/photoMatching/edgeReview'
@@ -313,6 +314,10 @@ function LoadCameras({ file, apply }: { file: File; apply: (views: MatchedCamera
   return null
 }
 
+/** On a phone there is room for one at a time. */
+type Pane = 'photo' | 'plan'
+const ALONE = 'max-lg:absolute max-lg:inset-0'
+
 function Workspace({
   model,
   ground,
@@ -331,6 +336,7 @@ function Workspace({
   chooser: ReactNode
 }) {
   const [index, select] = useState(0)
+  const [pane, setPane] = useState<Pane>('photo')
   const [wall, setWall] = useState<Spot>()
   const [project, setProject] = useState<Pose>()
   const [overlap, setOverlap] = useState<OverlapRequest>()
@@ -753,38 +759,54 @@ function Workspace({
         style={{ ...belowToolbar, bottom: 'min(65%, var(--map-mobile-sheet-visible-height, 0px))' }}
       >
         {photo && (
-          <div className="min-h-0 min-w-0 flex-[3] lg:flex-[2]">
-            <CampusPhotoCompare
-              result={result}
-              key={index}
-              photo={photo}
-              pose={pose}
-              model={model}
-              look={look}
-              onLook={setLook}
-              realistic={realistic}
-              floor={active.floor}
-              onFloor={(floor) => update({ floor })}
-              adjust={(p) => update({ pose: p, request: undefined, source: 'adjusted' })}
+          // Both keep their size while one is out of sight, so neither starts again when it is back.
+          <div className="shrink-0 px-2 py-1 lg:hidden">
+            <SegmentedControl<Pane>
+              label="Show the photo or the campus"
+              value={pane}
+              onChange={setPane}
+              options={[
+                { value: 'photo', label: 'Photo and model' },
+                { value: 'plan', label: 'Campus from above' },
+              ]}
             />
           </div>
         )}
-        {active && !photo && (
-          <p className="m-auto p-4 text-sm" role="status">
-            {active.error ?? 'Preparing photo…'}
-          </p>
-        )}
-        <div className="min-h-0 min-w-0 flex-[2] lg:flex-1">
-          <CampusPhotoPlan
-            model={model}
-            shots={shots}
-            index={index}
-            onSelect={select}
-            place={place}
-            texture={texture}
-            wall={wall}
-            onWall={setWall}
-          />
+        <div className="relative flex min-h-0 flex-1 flex-col lg:contents">
+          {photo && (
+            <div className={cn('min-h-0 min-w-0 lg:flex-[2]', ALONE, pane !== 'photo' && 'max-lg:invisible')}>
+              <CampusPhotoCompare
+                result={result}
+                key={index}
+                photo={photo}
+                pose={pose}
+                model={model}
+                look={look}
+                onLook={setLook}
+                realistic={realistic}
+                floor={active.floor}
+                onFloor={(floor) => update({ floor })}
+                adjust={(p) => update({ pose: p, request: undefined, source: 'adjusted' })}
+              />
+            </div>
+          )}
+          {active && !photo && (
+            <p className="m-auto p-4 text-sm" role="status">
+              {active.error ?? 'Preparing photo…'}
+            </p>
+          )}
+          <div className={cn('min-h-0 min-w-0 flex-1', photo && ALONE, photo && pane !== 'plan' && 'max-lg:invisible')}>
+            <CampusPhotoPlan
+              model={model}
+              shots={shots}
+              index={index}
+              onSelect={select}
+              place={place}
+              texture={texture}
+              wall={wall}
+              onWall={setWall}
+            />
+          </div>
         </div>
       </div>
       {windowRequest && <WindowComparisonDialog request={windowRequest} close={() => setWindows(false)} />}

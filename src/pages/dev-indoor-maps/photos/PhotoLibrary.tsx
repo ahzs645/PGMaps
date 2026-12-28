@@ -5,7 +5,7 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, Images, Plus, ScanLine, Sparkles } from 'lucide-react'
-import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
+import { MapSectionLayout, MAP_SIDEBAR_CLASS, type MapSectionLayoutProps } from '@/components/layout/MapSectionLayout'
 import { ActionMenu } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
@@ -62,6 +62,7 @@ const ARROWS = [
   // But not the large window of one photo, which goes from photo to photo itself.
   '[role="dialog"]:not(:has([data-photo-steps]))',
 ].join()
+type MobileSheetState = NonNullable<MapSectionLayoutProps['mobileSnapTo']>
 type Asked = 'photo' | 'thing' | 'list' | 'beside'
 
 export default function PhotoLibrary() {
@@ -79,6 +80,8 @@ export default function PhotoLibrary() {
   const [showSeen, setShowSeen] = useState(false)
   /** The photos of one spot on the map, to choose from. */
   const [here, setHere] = useState<readonly string[]>()
+  /** The sheet under the map, on a phone. */
+  const [sheetState, setSheetState] = useState<MobileSheetState>()
   /** The large window was opened from the pane, and goes back to it. */
   const [overPane, setOverPane] = useState(false)
   const [colouring, setColouring] = useState<Colouring>('side')
@@ -488,11 +491,19 @@ export default function PhotoLibrary() {
   )
   const stepper = chosen && steps.length > 1 && (
     <div role="group" aria-label="Go through the photos" className="flex items-center gap-1">
-      <Button size="icon-xs" variant="outline" aria-label="Photo before" disabled={at < 1} onClick={() => step(-1)}>
+      <Button
+        size="icon-xs"
+        touchSize="default"
+        variant="outline"
+        aria-label="Photo before"
+        disabled={at < 1}
+        onClick={() => step(-1)}
+      >
         <ChevronLeft />
       </Button>
       <Button
         size="icon-xs"
+        touchSize="default"
         variant="outline"
         aria-label="Next photo"
         disabled={at === steps.length - 1}
@@ -519,6 +530,15 @@ export default function PhotoLibrary() {
       points: undefined,
     })
   const locked = busy || chosen?.check === 'checked'
+  const sheet: { to: MobileSheetState; key: string } | undefined = picking
+    ? { to: thing ? 'half' : 'collapsed', key: thing ? thing.id : 'picking' }
+    : thing
+      ? { to: 'half', key: thing.id }
+      : beside
+        ? { to: 'collapsed', key: 'beside' }
+        : chosen
+          ? { to: 'half', key: chosen.id }
+          : here && { to: 'half', key: here.join() }
   return (
     <MapSectionLayout
       desktopSidebarWidth={340}
@@ -529,7 +549,7 @@ export default function PhotoLibrary() {
           className={MAP_SIDEBAR_CLASS}
           subtitle="UNBC · Where each photo was taken"
           back={
-            <Button variant="ghost" size="icon-xs" asChild>
+            <Button variant="ghost" size="icon-xs" touchSize="default" asChild>
               <Link to="?" aria-label="Back to campus map">
                 <ArrowLeft />
               </Link>
@@ -624,14 +644,18 @@ export default function PhotoLibrary() {
           ? picking.what === 'photo'
             ? 'Tap the map where it was taken'
             : 'Tap the map where it is'
-          : photos.length
-            ? `${shown.length} photos`
-            : 'Add your photos'
+          : chosen
+            ? `${at + 1} of ${steps.length} photos`
+            : photos.length
+              ? `${listed.length} photos${here ? ' from here' : ''}`
+              : 'Add your photos'
       }
       mobileInitialSheetState={photos.length ? 'collapsed' : 'half'}
-      // On a phone the form comes up when it is asked for, and the model has the screen to itself.
-      mobileSnapTo={thing ? 'half' : beside ? 'collapsed' : undefined}
-      mobileSnapKey={thing ? thing.id : beside ? 'beside' : 'photos'}
+      // On a phone a photo, the photos of a dot and the form come up when they are asked for. The model has the screen to
+      // itself, and so has the map while a place is picked on it.
+      mobileSnapTo={sheet?.to}
+      mobileSnapKey={sheet?.key ?? 'photos'}
+      onMobileSheetStateChange={setSheetState}
     >
       {/* The map is always the second of the two, so opening the model does not make it again. */}
       <div className="absolute inset-0 flex flex-col">
@@ -645,7 +669,7 @@ export default function PhotoLibrary() {
           >
             <BesideModel
               // On a phone there is no room for it beside the form and the map that is clicked for it.
-              className={thing ? 'h-3/5 max-md:hidden' : 'h-3/5'}
+              className={thing ? 'h-3/5 max-md:hidden' : 'h-3/5 max-md:h-2/3'}
               photo={chosen}
               url={urls.get(chosen.id)}
               locked={locked}
@@ -680,6 +704,7 @@ export default function PhotoLibrary() {
             picking={picking}
             locked={locked}
             here={here?.[0]}
+            half={sheetState === 'half'}
             onChoose={(ids) => {
               setHere(ids.length > 1 ? ids : undefined)
               choose(ids.length > 1 ? undefined : ids[0])

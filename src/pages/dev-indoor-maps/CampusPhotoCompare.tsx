@@ -154,6 +154,7 @@ export function CampusPhotoCompare({
       <Projection pose={pose} model={model} status={setEngine} />
     ),
     live: true,
+    askOnTouch: true,
     camera: pose,
     turn: pose && ((angles) => adjust({ ...pose, ...angles })),
     clip: masked ? 'url(#' + clipId + ')' : undefined,
@@ -180,7 +181,7 @@ export function CampusPhotoCompare({
   return (
     <div className="flex size-full min-h-0 flex-col bg-background">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-        <h2 className="text-sm font-semibold">Camera view</h2>
+        <h2 className="text-sm font-semibold max-lg:sr-only">Camera view</h2>
         {pose && (
           <CompareModes<Extra>
             mode={mode}
@@ -204,7 +205,7 @@ export function CampusPhotoCompare({
         label="campus photo"
       />
       {pose && (
-        <div className="flex max-h-40 flex-wrap items-center gap-2 overflow-y-auto border-t px-3 py-2 text-xs text-muted-foreground">
+        <div className="flex max-h-24 flex-wrap items-center gap-2 overflow-y-auto lg:max-h-40 border-t px-3 py-2 text-xs text-muted-foreground">
           <SegmentedControl<ModelLook>
             label="Model"
             size="sm"

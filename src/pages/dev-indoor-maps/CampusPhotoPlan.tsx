@@ -87,7 +87,8 @@ export function CampusPhotoPlan({ model, shots, index, onSelect, place, texture,
         const [x, y] = points[0]
         const pin = pins.current.get(i)!
         const hidden = x < 0 || x > w || y < 0 || y > h
-        pin.style.visibility = hidden ? 'hidden' : 'visible'
+        // Nothing said otherwise, a pin is out of sight with the plan when a phone shows the photo.
+        pin.style.visibility = hidden ? 'hidden' : ''
         cones.current.get(i)!.setAttribute('points', points.join(' '))
         const [u, v] = hidden ? [x, y] : labelAt(points[0], labels, w, h)
         if (!hidden) labels.push([u, v])

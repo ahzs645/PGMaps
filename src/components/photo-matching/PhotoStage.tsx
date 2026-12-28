@@ -4,10 +4,13 @@
  * comes in through `PhotoScene`. Controls are `CompareControls.tsx`, so each screen puts them where they move nothing.
  */
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { Move3d } from 'lucide-react'
 
+import { Button } from '@/components/ui/button'
 import { ZoomPan } from '@/components/ui/zoom-pan'
 import { fitBox } from '@/components/ui/zoomPanView'
 import { useElementSize } from '@/hooks/useElementSize'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 
 import { PhotoDivider, type CompareMode, type PhotoComparisonState } from './PhotoComparison'
@@ -51,7 +54,26 @@ export function PhotoStage({
   const [cursor, setCursor] = useState<FramePoint | null>(null)
   const { zoomView, setZoomView, zoomed, photoStyle } = comparison
   const { view, guides, clip } = scene
-  const turning = usePictureTurn(scene, TURNS.includes(mode) && !zoomed)
+  const turns = TURNS.includes(mode) && !zoomed
+  const touch = useMediaQuery('(pointer: coarse)')
+  const [armed, setArmed] = useState(false)
+  const turning = usePictureTurn(scene, turns, armed)
+  const turnButton = touch && scene.askOnTouch && turns && scene.camera && scene.turn && (
+    <Button
+      type="button"
+      size="xs"
+      touchSize="default"
+      variant={armed ? 'default' : 'outline'}
+      aria-pressed={armed}
+      className="absolute bottom-2 left-2 z-10 shadow-sm"
+      onClick={() => setArmed(!armed)}
+    >
+      <Move3d aria-hidden />
+      Turn
+    </Button>
+  )
+  // Two fingers zoom there, so the buttons only take the picture's corner once there is something to fit again.
+  const zoomButtons = !touch || zoomed
   const shape = size.width / size.height
   const viewStyle = { ...comparison.layerStyle(mode), ...(clip ? { clipPath: clip } : {}) }
 
@@ -78,7 +100,7 @@ export function PhotoStage({
               label={label}
               view={zoomView}
               onViewChange={setZoomView}
-              controls={which === 'model'}
+              controls={which === 'model' && zoomButtons}
               overlay={
                 <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-sm bg-background/85 px-1.5 py-0.5 text-2xs text-foreground">
                   {which === 'photo' ? 'Photo' : 'Model view'}
@@ -124,12 +146,19 @@ export function PhotoStage({
             </ZoomPan>
           ))}
         </div>
+        {turnButton}
       </div>
     )
   }
   return (
     <div ref={stage} className={cn('relative', className)}>
-      <ZoomPan className="absolute inset-0" label={label} view={zoomView} onViewChange={setZoomView}>
+      <ZoomPan
+        className="absolute inset-0"
+        label={label}
+        view={zoomView}
+        onViewChange={setZoomView}
+        controls={zoomButtons}
+      >
         <div className="relative shrink-0 overflow-hidden rounded-sm bg-muted" style={fitBox(space, shape)}>
           <div className={turning.className} {...turning.bindings}>
             <div
@@ -156,12 +185,13 @@ export function PhotoStage({
           </div>
         </div>
       </ZoomPan>
+      {turnButton}
     </div>
   )
 }
 
 /** Dragging the picture to turn the camera; with Shift, to roll it about the middle. */
-function usePictureTurn({ camera, turn, live }: PhotoScene, enabled: boolean) {
+function usePictureTurn({ camera, turn, live, askOnTouch }: PhotoScene, enabled: boolean, armed: boolean) {
   const grab = useRef<{ from: FramePoint; camera: NonNullable<PhotoScene['camera']>; roll: boolean } | null>(null)
   const [moved, setMoved] = useState<string | null>(null)
   const on = enabled && !!camera && !!turn
@@ -181,7 +211,10 @@ function usePictureTurn({ camera, turn, live }: PhotoScene, enabled: boolean) {
     style: moved ? { transform: moved } : undefined,
     bindings: {
       onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
-        if (!on || !camera || !event.isPrimary || event.button !== 0) return
+        // A second finger makes it a pinch, which zooms and does not turn.
+        if (!event.isPrimary) return cancel()
+        if (!on || !camera || event.button !== 0) return
+        if (askOnTouch && !armed && event.pointerType === 'touch') return
         event.currentTarget.setPointerCapture(event.pointerId)
         grab.current = { from: at(event, camera), camera, roll: event.shiftKey }
       },

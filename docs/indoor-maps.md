@@ -4666,6 +4666,12 @@ place and the collection.
 
 Only a person marks a place as checked.
 
+**On a phone.** A tap on a dot brings the sheet up with the photo, or with the list where a dot has several, and the map moves so
+that the dot stays in view above it. **Move** puts the sheet down again to leave the map free. **Beside the model** and the matching
+page have a **Turn** button on the picture: until it is pressed a finger does not turn the camera, because every turn is kept, on a
+server for everyone (`askOnTouch` in `photoScene.ts`). Two fingers zoom, and the zoom buttons show once there is something to fit
+again. The matching page shows the photo or the campus from above, one at a time.
+
 ### Placing a whole indoor walk
 
 Photos taken one after another along a corridor were placed together, outside the app, and sent to the server as records.

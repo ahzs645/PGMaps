@@ -138,7 +138,7 @@ function Clicks({ onPlace }: { onPlace: (at: { lng: number; lat: number }) => vo
 }
 
 /** Brings what was chosen into view, only when it is out of it. */
-function Follow({ id, place, zoom }: { id?: string; place?: Place; zoom: number }) {
+function Follow({ id, place, zoom, half }: { id?: string; place?: Place; zoom: number; half: boolean }) {
   const { map, isLoaded } = useMap()
   const at = useEffectEvent(() => place)
   const follow = useEffectEvent(() => {
@@ -146,7 +146,10 @@ function Follow({ id, place, zoom }: { id?: string; place?: Place; zoom: number 
     if (!map || !place) return
     const box = map.getContainer()
     // On a phone the sheet covers the lower part of the map.
-    const sheet = parseFloat(getComputedStyle(box).getPropertyValue('--map-mobile-sheet-visible-height')) || 0
+    // Where it is going to be, while it still moves.
+    const target = document.querySelector<HTMLElement>('[data-map-mobile-sheet]')?.dataset.mapTargetVisibleHeight
+    const now = parseFloat(getComputedStyle(box).getPropertyValue('--map-mobile-sheet-visible-height')) || 0
+    const sheet = now && (parseFloat(target ?? '') || now)
     const high = Math.max(120, box.clientHeight - sheet)
     const { x, y } = map.project([place.lng, place.lat])
     const inView = x > EDGE && x < box.clientWidth - EDGE && y > EDGE && y < high - EDGE
@@ -165,6 +168,10 @@ function Follow({ id, place, zoom }: { id?: string; place?: Place; zoom: number 
     map.on('resize', follow)
     return () => void map.off('resize', follow)
   }, [map, isLoaded, id, zoom])
+  // The sheet came up over it. When the sheet goes down the map stays: dragging the map is what sends it down.
+  useEffect(() => {
+    if (isLoaded && half) follow()
+  }, [isLoaded, half])
   return null
 }
 
@@ -215,6 +222,7 @@ export function PhotoLibraryMap({
   showSeen,
   chosen,
   here,
+  half,
   thing,
   picking,
   locked,
@@ -236,6 +244,8 @@ export function PhotoLibraryMap({
   chosen?: LibraryPhoto
   /** A photo of the stand whose photos are listed. */
   here?: string
+  /** On a phone, the sheet stands over the lower half of the map. */
+  half: boolean
   /** The thing that is open, which may be on no list yet. */
   thing?: Thing
   /** What the next click on the map is for. */
@@ -532,6 +542,7 @@ export function PhotoLibraryMap({
         place={thing ? pointOf(thing) : place}
         // A bench is put within a metre or two, so nearer than a photo.
         zoom={thing ? 19 : 17}
+        half={half}
       />
     </Map>
   )

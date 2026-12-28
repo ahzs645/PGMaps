@@ -17,6 +17,7 @@ import { DialogShell } from '@/components/ui/dialog-shell'
 import { LayerList } from '@/components/ui/layer-list'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { useElementSize } from '@/hooks/useElementSize'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 import { cameraFromEye } from '../campusPhoto'
 import { spot } from '../campusShot'
@@ -114,6 +115,7 @@ export default function BesideModel({
   // With no camera there is no model to hold the photo against.
   const mode = camera ? asked : 'photo'
   const comparison = usePhotoComparison()
+  const touch = useMediaQuery('(pointer: coarse)')
   const floor = floorOf(photo.level)
   const [on, setOn] = useState(() => layersOn(keptLayerChoices(LAYERS_KEY)))
   const outdoors = useOutdoorLines(photoLayerIds.some((id) => id !== 'walls' && id !== 'hiddenLines' && on[id]))
@@ -168,6 +170,8 @@ export default function BesideModel({
     live: !!pano && !lining,
     camera: pose,
     turn: pano || !locked ? turn : undefined,
+    // Looking around in a panorama keeps nothing. Any other drag is saved, on a server for everyone.
+    askOnTouch: !pano || lining,
     guides: drawing && <Lines draw={drawing} />,
   }
   const failed = outdoors && 'error' in outdoors ? outdoors.error : undefined
@@ -207,7 +211,9 @@ export default function BesideModel({
       ? 'Drag either picture to look around. The model turns with you.'
       : locked
         ? 'A person checked this place, so it does not turn.'
-        : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'pane' ? ', or the red dot to move it' : ''}.`
+        : touch
+          ? 'The model stands where the photo is on the map. Press Turn, then drag either picture, to turn it.'
+          : `The model stands where the photo is on the map. Drag either picture to turn it${place === 'pane' ? ', or the red dot to move it' : ''}.`
   const name = photo.title ?? photo.name
   const controls = (
     <>
@@ -240,7 +246,14 @@ export default function BesideModel({
           </Button>
         </>
       )}
-      <Button size="sm" variant={place === 'pane' ? 'default' : 'outline'} onClick={onAdd}>
+      <Button
+        size="sm"
+        touchSize="default"
+        variant={place === 'pane' ? 'default' : 'outline'}
+        // A phone's pane has no room for it over the picture. The photo's own panel has it too.
+        className={place === 'pane' ? 'max-md:hidden' : undefined}
+        onClick={onAdd}
+      >
         Something is missing here
       </Button>
     </>
@@ -287,7 +300,8 @@ export default function BesideModel({
         title={name}
         subtitle="Beside the campus model"
         className={PHOTO_WINDOW_CLASS}
-        bodyClassName="flex min-h-[70dvh] flex-col gap-2 workspace-sm:min-h-0"
+        // On a phone the whole picture is in view under the window's name and buttons, with nothing to scroll.
+        bodyClassName="flex h-[max(18rem,calc(96dvh-17rem))] flex-col gap-2 sm:h-auto workspace-sm:min-h-0"
         expandable
         onClose={onClose}
         toolbar={
@@ -309,12 +323,12 @@ export default function BesideModel({
     >
       <div className="flex flex-wrap items-center gap-2">
         {steps}
-        {controls}
+        <div className="flex flex-wrap items-center gap-2 max-md:order-last max-md:w-full">{controls}</div>
         <div className="ml-auto flex gap-1">
-          <Button size="icon-xs" variant="ghost" aria-label="Full screen" onClick={onEnlarge}>
+          <Button size="icon-xs" touchSize="default" variant="ghost" aria-label="Full screen" onClick={onEnlarge}>
             <Maximize2 />
           </Button>
-          <Button size="icon-xs" variant="ghost" aria-label="Close the model" onClick={onClose}>
+          <Button size="icon-xs" touchSize="default" variant="ghost" aria-label="Close the model" onClick={onClose}>
             <X />
           </Button>
         </div>
