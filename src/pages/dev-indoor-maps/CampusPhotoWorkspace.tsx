@@ -26,7 +26,7 @@ import { resizedCamera } from '@/lib/photoMatching/surfaceProjection'
 import { useRead } from '@/lib/state/web/hooks'
 import { cameraFromEye, campusViewInRange, metresUnderground, type Camera as Pose, type Spot } from './campusPhoto'
 import { CampusPhotoCandidates } from './CampusPhotoCandidates'
-import { CampusPhotoCompare } from './CampusPhotoCompare'
+import { CampusPhotoCompare, type ModelLook } from './CampusPhotoCompare'
 import CampusPhotoDialog from './CampusPhotoDialog'
 import { campusPhotoEdges } from './campusPhotoEdges'
 import { CampusPhotoPlan } from './CampusPhotoPlan'
@@ -62,6 +62,7 @@ import {
   wallIdle,
 } from './state/web'
 import { useCampusSession } from './useCampusSession'
+import { useRealisticModel } from './walk/ModelPicture'
 import { WindowComparisonDialog } from './WindowComparisonDialog'
 
 function LoadShot({
@@ -388,6 +389,9 @@ function Workspace({
     .slice(0, 2)
   const pose = active?.pose
   const photo = active?.photo
+  const [look, setLook] = useState<ModelLook>('realistic')
+  // Built once for all the photos of the set.
+  const realistic = useRealisticModel(active?.floor, false, look === 'realistic' && !!pose)
   const landmarks = useMemo(() => {
     const layer = (name: 'edges' | 'revit') =>
       model.venue === 'main'
@@ -756,6 +760,11 @@ function Workspace({
               photo={photo}
               pose={pose}
               model={model}
+              look={look}
+              onLook={setLook}
+              realistic={realistic}
+              floor={active.floor}
+              onFloor={(floor) => update({ floor })}
               adjust={(p) => update({ pose: p, request: undefined, source: 'adjusted' })}
             />
           </div>

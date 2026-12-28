@@ -17,18 +17,11 @@ import { DialogShell } from '@/components/ui/dialog-shell'
 import { LayerList } from '@/components/ui/layer-list'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { useElementSize } from '@/hooks/useElementSize'
-import { resolveLight } from '@/lib/engines/conditions'
 import { cn } from '@/lib/utils'
-import { cameraFromEye, photoCamera, photoFrame, type Camera } from '../campusPhoto'
+import { cameraFromEye } from '../campusPhoto'
 import { spot } from '../campusShot'
-import { WALK_CONDITIONS, WALK_LIGHT } from '../walk/engines'
-import type { Indoors } from '../walk/indoor.worker'
-import { metres } from '../walk/outdoors'
-import { createWalkStage, type WalkStage } from '../walk/stage'
-import { useIndoors } from '../walk/useIndoors'
+import { ModelView, useRealisticModel } from '../walk/ModelPicture'
 import { useOutdoorLines } from '../walk/useOutdoorLines'
-import { useWorld } from '../walk/useWorld'
-import type { World } from '../walk/world'
 import { floorOf, type LibraryPhoto } from './library'
 import { photoFile } from './libraryStore'
 import { layerGroups, layersOn, photoLayerIds, photoLayers, type CampusPhotoLayer } from './photoLines'
@@ -38,7 +31,6 @@ import { useModelLines, type LineDrawing } from './useModelLines'
 const PanoramaView = lazy(() => import('@/components/photo-matching/PanoramaView'))
 
 const NO_TAGS = { position: null, heading: null, fov: null, takenAt: null, camera: null, altitudeMeters: null }
-const PLACE = { lng: -122.814, lat: 53.8925 }
 /** The shape of a photo whose size is not on record. */
 const SHAPE = { width: 3, height: 4 }
 /** What is seen of a panorama at once: its shape, and degrees across to start with, at the least and at the most. */
@@ -47,66 +39,6 @@ const LENS = { start: 85, min: 30, max: 110 }
 const LAYERS_KEY = 'pgmaps.campus-photo-map.photo-layers'
 /** Pixels across at which a line has its own width. A smaller picture has it heavier, to be seen. */
 const FULL_WIDTH = 900
-
-type Picture = { canvas: HTMLCanvasElement; stage: WalkStage }
-
-/** One renderer for as long as the pane is open, on a canvas that moves with the way of comparing. */
-function usePicture(world: World | undefined) {
-  const [picture, setPicture] = useState<Picture | 'none'>()
-  useEffect(() => {
-    if (!world) return
-    let made: Picture | 'none' | undefined
-    // After the pane itself is drawn: this takes a moment.
-    const frame = requestAnimationFrame(() => {
-      try {
-        const canvas = document.createElement('canvas')
-        canvas.className = 'absolute inset-0 size-full'
-        made = { canvas, stage: createWalkStage(canvas, world) }
-        made.stage.light(resolveLight(WALK_CONDITIONS, { place: PLACE, today: new Date(), page: WALK_LIGHT }))
-      } catch {
-        // No 3D drawing here: the photo is still shown.
-        made = 'none'
-      }
-      setPicture(made)
-    })
-    return () => {
-      cancelAnimationFrame(frame)
-      if (made && made !== 'none') made.stage.dispose()
-      setPicture(undefined)
-    }
-  }, [world])
-  return picture
-}
-
-function ModelView({ picture, pose, indoors }: { picture: Picture; pose: Camera; indoors?: Indoors }) {
-  const host = useRef<HTMLDivElement>(null)
-  // Its own size: on screen it is turned, and the box round a turned picture has another shape.
-  const { width, height } = useElementSize(host, { box: 'content' })
-  // The renderer's camera is upright. A bigger picture is drawn, turned by the roll, and its corners cut off.
-  const { scale, camera } = useMemo(() => photoCamera(photoFrame(PLACE), pose), [pose])
-  useEffect(() => {
-    host.current?.replaceChildren(picture.canvas)
-  }, [picture])
-  useEffect(() => {
-    if (!width || !height) return
-    const { stage } = picture
-    const [x, z] = metres.at([pose.lng, pose.lat])
-    stage.show(indoors)
-    stage.size(width, height, Math.min(window.devicePixelRatio, 2), camera.verticalFovDegrees)
-    stage.draw({ eye: [x, pose.altitudeMeters, z], bearing: pose.bearing, pitch: pose.pitch })
-  }, [picture, pose, camera, indoors, width, height])
-  return (
-    <div
-      ref={host}
-      className="pointer-events-none absolute left-1/2 top-1/2"
-      style={{
-        width: scale * 100 + '%',
-        height: scale * 100 + '%',
-        transform: `translate(-50%, -50%) rotate(${pose.roll}deg)`,
-      }}
-    />
-  )
-}
 
 /** The lines in a box the size of the photo, at a weight for how large it is shown. */
 function Lines({ draw }: { draw: LineDrawing }) {
@@ -182,13 +114,15 @@ export default function BesideModel({
   // With no camera there is no model to hold the photo against.
   const mode = camera ? asked : 'photo'
   const comparison = usePhotoComparison()
-  const answer = useWorld(false)
-  const world = answer && 'world' in answer ? answer.world : undefined
-  const picture = usePicture(world)
   const floor = floorOf(photo.level)
   const [on, setOn] = useState(() => layersOn(keptLayerChoices(LAYERS_KEY)))
   const outdoors = useOutdoorLines(photoLayerIds.some((id) => id !== 'walls' && id !== 'hiddenLines' && on[id]))
-  const { indoors, lines: inside, trouble } = useIndoors(floor, !!floor && (on.walls || on.stairs))
+  const {
+    picture,
+    indoors,
+    lines: inside,
+    note: waiting,
+  } = useRealisticModel(floor, !!floor && (on.walls || on.stairs))
   const src = useLargePicture(photo.id, url)
   const [measured, setMeasured] = useState<{ id: string; width: number; height: number }>()
   const id = photo.id
@@ -221,18 +155,16 @@ export default function BesideModel({
     // What is seen of it stays, and the model is what turns.
     if (lining && camera && pose) onTurn({ bearing: (camera.bearing + bearing - pose.bearing + 360) % 360 })
   }
-  const stage = picture && picture !== 'none' && (!floor || indoors) ? picture.stage : undefined
   const drawing = useModelLines({
-    stage,
+    stage: picture?.stage,
     pose,
     outdoors: outdoors && 'lines' in outdoors ? outdoors.lines : undefined,
     inside,
     indoors,
     on,
   })
-  const ready = !!stage
   const scene: PhotoScene = {
-    view: pose && picture && picture !== 'none' && ready ? <ModelView {...{ picture, pose, indoors }} /> : null,
+    view: pose && picture ? <ModelView {...{ picture, pose, indoors }} /> : null,
     live: !!pano && !lining,
     camera: pose,
     turn: pano || !locked ? turn : undefined,
@@ -268,13 +200,7 @@ export default function BesideModel({
     </PhotoLayersButton>
   )
 
-  const note = !camera
-    ? 'This photo has no direction yet. Place it on the map to see the model from there.'
-    : answer && 'error' in answer
-      ? answer.error
-      : picture === 'none'
-        ? 'This browser could not start 3D drawing.'
-        : (trouble ?? (ready ? '' : world ? 'Building the floor…' : 'Building the campus…'))
+  const note = !camera ? 'This photo has no direction yet. Place it on the map to see the model from there.' : waiting
   const hint = lining
     ? 'Drag either picture until the model is where the panorama has it.'
     : pano

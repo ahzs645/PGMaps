@@ -57,8 +57,9 @@ export async function libraryShots(asked: readonly string[]): Promise<LibrarySho
   return {
     ids: ready.map(({ photo }) => photo.id),
     venue: floor ? venueOf(floor) : 'main',
-    shots: ready.map(({ photo: { camera, points }, byPhone, file }) => ({
+    shots: ready.map(({ photo: { camera, points, level }, byPhone, file }) => ({
       file,
+      floor: floorOf(level),
       ...(camera && { saved: { ...camera, method: '', trusted: null, heldOut: [], photoName: file.name } }),
       // The phone's own place is where to look from, not an answer.
       ...(byPhone && { byPhone }),
@@ -74,10 +75,11 @@ export async function sendToLibrary(venue: Venue, shots: readonly Shot[], ids?: 
   let added = 0
   const sent: string[] = []
   for (const [i, shot] of shots.entries()) {
-    const { file, photo, pose, source, points } = shot
+    const { file, floor, photo, pose, source, points } = shot
     const known = ids ? photos.find(({ id }) => id === ids[i]) : recordFor(photos, { name: file.name })
     const facts: Partial<LibraryPhoto> = {
       changed,
+      ...(floor && { level: floor }),
       ...(photo && { width: photo.width, height: photo.height }),
       ...(pose && {
         camera: cameraOf(pose),

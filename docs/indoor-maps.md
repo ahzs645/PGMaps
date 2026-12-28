@@ -4654,7 +4654,10 @@ place and the collection.
   **Compare with matched photos** goes through all that the filters show, in the browser, and gives each one it can a *rough*
   camera. The others stay as they were. **Match the next 12 to the model** opens those taken outdoors on the matching page.
 - **On the model:** **Match to the model** opens the photo in the matching page above. **Save to photo map** brings
-  the camera back, as *checked* once you have ticked **I checked the alignment**.
+  the camera back, as *checked* once you have ticked **I checked the alignment**. The page compares with the walk's realistic
+  model (`walk/ModelPicture.tsx`, which **Beside the model** uses too), with the rooms of the floor the photo was taken on. The list
+  beside **Realistic** and **Plain** changes the floor. **Plain** is the closed buildings that the outline search, the
+  edges, the plan and the paired points are measured on. It also shows until the realistic one is built.
 - **Beside the model** shows the photo and the model of the walk from the same camera, side by side, swiped or blended
   (`photos/BesideModel.tsx`). The map stays under it: drag either picture to turn the camera, or the red dot to move it. The next photo,
   and **Something is missing here**, are there too. One renderer stays open for all the photos.
