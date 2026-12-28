@@ -24,8 +24,8 @@ import { indoorParts, indoorWays, outdoorsDrop, type Drawings } from './indoors'
 import { mainFrame } from './outdoors'
 import type { Part } from './part'
 import { solids } from './solid'
-import { slabOf, zeroOf } from './storeys'
-import { campusSpot } from './venueFrames'
+import { slabOf, standsAt, zeroOf } from './storeys'
+import { campusSpot, drawnSpot } from './venueFrames'
 import { doorAhead, facing } from './ways'
 import { buffersOf } from './world'
 
@@ -463,6 +463,7 @@ describe('a window that the closed building has and the floor drawing has not', 
   // From photos 228 to 440 of 21 December 2026, whose cameras look out through these.
   it.each([
     ['the main hall', '1', 1.7, [14, 33.5], [15.6, 39.3]],
+    ['over the doors of the main hall', '1', 3, [14.4, 33.8], [15.8, 38.5]],
     ['the hallway by the courtyard', '1', 1.1, [9.2, 75], [14.6, 76.54]],
     ['Floor 2 of Building 06', '2', 5.7, [0.9, 107.3], [3.2, 108.6]],
   ] as const)('is open from inside, but for its glass: %s', (_, floor, up, from, to) => {
@@ -479,6 +480,50 @@ describe('a hall with a measured roof', () => {
       [9, 8],
     ])
       expect(levels('ceiling', ...spot(x, z)).filter((height) => height > 3 && height < 7)).toEqual([])
+  })
+})
+
+describe('a hallway with a measured ceiling', () => {
+  // Places under the wood panels, from the photos of 21 and 22 December 2026 laid flat on the ceilings.
+  it.each([
+    ['Floor 3 in the bend by the lockers', '3', 9.16, 2.9, [-10.2, 128.85]],
+    ['Floor 3 by the lockers', '3', 9.16, 2.9, [-16.8, 130.65]],
+    ['Floor 3 by the classrooms', '3', 9.16, 2.9, [-2.2, 117.2]],
+    ['Floor 2 in the lobby', '2', 4.42, 3.23, [3.9, 104.6]],
+    ['Floor 1 before the lift', '1', 0, 3.2, [12.2, 95]],
+  ] as const)('has nothing hanging under it: %s', (_, floor, foot, height, [x, z]) => {
+    const own = floor === '1' ? parts : indoorParts({ floor, drawings, closed, doors })
+    const over = own
+      .flatMap(({ id }) => levels(id, x, z, own).map((y) => ({ id, y: y - foot })))
+      .filter(({ y }) => y > 1.8)
+      .sort((a, b) => a.y - b.y)
+    expect(over[0].id).toBe('halls')
+    expect(over[0].y).toBeCloseTo(height, 1)
+  })
+})
+
+describe('someone set down on a floor', () => {
+  it("stands on Building 06's Floor 3, which is higher than the others', and not on the storey under it", () => {
+    const floor = footing(solids(indoorParts({ floor: '3', drawings, closed, doors })))
+    // Along the hallway, where an address with only a place and a floor put people on Floor 2 or its ceiling.
+    for (const [x, z] of [
+      [-1.21, 115.34],
+      [-0.68, 114.56],
+      [-1.47, 115.67],
+      [-2.2, 117.2],
+      [-10.2, 128.85],
+      [-16.8, 130.65],
+    ] as const)
+      expect(floor.under(x, z, standsAt('3', ...drawnSpot('main', [x, z])), 1.6, 3), `${x},${z}`).toBeCloseTo(
+        ground.floor1 + 9.16,
+        1,
+      )
+    expect(standsAt('3', 50, -100)).toBe(zeroOf('3') + slabOf('3'))
+  })
+  it.each(['main', '14', '11'] as const)('is at the same place on the drawing and the campus: %s', (venue) => {
+    const [x, z] = drawnSpot(venue, campusSpot(venue, [-50, 130]))
+    expect(x).toBeCloseTo(-50, 6)
+    expect(z).toBeCloseTo(130, 6)
   })
 })
 

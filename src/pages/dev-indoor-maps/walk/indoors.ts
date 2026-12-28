@@ -10,7 +10,7 @@ import { venueOf, type Storey } from '../mapFloors'
 import { doorways } from './doorways'
 import { collector, outline, type Collector, type Spot } from './indoorFaces'
 import { addFloor, around, plates, type Drawings } from './indoorFloor'
-import { clearOfFlights, clearOfHalls, hallRoofs, roofsOver } from './indoorRoofs'
+import { clearOfFlights, clearOfHalls, hallCeilings, hallRoofs, roofsOver } from './indoorRoofs'
 import { addShell, isGlass, shellFaces, yardOf } from './indoorShell'
 import type { Part } from './part'
 import { clearOfRound, notRound, roundCeiling } from './roundRoom'
@@ -102,13 +102,16 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false 
   const topOf = (level: number) => {
     const { name, shift, thick } = stack[level]
     const over = stack[level + 1]
+    const laid = hallCeilings(name)
     return (x: number, z: number) => {
       let best = -Infinity
       for (const [dx, dz] of around) best = Math.max(best, (over?.slabs.at(x + dx, z + dz) || -Infinity) - thick)
       if (best > -Infinity) return best
       for (const [dx, dz] of around) best = Math.max(best, roofs.at(x + dx, z + dz) || -Infinity)
-      if (best > -Infinity) return best
-      return (over ? slabOf(over.name) + over.shift(x, z) : slabOf(name) + shift(x, z) + USUAL) - thick
+      if (best === -Infinity)
+        best = (over ? slabOf(over.name) + over.shift(x, z) : slabOf(name) + shift(x, z) + USUAL) - thick
+      // A plain ceiling never hangs under one that was measured.
+      return Math.max(best, laid.at(x, z) + 0.03 || -Infinity)
     }
   }
   /** The walls that the other buildings' drawings have end a storey up where the roof is higher. */

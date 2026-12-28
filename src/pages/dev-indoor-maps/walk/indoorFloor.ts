@@ -310,7 +310,12 @@ export function addFloor(
       head,
       q[1] + (s * dx * 0.09) / run,
     ]
-    for (const s of [1, -1]) addWall(faces, corner(a, s), corner(b, s), head, end, 'plaster')
+    // Over an outside door too there can be a window.
+    for (const s of [1, -1])
+      addWall(faces, corner(a, s), corner(b, s), head, end, 'plaster', {
+        windows,
+        out: [(-s * dz) / run, (s * dx) / run],
+      })
     faces.put('walls', [corner(a, 1), corner(b, 1), corner(b, -1), corner(a, -1)], 'plaster', false)
   }
   return under
