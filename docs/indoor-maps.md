@@ -3459,9 +3459,12 @@ Next to a door, "Go in" opens the main building on that floor
 or a lift there are buttons to the other floors. Enter does the first of
 them. The floors are the visitor's own drawings, with their cut walls
 carried up to the slab over them, a ceiling, the measured halls and the
-closed buildings' windows. The outdoors goes down by `outdoorsDrop`, as a
-drawing has its own height, and its ground is left out wherever a room is
-(`walk/footprint.ts`). `at` then ends with the floor: `lng,lat,bearing,1`.
+closed buildings' windows. A drawing has its own height, so the outdoors
+moves up or down to meet it: at each outside door the ground is level with
+the floor, and it glides from one door's height to the next as the viewer
+walks (`dropAt` in `walk/outdoorsDrop.ts`, `walk/dropOf.ts`). Decks, outdoor
+steps and roofs on posts beside the rooms (`yardOf`) move with it. Its ground
+is left out wherever a room is (`walk/footprint.ts`). `at` then ends with the floor: `lng,lat,bearing,1`.
 An engine has one world for as long as it runs, so rooms are always in
 the own picture, and the engine goes on outdoors.
 
@@ -3470,9 +3473,22 @@ directions' network, which has only some of them, or from the stairwells'
 numbers, which differ from floor to floor in Buildings 03 and 09. Both
 ends stand where someone fits and can walk on. A hall with boards or a
 skylight of its own keeps that roof and gets no plain ceiling
-(`walk/indoorRoofs.ts`). Known faults: indoor walls show from the courtyard through a gap between
-the low roof near the Winter Garden and the terrace over it, and flights
-between Floors 2 and 4 rise the drawings' 3 m.
+(`walk/indoorRoofs.ts`). The drawings' flights rise 3 m, and the floors are
+4.2 m and more apart: `flightShift` draws each flight, its railing and its
+landing out to reach from floor to floor. A hall with a `gallery` in
+`indoor-halls.json`, the Winter Garden, ends the walls under its galleries
+and landings there. Known fault: indoor walls show from the courtyard through a gap between
+the low roof near the Winter Garden and the terrace over it.
+
+The outside doors of the walk are `floorDoors`: they stand on their floor,
+not on the real ground. Where a drawing has a wall behind one,
+`walk/doorways.ts` cuts the opening and lines it. Door 04-260's vestibule is
+in no floor drawing, so `vestibules` in `walk/indoors.ts` draws a plain one
+between the hallway and the door. Its size is from the outside walls.
+
+A drawing's floor stops up to half a metre short of many outside walls. It
+goes on under them, a little lower, so that no grass shows there. Not at a
+door, into a stair well or beside a hall's own floor.
 
 The Forestry Laboratory (11) and the Northern Sport Centre (14) open the
 same way, from their own drawings (`walk/venueFloor.ts`,
@@ -3743,6 +3759,8 @@ says what kinds there are and checks the file.
 - `shape` is what a sign or board looks like, a key of `signShapes`. With `faces`, the campus model builds it there
   (see "Signs and fences in 3D"). **In 3D** in the places editor sets it.
 - `flag` is what flies from a `flagpole` outdoors, a key of `flags`. **Flag** in the places editor sets it.
+- `searchOnly` is `true` for a mark that the map leaves out until somebody searches for it, whatever its kind, such as
+  the names on the Winter Garden's glass. **Show it only when it is searched for** in the places editor sets it.
 - `logo` names a picture in `logos/` for a mark outdoors. It stands in place of the kind's icon on the map, in the
   search and on the card, as for the two botanical gardens. **Logo** in the places editor sets it.
   `checked` is the last day somebody saw it on site, such as `2026-03-14`.
@@ -3772,6 +3790,8 @@ says what kinds there are and checks the file.
 - **Left off the map** until they are searched for: the `quiet` kinds, which are muster points, naloxone kits,
   help phones, accessible and pregnancy parking, signs and flagpoles. **Show safety points and reserved parking** in the page's panel
   shows them all but the signs, road signs and flagpoles, and one that is chosen always shows. Defibrillators stay.
+- **Over an open floor** (`marksOverFloor.ts`): with Floor 1 or the basement open, the page leaves out the outdoor marks
+  that stand on the decks over Floor 1, such as two bike racks. They would float over the rooms. The chosen one stays.
 - **Signs** are found only by a search with a word for them, such as `entrance sign`, so that a search for a lot does not
   list the sign that points to it. One that is chosen has an arrow for the way it faces.
 - **Flagpoles** are found only by a word such as `flag` or `pole`, and are left off printed plans.

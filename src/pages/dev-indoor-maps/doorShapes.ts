@@ -78,13 +78,13 @@ export function opening(look: DoorLook) {
 }
 
 export function doorGroup(door: WallDoor): OutsideGroup {
-  const { id, venue, at, out, sill } = door
+  const { id, venue, at, out, sill, inside } = door
   const look = lookOf(door)
   const { leaves, wide, over = 0, solid, frame = 'pale-frame', glass = 'green-glass', handle = 'right' } = look
   const { from, to, top, leaves: span } = opening(look)
   const base = venue === 'main' ? ground.floor1 : storeyElevation(`${venue}-1`)
   // A corner at exactly 0 would go down into the ground.
-  const foot = doorSill(door) - base + (look.up ?? 0) + 0.01
+  const foot = doorSill(door) - base + ((!inside && look.up) || 0) + 0.01
   // Under the drawing's zero, a wall is only its base drawn down into the ground. No opening can be cut in that.
   const flat = look.out ?? (foot + top < 0 ? 0 : undefined)
   const front = flat ?? 0

@@ -156,6 +156,8 @@ describe('finding a mark', () => {
 
   it('finds the names on the Winter Garden glass', () => {
     for (const query of ['The 16,000', '16,000 names']) expect(found(query), query).toEqual(['artwork-the-16000'])
+    const shown = (chosen?: string) => plainMarks(marks, chosen, true).some(({ id }) => id === 'artwork-the-16000')
+    expect([shown(), shown('artwork-the-16000')]).toEqual([false, true])
   })
 
   it('finds the signs of the road by what they are, and never leads to one', () => {

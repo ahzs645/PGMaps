@@ -2,7 +2,8 @@
 import approachesUrl from '../approaches.json?url'
 import * as materials from '../buildingMaterials'
 import pathsUrl from '../campus-paths.json?url'
-import { closedDoors, closedFaces } from '../closedBuildings'
+import { closedFaces, floorDoors } from '../closedBuildings'
+import type { WallDoor } from '../exteriorDoors'
 import cellsUrl from '../facility-cells.json?url'
 import { venueOf, type Storey } from '../mapFloors'
 import { readFacilityFloors } from '../visitorFloors'
@@ -11,7 +12,9 @@ import trailsUrl from '../trails.json?url'
 import { createWalking } from '../walking'
 import { footholds, type Footholds } from './footing'
 import { roomsOf, type Footprint } from './footprint'
-import { indoorParts, indoorWays, outdoorsDrop, type Drawings, type IndoorWay } from './indoors'
+import { indoorParts, indoorWays, type Drawings, type IndoorWay } from './indoors'
+import { dropOf } from './dropOf'
+import type { OutdoorsDrop } from './outdoorsDrop'
 import { solids, type Solid } from './solid'
 import { buffersOf } from './world'
 
@@ -24,7 +27,7 @@ export interface Indoors {
   footholds: Footholds
   ways: IndoorWay[]
   /** How far the outdoors goes down for someone on this floor, whose drawing has its own height. */
-  drop: number
+  drop: OutdoorsDrop
   /** Where its rooms are, as the ground outdoors runs through some of them. */
   covered: Footprint
 }
@@ -54,15 +57,16 @@ async function build(floor: Storey) {
   if (venue === 'main' && !files) throw Error('The floors are not here yet.')
   const { network, levels } = await outside
   const drawings = venue === 'main' ? files!.drawings : levels
-  const closed = closedFaces(closedDoors(network), materials, venue)
-  const parts = solids(indoorParts({ floor, drawings, closed }))
+  const doors = floorDoors(network)
+  const closed = closedFaces(doors, materials, venue)
+  const parts = solids(indoorParts({ floor, drawings, closed, doors: JSON.parse(doors) as WallDoor[] }))
   const indoors: Indoors = {
     floor,
     hides: 'building-' + venue,
     parts,
     footholds: footholds(parts),
     ways: indoorWays(network, floor, files?.graph, drawings),
-    drop: outdoorsDrop(floor),
+    drop: dropOf(network, floor),
     covered: roomsOf(parts),
   }
   postMessage({ indoors } satisfies IndoorAnswer, { transfer: buffersOf(indoors) })

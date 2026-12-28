@@ -17,6 +17,14 @@
         },
         { "area": [-11.6, 10.8, -6.4, 6.4], "materials": { "steel-rail": "plum-rail", "glass-frame": "plum-rail" } }
       ],
+      "gallery": {
+        "height": 3,
+        "areas": [
+          [-11.3, 7.3, -9.7, 9.7],
+          [7.3, 10.7, -6, 6]
+        ],
+        "open": [-10.8, 8.4, -6.5, 6.5]
+      },
       "steps": [
         {
           "area": [-0.05, 5.15, -2.16, 2.16],
