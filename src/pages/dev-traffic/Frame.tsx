@@ -1,9 +1,10 @@
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { useEffect, type ReactNode } from 'react'
+import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
+import { useMemo, useEffect, type ReactNode } from 'react'
 import { MapSectionLayout, MAP_SIDEBAR_CLASS } from '@/components/layout/MapSectionLayout'
 import { Map, MapControls, MapScaleBar, MapMarker, MarkerContent, useMap } from '@/components/ui/map'
 import { MapSidebarShell } from '@/components/ui/map-panels'
-import { NativeSelect } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/form-field'
 import { MapCircleLayer } from '@/components/ui/map-layers'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { TrafficSources } from './TrafficSources'
@@ -35,12 +36,14 @@ export function Frame({
   zoom,
   children,
   mapContent,
+  table,
   peek,
   subtitle,
 }: AnalysisProps & {
   center: Coords
   zoom: number
   children: ReactNode
+  table?: MapTableController
   mapContent: ReactNode
   peek: string
   subtitle: string
@@ -48,6 +51,7 @@ export function Frame({
   const item = views.find((v) => v.value === view)!
   return (
     <MapSectionLayout
+      table={table}
       desktopSidebarWidth={410}
       mobileSnapTo="half"
       mobileSnapKey={view}
@@ -59,7 +63,12 @@ export function Frame({
           title={view === 'vehicles' ? 'Vehicle mix' : item.label}
           icon={item.icon}
           iconClassName="bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
-          actions={<TrafficSources db={db} />}
+          actions={
+            <>
+              {table?.button}
+              <TrafficSources db={db} />
+            </>
+          }
         >
           <div className="space-y-4 p-4 text-sm tabular-nums">{children}</div>
         </MapSidebarShell>
@@ -71,6 +80,7 @@ export function Frame({
         styles={mapStyles}
         controls={<MapControls position="top-right" showZoom showFullscreen />}
       >
+        {table && <MapTableBridge table={table} />}
         <Follow center={center} zoom={zoom} />
         {mapContent}
         <ViewPicker view={view} onView={onView} />
@@ -101,13 +111,13 @@ export function StudySelect({ items, study, choose }: { items: Study[]; study: S
   return (
     <label className="block space-y-1 text-xs font-medium">
       <span>Location and survey date</span>
-      <NativeSelect aria-label="Location and survey date" value={study.id} onChange={(e) => choose(e.target.value)}>
+      <StyledSelect aria-label="Location and survey date" value={study.id} onChange={(e) => choose(e.target.value)}>
         {items.map((s) => (
           <option key={s.id} value={s.id}>
             {s.title} · {s.day} · {s.source}
           </option>
         ))}
-      </NativeSelect>
+      </StyledSelect>
     </label>
   )
 }
@@ -126,22 +136,25 @@ export function StudyMap({
   value: string
 }) {
   // Show a single marker per coordinate. The selector retains every survey date.
-  const points = new globalThis.Map<string, Study>()
-  for (const s of items) {
-    const key = [s.lon, s.lat].join(',')
-    if (!points.has(key) || s.id === study.id) points.set(key, s)
-  }
+  const data = useMemo(() => {
+    const points = new globalThis.Map<string, Study>()
+    for (const s of items) {
+      const key = [s.lon, s.lat].join(',')
+      if (!points.has(key)) points.set(key, s)
+    }
+    return {
+      type: 'FeatureCollection' as const,
+      features: Array.from(points.values(), (s) => ({
+        type: 'Feature' as const,
+        geometry: { type: 'Point' as const, coordinates: [s.lon, s.lat] },
+        properties: { id: s.id, title: s.title, day: s.day },
+      })),
+    }
+  }, [items])
   return (
     <>
       <MapCircleLayer
-        data={{
-          type: 'FeatureCollection',
-          features: Array.from(points.values(), (s) => ({
-            type: 'Feature' as const,
-            geometry: { type: 'Point' as const, coordinates: [s.lon, s.lat] },
-            properties: { id: s.id, title: s.title, day: s.day },
-          })),
-        }}
+        data={data}
         color="#6551c9"
         radius={7}
         strokeWidth={2}

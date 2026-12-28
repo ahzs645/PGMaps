@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Database } from 'sql.js'
 import { BookOpen, Download } from 'lucide-react'
+import { SaveAsButton } from '@/components/ui/save-as-button'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { ExternalLink } from '@/components/ui/text-button'
@@ -44,6 +45,11 @@ const sources = [
         'Downtown study',
         cityFiles + '2023-01/dtn_trans_report.pdf#page=46',
         'Historical peak-hour traffic, pedestrian counts and heavy vehicles. Daily road volumes are estimates (PDF, 8 MB).',
+      ],
+      [
+        'Downtown pedestrian maps',
+        cityFiles + '2023-01/dtn_trans_report.pdf#page=109',
+        'Afternoon and midday counts from mixed dates. See downtown_pedestrians in the database.',
       ],
       [
         'City network study',
@@ -143,8 +149,11 @@ const sources = [
   ],
 ] as const
 
+function databaseFile(db: Database) {
+  return new Blob([db.export() as Uint8Array<ArrayBuffer>], { type: 'application/vnd.sqlite3' })
+}
 function downloadDatabase(db: Database) {
-  const file = new Blob([Uint8Array.from(db.export())], { type: 'application/vnd.sqlite3' })
+  const file = databaseFile(db)
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
   link.download = 'pgmaps-traffic.sqlite'
@@ -171,18 +180,26 @@ export function TrafficSources({ db }: { db: Database }) {
         <section className="space-y-2 rounded-lg border bg-muted/30 p-3">
           <h2 className="font-semibold">Traffic database</h2>
           <p>
-            Download the SQLite file used by all five views. The sources and import_notes tables document coverage and
-            gaps.
+            Download the SQLite file used by all six views (about 104 MB). Survey coverage and exceptions are in
+            survey_imports and import_notes.
           </p>
           <Button size="sm" onClick={() => downloadDatabase(db)}>
             <Download className="size-4" />
             Download SQLite
-          </Button>
+          </Button>{' '}
+          <SaveAsButton
+            size="sm"
+            variant="outline"
+            suggestedName="pgmaps-traffic.sqlite"
+            fileType={{ mime: 'application/vnd.sqlite3', extension: 'sqlite', description: 'Traffic database' }}
+            content={() => databaseFile(db)}
+          />
         </section>
         <p>
           Rush hour and speed and length profiles come from the permanent Hwy 97 counter. The intersection and truck
-          surveys are historical observations from separate dates. Fifteen encrypted workbooks are indexed by location
-          only.
+          surveys are historical observations from separate dates. The Ministry archives include encrypted and irregular
+          files. Only verified periods are displayed. Walking counts describe crossings and cycling counts describe
+          movements. The same person can appear more than once.
         </p>
         <p>
           For road safety, each mapped report is associated with the closest of 13 road sections within 75 m. A match
@@ -201,8 +218,9 @@ export function TrafficSources({ db }: { db: Database }) {
           those tables are empty. Map labels mark road sections. Switch to monitoring stations for exact site locations.
         </p>
         <p>
-          All B.C. uses the Ministry’s undated map values, which can differ from the reports. Grey lines link to reports
-          without a map value. The City layer uses the PGMaps snapshot. Other local sources below open separately.
+          Province-wide highway lines use the Ministry’s undated map values, which can differ from the reports. Grey
+          lines link to reports without a map value. Historical counts use the 1994–2003 reports and the last known
+          annual figure for sites that ended in 1993. The City layer uses the PGMaps snapshot.
         </p>
         {sources.map(([heading, links]) => (
           <section key={heading}>

@@ -1,5 +1,7 @@
+import { defineTableSource, useMapTable } from '@/components/map/useMapTable'
+import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { useMemo, useState } from 'react'
-import { NativeSelect } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/form-field'
 import { MapCircleLayer } from '@/components/ui/map-layers'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { formatNumber } from '@/lib/format'
@@ -49,7 +51,36 @@ export function Safety(props: AnalysisProps) {
       ),
     [db, year, nearOnly, section.id],
   )
-  const displayed = records.filter((r) => agencies[r.source])
+  const displayed = useMemo(() => records.filter((r) => agencies[r.source]), [records, agencies])
+  const sources = useMemo(
+    () => [
+      defineTableSource<EventRow>({
+        id: 'safety',
+        label: 'Mapped records · ' + year,
+        rows: displayed,
+        columns: [
+          textColumn('source', 'Source', (r) => r.source),
+          textColumn('label', 'Location or species', (r) => r.label),
+          numberColumn('crashes', 'ICBC crashes', (r) => (r.source === 'ICBC' ? r.amount : null)),
+          numberColumn('animals', 'WARS animals', (r) => (r.source === 'WARS' ? r.amount : null)),
+          textColumn('detail', 'Detail', (r) => r.detail),
+          textColumn('segment', 'Segment', (r) => r.segment),
+        ],
+        getRowId: (r) => r.id,
+        getRowCenter: (r) => [r.lon, r.lat],
+      }),
+    ],
+    [displayed, year],
+  )
+  const table = useMapTable({
+    sources,
+    selectedRowId: selection,
+    onSelectRow: (r: EventRow) => setSelection(r.id),
+    inlineButton: true,
+    buttonText: null,
+    flyOnSelect: false,
+    url: false,
+  })
   const selected = displayed.find((r) => r.id === selection)
   const count = {
     ICBC: records.filter((r) => r.source === 'ICBC').reduce((v, r) => v + r.amount, 0),
@@ -95,6 +126,7 @@ export function Safety(props: AnalysisProps) {
   return (
     <Frame
       {...props}
+      table={table}
       center={selected ? [selected.lon, selected.lat] : nearOnly ? section.anchor : pgCenter}
       zoom={selected ? 15 : nearOnly ? 12.4 : 10.5}
       peek={section.title + ' · ' + year}
@@ -107,7 +139,7 @@ export function Safety(props: AnalysisProps) {
       }
     >
       <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
-        <NativeSelect
+        <StyledSelect
           aria-label="Safety year"
           value={year}
           onChange={(e) => {
@@ -118,8 +150,8 @@ export function Safety(props: AnalysisProps) {
           {comparable.map((r) => (
             <option key={r.year}>{r.year}</option>
           ))}
-        </NativeSelect>
-        <NativeSelect
+        </StyledSelect>
+        <StyledSelect
           aria-label="Safety area"
           value={nearOnly ? section.id : 'all'}
           onChange={(e) => {
@@ -135,7 +167,7 @@ export function Safety(props: AnalysisProps) {
               {s.title} · {s.id} · {s.detail}
             </option>
           ))}
-        </NativeSelect>
+        </StyledSelect>
       </div>
       {nearOnly ? (
         <section>

@@ -10,7 +10,7 @@ import type { TrafficRecord } from './data'
 function DailyAverages({ readings, year }: { readings: Reading[]; year?: number }) {
   const [hover, setHover] = useState<Reading>()
   const current = hover ?? readings.find((r) => r[0] === year) ?? readings[readings.length - 1]
-  const max = Math.max(...readings.flatMap(([, annual, summer]) => [annual, summer]))
+  const max = Math.max(...readings.flatMap(([, annual, summer]) => [annual, summer ?? 0]))
   return (
     <div className="mt-3 tabular-nums">
       <div className="flex items-center justify-between gap-3">
@@ -24,7 +24,7 @@ function DailyAverages({ readings, year }: { readings: Reading[]; year?: number 
           <div className="flex items-center gap-1 text-muted-foreground">
             <span className="size-2 rounded-full bg-amber-500" /> Summer
           </div>
-          <strong className="text-xl tracking-tight">{formatNumber(current[2])}</strong>
+          <strong className="text-xl tracking-tight">{current[2] == null ? '—' : formatNumber(current[2])}</strong>
         </div>
         <div className="text-right text-muted-foreground">
           <strong className="text-sm text-foreground">{current[0]}</strong>
@@ -34,7 +34,7 @@ function DailyAverages({ readings, year }: { readings: Reading[]; year?: number 
       </div>
       {readings.length > 1 && (
         <div
-          className="mt-2 flex gap-1"
+          className="mt-2 flex gap-1 overflow-x-auto"
           role="group"
           aria-label="Reported annual and summer traffic by year"
           onMouseLeave={() => setHover(undefined)}
@@ -47,7 +47,7 @@ function DailyAverages({ readings, year }: { readings: Reading[]; year?: number 
                 'flex-1 rounded p-1 text-center text-[10px] text-muted-foreground',
                 current[0] === r[0] && 'bg-muted font-semibold text-foreground',
               )}
-              aria-label={`${r[0]}, annual ${formatNumber(r[1])}, summer ${formatNumber(r[2])} vehicles per day`}
+              aria-label={`${r[0]}, annual ${formatNumber(r[1])}, summer ${r[2] == null ? 'unavailable' : formatNumber(r[2])} vehicles per day`}
               onMouseEnter={() => setHover(r)}
               onFocus={() => setHover(r)}
               onClick={() => setHover(r)}
@@ -58,7 +58,7 @@ function DailyAverages({ readings, year }: { readings: Reading[]; year?: number 
                   className="w-2 rounded-t-sm bg-indigo-600 dark:bg-indigo-400"
                   style={{ height: (r[1] / max) * 100 + '%' }}
                 />
-                <span className="w-2 rounded-t-sm bg-amber-500" style={{ height: (r[2] / max) * 100 + '%' }} />
+                <span className="w-2 rounded-t-sm bg-amber-500" style={{ height: ((r[2] ?? 0) / max) * 100 + '%' }} />
               </span>
               {r[0]}
             </button>

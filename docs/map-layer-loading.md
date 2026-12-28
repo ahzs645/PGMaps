@@ -195,6 +195,16 @@ Rules for a run:
 
 ## What was measured
 
+### Traffic surveys, 28 December 2026
+
+At 122.77° W, 53.90° N and zoom 11.7, `setups/traffic.mjs` isolated the
+survey circles on the intersections view and then on walking and cycling.
+Software Chromium sampled 160, 22 and 30 frames for the original drag,
+zoom in and zoom out, then 131, 25 and 34 frames in the walking view.
+Neither run lost the layer, went entirely blank or made an additional
+request to the local data host during a gesture. These samples check
+presence and requests. They do not measure rendering speed.
+
 ### IEA Data Centre Map, 28 December 2026
 
 At 2° E, 49° N and zoom 6 in a 1050 × 760 software Chromium window,

@@ -1,5 +1,6 @@
+import { useStudyTable } from './studyTable'
 import { useMemo, useState } from 'react'
-import { NativeSelect } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/form-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ExternalLink } from '@/components/ui/text-button'
 import { formatNumber } from '@/lib/format'
@@ -136,9 +137,11 @@ export function Intersections(props: AnalysisProps) {
   }
   const value = formatNumber(current.vehicles) + ' vehicles'
   const caption = span(current.start, window) + ' · ' + study.day.slice(0, 4)
+  const table = useStudyTable(items, id, choose)
   return (
     <Frame
       {...props}
+      table={table}
       center={[study.lon, study.lat]}
       zoom={13.2}
       peek={study.title}
@@ -159,7 +162,7 @@ export function Intersections(props: AnalysisProps) {
             setStart(undefined)
           }}
         />
-        <NativeSelect
+        <StyledSelect
           className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
           aria-label="Start time"
           value={current.start}
@@ -171,7 +174,7 @@ export function Intersections(props: AnalysisProps) {
               {o === busiest ? ' · Peak' : ''}
             </option>
           ))}
-        </NativeSelect>
+        </StyledSelect>
       </div>
       <div>
         <h3 className="font-semibold">{study.title}</h3>

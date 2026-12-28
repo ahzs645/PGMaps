@@ -125,6 +125,7 @@ const spaRoutes = [
   'dev/acknowledgement',
   'dev/health/msp',
   'dev/networks',
+  'dev/traffic',
   'dev/transit',
   'dev/projects',
   'dev/nechako',

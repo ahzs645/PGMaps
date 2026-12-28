@@ -1,3 +1,5 @@
+import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
+import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { useMemo, useRef, useState } from 'react'
 import { CarFront, LocateFixed } from 'lucide-react'
 import { fitMapToPoints } from '@pgmaps/geo-toolkit/map/map-fit'
@@ -7,10 +9,10 @@ import { MapSidebarShell, SearchInput, SidebarSection } from '@/components/ui/ma
 import { ListHeader, ListState, ResultRow } from '@/components/ui/result-list'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { StickyListToolbar, useRevealBelowSticky, useStickyListToolbar } from '@/components/ui/sticky-list-toolbar'
-import { NativeSelect } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/form-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { features, readCorridors } from './database'
+import { features, readCorridors, historyBySite } from './database'
 import type { ViewProps } from './ViewPicker'
 import { ViewPicker } from './ViewPicker'
 import { formatNumber } from '@/lib/format'
@@ -48,7 +50,8 @@ const notes = {
   roads: 'B.C. map estimates have no count year. Open the segment report to check dates and figures.',
   stations: 'Sites since 2004. Open a station for its summary and detailed counts. Report types vary by site and year.',
   city: 'The City lists intersection names and count IDs here. Vehicle totals are unavailable in this layer.',
-  history: 'Last reported annual average per measurement point. Directions and composite counts can overlap.',
+  history:
+    'Averages by measurement point. Choose a year to compare sites. Directions and composite counts can overlap.',
   surveys: 'Select an intersection to download a dated survey. Several surveys can share a location.',
 }
 const nouns = {
@@ -70,7 +73,12 @@ export function Volumes({ db, onView }: ViewProps) {
   const [selectedId, setSelectedId] = useState<string | null>('544')
   const [snap, setSnap] = useState(0)
   const local = layer === 'roads' && area === 'pg'
-  const data = useMemo(() => normalize(layer, features(db, layer)), [db, layer])
+  const data = useMemo(() => {
+    const records = normalize(layer, features(db, layer))
+    if (layer !== 'history') return records
+    const readings = historyBySite(db)
+    return records.map((r) => ({ ...r, category: r.title, readings: readings.get(r.id) }))
+  }, [db, layer])
   const sites = useMemo(() => features(db, 'city'), [db])
   const corridors = useMemo(() => readCorridors(db), [db])
   const scoped = useMemo(() => scopeRows(data, layer, area, corridors), [data, layer, area, corridors])
@@ -99,13 +107,46 @@ export function Volumes({ db, onView }: ViewProps) {
     fitMapToPoints(map.current, mapPoints(row), { maxZoom: layer === 'roads' ? 13 : 15, minSpan: 0.001, padding: 55 })
   }
 
+  const sources = useMemo(
+    () => [
+      defineTableSource<TrafficRecord>({
+        id: 'traffic',
+        label: layers[layer],
+        rows,
+        columns: [
+          textColumn('name', 'Location', (r) => r.title, { width: 230 }),
+          textColumn('detail', 'Description', (r) => r.detail, { width: 270 }),
+          textColumn('id', 'ID', (r) => r.id),
+          numberColumn('year', 'Count year', (r) => r.year, { format: String }),
+          numberColumn('count', 'Vehicles per day', (r) => r.volume),
+        ],
+        getRowId: (r) => r.id,
+        getRowCenter: (r) => r.anchor,
+      }),
+    ],
+    [rows, layer],
+  )
+  const table = useMapTable({
+    sources,
+    onSelectRow: (r: TrafficRecord) => select(r, true),
+    selectedRowId: selectedId,
+    flyOnSelect: false,
+    inlineButton: true,
+    buttonText: null,
+    url: false,
+  })
   const sidebar = (
     <MapSidebarShell
       className={MAP_SIDEBAR_CLASS}
       title="Traffic volumes"
       icon={CarFront}
       iconClassName="bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
-      actions={<TrafficSources db={db} />}
+      actions={
+        <>
+          {table.button}
+          <TrafficSources db={db} />
+        </>
+      }
     >
       <SidebarSection className="space-y-2.5">
         <SegmentedControl<Area>
@@ -116,7 +157,7 @@ export function Volumes({ db, onView }: ViewProps) {
           variant="solid"
           onChange={(next) => changeView(next, layer === 'city' && next === 'bc' ? 'stations' : layer)}
         />
-        <NativeSelect
+        <StyledSelect
           aria-label="Traffic layer"
           value={layer}
           onChange={(e) => {
@@ -130,10 +171,10 @@ export function Volumes({ db, onView }: ViewProps) {
               {value === 'city' ? ' · Prince George' : ''}
             </option>
           ))}
-        </NativeSelect>
+        </StyledSelect>
         {(local || years.length > 0) && (
           <div className="flex items-center gap-2">
-            {local && (
+            {(local || layer === 'history') && (
               <SegmentedControl<Metric>
                 label="Daily average"
                 value={metric}
@@ -141,19 +182,21 @@ export function Volumes({ db, onView }: ViewProps) {
                 options={metricOptions}
               />
             )}
-            <NativeSelect
+            <StyledSelect
               aria-label="Count year"
               className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
               value={year}
               onChange={(e) => setYear(Number(e.target.value))}
             >
-              <option value={0}>{local ? 'Latest per road' : 'All years'}</option>
+              <option value={0}>
+                {local ? 'Latest per road' : layer === 'history' ? 'Latest per site' : 'All years'}
+              </option>
               {years.map((y) => (
                 <option key={y} value={y}>
                   {y}
                 </option>
               ))}
-            </NativeSelect>
+            </StyledSelect>
           </div>
         )}
         <p className="text-xs leading-relaxed text-muted-foreground">
@@ -219,7 +262,13 @@ export function Volumes({ db, onView }: ViewProps) {
           {(row) => (
             <ResultRow
               title={row.readings ? row.title + ' · ' + row.detail : row.title}
-              subtitle={row.readings ? 'Segment ' + row.id + ' · ' + row.year : row.detail}
+              subtitle={
+                layer === 'history'
+                  ? 'Measurement point · ' + row.year
+                  : row.readings
+                    ? 'Segment ' + row.id + ' · ' + row.year
+                    : row.detail
+              }
               dotColor={colorFor(layer, row.volume)}
               trailing={
                 row.volume != null ? (
@@ -243,6 +292,7 @@ export function Volumes({ db, onView }: ViewProps) {
 
   return (
     <MapSectionLayout
+      table={table}
       desktopSidebarWidth={375}
       sidebar={sidebar}
       mobileSnapTo={snap ? 'half' : undefined}
@@ -261,6 +311,7 @@ export function Volumes({ db, onView }: ViewProps) {
         styles={styles}
         controls={<MapControls position="top-right" showZoom showFullscreen />}
       >
+        <MapTableBridge table={table} />
         <TrafficLayers rows={rows} layer={layer} selected={selected} onSelect={select} />
         <ViewPicker view="volumes" onView={onView} />
         <MapScaleBar />

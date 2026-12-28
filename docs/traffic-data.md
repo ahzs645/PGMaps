@@ -2,7 +2,7 @@
 
 Open **Dev Library → Traffic explorer** at `/dev/traffic`. The default view shows Highway 16 and 97 segments around Prince George. Pick **Summer** for the July–August average, or select a single year to compare like periods. **Latest per road** mixes years. A missing year means the table has no figure for that year.
 
-## Using the five views
+## Using the six views
 
 The page reads one local SQLite snapshot. **Sources → Download SQLite** saves the same database for a desktop GIS or SQL client. Geometry is WGS84 GeoJSON inside the map_features table. Basemap tiles and linked reports still require a network connection.
 
@@ -11,18 +11,25 @@ The page reads one local SQLite snapshot. **Sources → Download SQLite** saves 
 | [Volumes](/dev/traffic) | Line width and colour encode daily traffic. Choose a single year for comparable sections. The B.C. index also shows report-only roads and undated values. |
 | [Rush hour](/dev/traffic?view=rush) | Select an annual profile from 2019–2025 or one of 20 measured months. Move the slider or choose a heatmap cell. The annual profiles are published Ministry averages. Monthly profiles are calculated from available road-level observations. |
 | [Intersections](/dev/traffic?view=turns) | Select a survey, a 15-minute interval or four consecutive intervals. Select a table row to isolate an approach. Arrow width scales within the chosen time window. Direction means the approach on the source sheet. |
-| [Vehicle mix](/dev/traffic?view=vehicles) | Switch between speed, length and surveyed vehicle classes. Speed and length can be filtered by lane or direction. The 78 classified surveys have different observation times and categories. |
+| [Walking & cycling](/dev/traffic?view=active) | Choose Prince George or all B.C., a travel mode and a survey. Compare the whole survey with one observed hour or 15 minutes. Walking counts crossings of each leg in either direction. Cycling counts movements by entry side. |
+| [Vehicle mix](/dev/traffic?view=vehicles) | Switch between speed, length and surveyed vehicle classes. Speed and length can be filtered by lane or direction. The 78 local classified surveys have different observation times and categories. |
 | [Road safety](/dev/traffic?view=safety) | Pick 2020–2024, a road with same-year annual traffic or all mapped local records, then toggle ICBC and WARS independently. Only one local section has a dated count in 2024. |
 
 Rush hour and speed and length profiles use the permanent Highway 97 station P-42-1NS. Across 2025 and 2026 there are 13,296 individual road hours, covering 554 observed days. The 2026 months are January through June, August and September. July and unreported dates are absent. Directions and lanes are alternative breakdowns.
 
-The importer downloaded 98 provincial survey archives in the local area. It read 81 turning surveys and two other short counts. Fifteen workbooks were encrypted and remain listed with no observations. Twelve have 2003 start dates and three have 2004 start dates. The accompanying metadata gives no explanation.
+### What was imported
 
-The database includes vehicle classes for 77 turning surveys and one short count. The importer checks each movement against the combined sheet. Survey 103 has a conflicting truck subtotal at 17:45, documented in `import_notes`. The `bicycle_turns` table separately holds 104 bicycle movements from four surveys. Bicycle counts are available in the database only.
+The importer checked all 1,785 Ministry survey archives (191.08 MB). In the Prince George area, 81 of 98 archives supplied turning movements and two supplied short counts. Fifteen local workbooks were encrypted. Twelve have 2003 start dates and three have 2004 start dates. The accompanying metadata gives no explanation. Their survey numbers and original URLs are in the database.
 
-The 2008 City study adds 22 dated windows at 11 intersections. Of 396 time slots, 392 are usable. PDF page 106 repeats a time twice, copies a subtotal and leaves an interval blank. Those four rows were excluded. The 2007 downtown heavy truck table is in downtown_trucks, separate from dated interval counts. The 2009 forecasts, other cities' sites and live feeds remain reference links.
+Across B.C., `survey_imports` records how each archive was handled. A successful import can cover one of several tables in a workbook. Multiple sheets may describe the same traffic. The 41 encrypted workbooks, one empty workbook and one metadata-only archive have no observations. Six scanned reports have numeric OCR candidates in `scan_tokens`. Another 204 archives have irregular tables in `survey_extracts`. Both tables need review before use and are excluded from map totals. See the [import notes](../vendor/bcdatamapper/datascrapers/bc/traffic/README.md) for detector, ferry and bridge data.
 
-Safety comparisons use the nearest of the 13 highway sections within 75 metres, inside the Prince George area. A point near a parallel road or cross street can be associated with that highway. This is a proximity comparison. It cannot establish a road-specific collision rate. ICBC contributed 2,943 Prince George location-year records, including 1,659 with coordinates. WARS has 43,801 Northern Region records, 1,146 in the local area across all years. ICBC's total and WARS reports can overlap.
+The database includes 444 studies with vehicle classes, including 77 local turning surveys and one local short count. The importer checks the class split against the combined sheet. Survey 103 has a conflicting truck subtotal at 17:45, documented in `import_notes`. Surveys 90 and 91 have separately dated Saturday windows.
+
+There are 460 walking survey windows and 83 cycling surveys across B.C. The local walking data covers 9,055 pedestrian crossings from 62 Ministry surveys and 2,162 from 22 City windows. Four local surveys recorded 104 bicycle movements. These are observations across different places, dates and durations. A person may be counted more than once. A missing mode does not imply zero traffic. The time selector skips hours that cross a break in counting.
+
+The 2008 City study adds 22 dated windows at 11 intersections. Of 396 time slots, 392 are usable. PDF page 106 repeats a time twice, copies a subtotal and leaves an interval blank. Those four rows were excluded. The 2007 study's [pedestrian maps](https://www.princegeorge.ca/sites/default/files/2023-01/dtn_trans_report.pdf#page=109) supply 23 afternoon and 15 midday pairs of counts in `downtown_pedestrians`. The heavy truck table is in `downtown_trucks`. Neither has confirmed dates for each count. The 2009 forecasts, other cities' sites and live feeds remain reference links.
+
+Safety comparisons use the nearest of the 13 highway sections within 75 metres, inside the Prince George area. A point near a parallel road or cross street can be associated with that highway. This is a proximity comparison. It cannot establish a road-specific collision rate. ICBC contributed 2,943 Prince George location-year records, including 1,659 with coordinates. WARS has 40,985 Northern Region records, 1,073 in the local area across all years. ICBC's total and WARS reports can overlap.
 
 ## What the map can show
 
@@ -34,7 +41,9 @@ The [Traffic Data Program](https://www.th.gov.bc.ca/trafficData/index.html) link
 | City count locations | 169 | City only | Street pair and count ID. The [City GIS layer](https://gishub.princegeorge.ca/server/rest/services/GroupMapServices/Transportation_Infrastructure/FeatureServer/35) has no dates, volumes, attachments or related tables. |
 | Monitoring stations | 24 | 915 records | Station type and a summary PDF where available. The area has one permanent core and 23 short core records. Province-wide, 13 records lack a PDF ID and one site code has two report records. |
 | Turning movement surveys | 98 at 57 coordinates | 1,785 | Date, survey type and a ZIP download. Pick among records at the same point. Local surveys span 1998–2007. |
-| Historical counts | 60 | 3,229 | Last recorded annual average daily traffic (AADT) per measurement point and a historical PDF. Keep directions and composite movements separate. |
+| Historical counts | 60 | 3,229 | Choose a year and annual or summer average daily traffic. Keep directions and composite movements separate. |
+
+The historical layer contains 15,649 point-year records, including 366 in the local area. The 1994–2003 PDFs provided 15,567. Another 82 points last reported in 1993, so their annual figures come directly from the map index. Combined report pages are excluded. Unreported years and missing summer figures remain blank.
 
 ### Three local checks
 
@@ -46,7 +55,7 @@ For municipal street volumes, the most useful additional input would be a dated 
 
 ## How much data would PGMaps load?
 
-The single app database is **15.26 MB** uncompressed and **3.29 MB** compressed. PGMaps opens it once per visit to the traffic route and reuses it across the five views. The following measurements describe the original five input map files, totalling 6,739 records. The browser does not fetch those inputs separately. Sizes exclude basemap, application code and browser cache. File sizes use decimal units.
+The single app database is **104.13 MB** uncompressed and **21.76 MB** compressed. PGMaps opens it once per visit to the traffic route and reuses it across the six views. The following measurements describe the original five input map files, totalling 6,739 records. The browser does not fetch those inputs separately. Sizes exclude basemap, application code and browser cache. File sizes use decimal units.
 
 | Measured files | Bytes before HTTP compression | Gzip estimate |
 | --- | ---: | ---: |
@@ -139,7 +148,7 @@ npm run data:sync-from-bcdatamapper
 npm test -- src/pages/dev-traffic
 ```
 
-Use Python 3.12, curl and Poppler's pdftotext. The download step uses a cache. Move the cache aside to refresh existing files. Confirm available monthly and annual report dates in sources.py. The city, ICBC and WARS snapshots are separate pinned inputs. Review publisher licence conditions before external distribution.
+Use Python 3.12, curl, Poppler's pdftotext and pdftoppm, and Tesseract with English language data. The download step uses a cache. Move the cache aside to refresh existing files. Confirm available monthly and annual report dates in sources.py. The city, ICBC and WARS snapshots are separate pinned inputs. Review publisher licence conditions before external distribution.
 
 The four [Ministry WFS](https://maps.th.gov.bc.ca/geoV05/ows?service=WFS&version=2.0.0&request=GetCapabilities) layers correspond to the [provincial configuration](https://twm.th.gov.bc.ca/configuration/tdp/app-config.js). The local report selections and label positions live in the importer's `corridors.json`. To update a section, open its Ministry segment page, then the AADT/SADT and Growth Factors Report in that session. Match the segment number and supporting station. Read the aligned year columns, retain missing years as gaps and use the printed whole numbers. Segments 542, 545 and 546 only have an older last value on their summary pages. The map labels are placed along the roads for readability. Exact count sites are in the stations layer.
 

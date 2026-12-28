@@ -3,7 +3,23 @@ import type { FeatureCollection } from 'geojson'
 import type { Layer } from './data'
 import type { Corridor } from './princeGeorge'
 
-export const databaseUrl = import.meta.env.BASE_URL + 'data/traffic/traffic.sqlite.gz'
+import { withBase } from '@/lib/dataUrl'
+import type { Reading } from './princeGeorge'
+
+export const databaseUrl = withBase('/data/traffic/traffic.sqlite.gz')
+
+export function historyBySite(db: Database) {
+  const sites = new Map<string, Reading[]>()
+  for (const r of query<{ feature_id: string; year: number; annual: number; summer: number | null }>(
+    db,
+    'SELECT feature_id,year,annual,summer FROM historical_volumes WHERE annual IS NOT NULL ORDER BY feature_id,year',
+  )) {
+    const list = sites.get(r.feature_id) ?? []
+    list.push([r.year, r.annual, r.summer])
+    sites.set(r.feature_id, list)
+  }
+  return sites
+}
 
 export async function openTraffic(signal: AbortSignal) {
   const [module, wasm, response] = await Promise.all([

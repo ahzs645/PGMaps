@@ -170,8 +170,12 @@ export function filterRows(rows: TrafficRecord[], query: string, year: number, m
     const search = [row.title, row.detail, row.id, row.category, row.station].join(' ').toLowerCase()
     if (!words.every((word) => search.includes(word))) continue
     if (row.readings) {
-      const reading = year ? row.readings.find((r) => r[0] === year) : row.readings[row.readings.length - 1]
-      if (reading) result.push({ ...row, year: reading[0], volume: reading[metric === 'annual' ? 1 : 2] })
+      const index = metric === 'annual' ? 1 : 2
+      const reading = row.readings
+        .slice()
+        .reverse()
+        .find((r) => (!year || r[0] === year) && r[index] != null)
+      if (reading) result.push({ ...row, year: reading[0], volume: reading[index] ?? undefined })
     } else if (!year || row.year === year) result.push(row)
   }
   return result.sort(

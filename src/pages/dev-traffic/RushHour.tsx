@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { NativeSelect } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/form-field'
 import { ExternalLink } from '@/components/ui/text-button'
 import { formatNumber } from '@/lib/format'
 import { Frame, Pin, type AnalysisProps } from './Frame'
@@ -50,7 +50,7 @@ export function RushHour(props: AnalysisProps) {
         <div className="text-xs text-muted-foreground">Prince George · P-42-1NS · Both directions</div>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_6.25rem] gap-2">
-        <NativeSelect aria-label="Traffic period" value={period} onChange={(e) => setPeriod(e.target.value)}>
+        <StyledSelect aria-label="Traffic period" value={period} onChange={(e) => setPeriod(e.target.value)}>
           <optgroup label="Annual profile">
             {options.years.map((r) => (
               <option key={r.year} value={r.year}>
@@ -65,14 +65,14 @@ export function RushHour(props: AnalysisProps) {
               </option>
             ))}
           </optgroup>
-        </NativeSelect>
-        <NativeSelect aria-label="Day of week" value={weekday} onChange={(e) => setWeekday(+e.target.value)}>
+        </StyledSelect>
+        <StyledSelect aria-label="Day of week" value={weekday} onChange={(e) => setWeekday(+e.target.value)}>
           {days.map((i) => (
             <option key={i} value={i}>
               {dayNames[i]}
             </option>
           ))}
-        </NativeSelect>
+        </StyledSelect>
       </div>
       <div className="rounded-xl border bg-muted/25 p-3">
         <div className="flex items-center justify-between gap-2">

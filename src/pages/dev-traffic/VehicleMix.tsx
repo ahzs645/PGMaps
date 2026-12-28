@@ -1,5 +1,7 @@
+import { ShareBars } from '@/components/ui/share-bars'
+import { useStudyTable } from './studyTable'
 import { useState, useMemo } from 'react'
-import { NativeSelect } from '@/components/ui/form-field'
+import { StyledSelect } from '@/components/ui/form-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ExternalLink } from '@/components/ui/text-button'
 import { formatNumber } from '@/lib/format'
@@ -10,34 +12,6 @@ import { stationPoint } from './RushHour'
 
 type Band = { band: string; vehicles: number; percent: number }
 type Metric = 'speed' | 'length' | 'classes'
-function Histogram({ bands }: { bands: Band[] }) {
-  const max = Math.max(1, ...bands.map((b) => b.percent))
-  return (
-    <div className="space-y-2 text-xs">
-      <div className="flex justify-between text-muted-foreground">
-        <span>Share by group</span>
-        <span>Vehicles · %</span>
-      </div>
-      {bands.map((b) => (
-        <div key={b.band}>
-          <div className="mb-1 flex justify-between gap-2">
-            <span>{b.band}</span>
-            <span className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
-              <span className="text-muted-foreground">{formatNumber(b.vehicles)}</span>
-              <strong className="w-14 text-right">{b.percent.toFixed(2)}%</strong>
-            </span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full rounded-full bg-indigo-600 dark:bg-indigo-400"
-              style={{ width: (b.percent / max) * 100 + '%' }}
-            />
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
 export function VehicleMix(props: AnalysisProps) {
   const { db } = props
   const [metric, setMetric] = useState<Metric>('speed')
@@ -80,9 +54,11 @@ export function VehicleMix(props: AnalysisProps) {
     ? study.day + ' · ' + classHours + ' h'
     : year + (metric === 'speed' ? ' · Mean speed' : ' · Vehicle length')
   const src = classes ? study.url : sourceUrl(db, (metric === 'speed' ? 'AS01' : 'AL01') + '-' + year + '-0')
+  const table = useStudyTable(classes ? items : [], id, setId)
   return (
     <Frame
       {...props}
+      table={table}
       center={classes ? [study.lon, study.lat] : position}
       zoom={classes ? 13 : 14}
       peek={summary}
@@ -110,12 +86,12 @@ export function VehicleMix(props: AnalysisProps) {
         <StudySelect items={items} study={study} choose={setId} />
       ) : (
         <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
-          <NativeSelect aria-label="Distribution year" value={year} onChange={(e) => setYear(+e.target.value)}>
+          <StyledSelect aria-label="Distribution year" value={year} onChange={(e) => setYear(+e.target.value)}>
             {years(db).map((y) => (
               <option key={y.year}>{y.year}</option>
             ))}
-          </NativeSelect>
-          <NativeSelect aria-label="Direction or lane" value={channel} onChange={(e) => setChannel(e.target.value)}>
+          </StyledSelect>
+          <StyledSelect aria-label="Direction or lane" value={channel} onChange={(e) => setChannel(e.target.value)}>
             {query<{ channel: string }>(db, 'SELECT DISTINCT channel FROM distribution WHERE year=? AND metric=?', [
               year,
               metric,
@@ -124,7 +100,7 @@ export function VehicleMix(props: AnalysisProps) {
                 {c === 'Road' ? 'Both directions' : c === 'N' ? 'Northbound' : c === 'S' ? 'Southbound' : c}
               </option>
             ))}
-          </NativeSelect>
+          </StyledSelect>
         </div>
       )}
       <div>
@@ -139,7 +115,17 @@ export function VehicleMix(props: AnalysisProps) {
           {metric === 'speed' && <span className="text-sm font-normal text-muted-foreground"> mean speed</span>}
         </div>
       </div>
-      <Histogram bands={bands} />
+      <ShareBars
+        aria-label="Share by group"
+        layout="stacked"
+        series={[{ label: 'Vehicle share (%)', color: '#4f46e5' }]}
+        items={bands.map((b) => ({
+          key: b.band,
+          label: b.band,
+          values: [b.percent],
+          display: formatNumber(b.vehicles) + ' · ' + b.percent.toFixed(2) + '%',
+        }))}
+      />
       <p className="text-xs leading-relaxed text-muted-foreground">
         {classes
           ? 'Classes come from the survey workbook. Sites and time windows differ. Mixed categories retain their original grouping.'

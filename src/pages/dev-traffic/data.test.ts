@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import initSqlJs, { type Database } from 'sql.js'
-import { features, readCorridors, query } from './database'
+import { activeRows, activeStudies, byApproach, observedWindows } from './active'
+import { features, historyBySite, readCorridors, query } from './database'
 import { intervals, movements, typicalWeek, studies, type Turn } from './model'
 import type { Corridor } from './princeGeorge'
 import { describe, expect, it, beforeAll, afterAll } from 'vitest'
@@ -177,5 +178,30 @@ describe('Traffic database', () => {
         .values[0][0],
     ).toBe(2)
     expect(db.exec("SELECT count(*) FROM matched_safety WHERE year=2024 AND segment='332'")[0].values[0][0]).toBe(0)
+  })
+})
+
+describe('Observed traffic history and active travel', () => {
+  it('preserves individual annual and summer values and gaps', () => {
+    const series = historyBySite(db)
+    expect(series.size).toBe(3229)
+    const id = '42-005N'
+    const site = { id, title: id, detail: '', anchor: [0, 0] as [number, number], readings: series.get(id) }
+    expect(filterRows([site], '', 1995, 'annual')[0].volume).toBe(4401)
+    expect(filterRows([site], '', 1995, 'summer')[0].volume).toBe(4988)
+    expect(filterRows([site], '', 1996, 'annual')).toEqual([])
+    expect(filterRows([{ ...site, readings: series.get('11-001N') }], '', 1993, 'summer')).toEqual([])
+  })
+  it('distinguishes walking across a leg from cycling into the intersection', () => {
+    const rows = activeRows(db, 'walk', '912')
+    expect(byApproach(rows, 0, 0).map((r) => r.count)).toEqual([7, 11, 18, 63])
+    expect(observedWindows(rows, 60)).toHaveLength(93)
+    expect(activeStudies(db, 'cycle').find((r) => r.id === '933')).toMatchObject({ count: 24, periods: 28 })
+    expect(activeStudies(db, 'walk').find((r) => r.id === '933')).toMatchObject({ count: 6, periods: 28 })
+  })
+  it('does not join morning and afternoon, or infer a missing quarter-hour', () => {
+    const rows = activeRows(db, 'walk', 'pg-106-2008-04-07')
+    expect(observedWindows(rows, 60).map((o) => o.start)).not.toContain(900)
+    expect(observedWindows(rows, 15)).toHaveLength(22)
   })
 })
