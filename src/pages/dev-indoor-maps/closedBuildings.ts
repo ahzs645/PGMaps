@@ -38,7 +38,8 @@ export const campusShells = { main: exterior, '11': forestry, '14': sport }
 export type Materials = typeof import('./buildingMaterials')
 interface Closed {
   doors: string
-  simple: Record<Venue, ReturnType<typeof withOutside>>
+  /** In the drawing's own colours, worked out the first time that they are asked for: with materials nobody may. */
+  readonly simple: Record<Venue, ReturnType<typeof withOutside>>
   /** In their real materials, worked out the first time that they are asked for. */
   real?: Record<Venue | 'raised', DressedShell>
 }
@@ -55,7 +56,15 @@ export function closedWith(doors: string, materials?: Materials) {
       withOutside(shell, [...outsideOf(venue), ...groups.filter(({ on }) => on === venue)], look)
     return { main: dress('main', main), '11': dress('11', forestry), '14': dress('14', sport) }
   }
-  if (latest?.doors !== doors) latest = { doors, simple: all('simple') }
+  if (latest?.doors !== doors) {
+    let simple: Closed['simple'] | undefined
+    latest = {
+      doors,
+      get simple() {
+        return (simple ??= all('simple'))
+      },
+    }
+  }
   if (materials && !latest.real) {
     const { dressShell, raisedOutline } = materials
     const { main, '11': lab, '14': centre } = all('real')
@@ -90,7 +99,8 @@ export type ClosedFaces = Pick<Outline, 'positions' | 'colors' | 'indices'> & { 
 
 /** A building from outside, for the walk through its rooms. */
 export function closedFaces(doors: string, materials?: Materials, venue: Venue = 'main'): ClosedFaces {
-  const { simple, real } = closedWith(doors, materials)
-  if (!materials || !real) return simple[venue]
-  return { ...real[venue], material: (corner) => materials.materialAt(real[venue], corner) }
+  const closed = closedWith(doors, materials)
+  const own = materials && closed.real?.[venue]
+  if (!own) return closed.simple[venue]
+  return { ...own, material: (corner) => materials.materialAt(own, corner) }
 }

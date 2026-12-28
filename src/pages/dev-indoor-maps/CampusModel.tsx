@@ -35,12 +35,12 @@ import { lngLat } from './mercator'
 import standingGrounds from './standing-grounds.json'
 import { SPORT_SKIRT } from './sportCentre'
 import { groundBeside, likelyGround } from './standingGround'
-import { thingVertices, type StandingThing } from './standing'
+import { groundSlack, thingDrawer, type StandingThing } from './standing'
 import { pathCeiling } from './outdoorVisibility'
 import { deckLayers, doorStrip, walkLayer, type DeckWalk, type DoorWalk } from './deckWalk'
 import { emptyShell, withOutside } from './outside'
 import { outsideOf } from './outsideGroups'
-import { buildingLookAtom, useBuildingMaterials } from './state/buildingLook'
+import { buildingLookAtom, useBuildingMaterials, useMaterialsComing } from './state/buildingLook'
 import { CAMPUS_DEM } from './groundGrade'
 import type { CampusMark } from './campusMarks'
 import { CURBS_FROM, useCurbs } from './useCurbs'
@@ -212,9 +212,10 @@ function addStanding(map: MapGL, id: string, frame: Frame, vertices: Float32Arra
   )
 }
 
-/** Hands over what a layer has standing outdoors, by the layer's name, for the floors to draw too. */
+/** Hands over what a layer has standing outdoors, by the layer's name, for the floors to draw too. They ask for it once
+ * they need it. */
 export type OnWhole = (buildings: WholeBuildings) => void
-export type OnStanding = (layer: string, vertices?: Float32Array) => void
+export type OnStanding = (layer: string, vertices?: () => Float32Array) => void
 
 /** The lights, stairs, ramps and the fire circle, each standing on the ground the map draws there. A floor
  * paints over this layer, so `onStanding` lets it draw the ones in front of its rooms again. */
@@ -226,10 +227,12 @@ function useCourtyard(frame: Frame, dark: boolean, onStanding: OnStanding, left?
     const update = () => {
       // Until the terrain there arrives, the survey's height.
       const next = standingPlaces.map((at, i) => map.queryTerrainElevation(at) || heights[i] || standingGrounds[i])
-      if (next.every((h, i) => Math.abs(h - heights[i]) < 0.02)) return
+      const slack = groundSlack(map.getZoom(), map.getCenter().lat)
+      if (next.every((h, i) => Math.abs(h - heights[i]) < slack)) return
       heights = next
-      onStanding(COURTYARD, standingVertices(frame, dark, heights, 0, left))
-      addStanding(map, COURTYARD, frame, standingVertices(frame, dark, heights, BURIED, left))
+      let own: Float32Array | undefined
+      onStanding(COURTYARD, () => (own ??= standingVertices(frame, dark, next, 0, left)))
+      addStanding(map, COURTYARD, frame, standingVertices(frame, dark, next, BURIED, left))
     }
     update()
     map.on('idle', update)
@@ -262,7 +265,9 @@ function useThings(
     if (!map || !isLoaded || !things.length) return
     const places = things.flatMap((thing) => thing.places)
     const beside = places.map(groundBeside)
-    let drawn: (number | undefined)[] | undefined
+    const standing = thingDrawer(frame, dark, things, BURIED)
+    const onFloor = thingDrawer(frame, dark, things, 0)
+    let shown: Float32Array | undefined
     let done = false
     const update = () => {
       const next = places.map((at, i) => {
@@ -271,10 +276,12 @@ function useThings(
         if (height !== undefined) known.current.set(key, height)
         return done ? height : likelyGround(height, beside[i])
       })
-      if (drawn && next.every((h, i) => h === drawn![i] || Math.abs((h ?? NaN) - (drawn![i] ?? NaN)) < 0.02)) return
-      drawn = next
-      onStanding?.(id, thingVertices(frame, dark, things, next, 0))
-      addStanding(map, id, frame, thingVertices(frame, dark, things, next, BURIED), from)
+      const slack = groundSlack(map.getZoom(), map.getCenter().lat)
+      const vertices = standing(next, slack)
+      if (vertices === shown) return
+      shown = vertices
+      onStanding?.(id, () => onFloor(next, slack))
+      addStanding(map, id, frame, vertices, from)
     }
     // A slow map is busy for long after the ground is there. Look now and then until it is done, and once more after
     // the last frame.
@@ -430,7 +437,7 @@ function facilityShell(
   return { center: lngLat(frame.origin), frame, shell, surface, vertices }
 }
 
-export function CampusModel({
+function Model({
   fit,
   dark,
   floors,
@@ -626,4 +633,12 @@ export function CampusModel({
     }
   }, [map, isLoaded, walks, frame, lab, centre, ground, floors, dark])
   return null
+}
+
+/** While the map is still loading it shows no building, so the model is not worked out in plain colours only to be
+ * worked out again when the chosen materials arrive. A map that is there gets the plain ones until then. */
+export function CampusModel(props: Parameters<typeof Model>[0]) {
+  const { isLoaded } = useMap()
+  const coming = useMaterialsComing()
+  return !isLoaded && coming ? null : <Model {...props} />
 }
