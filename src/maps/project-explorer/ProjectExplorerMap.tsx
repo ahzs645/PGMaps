@@ -2,7 +2,7 @@ import { clusterRadius } from '@/lib/mapApps/clusters'
 import { useMemo } from 'react'
 
 import { Map, MapControls, MapPopup, MapScaleBar } from '@/components/ui/map'
-import { MapPieClusterLayer } from '@/components/ui/map-layers'
+import { MapCircleLayer, MapPieClusterLayer } from '@/components/ui/map-layers'
 import { Timeline } from '@/components/ui/timeline'
 import type { ProjectMapExplorerWorkspaceDef } from '@/lib/projectPackages'
 
@@ -11,17 +11,20 @@ import { LocationPopupFeature, LocationCameraFocus } from './features/LocationPo
 import { AggregateBoundaryMapFeature, type AggregateBoundaryState } from './features/AggregateBoundaryFeature'
 import { MapLegendFeature } from './features/MapLegendFeature'
 import { DEFAULT_LOCALE } from '@/lib/format'
+import { LineOverlaysMapFeature, type LineOverlayState } from './features/LineOverlaysFeature'
 
 export function ProjectExplorerMap({
   config,
   data,
   boundary,
+  lines,
   timelineMode,
   onExitTimeline,
 }: {
   config: ProjectMapExplorerWorkspaceDef
   data: ResearchRecordsAdapterData
   boundary: AggregateBoundaryState
+  lines: LineOverlayState
   timelineMode: boolean
   onExitTimeline: () => void
 }) {
@@ -71,21 +74,36 @@ export function ProjectExplorerMap({
           count={data.regionalOnlySubmissions.length}
         />
       )}
-      <MapPieClusterLayer
-        data={activeGeoJSON}
-        bandColors={pieBandColors}
-        clusterRadius={clusterRadius}
-        preAggregated
-        pointLabelProperty="name"
-        expandOverlappingPoints
-        onPointClick={(properties) => {
-          const id = String(properties.id)
-          if (config.data.adapter === 'geojson-points-v1') setSelectedLocationId(id)
-          else data.focusLocation(id)
-        }}
-      />
+      <LineOverlaysMapFeature state={lines} />
+      {config.data.adapter === 'iea-hubs-v1' ? (
+        <MapCircleLayer
+          sourceKey="explorer-points"
+          layerOrder={lines.layers.length}
+          data={activeGeoJSON}
+          color={['get', 'color']}
+          radius={['get', 'radius']}
+          opacity={0.85}
+          strokeWidth={1}
+          selectedId={data.selectedLocationId}
+          onFeatureClick={(id) => setSelectedLocationId(id)}
+        />
+      ) : (
+        <MapPieClusterLayer
+          data={activeGeoJSON}
+          bandColors={pieBandColors}
+          clusterRadius={clusterRadius}
+          preAggregated
+          pointLabelProperty="name"
+          expandOverlappingPoints
+          onPointClick={(properties) => {
+            const id = String(properties.id)
+            if (config.data.adapter === 'geojson-points-v1') setSelectedLocationId(id)
+            else data.focusLocation(id)
+          }}
+        />
+      )}
       {legendFeature?.type === 'map-legend' ? (
-        <MapLegendFeature config={config} feature={legendFeature} counts={legendCounts} />
+        <MapLegendFeature config={config} feature={legendFeature} counts={legendCounts} lines={lines} />
       ) : null}
       {!timelineMode && popupFeature?.type === 'location-popup' && selectedLocation?.coordinates ? (
         <MapPopup
@@ -98,6 +116,7 @@ export function ProjectExplorerMap({
           <LocationPopupFeature
             feature={popupFeature}
             name={selectedLocation.name}
+            measurements={data.selectedMeasurements}
             count={selectedLocation.filteredCount}
             resourceTypes={selectedLocation.filteredResourceTypes}
             resourceTypeColors={data.resourceTypeColors}

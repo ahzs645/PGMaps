@@ -82,6 +82,8 @@ const isHttpsUrl = (value) => {
   }
 }
 
+const isExplorerUrl = (value) => (typeof value === 'string' && value.startsWith('/data/')) || isHttpsUrl(value)
+
 const validateTemplate = (value, scope) => {
   if (typeof value !== 'string' || value.trim() === '') {
     errors.push(`${scope} must be a non-empty string`)
@@ -152,6 +154,14 @@ const featureRegistry = {
     component: 'src/maps/project-explorer/features/RankedListFeature.tsx',
     reference: '.agents/skills/pgmaps-project-builder/references/map-explorer-features/ranked-list.md',
   },
+  'point-table': {
+    component: 'src/maps/project-explorer/features/PointTableFeature.tsx',
+    reference: '.agents/skills/pgmaps-project-builder/references/map-explorer-features/point-table.md',
+  },
+  'line-overlays': {
+    component: 'src/maps/project-explorer/features/LineOverlaysFeature.tsx',
+    reference: '.agents/skills/pgmaps-project-builder/references/map-explorer-features/line-overlays.md',
+  },
   'map-legend': {
     component: 'src/maps/project-explorer/features/MapLegendFeature.tsx',
     reference: '.agents/skills/pgmaps-project-builder/references/map-explorer-features/map-legend.md',
@@ -214,13 +224,18 @@ if (project.workspace?.type === 'linked-maps') {
         requireString(source.files, fileKey, 'workspace.data.files')
       }
       break
+    case 'iea-hubs-v1':
+      if (!isExplorerUrl(source.baseUrl)) errors.push('workspace.data.baseUrl must be a /data/ path or HTTPS URL')
+      if (!/^[\w-]+\.json(\.gz)?$/.test(source.files?.records))
+        errors.push('workspace.data.files.records must be a JSON or gzipped JSON filename')
+      break
     case 'geojson-points-v1':
       if (!(typeof source.url === 'string' && source.url.startsWith('/data/')) && !isHttpsUrl(source.url)) {
         errors.push('workspace.data.url must be a /data/ path or HTTPS URL')
       }
       break
     default:
-      errors.push('map-explorer-v1 requires data.adapter research-records-v1 or geojson-points-v1')
+      errors.push('map-explorer-v1 requires data.adapter research-records-v1, geojson-points-v1 or iea-hubs-v1')
   }
   const categories = project.workspace.data?.categories
   if (!Array.isArray(categories) || categories.length === 0) {
@@ -309,8 +324,8 @@ if (project.workspace?.type === 'linked-maps') {
             errors.push(`${scope}.items must contain at least one summary metric`)
             break
           }
-          const allowedMetrics = new Set(['records', 'locations', 'year-range'])
-          const allowedIcons = new Set(['book-open', 'map-pin', 'calendar'])
+          const allowedMetrics = new Set(['records', 'locations', 'year-range', 'groups'])
+          const allowedIcons = new Set(['book-open', 'map-pin', 'calendar', 'globe'])
           feature.items.forEach((item, index) => {
             if (!allowedMetrics.has(item?.metric)) errors.push(`${scope}.items[${index}].metric is unsupported`)
             requireString(item, 'label', `${scope}.items[${index}]`)
@@ -353,6 +368,39 @@ if (project.workspace?.type === 'linked-maps') {
           if (!Number.isInteger(feature.limit) || feature.limit < 1)
             errors.push(`${scope}.limit must be a positive integer`)
           break
+        case 'point-table':
+          requireString(feature, 'title', scope)
+          requireString(feature, 'groupLabel', scope)
+          if (source?.adapter !== 'iea-hubs-v1') errors.push(`${scope} needs an adapter with measured points`)
+          if (!Number.isInteger(feature.limit) || feature.limit < 1 || feature.limit > 100)
+            errors.push(`${scope}.limit must be an integer from 1 to 100`)
+          break
+        case 'line-overlays': {
+          requireString(feature, 'title', scope)
+          if (!Array.isArray(feature.layers) || !feature.layers.length) {
+            errors.push(`${scope}.layers must contain at least one line overlay`)
+            break
+          }
+          const ids = new Set()
+          feature.layers.forEach((layer, index) => {
+            const path = `${scope}.layers[${index}]`
+            for (const key of ['id', 'label', 'color', 'credit']) requireString(layer, key, path)
+            if (!/^[a-z0-9-]+$/.test(layer?.id) || ids.has(layer?.id)) errors.push(`${path}.id must be unique and lowercase`)
+            ids.add(layer?.id)
+            if (!/^#[0-9a-f]{6}$/i.test(layer?.color)) errors.push(`${path}.color must be a six-digit hex colour`)
+            if (layer?.visible !== undefined && typeof layer.visible !== 'boolean') errors.push(`${path}.visible must be boolean`)
+            if (layer?.format === 'geojson') {
+              if (!isExplorerUrl(layer.data)) errors.push(`${path}.data must be a /data/ path or HTTPS URL`)
+            } else if (layer?.format === 'vector') {
+              if (!isHttpsUrl(layer.tiles) || !['{z}', '{x}', '{y}'].every(token => layer.tiles.includes(token)))
+                errors.push(`${path}.tiles must be an HTTPS XYZ template`)
+              requireString(layer, 'sourceLayer', path)
+              requireString(layer.minimum, 'field', `${path}.minimum`)
+              requireFiniteNumber(layer.minimum, 'value', `${path}.minimum`)
+            } else errors.push(`${path}.format must be geojson or vector`)
+          })
+          break
+        }
         case 'map-legend':
           requireString(feature, 'title', scope)
           if (feature.description !== undefined && typeof feature.description !== 'string') {

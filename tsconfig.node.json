@@ -46,6 +46,7 @@
     "src/maps/foodmap/restaurantSources.ts",
     "src/maps/remediation/snapshot.ts",
     "src/lib/offline/precacheManifest.ts",
+    "scripts/iea-data-centres/devData.ts",
     "src/maps/aqmap/server/**/*.ts",
     "src/types/shpjs.d.ts",
     "src/maps/aqmap/lib/smokeLayers.ts",

@@ -195,6 +195,20 @@ Rules for a run:
 
 ## What was measured
 
+### IEA Data Centre Map, 28 December 2026
+
+At 2° E, 49° N and zoom 6 in a 1050 × 760 software Chromium window,
+`setups/iea-data-centres.mjs` waited for the hub and fibre sources and
+isolated `explorer-lines-grid`. The earlier build sampled 1, 30 and 39 frames
+during drag, zoom in and zoom out. The integrated explorer sampled 125, 24
+and 31. Neither run lost the layer or went entirely blank. The earlier
+production build recorded three initial snapshot requests. The development
+server recorded six, two per file. Neither recorded new snapshot requests
+during gestures. Page resource timing recorded no OpenInfraMap requests
+during the gestures and can miss worker requests. A separate live check
+confirmed grid features at world scale and at zoom 8. These runs check
+coverage and cannot establish a frame rate or compare download speeds.
+
 ### Ski conditions, 27 December 2026
 
 Revelstoke at zoom 12, 1200 × 780 in software Chromium. The existing `ski-run` baseline had 3, 27

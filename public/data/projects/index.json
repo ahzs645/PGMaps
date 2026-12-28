@@ -10747,6 +10747,83 @@
         "layerCount": 3,
         "sceneCount": 7
       }
+    },
+    {
+      "file": "iea-data-centres.json",
+      "revision": "184de26202a7",
+      "catalog": {
+        "slug": "iea-data-centres",
+        "title": "IEA Data Centre Map",
+        "kind": "research-pack",
+        "theme": "cyan",
+        "owner": "PGMaps",
+        "updated": "10 Dec 2026",
+        "region": "Global",
+        "status": "Local snapshot",
+        "summary": "Explore operating and planned data centre hubs alongside high-voltage power lines, terrestrial fibre and submarine cables.",
+        "sourceNote": "Hub data adapted from the IEA Energy and AI Observatory, based on Omdia and Data Centre Map. PGMaps draws infrastructure from ITU, TeleGeography and OpenStreetMap. Network coverage and dates differ from the Observatory.",
+        "details": [
+          "The IEA groups nearby facilities into hubs. Locations are approximate, capacity-weighted centres. A market can have separate operating and planned records. Exact capacity below 500 MW is unavailable.",
+          "ITU draws straight links between operational backbone endpoints. The submarine paths are in-service cables in the TeleGeography archive. The live power layer shows OpenStreetMap lines rated at least 110 kV through OpenInfraMap. Proximity does not establish a connection to a hub.",
+          "For internal use. Review source terms before sharing or redistributing any data."
+        ],
+        "links": [
+          {
+            "label": "IEA Energy and AI Observatory",
+            "href": "https://www.iea.org/data-and-statistics/data-tools/energy-and-ai-observatory?tab=Data+centre+map"
+          },
+          {
+            "label": "IEA terms",
+            "href": "https://www.iea.org/terms"
+          },
+          {
+            "label": "ITU Broadband Maps",
+            "href": "https://bbmaps.itu.int/geonetwork/srv/eng/catalog.search#/metadata/f9af598b-da16-4a7a-a757-6cffc02e9565"
+          },
+          {
+            "label": "TeleGeography via CABLE · CC BY-NC-SA 3.0",
+            "href": "https://github.com/hasan-soliman/CABLE"
+          },
+          {
+            "label": "OpenInfraMap",
+            "href": "https://openinframap.org/about"
+          },
+          {
+            "label": "© OpenStreetMap contributors · ODbL",
+            "href": "https://www.openstreetmap.org/copyright"
+          }
+        ],
+        "catalogMetrics": [
+          {
+            "label": "Hub records",
+            "value": "413"
+          },
+          {
+            "label": "Markets",
+            "value": "62"
+          },
+          {
+            "label": "Networks",
+            "value": "3"
+          }
+        ],
+        "files": [
+          {
+            "label": "hubs.json.gz",
+            "detail": "IEA hub records with coordinates, market, category and reported megawatts."
+          },
+          {
+            "label": "terrestrial.geojson.gz",
+            "detail": "ITU operational fibre links with published geometry."
+          },
+          {
+            "label": "submarine.geojson.gz",
+            "detail": "TeleGeography cable paths matched to in-service systems in the IEA-cited CABLE archive."
+          }
+        ],
+        "layerCount": 4,
+        "sceneCount": 1
+      }
     }
   ]
 }

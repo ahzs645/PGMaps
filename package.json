@@ -133,6 +133,7 @@
     "health:bccdc-chronic-tableau": "npm --prefix vendor/bcdatamapper run health:bccdc-chronic-tableau --",
     "health:msp-facilities": "npm --prefix vendor/bcdatamapper run health:msp-facilities --",
     "projects:scorebuilder": "tsx scripts/generate-scorebuilder-projects.ts && npm run projects:index",
+    "projects:iea": "python3 scripts/iea-data-centres/refresh.py",
     "projects:index": "node scripts/generate-project-index.mjs",
     "projects:index:check": "node scripts/generate-project-index.mjs --check",
     "cost-evidence:build": "node scripts/forestry/cost-evidence/build-catalogue.mjs",

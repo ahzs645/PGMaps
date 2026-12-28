@@ -101,13 +101,24 @@ export interface ProjectExplorerCategoryDef {
   color: string
 }
 
-export type ProjectExplorerSummaryMetric = 'records' | 'locations' | 'year-range'
-export type ProjectExplorerSummaryIcon = 'book-open' | 'map-pin' | 'calendar'
+export type ProjectExplorerSummaryMetric = 'records' | 'locations' | 'year-range' | 'groups'
+export type ProjectExplorerSummaryIcon = 'book-open' | 'map-pin' | 'calendar' | 'globe'
 export interface ProjectExplorerSummaryItemDef {
   metric: ProjectExplorerSummaryMetric
   label: string
   icon: ProjectExplorerSummaryIcon
 }
+
+export type ExplorerLineOverlay = {
+  id: string
+  label: string
+  color: string
+  credit: string
+  visible: boolean
+} & (
+  | { format: 'geojson'; data: string }
+  | { format: 'vector'; tiles: string; sourceLayer: string; minimum: { field: string; value: number } }
+)
 
 export type ProjectExplorerFeatureDef =
   | {
@@ -122,6 +133,8 @@ export type ProjectExplorerFeatureDef =
       hideLabel: string
     }
   | { type: 'category-filter'; title: string }
+  | { type: 'line-overlays'; title: string; layers: ExplorerLineOverlay[] }
+  | { type: 'point-table'; title: string; limit: number; groupLabel: string }
   | {
       type: 'aggregate-boundary'
       title: string
@@ -154,6 +167,7 @@ export interface ProjectMapExplorerWorkspaceDef {
         files: { overview: string; records: string; locations: string; timeline: string }
       }
     | { adapter: 'geojson-points-v1'; url: string }
+    | { adapter: 'iea-hubs-v1'; baseUrl: string; files: { records: string } }
   )
   map: {
     center: [number, number]
