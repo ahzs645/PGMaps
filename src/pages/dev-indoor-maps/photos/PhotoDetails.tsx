@@ -1,7 +1,7 @@
 /** One photo of the library: its picture, what is known of it, and the ways to place it. */
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Columns2, Footprints, MapPin, ScanLine, Sparkles } from 'lucide-react'
+import { ArrowLeft, Columns2, Footprints, MapPin, Maximize2, ScanLine, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
@@ -9,6 +9,7 @@ import { KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
 import { TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import type { Alike } from './alike'
+import type { BesidePlace } from './BesideModel'
 import { levelName, levels, standAt, stateOf, states, type LibraryPhoto, type PhotoLevel } from './library'
 import { PhotoThings } from './PhotoThings'
 import type { Thing } from './things'
@@ -62,8 +63,8 @@ export function PhotoDetails({
   hint?: { level: PhotoLevel; from: number }
   /** Everything seen in any photo. */
   things: readonly Thing[]
-  /** The model is open beside it. */
-  beside: boolean
+  /** Where the model is open beside it. */
+  beside: BesidePlace | false
   placing: boolean
   /** Photos found that show the same things. */
   alike?: readonly Alike[]
@@ -78,7 +79,8 @@ export function PhotoDetails({
   onBack: () => void
   onChange: (patch: Partial<LibraryPhoto>) => void
   onPlacing: (on: boolean) => void
-  onBeside: () => void
+  /** Opens it beside the model there, or closes that. */
+  onBeside: (place?: BesidePlace) => void
   /** Starts something new for the to-do list. */
   onMissing: () => void
   onThing: (id: string) => void
@@ -156,9 +158,19 @@ export function PhotoDetails({
               </Link>
             </Button>
           )}
-          {camera && !photo.pano && (
-            <Button size="sm" variant={beside ? 'default' : 'outline'} aria-pressed={beside} onClick={onBeside}>
+          {camera && (
+            <Button
+              size="sm"
+              variant={beside ? 'default' : 'outline'}
+              aria-pressed={!!beside}
+              onClick={() => onBeside(beside ? undefined : 'pane')}
+            >
               <Columns2 /> Beside the model
+            </Button>
+          )}
+          {(url || camera) && (
+            <Button size="sm" variant="outline" onClick={() => onBeside('window')}>
+              <Maximize2 /> Full screen
             </Button>
           )}
           {at && (

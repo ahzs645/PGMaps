@@ -34,9 +34,11 @@ import {
 } from './library'
 import { photoFile } from './libraryStore'
 import { server } from './photoServer'
+import type { BesidePlace } from './BesideModel'
 import { PhotoDetails } from './PhotoDetails'
 import { PhotoLibraryMap, type Colouring } from './PhotoLibraryMap'
 import { PhotoFilters, PhotoList } from './PhotoList'
+import { SEEN_REACH } from './seenArea'
 import { ServerViews } from './ServerViews'
 import { ThingForm, type Picking } from './ThingForm'
 import { ahead, filteredThings, isToDo, toDo, type Thing, type ThingKind } from './things'
@@ -55,8 +57,11 @@ const LENS = 65
 const TOGETHER = 12
 
 /** Where the arrow keys already have work to do. */
-const ARROWS =
-  'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"], [role="slider"]'
+const ARROWS = [
+  'input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"], [role="slider"]',
+  // But not the large window of one photo, which goes from photo to photo itself.
+  '[role="dialog"]:not(:has([data-photo-steps]))',
+].join()
 type Asked = 'photo' | 'thing' | 'list' | 'beside'
 
 export default function PhotoLibrary() {
@@ -71,8 +76,11 @@ export default function PhotoLibrary() {
   const [walk, setWalk] = useState('')
   const [thingFilter, setThingFilter] = useState(toDo)
   const [showThings, setShowThings] = useState(true)
+  const [showSeen, setShowSeen] = useState(false)
   /** The photos of one spot on the map, to choose from. */
   const [here, setHere] = useState<readonly string[]>()
+  /** The large window was opened from the pane, and goes back to it. */
+  const [overPane, setOverPane] = useState(false)
   const [colouring, setColouring] = useState<Colouring>('side')
   const [picking, setPicking] = useState<Picking>()
   /** Something being added, not on the list yet. */
@@ -90,7 +98,7 @@ export default function PhotoLibrary() {
   const chosen = photos.find(({ id }) => id === params.get('photo'))
   const thing = draft ?? things.find(({ id }) => id === params.get('thing'))
   const onList = params.get('list') === 'todo'
-  const beside = !!chosen && params.has('beside')
+  const beside = !!chosen && params.has('beside') && (params.get('beside') === 'window' ? 'window' : 'pane')
   const walks = useMemo(() => walksOf(photos), [photos])
   const onWalk = walks.find(({ id }) => id === walk)
   const shown = useMemo(() => filtered(onWalk?.photos ?? photos, filter), [photos, onWalk, filter])
@@ -388,6 +396,14 @@ export default function PhotoLibrary() {
           {!!things.length && (
             <ToggleRow label="To-do pins on the map" active={showThings} onClick={() => setShowThings(!showThings)} />
           )}
+          {!!photos.length && (
+            <ToggleRow
+              label="Ground the photos look over"
+              description={`As far as ${SEEN_REACH} m, walls left aside`}
+              active={showSeen}
+              onClick={() => setShowSeen(!showSeen)}
+            />
+          )}
         </SidebarSection>
       )}
       {library.photos && !photos.length && !things.length && !reading && (
@@ -489,6 +505,11 @@ export default function PhotoLibrary() {
       </span>
     </div>
   )
+  const besideIn = (place?: BesidePlace) => {
+    if (place === 'window') setOverPane(beside === 'pane')
+    if (place) open({ beside: place })
+    else open({}, ['beside'])
+  }
   const turn = (angles: { bearing: number; pitch?: number; roll?: number }) =>
     chosen?.camera &&
     library.change(chosen.id, {
@@ -578,7 +599,7 @@ export default function PhotoLibrary() {
                 onBack={() => choose()}
                 onChange={(patch) => library.change(chosen.id, patch)}
                 onPlacing={(on) => setPicking(on ? { what: 'photo' } : undefined)}
-                onBeside={() => (beside ? open({}, ['beside']) : open({ beside: '1' }))}
+                onBeside={besideIn}
                 onMissing={() => missing(chosen)}
                 onThing={(id) => open({ thing: id })}
                 onThingChange={library.putThing}
@@ -628,10 +649,16 @@ export default function PhotoLibrary() {
               photo={chosen}
               url={urls.get(chosen.id)}
               locked={locked}
+              place={beside}
               steps={stepper}
+              onEnlarge={() => besideIn('window')}
               onTurn={turn}
-              onAdd={() => missing(chosen)}
-              onClose={() => open({}, ['beside'])}
+              onAdd={() => {
+                // It is put on the map, which the window would cover.
+                if (beside === 'window') besideIn('pane')
+                missing(chosen)
+              }}
+              onClose={() => besideIn(beside === 'window' && overPane ? 'pane' : undefined)}
             />
           </Suspense>
         )}
@@ -647,6 +674,7 @@ export default function PhotoLibrary() {
             things={showThings ? shownThings : []}
             urls={urls}
             colouring={colouring}
+            showSeen={showSeen}
             chosen={chosen}
             thing={thing}
             picking={picking}

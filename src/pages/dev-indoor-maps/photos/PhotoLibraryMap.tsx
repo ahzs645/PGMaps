@@ -35,6 +35,7 @@ import {
 } from './library'
 import type { Picking } from './ThingForm'
 import { kinds, pointOf, stateColours as thingColours, thingName, thingStates, type LngLat, type Thing } from './things'
+import { seenArea } from './seenArea'
 import { metresPerPixel, standsOf, waysOf, type Stand } from './stands'
 import { whereOf, type Place, type Walk } from './walks'
 
@@ -61,6 +62,8 @@ export const colourings = {
   }
 >
 export type Colouring = keyof typeof colourings
+/** The ground that the photos look over. */
+const SEEN = '#0891b2'
 /** How far the chosen photo's wedge reaches, metres. */
 const CHOSEN = 45
 /** The ring of the chosen panorama, metres. It has no lens to tell how far it sees. */
@@ -209,6 +212,7 @@ export function PhotoLibraryMap({
   things,
   urls,
   colouring,
+  showSeen,
   chosen,
   here,
   thing,
@@ -227,6 +231,8 @@ export function PhotoLibraryMap({
   /** Each photo's small picture. */
   urls: ReadonlyMap<string, string>
   colouring: Colouring
+  /** Whether to shade the ground that the photos look over. */
+  showSeen: boolean
   chosen?: LibraryPhoto
   /** A photo of the stand whose photos are listed. */
   here?: string
@@ -256,6 +262,7 @@ export function PhotoLibraryMap({
   const others = useMemo(() => photos.filter(({ id }) => id !== chosen?.id), [photos, chosen?.id])
   const pixel = metresPerPixel(zoom, CENTRE[1])
   const stands = useMemo(() => standsOf(others, APART * pixel, of), [others, pixel, of])
+  const looked = useMemo(() => showSeen && seenArea(photos), [showSeen, photos])
   const { dots, rings, noses } = useMemo(() => {
     const dot = ({ id, value, lng, lat, photos: here }: Stand): GeoJSON.Feature<GeoJSON.Point> => ({
       type: 'Feature',
@@ -342,6 +349,17 @@ export function PhotoLibraryMap({
           <CampusRoads dark={dark} real={false} />
           <Buildings dark={dark} />
         </>
+      )}
+      {looked && (
+        <MapFillLayer
+          data={looked}
+          layerOrder={58}
+          interactive={false}
+          fillColor={SEEN}
+          fillOpacity={0.25}
+          lineColor={SEEN}
+          lineWidth={0.75}
+        />
       )}
       <MapLineLayer
         data={ways}

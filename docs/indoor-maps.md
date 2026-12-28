@@ -4416,6 +4416,14 @@ Visual Quality and the campus match photos with one set of parts.
 | Accepted, moved, put back | `AcceptedCamera` |
 | Open and save cameras | `CameraFiles`, `cameraAssignment.ts` |
 | Check sheet | `SaveCheckSheet`, `checkSheet.ts` |
+| The large window, the **Layers** button and its rows, what was chosen last | `PhotoLayers`, `photoLayerChoices.ts` |
+| Drawing lines, areas, points and labels over a photo in map symbols | `photoDraw.ts` |
+| Which part of a line something hides, from the distance each pixel sees | `photoOverlay.ts`, `photoHitBuffer.ts` |
+| Lines of a local model as the photo's camera sees them | `surfaceLines.ts` |
+| Looking around inside a panorama | `PanoramaView` |
+
+Each place has its own list of layers and symbols: `photoLayers.ts` in `src/pages/dev-forestry`, and
+`photos/photoLines.ts` on campus.
 
 Components are in `src/components/photo-matching`, logic without a page in
 `src/lib/photoMatching`. A new place fills in `PhotoScene` and passes it to
@@ -4470,6 +4478,9 @@ From zoom 17 a stand has a short nose for each way its photos look, and a panora
 there are only dots. Only the chosen photo has its whole view drawn: a ring for a panorama, a wedge for others. With a wedge
 for each photo, 1,700 of them covered the buildings under them. Numbered groups were tried as well, and lost the shape
 of the walks and the directions.
+
+**Ground the photos look over** shades it as one flat area, 14 m out from each photo (`photos/seenArea.ts`). It is off to start. It shows
+where no photo looks from near by. Walls are left aside, so a photo beside a building shades some of its inside as well.
 
 ### How the information is stored
 
@@ -4594,9 +4605,26 @@ place and the collection.
 - **Beside the model** shows the photo and the model of the walk from the same camera, side by side, swiped or blended
   (`photos/BesideModel.tsx`). The map stays under it: drag either picture to turn the camera, or the red dot to move it. The next photo,
   and **Something is missing here**, are there too. One renderer stays open for all the photos.
+- **Full screen** opens the same view in a large window. The arrow keys go to the next photo there as well, and Escape goes back.
 - **Stand here** opens the walk at the photo's place and direction, for a look at the model from there.
 
 Only a person marks a place as checked.
+
+**Lines on the photo.** **Layers**, on the corner of the picture, lays the model's lines over the photo and over the model view:
+roads and parking, curbs, paths, stairs, building corners and roofs, and indoors the walls and doorways. Crosswalks, windows
+and doors, and railings are there too, off to start. Where a line and the photo part, either the camera or the model is
+wrong there. If the lines are off everywhere, turn the camera. If one is off and the rest are on, the model needs that fixed.
+
+- The lines are made from the same files as the walk, in a worker (`walk/lines.ts`), and only once a layer is on. A floor's
+  own come with the floor. A road or a walk has a line where its kind of ground ends, not round each drawing it is made of.
+- What the model hides is left out. The stage draws the distance that each pixel sees (`sight` in `walk/stage.ts`).
+  **Lines behind things** shows the rest, dotted. Trees and glass hide nothing.
+- Lines stop at a distance of their own (`reach`), past which they are clutter: 40 m for walls indoors, 600 m for rooflines.
+- The browser keeps which layers are on.
+
+**Panoramas.** A panorama opens beside the model too. Drag to look around, and the model and the lines turn with it.
+**Lens** is how wide the view is. Looking around changes nothing that is kept. To correct which way the panorama itself
+faces, press **Line it up** and drag until the model is where the panorama has it.
 
 **How a camera is worked out from photos alike.** What a photo shares with the others is put in place in one of two ways. Two
 photos whose cameras are known, taken 0.3 to 10 m apart, show the same thing along two lines, and it is where they meet
