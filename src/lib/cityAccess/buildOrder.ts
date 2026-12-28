@@ -1,4 +1,4 @@
-import { addArcs, improveTimes, removeArcs, type Arc, type Arcs, type Overlay } from './network'
+import { addArcs, groupArcs, improveTimes, removeArcs, type Arc, type Arcs, type Overlay } from './network'
 import type { BuildStep } from './types'
 
 /** One place a goal is ridden to: the time to it from every node, and who is counted where. */
@@ -19,15 +19,23 @@ export type Candidate = {
 }
 
 const MINUTE = 60
+const CLEARLY = 1.05
 
 /**
  * Orders links by what each adds a kilometre, given the ones already chosen. A link's score is the
  * people counted times the share by which their calm ride gets shorter, summed over the goal's
  * places: 100 people whose ride becomes a tenth shorter score 10. After each choice every remaining
- * link is scored again, so two links serving the same ride are not both credited with it. Stops
- * when no link adds anything.
+ * link is scored again, so two links serving the same ride are not both credited with it. `pairs`
+ * are links that meet: a pair is chosen when the two together beat every link alone, which finds
+ * links that are little use until both are there. Stops when nothing adds anything, or after `most`.
  */
-export function buildOrder(graph: Arcs, origins: { node: number }[], rides: Ride[], links: Candidate[]) {
+export function buildOrder(
+  graph: Arcs,
+  origins: { node: number }[],
+  rides: Ride[],
+  links: Candidate[],
+  { pairs = [], most = Infinity }: { pairs?: [number, number][]; most?: number } = {},
+) {
   const overlay: Overlay = new Map()
   const current = rides.map((ride) => ride.times.slice())
   const byNode = new Map<number, number[]>()
@@ -45,44 +53,122 @@ export function buildOrder(graph: Arcs, origins: { node: number }[], rides: Ride
     return wanted ? within / wanted : 0
   }
 
-  const evaluate = (link: Candidate, keep: boolean) => {
-    addArcs(overlay, link.arcs)
+  const build = (link: number, partner?: number) => {
+    const { arcs } = links[link]
+    addArcs(overlay, arcs)
+    left.delete(link)
+    km += links[link].km
     let gain = 0
     const helped = new Set<number>()
     rides.forEach((ride, r) => {
       const times = current[r]
-      for (const [node, before] of improveTimes(graph, overlay, times, link.arcs)) {
+      const changed = improveTimes(graph, overlay, times, arcs)
+      for (const [node, before] of changed)
         for (const origin of byNode.get(node) ?? []) {
-          const people = ride.people[origin]
-          if (!people || !ride.near[origin]) continue
-          gain += Number.isFinite(before) ? (people * (before - times[node])) / before : people
-          if (before - times[node] >= MINUTE) helped.add(origin)
+          gain += shorter(ride, origin, before, times[node])
+          if (ride.people[origin] && ride.near[origin] && before - times[node] >= MINUTE) helped.add(origin)
         }
-        if (!keep) times[node] = before
-      }
+      markStale(r, changed.keys(), arcs)
     })
-    if (!keep) removeArcs(overlay, link.arcs)
-    return { gain, people: [...helped].reduce((sum, origin) => sum + counted[origin], 0) }
+    steps.push({
+      link,
+      km,
+      gain,
+      people: [...helped].reduce((sum, origin) => sum + counted[origin], 0),
+      share: share(),
+      ...(partner !== undefined && { with: partner }),
+    })
+  }
+
+  // Trying a link looks at the nodes it makes quicker and their neighbours. Its answer for a ride
+  // stands until something built since has changed one of those, which saves most of the work.
+  const ways = reversed(graph)
+  const stale = rides.map(() => new Uint8Array(graph.nodes))
+  const markStale = (r: number, changed: Iterable<number>, arcs: Arc[]) => {
+    const marks = stale[r]
+    for (const node of changed) {
+      marks[node] = 1
+      for (let i = ways.start[node]; i < ways.start[node + 1]; i++) marks[ways.to[i]] = 1
+      for (const [to] of overlay.get(node) ?? []) marks[to] = 1
+    }
+    for (const [from] of arcs) marks[from] = 1
+  }
+  type Trial = { links: number[]; arcs: Arc[]; km: number; rides: { gain: number; looked: number[] }[] }
+  const trial = (chosen: number[]): Trial => ({
+    links: chosen,
+    arcs: chosen.flatMap((link) => links[link].arcs),
+    km: chosen.reduce((sum, link) => sum + links[link].km, 0),
+    rides: [],
+  })
+  const rateOf = (candidate: Trial) => {
+    let gain = 0
+    rides.forEach((ride, r) => {
+      const known = candidate.rides[r]
+      if (!known || known.looked.some((node) => stale[r][node])) {
+        const times = current[r]
+        addArcs(overlay, candidate.arcs)
+        const changed = improveTimes(graph, overlay, times, candidate.arcs)
+        removeArcs(overlay, candidate.arcs)
+        let added = 0
+        for (const [node, before] of changed) {
+          for (const origin of byNode.get(node) ?? []) added += shorter(ride, origin, before, times[node])
+          times[node] = before
+        }
+        candidate.rides[r] = { gain: added, looked: [...changed.keys(), ...candidate.arcs.map(([from]) => from)] }
+      }
+      gain += candidate.rides[r].gain
+    })
+    return gain / candidate.km
   }
 
   const before = share()
-  const steps: BuildStep[] = []
+  const steps: Omit<BuildStep, 'held'>[] = []
   const left = new Set(links.keys())
   let km = 0
-  while (left.size) {
-    let best = -1
+  const singles = links.map((_, link) => trial([link]))
+  const couples = pairs.map((pair) => trial(pair))
+  while (left.size && steps.length < most) {
+    let best: number[] = []
     let bestRate = 0
+    const rates = new Map<number, number>()
     for (const link of left) {
-      const rate = evaluate(links[link], false).gain / links[link].km
+      const rate = rateOf(singles[link])
+      rates.set(link, rate)
       if (rate > bestRate) {
-        best = link
+        best = [link]
         bestRate = rate
       }
     }
-    if (best < 0) break
-    left.delete(best)
-    km += links[best].km
-    steps.push({ link: best, km, ...evaluate(links[best], true), share: share() })
+    for (const couple of couples) {
+      const [a, b] = couple.links
+      if (!left.has(a) || !left.has(b)) continue
+      const rate = rateOf(couple)
+      // A pair costs two decisions, so it has to be clearly better.
+      if (rate > bestRate * CLEARLY) {
+        best = rates.get(a)! >= rates.get(b)! ? [a, b] : [b, a]
+        bestRate = rate
+      }
+    }
+    if (!best.length) break
+    // Every answer still wanted is fresh now.
+    for (const marks of stale) marks.fill(0)
+    const [first, second] = best
+    build(first, second)
+    if (second !== undefined) build(second, first)
   }
   return { share: before, steps }
+}
+
+/** Score for one origin's ride getting shorter: the people times the share it is shorter by. */
+function shorter(ride: Ride, origin: number, before: number, after: number) {
+  const people = ride.people[origin]
+  if (!people || !ride.near[origin]) return 0
+  return Number.isFinite(before) ? (people * (before - after)) / before : people
+}
+
+function reversed({ nodes, start, to, cost }: Arcs) {
+  const arcs: Arc[] = []
+  for (let from = 0; from < nodes; from++)
+    for (let i = start[from]; i < start[from + 1]; i++) arcs.push([to[i], from, cost[i]])
+  return groupArcs(nodes, arcs)
 }

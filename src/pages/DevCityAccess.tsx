@@ -13,7 +13,7 @@ import { useFetchData } from '@/hooks/useFetchData'
 import { useUrlState, type UrlCodec } from '@/hooks/useUrlState'
 import type { Modes } from '@/lib/cityAccess/measures'
 import { EVERYDAY, needOf } from '@/lib/cityAccess/need'
-import type { CityAccess } from '@/lib/cityAccess/types'
+import type { CityAccess, Season } from '@/lib/cityAccess/types'
 import { withBase } from '@/lib/dataUrl'
 import { formatNumber } from '@/lib/format'
 import { AccessPanel, BlockDetails, HelpPanel, WhoPanel } from './dev-city-access/AccessPanels'
@@ -32,11 +32,19 @@ const VIEW_OPTIONS: { value: View; label: string }[] = [
   { value: 'help', label: 'What helps' },
   { value: 'build', label: 'Build order' },
 ]
+const SEASON_OPTIONS: { value: Season; label: string }[] = [
+  { value: 'usual', label: 'Clear streets' },
+  { value: 'winter', label: 'After snow' },
+]
 const viewCodec: UrlCodec<View> = {
   encode: (view) => (view === 'access' ? null : view),
   decode: (raw) => VIEWS.find((view) => view === raw) ?? 'access',
 }
 const textCodec: UrlCodec<string> = { encode: (value) => value || null, decode: (raw) => raw ?? '' }
+const seasonCodec: UrlCodec<Season> = {
+  encode: (season) => (season === 'usual' ? null : season),
+  decode: (raw) => (raw === 'winter' ? raw : 'usual'),
+}
 /** On unless the link says 0. */
 const onCodec: UrlCodec<boolean> = { encode: (on) => (on ? null : '0'), decode: (raw) => raw !== '0' }
 const countCodec: UrlCodec<number> = {
@@ -81,6 +89,7 @@ export default function DevCityAccess() {
 function CityPage({ city }: { city: CityAccess }) {
   const [view, setView] = useUrlState('view', viewCodec)
   const [service, setService] = useUrlState('service', textCodec)
+  const [season, setSeason] = useUrlState('season', seasonCodec)
   const [bus, setBus] = useUrlState('bus', onCodec)
   const [cycle, setCycle] = useUrlState('cycle', onCodec)
   const [goalId, setGoal] = useUrlState('goal', textCodec)
@@ -89,7 +98,7 @@ function CityPage({ city }: { city: CityAccess }) {
   const [link, setLink] = useState<number | null>(null)
 
   const modes = useMemo((): Modes => ({ walk: true, bus, cycle }), [bus, cycle])
-  const need = useMemo(() => needOf(city, service, modes), [city, service, modes])
+  const need = useMemo(() => needOf(city, service, modes, season), [city, service, modes, season])
   const goal = city.links.goals.find(({ id }) => id === goalId) ?? city.links.goals[0]
   const built = Math.min(count, goal.steps.length)
   const order = useMemo(() => new Map(goal.steps.map((step, place) => [step.link, place])), [goal])
@@ -123,7 +132,7 @@ function CityPage({ city }: { city: CityAccess }) {
     onSelectRow: selectRow,
   })
 
-  const panelProps = { city, need, modes }
+  const panelProps = { city, need, modes, season }
   const subtitle = `${city.name} · without a car`
   return (
     <MapSectionLayout
@@ -153,19 +162,22 @@ function CityPage({ city }: { city: CityAccess }) {
                     </option>
                   ))}
                 </SelectField>
+                <SegmentedControl label="Streets" value={season} options={SEASON_OPTIONS} onChange={setSeason} />
                 <div className="grid grid-cols-2 gap-3">
                   <CheckboxField label="Count the bus" checked={bus} onCheckedChange={setBus} />
                   <CheckboxField label="Count cycling" checked={cycle} onCheckedChange={setCycle} />
                 </div>
                 <p className="text-xs leading-5 text-muted-foreground">
-                  Walking always counts. Leave cycling out for an icy day, or for anyone who does not ride.
+                  Walking always counts. Leave cycling out for anyone who does not ride.{' '}
+                  {season === 'winter' &&
+                    'After snow, the main streets are ploughed and the side streets and paths are not.'}
                 </p>
               </>
             )}
           </SidebarSection>
           {block !== null && view !== 'build' && (
             <>
-              <BlockDetails city={city} block={block} modes={modes} />
+              <BlockDetails city={city} block={block} modes={modes} season={season} />
               <SidebarSection>
                 <TextButton onClick={() => setBlock(null)}>Back to the whole city</TextButton>
               </SidebarSection>
@@ -231,12 +243,21 @@ function Method({ city: { built, blocks } }: { city: CityAccess }) {
       </p>
       <p>
         Cycling is {built.cycleKmh} km/h with {built.climbSecondsPerMetre} seconds added for each metre climbed. Calm
-        cycling rides quiet streets, paths and collectors with a painted lane, and walks the bike along the rest. Busy
-        crossings, snow and gravel are not modelled.
+        cycling rides quiet streets, paths and collectors with a painted lane, and walks the bike along the rest.
       </p>
       <p>
-        A family doctor here is a clinic’s address. Whether it takes new patients is not known. Superstore and grocery
-        chains count as supermarkets; Walmart, Costco and corner stores do not.
+        Crossing a busy street costs the usual wait at a signal, a marked crossing or a gap in traffic, from assumed
+        traffic. After snow, walking and cycling are slower, more so off the streets the city ploughs first, and paths
+        cannot be ridden. Buses are taken to keep to the timetable. How much slower is an assumption, not a measurement.
+      </p>
+      <p>
+        A clinic open to anyone sees people without a family doctor: the Urgent and Primary Care Centre and the Salveo
+        walk-in. Family doctors’ clinics are listed apart, since the ones that say so are not taking patients.
+        Superstore and grocery chains count as supermarkets; Walmart, Costco and corner stores do not.
+      </p>
+      <p>
+        The build order was worked out again {built.tests.runs} times with other speeds, waits, costs and choices of
+        what counts. A firm link is among the first {built.tests.first} in at least 80% of them.
       </p>
       <p>
         {built.census}. Streets: {built.streets}. Links: {built.links}. Crashes: {built.crashes}.

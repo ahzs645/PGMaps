@@ -14,7 +14,13 @@
       "path": "vendor:citypg/output/ocp_2025_cycle_pedestrian_network.geojson",
       "where": { "LifeCycleStatus": "PRP", "NetworkType": "Cycle" }
     },
-    "crashes": "vendor:icbc/output/prince_george_cyclist_crashes.geojson"
+    "crashes": "vendor:icbc/output/prince_george_cyclist_crashes.geojson",
+    "roads": "vendor:citypg/output/roads.geojson",
+    "crossings": "vendor:walkability/output/supplemental/osm_crossings.geojson",
+    "signals": {
+      "path": "vendor:citypg/source/public_gis/traffic_signals.json",
+      "projection": "+proj=utm +zone=10 +datum=NAD83 +units=m"
+    }
   },
   "labels": {
     "census": "Statistics Canada, Census of Population 2021",
@@ -24,11 +30,31 @@
   },
   "windows": { "peak": ["07:00", "09:00"], "offpeak": ["10:00", "14:00"] },
   "walk": { "kmh": 4.5, "snapMetres": 350 },
-  "cycle": { "kmh": 15, "climbSecondsPerMetre": 6, "snapMetres": 200 },
+  "cycle": { "kmh": 15, "climbSecondsPerMetre": 6, "calmStress": 0.8, "snapMetres": 200 },
+  "crossings": {
+    "streets": [
+      { "roadClass": "4", "cycling": ["tertiary", "tertiary_link"], "vehiclesAnHour": 400, "metres": 11 },
+      { "roadClass": "3", "cycling": ["secondary", "secondary_link"], "vehiclesAnHour": 1000, "metres": 14 },
+      {
+        "roadClass": "2",
+        "cycling": ["trunk", "trunk_link", "primary", "primary_link"],
+        "vehiclesAnHour": 1500,
+        "metres": 16
+      }
+    ],
+    "signal": { "cycleSeconds": 90, "walkSeconds": 20 },
+    "markedSeconds": 10,
+    "mostSeconds": 60
+  },
+  "winter": {
+    "clearedFirst": ["1", "2", "4"],
+    "walk": { "cleared": 0.9, "uncleared": 0.75 },
+    "cycle": { "cleared": 0.8, "uncleared": 0.6 }
+  },
   "samplesPerBlock": 5,
   "limitMinutes": 90,
   "busStopWalkMetres": 400,
-  "links": { "stepMetres": 25, "snapMetres": 25, "crashMetres": 30, "rideMinutes": 30 },
+  "links": { "stepMetres": 25, "snapMetres": 25, "crashMetres": 30, "rideMinutes": 30, "meetMetres": 40 },
   "services": [
     {
       "id": "supermarket",
@@ -49,14 +75,29 @@
       ]
     },
     {
-      "id": "gp",
-      "label": "Family doctor",
-      "noun": "a family doctor’s clinic",
+      "id": "care",
+      "label": "Clinic open to anyone",
+      "noun": "a clinic open to anyone",
       "standard": 20,
       "window": "offpeak",
       "who": "everyone",
       "everyday": true,
-      "places": [{ "name": "1600 15th Ave", "point": [-122.7586, 53.9098] }],
+      "places": [
+        { "name": "Urgent and Primary Care Centre", "point": [-122.7586, 53.9098] },
+        { "name": "Salveo Medical Clinic", "point": [-122.7691, 53.8872] }
+      ]
+    },
+    {
+      "id": "gp",
+      "label": "Family doctor’s clinic",
+      "noun": "a family doctor’s clinic",
+      "standard": 20,
+      "window": "offpeak",
+      "who": "everyone",
+      "places": [
+        { "name": "1600 15th Ave", "point": [-122.7586, 53.9098] },
+        { "name": "100 Tabor Blvd S", "point": [-122.803, 53.9266] }
+      ],
       "find": [
         {
           "path": "vendor:healthyplan-pg/output/business_licences_bc_geocoded.geojson",
@@ -172,8 +213,8 @@
     {
       "id": "everyday",
       "label": "Everyday trips",
-      "description": "Everyone’s rides to a supermarket, a family doctor, a pharmacy and a library.",
-      "services": ["supermarket", "gp", "pharmacy", "library"]
+      "description": "Everyone’s rides to a supermarket, a clinic open to anyone, a pharmacy and a library.",
+      "services": ["supermarket", "care", "pharmacy", "library"]
     },
     {
       "id": "schools",
@@ -185,7 +226,7 @@
       "id": "deprived",
       "label": "Deprived areas",
       "description": "The same everyday rides, counting only the two-fifths of the city living in its most deprived areas.",
-      "services": ["supermarket", "gp", "pharmacy", "library"],
+      "services": ["supermarket", "care", "pharmacy", "library"],
       "quintiles": [4, 5]
     },
     {
@@ -194,5 +235,17 @@
       "description": "Everyone’s rides to the university and the college.",
       "services": ["tertiary"]
     }
-  ]
+  ],
+  "tests": {
+    "runs": 200,
+    "first": 20,
+    "cycleKmh": [12, 20],
+    "climbSecondsPerMetre": [3, 9],
+    "calmStress": [0.6, 1],
+    "crossings": [0, 2],
+    "rideMinutes": [20, 45],
+    "serviceWeight": [0.5, 1.5],
+    "costSpread": 0.3,
+    "instead": { "care": "gp" }
+  }
 }

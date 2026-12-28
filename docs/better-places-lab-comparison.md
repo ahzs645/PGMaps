@@ -10,16 +10,16 @@ all rights reserved: ideas and published formulas only.
 
 ## At a glance
 
-| Tool                        | The question                                             | PGMaps today                                        | Gap                                         |
-| --------------------------- | -------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------- |
-| **TEAM**                    | What can people reach without a car, and who misses out? | [City access](city-access.md), new                  | Jobs, fares, school zones, disability       |
-| **SPAN**                    | Which cycling upgrades first?                            | Build order in City access, new                     | Costs, ridership, test runs, drawing a link |
-| **ALTO**                    | Where is every tree, and is the canopy changing?         | LiDAR tree inventory methods; 5,438 city park trees | A citywide map, permanent numbers, change   |
-| **KYTE**                    | Can people correct the tree map?                         | PGMaps Field, notes                                 | Reviewed tree visits                        |
-| **MATE**                    | Is this footpath usable in a wheelchair or with a pram?  | Sidewalk, crosswalk and grade data, never joined    | Kerbs, most widths, the map itself          |
-| **PULSE**                   | How is the city moving now?                              | Scheduled buses                                     | Any counter in Prince George                |
-| **STAND**                   | Where should secure bike parking go?                     | Nothing                                             | All of it                                   |
-| **SHADE**, **ALTO Effects** | Shaded routes; heat and runoff (both due 2027)           | Heat and shade layers, calm routes with grades      | Nothing to compare yet                      |
+| Tool                        | The question                                             | PGMaps today                                        | Gap                                       |
+| --------------------------- | -------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------- |
+| **TEAM**                    | What can people reach without a car, and who misses out? | [City access](city-access.md), new                  | Jobs, fares, school zones, disability     |
+| **SPAN**                    | Which cycling upgrades first?                            | Build order in City access, new                     | Costs, ridership, drawing a link          |
+| **ALTO**                    | Where is every tree, and is the canopy changing?         | LiDAR tree inventory methods; 5,438 city park trees | A citywide map, permanent numbers, change |
+| **KYTE**                    | Can people correct the tree map?                         | PGMaps Field, notes                                 | Reviewed tree visits                      |
+| **MATE**                    | Is this footpath usable in a wheelchair or with a pram?  | Sidewalk, crosswalk and grade data, never joined    | Kerbs, most widths, the map itself        |
+| **PULSE**                   | How is the city moving now?                              | Scheduled buses                                     | Any counter in Prince George              |
+| **STAND**                   | Where should secure bike parking go?                     | Nothing                                             | All of it                                 |
+| **SHADE**, **ALTO Effects** | Shaded routes; heat and runoff (both due 2027)           | Heat and shade layers, calm routes with grades      | Nothing to compare yet                    |
 
 ## Tool by tool
 
@@ -32,11 +32,12 @@ counts and hills slow it. Besides services: jobs in 30 and 45 minutes, fares, sc
 disability.
 
 _Ours._ The same questions, standards and measures, with census blocks instead of hexagons and our own
-timetable router. It adds the switch that turns cycling off, which a winter city needs: the share
-reaching all three everyday services falls from 46% to 19%.
+timetable router. It adds waits at busy crossings and a day after snow, which a winter city needs: with a
+clinic that sees anyone, the share reaching all three everyday services falls from 30% to 23%, and to 9%
+without cycling.
 
 _Missing._ Jobs by area (business licences leave out the hospital, UNBC, CNC, the city and the
-school district), fares, SD57 catchments, and households without a car, which the Canadian census does
+school district), fares, school catchments (the city publishes them), and households without a car, which the Canadian census does
 not ask about.
 
 Share who reach a supermarket, a doctor and a pharmacy without a car:
@@ -50,10 +51,11 @@ Share who reach a supermarket, a doctor and a pharmacy without a car:
 | Dunedin              |    126,000 |     69% |
 | Rotorua              |     67,000 |     60% |
 | New Plymouth         |     84,000 |     52% |
-| **Prince George**    | **77,000** | **46%** |
+| **Prince George**    | **77,000** | **42%** |
 | Whangārei            |     88,000 |     41% |
 
-The New Zealand figures are TEAM's. Prince George's comes from our model with the same standards, so
+The New Zealand figures are TEAM's. Prince George's comes from our model with the same standards and, as
+theirs, the nearest family doctor whether or not they take patients. Ours also waits at busy crossings, so
 treat a gap of a few points as nothing: the street data, cycling rules, clinic lists and city limits
 differ. Prince George sits with the more spread-out places because its clinics are all in the bowl.
 
@@ -61,15 +63,16 @@ differ. Prince George sits with the more spread-out places because its clinics a
 
 _Theirs._ 12,580 candidate links, six goals, a budget up to $500M. The order re-runs
 the model at each step with the earlier links in place. Costs are for 40 years, uptake follows
-England's Propensity to Cycle Tool, and 1,000 test runs show how firm the order is. Groups of links
-that only work together are offered as packages. People can draw their own link and download results.
+England's Propensity to Cycle Tool. 1,000 test runs give each benefit–cost ratio a range, and the page
+says they do not test which links rank first. Groups of links that only work together are offered as packages. People can draw their own link and download results.
 
 _Ours._ The same step-by-step order and the same measure of access gain (people × how much easier),
-over the 112 cycle links in the city's own 2025 plan, by kilometre rather than dollar. Four goals.
+over the 112 cycle links in the city's own 2025 plan, by kilometre rather than dollar. Four goals. 200 test
+runs do test the rank, and mark each link firm, likely or dependent on assumptions. Links that meet are also tried
+in pairs.
 
 _Missing._ Costs: the plan gives none, and a guess would decide the order. Ridership: 2021 commute
-counts are too few and were taken in the pandemic. Test runs, and packages: a pair of links that only
-helps together is not found, by design of a one-at-a-time order.
+counts are too few and were taken in the pandemic. Packages of three links or more.
 
 ### ALTO: every tree
 
@@ -131,8 +134,8 @@ network as City access.
 - **Number the releases** and keep the old ones, with downloads.
 - **A Limits section written for a reader**, on every tool.
 
-City access does the second and last. It has no ranges, releases or download button beyond the
-table's own.
+City access does the second, the last and, for the build order, the third. It has no releases or download
+button beyond the table's own.
 
 ## Suggested order
 

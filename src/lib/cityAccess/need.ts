@@ -1,5 +1,5 @@
 import { bestMinutes, mainReason, type Modes, type Reason } from './measures'
-import type { CityAccess, Service } from './types'
+import type { CityAccess, Season, Service } from './types'
 
 /** The three services an everyday round needs at once. */
 export const EVERYDAY = 'everyday'
@@ -22,26 +22,29 @@ export type Need = {
 
 const COUNTED = { everyone: 'people', elementary: 'children aged 5–12', secondary: 'teenagers aged 13–17' } as const
 
-export function needOf(city: CityAccess, id: string, modes: Modes): Need {
+export const walkSpeed = ({ built }: CityAccess, season: Season) =>
+  season === 'winter' ? built.winterWalkKmh : built.walkKmh
+
+export function needOf(city: CityAccess, id: string, modes: Modes, season: Season): Need {
   const everyday = city.services.filter((service) => service.everyday)
   const one = city.services.find((service) => service.id === id)
   const services: Service[] = one ? [one] : everyday
   const { who } = services[0]
-  const walkKmh = city.built.walkKmh
+  const walkKmh = walkSpeed(city, season)
   const worst = city.blocks.people.map((_, block) => {
     let last = { over: -Infinity, minutes: 0, reason: 'met' as Reason }
     for (const service of services) {
-      const minutes = bestMinutes(service.times, block, modes)
+      const minutes = bestMinutes(service.times[season], block, modes)
       const over = minutes - service.standard
       if (over > last.over)
-        last = { over, minutes, reason: mainReason(service.times, block, service.standard, modes, walkKmh) }
+        last = { over, minutes, reason: mainReason(service.times[season], block, service.standard, modes, walkKmh) }
     }
     return last
   })
   return {
     id: one?.id ?? EVERYDAY,
     label: one?.label ?? 'All three everyday services',
-    noun: one?.noun ?? 'a supermarket, a family doctor and a pharmacy',
+    noun: one?.noun ?? 'a supermarket, a clinic and a pharmacy',
     standard: services[0].standard,
     people: { everyone: city.blocks.people, elementary: city.blocks.elementary, secondary: city.blocks.secondary }[who],
     counted: COUNTED[who],

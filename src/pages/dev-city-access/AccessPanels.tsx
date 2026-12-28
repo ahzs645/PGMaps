@@ -3,13 +3,13 @@ import { InlineAlert, KeyValueRows, SidebarSection } from '@/components/ui/map-p
 import { ShareBars } from '@/components/ui/share-bars'
 import { StatGroup } from '@/components/ui/stat-group'
 import { concentration, mainReason, shortfall, type Modes } from '@/lib/cityAccess/measures'
-import { EVERYDAY, needOf, peopleByArea, peopleByReason, type Need } from '@/lib/cityAccess/need'
-import type { CityAccess } from '@/lib/cityAccess/types'
+import { EVERYDAY, needOf, peopleByArea, peopleByReason, walkSpeed, type Need } from '@/lib/cityAccess/need'
+import type { CityAccess, Season } from '@/lib/cityAccess/types'
 import { formatNumber } from '@/lib/format'
 import { REASON_LOOK } from './look'
 import { minutesText, percentText } from './text'
 
-type Props = { city: CityAccess; need: Need; modes: Modes }
+type Props = { city: CityAccess; need: Need; modes: Modes; season: Season }
 
 const measured = (city: CityAccess, need: Need, people = need.people) =>
   shortfall(need.minutes, people, need.standard, city.built.limitMinutes)
@@ -17,7 +17,7 @@ const measured = (city: CityAccess, need: Need, people = need.people) =>
 /** Pulls a share apart from "nobody to count". */
 const percentOf = (part: { rate: number; people: number }) => (part.people ? part.rate * 100 : null)
 
-export function AccessPanel({ city, need, modes, onNeed }: Props & { onNeed: (id: string) => void }) {
+export function AccessPanel({ city, need, modes, season, onNeed }: Props & { onNeed: (id: string) => void }) {
   const result = measured(city, need)
   return (
     <>
@@ -45,7 +45,7 @@ export function AccessPanel({ city, need, modes, onNeed }: Props & { onNeed: (id
           selectedKey={need.id}
           onSelect={(key) => onNeed(key ?? EVERYDAY)}
           items={[EVERYDAY, ...city.services.map((service) => service.id)].map((id) => {
-            const row = needOf(city, id, modes)
+            const row = needOf(city, id, modes, season)
             return {
               key: id,
               label: `${row.label} · ${row.standard} min`,
@@ -180,8 +180,11 @@ export function HelpPanel({ city, need }: Props) {
   )
 }
 
-export function BlockDetails({ city, block, modes }: { city: CityAccess; block: number; modes: Modes }) {
-  const { blocks, services, built } = city
+type BlockProps = Omit<Props, 'need'> & { block: number }
+
+export function BlockDetails({ city, block, modes, season }: BlockProps) {
+  const { blocks, services } = city
+  const walkKmh = walkSpeed(city, season)
   const quintile = blocks.quintile[block]
   const busesAnHour = blocks.busesAnHour[block]
   return (
@@ -201,7 +204,8 @@ export function BlockDetails({ city, block, modes }: { city: CityAccess; block: 
       />
       <div className="mt-3 space-y-3">
         {services.map((service) => {
-          const reason = mainReason(service.times, block, service.standard, modes, built.walkKmh)
+          const times = service.times[season]
+          const reason = mainReason(times, block, service.standard, modes, walkKmh)
           return (
             <div key={service.id} className="border-t pt-2">
               <p className="text-xs font-medium">
@@ -210,10 +214,10 @@ export function BlockDetails({ city, block, modes }: { city: CityAccess; block: 
               <KeyValueRows
                 variant="grid"
                 rows={[
-                  { label: 'Walk', value: minutesText(service.times.walk[block]) },
-                  { label: 'Bus or walk', value: minutesText(service.times.bus[block]) },
-                  { label: 'Calm cycling', value: minutesText(service.times.calm[block]) },
-                  { label: 'Cycling, any street', value: minutesText(service.times.ride[block]) },
+                  { label: 'Walk', value: minutesText(times.walk[block]) },
+                  { label: 'Bus or walk', value: minutesText(times.bus[block]) },
+                  { label: 'Calm cycling', value: minutesText(times.calm[block]) },
+                  { label: 'Cycling, any street', value: minutesText(times.ride[block]) },
                   { label: 'What would help', value: REASON_LOOK[reason].label },
                 ]}
               />

@@ -5,6 +5,9 @@ export type LonLat = [longitude: number, latitude: number]
 export const UNREACHED = -1
 
 export type TimeWindow = 'peak' | 'offpeak'
+/** An ordinary day, and one with the main streets ploughed after snow and the side streets not yet. */
+export const SEASONS = ['usual', 'winter'] as const
+export type Season = (typeof SEASONS)[number]
 export type Who = 'everyone' | 'elementary' | 'secondary'
 
 export type ServiceTimes = {
@@ -32,7 +35,7 @@ export type Service = {
   who: Who
   everyday?: boolean
   places: { name: string; point: LonLat }[]
-  times: ServiceTimes
+  times: Record<Season, ServiceTimes>
 }
 
 export type Group = { id: string; label: string; people: number[] }
@@ -49,9 +52,13 @@ export type CityAccess = {
     crashes: string
     windows: Record<TimeWindow, string>
     walkKmh: number
+    /** Along ploughed streets, in winter. */
+    winterWalkKmh: number
     cycleKmh: number
     climbSecondsPerMetre: number
     limitMinutes: number
+    /** Runs of the build order with other assumptions, and how many first links each counts. */
+    tests: { runs: number; first: number }
   }
   bbox: [number, number, number, number]
   services: Service[]
@@ -88,6 +95,10 @@ export type BuildStep = {
   people: number
   /** Share of the goal's trips, one for each person and place, that are a calm ride within the standard. */
   share: number
+  /** Share of the test runs in which this link is among the first ones built. */
+  held: number
+  /** The link it was chosen together with, each being worth less alone. */
+  with?: number
 }
 
 export type BuildGoal = {

@@ -942,5 +942,7 @@ src/lib/cityAccess/types.ts
 src/lib/cityAccess/network.ts
 src/lib/cityAccess/busTimes.ts
 src/lib/cityAccess/buildOrder.ts
+src/lib/cityAccess/crossings.ts
+src/lib/cityAccess/testRuns.ts
 src/lib/cityAccess/measures.ts
 src/lib/cityAccess/need.ts

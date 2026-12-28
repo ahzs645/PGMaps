@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import type { Feature, FeatureCollection } from 'geojson'
 import { Bundle, Geometry, Graph } from '../../src/pages/dev-flatten/engine.js'
+import type { BusyStreet } from '../../src/lib/cityAccess/crossings'
 import type { LonLat, Service, TimeWindow, Who } from '../../src/lib/cityAccess/types'
 import { metresBetween } from './geo'
 
@@ -31,15 +32,34 @@ export type CityConfig = {
     cycling: { data: string; folder: string }
     links: { path: string; where: Record<string, string> }
     crashes: string
+    /** The city's own street lines, with their class and when they are ploughed. */
+    roads: string
+    /** OpenStreetMap crossings, and the city's signals in its own projection. */
+    crossings: string
+    signals: { path: string; projection: string }
   }
   labels: Record<'census' | 'streets' | 'links' | 'crashes', string>
   windows: Record<TimeWindow, [string, string]>
   walk: { kmh: number; snapMetres: number }
-  cycle: { kmh: number; climbSecondsPerMetre: number; snapMetres: number }
+  cycle: { kmh: number; climbSecondsPerMetre: number; calmStress: number; snapMetres: number }
+  crossings: {
+    /** Least busy first. `cycling` lists the OpenStreetMap classes that match. */
+    streets: (BusyStreet & { roadClass: string; cycling: string[] })[]
+    signal: { cycleSeconds: number; walkSeconds: number }
+    markedSeconds: number
+    /** Nobody waits longer: they walk to a better place to cross, or drivers let them over. */
+    mostSeconds: number
+  }
+  /** Shares of the usual speed with the first streets ploughed and the rest not. */
+  winter: {
+    clearedFirst: string[]
+    walk: Record<'cleared' | 'uncleared', number>
+    cycle: Record<'cleared' | 'uncleared', number>
+  }
   samplesPerBlock: number
   limitMinutes: number
   busStopWalkMetres: number
-  links: { stepMetres: number; snapMetres: number; crashMetres: number; rideMinutes: number }
+  links: { stepMetres: number; snapMetres: number; crashMetres: number; rideMinutes: number; meetMetres: number }
   services: (Pick<Service, 'id' | 'label' | 'noun' | 'standard' | 'window' | 'everyday'> & {
     who: Who
     places?: Service['places']
@@ -48,6 +68,22 @@ export type CityConfig = {
     names?: Record<string, string>
   })[]
   goals: { id: string; label: string; description: string; services: string[]; quintiles?: number[] }[]
+  /** Other assumptions to build the order with. Ranges are drawn from evenly, `spread`s from a bell curve. */
+  tests: {
+    runs: number
+    first: number
+    cycleKmh: [number, number]
+    climbSecondsPerMetre: [number, number]
+    calmStress: [number, number]
+    crossings: [number, number]
+    rideMinutes: [number, number]
+    /** How much each service counts beside the others. */
+    serviceWeight: [number, number]
+    /** Each link's own cost a kilometre: the spread of its logarithm. */
+    costSpread: number
+    /** A service that half of the runs count in place of another. */
+    instead: Record<string, string>
+  }
 }
 
 /** `vendor:` paths are in the scraper submodule, the rest in this repository. */

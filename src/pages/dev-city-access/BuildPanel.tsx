@@ -6,9 +6,11 @@ import { ResultRow } from '@/components/ui/result-list'
 import { Slider } from '@/components/ui/slider'
 import { StatGroup } from '@/components/ui/stat-group'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
-import type { BuildGoal, CityAccess } from '@/lib/cityAccess/types'
+import { firmness } from '@/lib/cityAccess/testRuns'
+import type { BuildGoal, BuildStep, CityAccess } from '@/lib/cityAccess/types'
 import { formatNumber } from '@/lib/format'
-import { LINK_COLORS } from './look'
+import { FIRMNESS_LABEL, LINK_COLORS } from './look'
+import { percentText } from './text'
 
 type Props = {
   city: CityAccess
@@ -22,12 +24,17 @@ type Props = {
   children: ReactNode
 }
 
+const saved = ({ people }: BuildStep) =>
+  people ? `${formatNumber(people)} people save a minute or more` : 'Small savings only'
 const tenth = (share: number) => `${(share * 100).toFixed(1)}%`
 
 export function BuildPanel({ city, goal, built, selected, onGoal, onBuilt, onLink, children }: Props) {
   const { goals, links } = city.links
+  const { runs, first } = city.built.tests
+  const firm = goal.steps.filter((step) => firmness(step.held) === 'firm').length
   const last = built ? goal.steps[built - 1] : null
   const chosen = goal.steps.findIndex((step) => step.link === selected)
+  const partner = goal.steps[chosen]?.with
   const total = goal.steps.reduce((sum, step) => sum + step.gain, 0)
   const gained = goal.steps.slice(0, built).reduce((sum, step) => sum + step.gain, 0)
   return (
@@ -75,6 +82,10 @@ export function BuildPanel({ city, goal, built, selected, onGoal, onBuilt, onLin
           {tenth(goal.steps.at(-1)?.share ?? goal.share)} with every link that helps. Links mostly make rides shorter
           and calmer; they cannot bring a far shop near.
         </p>
+        <p className="mt-2 text-xs leading-5 text-muted-foreground">
+          {firm} links are firm: among the first {first} in at least 80% of {runs} runs with other assumptions. Trust
+          those more than the exact order.
+        </p>
       </SidebarSection>
       {selected !== null && (
         <SidebarSection title={links[selected].name} subtitle="Selected link">
@@ -85,7 +96,14 @@ export function BuildPanel({ city, goal, built, selected, onGoal, onBuilt, onLin
               { label: 'Length', value: `${links[selected].km.toFixed(2)} km` },
               ...(chosen < 0
                 ? []
-                : [{ label: 'Save a minute or more', value: `${formatNumber(goal.steps[chosen].people)} people` }]),
+                : [
+                    { label: 'Save a minute or more', value: `${formatNumber(goal.steps[chosen].people)} people` },
+                    {
+                      label: `Among the first ${first}`,
+                      value: `${percentText(goal.steps[chosen].held)} of ${runs} test runs`,
+                    },
+                  ]),
+              ...(partner === undefined ? [] : [{ label: 'Worth building with', value: links[partner].name }]),
               { label: 'Cyclist crashes within 30 m', value: formatNumber(links[selected].crashes) },
             ]}
           />
@@ -106,7 +124,8 @@ export function BuildPanel({ city, goal, built, selected, onGoal, onBuilt, onLin
               className="border-b"
               title={`${place + 1}. ${link.name}`}
               subtitle={[
-                `${formatNumber(step.people)} people save a minute or more`,
+                FIRMNESS_LABEL[firmness(step.held)],
+                saved(step),
                 link.crashes && `${link.crashes} cyclist ${link.crashes === 1 ? 'crash' : 'crashes'} beside it`,
               ]
                 .filter(Boolean)

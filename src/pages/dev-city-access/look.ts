@@ -1,4 +1,5 @@
 import type { Reason } from '@/lib/cityAccess/measures'
+import type { Firmness } from '@/lib/cityAccess/testRuns'
 
 /** Minutes against the standard: blue within it, warm beyond it, darker the further either way. */
 export const TIME_CLASSES = [
@@ -55,6 +56,13 @@ export const REASON_LOOK: Record<Reason, { label: string; help: string; color: s
     help: 'The street data does not join this block to the rest of the city.',
     color: '#6b7280',
   },
+}
+
+/** How far a link's place holds up in the test runs. */
+export const FIRMNESS_LABEL: Record<Firmness, string> = {
+  firm: 'Firm',
+  likely: 'Likely',
+  depends: 'Depends on assumptions',
 }
 
 export const LINK_COLORS = { built: '#c2410c', next: '#0f766e', rest: '#64748b' }
