@@ -946,3 +946,13 @@ src/lib/cityAccess/crossings.ts
 src/lib/cityAccess/testRuns.ts
 src/lib/cityAccess/measures.ts
 src/lib/cityAccess/need.ts
+src/lib/bikeParking/sites.ts
+src/lib/bikeParking/types.ts
+src/lib/sidewalks/types.ts
+src/lib/sidewalks/grade.ts
+src/lib/sidewalks/travellers.ts
+src/lib/visits/visits.ts
+src/lib/treeChange/detect.ts
+src/lib/treeChange/match.ts
+src/lib/treeChange/numbers.ts
+src/lib/treeChange/types.ts

@@ -2,7 +2,7 @@
 
 A review of [betterplaces.auckland.ac.nz](https://www.betterplaces.auckland.ac.nz/) (University of
 Auckland) on 28 December 2026: what each tool does, how, what PGMaps has for Prince George, and what
-is worth doing next. [City access](city-access.md) is what was built from it.
+is worth doing next. City access, Sidewalks, Tree change and Bike parking were built from it.
 
 Read from the public pages, their method notes and the maps in use. SPAN's code was not read, so its
 method is as its page describes it. Where a licence was not found the tool's code is treated as
@@ -10,16 +10,16 @@ all rights reserved: ideas and published formulas only.
 
 ## At a glance
 
-| Tool                        | The question                                             | PGMaps today                                        | Gap                                       |
-| --------------------------- | -------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------- |
-| **TEAM**                    | What can people reach without a car, and who misses out? | [City access](city-access.md), new                  | Jobs, fares, school zones, disability     |
-| **SPAN**                    | Which cycling upgrades first?                            | Build order in City access, new                     | Costs, ridership, drawing a link          |
-| **ALTO**                    | Where is every tree, and is the canopy changing?         | LiDAR tree inventory methods; 5,438 city park trees | A citywide map, permanent numbers, change |
-| **KYTE**                    | Can people correct the tree map?                         | PGMaps Field, notes                                 | Reviewed tree visits                      |
-| **MATE**                    | Is this footpath usable in a wheelchair or with a pram?  | Sidewalk, crosswalk and grade data, never joined    | Kerbs, most widths, the map itself        |
-| **PULSE**                   | How is the city moving now?                              | Scheduled buses                                     | Any counter in Prince George              |
-| **STAND**                   | Where should secure bike parking go?                     | Nothing                                             | All of it                                 |
-| **SHADE**, **ALTO Effects** | Shaded routes; heat and runoff (both due 2027)           | Heat and shade layers, calm routes with grades      | Nothing to compare yet                    |
+| Tool                        | The question                                             | PGMaps today                                     | Gap                              |
+| --------------------------- | -------------------------------------------------------- | ------------------------------------------------ | -------------------------------- |
+| **TEAM**                    | What can people reach without a car, and who misses out? | [City access](city-access.md)                    | Jobs, fares, disability          |
+| **SPAN**                    | Which cycling upgrades first?                            | Build order in City access                       | Costs, ridership, drawing a link |
+| **ALTO**                    | Where is every tree, and is the canopy changing?         | [Tree change](tree-change.md), one neighbourhood | The rest of the city             |
+| **KYTE**                    | Can people correct the tree map?                         | A tree visit form in Field, with review          | Anyone using it yet              |
+| **MATE**                    | Is this footpath usable in a wheelchair or with a pram?  | [Sidewalks](sidewalks.md)                        | Kerbs, steps, poles, cross slope |
+| **PULSE**                   | How is the city moving now?                              | Scheduled buses                                  | Any counter in Prince George     |
+| **STAND**                   | Where should secure bike parking go?                     | [Bike parking](bike-parking.md), four centres    | Any count of riders              |
+| **SHADE**, **ALTO Effects** | Shaded routes; heat and runoff (both due 2027)           | Heat and shade layers, calm routes with grades   | Nothing to compare yet           |
 
 ## Tool by tool
 
@@ -37,7 +37,7 @@ clinic that sees anyone, the share reaching all three everyday services falls fr
 without cycling.
 
 _Missing._ Jobs by area (business licences leave out the hospital, UNBC, CNC, the city and the
-school district), fares, school catchments (the city publishes them), and households without a car, which the Canadian census does
+school district), fares, and households without a car, which the Canadian census does
 not ask about.
 
 Share who reach a supermarket, a doctor and a pharmacy without a car:
@@ -81,21 +81,21 @@ near-infrared photographs, joined to council records with "no crown" allowed as 
 tree numbers with a table of old ones, ranges beside every estimate, a corrections ledger that is only
 added to, numbered releases, and change across surveys from 2013, 2016–18 and 2024.
 
-_Ours._ The crown finding is comparable: 14 of 15 isolated in [our benchmark](research/lidar-tree-decision.md),
-which is small. What is not there is everything around it: one citywide run, identity that survives a
-rebuild, corrections and releases. [Our identity notes](research/lidar-tree-identity.md) reach much the
-same design.
+_Ours._ [Tree change](tree-change.md) covers one neighbourhood, South Fort George, in 2019 and 2024: 863 trees gone and 762
+new, each with a range, and canopy steady at about 36%. Trees keep their numbers when it is rebuilt, and visits are a
+list that is only added to. Two things of theirs are not done: joining each tree to the city's own records, and
+near-infrared photographs.
 
-_Next._ The strongest candidate after this. Start with one neighbourhood in two surveys, and settle
-the numbering before anything is published, because it cannot be changed afterwards.
+_Missing._ The rest of the city, about 250 sheets and 110 GB of downloads. Tops are found and not trunks: 551 of 1,480
+city park trees have one within 2.5 m.
 
 ### KYTE: tree visits by phone
 
 _Theirs._ A free phone app that works offline and needs no account. A visit adds a photo, a
 measurement, or a tree that is missing or gone. Someone reviews it before it is published.
 
-_Ours._ PGMaps Field already works offline with maps, photos and notes. It has no tree visit form and no
-review step. Worth adding only once there are permanent tree numbers to attach a visit to.
+_Ours._ PGMaps Field works offline with maps, photos and notes, and now has a tree visit form that takes the tree's
+number. A visit waits until someone accepts it. That is done in a file, not on a page.
 
 ### MATE: footpaths for everyone
 
@@ -103,11 +103,12 @@ _Theirs._ A proof of concept that judges each footpath for seven kinds of travel
 wheelchair a barrier is a slope over 1:12 for more than 12 m, steps, a raised kerb or under 1.2 m of
 width. What is not recorded shows as unknown, and the page says how much is recorded.
 
-_Ours._ The city's 1,701 sidewalks with width and surface, 215 walkways, a 145-crossing audit, and
-grades from LiDAR. Kerb ramps are not recorded anywhere we have, and OpenStreetMap has next to nothing.
+_Ours._ [Sidewalks](sidewalks.md) judges 222.8 km of sidewalks and walkways for three kinds of traveller, by
+slope from LiDAR and recorded width. For a manual wheelchair 5.7% is a barrier. It adds what theirs does not:
+main streets with no sidewalk, 37.4 km of them.
 
-_Next._ The best small project: slope and width for each sidewalk now, kerbs as "unknown", and a Field
-form to fill them in.
+_Missing._ Kerbs, recorded at 5 of 388 crossings, and steps, poles and slope across the path. A Field form
+collects them.
 
 ### PULSE: how the city moves
 
@@ -116,15 +117,18 @@ Estimated, Live, Scheduled or Assumed. A zero from a counter is treated as missi
 change as a new series, and estimates are tested against simply repeating last week.
 
 _Ours._ Not possible yet: no cycling or walking counts were found for Prince George, only the places
-where traffic is counted. The labels cost nothing and would suit every PGMaps figure.
+where traffic is counted. The labels are used: the four tools here say what is Recorded, Measured, Estimated or
+Assumed.
 
 ### STAND: secure bike parking
 
 _Theirs._ Staged sites for bike docks in seven centres and on the university's campuses: three to
 start, two when those are busy, others later.
 
-_Ours._ Nothing. Downtown, UNBC, CNC and the hospital would be a natural first run on the same
-network as City access.
+_Ours._ [Bike parking](bike-parking.md) stages sites in the same way for downtown, UNBC, CNC and the hospital. Theirs
+could not be read in detail, so how sites are chosen is our own: by the businesses or buildings within a walk.
+
+_Missing._ Any number of riders. Nobody has counted bikes there.
 
 ## What they do that every tool of ours could
 
@@ -134,13 +138,15 @@ network as City access.
 - **Number the releases** and keep the old ones, with downloads.
 - **A Limits section written for a reader**, on every tool.
 
-City access does the second, the last and, for the build order, the third. It has no releases or download
-button beyond the table's own.
+The four tools here do all of these, each in its own way. Older releases are kept in the repository's
+history and not yet offered on the page. City access gives a firmness to its build order and not a range to its shares.
 
 ## Suggested order
 
-1. Check City access with people who know the city: the clinic list, the standards, the top ten links.
-2. MATE for Prince George, from data already here.
-3. Trees: identity and two-survey change in one neighbourhood, then the city, then visits in Field.
-4. Ask the city for counter data. PULSE and ridership in the build order both wait on it.
+1. Check all four with people who know the city: the clinic list, the top ten links, a few steep sidewalks, the
+   first three bike parking sites.
+2. Collect kerbs with the Field form, starting around the hospital and downtown.
+3. Ask the city for counter data. PULSE, ridership in the build order and the second stage of bike parking all
+   wait on it.
+4. Trees for the rest of the city, once the numbers from South Fort George have been checked on site.
 5. A second city, once the timetable and cycling graph builders take a city as a setting.
