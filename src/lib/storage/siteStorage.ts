@@ -286,7 +286,7 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
   {
     id: 'trips',
     label: 'Trips',
-    detail: 'Trip plans you made or saved from a link, with the street map of each one saved for offline.',
+    detail: 'Trip plans and street maps saved for offline use with trips and library trails.',
     role: 'work',
     note: 'Change or remove a trip on the Trips page.',
     databases: [{ name: 'pgmaps-trips-v1' }],

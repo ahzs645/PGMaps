@@ -6,12 +6,17 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { TrailDrawing, useTrailWorkspace } from '@/components/ui/library-trails'
+import { MapTableBridge, defineTableSource, useMapTable } from '@/components/map/useMapTable'
+import { textColumn } from '@/components/map/tableColumns'
+import { useOfflineTool } from '@/lib/offline/offlineTools'
+import { LIBRARY_KIND_LABELS, itemLabel } from '@/lib/library/model'
 import { LibraryPanel } from '@/components/ui/library-panel'
 import { Map, MapControls, type MapRef } from '@/components/ui/map'
 import { MapLibraryLayer, type MapLibraryItem } from '@/components/ui/map-library-layer'
 import { InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
-import { BC_CENTER } from '@/components/ui/map-styles'
-import { geometryBounds, unionBounds } from '@/lib/library/geometry'
+import { BC_CENTER, PG_CENTER } from '@/components/ui/map-styles'
+import { geometryBounds, geometryCentre, unionBounds } from '@/lib/library/geometry'
 import { planListImport } from '@/lib/library/share'
 import { readShareAsList } from '@/lib/trips/share'
 import { shareOrigins, useLibraryRecords, type PendingImport } from '@/lib/library/web/useLibrary'
@@ -29,11 +34,13 @@ function readOpenedShare(): { shared: ReturnType<typeof readShareAsList> | null;
 }
 
 export default function Library() {
+  useOfflineTool('library')
   const store = useMemo(() => webLibrary(), [])
+  const [startOnTrails] = useState(() => new URLSearchParams(window.location.search).get('view') === 'trails')
   const { records } = useLibraryRecords(store)
   const mapRef = useRef<MapRef>(null)
   const [shown, setShown] = useState<{ items: MapLibraryItem[]; label: string }>({ items: [], label: '' })
-  const [centre, setCentre] = useState<[number, number]>(BC_CENTER)
+  const [centre, setCentre] = useState<[number, number]>(startOnTrails ? PG_CENTER : BC_CENTER)
   // A share link opens here. The fragment is read once, as the page starts, and dropped from the
   // address so a reload or a copied address does not carry the share on.
   const [opened, setOpened] = useState(readOpenedShare)
@@ -44,7 +51,12 @@ export default function Library() {
     const b = unionBounds(items.map((item) => geometryBounds(item.geometry)))
     const map = mapRef.current
     if (!b || !map) return
-    if (b[0] === b[2] && b[1] === b[3]) map.flyTo({ center: [b[0], b[1]], zoom: Math.max(map.getZoom(), 13) })
+    if (b[0] === b[2] && b[1] === b[3])
+      map.flyTo({
+        center: [b[0], b[1]],
+        zoom: Math.max(map.getZoom(), 13),
+        offset: [0, window.innerWidth < 768 ? -window.innerHeight * 0.22 : 0],
+      })
     else
       map.fitBounds(
         [
@@ -103,6 +115,35 @@ export default function Library() {
   )
   const shownItems = shown.items.length || !shared ? shown.items : previewItems
 
+  const tools = useTrailWorkspace(shownItems, fit)
+  const pointCount = tools.sketch.state.points.length
+  const sources = useMemo(
+    () =>
+      !shownItems.length || tools.active
+        ? []
+        : [
+            defineTableSource<MapLibraryItem>({
+              id: 'library',
+              label: 'Shown on map',
+              rows: shownItems,
+              columns: [
+                textColumn<MapLibraryItem>('name', 'Name', itemLabel),
+                textColumn<MapLibraryItem>('kind', 'Kind', (row) => LIBRARY_KIND_LABELS[row.kind]),
+              ],
+              getRowId: (row) => row.id,
+              getRowCenter: (row) => geometryCentre(row.geometry),
+              getRowBounds: (row) => geometryBounds(row.geometry),
+            }),
+          ],
+    [shownItems, tools.active],
+  )
+  const table = useMapTable({
+    sources,
+    url: false,
+    flyOnSelect: false,
+    onSelectRow: (row: MapLibraryItem) => fit([row]),
+  })
+
   const sidebar = (
     <MapSidebarShell
       className={MAP_SIDEBAR_CLASS}
@@ -118,14 +159,15 @@ export default function Library() {
         )}
         <LibraryPanel
           store={store}
+          trailTools={tools}
+          startOnTrails={startOnTrails}
           near={centre}
           onShow={show}
           incoming={incoming}
           onIncomingDone={() => setOpened({ shared: null, error: null })}
         />
         <p className="mt-4 text-2xs leading-4 text-muted-foreground">
-          Kept in this browser only. Without a server, sharing sends a copy: the person who opens it gets their own
-          list, and later changes reach them only through a newer link or file.
+          Saved in this browser. Sharing sends a copy. Send a new link or file to share later changes.
         </p>
       </SidebarSection>
     </MapSidebarShell>
@@ -134,14 +176,24 @@ export default function Library() {
   return (
     <MapSectionLayout
       sidebar={sidebar}
+      table={table}
+      mobileSnapKey={tools.active ? 'drawing' : 'viewing'}
+      mobileSnapTo={tools.active ? 'half' : undefined}
       desktopSidebarWidth={380}
       mobileInitialSheetState="half"
+      mobilePeekTitle={tools.active ? tools.name.trim() || tools.kind : shown.label || 'Library'}
+      mobilePeekSubtitle={
+        tools.active
+          ? `${pointCount} ${pointCount === 1 ? 'point' : 'points'} · Open panel to undo or save`
+          : 'Saved places and routes'
+      }
       selectedFeatureMobilePeek={{ title: 'Library', subtitle: shown.label || 'Saved places and routes' }}
     >
       <Map
         ref={mapRef}
-        center={BC_CENTER}
-        zoom={5}
+        styles={tools.styles}
+        center={startOnTrails ? PG_CENTER : BC_CENTER}
+        zoom={startOnTrails ? 11 : 5}
         onViewportChange={(viewport) => {
           // The Nearest sort follows the map once it settles, not every frame of a drag.
           window.clearTimeout(centreTimer.current)
@@ -153,7 +205,9 @@ export default function Library() {
           if (previewItems.length) map.once('load', () => fit(previewItems))
         }}
       >
+        <MapTableBridge table={table} />
         <MapLibraryLayer items={shownItems} />
+        {tools.active && <TrailDrawing tools={tools} />}
       </Map>
     </MapSectionLayout>
   )

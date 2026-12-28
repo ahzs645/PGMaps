@@ -95,6 +95,27 @@ export default function config({ config: given }: ConfigContext): ExpoConfig {
         : {}),
       supportsTablet: true,
       infoPlist: {
+        // Files hands Field a private Inbox copy. Never edit a provider's original.
+        LSSupportsOpeningDocumentsInPlace: false,
+        CFBundleDocumentTypes: [
+          {
+            CFBundleTypeName: 'GPS Exchange Format',
+            CFBundleTypeRole: 'Viewer',
+            LSHandlerRank: 'Alternate',
+            LSItemContentTypes: ['com.topografix.gpx'],
+          },
+        ],
+        UTImportedTypeDeclarations: [
+          {
+            UTTypeIdentifier: 'com.topografix.gpx',
+            UTTypeDescription: 'GPS Exchange Format',
+            UTTypeConformsTo: ['public.xml'],
+            UTTypeTagSpecification: {
+              'public.filename-extension': ['gpx'],
+              'public.mime-type': ['application/gpx+xml'],
+            },
+          },
+        ],
         NSLocationWhenInUseUsageDescription: LOCATION,
         NSCameraUsageDescription: CAMERA,
         NSPhotoLibraryUsageDescription: PHOTOS,

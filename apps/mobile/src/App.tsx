@@ -232,6 +232,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
   const [miniMapIdle, setMiniMapIdle] = useState(false)
   // A library list on the map, and a shared list from a link waiting for its preview.
   const [libraryShown, setLibraryShown] = useState<LibraryMapData | null>(null)
+  const [libraryTrails, setLibraryTrails] = useState(false)
   const [libraryPending, setLibraryPending] = useState<PendingImport | null>(null)
   // "Save to library" from Notes and from the record sheet (library/save.ts).
   const keepInLibrary = (item: Parameters<typeof saveToLibrary>[0]) =>
@@ -310,6 +311,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     setNotice('Ring marks the estimated ground point. Tap the map to clear it.')
   }
   function showDrawing(shown: LibraryMapData) {
+    setNotice(null)
     setLibraryShown(shown)
     setSheet(null)
     const b = shown.bounds
@@ -372,13 +374,17 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       workspace.closeMiniMap()
       if (item.kind === 'map') return workspace.openLink(item.destination)
       if (item.kind === 'indoor') return workspace.openIndoor({ query: item.query })
-      if (item.kind === 'library') {
-        const pending = await readLibraryAddress(item.url)
+      if (item.kind === 'library' || item.kind === 'gpx') {
+        const pending =
+          item.kind === 'gpx'
+            ? await readLibraryFile(new File(item.url), item.name)
+            : await readLibraryAddress(item.url)
         const route = pending.kind === 'share' && pending.ski
         if (route) {
           const hill = skiHills.find((h) => h.id === route.hill)
           if (hill) return workspace.openSki(hill.id, false, route)
         }
+        setLibraryTrails(item.kind === 'gpx')
         setLibraryPending(pending)
         setSheet('library')
         return
@@ -1500,10 +1506,15 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
             activeCamera.current?.centre(o.coordinate[0], o.coordinate[1])
           }}
           onClose={() => navigation.closeSheet('observations')}
-          onLibrary={() => setSheet('library')}
+          onLibrary={(trails = false) => {
+            setLibraryTrails(trails)
+            setSheet('library')
+          }}
           onSaveToLibrary={keepInLibrary}
         />
         <LibrarySheet
+          trails={libraryTrails}
+          setTrails={setLibraryTrails}
           visible={sheet === 'library'}
           rate={libraryRate}
           onClose={() => navigation.closeSheet('library')}
@@ -1512,8 +1523,16 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           onPendingDone={() => setLibraryPending(null)}
           downloads={workspace.downloads}
           onOpenSaved={async (area, shown) => {
-            await workspace.useArea(area)
-            showDrawing(shown)
+            const b = shown.bounds
+            const target = !b
+              ? undefined
+              : b[0] === b[2] && b[1] === b[3]
+                ? { lng: b[0], lat: b[1], z: 15 }
+                : { bounds: b }
+            await workspace.useArea(area, false, target)
+            setLibraryShown(shown)
+            setNotice(null)
+            setSheet(null)
           }}
           notify={setNotice}
           onShow={showDrawing}

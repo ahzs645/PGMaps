@@ -396,7 +396,7 @@ export function useMapWorkspace({
     setRequestedRecord({ area: area.id, place })
     await useArea(area)
   }
-  async function useArea(area: Area, asField = false) {
+  async function useArea(area: Area, asField = false, target?: CameraTarget) {
     try {
       await update((s) => ({ ...s, activeArea: area.id }))
       resetFilters()
@@ -406,7 +406,8 @@ export function useMapWorkspace({
       setField(asField)
       setRequestedGuide(!asField && area.mode === 'projects' && area.records === 1 ? area.id : undefined)
       setPanel(area.records && !asField ? 'results' : null)
-      setJump(area.camera)
+      // A library drawing and its saved basemap need one camera move, after the sheet closes.
+      setJump(target ?? area.camera)
       exploreCamera.current = area.camera
     } catch (e) {
       Alert.alert('Could not open download', String(e))

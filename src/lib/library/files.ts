@@ -138,8 +138,25 @@ export function itemFromFieldNote(note: FieldNote, options: { pointKind?: Librar
 /** Items in a GPX file: waypoints, routes and each track segment. */
 export function itemsFromGpx(gpx: string, at: string, source?: LibrarySource): ReadItems {
   let i = 0
-  const notes = readGpx(gpx, () => String(i++), at)
-  const items = notes.slice(0, MAX_LIST_ITEMS).map((note) => itemFromFieldNote(note, { pointKind: 'waypoint', source }))
+  const viewpoints = new Set<FieldNote>()
+  const notes = readGpx(
+    gpx,
+    () => String(i++),
+    at,
+    (note, element) => {
+      if (note.kind !== 'point') return
+      const type = element.getElementsByTagNameNS(element.namespaceURI, 'type').item(0)
+      if (
+        (type?.parentNode === element && /^viewpoint$/i.test(type.textContent?.trim() ?? '')) ||
+        /\b(viewpoint|lookout|overlook)\b/i.test(note.title ?? '')
+      )
+        viewpoints.add(note)
+    },
+  )
+  const items = notes.slice(0, MAX_LIST_ITEMS).map((note) => {
+    const item = itemFromFieldNote(note, { pointKind: 'waypoint', source })
+    return viewpoints.has(note) ? { ...item, tags: ['viewpoint'] } : item
+  })
   return { items, skipped: Math.max(0, notes.length - MAX_LIST_ITEMS) }
 }
 
@@ -226,7 +243,8 @@ export function itemsToGpx(items: readonly LibraryItem[], name?: string): string
   const label = (item: LibraryItem) =>
     `<name>${escapeXml(itemLabel(item))}</name>` +
     (item.notes ? `<desc>${escapeXml(item.notes)}</desc>` : '') +
-    `<type>${item.kind}</type>`
+    (item.source?.attribution ? `<src>${escapeXml(item.source.attribution)}</src>` : '') +
+    `<type>${item.kind === 'waypoint' && item.tags.includes('viewpoint') ? 'viewpoint' : item.kind}</type>`
   const parts: string[] = []
   for (const item of items) {
     const g = item.geometry

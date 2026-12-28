@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { readShareFile, readShareLink, LINK_MAX_CHARS } from '../share/envelope'
 import { itemsFromFile, itemsFromGeoJson, itemsToGeoJson, itemsToGpx } from './files'
+import { libraryGpx } from './gpxExport'
+import { PRIVATE_COPY, SHARE_ALL } from '../share/privacy'
 import { listShareFile, planListImport, readSharedList, shareList, describeImport } from './share'
 import { createLibraryStore, memoryBackend } from './store'
 import type { LibraryItemInput } from './model'
@@ -185,6 +187,38 @@ describe('files', () => {
       ['track', 'Walk'],
     ])
     expect((fromGpx.items[1].geometry as { coordinates: number[][] }).coordinates[1]).toEqual([-122.01, 54.01, 720])
+  })
+
+  it('exports GPX with labelled viewpoints and track heights, applying privacy only to the copy', async () => {
+    const { store } = library('gpx')
+    const saved = await store.save([
+      { ...inputs[0], title: 'The ridge', tags: ['Viewpoint'] },
+      { ...inputs[1], notes: 'keep private' },
+      {
+        kind: 'track',
+        title: 'GPS',
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [-122, 54, 540],
+            [-122, 54.02, 620],
+          ],
+        },
+      },
+    ])
+    const items = saved.map(({ item }) => item)
+    const file = libraryGpx(items, 'Ridge / walk', SHARE_ALL).file!
+    expect(file.name).toBe('ridge-walk.gpx')
+    expect(file.text).not.toContain(items[0].id)
+    const read = itemsFromFile(file.name, file.text, { at: '2026-12-19T00:00:00Z' })
+    expect(read.items.map((item) => item.kind)).toEqual(['waypoint', 'route', 'track'])
+    expect(read.items[0].tags).toEqual(['viewpoint'])
+    expect(read.items[2].geometry).toEqual(items[2].geometry)
+    const copy = libraryGpx(items, 'Walk', PRIVATE_COPY)
+    expect(copy.file?.text).not.toMatch(/The ridge|keep private|<wpt/)
+    expect(copy.message).toMatch(/Left out/)
+    expect(libraryGpx([items[0]], 'The ridge', PRIVATE_COPY).file).toBeUndefined()
+    expect(items[1].notes).toBe('keep private')
   })
 
   it('writes a list that reads back as the same items', async () => {

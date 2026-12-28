@@ -2,7 +2,8 @@ import { releaseDocument } from '../native/documents'
 import { record } from '../features/diagnostics/log'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Linking } from 'react-native'
-import { enqueue, nextIncoming, incomingLink, type Incoming, type InboxReady } from './inbox'
+import { File, Paths } from 'expo-file-system'
+import { enqueue, nextIncoming, incomingGpx, incomingLink, type Incoming, type InboxReady } from './inbox'
 
 export function useInbox(ready: InboxReady, libraryOpen: boolean, handle: (request: Incoming) => Promise<void>) {
   const [queue, setQueue] = useState<Incoming[]>([])
@@ -13,7 +14,7 @@ export function useInbox(ready: InboxReady, libraryOpen: boolean, handle: (reque
   useEffect(() => {
     let active = true
     const receive = (url: string | null | undefined) => {
-      const request = url && incomingLink(url)
+      const request = url && (url.startsWith('file:') ? incomingGpx(url, Paths.document.uri) : incomingLink(url))
       if (active && request) {
         setLaunch('linked')
         add(request)
@@ -53,6 +54,13 @@ export function useInbox(ready: InboxReady, libraryOpen: boolean, handle: (reque
       })
       .finally(() => {
         if (first.kind === 'notes' || first.kind === 'form') releaseDocument(first.url)
+        if (first.kind === 'gpx') {
+          try {
+            new File(first.url).delete()
+          } catch {
+            // iOS may already have reclaimed its temporary Inbox copy.
+          }
+        }
         running.current = false
         setQueue((q) => q.filter((item) => item !== first))
       })

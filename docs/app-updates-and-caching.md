@@ -72,7 +72,9 @@ The worker owns four cache families: `pgmaps-shell-`, `pgmaps-data-`, `pgmaps-ti
 
 ## Offline tools
 
-The Forestry plan, the road designer, the visual quality page, the block planner, the cutblock editor and Trips open with no network after one online visit. Two things make that true.
+The Forestry plan, the road designer, the visual quality page, the block planner, the cutblock editor, Library and Trips open with no network after one online visit. Two things make that true.
+
+For offline use of a trail, open **Library → Trails**, select the route and choose **Save map for offline** while online. Wait for the saved size. The route and viewpoints live in the library. The street tiles use the same database as Trips. **Remove offline map** keeps the trail, and deleting the trail also removes its downloaded map.
 
 **The build lists what each tool needs.** `scripts/offline-precache-plugin.ts` writes `offline-precache.json` beside `sw.js`:
 
