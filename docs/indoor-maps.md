@@ -1704,13 +1704,21 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   meets the road, with the same points as the edge of the asphalt in `campus-roads.json`, and the curb is always on the right.
   A test checks this: when an edge of the asphalt changes, the curb must change with it. The lines are from the aerial photo
   of 2026, checked with lidar and street photos: half are within 6 cm of the lidar and 90 % within 17 cm. Edges in deep shade
-  beside buildings and under trees are less sure. The kinds are raised, wall and block, and heights are good to about 5 cm.
+  beside buildings and under trees are less sure.
+  In December 2026 each curb was fitted again as straight runs and arcs that go over into one another without a kink, within
+  0.44 m of the points before and mostly within 8 cm. Some fifteen corners and island ends that the photos show square or
+  round otherwise than drawn were put right first. A test holds
+  that no curb goes there and back within two steps.
+  The yellow paint at the south end of the second island of Lot B is on its outer edge, as at the other three ends of the
+  two islands: the photos of 2020, 2023 and 2026 show it there.
+  The kinds are raised, wall and block, and heights are good to about 5 cm.
   - `dips` are the places where a curb goes down: start, lip, end of the lip, end, height there, depth of the slope behind, and
     whether the lip is painted. They are from lidar of July 2024, street photos and the photo of 2026, good to about 2 cm in
     height. A slope whose depth was not measured is drawn 1.2 m deep or less, and nine have none, as it did not fit on the walk.
   - Ends that go into the ground take 0.45 m, which is drawn, not measured. `gutter` is the strip of concrete at the curb's
-    foot, 0.3 m, in Real materials only. The loose barrier blocks were placed one by one from the aerial photo; one south of
-    Lot A is in shade and less sure.
+    foot, 0.3 m, in Real materials only. It goes on from one curb to the next, and narrows to nothing over 1.2 m where no
+    other goes on. That end is drawn, not measured: the aerial photos do not tell a gutter from the asphalt. The loose
+    barrier blocks were placed one by one from the aerial photo; one south of Lot A is in shade and less sure.
   - Curbs show from zoom 16.7, not over satellite images, and in a past year only where the ground beside them was there,
     without the slopes and the gutter. Simple has them in one pale colour; the painted ones have their paint in Real materials.
   - Neither end of the crosswalk to Lot B (`health-crossing`) has a dip, nor has the north end of `west-crossing`. The blue
@@ -3896,12 +3904,19 @@ in tenths of a metre east and north of a point on campus. `campusSite.ts` reads 
 UNBC's overhead map of March 2026 and its parking maps, and set on the ground by the
 corners of the buildings and by aerial photos. No imagery is in the repo. The Maintenance Building was moved to where the
 photos show it.
-In December 2026 every row of stalls was set on the painted lines of the aerial photos again. UNBC's overhead map
-draws a row of stalls as a box, and those boxes had been taken for kerbs, which doubled many rows. Each half of a row
-was then fitted by itself, as its two ends are not always painted at the same angle, and the line round the outside
-of a lot came out. `kerbs` now holds only the planted islands between the stalls.
+In December 2026 every row of stalls was set on the painted lines of the aerial photos, first line by line, then as whole
+rows. Fitted one by one and rounded to 0.1 m, the two halves of a double row missed each other and the line between them.
+Now a row is one fit to all its paint in the photos of 2018 to 2026: an even step, one length and one angle rule along a
+straight or evenly curved line. A double row's lines go straight through the line between them, which both halves share.
+A row along a kerb starts on that kerb, and a stall between short lines is a T or L whose parts join. What the photos show
+as uneven stayed so: a longer or turned line at some row ends, the fan in Lot A. Where a line was
+painted again in another place (one hatched space in the west lot, one at the Childcare Centre),
+the newest photo counts. The numbers are in tenths of a metre with one decimal.
+`kerbs` holds the closed planted islands, on the line of their curb in `campus-curbs.json`, for the count of the stalls and the
+printed map. The map draws the islands' edges as curbs only. `unpainted` lists the lines, by their place in `lines`, that
+only run along a curb: they close a stall for the count and are not drawn as paint. Tests hold all of this.
 
-- **On the map** `ParkingStalls.tsx` draws the stalls and the planted islands from zoom 16.5.
+- **On the map** `ParkingStalls.tsx` draws the painted lines and stripes from zoom 16.5.
   `keepOnGround` keeps them before the floors and buildings.
 - **How many there are** `stallsOf` in `parkingStalls.ts` counts the stalls of a lot from its lines, so the count follows
   the drawing. A stall is the space between two lines side by side, or between two short ticks along a kerb. In December
@@ -3916,9 +3931,10 @@ of a lot came out. `kerbs` now holds only the planted islands between the stalls
   City's aerial photos of 2018, 2023 and 2026, moved about a metre so that the photos' stalls in the Residence Parking Lot
   lie on ours. They are good to about 0.2 m. The Residence Court row was there in 2003, the other by 2006.
 - **Each line against the paint** In December 2026 every stall line was compared with the City's photo of 2026, with 2018,
-  2020 and 2023 where a car or shade hid it. Lines are good to about 0.3 m. A line with no paint stays only along a kerb that
-  closes a row. `notStalls` marks a gap that is no stall (the ramp in Lot A's north kerb), `alsoStalls` a stall with a line on
-  one side only (the two ends of the Power Plant row), and `yellow` the striped patches painted yellow, which Real materials
+  2020 and 2023 where a car or shade hid it. Lines are good to about 0.3 m. Where a gutter runs along the
+  kerb the paint starts 0.3 to 0.5 m from it, and most lines are drawn on to the kerb all the same. In the west row of Lot C
+  it starts 0.55 m out, and is drawn so. A line with no paint stays only along a kerb that closes a row, in `unpainted`.
+  `notStalls` marks a gap that is no stall (the ramp in Lot A's north kerb), `alsoStalls` a stall with a line on one side only (the two ends of the Power Plant row), and `yellow` the striped patches painted yellow, which Real materials
   shows in yellow. The Power Plant row was there by 2006, the Building 10 loop's by 2010.
 - **Stalls along the Ring Road** are in two places only: five by the Library (20 minutes at most, says the sign; painted by
   2006) and two near Neyoh, south of the road to the Power Plant (by 2018). Each is closed by short white lines from the kerb with a T

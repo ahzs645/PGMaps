@@ -12,7 +12,7 @@ import { useDark } from './useDark'
 
 const SOURCE = 'parking-stalls'
 
-/** Every lot's painted lines, stripes and planted islands, once the map is close enough to tell them apart. */
+/** Every lot's painted lines and stripes, once the map is close enough to tell them apart. */
 export function ParkingStalls({ colour, without }: { colour: string; without?: ReadonlySet<string> }) {
   const { map, isLoaded } = useMap()
   // Once near, the drawing stays: the layer has its own smallest zoom.
