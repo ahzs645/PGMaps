@@ -32,7 +32,7 @@ describe('visits', () => {
     expect(readVisits(file, 'tree_visit')).toEqual([])
   })
   it('reads a visit made with the curb form under its first name', () => {
-    const [visit] = openVisits(serializeNotes([note('a')]).replaceAll('curb', 'kerb'))
+    const [visit] = openVisits(serializeNotes([note('a')]).replace(/curb/g, 'kerb'))
     expect(visit).toMatchObject({ form: 'curb_visit@1', answers: { visit: '2027-05-01', curb: 'raised' } })
     expect(visit.answers).not.toHaveProperty('kerb')
   })
