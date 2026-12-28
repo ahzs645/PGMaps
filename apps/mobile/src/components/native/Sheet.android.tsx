@@ -212,7 +212,6 @@ export function Sheet(props: SheetProps) {
       full={props.full}
       locked={props.locked}
       onClose={props.onClose}
-      containerColor={props.containerColor}
       // The map above is part of what is read: a scrim would change the colours its legend explains.
       scrimColor={props.reader || props.onRest ? 'transparent' : undefined}
     >
@@ -230,10 +229,9 @@ function ModalSheet({
   full,
   locked,
   onClose,
-  containerColor,
   scrimColor,
   children,
-}: Pick<SheetProps, 'visible' | 'full' | 'locked' | 'onClose' | 'containerColor' | 'children'> & {
+}: Pick<SheetProps, 'visible' | 'full' | 'locked' | 'onClose' | 'children'> & {
   scrimColor?: string
 }) {
   const host = useHostTheme()
@@ -275,7 +273,6 @@ function ModalSheet({
           dismissed((n) => n + 1)
         }}
         skipPartiallyExpanded={full}
-        containerColor={containerColor}
         scrimColor={scrimColor}
         // With something to lose the sheet stays put: only Close and Back ask, over the sheet. An alert
         // asked for once the sheet had gone down was under it when it came back.

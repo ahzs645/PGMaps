@@ -1,5 +1,6 @@
 import { ColorField } from '@/components/ui/color-field'
 import { MapLegendPanel } from '@/components/ui/map-panels'
+import { NOT_DETECTED } from '@/lib/drillholes/grades'
 import { rangeOf, type Key } from './paints'
 import { rockFill } from './patterns'
 import type { RockColors } from './useRockColors'
@@ -8,7 +9,7 @@ import type { RockColors } from './useRockColors'
 export function ViewKey({ name, keys, rocks }: { name: string; keys: readonly Key[]; rocks: RockColors }) {
   const grades = keys.filter(({ least }) => least)
   const rock = keys.filter(({ group }) => group !== undefined)
-  const measured = grades.slice(1)
+  const measured = grades.filter(({ least }) => least !== NOT_DETECTED)
   return (
     <MapLegendPanel
       width="fit"

@@ -1,15 +1,17 @@
 import { memo, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Modal, StyleSheet, Text, View } from 'react-native'
+import { strFromU8 } from 'fflate'
+import { ActivityIndicator, Alert, Modal, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { DomWebView } from '@expo/dom-webview'
 import { skiMapPath, type SkiSelection, type SkiTool } from '@/pages/dev-ski-hills/fieldMap'
-import { skiDestinations } from '@/pages/dev-ski-hills/skiDestinations'
+import { hasRide, skiMaps } from '@/pages/dev-ski-hills/skiDestinations'
 import { confirmRoute } from './saveRoute'
 import { ActionButton, mapHeader, RoundButton } from '../components/MapChrome'
 import { useTheme } from '../components/theme'
 import { useLiveAction } from '../components/useLiveAction'
 import { site, withBase } from '../maps/source'
-import { readSkiMessage } from './online'
+import { onHill, readSkiMessage } from './online'
+import { openHillFiles } from './storage'
 
 type Props = {
   initial: SkiSelection
@@ -86,12 +88,18 @@ export function OnlineSkiMap({ initial, tool, close }: Props) {
     if (message.type === 'loaded') setState('ready')
     if (message.type === 'selection') select(message.selection)
     if (message.type !== 'route' || message.hill !== selection.hill || reviewing.current) return
-    const { route } = message
+    const { hill, route } = message
     reviewing.current = true
     const done = () => {
       reviewing.current = false
     }
-    confirmRoute(route, done)
+    void openHillFiles(hill, new AbortController().signal)
+      .then((files) => files.bytes('map.json'))
+      .then((bytes) => (onHill(route, JSON.parse(strFromU8(bytes))) ? confirmRoute(route, done) : done()))
+      .catch(() => {
+        done()
+        Alert.alert('Could not check this route', 'Check your connection and save it again.')
+      })
   })
   return (
     <Modal
@@ -108,7 +116,7 @@ export function OnlineSkiMap({ initial, tool, close }: Props) {
               numberOfLines={1}
               style={{ flex: 1, textAlign: 'center', color: theme.label, fontWeight: '600', fontSize: 17 }}
             >
-              {skiDestinations[selection.hill].name}
+              {skiMaps[selection.hill].name}
             </Text>
             <RoundButton symbol="retry" label="Reload ski map" onPress={retry} />
           </View>
@@ -145,13 +153,19 @@ export function OnlineSkiMap({ initial, tool, close }: Props) {
                 ) : (
                   <>
                     <Text style={{ color: theme.label, textAlign: 'center' }}>
-                      Couldn’t open the online map. Check your connection or return to the trail map for offline trails
-                      and profiles.
+                      Couldn’t open the online map.{' '}
+                      {hasRide(initial.hill)
+                        ? 'Check your connection or return to the trail map.'
+                        : 'This Nordic trail map requires a connection.'}
                     </Text>
                     <ActionButton label="Try again" symbol="retry" onPress={retry} />
                   </>
                 )}
-                <ActionButton label="Back to trail map" symbol="pack" onPress={back} />
+                <ActionButton
+                  label={hasRide(initial.hill) ? 'Back to trail map' : 'Back to maps'}
+                  symbol="pack"
+                  onPress={back}
+                />
               </View>
             )}
           </View>

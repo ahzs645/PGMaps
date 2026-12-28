@@ -1,12 +1,13 @@
 // Pass an Expo export folder. Simulate only the Expo native message bridge, with the network disabled.
-// The HTML, JavaScript, styles, parser, renderer, controls and hill data are the shipped ones.
+// The HTML, JavaScript, styles, parser, renderer and controls are the shipped ones. The hill's files are the ones the
+// site publishes for Field.
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
 import { tsImport } from 'tsx/esm/api'
+import { hillSources } from './build-field-files.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 const output = resolve(process.argv[2] ?? 'apps/mobile/dist')
@@ -15,38 +16,12 @@ const files = readdirSync(bundle)
 const script = files.find((f) => f.endsWith('.js') && readFileSync(join(bundle, f), 'utf8').includes('ride-canvas'))
 const pageFile = files.find((f) => f.endsWith('.html') && readFileSync(join(bundle, f), 'utf8').includes(script))
 assert(script && pageFile, 'Missing exported ski ride')
-const pin = JSON.parse(readFileSync(join(root, 'apps/mobile/src/ski/packages.json'), 'utf8'))
 const shared = (file) => tsImport(join(root, 'src/pages/dev-ski-hills', file), import.meta.url)
 const { skiDestinations } = await shared('skiDestinations.ts')
 const { skiHillPlace } = await shared('skiHill.ts')
 const { RIDE_DEFAULT_CONDITIONS } = await shared('rideEngines.ts')
 const registry = JSON.parse(readFileSync(join(root, 'scripts/ski-hills/hills.json'), 'utf8'))
 const hills = Object.values(skiDestinations).map(({ id, ride }) => [id, ride.package])
-// Read the bytes from the release export so a missing Metro require or
-// an unshipped binary fails even when a developer has the vendor checkout.
-const { fileMetadata } = JSON.parse(readFileSync(join(output, 'metadata.json'), 'utf8'))
-const shipped = new Map()
-for (const [platform, { assets }] of Object.entries(fileMetadata)) {
-  if (!['ios', 'android'].includes(platform)) continue
-  const elevation = assets.filter((a) => a.ext === 'pmtiles')
-  assert.equal(elevation.length, hills.length, platform + ' requires an elevation archive for each hill')
-  for (const asset of elevation)
-    assert.equal(readFileSync(join(output, asset.path)).subarray(0, 7).toString(), 'PMTiles')
-  const files = new Map(
-    assets
-      .filter((a) => a.ext === 'ski')
-      .map((a) => {
-        const bytes = readFileSync(join(output, a.path))
-        return [createHash('sha256').update(bytes).digest('hex'), bytes]
-      }),
-  )
-  for (const data of Object.values(pin.packages))
-    for (const [name, file] of Object.entries(data)) {
-      assert(files.has(file.sha256), platform + ' lacks verified ' + name)
-      shipped.set(file.sha256, files.get(file.sha256))
-    }
-}
-assert(shipped.size, 'No hill packages in export')
 const browser = await chromium.launch({
   ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
   args: ['--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
@@ -73,16 +48,15 @@ try {
       errors.push(e.message)
       console.error(e.message.slice(0, 200))
     })
+    const sources = hillSources(id, folder)
+    const rideFiles = Object.keys(sources).filter((name) => name.startsWith('ride/'))
     await page.exposeFunction('readLocal', (name) => {
-      const file = pin.packages[folder][name]
-      assert(file && file.sha256)
-      const bytes = process.argv[3] ? readFileSync(join(process.argv[3], folder, name)) : shipped.get(file.sha256)
-      assert.equal(createHash('sha256').update(bytes).digest('hex'), file.sha256)
+      assert(sources[name], 'The ride asked for ' + name)
       seen.push(name)
-      return bytes.toString('base64')
+      return sources[name].toString('base64')
     })
     await page.addInitScript(
-      ({ id, run, place, conditions }) => {
+      ({ id, run, place, conditions, names }) => {
         // The native controls can work even when the ride silently falls back to synthesis.
         const decode = AudioContext.prototype.decodeAudioData
         AudioContext.prototype.decodeAudioData = async function (...args) {
@@ -95,6 +69,7 @@ try {
           props: {
             id,
             run,
+            names,
             place,
             conditions,
             active: true,
@@ -129,7 +104,13 @@ try {
           },
         }
       },
-      { id, run: run.id, place: skiHillPlace(hill), conditions: RIDE_DEFAULT_CONDITIONS },
+      {
+        id,
+        run: run.id,
+        place: skiHillPlace(hill),
+        conditions: RIDE_DEFAULT_CONDITIONS,
+        names: rideFiles.map((name) => name.slice(5)),
+      },
     )
     // Hold the sun at local midday so the reference views are readable on night runs.
     await page.clock.setFixedTime(new Date('2026-12-17T20:05:00Z'))
@@ -137,7 +118,7 @@ try {
     await page.waitForFunction(() => ['ready', 'failed'].includes(window.lastReport?.[0]), null, { timeout: 30000 })
     const report = await page.evaluate(() => window.lastReport)
     assert.equal(report[0], 'ready', report[1])
-    assert.deepEqual(seen.sort(), Object.keys(pin.packages[folder]).sort())
+    assert.deepEqual(seen.sort(), ['map.json', ...rideFiles].sort())
     await page.waitForSelector('.ride-root .ride-canvas')
     const name = await page.locator('.hud-run-value').innerText()
     assert.equal(name.toLowerCase(), run.name.toLowerCase())

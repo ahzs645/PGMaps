@@ -6,8 +6,7 @@ import { profileFigure } from '@/lib/mapApps/seriesFigure'
  * The numbers are `@/lib/activity`'s, the same as the web's.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, View } from 'react-native'
-import { requireNativeView, requireOptionalNativeModule } from 'expo'
+import { Alert } from 'react-native'
 import { FieldGroup, ListItem, Picker, RNHostView, Switch, Text } from '@expo/ui'
 import { RECORDING_ACTIVITIES, type RecordingActivity } from '@/lib/activity/activities'
 import { FIX_POLICIES, FIX_POLICY_IDS, fixPolicy, liveGapSeconds, type FixPolicyId } from '@/lib/activity/fixPolicy'
@@ -43,13 +42,7 @@ import { Supporting } from '../components/native/Supporting'
 import { useTheme } from '../components/theme'
 import type { Survey } from '../field/survey'
 import TrackGraphDOM from '../widgets/TrackGraphDOM'
-
-// As the trail sheet: keep the sheet's pan out of chart touches where the dev client has the native view.
-const nativeTouch = !!requireOptionalNativeModule('PGMapsProfileTouch')
-/** Keeps a chart's drags from moving the sheet; the library's route profile uses it too. */
-export const ProfileTouch = nativeTouch
-  ? requireNativeView<React.ComponentProps<typeof View>>('PGMapsProfileTouch')
-  : View
+import { ProfileTouch } from '../components/ProfileTouch'
 
 export type SaveActivitySettings = (patch: Partial<ActivitySettings>) => void
 

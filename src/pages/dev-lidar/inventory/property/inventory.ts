@@ -1,3 +1,6 @@
+import { EMPTY_REVIEW, type TreeReview } from '../types'
+import { assessStem, type StemAssessment } from '../stems/assessment'
+import type { Fits } from '../stems/scan'
 import clip from 'polygon-clipping'
 import { buck, exampleSorts, type Product } from '@/lib/forestry/timberVolume/taper/bucking'
 import {
@@ -46,6 +49,8 @@ export const defaults = {
 export type Settings = typeof defaults
 type Support = 'modelled' | 'open' | 'missing' | 'uncertain'
 interface Tree extends Peak {
+  stem: StemAssessment
+  observations: TreeReview
   key: string
   cell: string
   xy: XY
@@ -137,7 +142,27 @@ function tree(s: Surface, p: Peak, cell: string, xy: XY, model: Forest, settings
     zone = settings.zone || v?.zone || ''
   const fit = diameter(model, p)
   const cut = species && zone ? buck({ species, bec: zone, dbhCm: fit.dbh, heightM: p.h }, settings.sorts) : null
-  return { ...p, ...fit, mass: null, key: 'T' + p.pixel, cell, xy, species, zone, cut }
+  const stem = assessStem({
+    height: p.h,
+    area: p.area,
+    width: Math.sqrt((4 * p.area) / Math.PI),
+    boundary: !!p.clipped,
+    review: EMPTY_REVIEW,
+    model,
+  })
+  return {
+    ...p,
+    ...fit,
+    stem,
+    observations: EMPTY_REVIEW,
+    mass: null,
+    key: 'T' + p.pixel,
+    cell,
+    xy,
+    species,
+    zone,
+    cut,
+  }
 }
 export function runInventory(s: Surface, shape: Shape, model: Forest, settings: Settings) {
   frame(shape)
@@ -242,9 +267,46 @@ export function runInventory(s: Surface, shape: Shape, model: Forest, settings: 
   const stands = groups.map((g) => ({ id: g.id, shape: g.shape, summary: roll(g.cells)! }))
   const property = roll(cells)
   const reconstructed = reconstruct(cells, settings)
-  return { s, shape, cells, stands, property, reconstructed, settings, review: recover(s, cells, tops.keys()) }
+  const stemModel = { diameter: model.diameter, limits: model.limits }
+  return {
+    s,
+    shape,
+    cells,
+    stands,
+    property,
+    reconstructed,
+    settings,
+    stemModel,
+    review: recover(s, cells, tops.keys()),
+  }
 }
 export type Inventory = ReturnType<typeof runInventory>
+
+/** Attach evidence to the exact run that supplied the candidate. Never re-buck
+ * logs or re-estimate stand stock from an inspection overlay. */
+export function withStemEvidence(data: Inventory, reviews: Record<string, TreeReview>, fits?: Fits): Inventory {
+  if (!fits && !Object.keys(reviews).length) return data
+  const cells = data.cells.map((c) => ({
+    ...c,
+    trees: c.trees.map((t) => {
+      const fit = fits?.[t.key],
+        observations = reviews[t.key] ?? EMPTY_REVIEW
+      if (!fit && !reviews[t.key]) return t
+      const stem = assessStem({
+        height: t.h,
+        area: t.area,
+        width: Math.sqrt((4 * t.area) / Math.PI),
+        boundary: !!t.clipped,
+        review: observations,
+        model: data.stemModel,
+        fit,
+      })
+      return { ...t, stem, observations }
+    }),
+  }))
+  return { ...data, cells }
+}
+
 // A separate hypothetical cut from class means and stand composition. Never add this to mapped logs.
 function reconstruct(cells: Cell[], settings: Settings) {
   const rows = []

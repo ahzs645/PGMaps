@@ -141,7 +141,7 @@ export interface PointForecast {
 
 export const POINT_FORECAST_UNAVAILABLE = 'The forecast for this point could not be read.'
 
-const numberAt = (values: unknown, index: number): number | null => {
+export const numberAt = (values: unknown, index: number): number | null => {
   if (!Array.isArray(values)) return null
   const value: unknown = values[index]
   return typeof value === 'number' && Number.isFinite(value) ? value : null
@@ -195,7 +195,7 @@ const wallClock = (ms: number) => new Date(ms).toISOString().slice(0, 16)
  * British Columbia at GMT-7 in December 2026); the device's only adds the changes. Strings (an answer without
  * `timeformat`) are Open-Meteo's own one-offset labels, kept as they were.
  */
-function hourTimes(record: Record<string, unknown>, times: unknown[]): ({ time: string; at: number } | null)[] {
+export function hourTimes(record: Record<string, unknown>, times: unknown[]): ({ time: string; at: number } | null)[] {
   const offset = (typeof record.utc_offset_seconds === 'number' ? record.utc_offset_seconds : 0) * 1000
   const current = (record.current as Record<string, unknown> | undefined)?.time
   const firstInstant = times.find((t): t is number => typeof t === 'number' && Number.isFinite(t))

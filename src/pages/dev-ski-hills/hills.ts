@@ -1,4 +1,4 @@
-import { skiDestinations } from './skiDestinations'
+import { skiMaps } from './skiDestinations'
 import type { ForestZone } from './rideForest'
 import type { TerrainBand } from './terrainOptions'
 /**
@@ -24,7 +24,7 @@ function required(file: string) {
   return url
 }
 
-export const HILLS = Object.values(skiDestinations).map((hill) => ({
+export const SKI_MAPS = Object.values(skiMaps).map((hill) => ({
   ...hill,
   url: required(hill.id + '.json'),
   coverUrl: required(hill.id + '-cover.webp'),
@@ -36,10 +36,13 @@ export const HILLS = Object.values(skiDestinations).map((hill) => ({
   /** The mountains for 50 km round, for the poster's horizon. */
   landUrl: required(hill.id + '-land.bin'),
   reportUrl: assets['./data/' + hill.id + '-report.json'] ?? null,
-})) satisfies ReadonlyArray<{ ride: RideEntry; terrainBand: TerrainBand }>
+})) satisfies ReadonlyArray<{ ride: RideEntry | null; terrainBand: TerrainBand }>
+
+/** Only the downhill maps have a router and a Field ride package. */
+export const HILLS = SKI_MAPS.filter((hill) => hill.ride !== null)
 
 export const trailPictureUrl = required
 
 export type HillId = (typeof HILLS)[number]['id']
 
-export const hillById = (id: string | null) => (id === null ? HILLS[0] : HILLS.find((hill) => hill.id === id))
+export const hillById = (id: string | null) => (id === null ? HILLS[0] : SKI_MAPS.find((hill) => hill.id === id))

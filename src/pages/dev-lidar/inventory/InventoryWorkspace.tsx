@@ -1,3 +1,9 @@
+import { useSearchParams } from 'react-router-dom'
+import { createComparisonLink } from '../comparisons/ComparisonMap'
+import { stemPairs, stemThemes } from './stems/themes'
+import { changed, StemPanel } from './stems/StemPanel'
+import { StemTable } from './stems/StemTable'
+import { useStemScans } from './stems/useStemScans'
 import { useHybridImport } from './HybridInventory'
 import { splitFamily } from './refinement'
 import { supportedInventory } from './experimental'
@@ -40,6 +46,7 @@ import { parseReviews, reviewManifest } from './reviews'
 const REVIEW_QUEUE: TreeReview['status'][] = ['unreviewed', 'split', 'merged', 'excluded', 'accepted']
 const TABLE_TABS = [
   { value: 'stand', label: 'Stand & size classes' },
+  { value: 'stems', label: 'Stem checks' },
   { value: 'compare', label: 'Compare methods' },
   { value: 'returns', label: 'Return structure' },
   { value: 'review', label: 'Review queue' },
@@ -95,21 +102,25 @@ export function InventoryViews({
   hybrid?: ReturnType<typeof useHybridImport>
 }) {
   const mobile = useIsMobile()
+  const [params] = useSearchParams()
+  const startStems = params.get('stems') === '1'
+  const scans = useStemScans(data)
   const [method, setMethod] = useState('foresttools-base'),
     [areaId, setAreaId] = useState(
-      [...data.support.features].sort(
-        (a, b) => Number(b.properties?.returns ?? 0) - Number(a.properties?.returns ?? 0),
-      )[0].properties?.id as string,
+      startStems
+        ? 'all'
+        : ([...data.support.features].sort(
+            (a, b) => Number(b.properties?.returns ?? 0) - Number(a.properties?.returns ?? 0),
+          )[0].properties?.id as string),
     ),
     [custom, setCustom] = useState<InventoryPolygon | null>(null),
     [drawing, setDrawing] = useState(false),
     [vertices, setVertices] = useState<[number, number][]>([]),
     [message, setMessage] = useState(''),
-    [selected, setSelected] = useState(''),
-    [colour, setColour] = useState('height'),
-    [sideTab, setSideTab] = useState('tree'),
-    [tableTab, setTableTab] = useState<TableTab>('stand'),
-    [showPoints, setShowPoints] = useState(!mobile),
+    [colour, setColour] = useState(startStems ? 'stemDelta' : 'height'),
+    [sideTab, setSideTab] = useState(startStems ? 'stems' : 'tree'),
+    [tableTab, setTableTab] = useState<TableTab>(startStems ? 'stems' : 'stand'),
+    [showPoints, setShowPoints] = useState(!mobile && !startStems),
     [panel, setPanel] = useState(true),
     [rules, setRules] = useState<InventoryRules>(DEFAULT_RULES),
     [search, setSearch] = useState(''),
@@ -137,9 +148,15 @@ export function InventoryViews({
   const polygon =
     custom ?? (areaId === 'all' ? null : (processing.support.features.find((f) => f.properties?.id === areaId) ?? null))
   const rows = useMemo(
-    () => inventoryRows(data, method, rules, reviews, polygon),
-    [data, method, rules, reviews, polygon],
+    () => inventoryRows(data, method, rules, reviews, polygon, scans.fits),
+    [data, method, rules, reviews, polygon, scans.fits],
   )
+  // Keep the all-core counts in the comparison link, but start close enough
+  // to see a disagreement. Normal inventory links retain the busiest core.
+  const [selected, setSelected] = useState(() =>
+    startStems ? ((rows.find(changed) ?? rows.find((r) => r.stem.delta !== null))?.tree.properties.id ?? '') : '',
+  )
+  const [focus, setFocus] = useState(selected)
   const lookup = useMemo(() => {
     const query = search.trim()
     if (!query.includes(':')) return null
@@ -150,7 +167,22 @@ export function InventoryViews({
       return { p, reason: 'Hidden by the height or point filter' }
     return { p, reason: drawing ? 'Finish drawing before switching candidates' : '' }
   }, [data, search, rows, custom, rules, drawing])
-  const active = rows.find((r) => r.tree.properties.id === selected) ?? rows[0] ?? null
+  const active =
+    rows.find((r) => r.tree.properties.id === selected) ??
+    (sideTab === 'stems' ? rows.find((r) => r.stem.delta !== null) : undefined) ??
+    rows[0] ??
+    null
+  const stems = useMemo(
+    () =>
+      rows.map((r) => ({
+        id: r.tree.properties.id,
+        label: r.tree.properties.chunk + ' / #' + r.tree.properties.label,
+        stem: r.stem,
+        review: r.review,
+      })),
+    [rows],
+  )
+  const activeId = active?.tree.properties.id ?? ''
   const related = useMemo(
     () =>
       active
@@ -161,10 +193,12 @@ export function InventoryViews({
     [active, data, polygon, rules.minHeight],
   )
   const totals = useMemo(() => summarizeInventory(rows, processing, polygon, rules), [rows, processing, polygon, rules])
-  const features = useMemo(
-    () => inventoryMapFeatures(rows, colour, active?.tree.properties.id ?? ''),
-    [rows, colour, active],
+  const pair = stemPairs[colour]
+  const maps = useMemo(
+    () => (pair?.maps ?? [colour]).map((key) => ({ key, features: inventoryMapFeatures(rows, key, activeId) })),
+    [activeId, rows, colour, pair],
   )
+  const pointView = showPoints && !pair
   const refs = useMemo<FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
@@ -177,7 +211,7 @@ export function InventoryViews({
           ? [
               {
                 ...polygon,
-                properties: { id: 'Inventory selection', colour: INVENTORY_SELECTION_COLOUR, selected: true },
+                properties: { id: 'Inventory selection', colour: INVENTORY_SELECTION_COLOUR },
               },
             ]
           : []),
@@ -210,12 +244,41 @@ export function InventoryViews({
       Math.max(...c.map((p) => p[1])),
     ]
   }, [polygon, data.bounds])
-  const centre: [number, number] = [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2]
-  const points = useInventoryPoints(data, showPoints ? (active?.tree ?? null) : null)
+  const target = rows.find((r) => r.tree.properties.id === focus)?.tree.properties
+  const centre = useMemo<[number, number]>(
+    () => (target ? [target.lon, target.lat] : [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2]),
+    [bounds, target],
+  )
+  const frameKey = pair ? [...bounds, target?.id, fit].join('/') : null
+  const liveCamera = useMemo(() => (frameKey ? createComparisonLink() : undefined), [frameKey])
+  const points = useInventoryPoints(data, pointView ? (active?.tree ?? null) : null)
   const choose = (id: string) => {
     setSelected(id)
-    setSideTab('tree')
+    if (sideTab !== 'stems') setSideTab('tree')
     setPanel(true)
+  }
+  const openStem = (id: string) => {
+    setSideTab('stems')
+    setPanel(true)
+    setSelected(id)
+    setFocus(id)
+    setFit((n) => n + 1)
+  }
+  const switchTab = (value: string) => {
+    setSideTab(value)
+    if (value === 'stems') {
+      if (!stemThemes[colour] && !pair) setColour('stemDelta')
+      setShowPoints(false)
+      setTableTab('stems')
+    }
+  }
+  const paint = (value: string) => {
+    setColour(value)
+    if (stemThemes[value] || stemPairs[value]) {
+      setSideTab('stems')
+      setTableTab('stems')
+      setShowPoints(false)
+    }
   }
   const patch = (p: Partial<InventoryRules>) => setRules((old) => ({ ...old, ...p }))
   const review = (p: Partial<TreeReview>) => {
@@ -235,6 +298,7 @@ export function InventoryViews({
         setDrawing(false)
         setVertices([])
         setSelected('')
+        setFocus('')
       } else setReviews(parseReviews(JSON.parse(text), data))
       setMessage('')
     } catch (e) {
@@ -248,6 +312,7 @@ export function InventoryViews({
       setDrawing(false)
       setVertices([])
       setSelected('')
+      setFocus('')
       setMessage('')
     } catch (e) {
       setMessage(String(e))
@@ -276,7 +341,7 @@ export function InventoryViews({
       onSidebarOpenChange={setPanel}
       mobilePeekSubtitle={`${totals.candidates} candidates · ${number(totals.covered_ha, 3)} ha`}
       reserveMobileSheet
-      metadata={<InventorySidebarTabs sideTab={sideTab} setSideTab={setSideTab} />}
+      metadata={<InventorySidebarTabs sideTab={sideTab} setSideTab={switchTab} />}
       sidebar={
         <>
           <SidebarSection title="Inventory" subtitle="Preliminary detected candidates · not a census">
@@ -291,6 +356,7 @@ export function InventoryViews({
                     setAreaId('all')
                   setMethod(e.target.value)
                   setSelected('')
+                  setFocus('')
                 }}
               >
                 {data.methods.map((m) => (
@@ -309,6 +375,7 @@ export function InventoryViews({
                   setVertices([])
                   setDrawing(false)
                   setSelected('')
+                  setFocus('')
                 }}
               >
                 <option value="all">All {processing.support.features.length} processed cores</option>
@@ -323,7 +390,7 @@ export function InventoryViews({
                 label="Colour"
                 aria-label="Inventory map colour"
                 value={colour}
-                onChange={(e) => setColour(e.target.value)}
+                onChange={(e) => paint(e.target.value)}
               >
                 {INVENTORY_COLOUR_OPTIONS.map(({ value, label }) => (
                   <option key={value} value={value}>
@@ -333,80 +400,98 @@ export function InventoryViews({
               </SelectField>
             </div>
           </SidebarSection>
-          <section className="border-b border-border px-4 py-3" aria-label="Inventory summary">
-            <ReadoutGrid
-              className="min-w-[16rem] flex-1"
-              minColumnWidth="10rem"
-              items={[
-                { label: 'Candidates', value: totals.candidates },
-                {
-                  label: 'Supported',
-                  title: 'Supported (processed) area',
-                  value: `${number(totals.covered_ha, 3)} ha`,
-                },
-                {
-                  label: 'Density',
-                  title: 'Candidates per supported hectare',
-                  value: `${number(totals.trees_ha)} /ha`,
-                },
-                totals.coverage < 0.999 && {
-                  label: 'Covered',
-                  title: 'Share of the requested area that was processed',
-                  value: `${number(totals.coverage * 100)}%`,
-                  tone: 'warning',
-                },
-                totals.coverage < 0.999 && {
-                  label: 'Unprocessed',
-                  value: `${number(totals.requested_ha - totals.covered_ha, 3)} ha`,
-                  tone: 'warning',
-                },
-                {
-                  label: 'Merch. known',
-                  title: 'Known modelled merchantable volume',
-                  value: `${number(totals.merchant_m3, 2)} m³`,
-                },
-                { label: 'Volume known', value: `${totals.known_volume}/${totals.candidates}` },
-                {
-                  label: 'Recovered',
-                  title: 'Recovered-volume scenario',
-                  value: `${number(totals.recovered_m3, 2)} m³`,
-                },
-              ]}
-            />
-          </section>
-          <InventorySidebar
-            data={processing}
-            sideTab={sideTab}
-            rows={rows}
-            choose={choose}
-            related={related}
-            core={points.core}
-            visible={(p) =>
-              p.height_m >= rules.minHeight &&
-              (p.point_count == null || p.point_count >= rules.minPoints) &&
-              containsTree(custom, p.lon, p.lat)
-            }
-            compare={(p) => {
-              setMethod(p.method)
-              choose(p.id)
-            }}
-            active={active}
-            review={review}
-            rules={rules}
-            patch={patch}
-            totals={totals}
-            lookup={lookup}
-            openLookup={() => {
-              if (!lookup || lookup.reason) return
-              const { p } = lookup
-              if (!custom && areaId !== 'all') setAreaId(p.chunk)
-              setMethod(p.method)
-              setSearch('')
-              choose(p.id)
-            }}
-            search={search}
-            setSearch={setSearch}
-          />
+          {sideTab === 'stems' ? (
+            <div role="tabpanel" id="inventory-side-panel-stems" aria-labelledby="inventory-side-tab-stems">
+              <SidebarSection title="Stem comparison">
+                <StemPanel
+                  items={stems}
+                  selected={activeId}
+                  pick={openStem}
+                  review={review}
+                  scans={scans}
+                  factor={rules.dbhFactor}
+                  zoom={() => openStem(activeId)}
+                />
+              </SidebarSection>
+            </div>
+          ) : (
+            <>
+              <section className="border-b border-border px-4 py-3" aria-label="Inventory summary">
+                <ReadoutGrid
+                  className="min-w-[16rem] flex-1"
+                  minColumnWidth="10rem"
+                  items={[
+                    { label: 'Candidates', value: totals.candidates },
+                    {
+                      label: 'Supported',
+                      title: 'Supported (processed) area',
+                      value: `${number(totals.covered_ha, 3)} ha`,
+                    },
+                    {
+                      label: 'Density',
+                      title: 'Candidates per supported hectare',
+                      value: `${number(totals.trees_ha)} /ha`,
+                    },
+                    totals.coverage < 0.999 && {
+                      label: 'Covered',
+                      title: 'Share of the requested area that was processed',
+                      value: `${number(totals.coverage * 100)}%`,
+                      tone: 'warning',
+                    },
+                    totals.coverage < 0.999 && {
+                      label: 'Unprocessed',
+                      value: `${number(totals.requested_ha - totals.covered_ha, 3)} ha`,
+                      tone: 'warning',
+                    },
+                    {
+                      label: 'Merch. known',
+                      title: 'Known modelled merchantable volume',
+                      value: `${number(totals.merchant_m3, 2)} m³`,
+                    },
+                    { label: 'Volume known', value: `${totals.known_volume}/${totals.candidates}` },
+                    {
+                      label: 'Recovered',
+                      title: 'Recovered-volume scenario',
+                      value: `${number(totals.recovered_m3, 2)} m³`,
+                    },
+                  ]}
+                />
+              </section>
+              <InventorySidebar
+                data={processing}
+                sideTab={sideTab}
+                rows={rows}
+                choose={choose}
+                related={related}
+                core={points.core}
+                visible={(p) =>
+                  p.height_m >= rules.minHeight &&
+                  (p.point_count == null || p.point_count >= rules.minPoints) &&
+                  containsTree(custom, p.lon, p.lat)
+                }
+                compare={(p) => {
+                  setMethod(p.method)
+                  choose(p.id)
+                }}
+                active={active}
+                review={review}
+                rules={rules}
+                patch={patch}
+                totals={totals}
+                lookup={lookup}
+                openLookup={() => {
+                  if (!lookup || lookup.reason) return
+                  const { p } = lookup
+                  if (!custom && areaId !== 'all') setAreaId(p.chunk)
+                  setMethod(p.method)
+                  setSearch('')
+                  choose(p.id)
+                }}
+                search={search}
+                setSearch={setSearch}
+              />
+            </>
+          )}
         </>
       }
     >
@@ -423,7 +508,10 @@ export function InventoryViews({
           setCustom={setCustom}
           setAreaId={setAreaId}
           setSelected={setSelected}
-          fit={() => setFit((n) => n + 1)}
+          fit={() => {
+            setFocus('')
+            setFit((n) => n + 1)
+          }}
           rows={rows}
           data={processing}
           rules={rules}
@@ -439,8 +527,11 @@ export function InventoryViews({
               icon: Boxes,
               iconOrder: 6,
               menuOrder: 12,
-              pressed: showPoints,
-              onSelect: () => setShowPoints(!showPoints),
+              pressed: pointView,
+              onSelect: () => {
+                if (pair) setColour(pair.maps[1])
+                setShowPoints(!pointView)
+              },
             },
           ]}
         />
@@ -456,27 +547,47 @@ export function InventoryViews({
           </div>
         )}
         <div className="flex min-h-[180px] flex-1 flex-col overflow-y-auto md:flex-row lg:overflow-hidden">
-          <div className="relative min-h-[180px] min-w-[150px] flex-1 overflow-hidden">
-            <ComparisonMap
-              label="Tree inventory crown map"
-              centre={centre}
-              bounds={bounds}
-              focusKey={`inventory-${areaId}-${fit}`}
-              zoom={20}
-              view="top"
-              basemap={basemap}
-              features={features}
-              references={refs}
-              drawing={drawing}
-              onMapClick={(p) => {
-                if (drawing) setVertices((v) => [...v, p])
-              }}
-              onFeaturePick={choose}
-              overlayOpacity={0.55}
-            />
-            <InventoryLegend colour={colour} />
+          <div
+            className={
+              pair
+                ? 'grid min-h-0 min-w-0 flex-1 grid-rows-2 gap-px bg-border md:grid-cols-2 md:grid-rows-1'
+                : 'relative min-h-0 min-w-0 flex-1'
+            }
+          >
+            {maps.map(({ key, features }, i) => (
+              <div key={i} className="relative h-full min-h-0 min-w-0 overflow-hidden bg-background">
+                <ComparisonMap
+                  label={pair ? stemThemes[key].title : 'Tree inventory crown map'}
+                  pane={pair ? (i === 0 ? 'primary' : 'secondary') : undefined}
+                  liveCamera={liveCamera}
+                  centre={centre}
+                  bounds={target ? undefined : bounds}
+                  focusKey={`inventory-${areaId}-${fit}-${target?.id ?? ''}`}
+                  zoom={20}
+                  view="top"
+                  basemap={basemap}
+                  features={features}
+                  references={refs}
+                  drawing={drawing}
+                  onMapClick={(p) => {
+                    if (drawing) setVertices((v) => [...v, p])
+                  }}
+                  onFeaturePick={choose}
+                  overlayOpacity={stemThemes[key] ? 0.8 : 0.55}
+                />
+                {pair && (
+                  <span
+                    data-pane-title
+                    className="pointer-events-none absolute left-2 top-2 rounded bg-background/95 px-2 py-1 text-xs font-medium shadow"
+                  >
+                    {stemThemes[key].title}
+                  </span>
+                )}
+                <InventoryLegend colour={key} />
+              </div>
+            ))}
           </div>
-          {showPoints && (
+          {pointView && (
             <div className="h-[360px] w-full shrink-0 md:h-auto md:w-[38%] md:min-w-[240px] md:max-w-[420px]">
               <InventoryPoints
                 crop={points.crop}
@@ -498,7 +609,12 @@ export function InventoryViews({
             variant="underline"
             className="shrink-0 px-1"
             value={tableTab}
-            onChange={setTableTab}
+            onChange={(t) => {
+              if (t === 'stems') {
+                switchTab('stems')
+                setPanel(true)
+              } else setTableTab(t)
+            }}
             options={TABLE_TABS}
           />
           <div
@@ -509,8 +625,17 @@ export function InventoryViews({
           >
             {tableTab === 'stand' ? (
               <StandTable rows={rows} area={totals.covered_ha} />
+            ) : tableTab === 'stems' ? (
+              <StemTable items={stems} selected={activeId} pick={openStem} />
             ) : tableTab === 'compare' ? (
-              <MethodTable data={data} method={method} rules={rules} reviews={reviews} polygon={polygon} />
+              <MethodTable
+                data={data}
+                method={method}
+                rules={rules}
+                reviews={reviews}
+                polygon={polygon}
+                fits={scans.fits}
+              />
             ) : tableTab === 'returns' ? (
               <ReturnTable core={points.core} polygon={polygon} />
             ) : (

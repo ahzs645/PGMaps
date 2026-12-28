@@ -1,3 +1,4 @@
+import { areaOpacity } from '@/lib/mapApps/explorer'
 import { EV_LEVELS, evLevel } from '@/lib/mapApps/evLegend'
 import { CategoryClusterLayer } from '@/components/map/CategoryClusterLayer'
 import { legendHeading } from '@/lib/legendHeading'
@@ -1365,7 +1366,7 @@ function MiscDataTabs({ activeTab, tabsBar }: MiscDataSectionProps) {
               <MapFillLayer
                 data={forestGeojson}
                 fillColor="#15803d"
-                fillOpacity={0.28}
+                fillOpacity={areaOpacity.heatShade}
                 lineColor="#166534"
                 lineWidth={1.2}
                 lineOpacity={0.8}

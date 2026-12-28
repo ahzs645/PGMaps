@@ -41,7 +41,7 @@ export function features(z: number[], peaks: Peak[]) {
     sd(h, hm),
   ]
 }
-export function diameter(model: Forest, p: Peak) {
+export function diameter(model: Pick<Forest, 'diameter' | 'limits'>, p: Pick<Peak, 'h' | 'area'>) {
   const [a, b, c, smear] = model.diameter,
     [lo, hi, small, big] = model.limits
   return {

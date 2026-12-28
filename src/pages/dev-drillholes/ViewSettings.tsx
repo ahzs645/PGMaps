@@ -1,16 +1,16 @@
 import { SlidersHorizontal } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Slider } from '@/components/ui/slider'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { ToolbarPopover } from '@/components/ui/toolbar-popover'
 import type { Slice } from '@/lib/drillholes/geometry'
+import { REACHES } from '@/lib/drillholes/validation'
 import { formatGrade, scaleOf } from '@/lib/drillholes/grades'
 
 const WIDTHS = [10, 20, 50, 100, 200, 500]
-/** Metres an estimate reaches from a hole. */
-const REACHES = [25, 50, 100]
 /** Times the true height. */
 const HEIGHTS = [1, 2, 3, 5]
 const SELECT = 'h-8 w-full rounded-md border bg-background px-2 text-xs'
@@ -21,6 +21,7 @@ export function ViewSettings({
   onEstimating,
   slice,
   onSlicing,
+  onPreset,
   onSlice,
   onGround,
   onOnGround,
@@ -33,6 +34,9 @@ export function ViewSettings({
   estimate:
     | {
         metal: number
+        hasUncertain: boolean
+        recordedOnly: boolean
+        onRecordedOnly: (only: boolean) => void
         /** The grade class shown and up, 2 to 5. */
         from: number
         onFrom: (from: number) => void
@@ -44,6 +48,7 @@ export function ViewSettings({
   onEstimating: (on: boolean) => void
   slice: Slice | null
   onSlicing: (on: boolean) => void
+  onPreset: (preset: 'orbit' | 'plan' | 'along' | 'across') => void
   onSlice: (slice: Slice) => void
   /** Null where no recorded elevation is in doubt. */
   onGround: boolean | null
@@ -64,6 +69,25 @@ export function ViewSettings({
       width={256}
     >
       <div className="space-y-3 overflow-hidden p-3 text-xs">
+        <Setting name="Frame the chosen hole">
+          <div className="grid grid-cols-4 gap-1">
+            <Button size="xs" variant="outline" onClick={() => onPreset('orbit')}>
+              3D
+            </Button>
+            <Button size="xs" variant="outline" onClick={() => onPreset('plan')}>
+              Plan
+            </Button>
+            <Button size="xs" variant="outline" onClick={() => onPreset('along')}>
+              Along
+            </Button>
+            <Button size="xs" variant="outline" onClick={() => onPreset('across')}>
+              Across
+            </Button>
+          </div>
+          <p className="text-2xs text-muted-foreground">
+            Plan faces north. Across cuts through the marked depth or the midpoint.
+          </p>
+        </Setting>
         {estimate !== undefined && (
           <div className="space-y-2">
             <ToggleRow active={!!estimate} label="Estimate between holes" onClick={() => onEstimating(!estimate)} />
@@ -93,6 +117,15 @@ export function ViewSettings({
                     </option>
                   ))}
                 </StyledSelect>
+                {estimate.hasUncertain && (
+                  <div className="col-span-2">
+                    <ToggleRow
+                      active={estimate.recordedOnly}
+                      label="Only recorded directions"
+                      onClick={() => estimate.onRecordedOnly(!estimate.recordedOnly)}
+                    />
+                  </div>
+                )}
               </div>
             )}
           </div>

@@ -1,26 +1,17 @@
-// Metro build step. Keep the game's binary data out of both JavaScript bundles.
-// Only the files pinned by ski-packages.mjs can become app assets.
-const { loadModuleSync } = require('@expo/require-utils')
-const fs = require('node:fs')
-const path = require('node:path')
-const { createHash } = require('node:crypto')
-const { inflateSync } = require('node:zlib')
-const { encode } = require('fast-png')
-const manifest = require('../src/ski/packages.json')
+// One elevation archive (PMTiles) for a hill saved on the phone: the ground the game draws, its coarser surroundings,
+// then the mountains to the horizon. build-field-files.mjs writes it; a hill opened online streams the website's terrain.
+import { resolve } from 'node:path'
+import { inflateSync } from 'node:zlib'
+import { encode } from 'fast-png'
+import { tsImport } from 'tsx/esm/api'
 
-const root = path.resolve(__dirname, '../../..')
+const root = resolve(import.meta.dirname, '../..')
 const TILE = 256
 const MIN_ZOOM = 8
-const shared = (file) => loadModuleSync(path.join(root, file))
-const hill = (file) => shared('vendor/hart-ski-hill/src/' + file + '.ts')
-const { Terrain } = hill('terrain/terrain')
-const { Land, Surroundings } = hill('terrain/surroundings')
-const { HillProjection } = hill('hill/projection')
-const { pmtilesPrefix, pmtilesTileId } = shared('src/lib/offlinePacks/pmtiles.ts')
-const { skiDestinations } = shared('src/pages/dev-ski-hills/skiDestinations.ts')
+const shared = (file) => tsImport(resolve(root, file), import.meta.url)
 
 /** The mountains round the hill, 48 m to a cell (`scripts/ski-hills/build_land.py`, which describes the file). */
-function readLand(file) {
+export function readLand(file) {
   const [version, zoom, left, top, columns, rows] = Array.from({ length: 6 }, (_, i) => file.readInt32LE(i * 4))
   if (version !== 1) throw Error('Unknown land file. Run scripts/ski-hills/build_land.py')
   const width = columns * TILE
@@ -60,7 +51,15 @@ const BLEND_M = 1200
 /** One archive for the whole view: the exact ground the game draws on the hill, its coarser surroundings, then the
  * mountains to the horizon. One source, so the ground never changes under the map as it moves or as a signal comes
  * and goes. Offline packs' Terrarium format. */
-function elevationArchive(files, far) {
+export async function elevationArchive(files, far) {
+  const [{ Terrain }, { Land, Surroundings }, { HillProjection }, { pmtilesPrefix, pmtilesTileId }] = await Promise.all(
+    [
+      'vendor/hart-ski-hill/src/terrain/terrain.ts',
+      'vendor/hart-ski-hill/src/terrain/surroundings.ts',
+      'vendor/hart-ski-hill/src/hill/projection.ts',
+      'src/lib/offlinePacks/pmtiles.ts',
+    ].map(shared),
+  )
   const meta = JSON.parse(files['hill.json'])
   const buffer = (name) => {
     const b = files[name]
@@ -191,44 +190,3 @@ function elevationArchive(files, far) {
   )
   return Buffer.concat([prefix, metadata, ...tiles.map((t) => t.bytes)])
 }
-
-module.exports = function skiAssets(output) {
-  const digest = (value) => createHash('sha256').update(value).digest('hex')
-  const asset = (name, bytes) => {
-    const file = path.join(output, name)
-    if (!fs.existsSync(file) || !fs.readFileSync(file).equals(bytes)) fs.writeFileSync(file, bytes)
-    return 'require(' + JSON.stringify('./' + name) + ')'
-  }
-  const sets = []
-  for (const { id, ride } of Object.values(skiDestinations)) {
-    const files = {}
-    const assets = []
-    for (const [name, pin] of Object.entries(manifest.packages[ride.package])) {
-      const bytes = fs.readFileSync(path.join(root, 'vendor/hart-ski-hill/public/hills', ride.package, name))
-      if (digest(bytes) !== pin.sha256) throw Error('Hill data has changed. Check ski-packages.mjs for ' + name)
-      files[name] = bytes
-      assets.push(JSON.stringify(name) + ':' + asset(id + '-' + name.replace('.', '-') + '.ski', bytes))
-    }
-    const data = (name) => fs.readFileSync(path.join(root, 'src/pages/dev-ski-hills/data', id + '-' + name))
-    const far = data('land.bin')
-    const version = digest(Buffer.concat([fs.readFileSync(__filename), far])).slice(0, 10) + '-' + manifest.revision
-    const dem = id + '-' + version + '.pmtiles'
-    if (!fs.existsSync(path.join(output, dem))) asset(dem, elevationArchive(files, readLand(far)))
-    assets.push('elevation:require("./' + dem + '")')
-    assets.push('trees:' + asset(id + '-forest.ski', data('trees.bin')))
-    for (const [key, suffix] of [
-      ['day', ''],
-      ['night', '-night'],
-    ]) {
-      const file = path.join(root, 'apps/mobile/assets/ski/cover-' + id + suffix + '.webp')
-      const relative = path.relative(output, file).split(path.sep).join('/')
-      assets.push(key + ':require(' + JSON.stringify(relative) + ')')
-    }
-    sets.push(JSON.stringify(id) + ':{' + assets.join(',') + '}')
-  }
-  const source = 'module.exports={' + sets.join(',') + '}'
-  const file = path.join(output, 'ski-assets.js')
-  if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== source) fs.writeFileSync(file, source)
-  return file
-}
-module.exports.readLand = readLand

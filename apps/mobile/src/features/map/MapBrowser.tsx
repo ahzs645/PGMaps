@@ -145,7 +145,7 @@ export function MapBrowser({
                   leading={<RowIcon name={{ ios: 'square.3.layers.3d', android: 'layers' }} />}
                   supportingText={w.hidden.includes(layer) ? <Supporting>Hidden · Tap to show</Supporting> : undefined}
                   onPress={() => {
-                    if (w.hidden.includes(layer)) w.setHidden((prev) => prev.filter((s) => s !== layer))
+                    if (w.hidden.includes(layer)) w.setHidden(w.hidden.filter((s) => s !== layer))
                     clear?.()
                     setWithin?.(layer)
                   }}

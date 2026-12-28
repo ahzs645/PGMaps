@@ -1,13 +1,13 @@
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { Alert, Linking } from 'react-native'
 import { Supporting } from '../components/native/Supporting'
-import { hillCredits, type SkiId } from './catalogue'
+import type { HillCredit } from './trails'
 
 /** Licence names and provenance are readable offline. Only an explicit tap opens a source. */
-export function HillCredits({ id }: { id: SkiId }) {
+export function HillCredits({ credits }: { credits: HillCredit[] }) {
   return (
     <FieldGroup.Section title="Map credits">
-      {hillCredits(id).map((source) => (
+      {credits.map((source) => (
         <ListItem
           key={source.id}
           testID={'ski-credit-' + source.id}

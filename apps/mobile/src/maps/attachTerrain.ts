@@ -10,12 +10,14 @@ export function attachTerrain(
   exaggeration: number,
   waitForGround: boolean,
   complete: (ready: boolean) => void,
+  /** Elevation streamed from a website needs longer than a file on the phone. */
+  patience = 5000,
 ) {
   let stopped = false
   let detached: Promise<unknown> | undefined
   let attached = false
   let retry: ReturnType<typeof setTimeout>
-  const deadline = setTimeout(() => finish(false), 5000)
+  const deadline = setTimeout(() => finish(false), patience)
   function stop() {
     clearTimeout(deadline)
     clearTimeout(retry)

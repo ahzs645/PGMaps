@@ -112,7 +112,7 @@ export function directionOf({ azimuth, dip, localAzimuth, bends }: Site): { sure
 
 export function checkHole(
   site: Site,
-  { log, assays }: HoleData,
+  { log, assays, invalidDepths, invalidGrades }: HoleData,
   sites: readonly Site[],
   footing: Footing | null = null,
   /** Whether 3D has the holes on the ground in place of their recorded elevations. */
@@ -122,6 +122,18 @@ export function checkHole(
   const add = (level: Finding['level'], title: string, text: string, depth?: number) =>
     found.push({ level, title, text, depth })
 
+  if (invalidDepths)
+    add(
+      'warning',
+      'invalid depths',
+      `Skipped ${invalidDepths} log or assay row${invalidDepths === 1 ? '' : 's'} with missing, negative, equal or reversed depths. Check the original report.`,
+    )
+  if (invalidGrades)
+    add(
+      'warning',
+      'unreadable grades',
+      `Left ${invalidGrades} non-numeric or negative metal reading${invalidGrades === 1 ? '' : 's'} out of the calculations. Check the source for qualifiers and units.`,
+    )
   if (!site.length) add('warning', 'no length', 'The hole’s length is not recorded. It is drawn to its deepest entry.')
   else
     for (const [name, spans] of [

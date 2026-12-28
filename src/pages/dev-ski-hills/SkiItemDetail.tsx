@@ -102,16 +102,21 @@ export function SkiItemDetail({
   if (item.type === 'run') {
     const { run } = item
     const steep = run.steepestGrade != null && profile ? steepestPart(profile.line) : null
-    stats = [
-      { label: 'Length', value: metres(run.lengthM) },
-      { label: 'Drop', value: rise(run.dropM) },
-      { label: 'Average grade', shortLabel: 'Average', value: `${run.averageGrade}%` },
-      {
-        label: 'Steepest 100 m',
-        shortLabel: 'Steepest',
-        value: run.steepestGrade == null ? '–' : `${run.steepestGrade}%`,
-      },
-    ]
+    stats = hill.nordic
+      ? [
+          { label: 'Section length', value: metres(run.lengthM) },
+          { label: 'Elevation range', value: rise(run.topM - run.bottomM) },
+        ]
+      : [
+          { label: 'Length', value: metres(run.lengthM) },
+          { label: 'Drop', value: rise(run.dropM) },
+          { label: 'Average grade', shortLabel: 'Average', value: `${run.averageGrade}%` },
+          {
+            label: 'Steepest 100 m',
+            shortLabel: 'Steepest',
+            value: run.steepestGrade == null ? '–' : `${run.steepestGrade}%`,
+          },
+        ]
     rows = [
       ...(report ? [{ label: `Resort report, ${reportDate(report)}`, value: reportedState(run, report) }] : []),
       { label: 'Elevation', value: heights(run.bottomM, run.topM) },
@@ -132,7 +137,9 @@ export function SkiItemDetail({
             },
           ]
         : []),
-      ...(mostlyInside(item.points, hill.boundary) ? [] : [{ label: 'Boundary', value: 'Outside the ski area' }]),
+      ...(mostlyInside(item.points, hill.boundary)
+        ? []
+        : [{ label: 'Boundary', value: 'Outside the mapped boundary' }]),
       ...(run.slow ? [{ label: 'Slow zone', value: 'On the resort’s trail map' }] : []),
       ...(run.gladed ? [{ label: 'Trees', value: 'Gladed' }] : []),
       ...(run.groomed === false ? [{ label: 'Grooming', value: 'Not groomed' }] : []),
@@ -175,8 +182,8 @@ export function SkiItemDetail({
           ]
         : [
             { label: 'Edge elevation', value: heights(low, high) },
-            { label: 'Runs', value: formatNumber(hill.runs.length) },
-            { label: 'Lifts', value: formatNumber(hill.lifts.length) },
+            { label: hill.nordic ? 'Trail sections' : 'Runs', value: formatNumber(hill.runs.length) },
+            ...(hill.nordic ? [] : [{ label: 'Lifts', value: formatNumber(hill.lifts.length) }]),
           ]
   }
 

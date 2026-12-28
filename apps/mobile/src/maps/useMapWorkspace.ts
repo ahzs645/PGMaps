@@ -21,7 +21,7 @@ import { reader } from './source'
 import { readWalkabilityLink } from '@/maps/pgdata/walkabilityLink'
 import { canueParams, linkedCanue, type GridChoice } from './canue'
 import { linkedCensus } from './censusLink'
-import { linkedExplorerLayers } from './mapExtras'
+import { hiddenParkLayers, linkedExplorerLayers, openingHidden } from './mapExtras'
 import type { MapLink } from './mapLink'
 import { categoryRings } from './categoryRings'
 import { CANUE_GRID_MIN_ZOOM } from '@/maps/pgdata/canue/grid'
@@ -82,8 +82,8 @@ import type { SavedMiniApp } from '../miniapps/files'
 import type { MiniMapView } from '@/lib/mapApps/miniApp'
 import type { MiniMapRow } from '@/lib/mapApps/miniMapIndex'
 import type { SharedSkiRoute } from '@/lib/share/skiRoute'
-import { skiEntry, type SkiId } from '../ski/catalogue'
-import { savedRides } from '../ski/storage'
+import { skiEntry, type SkiMapId } from '../ski/catalogue'
+import { useSkiCopies } from '../ski/useSkiCopies'
 import { indoorMap } from '@/pages/dev-indoor-maps/presentation'
 import { shownRecents, withRecent } from '../indoor/catalogue'
 import type { IndoorLink } from '../indoor/model'
@@ -137,14 +137,12 @@ export function useMapWorkspace({
   // Opened from Field, the live map still shows Field's view, so it returns to Explorer's own.
   const [special, setSpecial] = useState<
     | { kind: 'indoor'; returnTo?: TabCamera; link?: IndoorLink }
-    | { kind: 'ski'; id: SkiId; downloads: boolean; shared?: SharedSkiRoute }
+    | { kind: 'ski'; id: SkiMapId; downloads: boolean; shared?: SharedSkiRoute }
   >()
   const indoor = special?.kind === 'indoor' ? special : undefined
   const ski = special?.kind === 'ski' ? special : undefined
-  const [skiCopies, setSkiCopies] = useState<ReturnType<typeof savedRides>>([])
-  const refreshSki = useCallback(() => setSkiCopies(savedRides()), [])
-  useEffect(refreshSki, [refreshSki])
-  function openSki(id: SkiId, downloads = false, shared?: SharedSkiRoute) {
+  const skiFiles = useSkiCopies()
+  function openSki(id: SkiMapId, downloads = false, shared?: SharedSkiRoute) {
     setMiniMap(undefined)
     setSpecial({ kind: 'ski', id, downloads, shared })
     navigate('explore')
@@ -209,7 +207,10 @@ export function useMapWorkspace({
   const [matchesAtPoint, setMatchesAtPoint] = useState<Place[]>([])
   const [query, setQuery] = useState('')
   const [projectFolder, setProjectFolder] = useState('')
-  const [hidden, setHidden] = useState<string[]>([])
+  /** The layers someone has turned off. Until they choose, a live map opens as on the web and a download shows all of its own. */
+  const [chosenHidden, setHidden] = useState<string[]>()
+  const opening = useMemo(() => (offline ? [] : openingHidden(active)), [offline, active])
+  const hidden = chosenHidden ?? opening
   const [choice, setChoice] = useState(0)
   const [density, setDensity] = useState(false)
   const [mapChoice, setMapChoice] = useState<ColourChoice>()
@@ -336,9 +337,13 @@ export function useMapWorkspace({
     setChoice(0)
     setMapChoice(undefined)
     setFilter(undefined)
-    setHidden([])
+    setHidden(undefined)
     setSelected(undefined)
   }
+  /** Puts a record's layer on the map when it is one that opens hidden. */
+  const reveal = useEffectEvent((place: Place) => {
+    if (opening.includes(place.layer)) setHidden(opening.filter((layer) => layer !== place.layer))
+  })
   const acceptDataset = useEffectEvent((data: Dataset) => {
     if (level && last?.id === active && last.level && last.level !== level) {
       resetFilters()
@@ -424,10 +429,10 @@ export function useMapWorkspace({
     setCatalogueRequest({
       mode,
       basemapOnly,
-      unfiltered: live && results.length !== places.length ? extras.downloadable(places) : undefined,
+      unfiltered: live && kept.length !== places.length ? extras.downloadable(places) : undefined,
       current: live
         ? {
-            places: extras.downloadable(results),
+            places: extras.downloadable(kept),
             note: areaNote,
             versions: extras.icbc?.versions ?? loaded?.data.versions,
           }
@@ -444,7 +449,7 @@ export function useMapWorkspace({
           ? 'Wait for the data to load to include records.'
           : undefined
       const view = await map.current.view()
-      const records = extras.downloadable(results)
+      const records = extras.downloadable(kept)
       const draft = snapshot
         ? selectTool(view, active, snapshot)
         : selectArea(view, inField ? 'explorer' : active, records, areaNote, reason)
@@ -468,7 +473,7 @@ export function useMapWorkspace({
       {
         camera: MapCamera
         query: string
-        hidden: string[]
+        hidden?: string[]
         choice: number
         filter?: MapFilter
         mapChoice?: typeof mapChoice
@@ -496,7 +501,7 @@ export function useMapWorkspace({
       views.current.set(active, {
         camera: inField ? exploreCamera.current : camera.current,
         query,
-        hidden,
+        hidden: chosenHidden,
         choice,
         filter,
         mapChoice,
@@ -553,6 +558,7 @@ export function useMapWorkspace({
       const link: MapLink = { id, params }
       setMapLink(link)
       if (id === 'explorer') setHidden(linkedExplorerLayers(readExplorerLink(params).datasets).hidden)
+      if (id === 'parks') setHidden(hiddenParkLayers(params.get('layers')))
       if (id === 'food' && readFoodLink(params).hazard) setMapChoice({ kind: 'hazard' })
       if (id === 'air') {
         const { heat, model } = readAirLink(params)
@@ -765,6 +771,7 @@ export function useMapWorkspace({
       return c && c.lat === bookmark.camera.lat && c.lng === bookmark.camera.lng && c.z === bookmark.camera.z
     })
     if (place) {
+      reveal(place)
       setHighlight(place)
       setSelected(place)
       setPanel('detail')
@@ -816,6 +823,11 @@ export function useMapWorkspace({
   )
   const reference = useBoundaries(active, !offline && readExplore, matching)
   const results = reference.ev?.results ?? matching
+  // A layer that only opens hidden is still kept in a download; one someone turned off is not.
+  const kept = useMemo(
+    () => (current && !chosenHidden && hidden.length ? searched.filter((p) => !filter || matches(p, filter)) : results),
+    [current, chosenHidden, hidden, searched, filter, results],
+  )
   const siteCounts = useMemo(
     () => (active === 'network' && current && !offline ? matchingSiteCounts(results) : undefined),
     [active, current, offline, results],
@@ -911,7 +923,9 @@ export function useMapWorkspace({
     return all.bins.some((bin) => bin.layer) ? all : colours
   }, [current, hidden, colours, filter, searched, active, colourChoice, places, dark])
   function toggleLayer(layer: string) {
-    setHidden((current) => (current.includes(layer) ? current.filter((name) => name !== layer) : [...current, layer]))
+    setHidden((chosen = opening) =>
+      chosen.includes(layer) ? chosen.filter((name) => name !== layer) : [...chosen, layer],
+    )
   }
   const transit = useMemo(
     () => (loaded?.id === 'transit' ? fieldTransit(results, places) : undefined),
@@ -1079,7 +1093,10 @@ export function useMapWorkspace({
   }
   function locate(place: Place) {
     cancelAutoFocus()
-    if (place.geometry && !results.includes(place)) resetFilters()
+    if (place.geometry && !results.includes(place)) {
+      resetFilters()
+      reveal(place)
+    }
     focus(place, false)
     setPanel(null)
   }
@@ -1223,8 +1240,8 @@ export function useMapWorkspace({
     closeMiniMap: () => setMiniMap(undefined),
     indoor,
     ski,
-    skiCopies,
-    refreshSki,
+    skiCopies: skiFiles.copies,
+    skiFiles,
     openSki,
     closeSki: () => setSpecial(undefined),
     openIndoor,

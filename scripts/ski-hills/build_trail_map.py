@@ -8,7 +8,7 @@
     uv run scripts/ski-hills/build_trail_map.py [hill ...]
 
 Run it after build_hills.py, build_forest.py and build_land.py. It draws from their files, Mapterhorn's ground near the
-hill and the roads and buildings of the hill's ride package. No setting is a hill's own: `trail_map/view.py` tries where
+hill and, where there is a ride package, its roads and buildings. No setting is a hill's own: `trail_map/view.py` tries where
 to look from and keeps the view that shows the most run, best spread, with the lifts going up the page.
 
 Writes, in `src/pages/dev-ski-hills/data`:
@@ -52,7 +52,10 @@ def build(name):
     pictures = [dict(id="hill", **draw(page, f"{name}-trail-map"))]
     if unclear:
         closer = Page(name, only=set(unclear))
-        pictures.append(dict(id="closer", clearer=unclear, **draw(closer, f"{name}-trail-map-closer")))
+        detail = draw(closer, f"{name}-trail-map-closer")
+        # The closer angle can hide a short section the whole hill shows. Keep its selection on the whole hill.
+        clearer = [run for run in unclear if run in detail["runs"]]
+        pictures.append(dict(id="closer", clearer=clearer, **detail))
     colors = {style: dict(sky=st["sky"][0], foot=st["foot"]) for style, st in STYLES.items()}
     out = dict(version=VERSION, hill=name, osmDate=page.h.whole["osmDate"], colors=colors, pictures=pictures)
     file = DATA / f"{name}-trail-map.json"
@@ -63,5 +66,6 @@ def build(name):
 
 
 if __name__ == "__main__":
-    for hill in sys.argv[1:] or json.loads((ROOT / "scripts/ski-hills/hills.json").read_text()):
+    catalogues = (ROOT / "scripts/ski-hills" / file for file in ("hills.json", "nordic.json"))
+    for hill in sys.argv[1:] or [name for file in catalogues for name in json.loads(file.read_text())]:
         build(hill)

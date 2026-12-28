@@ -299,7 +299,6 @@ export function LoopPlan({
     <Sheet
       visible={open}
       title="Plan a walk"
-      compactHeader
       // Out of the way of the map while a place is chosen on it.
       expanded={(expanded || trailsOpen) && !p.placing}
       onExpand={(large) => {
@@ -313,12 +312,14 @@ export function LoopPlan({
       onClose={() => p.setOpen(false)}
       action={primaryAction()}
     >
-      <BareRow>
-        <SegmentedPicker label="Kind of walk" value={p.mode} options={planModes} onChange={p.chooseMode} />
-      </BareRow>
-      <BareRow>
-        <SegmentedPicker label="Start near" value={p.start} options={loopStarts} onChange={p.chooseStart} />
-      </BareRow>
+      <FieldGroup.Section>
+        <BareRow>
+          <SegmentedPicker label="Kind of walk" value={p.mode} options={planModes} onChange={p.chooseMode} />
+        </BareRow>
+        <BareRow>
+          <SegmentedPicker label="Start near" value={p.start} options={loopStarts} onChange={p.chooseStart} />
+        </BareRow>
+      </FieldGroup.Section>
       {p.start === 'place' || p.mode === 'route' ? (
         <FieldGroup.Section>
           {p.start === 'place' ? <PlaceRow planner={p} role="start" place={p.from} /> : null}

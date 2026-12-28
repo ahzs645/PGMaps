@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { describe, expect, it, vi } from 'vitest'
 import { joinWinterHill, rideStart } from '@/pages/dev-ski-hills/joinWinterHill'
 import { fieldMapHost, postToField, skiMapPath } from '@/pages/dev-ski-hills/fieldMap'
@@ -9,10 +8,24 @@ import { readSkiRoute, shareSkiRoute } from '@/lib/share/skiRoute'
 import { matchesSkiRoute, restorePoint } from '@/pages/dev-ski-hills/routePlan'
 import { skiRouteItem } from '@/pages/dev-ski-hills/routeLibrary'
 import { connections, itemProfile, LABEL_ZOOM, NUMBER_ZOOM } from '@/pages/dev-ski-hills/skiHill'
-import { readSkiMessage } from '../src/ski/online'
+import { onHill, readSkiMessage } from '../src/ski/online'
+import { readLand } from '../../../scripts/ski-hills/elevation-archive.mjs'
+import { hillContent, hillFiles, readHillFile } from './skiFiles'
 import { readDefaultMap, shownRecents, withRecent } from '../src/indoor/catalogue'
 import { EMPTY_STATE, parseAppState, serializeAppState } from '../src/storage/state'
-import { hillCredits, hills, matchingHills, rideFile, ridePackage, skiEntry, transferRide } from '../src/ski/catalogue'
+import {
+  hillBytes,
+  hills,
+  matchingHills,
+  readHillFiles,
+  readHillIndex,
+  rideNames,
+  skiEntry,
+  transferHill,
+  type HillFiles,
+} from '../src/ski/catalogue'
+import { readHill } from '../src/ski/trails'
+import type { SkiId } from '../src/ski/catalogue'
 import { dispatchControl } from '../src/ski/rideControls'
 import { loadRide } from '../src/ski/loadRide'
 import { hillView } from '@/pages/dev-ski-hills/skiHill'
@@ -35,16 +48,31 @@ import { aroundLayers } from '../src/ski/around'
 import { runClosed } from '@/pages/dev-ski-hills/runReport'
 
 const sha = async (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
-const read = (folder: string, name: string) =>
-  new Uint8Array(
-    readFileSync(new URL('../../../vendor/hart-ski-hill/public/hills/' + folder + '/' + name, import.meta.url)),
-  )
+const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+/** The list the site would publish for a hill. The elevation archive is made by its own script. */
+function published(id: SkiId): HillFiles {
+  const files = { ...hillFiles(id), 'elevation.pmtiles': new Uint8Array([1, 2, 3]) }
+  return {
+    version: '0123456789ab',
+    files: Object.fromEntries(
+      Object.entries(files).map(([name, bytes]) => [
+        name,
+        { path: id + '/' + name.replace('/', '-'), bytes: bytes.length, sha256: digest(bytes) },
+      ]),
+    ),
+  }
+}
+const publishedFile = (id: SkiId) => async (name: string) =>
+  name === 'elevation.pmtiles' ? new Uint8Array([1, 2, 3]) : readHillFile(id)(name)
 
 describe('Ski Hills in Field', () => {
   it('opens the full map on the same hill and keeps the selected feature', () => {
     const target = { hill: 'revelstoke', item: 'critical-path' } as const
     expect(skiMapPath({ hill: 'hart' })).toBe('/dev/ski-hills/?field=1&hill=hart')
     expect(skiMapPath(target)).toBe('/dev/ski-hills/?field=1&hill=revelstoke&item=critical-path')
+    expect(skiMapPath(target, 'conditions')).toBe('/dev/ski-hills/?field=1&hill=revelstoke&conditions=1')
+    expect(skiMapPath({ hill: 'otway' }, 'conditions')).toBe('/dev/ski-hills/?field=1&hill=otway&conditions=1')
+    expect(skiMapPath({ hill: 'otway' }, 'ride')).toBe('/dev/ski-hills/?field=1&hill=otway')
     expect(skiMapPath(target, 'plan')).toBe('/dev/ski-hills/?field=1&hill=revelstoke&plan=1')
     expect(skiMapPath(target, 'ride')).toBe(skiMapPath(target) + '&show=ride')
     expect(skiMapPath({ ...target, item: 'abc&hill=hart' })).toContain('item=abc%26hill%3Dhart')
@@ -59,30 +87,28 @@ describe('Ski Hills in Field', () => {
     postToField(host, { type: 'ski-selection', ...selection })
     const read = (data: string, source = url) => readSkiMessage(site, { url: source, data })
     expect(read(messages[0])).toEqual({ type: 'selection', selection })
+    expect(read(JSON.stringify({ type: 'ski-selection', hill: 'otway' }))).toEqual({
+      type: 'selection',
+      selection: { hill: 'otway' },
+    })
     expect(read(messages[0], url.replace('example.org', 'example.org.invalid'))).toBeUndefined()
     expect(read(messages[0], url.replace('ski-hills', 'other'))).toBeUndefined()
     expect(read(messages[0].replace('hart', 'constructor'))).toBeUndefined()
     expect(read('')).toBeUndefined()
     expect(read('x'.repeat(600_000))).toBeUndefined()
-    const { data, destination } = trailMap('hart')
+    const { data, destination } = trailMap('hart', hillContent('hart'))
     const line = data.lifts[0].line
     const route = skiRouteItem({ hill: destination.name, hillId: 'hart', start: 'Base', finish: 'Summit', line })
     postToField(host, { type: 'ski-save-route', hill: 'hart', route })
-    expect(read(messages[1])).toMatchObject({ type: 'route', route: { title: route.title, kind: 'route' } })
-    for (const geometry of [
-      { type: 'Point', coordinates: line[0] },
-      {
-        type: 'LineString',
-        coordinates: [
-          [1, 1],
-          [2, 2],
-        ],
-      },
-    ]) {
-      expect(
-        read(JSON.stringify({ type: 'ski-save-route', hill: 'hart', route: { ...route, geometry } })),
-      ).toBeUndefined()
-    }
+    const offered = read(messages[1])
+    expect(offered).toMatchObject({ type: 'route', hill: 'hart', route: { title: route.title, kind: 'route' } })
+    if (offered?.type !== 'route') throw Error('No route')
+    expect(onHill(offered.route, data)).toBe(true)
+    expect(onHill(offered.route, hillContent('revelstoke').data)).toBe(false)
+    const point = { type: 'Point', coordinates: line[0] }
+    expect(
+      read(JSON.stringify({ type: 'ski-save-route', hill: 'hart', route: { ...route, geometry: point } })),
+    ).toBeUndefined()
   })
   it('keeps simultaneous holds separate and rejects incomplete or unknown commands', () => {
     const send = vi.fn()
@@ -106,7 +132,10 @@ describe('Ski Hills in Field', () => {
     ])
   })
   it('searches places and remembers the hill and the recent map', () => {
-    for (const term of ['Prince George', 'hart ski']) expect(matchingHills(term).map((h) => h.id)).toEqual(['hart'])
+    expect(matchingHills('Prince George').map((h) => h.id)).toEqual(['hart', 'otway'])
+    expect(matchingHills('hart ski').map((h) => h.id)).toEqual(['hart'])
+    for (const term of ['Otway', 'Caledonia', 'cross country', 'Nordic'])
+      expect(matchingHills(term).map((h) => h.id)).toEqual(['otway'])
     for (const term of ['Troll', 'Quesnel']) expect(matchingHills(term).map((h) => h.id)).toEqual(['troll'])
     expect(matchingHills('Revelstoke').map((h) => h.id)).toEqual(['revelstoke'])
     expect(matchingHills('snowboard')).toEqual(hills)
@@ -122,7 +151,7 @@ describe('Ski Hills in Field', () => {
   })
 
   it('recolours the same layers for the dark map, so it changes in place and keeps the terrain', () => {
-    const { data: hill } = trailMap('revelstoke')
+    const { data: hill } = trailMap('revelstoke', hillContent('revelstoke'))
     const shape = (layers: ReturnType<typeof winterLayers>) => layers.map(({ paint: _, ...layer }) => layer)
     expect(shape(winterLayers(hill, 'x', true, WINTER_NIGHT))).toEqual(shape(winterLayers(hill, 'x')))
     expect(shape(contourLayers(true, WINTER_NIGHT))).toEqual(shape(contourLayers(true)))
@@ -161,21 +190,21 @@ describe('Ski Hills in Field', () => {
   })
 
   it('marks the runs the resort reported closed, and has every picture the layers name', () => {
-    const { data, report, shapes } = trailMap('revelstoke')
+    const { data, report, shapes } = trailMap('revelstoke', hillContent('revelstoke'))
     const closed = new Set(shapes.features.filter((f) => f.properties?.closed).map((f) => f.properties?.id))
     const whole = data.runs.filter((run) => runClosed(run, report))
     expect(whole.length).toBeGreaterThan(10)
     for (const run of whole) expect(closed.has(run.id), run.name ?? run.id).toBe(true)
     // Hart publishes no report, so nothing there is marked.
-    expect(trailMap('hart').shapes.features.some((f) => f.properties?.closed)).toBe(false)
-    expect(trailMap('hart').report).toBeNull()
+    expect(trailMap('hart', hillContent('hart')).shapes.features.some((f) => f.properties?.closed)).toBe(false)
+    expect(trailMap('hart', hillContent('hart')).report).toBeNull()
     const ratings = new Set(shapes.features.map((f) => f.properties?.rating).filter(Boolean))
     const pictures = [
       ...[...ratings].flatMap((rating) => ['ski-' + rating, 'ski-closed-' + rating]),
       ...['ski-boundary-plain', 'ski-boundary-not-patrolled', 'ski-arrow', 'ski-lift-bar'],
       ...['ski-station-on', 'ski-station-off'],
     ]
-    const bundle = readFileSync(new URL('../src/ski/bundle.ts', import.meta.url), 'utf8')
+    const bundle = readFileSync(new URL('../src/ski/scenery.ts', import.meta.url), 'utf8')
     for (const name of pictures) {
       expect(existsSync(new URL(`../assets/ski/${name}@3x.png`, import.meta.url)), name).toBe(true)
       expect(bundle).toContain(`'${name}': require('../../assets/ski/${name}.png')`)
@@ -193,12 +222,9 @@ describe('Ski Hills in Field', () => {
 
   for (const hill of hills) {
     it('sets ' + hill.name + ' at its own height among the mountains round it', () => {
-      const { readLand } = createRequire(import.meta.url)('../plugins/skiAssets.js') as {
-        readLand(file: Buffer): { at(x: number, y: number): number }
-      }
       const file = new URL(`../../../src/pages/dev-ski-hills/data/${hill.id}-land.bin`, import.meta.url)
       const land = readLand(readFileSync(file))
-      const { data } = trailMap(hill.id)
+      const { data } = trailMap(hill.id, hillContent(hill.id))
       const apart = data.boundary.map(([lng, lat, height]) => {
         const y = (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2
         return Math.abs(land.at((lng + 180) / 360, y) - height)
@@ -207,17 +233,19 @@ describe('Ski Hills in Field', () => {
       expect(apart.reduce((a, b) => a + b, 0) / apart.length).toBeLessThan(12)
       expect(Math.max(...apart)).toBeLessThan(60)
     })
-    it('provides the complete credits for ' + hill.name + ' before downloading', () => {
-      const meta = JSON.parse(new TextDecoder().decode(read(hill.ride.package, 'hill.json')))
-      expect(hillCredits(hill.id)).toEqual(meta.attribution)
-      expect(hillCredits(hill.id).some((source) => source.id === 'osm')).toBe(true)
-      for (const source of hillCredits(hill.id)) {
+    it('reads ' + hill.name + ' and its complete credits from its own files', async () => {
+      const content = await readHill(published(hill.id).files, readHillFile(hill.id))
+      expect(content).toEqual(hillContent(hill.id))
+      expect(content.surroundings).toHaveLength(3)
+      const { credits } = content
+      expect(credits.some((source) => source.id === 'osm')).toBe(true)
+      for (const source of credits) {
         expect(source.licence).toBeTruthy()
         expect(new URL(source.url).protocol).toBe('https:')
       }
     })
     it('keeps ' + hill.name + ' local beneath optional lettering and above bundled relief', () => {
-      const { shapes, items, data } = trailMap(hill.id)
+      const { shapes, items, data } = trailMap(hill.id, hillContent(hill.id))
       expect(data.id).toBe(hill.id)
       const ids = new Set(shapes.features.map((f) => f.properties?.id))
       for (const item of items) if (item.type !== 'boundary') expect(ids.has(item.id), item.title).toBe(true)
@@ -294,17 +322,14 @@ describe('Ski Hills in Field', () => {
       expect(native.every(Number.isFinite)).toBe(true)
     })
     it('downloads every required file for ' + hill.name + ' and starts every run using local bytes', async () => {
-      const pack = ridePackage(hill.id)
+      const pack = published(hill.id)
       const saved = new Map<string, string>()
       const progress: number[] = []
       const controller = new AbortController()
-      await transferRide(
+      await transferHill(
         pack,
         controller.signal,
-        async (url) => {
-          expect(url.startsWith(pack.base)).toBe(true)
-          return read(hill.ride.package, url.slice(pack.base.length))
-        },
+        publishedFile(hill.id),
         sha,
         async (name, data) => {
           await Promise.resolve()
@@ -316,8 +341,9 @@ describe('Ski Hills in Field', () => {
         },
       )
       expect(progress.at(-1)).toBe(1)
-      expect(() => rideFile(pack, '../hill.json')).toThrow()
-      const { items } = trailMap(hill.id)
+      expect([...saved.keys()].sort()).toEqual(Object.keys(pack.files).sort())
+      const names = rideNames(pack)
+      const { items } = trailMap(hill.id, hillContent(hill.id))
       const runs = items.filter((i) => i.type === 'run')
       const online = globalThis.fetch
       const fetchLocal = vi.spyOn(globalThis, 'fetch').mockImplementation((url, options) => {
@@ -325,14 +351,14 @@ describe('Ski Hills in Field', () => {
         return online(url, options)
       })
       try {
-        const result = await loadRide(hill.id, runs[0].id, async (name) => saved.get(name)!, controller.signal)
+        const result = await loadRide(hill.id, runs[0].id, names, async (name) => saved.get(name)!, controller.signal)
         expect(result.hill.meta.id).toBe(hill.ride.package)
         expect(result.start.label).toBe(runs[0].title)
         const winter = joinWinterHill(result.hill, items)
         const files: string[] = []
         const local = await plannerHill(items, async (name) => {
           files.push(name)
-          return read(hill.ride.package, name)
+          return readHillFile(hill.id)(name)
         })
         expect(files).toHaveLength(5)
         expect(local.places).toEqual(winter.places)
@@ -357,7 +383,7 @@ describe('Ski Hills in Field', () => {
           restorePoint(winter, received.finish)!.point,
         )!
         expect(matchesSkiRoute(received, trip.geometry.map(winter.placeOf))).toBe(true)
-        const planned = await loadRide(hill.id, null, async (name) => saved.get(name)!, controller.signal, {
+        const planned = await loadRide(hill.id, null, names, async (name) => saved.get(name)!, controller.signal, {
           from,
           to,
           label: 'Summit to base',
@@ -380,12 +406,12 @@ describe('Ski Hills in Field', () => {
 
   it('does not report success for corrupt bytes, a failed disk write or cancellation', async () => {
     const hill = hills[0]
-    const pack = ridePackage(hill.id)
+    const pack = published(hill.id)
     const controller = new AbortController()
-    const bytes = read(hill.ride.package, pack.files[0].name)
+    const bytes = await readHillFile(hill.id)(Object.keys(pack.files)[0])
     const progress = vi.fn()
     const write = vi.fn(async () => {})
-    const run = () => transferRide(pack, controller.signal, async () => bytes, sha, write, progress)
+    const run = () => transferHill(pack, controller.signal, async () => bytes, sha, write, progress)
     bytes[0] ^= 1
     await expect(run()).rejects.toThrow('Invalid')
     expect(write).not.toHaveBeenCalled()
@@ -395,5 +421,29 @@ describe('Ski Hills in Field', () => {
     write.mockImplementationOnce(async () => controller.abort())
     await expect(run()).rejects.toThrow('Cancelled')
     expect(progress).not.toHaveBeenCalled()
+  })
+
+  it('refuses a list of files that could write or read outside a hill, or that a newer site has changed', () => {
+    const good = published('hart')
+    expect(readHillFiles(JSON.parse(JSON.stringify(good)))).toEqual(good)
+    expect(hillBytes(good)).toBeGreaterThan(1e6)
+    const index = { format: 1, hills: { hart: good } }
+    expect(readHillIndex(index, 'hart')).toEqual(good)
+    expect(() => readHillIndex({ ...index, format: 2 }, 'hart')).toThrow('Update PGMaps Field')
+    expect(() => readHillIndex(null, 'hart')).toThrow('Update PGMaps Field')
+    expect(() => readHillIndex(index, 'troll')).toThrow('not available')
+    const file = good.files['map.json']
+    const { 'map.json': _, ...rest } = good.files
+    expect(() => readHillFiles({ ...good, files: rest })).toThrow('missing files')
+    expect(() => readHillFiles({ ...good, version: '../hart' })).toThrow('not available')
+    for (const files of [
+      { '../map.json': file },
+      { 'ride/../../map.json': file },
+      { 'map.json': { ...file, path: '../../secret.json' } },
+      { 'map.json': { ...file, path: 'https://example.org/map.json' } },
+      { 'map.json': { ...file, sha256: 'x' } },
+      { 'map.json': { ...file, bytes: 1e12 } },
+    ])
+      expect(() => readHillFiles({ ...good, files: { ...rest, ...files } })).toThrow('Invalid')
   })
 })

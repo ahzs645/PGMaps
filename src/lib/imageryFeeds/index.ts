@@ -14,6 +14,9 @@ export const IMAGERY_FEEDS: readonly ImageryFeed<unknown>[] = [
 ]
 
 /** Sources supported on maps with HTTPS tiles and no custom tile protocol. */
+/** The source dated imagery opens on: the outdoors planner's, on the site and in PGMaps Field. */
+export const DEFAULT_DATED_FEED = GIBS_HLS_FEED as ImageryFeed<unknown>
+
 export const TILED_IMAGERY_FEEDS = IMAGERY_FEEDS.filter((feed) => !feed.tileProtocol)
 
 export function imageryFeedById(id: string | null | undefined): ImageryFeed<unknown> | undefined {

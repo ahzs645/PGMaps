@@ -1,10 +1,8 @@
 import { Trails, TrailActions } from './Trails'
 import { isViewpoint, trailCoverage, trailPlaces, trailSummary, VIEWPOINT } from '@/lib/library/trailItems'
-import { ShareFigure } from '../widgets/ShareFigure'
-import { profileFigure } from '@/lib/mapApps/seriesFigure'
-import { FieldGroup, ListItem, Picker, RNHostView, Text } from '@expo/ui'
+import { FieldGroup, ListItem, Picker, Text } from '@expo/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, View as NativeView } from 'react-native'
+import { Alert } from 'react-native'
 import { formatDuration } from '@pgmaps/geo-toolkit/calculations/travel-time'
 import { describeImport, planListImport } from '@/lib/library/share'
 import { estimatedStats, itemLine, itemStats, type ItemStats } from '@/lib/library/stats'
@@ -27,6 +25,7 @@ import { LIBRARY_SORT_LABELS, queryItems, type LibrarySort } from '@/lib/library
 import type { LibraryStore } from '@/lib/library/store'
 import { Input } from '../field/Fields'
 import { haptic } from '../components/haptics'
+import { DangerButton } from '../components/native/DangerButton'
 import { ROW_ICONS, RowIcon } from '../components/native/RowIcon'
 import { Sheet, useSheetSearch } from '../components/native/Sheet'
 import { Supporting } from '../components/native/Supporting'
@@ -47,9 +46,8 @@ import { SharePrivacySection, useSharePrivacy } from './SharePrivacy'
 import { isPrivate } from '@/lib/share/privacy'
 import { CheckInHere, JournalSection } from './Journal'
 import { useLibrary } from './useLibrary'
-import { ProfileTouch } from '../location/ActivityPanel'
+import { ProfileSummary } from '../components/ProfileSummary'
 import { useTheme } from '../components/theme'
-import TrailProfileDOM from '../widgets/TrailProfileDOM'
 
 type View = { screen: 'home' } | { screen: 'item'; id: string } | { screen: 'list'; id: string } | { screen: 'import' }
 
@@ -470,7 +468,8 @@ function HomeView(props: {
           New folder
         </ListItem>
         {chosenFolder ? (
-          <ListItem
+          <DangerButton
+            label="Delete this folder…"
             testID="library-delete-folder"
             onPress={() =>
               Alert.alert(
@@ -491,9 +490,7 @@ function HomeView(props: {
                 ],
               )
             }
-          >
-            Delete this folder…
-          </ListItem>
+          />
         ) : null}
       </FieldGroup.Section>
 
@@ -718,7 +715,8 @@ function ItemView(props: {
             Show on map
           </ListItem>
         ) : null}
-        <ListItem
+        <DangerButton
+          label="Delete…"
           testID="library-item-delete"
           onPress={() =>
             Alert.alert('Delete “' + itemLabel(item) + '”?', 'It is removed from the library and from every list.', [
@@ -735,9 +733,7 @@ function ItemView(props: {
               },
             ])
           }
-        >
-          Delete…
-        </ListItem>
+        />
       </FieldGroup.Section>
     </>
   )
@@ -885,7 +881,8 @@ function ListView(props: {
       </FieldGroup.Section>
       <SharePrivacySection id="library" lines="tracks" />
       <FieldGroup.Section>
-        <ListItem
+        <DangerButton
+          label="Delete list…"
           testID="library-list-delete"
           onPress={() =>
             Alert.alert('Delete list “' + list.name + '”?', 'Its items stay in the library.', [
@@ -902,9 +899,7 @@ function ListView(props: {
               },
             ])
           }
-        >
-          Delete list…
-        </ListItem>
+        />
       </FieldGroup.Section>
     </>
   )
@@ -1112,62 +1107,35 @@ function useEstimate(item: LibraryItem, own: ItemStats) {
 }
 
 function ItemStatsSection({ item, stats: own, rate }: { item: LibraryItem; stats: ItemStats; rate?: PersonalRates }) {
-  const theme = useTheme()
   const { sampled, estimating, error } = useEstimate(item, own)
   const stats = sampled ? estimatedStats(sampled, own.activity, { rate }) : own
   const samples = stats.heights === 'none' ? null : evenElevations(stats.profile, 80)
+  const climbed = stats.gainMetres !== null && stats.lossMetres !== null
   return (
     <FieldGroup.Section title="Distance and time">
-      <ListItem testID="library-item-distance" supportingText={<Supporting>Distance</Supporting>}>
-        {(stats.lengthMetres / 1000).toFixed(2) + ' km'}
-      </ListItem>
-      {stats.gainMetres !== null && stats.lossMetres !== null ? (
-        <ListItem
-          testID="library-item-climb"
-          supportingText={
-            <Supporting>
-              {stats.heights === 'estimated' ? 'Climb and descent, estimated' : 'Climb and descent'}
-            </Supporting>
-          }
-        >
-          {'↑ ' + Math.round(stats.gainMetres) + ' m · ↓ ' + Math.round(stats.lossMetres) + ' m'}
-        </ListItem>
-      ) : null}
-      <ListItem
-        testID="library-item-time"
-        supportingText={
-          <Supporting>{stats.personal ? 'Hiking time, your Munter rate' : 'Hiking time, Munter method'}</Supporting>
+      <ProfileSummary
+        stats={[
+          ['Distance', (stats.lengthMetres / 1000).toFixed(2) + ' km'],
+          ...(climbed
+            ? ([
+                ['Climb', Math.round(stats.gainMetres!) + ' m'],
+                ['Descent', Math.round(stats.lossMetres!) + ' m'],
+              ] as const)
+            : []),
+          ['Hiking time', formatDuration(stats.hours) || '—'],
+        ]}
+        chart={
+          samples
+            ? {
+                routeKey: item.id,
+                samples,
+                distance: stats.lengthMetres,
+                onScrub: noScrub,
+                testID: 'library-item-profile',
+              }
+            : undefined
         }
-      >
-        {formatDuration(stats.hours) || '—'}
-      </ListItem>
-      {samples ? (
-        <>
-          <RNHostView matchContents={{ vertical: true }}>
-            <ProfileTouch style={{ height: 146 }} collapsable={false} testID="library-item-profile">
-              <NativeView style={{ height: 146 }}>
-                <TrailProfileDOM
-                  routeKey={item.id}
-                  samples={samples}
-                  onScrub={noScrub}
-                  reversed={false}
-                  distance={stats.lengthMetres}
-                  relative={false}
-                  dark={theme.dark}
-                  dom={{
-                    style: { height: 146, width: '100%', backgroundColor: 'transparent' },
-                    scrollEnabled: false,
-                    nestedScrollEnabled: true,
-                    bounces: false,
-                    unstable_useExpoModulesBridge: false,
-                  }}
-                />
-              </NativeView>
-            </ProfileTouch>
-          </RNHostView>
-          <ShareFigure build={() => profileFigure(samples, stats.lengthMetres)} />
-        </>
-      ) : null}
+      />
       <FieldGroup.SectionFooter>
         <Text>
           {(estimating
@@ -1181,7 +1149,9 @@ function ItemStatsSection({ item, stats: own, rate }: { item: LibraryItem; stats
                 : 'This line has no heights' +
                   (error ? ' and none could be read (' + error + ')' : '') +
                   ', so the time is on the flat.') +
-            (stats.personal ? ' Your accepted Munter rate is used (Measurements, Personal Munter rates).' : '')}
+            (stats.personal
+              ? ' Hiking time uses your accepted Munter rate (Measurements, Personal Munter rates).'
+              : ' Hiking time by the Munter method.')}
         </Text>
       </FieldGroup.SectionFooter>
     </FieldGroup.Section>

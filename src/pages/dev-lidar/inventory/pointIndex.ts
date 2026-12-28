@@ -31,7 +31,7 @@ function makeGrid(points: number[][]) {
   const bins = Array.from({ length: side * side }, (): number[] => [])
   for (let i = 0; i < points.length; i++) {
     const p = points[i]
-    if (p[3] >= 2) bins[y(p[1]) * side + x(p[0])].push(i)
+    bins[y(p[1]) * side + x(p[0])].push(i)
   }
   return { bins, x, y }
 }
@@ -54,7 +54,7 @@ function extent(tree: InventoryPolygon) {
 }
 
 const indexes = new WeakMap<CorePoints, Map<number, Map<number, number[][]>>>()
-export function assignedPoints(core: CorePoints, tree: InventoryTree) {
+export function assignedPoints(core: CorePoints, tree: InventoryTree, includeUnderstory = false) {
   const p = tree.properties
   if (p.chunk !== core.chunk || !p.id.startsWith(core.run_id + ':')) throw Error('Tree belongs to another point core')
   const col = column[p.method]
@@ -90,6 +90,7 @@ export function assignedPoints(core: CorePoints, tree: InventoryTree) {
   for (let iy = grid.y(south); iy <= grid.y(north); iy++)
     for (let ix = grid.x(west); ix <= grid.x(east); ix++)
       for (const i of grid.bins[iy * side + ix]) {
+        if (!includeUnderstory && core.points[i][3] < 2) continue
         const [x, y] = core.points[i]
         if (x >= west && x <= east && y >= south && y <= north && containsTree(polygon, x, y)) indices.push(i)
       }

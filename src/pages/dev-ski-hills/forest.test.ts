@@ -3,7 +3,7 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { loadHill } from '@hart-ski-hill'
 import { coverPixels, farToNear, mercatorX, mercatorY, readForest, shareShown } from './forest'
-import { HILLS } from './hills'
+import { HILLS, SKI_MAPS } from './hills'
 import type { SkiHill } from './skiHill'
 import { WINTER } from './winterStyle'
 
@@ -12,7 +12,7 @@ const bytes = (id: string) => {
   return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer
 }
 
-describe.each(HILLS.map(({ id }) => id))('the trees of %s', (id) => {
+describe.each(SKI_MAPS.map(({ id }) => id))('the trees of %s', (id) => {
   const forest = readForest(bytes(id))
   const hill = JSON.parse(readFileSync(new URL(`./data/${id}.json`, import.meta.url), 'utf8')) as SkiHill
 

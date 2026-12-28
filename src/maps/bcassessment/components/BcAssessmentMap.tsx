@@ -1,5 +1,6 @@
 import { amendmentsStyle, parcelOverlapStyle } from '../bylaws/amendmentStyle'
 import { useEffect, useMemo, useRef } from 'react'
+import { areaOpacity } from '@/lib/mapApps/explorer'
 import { formatCompactCurrency } from '@/lib/format'
 import { MapTableBridge, type MapTableController } from '@/components/map/useMapTable'
 import { Map as PgMap, MapScaleBar, type MapRef } from '@/components/ui/map'
@@ -214,7 +215,7 @@ export function BcAssessmentMap({
         <MapFillLayer
           data={geojson}
           fillColor={['get', 'color']}
-          fillOpacity={0.65}
+          fillOpacity={areaOpacity.assessment}
           lineColor={['get', 'color']}
           lineWidth={0.5}
           lineOpacity={0.4}
