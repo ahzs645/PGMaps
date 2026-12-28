@@ -66,6 +66,26 @@ export function hallRoofs(floor: Storey) {
   })
 }
 
+/** How high the measured ceilings of a floor's halls are, which lie level over it. */
+export function hallCeilings(floor: Storey) {
+  const heights = heightGrid()
+  for (const hall of halls) {
+    const shift = hall.floors[floor]
+    if (shift === undefined) continue
+    const flat = { ...hall, parts: hall.parts.filter(({ shape }) => shape === 'face') }
+    for (const { corners, normal } of hallFaces(flat, floor)) {
+      const over = corners[0][2] + shift - slabOf(floor)
+      if (normal[2] > -0.995 || over < HEAD || over > HIGH) continue
+      const [a, ...rest] = corners.map(([t, u, h]): Spot => {
+        const [x, z] = fromHall(hall, t, u)
+        return [x, h + shift, z]
+      })
+      for (const [i, c] of rest.slice(1).entries()) heights.add([a, rest[i], c], 'high')
+    }
+  }
+  return heights
+}
+
 /** What is left of a face, from the shapes that are. */
 export function leftOf(face: Face, rest: Point[][]): Face[] {
   if (rest.length === 1 && rest[0] === face.shape) return [face]
