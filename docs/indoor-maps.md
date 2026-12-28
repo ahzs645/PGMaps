@@ -575,7 +575,7 @@ has the same choice under **Directions**, and shows it too for a link that carri
 
 `closed-areas.json` blocks off part of a floor or of the outdoors. It has the fenced
 yards at Parking Lot C, at Lots B and C, at the Childcare Centre, behind the Forestry Laboratory and by the first botanical
-garden, and the fence of the Residence Parking Lot.
+garden, and the fences of the Residence Parking Lot, the Rotary Community Garden and the compost garden.
 
 ```json
 {
@@ -1768,21 +1768,37 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   as real ones would be a grey wall from any distance.
 - A fenced area is not drawn in red or amber, also while the fences are off. Its `mode` still says what directions do:
   `closed` and `avoid` as for any area, or `open`, which only a fenced area can be, where people walk in.
-- **Parking Lot C's yard** was measured on aerial photos to about 0.5 m, and its gate from two street photos as well, which
-  agree to 0.1 m. The height of 2.4 m is from the photos. A second, fainter line goes on north of the yard on the
-  aerial photos. Nobody has looked at whether that is a fence.
-  `open: true` on a fence leaves out the side from the last corner to the first, for a fence that does not go all the way
-  round. The fences of the yard between Lots B and C, the Residence Parking Lot, the garden society's shed yard and the
-  Forestry Laboratory's yard are from the aerial photos of 2023 and 2026, and their lines and heights from the lidar of 2024. Whether
-  they are mesh is a guess for the laboratory's yard. The maintenance yard needs none here: its board fence and its railed wall are in
-  `outside/north-east.json`. The fence of the residence lot goes on east under trees.
+- `open: true` on a fence leaves out the side from the last corner to the first, for a fence that does not go all the way
+  round. An area has one fence of one height, so a place with a tall and a low fence is more than one area.
+- **Where the fences are from.** Their lines are fitted to the lidar of July 2024, good to about 0.2 m unless it says
+  otherwise below, and checked on the aerial photos of 2018 to 2026. Heights are the top of the lidar's points.
+  - Parking Lot C's yard: its line was up to 1.5 m off and was fitted again. The gate is from two street photos. The
+    "second, fainter line" north of it is a real fence, about 1.7 m high, round a smaller yard. Street photos show thin
+    posts. That it is mesh is a guess, and its north side is from aerial photos only.
+  - The Residence Parking Lot has a mesh fence on all sides, which street photos show: 2.4 m high on the west, south and
+    east, and 1.15 m along the sidewalk in the north, with openings for the walk and the driveway. Trees hide most of the
+    south side from the lidar, so it is good to about 1 m there. In the north-east corner the last 3 m really slope up
+    from the low fence to the tall one. Drawn, they stay low.
+  - The Rotary Community Garden and the compost garden each have a mesh fence 2.4 m high, with gates where the paths go in.
+    The lidar has only parts of them, and the rest is from the aerial photo of 2026, good to about 0.3 m. The 2 m at the
+    compost garden's north tip are left out, as no fence can be seen there.
+  - The yard between Lots B and C, the garden society's shed yard and the Forestry Laboratory's yard did not change.
+    Whether the laboratory's is mesh is a guess. The maintenance yard needs none here: its board fence and its railed
+    wall are in `outside/north-east.json`. The boards beside Building 09 and the railing west of
+    Building 03 are in `outside/` too, and the screen round the bins behind Keyoh in `campus-gardens.json`.
+- **Looked at in the lidar and not a fence**: the blocks of the storage bays, dry walls and hedges in the botanical
+  gardens, the concrete barriers by the solar panels, the posts at the west edge of Lot B, trailers that stood in Lot A,
+  the greenhouse south of Building 11, and the steel barriers along University Way. A line 1.6 m high beside the path at
+  (-44, -64) is in the lidar only, on feet like a building site's fence, and is on no aerial photo. A straight line in the
+  woods at (217..226, -394..-392), metres from the map's origin, may be a fallen tree or an old fence. It is not drawn.
 - **The Childcare Centre's two yards** have a grey wire mesh 1.2 m high, with a fence between them. The south yard, that
   fence and the bends round the garden beds are from the lidar of July 2024 and the aerial photos of 2023 and 2026, which agree
   to about 0.5 m. The east side of the north yard and its gate by the steps are from street photos. Trees hide the corner by
   the front steps, so that part is good to about 1 m. Where a yard ends at the building, its ring runs just inside the
   wall, so no fence shows there. Beside the shed at the south end, drawn as a
-  roof on posts, the fence stands where the shed's wall is. Left out: the
-  higher fence west of the building, whose kind no photo shows. No path goes into either yard, and `open` keeps them out of directions.
+  roof on posts, the fence stands where the shed's wall is. The fence west
+  of the building is from the lidar and the aerial photos: 1.9 m high in the north, and lower to the south, where it really
+  goes down from 1.5 to 0.4 m and is drawn at 1 m. That it is boards is a guess from its solid shadow. No path goes into either yard, and `open` keeps them out of directions.
 
 #### Real materials
 
