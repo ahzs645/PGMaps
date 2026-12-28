@@ -42,6 +42,8 @@ const [HEAD, WIDEST] = [2.1, 2.6]
 const galleries = halls.flatMap((hall) => (hall.gallery ? [{ hall, ...hall.gallery }] : []))
 const UNDER_GALLERY = 0.5
 /** What flights of stairs are made of, and their railings, with how high the hand is over a step. */
+/** The sides that the map gives an opening in a floor, down to the floor below. */
+const WELL = 0x819ba9
 const STAIR = /-tread$|-riser$|^stair-|-rail$|^maroon-steel$/
 const RAIL = /-rail$|^maroon-steel$/
 const RAILING = 1.1
@@ -205,6 +207,8 @@ export function addFloor(
     // The flights, and the landings under this floor.
     const between = STAIR.test(names[kinds[a]]) || high < slabOf(floor) - 0.3
     if (!level && low < slabOf(floor) && blocks?.([spot(a), spot(b), spot(c)])) continue
+    // From below they stand across the open hall, and the floor there has the walls that are real.
+    if (key === WELL && seen === 'below' && high > slabOf(floor) - 0.3 && low < slabOf(floor) - 2) continue
     if (key === WALL_TOP) {
       // The undersides of the walls have the same colour, the other way round.
       const [ux, uz, vx, vz] = [at[3 * b] - x, at[3 * b + 2] - z, at[3 * c] - x, at[3 * c + 2] - z]

@@ -4666,6 +4666,21 @@ place and the collection.
 
 Only a person marks a place as checked.
 
+### Placing a whole indoor walk
+
+Photos taken one after another along a corridor were placed together, outside the app, and sent to the server as records.
+What made it work, for the next walk:
+
+- **Size comes from the floor.** Photos alone give a shape without a size, and a fit that may choose its size shrinks into a wall.
+  The eye is about 1.58 m over the floor it can see. Check it again after every adjustment: once it had quietly gone to 1.0 m.
+- **Direction and level come from the phone, its place does not.** Indoors a phone's own position was 5 to 20 m out.
+- **Same ceilings look the same.** Pairs of photos whose turn is not the one the phones felt are left out first.
+- **Each floor of the realistic model has its own heights**, so a camera's height is in the scene of the floor in its `level`.
+- *Good* is only for a camera solved with many others, that also passes the rules for tilt, direction, eye height and
+  shared marks. A photo that was only turned from the one beside it, or placed between two others, is *rough*.
+- A model that blocks a view the photo has is a fault in the model. The sides that Floor 2's drawing gives its openings stood
+  across the main hall that way (`WELL` in `walk/indoorFloor.ts`).
+
 **Lines on the photo.** **Layers**, on the corner of the picture, lays the model's lines over the photo and over the model view:
 roads and parking, curbs, paths, stairs, building corners and roofs, and indoors the walls and doorways. Crosswalks, windows
 and doors, and railings are there too, off to start. Where a line and the photo part, either the camera or the model is
