@@ -43,7 +43,7 @@ The page that the server itself shows is the public one as well, unless you send
 | `npm run photo-server -- --public` | sends `server.mjs` alone, and shows the public page from then on |
 
 Use the first to let others try something that is not on `main` yet. Such a page stays as it was sent, so go back with
-`--public` when it is released. Only files the server does not have are sent. Run either one when `server.mjs` itself
+`--public` when it is released: until then the server goes on showing the old page, however many releases follow. Only files the server does not have are sent. Run either one when `server.mjs` itself
 changes. The photos, places and matches are not touched. `https://<address>/photo-library/` says which page is shown:
 `"page":"public"`, or the branch, commit and time of the build, with `edited` when it had changes that were not committed.
 
@@ -152,6 +152,27 @@ The folder is a COLMAP one: `images/` without lens distortion, and `sparse/0/`. 
 - The Google sign-in is kept on its own disk. Of the photo server's disk it sees the 3D views only.
 - The photos of a job are sent to Google while it runs.
 - The Colab command is held at 0.7.5: later ones keep the sign-in in the system's keyring, which a container has none of.
+
+## Matching many photos at once on the cluster
+
+A whole walk of indoor photos is matched outside the page, where there is room for the photos and the feature database. That
+runs beside the photo library, as the suspended cron job `photo-matching` with a disk of the same name. It was put there by
+hand: nothing in this repository makes it. `/work/README.txt` on its disk says what each folder is.
+
+```bash
+kubectl -n pgmaps-photos create job --from=cronjob/photo-matching match-1
+kubectl -n pgmaps-photos logs -f job/match-1
+```
+
+- **The job makes the feature database only**: the marks in each photo, and which photos share them (COLMAP's SIFT, through
+  `pycolmap`). Solving the cameras and sending them to the library are scripts in the same folder, run by hand after it.
+  [Placing a whole indoor walk](indoor-maps.md#placing-a-whole-indoor-walk) has the rules they keep to.
+- **It took 16 minutes and 2 GB of memory** for 630 photos. It may use 2.5 GB and four processors. Do not raise that without looking
+  at what the machine has free: the photo library is on the same one.
+- **To try it first**, put a number in `/work/limit`: only that many photos are used, and the full database is left alone.
+- **For another walk**, add its photos to `indoor/img` and `indoor/man.json`, and its first and last number to `runs` in `/work/feat.py`.
+  The numbers there now are those of December 2026.
+- It reads the library's photos and cannot change them.
 
 ## Another project
 
