@@ -10,17 +10,21 @@ import { fitCampus, original, pixel, shellHash, city } from '@/pages/dev-indoor-
 import {
   doorwayLines,
   indoors,
-  sameFacility,
+  usesOutdoorPaths,
   type CampusMapData,
   type Destination as CampusPlace,
 } from '@/pages/dev-indoor-maps/campusJourney'
 import { accessNote, destinations, facilityPlace, labDoor } from '@/pages/dev-indoor-maps/facilityRoutes'
 import { sportGap, sportName, sportRoom, sportStop } from '@/pages/dev-indoor-maps/sportCentre'
-import { planTrip, type PlannedTrip, type TripRequest } from '@/pages/dev-indoor-maps/planTrip'
+import type { TripRequest } from '@/pages/dev-indoor-maps/planTrip'
+import type { VisitChange } from '@/pages/dev-indoor-maps/routeHelp'
+import { visitChange } from '@/pages/dev-indoor-maps/visitChange'
+import { comparisonRow, visitorTrip, type VisitorTrip } from '@/pages/dev-indoor-maps/visitorTrip'
 import { shippedRules } from '@/pages/dev-indoor-maps/shippedRules'
 import { tripGuide } from '@/pages/dev-indoor-maps/tripGuide'
 import { createWalking, distanceText } from '@/pages/dev-indoor-maps/walking'
-import { readPlace, readRoute, routeParams } from '@/pages/dev-indoor-maps/routeLink'
+import { readStudyLink } from '@/pages/dev-indoor-maps/studyRooms.ts'
+import { readPlace, readRoute, readSign, routeParams } from '@/pages/dev-indoor-maps/routeLink'
 import { readCampusTime } from '@/pages/dev-indoor-maps/openHours'
 import { withClosures } from '@/pages/dev-indoor-maps/closureLink'
 import { timedRules } from '@/pages/dev-indoor-maps/campusRules'
@@ -57,12 +61,26 @@ export function loadCampus(campus: Campus): CampusMapData {
 
 /** A link's place or trip, read by the web page's own rules. */
 export function openLink(campus: CampusMapData & { modelRooms: ModelRoom[] }, query: string): SceneEvent | undefined {
+  const params = new URLSearchParams(query)
+  if (params.get('simulation') === '1') return { type: 'openSimulation', query }
+  if (readStudyLink(params)) return { type: 'openStudy' }
   const saved = readRoute(campus, query)
   if (saved) {
-    const { profile, lift = false, via, excluded, index, at, out } = saved
+    const { profile, lift = false, via, excluded, index, at, out, stepRef, shelter, stop } = saved
     const from = located(saved.from)
-    const route = { from, to: located(saved.to), profile, lift, outside: via, excluded: [...excluded], at, closed: out }
-    return { type: 'opened', from, route, index }
+    const route = {
+      from,
+      to: located(saved.to),
+      profile,
+      lift,
+      outside: via,
+      excluded: [...excluded],
+      at,
+      closed: out,
+      shelter,
+      stop,
+    }
+    return { type: 'opened', from, route, index, stepRef }
   }
   const place = readPlace(campus, query)
   if (!place) return
@@ -174,12 +192,12 @@ export function solve(
 ) {
   const { at, closed, ...asked } = input
   const { from, to } = asked
-  const outside = !sameFacility(from, to) && (input.outside || !indoors(from) || !indoors(to))
-  return planTrip(
+  const outside = usesOutdoorPaths(from, to, input.outside)
+  return visitorTrip(
     {
-      rules: withClosures(shippedRules, closed),
       at: at ? readCampusTime(at) : undefined,
       ...packaged,
+      rules: withClosures(packaged.rules ?? shippedRules, closed),
       ...asked,
       campus,
       view,
@@ -192,8 +210,8 @@ export function solve(
 
 // Keep worker handles and step callbacks inside the renderer.
 export function itinerary(
-  route: Omit<PlannedTrip, 'floors' | 'walked' | 'notices'> &
-    Partial<Pick<PlannedTrip, 'notices'>> & { line?: [number, number][] },
+  route: Omit<VisitorTrip, 'floors' | 'walked' | 'notices'> &
+    Partial<Pick<VisitorTrip, 'notices' | 'floors'>> & { line?: [number, number][] },
   input: RouteInput,
   ground?: GroundHeight,
 ): Trip {
@@ -203,22 +221,37 @@ export function itinerary(
     route.line?.map(([x, z]) => fit.forward(pixel(x, z))) ?? [input.from.coordinate, input.to.coordinate]
   // Profiles omit the unsurveyed links between the paths and the indoor graph.
   const walks = route.overview?.walks.filter((walk) => walk.length > 1)
+  const slope = ground && walks?.length ? joinProfiles(walks.map((walk) => walkProfile(walk, ground))) : undefined
   return {
     notices: route.notices?.map(({ text }) => text) ?? [],
     warnings: route.warnings,
     distance: distanceText(route.metres),
     steps: route.steps.map((step) => ({ message: step.message, level: stepLevel(step), facility: step.facility })),
-    guide: tripGuide(route.steps),
+    guide: tripGuide(route.steps, route.floors),
+    alternative: comparisonRow(route.alternative, ground, slope),
+    stop: route.stop,
+    detour: route.detour,
     overview: route.overview,
-    slope: ground && walks?.length ? joinProfiles(walks.map((walk) => walkProfile(walk, ground))) : undefined,
+    slope,
     extent,
     link:
       '?' +
       routeParams('', {
         ...input,
         via: input.outside,
+        shelter: route.alternative?.shelter === false,
+        stop: route.stop?.key,
         excluded: new Set(input.excluded),
         out: input.closed,
       }).toString(),
   }
+}
+
+/** Reuse the visitor and its rules, keeping the current map and step in place until the walk is confirmed. */
+export function checkWalk(campus: CampusMapData, input: RouteInput, change: VisitChange) {
+  const { label, avoid, ...update } = visitChange(input, change, (raw) => {
+    const sign = readSign(campus, raw)
+    return { ...sign, from: located(sign.from) }
+  })
+  return { input: { ...input, ...update }, label, avoid }
 }

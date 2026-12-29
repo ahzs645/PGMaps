@@ -1,3 +1,4 @@
+import { indoorOutages, readStudyLink, studyParams } from './indoorLinkValues'
 import { MAP_APPS, mapApp, type MapAppId } from './catalogue'
 import { SITE_CONFIG } from '../../../src/lib/siteConfig'
 
@@ -189,14 +190,29 @@ const INDOOR_CONTROLS = [
   'at',
   'exclude',
   'instruction',
+  'stepRef',
+  'shelter',
+  'stop',
 ] as const
 function indoorQuery(query: string) {
   const source = new URLSearchParams(query)
+  // A simulation link must never carry visitor destinations, bookings or access settings.
+  if (source.get('simulation') === '1') {
+    const simulation = new URLSearchParams({ simulation: '1' })
+    for (const key of ['building', 'floor', 'scenario', 'look', 'mode', 'minute']) {
+      const value = source.get(key)
+      if (value && /^[a-zA-Z0-9-]{1,16}$/.test(value)) simulation.set(key, value)
+    }
+    return simulation.toString()
+  }
+  const study = readStudyLink(source)
+  if (study) return studyParams('', study).toString()
   const result = new URLSearchParams()
   for (const key of INDOOR_CONTROLS)
     for (const value of source.getAll(key).slice(0, key === 'exclude' ? 40 : 1))
       // Room numbers, "Lockers 697–754" and the graph's own keys. The map looks each one up.
       if (/^[\p{L}\p{N}][\p{L}\p{N} _.:/@–-]{0,127}$/u.test(value)) result.append(key, value)
+  for (const { value } of indoorOutages(source)) result.append('out', value)
   return result.toString()
 }
 /** The UNBC map is not one of the catalogue's maps, so it has a link of its own. */

@@ -9,7 +9,8 @@ export interface Outline {
   indices: Uint32Array
   labels: [string, number, number, number][]
 }
-export type Floor = 'B' | '1' | '2' | '3' | '4'
+import type { Floor } from './indoorLevels'
+export type { Floor } from './indoorLevels'
 export type Profile = 'walk' | 'nosteps' | 'strict'
 export type Status = 'outline' | 'loading' | 'ready' | 'failed' | 'unavailable'
 export type Place = {

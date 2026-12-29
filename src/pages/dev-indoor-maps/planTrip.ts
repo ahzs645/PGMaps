@@ -73,7 +73,12 @@ function whileText(name: string, is: string, item: Closure & Pick<ClosedArea, 'h
 }
 export const areaText = (area: ClosedArea, at: Date, is = area.mode === 'closed' ? ' is closed' : ' is best avoided') =>
   whileText(area.name, is, area, at)
-export const outageText = (outage: OutOfService, at: Date) => whileText(outage.name, ' is out of service', outage, at)
+export const outageText = (outage: OutOfService, at: Date) =>
+  outage.source === 'visitor' && outage.id.startsWith('trip-')
+    ? 'You chose to avoid ' + outage.name + ' for this trip.'
+    : outage.source === 'trip link' && outage.id.startsWith('link-')
+      ? 'This link avoids ' + outage.name + '.'
+      : whileText(outage.name, ' is out of service', outage, at)
 /** What a door is to somebody there then, or nothing when it is open and stays so. */
 export function doorNotice(rule: DoorRule, at: Date): TripNotice | undefined {
   const state = doorState(rule, at)
@@ -338,7 +343,7 @@ export async function planTrip(request: TripRequest, signal: AbortSignal): Promi
     notices.push({ tone: 'info', text: 'Door hours and closed areas could not be checked for this trip.' })
 
   const planned = { ...trip, walked: trip.floors.stretches, notices }
-  if (!stepMap) return { ...planned, floors: intoCars(planned.floors) }
+  if (!stepMap) return { ...planned, floors: pairedLandings(planned.steps, intoCars(planned.floors)) }
   const areas = areasAt(rules, at)
   const taut = tautFloors(
     planned.floors,
@@ -350,8 +355,29 @@ export async function planTrip(request: TripRequest, signal: AbortSignal): Promi
   return {
     ...plain,
     overview: overview && { ...overview, indoor: overview.indoor.map((line) => taut.outdoors(line, outdoorPoint())) },
-    floors: intoCars(taut.draw(plain.floors)),
+    floors: pairedLandings(plain.steps, intoCars(taut.draw(plain.floors))),
   }
+}
+
+/** The main visitor puts the exit of a transfer at the start of the following instruction.
+ * Show that actual segment on arrival. Keep explicit landings from the lab, basement and Sport Centre. */
+function pairedLandings(said: Journey['steps'], floors: JourneyFloors): JourneyFloors {
+  const steps = floors.steps.map((line, index) => {
+    if (!line || line.arrival || !line.points.length) return line
+    const step = said[index]
+    const next = floors.steps[index + 1]
+    if (
+      !step?.indoor ||
+      !/^Take /.test(step.message) ||
+      !next?.points.length ||
+      next.storey === line.storey ||
+      next.storey !== said[index + 1]?.floor ||
+      step.indoor.leg !== said[index + 1].indoor?.leg
+    )
+      return line
+    return { ...line, arrival: { storey: next.storey, points: next.points.slice(0, 2) } }
+  })
+  return { ...floors, steps }
 }
 
 /** The doors with a rule and the lifts out of service that a trip, asked for with `trace`, goes by. */

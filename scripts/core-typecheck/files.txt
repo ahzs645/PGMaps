@@ -806,9 +806,19 @@ src/pages/dev-indoor-maps/groundLook.ts
 src/lib/geo/areaLookup.ts
 src/pages/dev-indoor-maps/campusGround.ts
 src/pages/dev-indoor-maps/campusLabels.ts
+src/pages/dev-indoor-maps/markLayout.ts
 src/pages/dev-indoor-maps/campusPhoto.ts
 src/pages/dev-indoor-maps/roomLabels.ts
 src/pages/dev-indoor-maps/stepCamera.ts
+src/pages/dev-indoor-maps/instructionLink.ts
+src/pages/dev-indoor-maps/indoorLevels.ts
+src/pages/dev-indoor-maps/guideStep.ts
+src/pages/dev-indoor-maps/routeHelp.ts
+src/pages/dev-indoor-maps/visitChange.ts
+src/pages/dev-indoor-maps/studyRooms.ts
+src/pages/dev-indoor-maps/studyMap.ts
+src/pages/dev-indoor-maps/live/preview.ts
+packages/map-apps/src/indoorLinkValues.ts
 
 # Live scenes on another engine (docs/engine-live-scenes.md)
 src/lib/engines/catalogue.ts

@@ -3,6 +3,8 @@ import { strFromU8, unzipSync } from 'fflate'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { packVenue, withBearing, withDrawRoute } from '../../../../scripts/indoor-maps/pack-venue.mjs'
 import type { CampusMapData } from '../campusJourney'
+import { resumeInstruction } from '../instructionLink'
+import { tripGuide } from '../tripGuide'
 import { withClosures } from '../closureLink'
 import { planTrip } from '../planTrip'
 import { destination, readRoute } from '../routeLink'
@@ -39,6 +41,7 @@ describe('a kiosk trip', () => {
         // What the phone does with the code: read it, then plan as the page plans.
         const saved = readRoute(campus as CampusMapData, new URL(kiosk.link(last)).search)!
         expect(saved.index).toBe(last)
+        expect(saved.stepRef).toBeTruthy()
         const phone = await planTrip(
           {
             campus: campus as CampusMapData,
@@ -56,6 +59,7 @@ describe('a kiosk trip', () => {
         )
         expect(kiosk.steps.map((s) => s.message)).toEqual(phone.steps.map((s) => s.message))
         expect(kiosk.metres).toBe(phone.metres)
+        expect(resumeInstruction(tripGuide(phone.steps, phone.floors), saved.index, saved.stepRef)).toBe(last)
       }
     }
   })
@@ -89,6 +93,7 @@ describe('a kiosk trip', () => {
       signal,
     )
     expect(phone.steps.map((s) => s.message)).toEqual(round.steps.map((s) => s.message))
+    expect(resumeInstruction(tripGuide(phone.steps, phone.floors), saved.index, saved.stepRef)).toBe(0)
     expect(usual.link(0)).not.toContain('out=')
   })
 

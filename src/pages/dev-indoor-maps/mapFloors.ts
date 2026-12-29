@@ -25,11 +25,8 @@ import { roomArea, mainAreaSteps, type FloorDetails, type RoomAreas } from './ro
 import { stepFrontSteps } from './stepFronts'
 import type { XY } from './walking'
 
-/** A floor of the main building, or a level of the Sport Centre or the Forestry Laboratory. */
-export type Storey = Floor | FacilityLevel
-/** The developer drawing is never a visitor stop or part of a route. */
-export type DisplayStorey = Storey | '5'
-export type Venue = 'main' | Facility
+import type { DisplayStorey, Storey, Venue } from './indoorLevels'
+export type { DisplayStorey, FloorLine, Storey, Venue } from './indoorLevels'
 export const venues: readonly Venue[] = ['main', '14', '11']
 export const venueNames: Record<Venue, string> = {
   main: 'Main building',
@@ -246,6 +243,11 @@ export function exteriorCut(storey: DisplayStorey | undefined, base = ground.flo
 export function terrainOffset(venue: Venue, centreElevation: number) {
   if (centreElevation !== 0) return 0
   return venue === 'main' ? -ground.floor1 : -storeyElevation(venue === '14' ? '14-2' : '11-1')
+}
+
+/** A camera aimed at a raised floor needs the same datum as its labels, even before terrain loads. */
+export function storeyRise(storey: DisplayStorey, ground: number) {
+  return storeyElevation(storey) + terrainOffset(venueOf(storey), ground) - ground
 }
 
 /** Keep the shell rigid. The three doors with an indoor edge tie the same model zero to
@@ -873,9 +875,3 @@ export function facilityFloorScene<L extends FacilityLevel | '5'>(
 }
 /** How high a visitor building's walls are drawn, as the main building's drawing cuts its own. */
 const WALL = 0.6
-
-/** Part of a trip on one floor: longitude, latitude and metres above the floor drawing's zero. */
-export interface FloorLine {
-  storey: Storey
-  points: [number, number, number][]
-}
