@@ -1,19 +1,15 @@
 import { useEffect, useEffectEvent, useMemo, useRef } from 'react'
-import { notAsked } from '@/lib/state/reads'
-import { useRead } from '@/lib/state/web/hooks'
-import { cn } from '@/lib/utils'
+import { useReducedMotion } from '@pgmaps/geo-toolkit/ui/motion'
 import { fitCampus, original } from '../alignment'
-import type { Campus, Floor } from '../campus'
-import type { FacilityLevel } from '../facilityRoutes'
-import { facilityFloorScene, mainFloorScene, venueFrame, venueOf, type Storey } from '../mapFloors'
-import { floorAtom, interiorAtom } from '../state/web'
-import type { readFacilityFloors } from '../visitorFloors'
+import type { Campus } from '../campus'
+import { venueFrame, venueOf, type DoorDisplay, type Storey } from '../mapFloors'
 import { cameraStudio, crowdAt, walkersIn } from './cameraPicture'
 import { during, emptied, type Story } from './scenario'
-import { clockText, witness, type Device, type Minutes } from './simulate'
+import { clockText, type Minutes } from './day'
+import { witness, type Device } from './simulate'
+import { useFloorScene } from './useFloorScene'
 
-const noFloor = notAsked<Parameters<typeof mainFloorScene>[1], Error>('indoor-maps:camera-floor-idle')
-const noPlans = notAsked<ReturnType<typeof readFacilityFloors>, Error>('indoor-maps:camera-plans-idle')
+const doors: DoorDisplay = { showRooms: true, framePassages: false }
 /** The time between pictures: about as many a second as a security camera takes. */
 const GAP = 90
 const SIZE = [640, 360] as const
@@ -36,17 +32,9 @@ export function CameraWall({
   story: Story
   onChoose?: (id: string) => void
 }) {
-  const main = venueOf(storey) === 'main'
-  const own = useRead(main ? floorAtom(storey as Floor) : noFloor)
-  const plans = useRead(main ? noPlans : interiorAtom)
-  const drawing = own.data
-  const plan = plans.data?.buildings.flatMap((b) => b.floors).find(({ id }) => id === storey)
-  const scene = useMemo(() => {
-    const frame = venueFrame(venueOf(storey), fitCampus(original))
-    if (plan) return facilityFloorScene(storey as FacilityLevel, plan, frame, false)
-    const doors = { showRooms: true, framePassages: false }
-    return drawing && main ? mainFloorScene(storey as Floor, drawing, campus.directory, frame, false, doors) : undefined
-  }, [storey, main, plan, drawing, campus])
+  const frame = useMemo(() => venueFrame(venueOf(storey), fitCampus(original)), [storey])
+  const { scene, error } = useFloorScene(storey, true, { campus, frame, dark: false, doors })
+  const still = useReducedMotion()
   const pictures = useRef(new Map<string, HTMLCanvasElement>())
   const studio = useRef<{ canvas: HTMLCanvasElement; take: NonNullable<ReturnType<typeof cameraStudio>> }>(undefined)
 
@@ -66,9 +54,16 @@ export function CameraWall({
       const responders = there && called && (story.id === 'fire' || story.id === 'forced')
       const count = responders ? 2 : intruder ? 1 : crowdAt(id, at, emptied(story, at), leaving, story.id === 'busy')
       studio.current.take.draw(camera.sight, walkersIn(id, camera.sight, count, seconds, { leaving, responders }))
-      context.filter = lit ? 'saturate(.75) contrast(1.05)' : 'grayscale(1) brightness(.62) contrast(1.2)'
       context.drawImage(studio.current.canvas, 0, 0, w, h)
-      context.filter = 'none'
+      // Less colour by day, and none and less light at night. Not with `filter`, which Safari's canvas leaves out.
+      const wash = (blend: GlobalCompositeOperation, ink: string) => {
+        context.globalCompositeOperation = blend
+        context.fillStyle = ink
+        context.fillRect(0, 0, w, h)
+        context.globalCompositeOperation = 'source-over'
+      }
+      wash('saturation', lit ? 'rgba(128,128,128,.25)' : '#808080')
+      if (!lit) wash('multiply', '#8f8f8f')
       const dim = context.createRadialGradient(w / 2, h / 2, h * 0.35, w / 2, h / 2, w * 0.62)
       dim.addColorStop(0, 'rgba(0,0,0,0)')
       dim.addColorStop(1, 'rgba(0,0,0,.42)')
@@ -102,7 +97,6 @@ export function CameraWall({
     const take = cameraStudio(canvas, scene)
     if (!take) return
     studio.current = { canvas, take }
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const start = performance.now()
     let [frame, last, turn] = [0, -Infinity, 0]
     const step = (now: number) => {
@@ -124,7 +118,7 @@ export function CameraWall({
       studio.current = undefined
       take.dispose()
     }
-  }, [scene])
+  }, [scene, still])
 
   const picture = (camera: Device, large: boolean) => (
     <canvas
@@ -142,7 +136,6 @@ export function CameraWall({
       className="block aspect-video w-full rounded-md bg-muted"
     />
   )
-  const error = own.error ?? plans.error
   if (error) return <p className="text-xs text-muted-foreground">{error}</p>
   const large = cameras.find(({ id }) => id === chosen)
   const others = onChoose ? cameras.filter((c) => c !== large) : []
@@ -157,7 +150,7 @@ export function CameraWall({
               type="button"
               aria-label={'Show ' + camera.name}
               onClick={() => onChoose?.(camera.id)}
-              className={cn('rounded-md outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring')}
+              className="rounded-md outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
             >
               {picture(camera, false)}
             </button>

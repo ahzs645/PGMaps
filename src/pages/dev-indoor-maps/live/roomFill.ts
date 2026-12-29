@@ -1,5 +1,6 @@
 /** The colours of rooms on the live view: plain ones, and fills as triangles that lie on a room's top. No DOM and no map. */
 import { ShapeUtils, Vector2 } from 'three'
+import { hexToRgb, rgbToHex } from '@/lib/color'
 import { isInside } from '../areaShape'
 import { facilityUses, washroomColour } from '../facilityPalette'
 import { floorColours, type FloorScene } from '../mapFloors'
@@ -7,7 +8,10 @@ import { drawingColours } from '../presentation'
 
 /** Above the room's own top, in metres: enough to win over it and far below the walls. */
 const OVER = 0.03
-const channel = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+/** A colour as WebGL takes it, each part from 0 to 1. */
+export const lightOf = (hex: string) => hexToRgb(hex).map((c) => c / 255)
+/** Three bytes of a drawing's colours as one number, to look up. */
+export const codeAt = (list: Uint8Array, i: number) => (list[i] << 16) | (list[i + 1] << 8) | list[i + 2]
 
 type Ring = readonly (readonly number[])[]
 /** Without a last corner that only closes it. */
@@ -42,7 +46,7 @@ function trianglesOf(scene: FloorScene, id: string): Triangles {
 export function roomFill(scene: FloorScene, tint: ReadonlyMap<string, string>) {
   const out: number[] = []
   for (const [id, colour] of tint) {
-    const rgb = channel(colour).map((c) => c / 255)
+    const rgb = lightOf(colour)
     for (const [x, y, z] of trianglesOf(scene, id)) out.push(x, y, z + OVER * scene.frame.metre, ...rgb)
   }
   return new Float32Array(out)
@@ -50,17 +54,9 @@ export function roomFill(scene: FloorScene, tint: ReadonlyMap<string, string>) {
 
 /** Drawing colours as the bytes a drawing has for them: through its own way to the dark, so that they are the same. */
 export const shownBytes = (colours: readonly string[], dark: boolean) =>
-  floorColours(Uint8Array.from(colours.flatMap(channel)), dark)
+  floorColours(Uint8Array.from(colours.flatMap(hexToRgb)), dark)
 /** The side of a room that stands in a facility's drawing, as `facilityFloorScene` shades it. */
-const shaded = (hex: string) =>
-  '#' +
-  channel(hex)
-    .map((c) =>
-      Math.round(c * 0.85)
-        .toString(16)
-        .padStart(2, '0'),
-    )
-    .join('')
+const shaded = (hex: string) => rgbToHex(hexToRgb(hex).map((c) => c * 0.85) as [number, number, number])
 /**
  * The drawing with every room in one colour. On the campus map a room's colour says what it is for, and here that
  * would be read as a state.
@@ -74,12 +70,11 @@ export function plainRooms(scene: FloorScene, dark: boolean): FloorScene {
       ...Object.values(facilityUses).map(([colour]) => colour),
     ]),
   ].filter((colour) => colour !== other && colour !== washroomColour)
-  const code = (list: Uint8Array, i: number) => (list[i] << 16) | (list[i + 1] << 8) | list[i + 2]
   const [from, to] = [uses, [other]].map((list) => [shownBytes(list, dark), shownBytes(list.map(shaded), dark)])
-  const plain = new Map(from.flatMap((list, k) => uses.map((_, i) => [code(list, 3 * i), to[k]] as const)))
+  const plain = new Map(from.flatMap((list, k) => uses.map((_, i) => [codeAt(list, 3 * i), to[k]] as const)))
   const colours = scene.colours.slice()
   for (let i = 0; i < colours.length; i += 3) {
-    const next = plain.get(code(colours, i))
+    const next = plain.get(codeAt(colours, i))
     if (next) colours.set(next, i)
   }
   return { ...scene, colours }

@@ -32,7 +32,8 @@ export type HallPart = Common &
     | { shape: 'box'; boxes: number[][] }
     /** Flat shapes seen from inside the hall only, so a near wall never hides the floor. */
     | { shape: 'wall'; line: number[][]; from: number; to: number }
-    | { shape: 'face'; faces: number[][][] }
+    /** `paint` is the colour of the drawing's own wall there: the walk through the rooms has it up to the ceiling. */
+    | { shape: 'face'; faces: number[][][]; paint?: boolean }
     /** The floor's own covering, from and to along and across. */
     | { shape: 'floor'; areas: number[][]; height: number }
     /** The drawing's own walls round this area, carried up to a height. */

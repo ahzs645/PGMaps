@@ -8,6 +8,7 @@ import cellsUrl from '../facility-cells.json?url'
 import { venueOf, type Storey } from '../mapFloors'
 import { readFacilityFloors } from '../visitorFloors'
 import type { IndoorFiles } from '../state/walk'
+import windowsUrl from '../room-windows.json?url'
 import trailsUrl from '../trails.json?url'
 import { createWalking } from '../walking'
 import { footholds, type Footholds } from './footing'
@@ -16,6 +17,7 @@ import { indoorParts, indoorWays, type Drawings, type IndoorWay } from './indoor
 import { dropOf } from './dropOf'
 import type { CampusLines } from './lines'
 import type { OutdoorsDrop } from './outdoorsDrop'
+import type { RoomWindows } from './roomWindows'
 import { solids, type Solid } from './solid'
 import { buffersOf } from './world'
 
@@ -41,8 +43,8 @@ export type IndoorAnswer =
   | { error: string; floor?: Storey }
 
 async function read() {
-  const [trails, paths, approaches, cells] = await Promise.all(
-    [trailsUrl, pathsUrl, approachesUrl, cellsUrl].map(async (url) => {
+  const [trails, paths, approaches, cells, inner] = await Promise.all(
+    [trailsUrl, pathsUrl, approachesUrl, cellsUrl, windowsUrl].map(async (url) => {
       const response = await fetch(url)
       if (!response.ok) throw Error(`HTTP ${response.status}`)
       return response.json()
@@ -50,7 +52,11 @@ async function read() {
   )
   const network = createWalking(trails, paths, approaches)
   const levels = readFacilityFloors(cells).buildings.flatMap(({ floors }) => floors)
-  return { network, levels: Object.fromEntries(levels.map((level) => [level.id, level])) as Drawings }
+  return {
+    network,
+    inner: inner as RoomWindows,
+    levels: Object.fromEntries(levels.map((level) => [level.id, level])) as Drawings,
+  }
 }
 const outside = read()
 // A failure is told when a floor is asked for.
@@ -60,11 +66,11 @@ let files: IndoorFiles | undefined
 async function build(floor: Storey, lines?: boolean) {
   const venue = venueOf(floor)
   if (venue === 'main' && !files) throw Error('The floors are not here yet.')
-  const { network, levels } = await outside
+  const { network, levels, inner } = await outside
   const drawings = venue === 'main' ? files!.drawings : levels
   const doors = floorDoors(network)
   const closed = closedFaces(doors, materials, venue)
-  const drawn = indoorParts({ floor, drawings, closed, doors: JSON.parse(doors) as WallDoor[] })
+  const drawn = indoorParts({ floor, drawings, closed, doors: JSON.parse(doors) as WallDoor[], inner })
   const parts = solids(drawn)
   const indoors: Indoors = {
     floor,

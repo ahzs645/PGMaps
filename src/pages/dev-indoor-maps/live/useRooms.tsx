@@ -2,24 +2,16 @@ import { useMemo, useState } from 'react'
 import { ListHeader, ResultRow } from '@/components/ui/result-list'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { StatGroup } from '@/components/ui/stat-group'
-import type { StatPlace } from '../campusStatsTypes'
 import { storeyName, type Storey } from '../mapFloors'
 import { studyRooms } from '../studyRooms'
 import { useRoomTimes, useStudyMap } from '../useLibrary'
-import { roomColour, roomName, youColour } from './liveColours'
+import { roomColour, roomName } from './liveColours'
 import { LiveDetail } from './LiveDetail'
-import type { LiveContext, LiveMode } from './modes'
-import { nothing } from './modes'
-import {
-  bookableRooms,
-  bookingsOf,
-  clockText,
-  roomReading,
-  roomStates,
-  type RoomReading,
-  type RoomUse,
-} from './simulate'
+import { fillsOf, numberOf, outlineOf, pressedOn } from './liveRooms'
+import { nothing, type LiveContext, type LiveMode } from './modes'
+import { clockText } from './day'
+import { bookableRooms, bookingsOf, idOf, roomReading, roomStates, type RoomReading, type RoomUse } from './simulate'
+import { StateTiles } from './StateTiles'
 
 const sources = [
   { value: 'made', label: 'Simulated day' },
@@ -28,12 +20,11 @@ const sources = [
 type Source = (typeof sources)[number]['value']
 
 /** When a room changes next, in a few words. */
-export function roomWords({ now, next }: RoomReading) {
+function roomWords({ now, next }: RoomReading) {
   if (now) return `${now.what} until ${clockText(now.to)}`
   return next ? `Free until ${clockText(next.from)}` : 'Free for the rest of the day'
 }
 const order: Record<RoomUse, number> = { free: 0, soon: 1, busy: 2 }
-const numberOf = (room: StatPlace) => room.number ?? room.name
 
 /** Which rooms are free now: a made-up day for all of them, or the Library's own times for its study rooms. */
 export function useRooms({
@@ -60,7 +51,7 @@ export function useRooms({
     () =>
       bookableRooms(stats, building).map((room) => ({
         room,
-        id: room.storey + '/' + room.key,
+        id: idOf(room),
         bookings: bookingsOf(room, story.id === 'busy'),
       })),
     [stats, building, story],
@@ -69,36 +60,23 @@ export function useRooms({
     () => all.map((row) => ({ ...row, reading: roomReading(row.bookings, at, story) })),
     [all, at, story],
   )
-  const tint = useMemo(() => {
-    const floors = new Map<StatPlace['storey'], Map<string, string>>()
-    for (const { room, reading } of rows) {
-      if (only && reading.state !== only) continue
-      const fills = floors.get(room.storey) ?? new Map<string, string>()
-      floors.set(room.storey, fills.set(room.number ?? room.key, roomColour(reading.state, dark)))
-    }
-    return floors
-  }, [rows, only, dark])
+  const tint = useMemo(
+    () =>
+      fillsOf(
+        rows.flatMap(({ room, reading: { state } }) =>
+          only && state !== only ? [] : [[room, roomColour(state, dark)] as const],
+        ),
+      ),
+    [rows, only, dark],
+  )
   const here = rows
     .filter(({ room, reading }) => (apart || room.storey === floor) && (!only || reading.state === only))
     .sort((a, b) => order[a.reading.state] - order[b.reading.state] || numberOf(a.room).localeCompare(numberOf(b.room)))
   const count = (state: RoomUse) =>
     rows.filter(({ room, reading }) => (apart || room.storey === floor) && reading.state === state).length
-  const open = !live ? rows.find(({ id }) => id === chosen) : undefined
-  const mark = useMemo(
-    () =>
-      open && {
-        rooms: [
-          {
-            storey: open.room.storey,
-            id: open.room.number ?? open.room.key,
-            at: open.room.at,
-            colour: youColour,
-            label: numberOf(open.room),
-          },
-        ],
-      },
-    [open],
-  )
+  const open = live ? undefined : rows.find(({ id }) => id === chosen)
+  const room = useMemo(() => (live ? undefined : all.find(({ id }) => id === chosen)?.room), [live, all, chosen])
+  const mark = useMemo(() => room && outlineOf(room), [room])
   function choose(next: Source) {
     setSource(next)
     // The Library's study rooms are not on every floor.
@@ -120,11 +98,7 @@ export function useRooms({
             symbol: 'area',
           })),
         },
-    onPress(press) {
-      if (!('point' in press) || live) return
-      const row = rows.find(({ room }) => room.storey === press.point.storey && room.number === press.room)
-      setChosen(row?.id)
-    },
+    onPress: (press) => setChosen(live ? undefined : rows.find(({ room }) => pressedOn(press, room))?.id),
     panel: (
       <>
         {open && (
@@ -146,19 +120,14 @@ export function useRooms({
         <SidebarSection className="space-y-3">
           {main && switcher}
           {!live && (
-            <StatGroup
-              aria-label="Rooms by state"
-              variant="tiles"
-              columns={3}
-              size="sm"
-              items={roomStates.map((state) => ({
-                key: state,
-                label: roomName[state],
-                value: count(state),
-                onToggle: () => setOnly(only === state ? undefined : state),
-                pressed: only === state,
-                toggleLabel: `Show only rooms that are ${roomName[state].toLowerCase()}`,
-              }))}
+            <StateTiles
+              label="Rooms by state"
+              states={roomStates}
+              name={roomName}
+              count={count}
+              only={only}
+              onOnly={setOnly}
+              showOnly={(name) => `Show only rooms that are ${name}`}
             />
           )}
         </SidebarSection>

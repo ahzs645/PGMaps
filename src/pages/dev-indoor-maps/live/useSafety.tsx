@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Flame, UserRound, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
@@ -14,6 +14,7 @@ import { storeyName, type Storey } from '../mapFloors'
 import { marksAtom } from '../state/web'
 import { passes, ringOf, waysOut, within, type Incident } from './incident'
 import type { LiveBuilding } from './buildings'
+import type { Story } from './scenario'
 import { kitOf, type KitKind } from './simulate'
 import { alarm, safe, youColour } from './liveColours'
 import type { LiveIcon } from './liveIcons'
@@ -105,7 +106,8 @@ export function useSafety({ active, stats, network, building, story, view, floor
   const [tool, setTool] = useState<'you' | 'incident'>('you')
   const [profile, setProfile] = useState<StatProfile>('walk')
   const [put, setYou] = useState<StatPoint>()
-  const [placed, setIncident] = useState<Incident | 'none'>()
+  /** An incident put down or cleared by hand. It is for one building and scenario: another starts with its own. */
+  const [placed, setPlaced] = useState<{ story: Story; incident?: Incident }>()
   // A place in another building is not one here.
   const here = ({ storey }: StatPoint) => building.floors.includes(storey)
   const you = useMemo((): StatPoint => {
@@ -121,10 +123,10 @@ export function useSafety({ active, stats, network, building, story, view, floor
   }, [put, stats, building])
   const radius = Math.min(RADIUS, building.reach / 4)
   const incident = useMemo((): Incident | undefined => {
-    if (placed && placed !== 'none' && building.floors.includes(placed.storey)) return placed
+    if (placed?.story === story) return placed.incident
     const { id, place } = story
-    return placed !== 'none' && id === 'fire' && place ? { storey: place.storey, at: place.at, radius } : undefined
-  }, [placed, story, building, radius])
+    return id === 'fire' && place ? { storey: place.storey, at: place.at, radius } : undefined
+  }, [placed, story, radius])
   const [choice, setChoice] = useState(0)
   const [off, setOff] = useState<ReadonlySet<MarkKind | KitKind>>(new Set(['naloxone']))
   const mock = useMemo(
@@ -134,6 +136,8 @@ export function useSafety({ active, stats, network, building, story, view, floor
   const [missed, setMissed] = useState(false)
   const clock = useLiveClock(active && !!incident, 10)
   const { now, seek } = clock
+  // Whoever comes sets out when it happens.
+  useEffect(() => seek(0), [incident, seek])
   const around = useMemo(() => (incident ? network.around(incident) : undefined), [network, incident])
   const out = useMemo(() => waysOut(stats, around, you, incident, profile), [stats, around, you, incident, profile])
   const units = useMemo(
@@ -211,7 +215,6 @@ export function useSafety({ active, stats, network, building, story, view, floor
     setOff(next)
   }
   const arrived = units.every(({ track }) => clock.shown >= track.seconds)
-  const minutes = (seconds: number) => timeText(Math.max(0, seconds))
 
   return {
     picture,
@@ -249,8 +252,7 @@ export function useSafety({ active, stats, network, building, story, view, floor
       setMissed(false)
       setChoice(0)
       if (tool === 'you') return setYou(point)
-      setIncident({ ...point, radius })
-      seek(0)
+      setPlaced({ story, incident: { ...point, radius } })
       clock.run(true)
     },
     panel: (
@@ -269,7 +271,7 @@ export function useSafety({ active, stats, network, building, story, view, floor
               <span className="min-w-0 truncate">
                 Incident near {nearFire?.number ?? 'a hallway'}, {storeyName(incident.storey)}
               </span>
-              <Button size="xs" variant="outline" onClick={() => setIncident('none')}>
+              <Button size="xs" variant="outline" onClick={() => setPlaced({ story })}>
                 <X /> Clear
               </Button>
             </div>
@@ -310,7 +312,7 @@ export function useSafety({ active, stats, network, building, story, view, floor
             title={placeName(nearest.place)}
             subtitle={[storeyName(nearest.place.storey), climbText(nearest)].filter(Boolean).join(' · ')}
             meta={incident && toIt && passes(incident, nearest) ? 'Through the incident' : undefined}
-            trailing={`${metresText(nearest.metres)}`}
+            trailing={metresText(nearest.metres)}
             dotColor={nearest === way ? safe : '#b4bec3'}
             selected={nearest === way}
             onClick={() => {
@@ -331,7 +333,7 @@ export function useSafety({ active, stats, network, building, story, view, floor
                   title={name}
                   subtitle={'By ' + via}
                   dotColor={colour}
-                  trailing={left <= 0 ? 'There' : minutes(left)}
+                  trailing={left <= 0 ? 'There' : timeText(left)}
                   onClick={() => {
                     const { storey, at } = whereAt(track, Math.min(clock.shown, track.seconds - 0.01))
                     lookAt({ storey, points: [at] })

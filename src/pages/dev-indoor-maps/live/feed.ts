@@ -2,11 +2,10 @@
 import type { CampusStats, StatPoint } from '../campusStatsTypes'
 import type { LiveBuilding } from './buildings'
 import { during, near, type Story } from './scenario'
+import { chance, DAY, type Minutes } from './day'
 import {
   bookableRooms,
   bookingsOf,
-  chance,
-  DAY,
   devicesOf,
   doorReading,
   forcedDoor,
@@ -14,7 +13,6 @@ import {
   roomsIn,
   temperatureOf,
   type LiveDoorPlace,
-  type Minutes,
 } from './simulate'
 
 export const feedKinds = ['lock', 'sensor', 'people', 'alarm'] as const

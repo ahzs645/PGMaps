@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useReducedMotion } from '@pgmaps/geo-toolkit/ui/motion'
 
-export interface LiveClock {
+interface LiveClock {
   /** Seconds since the start, right now. For drawing, not for rendering. */
   now: () => number
   /** The same a few times a second, for words. */
@@ -14,9 +15,8 @@ export interface LiveClock {
 
 /** A clock that runs at a chosen speed while something on the page goes by it. */
 export function useLiveClock(active: boolean, startSpeed: number): LiveClock {
-  const [running, setRunning] = useState(
-    () => typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  )
+  const still = useReducedMotion()
+  const [running, setRunning] = useState(!still)
   const [speed, setPace] = useState(startSpeed)
   const [shown, setShown] = useState(0)
   /** Seconds at the moment `since`, and the pace from then on. */

@@ -673,6 +673,13 @@
       "dark": "#1f2c50",
       "pattern": "plain",
       "source": "Campus photo 015."
+    },
+    "dark-table": {
+      "name": "Black table",
+      "light": "#3d4147",
+      "dark": "#2b2e33",
+      "pattern": "plain",
+      "source": "Campus photo of the study bay in Building 07."
     }
   },
   "surfaces": {
