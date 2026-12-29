@@ -6,6 +6,7 @@ import { replayAt } from '../core/route'
 import { FILM_DURATION } from '../core/trip'
 import {
   across,
+  actualHFov,
   cameraCaseAt,
   eyeHeight,
   focalAt,
@@ -90,6 +91,21 @@ describe('Frame estimates', () => {
     expect(stopTimes(1230, true, [1230])).toEqual({ before: 1230, after: 1230 })
   })
 
+  it('reopens a radial lens at different resolutions and detects lens changes on the same frame', () => {
+    const radial = { ...pose, k1: -0.24, k2: 0.05 }
+    const text = cameraFile([cameraCaseAt({ time, pose: radial }), cameraCaseAt({ time: time + 1, pose })])
+    const [wide, plain] = readTripCameras(text, small)
+    expect(sameCamera(wide.pose, radial)).toBe(true)
+    expect(actualHFov(wide.pose)).toBeCloseTo(actualHFov(radial), 9)
+    expect(actualHFov(wide.pose)).toBeGreaterThan(across(wide.pose))
+    expect(actualHFov(plain.pose)).toBeCloseTo(across(plain.pose), 9)
+    expect(across(wide.pose)).toBeCloseTo(across(plain.pose), 9)
+    expect(sameCamera(plain.pose, pose)).toBe(true)
+    expect(sameCamera(wide.pose, { ...radial, k1: 0 })).toBe(false)
+    expect(sameCamera(wide.pose, { ...radial, k2: 0 })).toBe(false)
+    expect(() => readTripCameras(text.replace('"k2": 0.05', '"k2": null'), full)).toThrow(/radial/)
+  })
+
   it('retains lens endpoints and recognises a full turn as north', () => {
     for (const degrees of [3, 150]) {
       const original = { ...pose, bearing: 360, focalPx: focalAt(full.width, degrees) }
@@ -127,7 +143,7 @@ describe('Review session', () => {
     const factory = fakeWorkers()
     registry.set(frameWorkerAtom, { start: factory.start })
     const data = new Uint8ClampedArray([128])
-    const { viewAtom, searchAtom, channelAtom } = comparisonRuns(data)
+    const { viewAtom, searchAtom, channelAtom } = comparisonRuns({ data })
     const unmount = registry.mount(channelAtom)
     registry.set(viewAtom, { kind: 'view', pose })
     await vi.waitFor(() => expect(factory.made[0]?.sent).toHaveLength(2))

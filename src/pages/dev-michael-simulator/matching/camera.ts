@@ -1,4 +1,4 @@
-import { fieldOfView, normalizeBearing, type PhotoPose } from '@/lib/photoMatching/photoPose'
+import { fieldOfView, lensHalfAngle, normalizeBearing, type PhotoPose } from '@/lib/photoMatching/photoPose'
 import { readCameraFile } from '@/lib/photoMatching/matchedCamera'
 import { resizedCamera, type FrameSize } from '@/lib/photoMatching/surfaceProjection'
 import { clamp, clockText, locate, replayAt } from '../core/route'
@@ -38,6 +38,9 @@ export function frameTime(time: number, sampled = false, times?: readonly number
 export const frameLabel = (time: number) => 'trip-frame-' + Math.round(frameTime(time) * 1000) + 'ms'
 export const across = ({ focalPx, width, height }: PhotoPose) =>
   fieldOfView(focalPx / Math.max(width, height), width, height).horizontal
+/** Horizontal coverage for the map and display. Files and the lens slider
+ * use the nominal angle in `across` so their focal length stays reversible. */
+export const actualHFov = (pose: PhotoPose) => 2 * lensHalfAngle(pose, pose.width / 2)
 export const focalAt = (width: number, hfov: number) => width / (2 * Math.tan((hfov * Math.PI) / 360))
 
 // The rider's position and travel heading are starting guesses. They cannot
@@ -96,30 +99,32 @@ export function cameraCaseAt({ time, pose }: FrameCamera) {
 
 export function readTripCameras(text: string, { width, height }: FrameSize) {
   const times = new Set<number>()
-  return readCameraFile(text).map(({ photoName, lng, lat, altitudeMeters, bearing, pitch, roll, hfov }) => {
-    const name = photoName?.match(/^trip-frame-(\d+)ms$/)
-    if (!name) throw Error('Choose a camera file saved from this trip. Its frame times are needed.')
-    const time = Number(name[1]) / 1000
-    if (time > FILM_DURATION || times.has(time))
-      throw Error('Check the frame times in this file. A time is outside the film or appears twice.')
-    if (lng < west || lng > east || lat < south || lat > north)
-      throw Error('This camera is outside the trip’s elevation grid.')
-    times.add(time)
-    return {
-      time,
-      pose: {
-        width,
-        height,
-        lng,
-        lat,
-        altitudeMeters,
-        bearing,
-        pitch,
-        roll,
-        focalPx: focalAt(width, hfov),
-        k1: 0,
-        k2: 0,
-      },
-    }
-  })
+  return readCameraFile(text).map(
+    ({ photoName, lng, lat, altitudeMeters, bearing, pitch, roll, hfov, k1 = 0, k2 = 0 }) => {
+      const name = photoName?.match(/^trip-frame-(\d+)ms$/)
+      if (!name) throw Error('Choose a camera file saved from this trip. Its frame times are needed.')
+      const time = Number(name[1]) / 1000
+      if (time > FILM_DURATION || times.has(time))
+        throw Error('Check the frame times in this file. A time is outside the film or appears twice.')
+      if (lng < west || lng > east || lat < south || lat > north)
+        throw Error('This camera is outside the trip’s elevation grid.')
+      times.add(time)
+      return {
+        time,
+        pose: {
+          width,
+          height,
+          lng,
+          lat,
+          altitudeMeters,
+          bearing,
+          pitch,
+          roll,
+          focalPx: focalAt(width, hfov),
+          k1,
+          k2,
+        },
+      }
+    },
+  )
 }

@@ -19,7 +19,7 @@
  */
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 import { earthCurvatureDropMeters } from './curvature'
-import { cameraAxes, type PhotoPose } from './photoPose'
+import { cameraAxes, inverseRadial, type PhotoPose } from './photoPose'
 
 const RAD = Math.PI / 180
 const METRES_PER_DEGREE_LAT = 110574
@@ -97,9 +97,10 @@ export function buildHitBuffer(
     elevation,
   }
 
-  // Each pixel's ray as horizontal direction (unit east, north) and rise per horizontal metre, the same pinhole ray
+  // Each pixel's ray as horizontal direction (unit east, north) and rise per horizontal metre, the same view ray
   // `rayThrough` gives.
   const { right, down, forward } = cameraAxes(pose)
+  const undo = inverseRadial(pose)
   const east = new Float64Array(n),
     north = new Float64Array(n),
     rise = new Float64Array(n),
@@ -110,9 +111,16 @@ export function buildHitBuffer(
   const mx = metresPerDegreeLng(pose.lat)
   const steep: number[] = []
   for (let y = 0; y < H; y++) {
-    const ny = ((y + 0.5) / scale - pose.height / 2) / pose.focalPx
+    const row = ((y + 0.5) / scale - pose.height / 2) / pose.focalPx
     for (let x = 0; x < W; x++) {
-      const nx = ((x + 0.5) / scale - pose.width / 2) / pose.focalPx
+      let nx = ((x + 0.5) / scale - pose.width / 2) / pose.focalPx
+      let ny = row
+      if (undo) {
+        const factor = undo(nx, ny)
+        if (!Number.isFinite(factor)) continue
+        nx *= factor
+        ny *= factor
+      }
       const de = forward[0] + nx * right[0] + ny * down[0],
         dn = forward[1] + nx * right[1] + ny * down[1],
         du = forward[2] + nx * right[2] + ny * down[2]

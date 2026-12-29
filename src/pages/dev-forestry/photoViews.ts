@@ -16,7 +16,7 @@
  */
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 import { buildHitBuffer, type HitBuffer } from './photoHitBuffer'
-import { cameraAxes, projectToPhoto, type PhotoPose } from './photoPose'
+import { cameraAxes, inverseRadial, projectToPhoto, type PhotoPose } from './photoPose'
 import { earthCurvatureDropMeters } from './visibility'
 
 const RAD = Math.PI / 180
@@ -28,11 +28,18 @@ export type Bounds = [number, number, number, number]
 /** Imagery colour at a spot, or null outside it. */
 export type ImagerySampler = (lng: number, lat: number) => [number, number, number] | null
 
-/** Unit view ray (east, north, up) through photo pixel (u, v). */
-export function rayThrough(pose: PhotoPose, u: number, v: number): [number, number, number] {
+/** Unit view ray (east, north, up), or null beyond the lens's unambiguous radius. */
+export function rayThrough(pose: PhotoPose, u: number, v: number): [number, number, number] | null {
   const { right, down, forward } = cameraAxes(pose)
-  const nx = (u - pose.width / 2) / pose.focalPx,
+  let nx = (u - pose.width / 2) / pose.focalPx,
     ny = (v - pose.height / 2) / pose.focalPx
+  const undo = inverseRadial(pose)
+  if (undo) {
+    const factor = undo(nx, ny)
+    if (!Number.isFinite(factor)) return null
+    nx *= factor
+    ny *= factor
+  }
   const d = [0, 1, 2].map((k) => forward[k] + nx * right[k] + ny * down[k])
   const length = Math.hypot(d[0], d[1], d[2])
   return [d[0] / length, d[1] / length, d[2] / length]
@@ -48,7 +55,8 @@ export function castRay(
   v: number,
   maxMeters = 60000,
 ): GroundHit | null {
-  return castGroundRay(pose, source, rayThrough(pose, u, v), maxMeters)
+  const ray = rayThrough(pose, u, v)
+  return ray ? castGroundRay(pose, source, ray, maxMeters) : null
 }
 
 /** The first terrain hit along an east/north/up unit ray from any calibrated image projection. */
@@ -253,16 +261,23 @@ export function drapePhoto(
               : [0, (1 - f) * pose.height],
       )
     }
-  const reached = ring.map(([u, v]) => {
-    const hit = castRay(pose, source, u, v, maxMeters)
-    return hit
-      ? { east: (hit.lng - pose.lng) * mx, north: (hit.lat - pose.lat) * METRES_PER_DEGREE_LAT, ground: true }
-      : (() => {
-          const d = rayThrough(pose, u, v)
-          const h = Math.hypot(d[0], d[1]) || 1
-          return { east: d[0] / h, north: d[1] / h, ground: false }
-        })()
-  })
+  const reached = []
+  for (const [u, v] of ring) {
+    const d = rayThrough(pose, u, v)
+    // The footprint requires the entire perimeter to be in the calibrated lens.
+    if (!d) return null
+    const hit = castGroundRay(pose, source, d, maxMeters)
+    if (hit)
+      reached.push({
+        east: (hit.lng - pose.lng) * mx,
+        north: (hit.lat - pose.lat) * METRES_PER_DEGREE_LAT,
+        ground: true,
+      })
+    else {
+      const h = Math.hypot(d[0], d[1]) || 1
+      reached.push({ east: d[0] / h, north: d[1] / h, ground: false })
+    }
+  }
   const rangeMeters = reached.every((point) => point.ground)
     ? Math.min(maxMeters, Math.max(...reached.map((point) => Math.hypot(point.east, point.north))))
     : maxMeters
