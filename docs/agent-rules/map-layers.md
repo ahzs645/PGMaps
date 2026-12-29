@@ -11,6 +11,7 @@
 - The IEA explorer streams power lines as vector tiles. Leave the two fibre files and the hub file independent of the camera. Fetching them on each pan would reload the full networks and clear the map. Test with `scripts/map-loading/setups/iea-data-centres.mjs` after `npm run projects:iea`.
 
 - Ski conditions reuse one `MapImageLayer` below the trails. Keep the packaged grid independent of the camera and update the same image on an hour or layer change. Test with `scripts/map-loading/setups/ski-conditions.mjs`. Never fill gaps in model snowfall from adjacent cells or infer a lift opening from a mapped lift.
+- Ski trail maps keep one `MapImageLayer` and the last complete drawing while the next picture, poster or square sign loads. Terminate a superseded painter and enable export only for the requested sheet, direction and edits. Keep personal additions out of the shared painting cache. Check with `scripts/map-loading/setups/ski-poster.mjs`.
 
 - In Sentinel-2 Lab, keep the last complete scene and comparison together while a replacement loads. Identify the displayed choice and withhold the download until the new pair is ready so an export cannot describe the wrong map. Check both layers with `scripts/map-loading/setups/sentinel-lab.mjs`.
 

@@ -44,3 +44,20 @@ test('opening the same URL in a browser keeps the site navigation', async ({ pag
   await expect(page.getByTestId('ski-view-toggle')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save to Field library' })).toHaveCount(0)
 })
+
+test('the Field web view does not offer a sign file it cannot save', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { ReactNativeWebView: { postMessage: () => {} } })
+  })
+  await page.route('https://**', (route) => route.abort())
+  await page.goto(skiMapPath({ hill: 'troll' }) + '&show=trail')
+  const map = page.getByTestId('ski-trail-map')
+  await expect(map).toHaveAttribute('data-picture', 'hill', { timeout: 30_000 })
+  await map.getByRole('button', { name: 'Tour, picture and full view' }).click()
+  await expect(page.getByRole('menuitem', { name: /Export trail map/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await map.getByText('Sign', { exact: true }).click()
+  await expect(map.getByLabel('Look from')).toBeVisible()
+  for (const name of ['Export', 'Edit sign'])
+    await expect(map.getByRole('button', { name, exact: true })).toHaveCount(0)
+})

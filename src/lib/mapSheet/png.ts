@@ -16,6 +16,30 @@ function chunk(type: string, data: Uint8Array) {
   return out
 }
 
+/** Set a canvas PNG's print size without decoding or copying its compressed pixels. Browsers may supply 96 dpi. */
+export async function withPngResolution(png: Blob, dpi: number): Promise<Blob> {
+  const density = new Uint8Array(9)
+  const view = new DataView(density.buffer)
+  const perMetre = Math.round(dpi / 0.0254)
+  view.setUint32(0, perMetre)
+  view.setUint32(4, perMetre)
+  density[8] = 1 // The two counts are pixels per metre.
+  // pHYs, if present, always precedes IDAT. Insert just before IDAT when absent.
+  let at = 8
+  while (at + 12 <= png.size) {
+    const header = new DataView(await png.slice(at, at + 8).arrayBuffer())
+    const after = at + 12 + header.getUint32(0)
+    const type = String.fromCharCode(...new Uint8Array(header.buffer, 4))
+    if (type === 'pHYs' || type === 'IDAT') {
+      return new Blob([png.slice(0, at), chunk('pHYs', density), png.slice(type === 'pHYs' ? after : at)], {
+        type: 'image/png',
+      })
+    }
+    at = after
+  }
+  throw Error('The browser did not produce a PNG image.')
+}
+
 async function deflate(data: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([data as BlobPart]).stream().pipeThrough(new CompressionStream('deflate'))
   return new Uint8Array(await new Response(stream).arrayBuffer())

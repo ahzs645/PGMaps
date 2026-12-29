@@ -239,6 +239,30 @@ or raster. Requests to `api.open-meteo.com` and `api.weather.gc.ca` during each 
 The initial warning request failed upstream. These are presence checks. The single-frame zoom
 samples and software rendering say little about smoothness on a device.
 
+### Ski trail sign, 29 December 2026
+
+At Troll, the published tall poster and the new square sign both kept their raster layer and
+its source throughout the gestures. The pictures taken mid-drag and after release retained
+the drawing. The empty margins extend outside the sheet. None of the runs had a fully empty
+gesture frame or recorded a terrain request in page resource timing during a gesture.
+
+| Picture | Drag frames | Zoom in | Zoom out | Switch to poster | Missing layer | Fully empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Published poster | 123 | 25 | 30 | n/a | 0 | 0 |
+| Sign in development | 123 | 26 | 35 | 20 | 0 | 0 |
+| Production sign | 123 | 23 | 35 | 15 | 0 | 0 |
+
+The worker makes its own requests, which page resource timing omits. Both sign tests also
+counted them with Playwright. Each saw no Mapterhorn requests during the three gestures and
+38 requests when changing sheets, including retries at coarser coverage. A request can hit
+the browser cache. The weather alert request failed independently in all three runs.
+
+Use `setups/ski-poster.mjs` with `--host tiles.mapterhorn.com` and
+`/dev/ski-hills?hill=troll&show=trail&picture=sign`. The test follows the image layer's
+generated ID. All three runs used 1400 × 900 software-rendered Chromium and measure coverage
+only. On this renderer, clipping every tree against the mountain outline exceeded the 90 s
+setup limit. Mask the finished painting once before adding the snowy rim.
+
 ### Sentinel-2 Lab
 
 The [Lytton comparison](sentinel-lab.md) keeps a georeferenced photograph and its dim surroundings on each map. A change of method, metric or site keeps the previous comparison visible and named until the replacement is ready. The failure test in `tests/e2e/sentinel-lab.spec.ts` checks retry and prevents an export while the requested pair is unavailable.

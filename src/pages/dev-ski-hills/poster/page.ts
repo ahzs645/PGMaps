@@ -115,24 +115,39 @@ export class Page {
     room: Room,
     /** Only these runs, for the inset. */
     readonly only: ReadonlySet<string> | null = null,
+    /** The sign fits the outline too, leaving the paper outside it for the frame. */
+    fitOutline = false,
   ) {
     const frame = (this.frame = view.land.frame)
     this.slack = frame.extent * 0.004
-    const placed = (only ? hill.runs.filter(({ id }) => only.has(id)) : hill.runs)
+    const lines = (only ? hill.runs.filter(({ id }) => only.has(id)) : hill.runs)
       .flatMap((run) => run.parts.map(({ line }) => line))
       .concat(only ? [] : hill.lifts.map(({ line }) => line))
-      .flatMap((line) => evenly(line.map(frame.local), frame.extent / 400).map((p) => view.project(p)))
+    if (fitOutline && hill.boundary.length) lines.push(hill.boundary)
+    const placed = lines.flatMap((line) => {
+      const points = fitOutline
+        ? this.laid(line, frame.extent / 400)
+        : evenly(line.map(frame.local), frame.extent / 400)
+      return points.map((p) => view.project(p))
+    })
+    // A lift is drawn between its recorded end heights, which can differ from the sampled ground.
+    if (fitOutline)
+      for (const lift of hill.lifts)
+        for (const p of [lift.line[0], lift.line[lift.line.length - 1]]) placed.push(view.project(frame.local(p)))
     const range = (values: number[]) => [
       values.reduce((a, b) => Math.min(a, b), Infinity),
       values.reduce((a, b) => Math.max(a, b), -Infinity),
     ]
-    const [left, right] = range(placed.map((p) => p[0]))
-    const rough = new Skyline(
-      view,
-      Float64Array.from({ length: 400 }, (_, i) => left + ((right - left) * i) / 399),
-      strips(view, 400, 0),
-    )
-    const seen = placed.filter((p) => rough.sees(p, this.slack))
+    let seen = placed
+    if (!fitOutline) {
+      const [left, right] = range(placed.map((p) => p[0]))
+      const rough = new Skyline(
+        view,
+        Float64Array.from({ length: 400 }, (_, i) => left + ((right - left) * i) / 399),
+        strips(view, 400, 0),
+      )
+      seen = placed.filter((p) => rough.sees(p, this.slack))
+    }
     const [x0, x1] = range(seen.map((p) => p[0]))
     const [y0, y1] = range(seen.map((p) => p[1]))
     const k = fit(x1 - x0, y1 - y0, room)
@@ -291,8 +306,14 @@ export class Page {
         .map((p) => {
           if (!p.seen) return 0
           let nearest = 20
-          for (const other of runs)
-            if (other !== run) for (const q of other.on) nearest = Math.min(nearest, Math.hypot(p.x - q.x, p.y - q.y))
+          for (const other of runs) {
+            if (other === run) continue
+            for (const q of other.on) {
+              const dx = Math.abs(p.x - q.x)
+              const dy = Math.abs(p.y - q.y)
+              if (dx < nearest && dy < nearest) nearest = Math.min(nearest, Math.hypot(dx, dy))
+            }
+          }
           return nearest / 20
         })
         .sort((a, b) => a - b)
