@@ -1,6 +1,7 @@
 import { clamp, legs, type Location } from './core/route'
 import { stops, type StopId } from './core/trip'
 import { height, width, west, east, south, north, type Elevations } from './relief'
+import { shadePixel, slopeLight } from './matching/detailRelief'
 
 const charts = new WeakMap<Elevations, HTMLCanvasElement>()
 const spanX = east - west,
@@ -33,13 +34,7 @@ export function shadedRelief(grid: Elevations) {
       const dx = (dem[i + 1] - dem[i - 1]) * (1 - f) + (dem[i + 1 + width] - dem[i - 1 + width]) * f
       const dy = (dem[i + width] - dem[i - width]) * (1 - f) + (dem[i + 2 * width] - dem[i]) * f
       const ridge = dem[i + 3] - dem[i - 3] + dem[i + width * 3] - dem[i - width * 3]
-      const light = clamp((dx + dy) * 2.06 + ridge * 0.59, -38, 75)
-      const tint = clamp((g - 46) / 110)
-      const k = (y * width + x) * 4
-      pixels[k] = 25 + 64 * tint + light
-      pixels[k + 1] = 44 + 50 * tint + light
-      pixels[k + 2] = 46 + 39 * tint + light * 0.94
-      pixels[k + 3] = 255
+      shadePixel(pixels, (y * width + x) * 4, g, clamp(slopeLight(dx + dy, ridge), -38, 75))
     }
   }
   ctx.putImageData(im, 0, 0)
@@ -59,7 +54,6 @@ export const towns: Partial<Record<StopId, string>> = {
   minden: 'Minden',
   yerington: 'Yerington',
   hawthorne: 'Hawthorne',
-  luning: 'Luning',
   mina: 'Mina',
   tonopah: 'Tonopah',
   goldfield: 'Goldfield',
