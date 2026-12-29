@@ -1,0 +1,271 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Download, Drill, Dices, FileText, Info, Waves, CloudRain } from 'lucide-react'
+import { csvRows } from '@pgmaps/geo-toolkit/export/csv'
+import { Button } from '@/components/ui/button'
+import { DashboardPanel, TabbedDashboard } from '@/components/ui/dashboard-workspace'
+import { FileButton } from '@/components/ui/file-button'
+import { TabBar } from '@/components/ui/tab-bar'
+import { ToolbarPopover } from '@/components/ui/toolbar-popover'
+import { useSetUrlParams } from '@/hooks/useUrlState'
+import { downloadText } from '@/lib/download'
+import { readWaterTable, type ReadFile, type Study } from '@/lib/goldflow/study'
+import type { Flow } from '@/lib/goldflow/water'
+import { Ground } from './Ground'
+import { CREDITS, flowRows, LIMITS, zoneRows, type ReportInput } from './report'
+import { ReportDialog } from './ReportDialog'
+import {
+  grainDefaults,
+  readSettings,
+  seasonOf,
+  settingsText,
+  storageDefaults,
+  storageOptions,
+  storageRequest,
+  transportRequest,
+  waterProblem,
+} from './settings'
+import { Storage } from './Storage'
+import { GOLDFLOW_URL } from './studyFiles'
+import { Transport } from './Transport'
+import { Trials } from './Trials'
+import { useRun } from './useRun'
+
+const TITLE = 'Creek gold model'
+const VIEWS = [
+  { value: 'flow', label: 'Steady flows', icon: Waves },
+  { value: 'storage', label: 'Floods and storage', icon: CloudRain },
+  { value: 'ground', label: 'Underground', icon: Drill },
+  { value: 'trials', label: 'Sensitivity', icon: Dices },
+] as const
+
+/** A water table of the study, read when it is chosen. Null for water worked out here. */
+function useWaterTable(study: Study, read: ReadFile, id: string, wanted: boolean) {
+  const file = study.waters.find((table) => table.id === id)?.file ?? null
+  const [loaded, setLoaded] = useState<
+    { file: string; table: Map<number, Flow> } | { file: string; error: string } | null
+  >(null)
+  const reaches = study.network.reaches.length
+  useEffect(() => {
+    if (!file || !wanted) return
+    let current = true
+    read(file)
+      .then((text) => {
+        if (text === null) throw Error('This study does not have that water table.')
+        return readWaterTable(text, reaches)
+      })
+      .then(
+        (table) => current && setLoaded({ file, table }),
+        (error: unknown) =>
+          current &&
+          setLoaded({ file, error: error instanceof Error ? error.message : 'The water table could not be read.' }),
+      )
+    return () => {
+      current = false
+    }
+  }, [file, read, reaches, wanted])
+  if (!file) return { table: null, ready: true, error: null }
+  const mine = loaded?.file === file ? loaded : null
+  return {
+    table: mine && 'table' in mine ? mine.table : null,
+    ready: !!mine && 'table' in mine,
+    error: mine && 'error' in mine ? mine.error : null,
+  }
+}
+
+export function Workbench({ study, read, aside }: { study: Study; read: ReadFile; aside: ReactNode }) {
+  const [params] = useSearchParams()
+  const setParams = useSetUrlParams()
+  const view = VIEWS.find(({ value }) => value === params.get('view'))?.value ?? 'flow'
+  const [grains, setGrains] = useState(() => grainDefaults(study))
+  const [settings, setSettings] = useState(() => storageDefaults(study))
+  const [size, setSize] = useState<number | null>(null)
+  const [reporting, setReporting] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const found = study.scenarios.findIndex(({ id }) => id === params.get('flow'))
+  const scenario = found < 0 ? Math.min(1, study.scenarios.length - 1) : found
+
+  // The days take a file and a run of their own, so they wait until something asks for them, and then stay.
+  const asks = view === 'storage' || view === 'trials' || reporting
+  const [asked, setAsked] = useState(asks)
+  if (asks && !asked) setAsked(true)
+
+  const flows = useRun(useMemo(() => transportRequest(study, grains), [study, grains]))
+  const season = seasonOf(study, settings)
+  const water = useWaterTable(study, read, settings.water, asked)
+  const problem = water.error ?? waterProblem(season, water.table)
+  const options = useMemo(
+    () =>
+      asked && season && water.ready && !problem ? storageOptions(study, grains, settings, season, water.table) : null,
+    [asked, study, grains, settings, season, water.ready, water.table, problem],
+  )
+  const storage = useRun(useMemo(() => options && storageRequest(options), [options]))
+
+  // Waits for the runs of these settings, so a report never mixes one setting's words with another's numbers.
+  const settled = !flows.busy && !storage.busy && (!season || !!problem || !!storage.done)
+  const input = useMemo<ReportInput | null>(
+    () =>
+      reporting && settled && flows.done
+        ? {
+            study,
+            scenario,
+            transport: flows.done,
+            storage: storage.done && season ? { done: storage.done, settings, season } : null,
+          }
+        : null,
+    [reporting, settled, study, scenario, flows.done, storage.done, settings, season],
+  )
+  const save = (rows: (string | number)[][], name: string) =>
+    downloadText(csvRows(rows, { quote: 'needed' }), `${name}-${study.id}.csv`, 'text/csv;charset=utf-8')
+
+  return (
+    <TabbedDashboard
+      title={TITLE}
+      aside={
+        <>
+          {aside}
+          <ToolbarPopover
+            label="About this model"
+            icon={<Info className="size-4" aria-hidden />}
+            align="end"
+            width={360}
+            buttonSize="sm"
+          >
+            <div className="space-y-3 p-3 text-xs leading-5">
+              <ul className="list-disc space-y-1.5 pl-4">
+                {LIMITS.map((limit) => (
+                  <li key={limit}>{limit}</li>
+                ))}
+              </ul>
+              <p>
+                The method follows{' '}
+                <a href={GOLDFLOW_URL} target="_blank" rel="noreferrer" className="underline">
+                  goldflow
+                </a>
+                ’s documents, written again for this page.
+              </p>
+              <ul className="space-y-1 text-muted-foreground">
+                {CREDITS[study.id].map(({ text }) => (
+                  <li key={text}>{text}</li>
+                ))}
+              </ul>
+            </div>
+          </ToolbarPopover>
+          <ToolbarPopover
+            label="Save"
+            icon={<Download className="size-4" aria-hidden />}
+            align="end"
+            width={240}
+            buttonSize="sm"
+          >
+            <div className="flex flex-col items-stretch gap-1.5 p-2.5">
+              <Button size="sm" onClick={() => setReporting(true)}>
+                <FileText className="mr-1.5 size-4" aria-hidden />
+                Report
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!flows.done}
+                onClick={() => flows.done && save(flowRows({ study, transport: flows.done }), 'flows')}
+              >
+                Flows compared (CSV)
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!storage.done}
+                onClick={() => storage.done && save(zoneRows(storage.done), 'zones')}
+              >
+                Storage zones (CSV)
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  downloadText(settingsText(study, grains, settings), `settings-${study.id}.json`, 'application/json')
+                }
+              >
+                Settings
+              </Button>
+              <FileButton
+                label="Saved settings file"
+                accept=".json,application/json"
+                size="sm"
+                onFiles={(files) => {
+                  void files[0]
+                    ?.text()
+                    .then((text) => {
+                      const next = readSettings(text, study)
+                      setGrains(next.grains)
+                      setSettings(next.storage)
+                      setNote(null)
+                    })
+                    .catch((error: unknown) =>
+                      setNote(error instanceof Error ? error.message : 'That file could not be read.'),
+                    )
+                }}
+              >
+                Open saved settings
+              </FileButton>
+              {note && (
+                <p role="alert" className="text-xs text-danger">
+                  {note}
+                </p>
+              )}
+            </div>
+          </ToolbarPopover>
+        </>
+      }
+      tabs={
+        <TabBar
+          value={view}
+          options={VIEWS}
+          onChange={(next) => setParams({ view: next === 'flow' ? null : next })}
+          label={TITLE}
+          idPrefix="creek"
+          variant="underline"
+          className="min-w-0 max-w-full flex-wrap border-b-0"
+        />
+      }
+    >
+      <DashboardPanel id={`creek-panel-${view}`} aria-labelledby={`creek-tab-${view}`}>
+        <section
+          aria-label={VIEWS.find(({ value }) => value === view)!.label}
+          className="flex min-h-0 min-w-0 flex-1 flex-col gap-3"
+        >
+          {view === 'flow' && (
+            <Transport
+              study={study}
+              grains={grains}
+              onGrains={setGrains}
+              runs={flows}
+              scenario={scenario}
+              onScenario={(index) => setParams({ flow: study.scenarios[index].id })}
+              size={size}
+              onSize={setSize}
+            />
+          )}
+          {view === 'storage' && (
+            <Storage
+              study={study}
+              settings={settings}
+              onSettings={setSettings}
+              season={season}
+              runs={storage}
+              problem={problem}
+              size={size}
+            />
+          )}
+          {view === 'ground' && (
+            <Ground study={study} selected={params.get('hole')} onSelect={(hole) => setParams({ hole })} />
+          )}
+          {view === 'trials' && (
+            <Trials study={study} grains={grains} discharge={study.scenarios[scenario].discharge} storage={options} />
+          )}
+        </section>
+      </DashboardPanel>
+      {input && <ReportDialog input={input} onClose={() => setReporting(false)} />}
+    </TabbedDashboard>
+  )
+}

@@ -905,6 +905,16 @@ src/lib/drillholes/package.ts
 src/lib/drillholes/sites.ts
 src/lib/drillholes/summary.ts
 src/lib/drillholes/validation.ts
+src/lib/goldflow/bed.ts
+src/lib/goldflow/creek.ts
+src/lib/goldflow/grain.ts
+src/lib/goldflow/network.ts
+src/lib/goldflow/storage.ts
+src/lib/goldflow/study.ts
+src/lib/goldflow/transport.ts
+src/lib/goldflow/trials.ts
+src/lib/goldflow/water.ts
+src/lib/goldflow/zones.ts
 
 # Relief views: the state the web page shares with Field, and Field's grid-to-picture and file readers
 src/components/map/sheetPadding.ts

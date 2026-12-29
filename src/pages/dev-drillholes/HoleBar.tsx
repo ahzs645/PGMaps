@@ -39,7 +39,7 @@ function factsOf(site: Site): [string, string][] {
     ['Length', metres(site.length)],
     [DIRECTION, direction],
     ['Drilled', year],
-    [REPORT, `AR ${report}`],
+    [REPORT, site.report ? `AR ${report}` : report],
   ]
 }
 

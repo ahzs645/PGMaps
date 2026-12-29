@@ -1,0 +1,159 @@
+import type { TileColumnSpec, TiledWorkspaceConfig } from '@/components/ui/tiled-workspace'
+
+const everything = { label: 'Everything', hidden: [], thumbnail: ['', '', '', ''] } as const
+
+export type FlowPane = 'map' | 'along' | 'table' | 'time' | 'sizes'
+export const FLOW: TiledWorkspaceConfig<FlowPane, 'all' | 'map'> = {
+  namespace: 'goldflow-transport',
+  defaultPreset: 'all',
+  panes: [
+    { id: 'map', label: 'Map' },
+    { id: 'along', label: 'Along the creek' },
+    { id: 'table', label: 'Flows compared' },
+    { id: 'time', label: 'Over time' },
+    { id: 'sizes', label: 'By size' },
+  ],
+  presets: [
+    { id: 'all', ...everything },
+    { id: 'map', label: 'Map and flows', hidden: ['time', 'sizes'], thumbnail: ['row-span-2', ''] },
+  ],
+}
+export const FLOW_COLUMNS: TileColumnSpec<FlowPane>[] = [
+  {
+    id: 'creek',
+    label: 'map and creek',
+    size: 1.4,
+    min: 360,
+    panes: [
+      { id: 'map', label: 'map', size: 1.7, min: 220, stackedHeight: 400 },
+      { id: 'along', label: 'along the creek', min: 160, stackedHeight: 260 },
+    ],
+  },
+  {
+    id: 'numbers',
+    label: 'numbers',
+    min: 340,
+    panes: [
+      { id: 'table', label: 'flows compared', size: 0.8, min: 150, stackedHeight: 'auto' },
+      { id: 'time', label: 'over time', min: 160, stackedHeight: 280 },
+      { id: 'sizes', label: 'by size', min: 160, stackedHeight: 260 },
+    ],
+  },
+]
+
+export type StoragePane = 'map' | 'days' | 'zones' | 'sizes' | 'shelter'
+export const STORAGE: TiledWorkspaceConfig<StoragePane, 'all' | 'zones'> = {
+  namespace: 'goldflow-storage',
+  defaultPreset: 'all',
+  panes: [
+    { id: 'days', label: 'Day by day' },
+    { id: 'map', label: 'Map' },
+    { id: 'zones', label: 'Along the creek' },
+    { id: 'sizes', label: 'By size' },
+    { id: 'shelter', label: 'Shelter needed' },
+  ],
+  presets: [
+    { id: 'all', ...everything },
+    { id: 'zones', label: 'Days and creek', hidden: ['sizes', 'shelter'], thumbnail: ['row-span-2', '', ''] },
+  ],
+}
+export const STORAGE_COLUMNS: TileColumnSpec<StoragePane>[] = [
+  {
+    id: 'days',
+    label: 'days and creek',
+    size: 1.3,
+    min: 360,
+    panes: [
+      { id: 'days', label: 'day by day', min: 220, stackedHeight: 400 },
+      { id: 'zones', label: 'along the creek', min: 180, stackedHeight: 300 },
+    ],
+  },
+  {
+    id: 'detail',
+    label: 'map and sizes',
+    min: 340,
+    panes: [
+      { id: 'map', label: 'map', size: 1.2, min: 200, stackedHeight: 340 },
+      { id: 'sizes', label: 'by size', size: 0.8, min: 140, stackedHeight: 'auto' },
+      { id: 'shelter', label: 'shelter needed', min: 150, stackedHeight: 260 },
+    ],
+  },
+]
+
+export type GroundPane = 'map' | 'table' | 'underground' | 'section' | 'log'
+export const GROUND: TiledWorkspaceConfig<GroundPane, 'all' | 'hole'> = {
+  namespace: 'goldflow-ground',
+  defaultPreset: 'all',
+  panes: [
+    { id: 'map', label: 'Map' },
+    { id: 'table', label: 'Table' },
+    { id: 'underground', label: '3D view' },
+    { id: 'section', label: 'Section along the creek' },
+    { id: 'log', label: 'Log by depth' },
+  ],
+  presets: [
+    { id: 'all', ...everything },
+    { id: 'hole', label: '3D and log', hidden: ['map', 'table', 'section'], thumbnail: ['row-span-2', 'row-span-2'] },
+  ],
+}
+export const GROUND_COLUMNS: TileColumnSpec<GroundPane>[] = [
+  {
+    id: 'browse',
+    label: 'map and table',
+    min: 300,
+    panes: [
+      { id: 'map', label: 'map', size: 1.3, min: 200, stackedHeight: 360 },
+      { id: 'table', label: 'table', min: 160, stackedHeight: 380 },
+    ],
+  },
+  {
+    id: 'under',
+    label: '3D and section',
+    size: 1.2,
+    min: 380,
+    panes: [
+      { id: 'underground', label: '3D view', size: 1.3, min: 220, stackedHeight: 480 },
+      { id: 'section', label: 'section', min: 200, stackedHeight: 380 },
+    ],
+  },
+  {
+    id: 'log',
+    label: 'log',
+    size: 0.8,
+    min: 300,
+    panes: [{ id: 'log', label: 'log by depth', stackedHeight: 'auto' }],
+  },
+]
+
+export type TrialPane = 'draws' | 'ranges' | 'zones' | 'ranks'
+export const TRIALS: TiledWorkspaceConfig<TrialPane, 'all'> = {
+  namespace: 'goldflow-trials',
+  defaultPreset: 'all',
+  panes: [
+    { id: 'draws', label: 'Travel in each run' },
+    { id: 'ranges', label: 'Range of answers' },
+    { id: 'zones', label: 'Zones over repeats' },
+    { id: 'ranks', label: 'Zones ranked' },
+  ],
+  presets: [{ id: 'all', ...everything }],
+}
+export const TRIAL_COLUMNS: TileColumnSpec<TrialPane>[] = [
+  {
+    id: 'flow',
+    label: 'flow and roughness',
+    min: 340,
+    panes: [
+      { id: 'draws', label: 'travel in each run', size: 1.3, min: 200, stackedHeight: 320 },
+      { id: 'ranges', label: 'range of answers', min: 150, stackedHeight: 'auto' },
+    ],
+  },
+  {
+    id: 'storage',
+    label: 'repeated storage runs',
+    min: 340,
+    panes: [
+      { id: 'zones', label: 'zones over repeats', size: 1.3, min: 200, stackedHeight: 320 },
+      { id: 'ranks', label: 'zones ranked', min: 150, stackedHeight: 'auto' },
+    ],
+  },
+]
