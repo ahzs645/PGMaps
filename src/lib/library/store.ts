@@ -22,6 +22,8 @@ import {
   normaliseContent,
   randomId,
   readVisits,
+  readStages,
+  type Completion,
   type LibraryFolder,
   type LibraryItem,
   type LibraryItemInput,
@@ -58,6 +60,8 @@ export interface SaveResult {
 }
 
 export interface ItemPatch {
+  stages?: LibraryItem['stages']
+  relief?: string
   title?: string
   notes?: string
   tags?: readonly string[]
@@ -78,7 +82,13 @@ export interface LibraryStore {
   ): Promise<SaveResult[]>
   update(id: string, patch: ItemPatch): Promise<LibraryItem>
   /** Adds a visit to an item's journal, now unless `at` says when. The item's shared content is untouched. */
-  checkIn(id: string, note?: string, at?: string): Promise<LibraryItem>
+  checkIn(
+    id: string,
+    note?: string,
+    at?: string,
+    completion?: Completion,
+    track?: LibraryItemInput,
+  ): Promise<LibraryItem>
   /** Takes the visit of that moment out of the journal. */
   removeVisit(id: string, at: string): Promise<LibraryItem>
   move(ids: readonly string[], folderId: string | null): Promise<void>
@@ -222,8 +232,23 @@ export function createLibraryStore(backend: LibraryBackend, context: LibraryCont
           const existing = options.dedupe
             ? [...kept, ...added].find((other) => other.contentHash === item.contentHash && sameContent(other, item))
             : undefined
-          if (existing) results.push({ item: existing, existing: true })
-          else {
+          if (existing) {
+            // Upgrading an older guide entry must preserve personal edits and visits.
+            if (
+              item.trail &&
+              existing.source?.name === 'Hiker Atlas' &&
+              item.source?.name === 'Hiker Atlas' &&
+              (!existing.trail ||
+                (!existing.trail.stops?.length && item.trail.stops?.length) ||
+                (!existing.trail.oneWay && item.trail.oneWay))
+            ) {
+              const updated = touch(existing, now, {
+                trail: { ...item.trail, oneWay: existing.trail?.oneWay || item.trail.oneWay },
+              })
+              added.push(updated)
+              results.push({ item: updated, existing: true })
+            } else results.push({ item: existing, existing: true })
+          } else {
             added.push(item)
             results.push({ item, existing: false })
           }
@@ -234,8 +259,11 @@ export function createLibraryStore(backend: LibraryBackend, context: LibraryCont
     update(id, patch) {
       return mutate((records, now) => {
         const item = findItem(records, id)
+        if (patch.geometry !== undefined && item.trail?.oneWay)
+          throw Error('The direction of this route is restricted.')
         const content = normaliseContent({
           ...item,
+          ...(patch.geometry !== undefined ? { trail: undefined } : {}),
           ...(patch.title !== undefined ? { title: patch.title } : {}),
           ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
           ...(patch.tags !== undefined ? { tags: patch.tags } : {}),
@@ -246,16 +274,23 @@ export function createLibraryStore(backend: LibraryBackend, context: LibraryCont
         const folderId = patch.folderId === undefined ? item.folderId : checkFolder(records, patch.folderId)
         const rest: LibraryItem = { ...item }
         delete rest.colour
+        if (patch.stages !== undefined) rest.stages = readStages(patch.stages)
+        if (patch.relief !== undefined && patch.relief.length < 64000) rest.relief = patch.relief
+        if (patch.geometry !== undefined) {
+          delete rest.relief
+          delete rest.trail
+          delete rest.stages
+        }
         const next = touch(rest, now, { ...content, folderId, contentHash: contentHash(content) })
         return { change: { items: [next] }, result: next }
       })
     },
-    checkIn(id, note = '', at) {
+    checkIn(id, note = '', at, completion, track) {
       return mutate((records, now) => {
         const item = findItem(records, id)
-        const visits = readVisits([{ at: at ?? now, note }, ...(item.visits ?? [])])
+        const visits = readVisits([{ at: at ?? now, note, completion }, ...(item.visits ?? [])])
         const next = touch(item, now, { visits })
-        return { change: { items: [next] }, result: next }
+        return { change: { items: track ? [next, newItem(track, null, now)] : [next] }, result: next }
       })
     },
     removeVisit(id, at) {

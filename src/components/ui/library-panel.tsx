@@ -805,6 +805,12 @@ export function LibraryPanel({
           busy={busy}
           run={run}
           show={show}
+          preview={(items, title) =>
+            onShow(
+              items.map((item, i) => ({ ...item, id: 'preview-' + i })),
+              title,
+            )
+          }
           exportGpx={exportGpx}
         />
       )}

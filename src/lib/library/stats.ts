@@ -13,7 +13,8 @@ import {
   type RouteActivity,
   type RouteProfile,
 } from '../routeTools/profile'
-import type { LngLat } from '../routeTools/geometry'
+import { munterHours } from '@pgmaps/geo-toolkit/calculations/travel-time'
+import { pointAtMetres, type LngLat } from '../routeTools/geometry'
 import type { SampledLine } from '../routeTools/elevation'
 import { haversineKm } from '../geo'
 import type { LibraryItem } from './model'
@@ -76,13 +77,33 @@ function statsOf(
 }
 
 /** Stats for a route or track from its own heights; `null` for points and areas. */
+export function guideHours(t: { metres: number; gain: number; loss: number }, rate?: PersonalRates) {
+  return munterHours({ distanceMeters: t.metres, ascentMeters: t.gain, descentMeters: t.loss }, 'hike', {
+    rate: typeof rate === 'number' ? rate : rate?.hike,
+  })
+}
+
 export function itemStats(
-  item: Pick<LibraryItem, 'kind' | 'geometry'>,
+  item: Pick<LibraryItem, 'kind' | 'geometry' | 'trail'>,
   activity: RouteActivity = 'hike',
   options: ItemStatsOptions = {},
 ): ItemStats | null {
   const line = itemLine(item)
   if (!line) return null
+  const t = item.trail?.terrain
+  if (t) {
+    const metres = line.distances[line.distances.length - 1]
+    const distances = t.profile.map((_, i) => (metres * i) / (t.profile.length - 1))
+    const points = distances.map((d) => pointAtMetres(line.points, line.distances, d))
+    const profile = buildProfile({ points, distances, elevations: t.profile, backend: 'grid', credit: t.credit })
+    const stats = statsOf(profile, 'estimated', activity, options)
+    if (activity === 'hike') {
+      stats.hours = guideHours(t, options.rate)
+      stats.gainMetres = profile.gainMetres = t.gain
+      stats.lossMetres = profile.lossMetres = t.loss
+    }
+    return stats
+  }
   const known = line.elevations.filter(Number.isFinite).length >= 2
   const profile = buildProfile({ ...line, backend: 'grid', credit: 'Recorded heights' })
   return statsOf(profile, known ? 'recorded' : 'none', activity, options)

@@ -4,14 +4,14 @@ import { fetch as expoFetch } from 'expo/fetch'
 import * as Sharing from 'expo-sharing'
 import { Alert, Share } from 'react-native'
 import { isFitFile } from '@/lib/fieldNotes/watch'
-import { itemsFromFile, itemsFromFit, type ReadItems } from '@/lib/library/files'
-import { listShareFile, shareList, type SharedList } from '@/lib/library/share'
+import { itemsToGeoJson, itemsFromFile, itemsFromFit, type ReadItems } from '@/lib/library/files'
+import { shareFileName, listShareFile, shareList, type SharedList } from '@/lib/library/share'
 import { readSkiRoute, type SharedSkiRoute } from '@/lib/share/skiRoute'
 import { readShareAsList } from '@/lib/trips/share'
 import { SiteTripError, fetchSiteTrip, tripSite } from '@/lib/trips/site'
 import type { LibraryItem, LibraryList } from '@/lib/library/model'
 import { libraryGpx } from '@/lib/library/gpxExport'
-import { listToShare } from '@/lib/library/privacy'
+import { privateItems, listToShare } from '@/lib/library/privacy'
 import { SHARE_ALL, describeLeftOut, type SharePrivacy } from '@/lib/share/privacy'
 import type { LibraryStore } from '@/lib/library/store'
 import { SHARE_FRAGMENT, looksLikeShareFile, readShareFile, readShareLink } from '@/lib/share/envelope'
@@ -105,6 +105,18 @@ export async function shareLibraryFile(store: LibraryStore, full: LibraryList, p
   const file = listShareFile(list, { items }, shareId)
   const uri = await writeExport(file.name, file.text)
   await Sharing.shareAsync(uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: 'Share list' })
+  return describeLeftOut(left) || undefined
+}
+
+export async function exportLibraryGeoJson(items: readonly LibraryItem[], name: string, privacy: SharePrivacy) {
+  const { items: copy, left } = privateItems(items, privacy)
+  if (!copy.some((i) => i.geometry)) throw Error('No mapped items to export.')
+  if (!(await Sharing.isAvailableAsync())) throw Error('Sharing is unavailable.')
+  const uri = await writeExport(
+    shareFileName(name).replace(/\.pgmaps\.json$/, '.geojson'),
+    JSON.stringify(itemsToGeoJson(copy)),
+  )
+  await Sharing.shareAsync(uri, { mimeType: 'application/geo+json', dialogTitle: 'Export GeoJSON' })
   return describeLeftOut(left) || undefined
 }
 

@@ -39,17 +39,22 @@ export function privateItems(
       continue
     }
     let geometry = item.geometry
+    let trail = item.trail
+    if (trail && privacy.places !== 'all') trail = { ...trail, stops: [] }
     if (geometry?.type === 'LineString') {
       const { line, trimmed } = shareableLine(geometry.coordinates, points, privacy.trimEnds && item.kind === 'track')
       if (!line) {
         left.short++
         continue
       }
-      if (trimmed) left.trimmed++
+      if (trimmed) {
+        left.trimmed++
+        trail = trail?.oneWay ? { oneWay: trail.oneWay } : undefined
+      }
       geometry = { type: 'LineString', coordinates: line }
     }
     if (privacy.hideNotes && item.notes) left.notes++
-    const content = normaliseContent({ ...item, geometry, notes: privacy.hideNotes ? '' : item.notes })
+    const content = normaliseContent({ ...item, trail, geometry, notes: privacy.hideNotes ? '' : item.notes })
     if (!content) {
       left.short++
       continue
@@ -57,6 +62,9 @@ export function privateItems(
     const copy = { ...item, ...content, contentHash: contentHash(content) }
     delete copy.originHash
     delete copy.visits
+    delete copy.stages
+    delete copy.relief
+    if (!content.trail) delete copy.trail
     out.push(copy)
   }
   return { items: out, left }

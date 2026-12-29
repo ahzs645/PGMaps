@@ -197,12 +197,26 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     : phone
   const tools = useSurvey(location.fix, state, update)
   const { draft } = tools
-  const [areaSketch, setAreaSketch] = useState<{ done: (survey: Survey) => void }>()
+  const [areaSketch, setAreaSketch] = useState<{
+    done: (survey: Survey) => void
+    cancel?: () => void
+    single?: boolean
+  }>()
   const map = useRef<FieldMapHandle>(null)
   const miniCamera = useRef<MiniMapHandle>(null)
   const [placing, setPlacing] = useState<'point' | 'photo' | false | { form?: FieldForm }>(false)
   // Back on Android asks about a drawing, or drops an unplaced point. Unhandled, it closed the app and lost both.
-  const stepBack = useLiveAction(() => (draft ? tools.cancel() : setPlacing(false)))
+  function cancelSketch() {
+    if (!areaSketch) return tools.cancel()
+    areaSketch.cancel?.()
+    setAreaSketch(undefined)
+    tools.finish()
+  }
+  const stepBack = useLiveAction(() => {
+    if (draft && areaSketch?.cancel) cancelSketch()
+    else if (draft) tools.cancel()
+    else setPlacing(false)
+  })
   const marking = !!draft || !!placing
   useEffect(() => {
     if (!marking) return
@@ -546,6 +560,12 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
       markPhotoPoint(null)
       setNotice(null)
     }
+    if (draft && areaSketch?.single) {
+      areaSketch.done({ ...draft, points: [[coordinate[0], coordinate[1]]] })
+      setAreaSketch(undefined)
+      tools.finish()
+      return
+    }
     if (draft) return tools.add([coordinate[0], coordinate[1]])
     if (!placing && inField && !fieldMini && (!workspace.offline || projectMap)) {
       const raster = projectMap
@@ -757,60 +777,60 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
     <>
       <PositionLine
         text={
-          tools.vertex !== undefined
-            ? 'Tap to move vertex ' + (tools.vertex + 1) + ' of ' + draft.points.length
-            : (tools.error ?? surveyHint(draft, tools.recording))
+          areaSketch?.single
+            ? 'Tap the map to place the viewpoint'
+            : tools.vertex !== undefined
+              ? 'Tap to move vertex ' + (tools.vertex + 1) + ' of ' + draft.points.length
+              : (tools.error ?? surveyHint(draft, tools.recording))
         }
       />
       <View style={ui.actions}>
-        <ActionButton
-          symbol="save"
-          primary
-          label={areaSketch ? (draft.kind === 'line' ? 'Use line' : 'Use area') : 'Next'}
-          testID="save-survey"
-          disabled={!validSurvey(draft) || !!tools.error}
-          onPress={() => {
-            if (areaSketch) {
-              areaSketch.done(draft)
-              setAreaSketch(undefined)
-              tools.finish()
-              return
-            }
-            tools.pause()
-            editItem(draft)
-          }}
-        />
-        {draft.kind !== 'track' ? (
+        {!areaSketch?.single && (
           <>
             <ActionButton
-              symbol="place"
-              label={tools.vertex !== undefined ? 'Cycle' : 'Edit'}
-              disabled={!draft.points.length}
-              onPress={tools.next}
-            />
-            <ActionButton
-              symbol="undo"
-              label={tools.vertex === undefined ? 'Undo' : 'Remove'}
-              disabled={!draft.points.length}
-              onPress={tools.vertex === undefined ? tools.undo : tools.removeVertex}
-            />
-          </>
-        ) : (
-          // The track's statistics card lives in Measurements, whose menu is hidden while a track records.
-          <ActionButton symbol="measure" label="Stats" testID="track-stats-open" onPress={() => setSheet('measure')} />
-        )}
-        <RoundButton
-          symbol="cancel"
-          label="Cancel"
-          onPress={
-            areaSketch
-              ? () => {
+              symbol="save"
+              primary
+              label={areaSketch ? (draft.kind === 'line' ? 'Use line' : 'Use area') : 'Next'}
+              testID="save-survey"
+              disabled={!validSurvey(draft) || !!tools.error}
+              onPress={() => {
+                if (areaSketch) {
+                  areaSketch.done(draft)
                   setAreaSketch(undefined)
                   tools.finish()
+                  return
                 }
-              : tools.cancel
-          }
-        />
+                tools.pause()
+                editItem(draft)
+              }}
+            />
+            {draft.kind !== 'track' ? (
+              <>
+                <ActionButton
+                  symbol="place"
+                  label={tools.vertex !== undefined ? 'Cycle' : 'Edit'}
+                  disabled={!draft.points.length}
+                  onPress={tools.next}
+                />
+                <ActionButton
+                  symbol="undo"
+                  label={tools.vertex === undefined ? 'Undo' : 'Remove'}
+                  disabled={!draft.points.length}
+                  onPress={tools.vertex === undefined ? tools.undo : tools.removeVertex}
+                />
+              </>
+            ) : (
+              // The track's statistics card lives in Measurements, whose menu is hidden while a track records.
+              <ActionButton
+                symbol="measure"
+                label="Stats"
+                testID="track-stats-open"
+                onPress={() => setSheet('measure')}
+              />
+            )}
+          </>
+        )}
+        <RoundButton symbol="cancel" label="Cancel" onPress={cancelSketch} />
       </View>
     </>
   ) : null
@@ -1526,6 +1546,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           rate={libraryRate}
           onClose={() => navigation.closeSheet('library')}
           near={fix ? [fix.lon, fix.lat] : undefined}
+          mapBounds={async () => (await map.current?.view())?.bounds}
           pending={libraryPending}
           onPendingDone={() => setLibraryPending(null)}
           downloads={workspace.downloads}
@@ -1542,6 +1563,22 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
             setSheet(null)
           }}
           notify={setNotice}
+          drawTrail={(points, single, done) => {
+            if (draft || placing) return
+            setSheet(null)
+            setLibraryShown(null)
+            setAreaSketch({
+              single,
+              done: (survey) => {
+                done(survey.points)
+                setSheet('library')
+              },
+              cancel: () => setSheet('library'),
+            })
+            tools.start('line', points)
+            if (points.length > 1) activeCamera.current?.fit(boundsOf(points))
+            else if (points.length) activeCamera.current?.centre(points[0][0], points[0][1])
+          }}
           onShow={showDrawing}
         />
         <PacksSheet

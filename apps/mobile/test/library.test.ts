@@ -1,3 +1,12 @@
+import { readFileSync } from 'node:fs'
+import { ALL_HIKES, readHikeGuide, saveHikes } from '@/lib/library/hikes'
+import { libraryGpx } from '@/lib/library/gpxExport'
+import { itemsFromGpx } from '@/lib/library/files'
+import { draftSeed, draftTrail, parseTrailPoint, setDraftPoint } from '@/lib/library/trailDraft'
+import { listShareFile, readSharedList } from '@/lib/library/share'
+import { readShareFile } from '@/lib/share/envelope'
+import { SHARE_ALL } from '@/lib/share/privacy'
+import { libraryMapData } from '../src/library/mapData'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 import { planListImport } from '@/lib/library/share'
@@ -34,6 +43,41 @@ function library(sqlite: DatabaseSync) {
 }
 
 describe('the library in SQLite', () => {
+  it('opens a BC hike, exports it to another library and keeps a manual copy after reopening', async () => {
+    const guide = readHikeGuide(readFileSync(new URL('../../../src/lib/library/bc-hikes.zip', import.meta.url)))
+    const route = guide.search('Shane Lake', { ...ALL_HIKES, shape: 'Loop' })[0]
+    const sqlite = new DatabaseSync(':memory:')
+    const store = library(sqlite)
+    const saved = await saveHikes(store, guide, [route])
+    const original = saved.items[0]
+    await store.update(original.id, { stages: [{ kind: 'camp', name: 'Private campsite', km: 2 }] })
+    await store.checkIn(original.id, 'Hiked', undefined, { seconds: 3700, metres: 4800, climb: 54 })
+    const persisted = await library(sqlite).get(original.id)
+    expect(persisted?.trail?.terrain?.profile).toEqual(guide.detail(route).profile)
+    expect(persisted?.visits?.[0].completion?.seconds).toBe(3700)
+    expect(persisted?.stages?.[0].name).toBe('Private campsite')
+    const displayed = libraryMapData(saved.items, route.title)
+    expect(displayed.shapes.features).toHaveLength(1)
+    expect(displayed.points.features).toHaveLength(3)
+    const file = listShareFile(saved.list, await store.records(), 'BcWalks1234')
+    expect(file.text).not.toContain('Private campsite')
+    const next = library(new DatabaseSync(':memory:'))
+    const shared = readSharedList(readShareFile(file.text))
+    await next.importList(planListImport(await next.records(), shared))
+    const items = (await next.records()).items
+    expect(items).toHaveLength(saved.items.length)
+    const gpx = libraryGpx(items, route.title, SHARE_ALL)
+    const imported = itemsFromGpx(gpx.file!.text, '2026-12-01T00:00:00Z').items.find((i) => i.kind === 'route')
+    expect(imported?.source?.attribution).toContain('OpenStreetMap')
+    expect(imported?.geometry).toEqual(original.geometry)
+    const seed = draftSeed(original)
+    const moved = setDraftPoint(seed.kind, seed.points, parseTrailPoint('53.89, -122.84')!, '4')
+    const draft = draftTrail(seed.kind, moved, seed.name, 'Meet here', original)!
+    const [copy] = await store.save([draft])
+    const reopened = library(sqlite)
+    expect((await reopened.get(copy.item.id))?.notes).toBe('Meet here')
+    expect((await reopened.get(original.id))?.geometry).toEqual(original.geometry)
+  })
   it('keeps items, folders, lists in order and tombstones across a reopen', async () => {
     const sqlite = new DatabaseSync(':memory:')
     const a = library(sqlite)
