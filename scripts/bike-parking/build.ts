@@ -16,7 +16,7 @@ import type { BikeParking, Centre, Stage } from '../../src/lib/bikeParking/types
 import { groupArcs, timesFrom, type Arc } from '../../src/lib/cityAccess/network'
 import type { LonLat } from '../../src/lib/cityAccess/types'
 import { mulberry32 } from '../../src/lib/trees/treeModel'
-import { along, metresBetween, PointIndex } from '../city-access/geo'
+import { along, metresBetween, PointIndex } from '../../src/lib/cityAccess/geo'
 import { readFeatures, readJson, root, type CityConfig } from '../city-access/inputs'
 import { cityModel, round } from '../city-access/model'
 

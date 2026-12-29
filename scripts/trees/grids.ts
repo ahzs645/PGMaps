@@ -1,137 +1,201 @@
-import { execFile } from 'node:child_process'
-import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
-import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
-import { promisify } from 'node:util'
-import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
-import type { Feature, Point, LineString, Polygon } from 'geojson'
-import { metresToLine } from '../city-access/geo'
-import type { LonLat } from '../../src/lib/cityAccess/types'
-import { load, type Projection } from '../sidewalks/ground'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Feature, Geometry, Position } from 'geojson'
+import type { Shape } from '../../src/lib/treeChange/mask'
+import type { Projection } from '../sidewalks/ground'
 
-const LIDARBC = 'https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer'
-const cache = join(import.meta.dirname, '../../node_modules/.cache/tree-change')
+export const cache = join(import.meta.dirname, '../../node_modules/.cache/tree-change')
 
-/** The files LidarBC lists for a sheet: layer 4 is point clouds and layer 5 bare earth. */
-async function filesFor(layer: 4 | 5, sheet: string): Promise<{ url: string; year: number }[]> {
-  const query = new URLSearchParams({ where: `maptile='${sheet}'`, outFields: '*', returnGeometry: 'false', f: 'json' })
-  const reply = await fetch(`${LIDARBC}/${layer}/query?${query}`)
-  if (!reply.ok) throw new Error(`LidarBC's index answered ${reply.status}`)
-  return ((await reply.json()).features as { attributes: { s3Url: string; year: number } }[]).map(
-    ({ attributes: { s3Url, year } }) => ({ url: s3Url, year }),
-  )
+/** One city's settings, in scripts/trees/cities. */
+export type CityTrees = {
+  id: string
+  name: string
+  release: string
+  /** UTM zone the surveys are in. */
+  zone: number
+  surveys: [number, number]
+  /** Together these are the city's limits. */
+  communities: { path: string; name: string }
+  minHeight: number
+  /** Metres from a building, a street or a tree on the city's list within which each tree gets a number. */
+  town: number
+  streets: string
+  /** The city's own list of trees, to see how many are found. */
+  parkTrees: string
+  /** Buildings, street lights, bridges and railways: nothing on or beside one is a tree. */
+  notTrees: { service: string; buildings: string; layers: { path: string; metres: number }[] }
+  /**
+   * A crown where a smaller share of returns than this comes from a split pulse is a roof, a trailer or a rail car.
+   * In Prince George 0.35 drops 1 in 140 of the city's listed trees, and 7 in 8 of the crowns found on railway tracks.
+   */
+  mostlyOneReturn: number
+  /** A square metre where fewer returns than this are over 2 m has a wire over it and not leaves. */
+  thin: number
+  /** Square metres under which a crown is a pole or a twig. */
+  smallest: number
+}
+export type SheetFrame = { sheet: string; west: number; north: number; width: number; height: number }
+
+const NONE = -32768
+const NO_SHARE = 255
+/** What canopy.py writes for a cell: two heights in 16 bits and two shares in 8. */
+const PARTS = {
+  top: { from: 0, bytes: 2 },
+  ground: { from: 2, bytes: 2 },
+  several: { from: 4, bytes: 1 },
+  high: { from: 5, bytes: 1 },
+}
+type Part = keyof typeof PARTS
+
+const surveyFile = (city: string, sheet: string, year: number) => join(cache, city, `${sheet}-${year}.bin`)
+
+/** Some rows of one of a sheet's grids, or null where it was not surveyed. */
+function readRows(
+  city: string,
+  { sheet, width, height }: SheetFrame,
+  year: number,
+  part: Part,
+  row = 0,
+  rows = height,
+) {
+  const path = surveyFile(city, sheet, year)
+  if (!existsSync(path)) return null
+  const { from, bytes } = PARTS[part]
+  const buffer = new ArrayBuffer(rows * width * bytes)
+  const file = openSync(path, 'r')
+  readSync(file, new Uint8Array(buffer), 0, buffer.byteLength, from * width * height + row * width * bytes)
+  closeSync(file)
+  return bytes === 2 ? new Int16Array(buffer) : new Uint8Array(buffer)
 }
 
-async function download(url: string) {
-  const file = join(cache, basename(url))
-  if (existsSync(file)) return file
-  const reply = await fetch(url)
-  if (!reply.ok || !reply.body) throw new Error(`${url} answered ${reply.status}`)
-  await pipeline(Readable.fromWeb(reply.body as never), createWriteStream(`${file}.part`))
-  renameSync(`${file}.part`, file)
-  return file
+/** Millimetres each survey puts a sheet's bare ground over the ground both are measured from, and how far they disagree. */
+export function levels(city: string, frames: SheetFrame[], years: [number, number]) {
+  const middleOf = (tally: Uint32Array, share: number) => {
+    const all = tally.reduce((sum, count) => sum + count, 0)
+    let seen = 0
+    return tally.findIndex((count) => (seen += count) > all * share)
+  }
+  const zero = 32768
+  const gaps = new Uint32Array(65536)
+  const bySheet = frames.map((frame) => {
+    const grounds = years.map((year) => readRows(city, frame, year, 'ground'))
+    const [first, second] = grounds
+    if (first && second)
+      first.forEach((then, i) => {
+        if (then === NONE || second[i] === NONE) return
+        gaps[Math.max(0, Math.min(65535, second[i] - then + zero))]++
+      })
+    return grounds.map((ground) => {
+      if (!ground) return 0
+      const tally = new Uint32Array(65536)
+      for (const value of ground) if (value !== NONE) tally[value + zero]++
+      const middle = middleOf(tally, 0.5)
+      return middle < 0 ? 0 : middle - zero
+    })
+  })
+  const middle = middleOf(gaps, 0.5)
+  const off = new Uint32Array(65536)
+  gaps.forEach((count, i) => (off[Math.abs(i - middle)] += count))
+  return { bySheet, ground: { middle: (middle - zero) / 1000, most: middleOf(off, 0.9) / 1000 } }
 }
 
-export type Frame = { west: number; north: number; width: number; height: number }
-export type Survey = {
-  year: number
-  top: Float32Array
-  ground: Float32Array
-  several: Float32Array
-  high: Float32Array
-}
+export type Box = { west: number; north: number; width: number; height: number }
 
-/** Bare ground and the wanted surveys of one sheet, on the ground's own 1 m grid. */
-export async function readSheet(sheet: string, years: number[]) {
-  mkdirSync(cache, { recursive: true })
-  const newest = (await filesFor(5, sheet)).sort((a, b) => b.year - a.year)[0]
-  const bare = await load(newest.url)
-  const frame: Frame = { west: bare.west, north: bare.north, width: bare.width, height: bare.cells.length / bare.width }
-  const ground = join(cache, `${sheet}-bare.bin`)
-  writeFileSync(ground, bare.cells)
-  const clouds = await filesFor(4, sheet)
-  const surveys = await Promise.all(
-    years.map(async (year): Promise<Survey> => {
-      const cloud = clouds.find((one) => one.year === year)
-      if (!cloud) throw new Error(`LidarBC has no ${year} point cloud for ${sheet}`)
-      const out = join(cache, `${sheet}-${year}.bin`)
-      if (!existsSync(out)) {
-        const { west, north, width, height } = frame
-        await promisify(execFile)(process.env.PYTHON ?? 'python3', [
-          '-I',
-          join(import.meta.dirname, 'canopy.py'),
-          await download(cloud.url),
-          ground,
-          ...[west, north, width, height].map(String),
-          `${out}.part`,
-        ])
-        renameSync(`${out}.part`, out)
-      }
-      const bytes = readFileSync(out)
-      const size = frame.width * frame.height
-      const all = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
-      const [top, floor, several, high] = [0, 1, 2, 3].map((i) => all.slice(i * size, (i + 1) * size))
-      return { year, top, ground: floor, several, high }
-    }),
-  )
-  return { frame, bare: bare.cells, surveys }
-}
-
-type NotTrees = { service: string; layers: { path: string; metres: number }[] }
-
-/** Marks the cells on or within a few metres of buildings, street lights and bridges, from the city's open maps. */
-export async function blockedCells({ service, layers }: NotTrees, frame: Frame, projection: Projection, name: string) {
-  const { west, north, width, height } = frame
-  const blocked = new Uint8Array(width * height)
-  const corner = (x: number, y: number) => projection.inverse([x, y])
-  const [w, s] = corner(west, north - height)
-  const [e, n] = corner(west + width, north)
-  for (const [k, { path, metres }] of layers.entries()) {
-    const file = join(cache, `${name}-${k}.json`)
-    if (!existsSync(file)) {
-      const all: Feature[] = []
-      for (let page: Feature[] = []; !all.length || page.length === 1000; ) {
-        const query = new URLSearchParams({
-          where: '1=1',
-          geometry: [w - 0.001, s - 0.001, e + 0.001, n + 0.001].join(),
-          geometryType: 'esriGeometryEnvelope',
-          inSR: '4326',
-          outSR: '4326',
-          outFields: 'OBJECTID',
-          orderByFields: 'OBJECTID',
-          resultOffset: String(all.length),
-          resultRecordCount: '1000',
-          f: 'geojson',
-        })
-        const reply = await fetch(`${service}/${path}/query?${query}`)
-        if (!reply.ok) throw new Error(`${path} answered ${reply.status}`)
-        page = (await reply.json()).features
-        if (!page.length) break
-        all.push(...page)
-      }
-      writeFileSync(file, JSON.stringify(all))
-    }
-    for (const feature of JSON.parse(readFileSync(file, 'utf8')) as Feature<Point | LineString | Polygon>[]) {
-      const { type, coordinates } = feature.geometry
-      const lines = (
-        type === 'Point' ? [[coordinates]] : type === 'LineString' ? [coordinates] : coordinates
-      ) as LonLat[][]
-      const metric = lines.flat().map((point) => projection.forward(point))
-      const [xs, ys] = [metric.map(([x]) => x - west), metric.map(([, y]) => north - y)]
-      const range = (values: number[], most: number) =>
-        [Math.floor(Math.min(...values) - metres), Math.ceil(Math.max(...values) + metres)].map((value) =>
-          Math.max(0, Math.min(most, value)),
-        )
-      const [[x0, x1], [y0, y1]] = [range(xs, width), range(ys, height)]
-      for (let y = y0; y < y1; y++)
-        for (let x = x0; x < x1; x++) {
-          const point = corner(west + x + 0.5, north - y - 0.5) as LonLat
-          const on = type === 'Polygon' && booleanPointInPolygon(point, feature as Feature<Polygon>)
-          if (on || lines.some((line) => metresToLine(point, line.length > 1 ? line : [line[0], line[0]]) <= metres))
-            blocked[y * width + x] = 1
+/** A survey's canopy heights in metres over a box, from every sheet under it, and how many pulses split. */
+export function readBox(
+  city: string,
+  sheets: (SheetFrame & { levels: number[] })[],
+  years: number[],
+  which: number,
+  { west, north, width, height }: Box,
+) {
+  const cells = new Float32Array(width * height).fill(NaN)
+  const several = new Float32Array(width * height)
+  const share = new Float32Array(width * height).fill(1)
+  for (const sheet of sheets) {
+    const [x0, x1] = [Math.max(west, sheet.west), Math.min(west + width, sheet.west + sheet.width)]
+    const [y0, y1] = [Math.max(north - height, sheet.north - sheet.height), Math.min(north, sheet.north)]
+    if (x0 >= x1 || y0 >= y1) continue
+    const row = sheet.north - y1
+    const [top, split, high] = (['top', 'several', 'high'] as const).map((part) =>
+      readRows(city, sheet, years[which], part, row, y1 - y0),
+    )
+    if (!top || !split || !high) continue
+    for (let y = 0; y < y1 - y0; y++)
+      for (let x = x0; x < x1; x++) {
+        const from = y * sheet.width + (x - sheet.west)
+        if (top[from] === NONE || high[from] === NO_SHARE) continue
+        const to = (north - y1 + y) * width + (x - west)
+        const value = top[from] / 100 - sheet.levels[which] / 1000
+        // Where two sheets meet, a cell can have a few returns in each.
+        if (!(cells[to] >= value)) {
+          cells[to] = value
+          several[to] = split[from] / 200
+          share[to] = high[from] / 200
         }
+      }
+  }
+  return { cells, several, high: share }
+}
+
+/** Every feature in one of the city's map layers, kept between runs. */
+export async function readLayer(city: string, service: string, path: string): Promise<Feature[]> {
+  const file = join(cache, city, `${path.replace(/\W+/g, '-')}.json`)
+  if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as Feature[]
+  const all: Feature[] = []
+  for (;;) {
+    const query = new URLSearchParams({
+      where: '1=1',
+      outSR: '4326',
+      outFields: 'OBJECTID',
+      orderByFields: 'OBJECTID',
+      resultOffset: String(all.length),
+      resultRecordCount: '1000',
+      f: 'geojson',
+    })
+    const reply = await fetch(`${service}/${path}/query?${query}`)
+    if (!reply.ok) throw new Error(`${path} answered ${reply.status}`)
+    const { features } = (await reply.json()) as { features?: Feature[] }
+    if (!features) throw new Error(`${path} gave no features`)
+    all.push(...features)
+    if (features.length < 1000) break
+  }
+  mkdirSync(join(cache, city), { recursive: true })
+  writeFileSync(file, JSON.stringify(all))
+  return all
+}
+
+/** Shapes in UTM metres, each with the box it needs, `reach` metres round it. */
+export type Placed = Shape & { reach: number; box: [west: number, south: number, east: number, north: number] }
+
+export function placeShapes(
+  features: { geometry: Geometry | null }[],
+  projection: Projection,
+  reach: number,
+): Placed[] {
+  const lines = (points: Position[]) =>
+    points.map((point) => projection.forward(point.slice(0, 2) as [number, number]) as [number, number])
+  const parts = (geometry: Geometry | null): Shape[] => {
+    switch (geometry?.type) {
+      case 'Point':
+        return [{ lines: [lines([geometry.coordinates])], filled: false }]
+      case 'LineString':
+        return [{ lines: [lines(geometry.coordinates)], filled: false }]
+      case 'MultiLineString':
+        return geometry.coordinates.map((line) => ({ lines: [lines(line)], filled: false }))
+      case 'Polygon':
+        return [{ lines: geometry.coordinates.map(lines), filled: true }]
+      case 'MultiPolygon':
+        return geometry.coordinates.map((rings) => ({ lines: rings.map(lines), filled: true }))
+      default:
+        return []
     }
   }
-  return blocked
+  return features.flatMap(({ geometry }) =>
+    parts(geometry).map((shape) => {
+      const [xs, ys] = [0, 1].map((axis) => shape.lines[0].map((point) => point[axis]))
+      const box = [Math.min(...xs) - reach, Math.min(...ys) - reach, Math.max(...xs) + reach, Math.max(...ys) + reach]
+      return { ...shape, reach, box: box as Placed['box'] }
+    }),
+  )
 }

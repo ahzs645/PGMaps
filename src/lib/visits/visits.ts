@@ -7,7 +7,7 @@ export type Decision = 'waiting' | 'accepted' | 'rejected'
 export type Answers = Record<string, string | number | boolean>
 export type Visit = {
   id: string
-  /** The form and its version, such as kerb_visit@1. */
+  /** The form and its version, such as curb_visit@1. */
   form: string
   at: string
   point: [number, number]
@@ -17,10 +17,16 @@ export type Visit = {
   note?: string
 }
 
+/** The curb form was first given out as kerb_visit. Its answers read as the curb form's. */
+function withCurb({ form, answers: { kerb, ...answers } }: { form: { version: number }; answers: Answers }) {
+  return { form: { ...form, id: 'curb_visit' }, answers: { ...answers, curb: kerb } }
+}
+
 /** The visits made with one form in a file shared from Field. Photos and other notes are left out. */
 export function readVisits(notes: GeoJSON.FeatureCollection, formId: string): Visit[] {
   return notes.features.flatMap((feature): Visit[] => {
-    const { id, at, submission } = feature.properties ?? {}
+    const { id, at, submission: made } = feature.properties ?? {}
+    const submission = made?.form?.id === 'kerb_visit' ? withCurb(made) : made
     if (feature.geometry?.type !== 'Point' || submission?.form?.id !== formId) return []
     const [lon, lat] = feature.geometry.coordinates
     return [
@@ -34,6 +40,24 @@ export function readVisits(notes: GeoJSON.FeatureCollection, formId: string): Vi
       },
     ]
   })
+}
+
+/** The forms whose visits a map uses, and the list each one's are kept in. */
+export const VISIT_LISTS: Record<string, string> = {
+  curb_visit: 'scripts/sidewalks/visits/prince-george.json',
+  tree_visit: 'scripts/trees/visits/prince-george.json',
+}
+
+/** The visits in a file: one shared from Field, or a list already kept. */
+export function openVisits(text: string): Visit[] {
+  const file = JSON.parse(text) as Visit[] | GeoJSON.FeatureCollection
+  if (Array.isArray(file)) {
+    if (!file.every(({ id, form, point, decision }) => id && form && point && decision))
+      throw new Error('This is not a list of visits')
+    return file
+  }
+  if (file?.type !== 'FeatureCollection') throw new Error('This is not a file of notes')
+  return Object.keys(VISIT_LISTS).flatMap((form) => readVisits(file, form))
 }
 
 /** Adds visits a list does not have yet to its end. */

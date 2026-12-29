@@ -18,7 +18,7 @@ export type Traveller = {
 
 /**
  * The wheelchair limits are published ones. The other two rows are our own reading of what differs:
- * a motor or a helper's legs manage more slope, and a pram or a walker needs less room.
+ * a motor or a helper's legs manage more slope, and a stroller or a walker needs less room.
  */
 export const TRAVELLERS: Traveller[] = [
   {
@@ -37,7 +37,7 @@ export const TRAVELLERS: Traveller[] = [
   },
   {
     id: 'pram',
-    label: 'Pram, walker or cane',
+    label: 'Stroller, walker or cane',
     grade: { harder: 5, barrier: 12.5 },
     width: { harder: 1.2, barrier: 0.9 },
     source: 'Our assumption',

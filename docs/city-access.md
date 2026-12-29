@@ -10,14 +10,14 @@ which it follows, is a page of its own.
 | Part                                                                                   | Where                                                                                             |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | A city: its input files, how its shops and clinics are found, standards, speeds, goals | `scripts/city-access/cities/<city>.json`                                                          |
-| The builder                                                                            | `scripts/city-access/` (`npm run city-access:build -- prince-george`, about 2 minutes on 4 cores) |
+| The builder                                                                            | `scripts/city-access/` (`npm run city-access:build -- prince-george`, about 7 minutes on 4 cores) |
 | The arithmetic, with no DOM and nothing about any city                                 | `src/lib/cityAccess/`                                                                             |
-| What is published                                                                      | `public/data/city-access/`: figures, block shapes, link lines                                     |
+| What is published                                                                      | `public/data/city-access/`: figures, block shapes, link lines, the calm cycling network           |
 | The page                                                                               | `src/pages/DevCityAccess.tsx`, `src/pages/dev-city-access/`                                       |
 
 In the builder, `inputs.ts` reads the files, `streets.ts` knows the crossings and the ploughing,
 `cycling.ts` the bikes and the proposed links, `model.ts` puts them together, and `workers.ts` spreads the
-slow work over the cores. It does all the routing. The page only compares minutes with the standard, so switching the
+slow work over the cores. It does all the routing but for a link someone draws. The page otherwise only compares minutes with the standard, so switching the
 bus or cycling off is immediate. The files in `public/data/city-access` belong to this repository, not a
 scraper, and are listed in `scripts/sync-bcdatamapper-data.mjs` so a clean sync keeps them. Run the
 builder again after the timetable, census or proposed links change.
@@ -100,8 +100,8 @@ It is a first look. It does not weigh cost or check that a path or a bus could g
 network wherever it passes within 25 m of a junction. A link scores the people counted times the
 share by which their calm ride gets shorter: 100 people whose ride is a tenth shorter score 10. The
 best score a kilometre is built first, then every remaining link is scored again with it in place,
-so two links serving one ride are not both credited. Links that meet are also scored as pairs, and a pair
-is built together when it beats every single link by 5%: some are little use until both are there. A new
+so two links serving one ride are not both credited. Links that meet are also scored in twos and threes, and a group
+is built together when it beats every single link by 5% for each link more: some are little use until all are there. A new
 link waits for nobody along its street, and gets a signal where it crosses a busy one. Places more than a 30-minute ride away on any
 street are left out of the score, not out of the shares.
 
@@ -112,9 +112,18 @@ cost a kilometre (a spread of about 30%), and which of the two clinic lists is u
 among the first 20 in at least 80% of the runs, _likely_ in at least half, and otherwise its place
 _depends on assumptions_. The runs do not cover a mistake in the street data or a different city plan.
 
+**Ranges.** Each share is also worked out 16 more times, for clear streets and after snow, with walking at 3.6 to
+5.2 km/h, the ranges above for riding, climbing, stress and waits, and speeds on snow 15% lower to 15% higher. The page
+gives the least and the most beside the usual figure. A late or cancelled bus is not in them.
+
+**Your own link.** On the build order, **Try your own link** scores a line you draw by the same rules, with as many of the
+plan's links built as the slider says. The page does the routing, on the calm network in `<city>-rides.json` (0.9 MB,
+read only then). Drawn along the plan's own links it gives their score to within 6%, most to 1%; the published
+network is rounded. It does not know whether a path could go there: a line over the river counts as a bridge.
+
 ## What Prince George shows
 
-Built 28 December 2026 with the timetable for 7 October 2026. Shares of people within the standard:
+Built 29 December 2026 with the timetable for 7 October 2026. Shares of people within the standard:
 
 |                                                | Clear streets | Without cycling | After snow | After snow, without cycling |
 | ---------------------------------------------- | ------------: | --------------: | ---------: | --------------------------: |
@@ -128,6 +137,8 @@ Built 28 December 2026 with the timetable for 7 October 2026. Shares of people w
 | Secondary school (13–17)                       |           75% |             58% |        67% |                         48% |
 | UNBC or CNC                                    |           62% |             57% |        58% |                         50% |
 
+- **The sizes are less sure than the order of things.** Over the test runs the everyday share is 25 to 41% on clear streets, 5
+  to 20% without cycling, and 14 to 35% after snow.
 - **The clinic decides the everyday figure.** Two places see anyone, one downtown and one on Ferry
   Avenue. Counting the nearest family doctor instead, 42% reach all three, but the clinics that publish
   whether they take patients say they do not.
@@ -145,13 +156,15 @@ Built 28 December 2026 with the timetable for 7 October 2026. Shares of people w
 - **13 everyday links are firm**, among them Austin Road, Spruce Street, Ferry Avenue, Westwood Drive,
   1st Avenue and 2nd Avenue. Ferry Avenue, 1st Avenue and Westwood Drive south of Ferry Avenue are firm for all
   four goals, so they are the safest to start with.
+- **No three links depend on each other.** Trying groups of three changed nothing in the order; two pairs are worth
+  building together for everyday trips and five for school ones, and Austin Road West is the first of both.
 - **Links shorten rides more than they bring places within reach.** Building everything takes calm
   everyday rides from 51% to 54% of trips.
 
 ## Limits
 
 - **Crossing waits and winter speeds are assumed**, not measured here. Darkness, cold, windrows left at the
-  kerb and late buses are not in them.
+  curb and late buses are not in them.
 - **Clinics.** The two open ones are the Urgent and Primary Care Centre and the Salveo walk-in, from Northern
   Health's guides. Soonats'ooneh, on 4th Avenue, also sees people without a doctor, and is left out because it serves
   particular groups by appointment. Family doctors' clinics are addresses from the city's business

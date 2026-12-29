@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { Route } from 'lucide-react'
+import { PencilLine, Route } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
 import { KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
 import { ResultRow } from '@/components/ui/result-list'
@@ -20,6 +21,7 @@ type Props = {
   onGoal: (id: string) => void
   onBuilt: (count: number) => void
   onLink: (link: number) => void
+  onDraw: () => void
   /** Sits between the figures and the list, which runs to the end of the panel. */
   children: ReactNode
 }
@@ -28,13 +30,13 @@ const saved = ({ people }: BuildStep) =>
   people ? `${formatNumber(people)} people save a minute or more` : 'Small savings only'
 const tenth = (share: number) => `${(share * 100).toFixed(1)}%`
 
-export function BuildPanel({ city, goal, built, selected, onGoal, onBuilt, onLink, children }: Props) {
+export function BuildPanel({ city, goal, built, selected, onGoal, onBuilt, onLink, onDraw, children }: Props) {
   const { goals, links } = city.links
   const { runs, first } = city.built.tests
   const firm = goal.steps.filter((step) => firmness(step.held) === 'firm').length
   const last = built ? goal.steps[built - 1] : null
   const chosen = goal.steps.findIndex((step) => step.link === selected)
-  const partner = goal.steps[chosen]?.with
+  const partners = goal.steps[chosen]?.with ?? []
   const total = goal.steps.reduce((sum, step) => sum + step.gain, 0)
   const gained = goal.steps.slice(0, built).reduce((sum, step) => sum + step.gain, 0)
   return (
@@ -86,6 +88,10 @@ export function BuildPanel({ city, goal, built, selected, onGoal, onBuilt, onLin
           {firm} links are firm: among the first {first} in at least 80% of {runs} runs with other assumptions. Trust
           those more than the exact order.
         </p>
+        <Button className="mt-3" variant="outline" size="sm" onClick={onDraw}>
+          <PencilLine className="size-4" />
+          Try your own link
+        </Button>
       </SidebarSection>
       {selected !== null && (
         <SidebarSection title={links[selected].name} subtitle="Selected link">
@@ -103,7 +109,7 @@ export function BuildPanel({ city, goal, built, selected, onGoal, onBuilt, onLin
                       value: `${percentText(goal.steps[chosen].held)} of ${runs} test runs`,
                     },
                   ]),
-              ...(partner === undefined ? [] : [{ label: 'Worth building with', value: links[partner].name }]),
+              ...partners.map((partner) => ({ label: 'Worth building with', value: links[partner].name })),
               { label: 'Cyclist crashes within 30 m', value: formatNumber(links[selected].crashes) },
             ]}
           />

@@ -7,7 +7,7 @@ const CROSSING_SPEED = 1.2
 export type BusyStreet = {
   /** Both directions together. */
   vehiclesAnHour: number
-  /** Kerb to kerb. */
+  /** Curb to curb. */
   metres: number
 }
 

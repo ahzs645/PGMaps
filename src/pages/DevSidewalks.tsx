@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
-import { Accessibility, Download, Footprints } from 'lucide-react'
+import { Accessibility, ClipboardList, Download, Footprints } from 'lucide-react'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { DataRelease } from '@/components/map/DataRelease'
 import { NumberKinds } from '@/components/map/NumberKinds'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
@@ -19,24 +20,24 @@ import { downloadText } from '@/lib/download'
 import { saveForm, templates } from '@/lib/fieldNotes/forms'
 import { formatNumber } from '@/lib/format'
 import { metresByVerdict, TRAVELLERS, VERDICTS, verdictOf } from '@/lib/sidewalks/travellers'
-import type { SidewalkCity } from '@/lib/sidewalks/types'
-import { gradeText, reasonText, VERDICT_LOOK, widthText } from './dev-sidewalks/look'
+import { FINDINGS, type Finding, type SidewalkCity } from '@/lib/sidewalks/types'
+import { FINDING_LOOK, gradeText, reasonText, surveyText, VERDICT_LOOK, widthText } from './dev-sidewalks/look'
 import { SidewalkMap, type Focus, type Shown } from './dev-sidewalks/SidewalkMap'
 
 const CITY = 'prince-george'
 const TITLE = 'Sidewalks'
-const KERB_FORM = templates.find(({ id }) => id === 'kerb_visit')!
+const CURB_FORM = templates.find(({ id }) => id === 'curb_visit')!
 
 const travellerCodec: UrlCodec<string> = {
   encode: (id) => (id === TRAVELLERS[0].id ? null : id),
   decode: (raw) => TRAVELLERS.find(({ id }) => id === raw)?.id ?? TRAVELLERS[0].id,
 }
-const LAYERS = ['gaps', 'stops', 'kerbs'] as const
+const LAYERS = ['gaps', 'stops', 'curbs', 'steps', ...FINDINGS] as const
 const shownCodec: UrlCodec<Shown> = {
   encode: (shown) => LAYERS.filter((layer) => shown[layer]).join() || null,
   decode: (raw) => {
-    const on = raw?.split(',') ?? []
-    return { gaps: on.includes('gaps'), stops: on.includes('stops'), kerbs: on.includes('kerbs') }
+    const on = raw?.replace('kerbs', 'curbs').split(',') ?? []
+    return Object.fromEntries(LAYERS.map((layer) => [layer, on.includes(layer)])) as Shown
   },
 }
 
@@ -46,6 +47,7 @@ type Row = {
   kind: string
   verdict: string
   found: string
+  survey: string
   metres: number
   grade: number | null
   width: number | null
@@ -57,6 +59,7 @@ const columns = [
   textColumn<Row>('kind', 'Kind', (row) => row.kind),
   textColumn<Row>('verdict', 'Verdict', (row) => row.verdict),
   textColumn<Row>('found', 'What was found', (row) => row.found),
+  textColumn<Row>('survey', '2017 survey', (row) => row.survey),
   numberColumn<Row>('metres', 'Length (m)', (row) => row.metres),
   numberColumn<Row>('grade', 'Slope (%)', (row) => row.grade),
   numberColumn<Row>('width', 'Width (m)', (row) => row.width),
@@ -88,6 +91,12 @@ function SidewalkPage({ city }: { city: SidewalkCity }) {
   const [focus, setFocus] = useState<Focus | null>(null)
   const traveller = TRAVELLERS.find(({ id }) => id === travellerId)!
 
+  const noted = useMemo(() => {
+    const byPiece = new Map<number, Finding[]>()
+    for (const { kind, piece } of city.survey?.found ?? [])
+      if (piece !== null) byPiece.set(piece, [...(byPiece.get(piece) ?? []), kind])
+    return byPiece
+  }, [city])
   const rows = useMemo(
     () =>
       city.pieces.map((piece, i): Row & { order: number } => {
@@ -99,6 +108,7 @@ function SidewalkPage({ city }: { city: SidewalkCity }) {
           kind: walk.kind,
           verdict: VERDICT_LOOK[verdict].label,
           found: reasonText(reason, piece, walk),
+          survey: surveyText(noted.get(i) ?? [], walk),
           metres: piece.metres,
           grade: piece.grade,
           width: walk.width,
@@ -107,7 +117,7 @@ function SidewalkPage({ city }: { city: SidewalkCity }) {
           order: VERDICTS.indexOf(verdict),
         }
       }),
-    [city, traveller],
+    [city, traveller, noted],
   )
   const first = useMemo(
     () => rows.filter(({ order }) => VERDICTS[order] === 'barrier').sort((a, b) => b.people - a.people),
@@ -116,7 +126,8 @@ function SidewalkPage({ city }: { city: SidewalkCity }) {
   const metres = useMemo(() => metresByVerdict(city.pieces, city.walks, traveller), [city, traveller])
   const total = VERDICTS.reduce((sum, verdict) => sum + metres[verdict], 0)
   const gapMetres = city.streets.gaps.reduce((sum, gap) => sum + gap.metres, 0)
-  const kerbs = city.crossings.filter(({ kerb }) => kerb !== 'unknown').length
+  const surveyed = city.walks.filter((one) => one.surveyed).length
+  const curbs = city.crossings.filter(({ curb }) => curb !== 'unknown').length
 
   const source = useMemo(
     () =>
@@ -190,6 +201,7 @@ function SidewalkPage({ city }: { city: SidewalkCity }) {
                   { label: 'What was found', value: rows[selected!].found },
                   { label: 'Steepest 12 m', value: gradeText(piece.grade) },
                   { label: 'Width', value: widthText(walk.width) },
+                  { label: '2017 survey', value: rows[selected!].survey },
                   { label: 'Surface', value: walk.surface },
                   { label: 'Laid', value: walk.built === null ? 'Not recorded' : String(walk.built) },
                   { label: 'Length', value: `${formatNumber(piece.metres)} m` },
@@ -215,23 +227,45 @@ function SidewalkPage({ city }: { city: SidewalkCity }) {
               onCheckedChange={toggle('stops')}
             />
             <CheckboxField
-              label={`Crossings (kerb recorded at ${kerbs} of ${city.crossings.length})`}
-              checked={shown.kerbs}
-              onCheckedChange={toggle('kerbs')}
+              label={`Crossings (curb recorded at ${curbs} of ${city.crossings.length})`}
+              checked={shown.curbs}
+              onCheckedChange={toggle('curbs')}
+            />
+            <CheckboxField
+              label={`Steps on OpenStreetMap (${city.steps.length}; most are not on it)`}
+              checked={shown.steps}
+              onCheckedChange={toggle('steps')}
             />
             <p className="text-xs leading-5 text-muted-foreground">
-              A raised kerb stops a wheelchair, and almost none are recorded. The form below opens in PGMaps Field and
-              Explorer; what it brings back is read by someone before it goes on this map.
+              A raised curb stops a wheelchair. The form below opens in PGMaps Field and Explorer; what it brings back
+              is read by someone before it goes on this map.
             </p>
             <Button
               variant="outline"
               size="sm"
-              onClick={() => downloadText(saveForm(KERB_FORM), 'kerb-visit.json', 'application/json')}
+              onClick={() => downloadText(saveForm(CURB_FORM), 'curb-visit.json', 'application/json')}
             >
               <Download className="size-4" />
-              Kerb visit form
+              Curb visit form
             </Button>
           </SidebarSection>
+          {city.survey && (
+            <SidebarSection title="Found by the city’s 2017 survey" icon={ClipboardList} className="space-y-2">
+              {FINDINGS.map((kind) => (
+                <CheckboxField
+                  key={kind}
+                  label={`${FINDING_LOOK[kind].label} (${city.survey!.found.filter((one) => one.kind === kind).length})`}
+                  checked={shown[kind]}
+                  onCheckedChange={toggle(kind)}
+                />
+              ))}
+              <p className="text-xs leading-5 text-muted-foreground">
+                Noted on foot in {city.survey.when}, on {formatNumber(surveyed)} of today’s{' '}
+                {formatNumber(city.walks.length)} paths. Some will have been fixed since, so these do not change the
+                verdicts.
+              </p>
+            </SidebarSection>
+          )}
           <Method city={city} />
           <VirtualResultList
             items={first}
@@ -272,16 +306,16 @@ function SidewalkPage({ city }: { city: SidewalkCity }) {
   )
 }
 
-function Method({ city: { built, release } }: { city: SidewalkCity }) {
+function Method({ city: { built, release, survey } }: { city: SidewalkCity }) {
   return (
     <CollapsibleSection
       label="How it is worked out"
       contentClassName="space-y-2 px-3 pb-3 text-xs leading-5 text-muted-foreground"
     >
       <NumberKinds
-        recorded="Where paths are, their width and surface, bus stops, the few kerbs"
+        recorded="Where paths are, their width and surface, bus stops, curbs, the 2017 survey"
         measured="Slope"
-        assumed="The limits for a power chair, and for a pram, walker or cane"
+        assumed="The limits for a power chair, and for a stroller, walker or cane"
       />
       <p>
         Slope is from the ground a metre apart along each path. It is the steepest 12 m over a place, so a short bump
@@ -295,7 +329,8 @@ function Method({ city: { built, release } }: { city: SidewalkCity }) {
       </p>
       <p>
         Sidewalks: {built.sidewalks}. Ground: {built.ground}. Crossings: {built.crossings}. People: {built.census}.
-        Release {release}. <ExternalLink href={withBase(`/data/sidewalks/${CITY}.json`)}>Download</ExternalLink>
+        {survey && ` Survey: ${survey.source}, ${survey.when}, by Opus.`}
+        <DataRelease release={release} path={`/data/sidewalks/${CITY}.json`} />
       </p>
       <p>
         After <ExternalLink href="https://www.betterplaces.auckland.ac.nz/">MATE</ExternalLink> by the Better Places

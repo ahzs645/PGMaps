@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { MapPinned } from 'lucide-react'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { DataRelease } from '@/components/map/DataRelease'
 import { NumberKinds } from '@/components/map/NumberKinds'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
@@ -9,6 +10,7 @@ import { CollapsibleSection, MapSidebarShell, SidebarSection } from '@/component
 import { ListState } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ExternalLink, TextButton } from '@/components/ui/text-button'
+import { MapSketch, useMapSketch } from '@/components/ui/map-sketch'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useFetchData } from '@/hooks/useFetchData'
 import { useUrlState, type UrlCodec } from '@/hooks/useUrlState'
@@ -20,12 +22,14 @@ import { formatNumber } from '@/lib/format'
 import { AccessPanel, BlockDetails, HelpPanel, WhoPanel } from './dev-city-access/AccessPanels'
 import { BuildPanel } from './dev-city-access/BuildPanel'
 import { CityMap } from './dev-city-access/CityMap'
+import { DrawLink } from './dev-city-access/DrawLink'
 import { REASON_LOOK } from './dev-city-access/look'
 import { VIEWS, type View } from './dev-city-access/text'
 
 /** The cities built are in scripts/city-access/cities. The page shows one until there are two. */
 const CITY = 'prince-george'
 const TITLE = 'City access'
+const noop = () => {}
 
 const VIEW_OPTIONS: { value: View; label: string }[] = [
   { value: 'access', label: 'Access' },
@@ -97,6 +101,8 @@ function CityPage({ city }: { city: CityAccess }) {
   const [count, setCount] = useUrlState('links', countCodec)
   const [block, setBlock] = useState<number | null>(null)
   const [link, setLink] = useState<number | null>(null)
+  const sketch = useMapSketch()
+  const drawing = view === 'build' && sketch.state.mode !== 'idle'
 
   const modes = useMemo((): Modes => ({ walk: true, bus, cycle }), [bus, cycle])
   const need = useMemo(() => needOf(city, service, modes, season), [city, service, modes, season])
@@ -199,6 +205,7 @@ function CityPage({ city }: { city: CityAccess }) {
                 setGoal(id)
               }}
               onBuilt={setCount}
+              onDraw={() => sketch.start('line')}
               onLink={(next) => {
                 setLink(next)
                 const place = order.get(next)
@@ -220,10 +227,16 @@ function CityPage({ city }: { city: CityAccess }) {
         selectedBlock={view === 'build' ? null : block}
         selectedLink={link}
         onBlock={setBlock}
-        onLink={setLink}
+        onLink={drawing ? noop : setLink}
         deferResize={table.deferResize}
       >
         <MapTableBridge table={table} />
+        {drawing && (
+          <>
+            <MapSketch sketch={sketch} testId="own-link" />
+            <DrawLink city={city} goal={goal} built={built} sketch={sketch} onClose={sketch.clear} />
+          </>
+        )}
       </CityMap>
     </MapSectionLayout>
   )
@@ -263,12 +276,16 @@ function Method({ city: { built, blocks } }: { city: CityAccess }) {
         grocery chains count as supermarkets; Walmart, Costco and corner stores do not.
       </p>
       <p>
+        The range beside a share is the least and most of {built.shareRuns} runs with other walking and cycling speeds,
+        crossing waits and speeds on snow. It does not cover a timetable that is not kept.
+      </p>
+      <p>
         The build order was worked out again {built.tests.runs} times with other speeds, waits, costs and choices of
         what counts. A firm link is among the first {built.tests.first} in at least 80% of them.
       </p>
       <p>
-        {built.census}. Streets: {built.streets}. Links: {built.links}. Crashes: {built.crashes}. Release{' '}
-        {built.release}. <ExternalLink href={withBase(`/data/city-access/${CITY}.json`)}>Download</ExternalLink>
+        {built.census}. Streets: {built.streets}. Links: {built.links}. Crashes: {built.crashes}.{' '}
+        <DataRelease release={built.release} path={`/data/city-access/${CITY}.json`} />
       </p>
       <p>
         The approach follows <ExternalLink href="https://www.betterplaces.auckland.ac.nz/">TEAM and SPAN</ExternalLink>{' '}

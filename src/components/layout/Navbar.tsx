@@ -103,6 +103,7 @@ const EXTRA_PAGE_LABELS: Record<string, string> = {
   '/dev/mmgis': 'Mission workbench',
   '/dev/access': 'City access',
   '/dev/bike-parking': 'Bike parking',
+  '/dev/visits': 'Visits',
   '/dev/sidewalks': 'Sidewalks',
   '/dev/tree-change': 'Tree change',
   '/dev/isochrone': 'Walking distance',

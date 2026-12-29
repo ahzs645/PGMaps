@@ -5,7 +5,7 @@ import type { Feature, FeatureCollection } from 'geojson'
 import { Bundle, Geometry, Graph } from '../../src/pages/dev-flatten/engine.js'
 import type { BusyStreet } from '../../src/lib/cityAccess/crossings'
 import type { LonLat, Service, TimeWindow, Who } from '../../src/lib/cityAccess/types'
-import { metresBetween } from './geo'
+import { metresBetween } from '../../src/lib/cityAccess/geo'
 
 export const root = resolve(import.meta.dirname, '../..')
 
@@ -81,6 +81,8 @@ export type CityConfig = {
     calmStress: [number, number]
     crossings: [number, number]
     rideMinutes: [number, number]
+    /** For the shares: how many runs, walking speeds, and what the speeds on snow are multiplied by. */
+    shares: { runs: number; walkKmh: [number, number]; snow: [number, number]; everyMinutes: number }
     /** How much each service counts beside the others. */
     serviceWeight: [number, number]
     /** Each link's own cost a kilometre: the spread of its logarithm. */
