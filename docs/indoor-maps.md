@@ -741,6 +741,8 @@ python3 scripts/indoor-maps/wall_posts.py          # about a minute
 python3 scripts/indoor-maps/wall_posts.py --check  # counts only
 ```
 
+On a Mac it fails with numpy 2. Use shapely 2.1 with numpy 1.26.
+
 The visitor also leaves some columns out and shows only a hole or a disc of
 floor. The script carries the wall across those places, and across short
 breaks where a partition stops up to 520 mm before the wall it belongs to.
@@ -884,6 +886,37 @@ stair towers and glazed middle of 10, the round stairs of 04 and 08, and all of 
 
 The indoor walking paths come from another project and may not match the drawing. A
 wall that would cross one is left out, as between 06-244 and 06-246. The drawing itself is not in this repository.
+
+#### Windows and openings between rooms
+
+The visitor's drawings have no windows in the walls between rooms: there the wall is solid, or there is
+no wall at all. `room-windows.json` has them, in metres on the plan (`x` east, `z` south) and above the floor. Only
+the walk uses it (`walk/roomWindows.ts`). The map and PGMaps Field show the walls without them. The same work added the walls
+that were missing to `plan-fixes.json`, and those are on the map too.
+
+- `floors` lists the windows of each floor: both ends, a style, and how far from the first end each post stands. The
+  places are the building plan's, except about 20 that were measured in photographs.
+- `styles` says how a window looks: `low`, `high`, its frame, the heights of its `rails`, and its `panels` (solid
+  boards). A style without a `frame` is an opening with no glass, such as the café's front.
+- `lids` has what the visitor draws as walls but which ends lower: the two curved rooms by the atrium on Floor 2, with a ceiling of
+  their own, and three tables by the study bay on Floor 1, with a top (`table`).
+
+**Heights.** The plan has none. `timber` and `pale`, the styles of nearly all windows, go from 0.1 to 2.1 m with a rail at 0.9 m:
+that is assumed from the few that photographs show. So are the ceiling of the curved rooms (3.0 m), the
+tables (0.95 m), and a post in the middle of a window wider than 1.9 m. The other styles were measured in photographs.
+
+**How the wall opens.** A window cuts every wall within 0.45 m that runs up to 10 degrees off it, because some walls are
+drawn twice, a few degrees apart (`loose` in `walk/indoorShell.ts`). An outside window cuts only walls parallel to it.
+
+**Not drawn:** windows of the plan on outside walls (those are in `plan-windows.json`), two panes at (7, -56) on Floor 1 where the plan
+is not clear, the front of the Cashier, and the folding screen and the sliding door in Building 06.
+
+The wall by the Basement's corridor at (76.6, -88.4) keeps an opening of 1 m that the plan does not have, because a
+walking path goes through it.
+
+Three rules in the walk come from the same comparison. A wall ends under the steps of a lecture theatre and not between its seats. A
+wall goes up to the roof when the edge of a hall's floor lies on it. And `"paint": true` on a `face` in `indoor-halls.json` keeps a
+painted wall's colour up to the ceiling.
 
 #### Outside walls under the ground
 

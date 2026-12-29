@@ -165,9 +165,13 @@ export function clearOfFlights(faces: readonly Face[], floors: HeightGrid): Face
   })
 }
 
-/** The roofs over some slabs: the height of their undersides, and those that hide the sky from whoever is on them. */
-export function roofsOver(faces: readonly Face[], floors: HeightGrid) {
+/**
+ * The roofs over some slabs: the height of their undersides, the same without what lies lower than `least`, and those
+ * that hide the sky from whoever is on them.
+ */
+export function roofsOver(faces: readonly Face[], floors: HeightGrid, least = -Infinity) {
   const roofs = heightGrid()
+  const uppers = heightGrid()
   const ceilings: Spot[][] = []
   for (const { shape, way, material, low } of faces) {
     if (way) continue
@@ -183,7 +187,8 @@ export function roofsOver(faces: readonly Face[], floors: HeightGrid) {
     const glass = isGlass(material)
     const lower = shape.map(([x, y, z]): Spot => [x, y - (glass ? 0.05 : UNDER), z])
     roofs.add(lower, 'low')
+    if (Math.min(...lower.map(([, y]) => y)) > least) uppers.add(lower, 'low')
     if (!glass && (across > 20 || [at, ...shape].some(([x, , z]) => floors.has(x, z)))) ceilings.push(lower)
   }
-  return { roofs, ceilings }
+  return { roofs, uppers, ceilings }
 }

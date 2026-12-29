@@ -2,7 +2,7 @@
 import type { IndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import type { Campus } from '../campus'
 import { mainOpenings, panelOpenings } from '../doorOpenings'
-import { toHall, within } from '../hallFrames'
+import { awayFrom, toHall, within } from '../hallFrames'
 import { planOf } from '../hallMesh'
 import { dressFloor, halls } from '../indoorMaterials'
 import { palette } from '../indoorPalette'
@@ -13,6 +13,7 @@ import type { FloorDetails } from '../roomAreas'
 import type { Point } from '../shellSurfaces'
 import { outline, type Collector, type Spot } from './indoorFaces'
 import { apart, byPlace, isGlass, parallel, windowsOf, without, type Face, type Window } from './indoorShell'
+import { addWindow, holeOf, lidOver, windowsOn, type RoomWindows } from './roomWindows'
 import { heightGrid, slabOf, zeroOf, type HeightGrid } from './storeys'
 import { acrossFoot, addLevelWalls, isClosedRoom, isLevel, levelPlates, levelScene } from './venueFloor'
 import { frameOf } from './venueFrames'
@@ -42,6 +43,16 @@ const [HEAD, WIDEST] = [2.1, 2.6]
 /** The galleries that stand inside a storey, and how far at least they are over the walls and door heads under them. */
 const galleries = halls.flatMap((hall) => (hall.gallery ? [{ hall, ...hall.gallery }] : []))
 const UNDER_GALLERY = 0.5
+/** How thick the ceiling of a room in a taller hall is. */
+const LID = 0.15
+/** How far under the steps of a theatre the walls of the rooms there end, and what is looked at to know that they do. */
+const UNDER_SEATS = 0.25
+const beside = [
+  [0.35, 0],
+  [-0.35, 0],
+  [0, 0.35],
+  [0, -0.35],
+]
 /** What flights of stairs are made of, and their railings, with how high the hand is over a step. */
 /** The sides that the map gives an opening in a floor, down to the floor below. */
 const WELL = 0x819ba9
@@ -62,6 +73,8 @@ const isRoom = (name: string, key: number) => /^(carpet|vinyl|sealed|ceramic)/.t
 
 /** How far inside the glass of an outside window a drawing has the wall that the window is in, at most. */
 const INSIDE = 0.45
+/** How close to its own line a painted wall stands. */
+const PAINT = 0.06
 
 const names = ['', ...Object.keys(palette)]
 const nobody: Campus['directory'] = { count: 0, get: () => undefined, search: () => [], pick: () => undefined }
@@ -119,6 +132,8 @@ export interface FloorInput {
   /** Only what is in this, for a floor that is seen through an open hall, and from where. */
   mask?: HeightGrid
   seen: 'above' | 'below'
+  /** The windows and openings between its rooms. */
+  inner?: RoomWindows
 }
 /** A drawing in its real materials, with its corners in metres over Floor 1. Kept, as every floor looks into others. */
 const ready = new WeakMap<FloorDrawing, Map<string, ReturnType<typeof prepare>>>()
@@ -182,13 +197,15 @@ export function eachFace(
 /** Adds the floor. Returns the heights that one stands on. */
 export function addFloor(
   faces: Collector,
-  { drawing, floor, dark, top, slabs, shift, bare, outdoors, shell, mask, seen }: FloorInput,
+  { drawing, floor, dark, top, slabs, shift, bare, outdoors, shell, mask, seen, inner }: FloorInput,
 ) {
   const { at, drawn, colours, kinds, indices, depth, flat, common, openings } = prepared(drawing, floor, dark)
   const spot = (v: number, lift = 0): Spot => [at[3 * v], at[3 * v + 1] + lift, at[3 * v + 2]]
   const own = isLevel(floor)
   const blocks = isLevel(floor) && 'treads' in drawing ? acrossFoot(drawing, floor) : undefined
   const under = heightGrid()
+  /** The steps of a lecture theatre, with rooms under them. */
+  const seats = heightGrid()
   const walls: Spot[][] = []
   const panes: [Spot, Spot, number][] = []
   const sides: [Spot, Spot, number][] = []
@@ -234,6 +251,8 @@ export function addFloor(
       const lift = between ? shift(x, z, low) : 0
       under.add([spot(a, lift), spot(b, lift), spot(c, lift)], 'low')
     }
+    if (level && flat !== undefined && i >= flat && low > slabOf(floor) + 1)
+      seats.add([spot(a, by), spot(b, by), spot(c, by)], 'low')
     // Of a floor that is seen from below, only the slab's underside shows.
     if (level && seen === 'below' && high + by < slabs.at(x, z) + 0.7) continue
     // Nearly everywhere the plate is under its own thin top.
@@ -263,8 +282,31 @@ export function addFloor(
     }
   }
 
-  /** A wall under a gallery ends there. */
+  /** A room in a taller hall has a ceiling of its own, and its walls end there. So do the sides of a large table. */
+  const lids = inner?.lids[floor] ?? []
+  const slabAt = (x: number, z: number) =>
+    around.map(([dx, dz]) => slabs.at(x + dx, z + dz)).find((height) => !Number.isNaN(height)) ?? NaN
+  for (const { height, triangles, table } of lids) {
+    for (const [ax, az, bx, bz, cx, cz] of triangles) {
+      const at = (slabAt((ax + bx + cx) / 3, (az + bz + cz) / 3) || slabOf(floor)) + height
+      if (mask && !mask.has((ax + bx + cx) / 3, (az + bz + cz) / 3)) continue
+      const corners: Spot[] = [
+        [ax, at, az],
+        [bx, at, bz],
+        [cx, at, cz],
+      ]
+      if (!table) faces.put('ceiling', corners, 'plaster', false)
+      const over = corners.map(([x, y, z]): Spot => [x, y + (table ? 0 : LID), z])
+      faces.put('walls', over, table ?? 'plaster')
+    }
+  }
+  /** A wall under a gallery ends there, and one under a lecture theatre at its steps. */
   const end: Tops = (x, z, foot) => {
+    const lid = lids.length ? lidOver(lids, x, z) : undefined
+    if (lid) return Math.min(top(x, z), (slabAt(x, z) || slabOf(floor)) + lid.height + (lid.table ? 0 : LID))
+    // Inside it, not its own walls round the seats.
+    const over = Math.min(...beside.map(([dx, dz]) => seats.at(x + dx, z + dz) || -Infinity))
+    if (over > foot + 1) return Math.min(top(x, z), over - UNDER_SEATS)
     for (const { hall, areas, height } of galleries)
       if (foot < height - UNDER_GALLERY && areas.some((area) => within(area, toHall(hall, x, z)))) return height - 0.05
     return top(x, z)
@@ -276,7 +318,18 @@ export function addFloor(
         : [],
     ),
   )
-  const windows = byPlace(own ? [] : windowsOf(shell, slabOf(floor) - 1, slabOf(floor) + 5))
+  /** Walls that the map colours as high as it draws them. Here they have their colour up to the ceiling. */
+  const painted = halls.flatMap((hall) =>
+    hall.parts.flatMap((part) =>
+      floor in hall.floors && part.shape === 'face' && part.paint && (!part.floors || part.floors.includes(floor))
+        ? part.faces.map((face) => ({ hall, line: face.slice(0, 2), material: part.material }))
+        : [],
+    ),
+  )
+  const between = inner && !own ? windowsOn(inner, floor, slabAt) : []
+  const shown = between.filter(({ a, b }) => !mask || mask.has((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+  for (const one of shown) addWindow(faces, one)
+  const windows = byPlace(own ? [] : [...windowsOf(shell, slabOf(floor) - 1, slabOf(floor) + 5), ...shown.map(holeOf)])
   if (own) addLevelWalls(faces, { sides, tops: walls, level: floor, top, shell, outdoors })
   for (const [a, b] of own ? [] : outline(walls)) {
     const run = Math.hypot(b[0] - a[0], b[2] - a[2])
@@ -292,7 +345,11 @@ export function addFloor(
       const height = under.at(x + dx, z + dz)
       if (height < foot && height > a[1] - 1.6) foot = height
     }
-    const material = raised.find(({ hall, area }) => within(area, toHall(hall, x, z), 0.05))?.material ?? 'plaster'
+    const material =
+      raised.find(({ hall, area }) => within(area, toHall(hall, x, z), 0.05))?.material ??
+      painted.find(({ hall, line }) => awayFrom(line, toHall(hall, x, z)) < PAINT)?.material ??
+      (lids.length ? lidOver(lids, x, z)?.table : undefined) ??
+      'plaster'
     addWall(faces, a, b, foot, end, material, { windows, out: [ox, oz] })
   }
   for (const [a, b, low] of panes) addWall(faces, a, b, low, end, 'indoor-glass')
@@ -371,7 +428,7 @@ function holesIn(a: Spot, b: Spot, run: number, low: number, high: number, windo
   const way = [(b[0] - a[0]) / run, (b[2] - a[2]) / run]
   const holes = [...windows([a, b])].flatMap((pane): Hole[] => {
     const deep = apart(pane, [a, b])
-    if (Math.abs(deep) > INSIDE || !parallel(pane.way, way)) return []
+    if (Math.abs(deep) > INSIDE || !parallel(pane.way, way, pane.loose ? 0.985 : undefined)) return []
     const same = Math.sign(pane.way[0] * way[0] + pane.way[1] * way[1])
     const start = a[0] * pane.way[0] + a[2] * pane.way[1]
     const ends = [pane.from, pane.to].map((at) => (at - start) * same)

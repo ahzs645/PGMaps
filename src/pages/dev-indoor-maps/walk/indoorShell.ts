@@ -120,8 +120,13 @@ export function without(shape: Point[], planes: ((p: Point) => number)[]) {
 const [BETWEEN, BAND] = [0.25, 0.4]
 /** Panes this close to one plane are of one window, metres. */
 const PLANE = 0.06
-export type Window = Pick<Face, 'off' | 'from' | 'to' | 'low' | 'high'> & { way: [number, number] }
-export const parallel = (a: readonly number[], b: readonly number[]) => Math.abs(a[0] * b[0] + a[1] * b[1]) > 0.9995
+export type Window = Pick<Face, 'off' | 'from' | 'to' | 'low' | 'high'> & {
+  way: [number, number]
+  /** It also cuts a wall that stands up to 10 degrees off it. */
+  loose?: boolean
+}
+export const parallel = (a: readonly number[], b: readonly number[], least = 0.9995) =>
+  Math.abs(a[0] * b[0] + a[1] * b[1]) > least
 /** How far a window's glass is from a wall beside it. Not from their distances to the middle of the campus: a tenth of a degree is much there. */
 export function apart({ way, off, from, to }: Window, wall: readonly (readonly [number, number, number])[]) {
   const middle = (from + to) / 2

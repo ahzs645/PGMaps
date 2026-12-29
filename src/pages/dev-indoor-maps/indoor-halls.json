@@ -13533,6 +13533,7 @@
         {
           "what": "Blue wall at the outer bend",
           "shape": "face",
+          "paint": true,
           "material": "blue-wall",
           "floors": ["3"],
           "faces": [
