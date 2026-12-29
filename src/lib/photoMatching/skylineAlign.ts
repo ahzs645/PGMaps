@@ -11,7 +11,7 @@
  *
  * Free of DOM and network access.
  */
-import { cameraAxes, normalizeBearing, type PhotoPose } from './photoPose'
+import { cameraAxes, lensCentre, normalizeBearing, type LensShift, type PhotoPose } from './photoPose'
 
 const RAD = Math.PI / 180
 type Vec3 = [number, number, number]
@@ -23,10 +23,16 @@ const PITCH_LIMIT = 85
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 /** The world direction (east, north, up) a photo pixel looks along, for a camera with these angles. */
-export function pixelRay(pose: Pick<PhotoPose, 'width' | 'height' | 'focalPx'>, angles: Angles, x: number, y: number) {
+export function pixelRay(
+  pose: Pick<PhotoPose, 'width' | 'height' | 'focalPx' | keyof LensShift>,
+  angles: Angles,
+  x: number,
+  y: number,
+) {
   const { right, down, forward } = cameraAxes(angles)
-  const u = (x - pose.width / 2) / pose.focalPx,
-    v = (y - pose.height / 2) / pose.focalPx
+  const [cx, cy] = lensCentre(pose)
+  const u = (x - cx) / pose.focalPx,
+    v = (y - cy) / pose.focalPx
   const ray: Vec3 = [
     forward[0] + right[0] * u + down[0] * v,
     forward[1] + right[1] * u + down[1] * v,
@@ -37,13 +43,18 @@ export function pixelRay(pose: Pick<PhotoPose, 'width' | 'height' | 'focalPx'>, 
 }
 
 /** Where a world direction falls in the photo for a camera with these angles; null behind it. */
-export function rayPixel(pose: Pick<PhotoPose, 'width' | 'height' | 'focalPx'>, angles: Angles, ray: Vec3) {
+export function rayPixel(
+  pose: Pick<PhotoPose, 'width' | 'height' | 'focalPx' | keyof LensShift>,
+  angles: Angles,
+  ray: Vec3,
+) {
   const { right, down, forward } = cameraAxes(angles)
   const z = dot(ray, forward)
   if (z <= 1e-6) return null
+  const [cx, cy] = lensCentre(pose)
   return {
-    x: pose.width / 2 + (pose.focalPx * dot(ray, right)) / z,
-    y: pose.height / 2 + (pose.focalPx * dot(ray, down)) / z,
+    x: cx + (pose.focalPx * dot(ray, right)) / z,
+    y: cy + (pose.focalPx * dot(ray, down)) / z,
   }
 }
 
@@ -52,7 +63,7 @@ export function rayPixel(pose: Pick<PhotoPose, 'width' | 'height' | 'focalPx'>, 
  * numerical Jacobian, from `start`. Null when it does not converge (a drag off the frame's sensible range).
  */
 function solveAngles(
-  pose: Pick<PhotoPose, 'width' | 'height' | 'focalPx'>,
+  pose: Pick<PhotoPose, 'width' | 'height' | 'focalPx' | keyof LensShift>,
   start: Angles,
   ray: Vec3,
   to: { x: number; y: number },

@@ -55,9 +55,9 @@ export function doorways(faces: Collector, doors: readonly WallDoor[], floor: St
     const ends = [Math.max(way.from, way.along(a)), Math.min(way.to, way.along(b))]
     return ends[1] - ends[0] < 0.1 ? 0 : Math.max(...ends.map((t) => -way.depth(a) - slope * (t - way.along(a))))
   }
-  const put: Collector['put'] = (part, corners, material, up, place) => {
+  const put: Collector['put'] = (part, corners, material, up, place, one) => {
     const inner = part === 'walls'
-    if ((!inner && part !== 'outside') || place) return faces.put(part, corners, material, up, place)
+    if ((!inner && part !== 'outside') || place) return faces.put(part, corners, material, up, place, one)
     let rest = [corners.map(([x, y, z]): Point => [x, y, z])]
     for (const way of ways) {
       // The door itself is of the outside too, but no part of it is wider than its opening or behind its leaves.

@@ -122,6 +122,7 @@ the engine turns the stems there to snags itself.
 | `snow-runs-v1` | `snowRuns` in a scene package |
 | `frame-points-v1` | the `points` of a frame |
 | `ground-marks-v1` | the `marks` of a frame |
+| `mesh-surfaces-v1` | `patterns` and `picture` of a mesh in `pgmaps-meshes` |
 | `mesh-shapes-v1` | meshes that change shape: `reshaped` in `pgmaps-meshes`, the `shapes` of a frame |
 | `canopy-snow-v1` | `canopySnow` in `pgmaps-environment` |
 | `light-colour-v1` | `sunColour` and `skyColour` in `pgmaps-environment` |
@@ -243,6 +244,10 @@ page sends its meshes again after every scene. Meshes and frames that come befor
     unlit?: true
     /** 0 to 1; 0.9 when absent. */
     roughness?: number
+    /** What its faces are made of, over its colours. `mesh-surfaces-v1` (below). */
+    patterns?: { places: Float32Array; table: Float32Array }
+    /** In place of its colours, a picture that repeats over the ground. `mesh-surfaces-v1` (below). */
+    picture?: { width: number; height: number; metres: number; data: Uint8Array }
   }>
 }
 ```
@@ -254,6 +259,21 @@ page sends its meshes again after every scene. Meshes and frames that come befor
 - The ride sends a few hundred thousand vertices at most: houses, lifts, marker poles, rails, the
   shaped snow of jumps, the route, the rider in about forty moving parts, and the nearest lift chairs,
   cabins and bars, one moving part each.
+
+### `patterns` and `picture`, `mesh-surfaces-v1`
+
+A mesh may say what it is made of. An engine without the capability is sent neither (`engineSession.ts` leaves them
+out) and draws the mesh in its vertices' colours.
+
+- `patterns.places` has three numbers for each vertex: its metres along the face, its metres up it, and its row in
+  `patterns.table`. `table` has four numbers a row: the pattern, the width and the height of one of its pieces in metres,
+  and its strength. The patterns are those of `src/pages/dev-indoor-maps/materialPatterns.ts` by their `code`: 0 plain,
+  1 blocks or bricks, 2 upright ribs, 3 level ribs, 4 panels, 5 boards, 6 upright boards, 7 seams, 8 stone, 9 gravel,
+  10 concrete, 11 stucco, 12 panes, 13 carpet tiles, 14 planting. They lighten and darken the vertex colour as it is on a
+  screen, and fade out as a piece gets as small as a pixel. The engine has its own copy of the shader
+  (`live_surface.wgsl`): change both together. A row is the same for all three corners of a face.
+- `picture.data` is RGBA as on a screen, row by row. It repeats every `metres` by the vertex's place, east across and
+  south down, and from the side where the face is steep.
 
 ## `snowRuns` in a scene package, `snow-runs-v1`
 

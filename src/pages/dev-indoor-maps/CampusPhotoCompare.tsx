@@ -24,7 +24,7 @@ import { bestOutlineGaps, gapsLine, readOutlines, topOfDepth } from '@/lib/photo
 import { resizedCamera } from '@/lib/photoMatching/surfaceProjection'
 import { useRead } from '@/lib/state/web/hooks'
 import { storeys } from './campusMarks'
-import { photoCamera, type Camera as Pose } from './campusPhoto'
+import { frameOver, photoCamera, type Camera as Pose } from './campusPhoto'
 import { BuildingOverlay, EdgeLegend, FacadeOverlay, TerrainOverlay } from './CampusPhotoReview'
 import { renderPerspective, type Model } from './campusPhotoScene'
 import type { Photo } from './campusShot'
@@ -50,7 +50,8 @@ function PhotoImage({ photo, alt }: { photo: Photo; alt: string }) {
 function Projection({ pose, model, status }: { pose: Pose; model: Model; status: (note: string) => void }) {
   const host = useRef<HTMLDivElement>(null)
   const display = useRef<ReturnType<typeof renderPerspective>>(undefined)
-  const { scale, camera } = useMemo(() => photoCamera(model, pose), [model, pose])
+  const frame = useMemo(() => photoCamera(model, pose), [model, pose])
+  const { camera } = frame
   const firstCamera = useEffectEvent(() => camera)
   useEffect(() => {
     if (!host.current) return
@@ -64,17 +65,7 @@ function Projection({ pose, model, status }: { pose: Pose; model: Model; status:
   useEffect(() => {
     display.current?.move(camera)
   }, [camera])
-  return (
-    <div
-      ref={host}
-      className="pointer-events-none absolute left-1/2 top-1/2"
-      style={{
-        width: scale * 100 + '%',
-        height: scale * 100 + '%',
-        transform: 'translate(-50%, -50%) rotate(' + pose.roll + 'deg)',
-      }}
-    />
-  )
+  return <div ref={host} className="pointer-events-none absolute" style={frameOver(frame, pose.roll)} />
 }
 
 type Extra = 'model' | 'terrain' | 'edges'

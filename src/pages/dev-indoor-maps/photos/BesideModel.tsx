@@ -9,23 +9,26 @@ import { Maximize2, Move3d, X } from 'lucide-react'
 import { CompareModes, CompareSettings, type SharedCompareMode } from '@/components/photo-matching/CompareControls'
 import { usePhotoComparison } from '@/components/photo-matching/PhotoComparison'
 import { PHOTO_WINDOW_CLASS, photoLayerItem, PhotoLayersButton } from '@/components/photo-matching/PhotoLayers'
-import { keepLayerChoices, keptLayerChoices } from '@/components/photo-matching/photoLayerChoices'
 import type { CameraAngles, PhotoScene } from '@/components/photo-matching/photoScene'
-import { PhotoStage } from '@/components/photo-matching/PhotoStage'
+import { KEEP_SIZE, PhotoStage } from '@/components/photo-matching/PhotoStage'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { LayerList } from '@/components/ui/layer-list'
 import { NumericRangeField } from '@/components/ui/numeric-range-field'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { surfaceCamera, type Vec3 } from '@/lib/photoMatching/surfaceProjection'
 import { cn } from '@/lib/utils'
 import { cameraFromEye } from '../campusPhoto'
 import { spot } from '../campusShot'
-import { ModelView, useRealisticModel } from '../walk/ModelPicture'
+import { ModelView, type RealisticModel } from '../walk/ModelPicture'
+import { metres } from '../walk/outdoors'
 import { useOutdoorLines } from '../walk/useOutdoorLines'
-import { floorOf, type LibraryPhoto } from './library'
+import { floorOf, monthOf, type LibraryPhoto, type PhotoCamera as LibraryCamera } from './library'
 import { photoFile } from './libraryStore'
-import { layerGroups, layersOn, photoLayerIds, photoLayers, type CampusPhotoLayer } from './photoLines'
+import { layerGroups, layersOn, photoLayerIds, photoLayers, type CampusPhotoLayer, type LayersOn } from './photoLines'
+import type { ModelSpot } from './sight'
+import { spotAt } from './sightings'
 import { useModelLines, type LineDrawing } from './useModelLines'
 
 /** Three.js comes with it, and most photos are flat. */
@@ -37,9 +40,15 @@ const SHAPE = { width: 3, height: 4 }
 /** What is seen of a panorama at once: its shape, and degrees across to start with, at the least and at the most. */
 const LOOK = { width: 1600, height: 1000 }
 const LENS = { start: 85, min: 30, max: 110 }
-const LAYERS_KEY = 'pgmaps.campus-photo-map.photo-layers'
 /** Pixels across at which a line has its own width. A smaller picture has it heavier, to be seen. */
 const FULL_WIDTH = 900
+
+const FIND = 'Click anything in either picture to find every photo of it.'
+
+const eyeOf = ({ lng, lat, altitudeMeters }: Pick<LibraryCamera, 'lng' | 'lat' | 'altitudeMeters'>): Vec3 => {
+  const [x, z] = metres.at([lng, lat])
+  return [x, altitudeMeters, z]
+}
 
 /** The lines in a box the size of the photo, at a weight for how large it is shown. */
 function Lines({ draw }: { draw: LineDrawing }) {
@@ -80,18 +89,23 @@ function useLargePicture(id: string, small: string | undefined) {
 
 export type BesidePlace = 'pane' | 'window'
 
-export default function BesideModel({
-  photo,
-  url,
-  locked,
-  place,
-  steps,
-  className,
-  onEnlarge,
-  onTurn,
-  onAdd,
-  onClose,
-}: {
+/** A ring round the spot whose photos are looked for, where this picture has it. */
+function SpotRing({ at: [x, y], hidden }: { at: readonly [number, number]; hidden: boolean }) {
+  return (
+    <span
+      role="img"
+      aria-label={hidden ? 'The spot, behind something here' : 'The spot'}
+      data-testid="spot-ring"
+      className={cn(
+        'absolute size-9 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-fuchsia-500 shadow-[0_0_0_1.5px_white,inset_0_0_0_1.5px_white]',
+        hidden && 'border-dashed opacity-70',
+      )}
+      style={{ left: `${x * 100}%`, top: `${y * 100}%`, scale: KEEP_SIZE }}
+    />
+  )
+}
+
+export interface BesideProps {
   photo: LibraryPhoto
   /** Its small picture. */
   url?: string
@@ -103,12 +117,41 @@ export default function BesideModel({
   steps: ReactNode
   /** For the pane. */
   className?: string
+  /** The spot whose photos are looked for, and whether this photo is one that shows it. */
+  spot?: ModelSpot
+  shows?: boolean
+  /** Asks for the photos of a spot that was clicked. */
+  onSpot: (spot: ModelSpot) => void
   /** From the pane to the window. */
   onEnlarge: () => void
   onTurn: (angles: Partial<CameraAngles> & Pick<CameraAngles, 'bearing'>) => void
   onAdd: () => void
   /** Leaves the pane or the window. */
   onClose: () => void
+}
+
+export function BesideModel({
+  photo,
+  url,
+  locked,
+  place,
+  steps,
+  className,
+  spot: sought,
+  shows,
+  onSpot,
+  model: { picture, indoors, lines: inside, note: waiting },
+  on,
+  onLayers: choose,
+  onEnlarge,
+  onTurn,
+  onAdd,
+  onClose,
+}: BesideProps & {
+  model: RealisticModel
+  /** The lines over the photo that are on. */
+  on: LayersOn
+  onLayers: (on: LayersOn) => void
 }) {
   const { camera, width, height, pano } = photo
   const [asked, setMode] = useState<SharedCompareMode>('side')
@@ -117,14 +160,8 @@ export default function BesideModel({
   const comparison = usePhotoComparison()
   const touch = useMediaQuery('(pointer: coarse)')
   const floor = floorOf(photo.level)
-  const [on, setOn] = useState(() => layersOn(keptLayerChoices(LAYERS_KEY)))
+  const [missed, setMissed] = useState(false)
   const outdoors = useOutdoorLines(photoLayerIds.some((id) => id !== 'walls' && id !== 'hiddenLines' && on[id]))
-  const {
-    picture,
-    indoors,
-    lines: inside,
-    note: waiting,
-  } = useRealisticModel(floor, !!floor && (on.walls || on.stairs))
   const src = useLargePicture(photo.id, url)
   const [measured, setMeasured] = useState<{ id: string; width: number; height: number }>()
   const id = photo.id
@@ -165,14 +202,39 @@ export default function BesideModel({
     indoors,
     on,
   })
+  // The spot is of one floor's model: in another's it is somewhere else.
+  const ring = useMemo(() => {
+    if (!pose || !sought || sought.floor !== floor) return
+    const { transform, pixel } = surfaceCamera({ eye: eyeOf(pose), pose })
+    const seen = transform(...sought.at)
+    if (seen[2] < 0.1) return
+    const [x, y] = pixel(seen)
+    const at = [x / pose.width, y / pose.height] as const
+    return at.every((share) => share > 0 && share < 1) ? at : undefined
+  }, [pose, sought, floor])
   const scene: PhotoScene = {
-    view: pose && picture ? <ModelView {...{ picture, pose, indoors }} /> : null,
+    view: pose && picture ? <ModelView {...{ picture, pose, indoors }} month={monthOf(photo)} /> : null,
     live: !!pano && !lining,
     camera: pose,
     turn: pano || !locked ? turn : undefined,
     // Looking around in a panorama keeps nothing. Any other drag is saved, on a server for everyone.
     askOnTouch: !pano || lining,
-    guides: drawing && <Lines draw={drawing} />,
+    guides: (drawing || ring) && (
+      <>
+        {drawing && <Lines draw={drawing} />}
+        {ring && <SpotRing at={ring} hidden={!shows} />}
+      </>
+    ),
+    pick:
+      pose && picture
+        ? (at) => {
+            const { stage } = picture
+            stage.show(indoors)
+            const found = spotAt(stage, { eye: eyeOf(pose), pose }, at, floor)
+            setMissed(!found)
+            if (found) onSpot(found)
+          }
+        : undefined,
   }
   const failed = outdoors && 'error' in outdoors ? outdoors.error : undefined
   const why = (layer: CampusPhotoLayer) => {
@@ -180,10 +242,6 @@ export default function BesideModel({
     if (layer === 'hiddenLines') return {}
     if (layer !== 'walls' && failed) return { unavailable: 'Not made' }
     return on[layer] && !(layer === 'walls' ? inside : outdoors) ? { status: 'Being made' } : {}
-  }
-  const choose = (next: typeof on) => {
-    setOn(next)
-    keepLayerChoices(LAYERS_KEY, next)
   }
   const count = photoLayerIds.filter((layer) => on[layer] && !('unavailable' in why(layer))).length
   const layers = camera && (
@@ -290,7 +348,7 @@ export default function BesideModel({
         {layers}
       </div>
       <p role="status" className="text-xs text-muted-foreground">
-        {note || hint}
+        {note || (missed && 'The model has nothing there. Click a wall, a door or the ground.') || `${FIND} ${hint}`}
       </p>
     </>
   )

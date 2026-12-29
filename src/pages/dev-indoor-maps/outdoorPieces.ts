@@ -399,6 +399,10 @@ const SHELL: RGB = [30, 98, 70]
 const WHITE: RGB = [232, 240, 235]
 const SMOKED: RGB = [118, 112, 106]
 
+/** The bus shelter's wood has a clear orange stain, brighter than other timber on the campus. */
+const STAINED: RGB = [208, 114, 48]
+/** Metres from one of its narrow boards to the next. */
+const BOARD = 0.13
 /** Metres in from a shelter's eaves to its walls, along and across. */
 const EAVES = [1.3, 1.2]
 /** Its glazing goes from the sill to the lintel, and boards from there to the roof. */
@@ -425,7 +429,7 @@ function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buri
     const [from, to] = [i, i + 1].map((k) => (k / strips - 0.5) * length)
     for (const [down, colour] of [
       [0, ROOF],
-      [0.1, TIMBER],
+      [0.1, STAINED],
     ] as const) {
       const [left, right] = [-width / 2, width / 2]
       slab(
@@ -446,7 +450,7 @@ function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buri
 
   const [far, out] = [length / 2 - EAVES[0], width / 2 - EAVES[1]]
   type Spot = readonly [ahead: number, right: number]
-  const post = (spot: Spot, wide = 0.2) => upright(add, at(...spot, 0), top(...spot) - 0.2, wide, TIMBER)
+  const post = (spot: Spot, wide = 0.2) => upright(add, at(...spot, 0), top(...spot) - 0.2, wide, STAINED)
   /** Boards with gaps from the lintel to the roof. */
   const boards = (a: Spot, b: Spot) => {
     const run = Math.hypot(b[0] - a[0], b[1] - a[1])
@@ -458,18 +462,18 @@ function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buri
       const [x, y] = [from, to].map((s) => top(...s) - 0.2)
       slab(add, [corner(from, LINTEL), corner(to, LINTEL), corner(to, y), corner(from, x)], colour)
     }
-    for (let along = 0; along < run - 0.01; along += 0.3) {
-      fill(spot(along), spot(Math.min(run, along + 0.3)), BEAM, 0)
-      for (const aside of [-0.05, 0.05]) fill(spot(along + 0.03), spot(Math.min(run, along + 0.2)), TIMBER, aside)
-    }
-    bar(add, at(...a, LINTEL + 0.06), at(...b, LINTEL + 0.06), 0.16, 0.12, TIMBER)
+    fill(a, b, BEAM, 0)
+    for (let along = 0; along < run - 0.01; along += BOARD)
+      for (const aside of [-0.05, 0.05])
+        fill(spot(along + 0.02), spot(Math.min(run, along + BOARD - 0.02)), STAINED, aside)
+    bar(add, at(...a, LINTEL + 0.06), at(...b, LINTEL + 0.06), 0.16, 0.12, STAINED)
   }
   /** A sill, and thin posts between so many panes. */
   const glazed = (a: Spot, b: Spot, panes: number) => {
-    bar(add, at(...a, SILL), at(...b, SILL), 0.18, SILL - 0.14, TIMBER)
+    bar(add, at(...a, SILL), at(...b, SILL), 0.18, SILL - 0.14, STAINED)
     for (let k = 1; k < panes; k++) {
       const [x, y] = [0, 1].map((i) => a[i] + ((b[i] - a[i]) * k) / panes)
-      upright(add, at(x, y, 0), LINTEL, 0.09, TIMBER)
+      upright(add, at(x, y, 0), LINTEL, 0.09, STAINED)
     }
   }
   const [near, middle, door, end]: Spot[] = [-far, -far + 4.4, far - DOORWAY, far].map((ahead) => [ahead, -out])
@@ -489,7 +493,7 @@ function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buri
   boards(end, backFar)
   // A beam under the roof along the front, out to the eaves.
   for (const side of [-out, out])
-    bar(add, under(-length / 2 + 0.4, side, 0.1), under(length / 2 - 0.4, side, 0.1), 0.14, 0.3, TIMBER)
+    bar(add, under(-length / 2 + 0.4, side, 0.1), under(length / 2 - 0.4, side, 0.1), 0.14, 0.3, STAINED)
   // The screens inside the doorways.
   for (const [a, b] of [
     [
@@ -502,11 +506,11 @@ function busShelter(add: Piece, shelter: Extract<Shelter, { kind: 'bus' }>, buri
     ],
   ] as [Spot, Spot][]) {
     glazed(a, b, 2)
-    bar(add, at(...a, LINTEL + 0.06), at(...b, LINTEL + 0.06), 0.12, 0.12, TIMBER)
-    for (const spot of [a, b]) upright(add, at(...spot, 0), LINTEL + 0.06, 0.14, TIMBER)
+    bar(add, at(...a, LINTEL + 0.06), at(...b, LINTEL + 0.06), 0.12, 0.12, STAINED)
+    for (const spot of [a, b]) upright(add, at(...spot, 0), LINTEL + 0.06, 0.14, STAINED)
   }
   // The back: boards outside, light panels inside, and the bench along it.
-  slab(add, [at(-far, out, 0.14), at(far, out, 0.14), under(far, out, 0.2), under(-far, out, 0.2)], TIMBER)
+  slab(add, [at(-far, out, 0.14), at(far, out, 0.14), under(far, out, 0.2), under(-far, out, 0.2)], STAINED)
   bar(add, at(-far + 0.1, out - 0.08, LINTEL), at(far - 0.1, out - 0.08, LINTEL), 0.05, LINTEL - 0.2, PANEL)
   bar(add, at(-far + 1.6, out - 0.45, 0.48), at(far - 1.6, out - 0.45, 0.48), 0.45, 0.14, PANEL)
   for (const ahead of [-far + 1.9, 0, far - 1.9])

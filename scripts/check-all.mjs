@@ -6,6 +6,7 @@
  *   npm run check:all                       the current commit
  *   npm run check:all -- --only lint,types  some of its steps
  *   npm run check:all -- --dir <folder>     another place for the clean checkout
+ *   VITEST_MAX_WORKERS=3 npm run check:all  fewer tests at once, on a busy machine
  *
  * It checks the commit in a clean checkout beside this one, with the submodules at the commits it
  * pins, so uncommitted edits, a moved submodule or a leftover file cannot change the result. The
@@ -85,8 +86,13 @@ async function waitForMemory(name, gb) {
 const results = []
 async function runStep({ name, run, env, heavy }) {
   if (heavy) await waitForMemory(name, heavy)
-  // About 1.2 GB for each Vitest worker, and never more than there are processors.
-  const workers = Math.max(1, Math.min(availableParallelism(), Math.floor(availableGb() / 1.2)))
+  // As many Vitest workers as were asked for, or about 1.2 GB for each and never more than there are processors. Where
+  // free memory cannot be read, as on a Mac, half the processors: with all of them the slow tests time out.
+  const memory = availableGb()
+  const most = Number.isFinite(memory)
+    ? Math.min(availableParallelism(), Math.floor(memory / 1.2))
+    : availableParallelism() >> 1
+  const workers = Number(process.env.VITEST_MAX_WORKERS) || Math.max(1, most)
   return new Promise((resolve) => {
     const started = Date.now()
     const log = path.join(logs, `${name.replace(/\W+/g, '-')}.log`)

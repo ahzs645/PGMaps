@@ -14,7 +14,7 @@
  *
  * Free of DOM and network access.
  */
-import { cameraAxes, localOffset, projectToPhoto, type PhotoPose } from './photoPose'
+import { cameraAxes, lensCentre, localOffset, projectToPhoto, type LensShift, type PhotoPose } from './photoPose'
 
 const RAD = Math.PI / 180
 type Vec3 = [number, number, number]
@@ -29,12 +29,22 @@ export interface ControlPair {
   elevation: number
 }
 
-export type Unknown = 'east' | 'north' | 'up' | 'heading' | 'pitch' | 'roll' | 'hfov'
-export const UNKNOWNS: readonly Unknown[] = ['east', 'north', 'up', 'heading', 'pitch', 'roll', 'hfov']
+export type Unknown = 'east' | 'north' | 'up' | 'heading' | 'pitch' | 'roll' | 'hfov' | keyof LensShift
+export const UNKNOWNS: readonly Unknown[] = [
+  'east',
+  'north',
+  'up',
+  'heading',
+  'pitch',
+  'roll',
+  'hfov',
+  'shiftX',
+  'shiftY',
+]
 
 /**
  * How one unknown is treated: solved freely, held at the starting value, or kept near `value` within `tolerance` (the
- * prior's standard deviation: metres for position, degrees otherwise). A heading prior from a flight track or a
+ * prior's standard deviation: metres for position, shares of the picture's width for the lens shift, degrees otherwise). A heading prior from a flight track or a
  * landmark at ±30° is enough to separate skyline candidates 15° or more apart.
  */
 export type UnknownSpec = { mode: 'free' } | { mode: 'fixed' } | { mode: 'prior'; value: number; tolerance: number }
@@ -43,7 +53,7 @@ export interface ControlSolveInput {
   /** The starting camera: position from GPS (or picked), lens from EXIF; its angles only start the search. */
   start: PhotoPose & { hfov: number }
   pairs: readonly ControlPair[]
-  /** Per unknown; default: position near the start (±25 m across, ±30 m up), angles free, lens fixed. */
+  /** Per unknown; default: position near the start (±25 m across, ±30 m up), angles free, lens fixed and unshifted. */
   unknowns?: Partial<Record<Unknown, UnknownSpec>>
   /** How exactly a person places a pixel, px: weights the pairs against the priors. */
   pixelSigma?: number
@@ -81,8 +91,10 @@ const DEFAULTS: Record<Unknown, UnknownSpec> = {
   pitch: { mode: 'free' },
   roll: { mode: 'free' },
   hfov: { mode: 'fixed' },
+  shiftX: { mode: 'fixed' },
+  shiftY: { mode: 'fixed' },
 }
-const STEPS = [1, 1, 1, 0.01, 0.01, 0.01, 0.01]
+const STEPS = [1, 1, 1, 0.01, 0.01, 0.01, 0.01, 1e-4, 1e-4]
 const METRES_PER_DEGREE_LAT = 110574
 const metresPerDegreeLng = (lat: number) => 111320 * Math.cos(lat * RAD)
 const wrap180 = (d: number) => ((d + 540) % 360) - 180
@@ -106,6 +118,7 @@ function poseFrom(start: ControlSolveInput['start'], p: readonly number[]): Phot
     roll: p[5],
     hfov,
     focalPx: start.width / 2 / Math.tan((hfov * RAD) / 2),
+    ...((p[7] || p[8]) && { shiftX: p[7], shiftY: p[8] }),
   }
 }
 
@@ -155,10 +168,11 @@ function principalEigenvector(a: number[][]): number[] {
  * pixel's ray (camera frame) onto the direction of its map spot (east/north/up), by Horn's unit-quaternion method.
  */
 export function orientationFromPairs(
-  camera: Pick<PhotoPose, 'lng' | 'lat' | 'altitudeMeters' | 'width' | 'height' | 'focalPx'>,
+  camera: Pick<PhotoPose, 'lng' | 'lat' | 'altitudeMeters' | 'width' | 'height' | 'focalPx' | keyof LensShift>,
   pairs: readonly ControlPair[],
 ): { bearing: number; pitch: number; roll: number } | null {
   if (pairs.length < 2) return null
+  const [cx, cy] = lensCentre(camera)
   const unit = (v: Vec3): Vec3 => {
     const l = Math.hypot(v[0], v[1], v[2])
     return [v[0] / l, v[1] / l, v[2] / l]
@@ -170,11 +184,7 @@ export function orientationFromPairs(
   ]
   for (const pair of pairs) {
     // Camera frame: x right, y down, z forward.
-    const a = unit([
-      (pair.pixel[0] - camera.width / 2) / camera.focalPx,
-      (pair.pixel[1] - camera.height / 2) / camera.focalPx,
-      1,
-    ])
+    const a = unit([(pair.pixel[0] - cx) / camera.focalPx, (pair.pixel[1] - cy) / camera.focalPx, 1])
     const b = unit(localOffset(camera, pair.lng, pair.lat, pair.elevation) as Vec3)
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) S[i][j] += a[i] * b[j]
   }
@@ -304,6 +314,8 @@ function fitControls(input: ControlSolveInput) {
     spec.pitch.mode === 'fixed' ? start.pitch : angles.pitch,
     spec.roll.mode === 'fixed' ? start.roll : angles.roll,
     start.hfov,
+    start.shiftX ?? 0,
+    start.shiftY ?? 0,
   ]
   const solved = fit(input, pairs, p0)
   const shift = { east: solved.p[0], north: solved.p[1], up: solved.p[2] }
@@ -376,8 +388,9 @@ export function orientFromLandmark(camera: PhotoPose, point: ControlPair): Pick<
   const look = landmarkAngles(camera, point)
   if (look.distanceMeters < 1 || Math.abs(look.pitch) > 89.9 || !(camera.focalPx > 0) || camera.k1 || camera.k2)
     return null
-  const x = (point.pixel[0] - camera.width / 2) / camera.focalPx
-  const y = (point.pixel[1] - camera.height / 2) / camera.focalPx
+  const [cx, cy] = lensCentre(camera)
+  const x = (point.pixel[0] - cx) / camera.focalPx
+  const y = (point.pixel[1] - cy) / camera.focalPx
   const roll = camera.roll * RAD
   // Components along the level right and the camera's unrolled up axes.
   const side = x * Math.cos(roll) + y * Math.sin(roll)

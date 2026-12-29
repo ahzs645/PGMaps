@@ -1,0 +1,146 @@
+{
+  "note": "What is only out for part of the year. `months` has the first and the last one. Hung in an October photograph, and gone in December. Looks from photographs.",
+  "groups": [
+    {
+      "id": "library-flower-baskets",
+      "name": "Flower baskets along the Library front",
+      "building": "05",
+      "on": "site",
+      "months": [6, 10],
+      "origin": [0, 0],
+      "along": [1.0, 0.0],
+      "parts": [
+        {
+          "what": "Leaves of the flower baskets",
+          "look": "plant",
+          "material": "planting",
+          "shape": "round",
+          "source": "Photographs",
+          "sure": "medium",
+          "middle": [0, 0],
+          "profile": [
+            [0, 2.7],
+            [0.2, 2.78],
+            [0.34, 2.96],
+            [0.3, 3.1],
+            [0, 3.12]
+          ],
+          "sides": 8,
+          "at": [
+            [30.99, -33.18],
+            [32.09, -33.5],
+            [35.58, -34.56],
+            [36.47, -34.78],
+            [38.56, -35.41],
+            [40.96, -36.05],
+            [42.95, -36.68],
+            [44.05, -37],
+            [44.95, -37.32],
+            [47.04, -37.96],
+            [48.33, -38.28]
+          ],
+          "only": "real"
+        },
+        {
+          "what": "Purple flowers",
+          "look": "plant",
+          "material": "purple-flowers",
+          "shape": "round",
+          "source": "Photographs",
+          "sure": "medium",
+          "middle": [0, 0],
+          "profile": [
+            [0.3, 2.86],
+            [0.44, 3.0],
+            [0.42, 3.18],
+            [0.24, 3.34],
+            [0, 3.38]
+          ],
+          "sides": 8,
+          "at": [
+            [30.99, -33.18],
+            [36.47, -34.78],
+            [40.96, -36.05],
+            [44.05, -37],
+            [48.33, -38.28]
+          ],
+          "only": "real"
+        },
+        {
+          "what": "Pink and red flowers",
+          "look": "plant",
+          "material": "red-flowers",
+          "shape": "round",
+          "source": "Photographs",
+          "sure": "medium",
+          "middle": [0, 0],
+          "profile": [
+            [0.3, 2.86],
+            [0.44, 3.0],
+            [0.42, 3.18],
+            [0.24, 3.34],
+            [0, 3.38]
+          ],
+          "sides": 8,
+          "at": [
+            [32.09, -33.5],
+            [38.56, -35.41],
+            [47.04, -37.96]
+          ],
+          "only": "real"
+        },
+        {
+          "what": "Pale flowers",
+          "look": "plant",
+          "material": "pale-flowers",
+          "shape": "round",
+          "source": "Photographs",
+          "sure": "medium",
+          "middle": [0, 0],
+          "profile": [
+            [0.3, 2.86],
+            [0.44, 3.0],
+            [0.42, 3.18],
+            [0.24, 3.34],
+            [0, 3.38]
+          ],
+          "sides": 8,
+          "at": [
+            [35.58, -34.56],
+            [42.95, -36.68],
+            [44.95, -37.32]
+          ],
+          "only": "real"
+        },
+        {
+          "what": "Hangers of the flower baskets",
+          "look": "rail",
+          "material": "dark-metal",
+          "shape": "round",
+          "source": "Photographs",
+          "sure": "medium",
+          "middle": [0, 0],
+          "profile": [
+            [0.012, 3.3],
+            [0.012, 3.78]
+          ],
+          "sides": 4,
+          "at": [
+            [30.99, -33.18],
+            [32.09, -33.5],
+            [35.58, -34.56],
+            [36.47, -34.78],
+            [38.56, -35.41],
+            [40.96, -36.05],
+            [42.95, -36.68],
+            [44.05, -37],
+            [44.95, -37.32],
+            [47.04, -37.96],
+            [48.33, -38.28]
+          ],
+          "only": "real"
+        }
+      ]
+    }
+  ]
+}
