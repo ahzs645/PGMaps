@@ -6,7 +6,9 @@
 import { surface } from '../floorOverlay'
 import { floorMesh } from '../floorMesh'
 import type { FloorScene } from '../mapFloors'
-import { chance, FIELD_OF_VIEW, type Minutes, type Sight } from './simulate'
+import { lightOf } from './roomFill'
+import { chance, type Minutes } from './day'
+import { FIELD_OF_VIEW, type Sight } from './simulate'
 
 /** The drawing cuts its walls and rooms at about 0.6 m. This makes them 2.6. */
 const TALL = 4.4
@@ -68,8 +70,6 @@ export function walkersIn(
     }
   })
 }
-
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 
 /** One WebGL canvas that takes the pictures of a floor's cameras in turn. */
 export function cameraStudio(canvas: HTMLCanvasElement, scene: FloorScene) {
@@ -134,7 +134,7 @@ export function cameraStudio(canvas: HTMLCanvasElement, scene: FloorScene) {
         ink: string,
         lean = 0,
       ) => {
-        const colour = rgb(ink)
+        const colour = lightOf(ink)
         const ring = Array.from({ length: 8 }, (_, i) => ((i + 0.5) / 8) * 2 * Math.PI)
         ring.forEach((a, i) => {
           const b = ring[(i + 1) % 8]

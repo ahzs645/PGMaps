@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react'
 import { ListHeader, ResultRow } from '@/components/ui/result-list'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
-import { StatGroup } from '@/components/ui/stat-group'
 import { storeyName } from '../mapFloors'
 import { feedKinds, feedOf, type FeedKind } from './feed'
 import { alarm, feedColour, feedName } from './liveColours'
 import type { LiveIcon } from './liveIcons'
 import type { LiveMark } from './livePaint'
 import { nothing, type LiveContext, type LiveMode } from './modes'
-import { clockText, DAY } from './simulate'
+import { clockText, DAY } from './day'
+import { StateTiles } from './StateTiles'
 import { useDoorPlaces } from './useDoorPlaces'
 
 const icons: Record<FeedKind, LiveIcon> = { lock: 'door', sensor: 'sensor', people: 'person', alarm: 'alarm' }
@@ -70,20 +70,14 @@ export function useFeed({ active, stats, building, story, at, lookAt }: LiveCont
           {error ? (
             <InlineAlert tone="warning">{error}</InlineAlert>
           ) : (
-            <StatGroup
-              aria-label="Messages so far"
-              variant="tiles"
-              columns={4}
-              size="sm"
-              items={feedKinds.map((kind) => ({
-                key: kind,
-                label: feedName[kind],
-                value: doors ? past.filter((e) => e.kind === kind).length : '',
-                loading: !doors,
-                onToggle: () => setOnly(only === kind ? undefined : kind),
-                pressed: only === kind,
-                toggleLabel: `Show only ${feedName[kind].toLowerCase()}`,
-              }))}
+            <StateTiles
+              label="Messages so far"
+              states={feedKinds}
+              name={feedName}
+              count={doors && ((kind) => past.filter((e) => e.kind === kind).length)}
+              only={only}
+              onOnly={setOnly}
+              showOnly={(name) => `Show only ${name}`}
             />
           )}
         </SidebarSection>

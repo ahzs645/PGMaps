@@ -16,13 +16,13 @@ import { feedOf } from './feed'
 import { heatColour, heatField, heatFill } from './heat'
 import { frameLive, liveViews, zoomFor } from './liveCamera'
 import { liveHit } from './livePaint'
+import { fillsOf, pressedOn } from './liveRooms'
 import { plainRooms, roomFill } from './roomFill'
+import { chance, DAY } from './day'
 import {
   bookableRooms,
   bookingsOf,
   camerasOf,
-  chance,
-  DAY,
   devicesOf,
   doorReading,
   forcedDoor,
@@ -520,5 +520,21 @@ describe('A heatmap', () => {
     expect(colour(-5)).toEqual([0, 0, 0])
     expect(colour(5)).toEqual([0.5, 0.5, 0.5])
     expect(colour(50)).toEqual([1, 1, 1])
+  })
+})
+
+describe('A room on the map', () => {
+  const [named, other] = main
+  const unnumbered = { ...named, number: undefined }
+  const press = (room?: string) => ({ room, point: { storey: named.storey, at: named.at } })
+  it('is pressed by the name the drawing has for it, and never by a hallway', () => {
+    expect(pressedOn(press(named.number ?? named.key), named)).toBe(true)
+    expect(pressedOn(press(other.number ?? other.key), named)).toBe(false)
+    expect(pressedOn(press(), unnumbered)).toBe(false)
+    expect(pressedOn(press(unnumbered.key), unnumbered)).toBe(true)
+    expect(pressedOn({ mark: 'a' }, named)).toBe(false)
+  })
+  it('is filled by the same name', () => {
+    expect(fillsOf([[unnumbered, '#123456']]).get(named.storey)).toEqual(new Map([[named.key, '#123456']]))
   })
 })

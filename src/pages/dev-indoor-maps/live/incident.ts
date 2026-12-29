@@ -65,7 +65,7 @@ export const passes = (incident: Incident, { line }: Pick<StatWalk, 'line'>) =>
 export const within = (incident: Incident, { storey, at }: StatPoint) =>
   storey === incident.storey && meets(incident, [at])
 
-export interface WayOut {
+interface WayOut {
   /** The closest ways out that keep clear of the incident. */
   ways: Nearest[]
   /** The way a person would take on any other day, when the incident is on it. */
@@ -88,7 +88,7 @@ export function waysOut(
   return { ways, usual: usual[0] && passes(incident, usual[0]) ? usual[0] : undefined, inside: false }
 }
 
-export interface RoundStop<T> {
+interface RoundStop<T> {
   item: T
   walk: StatWalk
 }

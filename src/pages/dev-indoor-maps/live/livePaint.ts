@@ -35,7 +35,7 @@ export interface LiveMark {
   /** On the way to another floor. */
   climb?: { storey: string; at: readonly number[]; share: number }
 }
-export interface LiveDoor {
+interface LiveDoor {
   id: string
   storey: string
   at: XY
@@ -43,13 +43,13 @@ export interface LiveDoor {
   colour: string
   chosen?: boolean
 }
-export interface LiveArc {
+interface LiveArc {
   from: { storey: string; at: XY }
   to: XY
   colour: string
 }
 /** A room picked out by its own outline, or by a dot where the drawing has none for it. */
-export interface LiveRoom {
+interface LiveRoom {
   storey: string
   id: string
   at: readonly number[]
@@ -67,7 +67,7 @@ export interface LivePicture {
 export type LiveHit = { mark: string } | { door: string } | { floor: string }
 export type LiveHits = { x: number; y: number; reach: number; hit: LiveHit }[]
 
-export interface PaintView {
+interface PaintView {
   floors: readonly { floor: string; scene: FloorScene }[]
   project: (floor: string, at: readonly number[]) => Point | null
   /** Height above the datum of the floor or the room top at a place. */

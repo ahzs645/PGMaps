@@ -13,9 +13,8 @@ import { alarm } from './liveColours'
 import { LiveDetail } from './LiveDetail'
 import type { LiveIcon } from './liveIcons'
 import type { LiveLine } from './livePaint'
-import type { LiveContext, LiveMode } from './modes'
-import { nothing } from './modes'
-import { chance } from './simulate'
+import { nothing, type LiveContext, type LiveMode } from './modes'
+import { chance } from './day'
 import { roundOf, trailOf, visitedBy, whereAt, type Track, type Where } from './tracks'
 import { useLiveClock } from './useLiveClock'
 
@@ -76,13 +75,15 @@ export function usePeople({ active, stats, building, dark, view }: LiveContext):
         : [],
     [stats, building, wanted],
   )
-  const [chosen, setChosen] = useState<string>()
+  const [picked, setChosen] = useState<string>()
   const [history, setHistory] = useState(true)
   const [following, setFollowing] = useState(true)
   /** Where in the round the alert was raised. */
   const [alert, setAlert] = useState<{ id: string; at: number }>()
   const timeOf = (track: Track, ahead: number, at: number) => (at + ahead) % track.seconds
-  const person = people.find(({ id }) => id === chosen)
+  const person = people.find(({ id }) => id === picked)
+  // One picked in another building is nobody here.
+  const chosen = person?.id
   const at = person ? timeOf(person.track, person.ahead, clock.shown) : 0
   const alerted = person && alert?.id === person.id ? alert.at : undefined
 

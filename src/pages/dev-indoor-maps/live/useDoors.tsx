@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { ListHeader, ResultRow } from '@/components/ui/result-list'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { StatGroup } from '@/components/ui/stat-group'
 import { notAsked } from '@/lib/state/reads'
 import { useRead } from '@/lib/state/web/hooks'
 import type { Floor } from '../campus'
@@ -14,6 +13,7 @@ import { LiveDetail } from './LiveDetail'
 import { nothing, type LiveContext, type LiveMode } from './modes'
 import { during } from './scenario'
 import { doorReading, doorStates, forcedDoor, type DoorStatus } from './simulate'
+import { StateTiles } from './StateTiles'
 import { useDoorPlaces } from './useDoorPlaces'
 
 const idle = notAsked<never, Error>('indoor-maps:live-doors-idle')
@@ -106,20 +106,14 @@ export function useDoors({ active, stats, building, story, at, floor, view, look
           {error ? (
             <InlineAlert tone="warning">{error}</InlineAlert>
           ) : (
-            <StatGroup
-              aria-label="Doors by state"
-              variant="tiles"
-              columns={3}
-              size="sm"
-              items={doorStates.map((state) => ({
-                key: state,
-                label: doorName[state],
-                value: places ? count(state) : '',
-                loading: !places,
-                onToggle: () => setOnly(only === state ? undefined : state),
-                pressed: only === state,
-                toggleLabel: `Show only ${doorName[state].toLowerCase()} doors`,
-              }))}
+            <StateTiles
+              label="Doors by state"
+              states={doorStates}
+              name={doorName}
+              count={places && count}
+              only={only}
+              onOnly={setOnly}
+              showOnly={(name) => `Show only ${name} doors`}
             />
           )}
         </SidebarSection>
