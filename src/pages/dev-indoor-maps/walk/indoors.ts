@@ -248,7 +248,7 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false,
   addHalls(faces, floor)
   addVestibules(faces, floor)
   line()
-  return faces.parts({ glass: 0.75, 'outside-glass': 0.75, 'yard-glass': 0.75 })
+  return faces.parts({ glass: 0.75, 'outside-glass': 0.75, 'yard-glass': 0.75 }, ['doors'])
 }
 
 /** Ways in whose vestibule no floor drawing has: the middle of the door, the way out of it, how deep and how wide. */
@@ -294,8 +294,8 @@ function addVestibules(faces: Collector, floor: Storey) {
 
 /** The tall halls as they are measured. What the map thins out to look past is solid here, but for the glass. */
 function addHalls(faces: Collector, floor: Storey) {
-  for (const { shape, material, up, grain } of hallShapes(floor))
-    faces.put(isGlass(material) ? 'glass' : 'halls', shape, material, up > -0.5, grain)
+  for (const { shape, material, up, grain, door } of hallShapes(floor))
+    faces.put(door ? 'doors' : isGlass(material) ? 'glass' : 'halls', shape, material, up > -0.5, grain)
 }
 /** Where they have floors, ramps and steps of their own. */
 function hallFloors(floor: Storey) {
@@ -321,7 +321,7 @@ function* hallShapes(floor: Storey) {
         : floor
     if (!own || hall.floors[own] === undefined) continue
     const shift = hall.floors[own] - (isLevel(floor) ? zeroOf(floor) - zeroOf('1') : 0)
-    for (const { corners, place, material, normal } of hallFaces(unpainted(hall), own)) {
+    for (const { corners, place, material, normal, door } of hallFaces(unpainted(hall), own)) {
       // Over the drawing's own floor.
       const lift = Math.abs(normal[2]) > 0.99 ? 0.012 : 0
       const shape = corners.map(([t, u, h]): Spot => {
@@ -330,7 +330,7 @@ function* hallShapes(floor: Storey) {
       })
       // A floor's joints go on into those of the floor round it.
       const grain = lift ? undefined : place
-      yield { shape, material, up: normal[2], grain, over }
+      yield { shape, material, up: normal[2], grain, over, door }
     }
   }
 }

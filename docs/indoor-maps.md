@@ -946,14 +946,17 @@ wall that would cross one is left out, as between 06-244 and 06-246. The drawing
 #### Windows and openings between rooms
 
 The visitor's drawings have no windows in the walls between rooms: there the wall is solid, or there is
-no wall at all. `room-windows.json` has them, in metres on the plan (`x` east, `z` south) and above the floor. Only
-the walk uses it (`walk/roomWindows.ts`). The map and PGMaps Field show the walls without them. The same work added the walls
-that were missing to `plan-fixes.json`, and those are on the map too.
+no wall at all. `room-windows.json` has them, in metres on the plan (`x` east, `z` south) and above the floor. The walk
+builds each window whole (`walk/roomWindows.ts`). The map and PGMaps Field show it as a strip of glass on top of the cut wall:
+`inner_windows.py` draws the strips and `wall_posts.py` calls it, so run that script after changing a window. A window that
+starts more than 0.6 m up is over the cut and is not on the map. The same work added the walls that were missing to
+`plan-fixes.json`.
 
 - `floors` lists the windows of each floor: both ends, a style, and how far from the first end each post stands. The
   places are the building plan's, except about 20 that were measured in photographs.
 - `styles` says how a window looks: `low`, `high`, its frame, the heights of its `rails`, and its `panels` (solid
-  boards). A style without a `frame` is an opening with no glass, such as the café's front.
+  boards). A style without a `frame` is an opening with no glass, such as the café's front. `glazed` is an opening whose glass is
+  in `indoor-halls.json`, such as the south end of the Student Street; the map shows that as a window too.
 - `lids` has what the visitor draws as walls but which ends lower: the two curved rooms by the atrium on Floor 2, with a ceiling of
   their own, and three tables by the study bay on Floor 1 (`table`). A table is drawn whole from its triangles, in place of the
   visitor's pieces.
@@ -963,13 +966,18 @@ that is assumed from the few that photographs show. So are the ceiling of the cu
 tables (0.95 m), and a post in the middle of a window wider than 1.9 m. The other styles were measured in photographs.
 
 **How the wall opens.** A window cuts every wall within 0.45 m that runs up to 10 degrees off it, because some walls are
-drawn twice, a few degrees apart (`loose` in `walk/indoorShell.ts`). An outside window cuts only walls parallel to it.
+drawn twice, a few degrees apart (`loose` in `walk/indoorShell.ts`). An outside window cuts only walls parallel to it. A window
+also cuts the thin posts that a drawing has in its line, because it has posts of its own.
 
-**Not drawn:** windows of the plan on outside walls (those are in `plan-windows.json`), two panes at (7, -56) on Floor 1 where the plan
-is not clear, the front of the Cashier, and the folding screen and the sliding door in Building 06.
+**Not drawn:** windows of the plan on outside walls (those are in `plan-windows.json`). The folding screen (-56, 120) and the
+sliding door (-23, 130) of Building 06 have their places from the plan. Their heights are assumed, and the door is drawn half open,
+as on the plan.
 
-The wall by the Basement's corridor at (76.6, -88.4) keeps an opening of 1 m that the plan does not have, because a
-walking path goes through it.
+The wall south of the Basement's east lobby in 09 has no opening. The walking path to 09-106 and 09-107 went through
+it, and now goes round its west end (`wallEnd` in `lowerFloors.ts`).
+
+**Shut doors.** `"door": true` on a part of `indoor-halls.json` draws a door shut, and the walk lets one go through it. The
+doors of the Canfor Theatre have it.
 
 Three rules in the walk come from the same comparison. A wall ends under the steps of a lecture theatre and not between its seats. A
 wall goes up to the roof when the edge of a hall's floor lies on it. And `"paint": true` on a `face` in `indoor-halls.json` keeps a
@@ -2034,7 +2042,7 @@ Only the solid parts of the far side, such as the ground storey's wood panels, c
 | Canfor Winter Garden (07-216)                                                                                       | One photograph with a camera good to about 5 cm, for the columns, struts, galleries, beams, windows and stair. The outlines are the floor drawing's; the roof's slope is the prepared exterior's Two more photographs, for the board ceiling, fans, bar counter, stair railings and the glass over the east end                                                                                                   | Thickness of the upper posts, the number of bars and rafters, tile size. The strut ends at the roof are read to about 0.5 m. The lamps by the skylight, and which beams carry the fans                                                      |
 | Building 03 atrium                                                                                                  | Five photographs good to a few tenths of a metre, for the columns, their bases, beams, wood panels, footbridges, end wall, banners, skylight and colours. The storeys are `wall-storeys.json`'s                                                                                                                                                                                                                   | Distance between the trusses, heights of the wood and glass bands on the upper fronts, rods of the banners                                                                                                                                  |
 | Building 09 Student Commons                                                                                         | One photograph with a camera good to about 0.1 m, for the struts, seats, concrete wall, timber wall, windows, railing and glass end. The roof is the measured one                                                                                                                                                                                                                                                 | Thickness of the posts, the last third of the windows in the timber wall, the high windows of the south side, how far the carpet goes                                                                                                       |
-| Building 07, Floor 1 (`courtyard-hall-07`, `courtyard-walk-07`)                                                     | Photographs joined into a picture of the floor, good to about 0.3 m: slate bands, stone piers, round columns                                                                                                                                                                                                                                                                                                      | Piers at the east end and the first three by the courtyard are placed from the older drawing; slate by the theatre door and the shop to about 1 m                                                                                           |
+| Building 07, Floor 1 (`courtyard-hall-07`, `courtyard-walk-07`)                                                     | Photographs joined into a picture of the floor, good to about 0.3 m: slate bands, stone piers up to the ceiling, round columns                                                                                                                                                                                                                                                                                    | Piers at the east end and the first three by the courtyard are placed from the older drawing; slate by the theatre door and the shop to about 1 m                                                                                           |
 | 07-217 (`lounge-07-217`)                                                                                            | Photographs of the room: patterned carpet and three piers                                                                                                                                                                                                                                                                                                                                                         | None                                                                                                                                                                                                                                        |
 | Building 06, Floors 2 and 3 (`hallways-06`)                                                                         | Photographs laid on the drawing: carpets, linoleum of the lobbies, blue wall                                                                                                                                                                                                                                                                                                                                      | The border and far end of the lobby by the outer doors; the strip where the carpets of Floor 3 meet                                                                                                                                         |
 | Building 10 atrium                                                                                                  | Seven photographs, for the columns, beams, braces, gallery railings, all four sides, lift towers, coffee shop, lamps and the animals                                                                                                                                                                                                                                                                              | Braces by the south glass. The moose calf and the tops of the upper frames are read to about 0.3 m                                                                                                                                          |

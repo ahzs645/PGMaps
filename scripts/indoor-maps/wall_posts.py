@@ -938,6 +938,8 @@ def simplify(level, tile, labels, folder=PAGE):
     plan_fixes.draw(level, patch, hidden, faces)
     import split_level
     split_level.draw(level, patch, faces, folder)
+    import inner_windows
+    inner_windows.draw(level, patch, hidden, faces)
     import open_rooms
     added = open_rooms.draw(level, patch, hidden, faces)
     import buried_faces

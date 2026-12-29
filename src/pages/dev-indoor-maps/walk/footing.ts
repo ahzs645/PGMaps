@@ -16,7 +16,7 @@ const LEVEL = 0.6
 
 export type Place = [x: number, y: number, z: number]
 
-type Drawn = Pick<Solid, 'positions' | 'indices'>
+type Drawn = Pick<Solid, 'positions' | 'indices' | 'passed'>
 /** Which triangles are near each square of the campus, as lists that a worker can hand over. */
 export interface Footholds {
   box: [west: number, north: number, east: number, south: number]
@@ -47,7 +47,8 @@ export function footholds(parts: readonly Drawn[]): Footholds {
   // Counted first and filled after, so that a large campus takes a few lists and not a million.
   const starts = new Uint32Array(across * down + 1)
   const each = (visit: (cell: number, part: number, corner: number) => void) =>
-    parts.forEach(({ positions: p, indices }, part) => {
+    parts.forEach(({ positions: p, indices, passed }, part) => {
+      if (passed) return
       for (let i = 0; i < indices.length; i += 3) {
         const [a, b, c] = [3 * indices[i], 3 * indices[i + 1], 3 * indices[i + 2]]
         const right = column(Math.max(p[a], p[b], p[c]) + GIRTH)

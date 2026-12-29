@@ -11,6 +11,8 @@ export interface WindowStyle {
   high: number
   /** What its frame, posts and rails are made of. Without it there is no glass: it is an opening in the wall. */
   frame?: string
+  /** An opening whose glass is in `indoor-halls.json`: the map draws it as a window. */
+  glazed?: boolean
   /** The heights of the rails across it. */
   rails?: number[]
   /** Solid boards from one height to another, the lowest first, and what they are made of. */

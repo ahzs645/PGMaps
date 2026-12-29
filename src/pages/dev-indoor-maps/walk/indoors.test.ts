@@ -699,10 +699,11 @@ describe('a window or an opening between two rooms', () => {
           panels.every(([from, to]) => y < from || y > to),
       )!
       const [u, w] = [(x1 - x0) / run, (z1 - z0) / run]
-      const at = (across: number) => spot(x0 + u * place - w * across, z0 + w * place + u * across)
+      const at = (across: number, along = place) => spot(x0 + u * along - w * across, z0 + w * along + u * across)
       const beside = by(...at(0))
+      // One window goes on past the end of the landing that it stands on.
       const feet = [0.5, -0.5, 0.8, -0.8]
-        .flatMap((across) => levels('floor', ...at(across), beside))
+        .flatMap((across) => [place, 0.1 * run].flatMap((along) => levels('floor', ...at(across, along), beside)))
         .filter((y) => y > slabOf(floor) - 1.7 && y < slabOf(floor) + 2)
       if (!feet.length) continue
       seen++
@@ -757,5 +758,45 @@ describe('a window or an opening between two rooms', () => {
       if (Math.max(p[i + 1], p[i + 4], p[i + 7]) - ground.floor1 > 11 && Math.hypot(p[i] - x, p[i + 2] - z) < 4)
         rows.add(surface!.values[i + 2])
     expect(rows.has(indoorRow('blue-wall'))).toBe(true)
+  })
+  // Photos 265, 272, 274, 472 and 477, and the building plan.
+  it.each([
+    ['the front at the south end of the Student Street', '1', 1.2, [10.6, 30], [7.8, 30.8], []],
+    ['the front of International Education', '1', 1.2, [7.4, 35.2], [6.8, 33.2], []],
+    ['the first window of the Cashier', '1', 1.3, [7.7, 38.8], [8.1, 40.4], []],
+    ['the second window of the Cashier', '1', 1.3, [4.6, 39.6], [5, 41.3], []],
+    ['the folding screen by its column', '2', 1.2, [-55, 119.6], [-57.2, 120.1], []],
+    ['the leaf of the sliding door', '2', 1.2, [-22.6, 131.6], [-22.1, 129.8], []],
+    ['the way in beside that leaf', '2', 1.2, [-24.3, 131.2], [-23.8, 129.4], ['glass', 'halls']],
+  ] as const)('has %s', (_, floor, up, from, to, none) => {
+    const ids = across(built[floor], slabOf(floor) + up, [...spot(from[0], from[1])], [...spot(to[0], to[1])])
+    expect(ids).not.toContain('walls')
+    if (none.length) for (const id of none) expect(ids).not.toContain(id)
+    else expect(ids).toContain('glass')
+  })
+  it('has the doors of the Canfor Theatre shut, and lets one walk through them', () => {
+    const [from, to] = [spot(-9.6, 122.45), spot(-11.6, 123)]
+    expect(across(second, slabOf('2') + 1.2, [...from], [...to])).toContain('doors')
+    const feet = footing(solids(second))
+    const height = feet.under(...from, zeroOf('2') + slabOf('2'), 0.3, 0.3)!
+    const end = feet.walk([from[0], height, from[1]], to[0] - from[0], to[1] - from[1])
+    expect(Math.hypot(end[0] - to[0], end[2] - to[1])).toBeLessThan(0.5)
+  })
+  it('has no post of the drawing in the panes of the screen round stair 06-309', () => {
+    const along = (from: readonly number[], to: readonly number[]) => [...spot(from[0], from[1]), ...spot(to[0], to[1])]
+    // Just beside the frame on each side, over its foot.
+    for (const [ax, az, bx, bz] of [
+      along([-9.75, 120.1], [-8.3, 120.71]),
+      along([-9.7, 120.33], [-8.35, 120.9]),
+      along([-7.8, 120.0], [-5.0, 113.45]),
+    ])
+      expect(across(third, slabOf('3') + 1.74 + 1.5, [ax, az], [bx, bz])).not.toContain('walls')
+  })
+  it('has the stone of the piers in Building 07 up to the ceiling', () => {
+    const stone = halls.flatMap((hall) => hall.parts.filter((part) => part.material === 'rubble-stone' && part.shape === 'beam')) // prettier-ignore
+    expect(stone.length).toBeGreaterThan(3)
+    for (const part of stone)
+      if (part.shape === 'beam')
+        for (const [[, , height]] of part.lines) expect(height + part.size[1] / 2).toBeCloseTo(4.1, 1)
   })
 })
