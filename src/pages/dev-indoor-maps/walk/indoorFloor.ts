@@ -55,12 +55,21 @@ const beside = [
   [0, 0.35],
   [0, -0.35],
 ]
-/** What flights of stairs are made of, and their railings, with how high the hand is over a step. */
 /** The sides that the map gives an opening in a floor, down to the floor below. */
 const WELL = 0x819ba9
+/** What flights of stairs are made of, and their railings, with how high the hand is over a step. */
 const STAIR = /-tread$|-riser$|^stair-|-rail$|^maroon-steel$/
 const RAIL = /-rail$|^maroon-steel$/
 const RAILING = 1.1
+/** The top of a step and its front, by either. The map gives every second step of a flight the other's colour. */
+const steps = new Map(
+  [
+    ['stair-tread', 'stair-riser'],
+    ['stair-carpet', 'stair-carpet-riser'],
+    ['rubber-tread', 'rubber-riser'],
+    ['carpet-tread', 'timber-riser'],
+  ].flatMap((pair) => pair.map((name) => [name, pair] as const)),
+)
 /** A place and the four next to it, as half of a wall's thickness is off its floor. */
 export const around = [
   [0, 0],
@@ -274,7 +283,7 @@ export function addFloor(
     if (level && flat !== undefined && i >= flat && low > slabOf(floor) + 1)
       seats.add([spot(a, by), spot(b, by), spot(c, by)], 'low')
     // Of a floor that is seen from below, only the slab's underside shows.
-    if (level && seen === 'below' && high + by < slabs.at(x, z) + 0.7) continue
+    if (level && !between && seen === 'below' && high + by < slabs.at(x, z) + 0.7) continue
     // Nearly everywhere the plate is under its own thin top.
     const [cx, cz] = [(x + at[3 * b] + at[3 * c]) / 3, (z + at[3 * b + 2] + at[3 * c + 2]) / 3]
     if (level && seen === 'above' && key === PLATE && isTop(high) && Math.abs(slabs.at(cx, cz) - high - by) < 0.1)
@@ -296,7 +305,11 @@ export function addFloor(
       if (!between) return spot(v, by + (level || y > low + 0.3 ? rest : 0))
       return spot(v, shift(x, z, rail && !(post && y < low + 0.3) ? y - RAILING : y))
     }
-    const material = { row: kinds[a], rgb: [colours[k], colours[k + 1], colours[k + 2]] as const }
+    const step = steps.get(names[kinds[a]])
+    const upward = level && (at[3 * b] - x) * (at[3 * c + 2] - z) < (at[3 * c] - x) * (at[3 * b + 2] - z)
+    const material = step
+      ? step[upward ? 0 : 1]
+      : { row: kinds[a], rgb: [colours[k], colours[k + 1], colours[k + 2]] as const }
     faces.put(isGlass(names[kinds[a]]) ? 'glass' : 'floor', [lifted(a), lifted(b), lifted(c)], material)
     // A room is inside, whether or not the closed buildings have a roof for it.
     if (level && (own ? isClosedRoom(key) : !mask && isRoom(names[kinds[a]], key)) && bare(x, z)) {

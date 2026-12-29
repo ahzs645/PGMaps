@@ -5,11 +5,11 @@
 import * as THREE from 'three'
 import type { LensShift } from '@/lib/photoMatching/photoPose'
 import type { ResolvedLight } from '@/lib/engines/conditions'
-import { GROUND_PERIOD, groundTile, type GroundKind } from '../groundTextures'
+import { GROUND_PERIOD } from '../groundTextures'
 import { patternShader } from '../materialPatterns'
 import type { Theatre } from '../hallFrames'
 import { inSeason } from '../outsideGroups'
-import { groundColour } from './outdoors'
+import { groundPicture } from './groundPictures'
 import type { Footprint } from './footprint'
 import { lampsBeside, lampsBurn, lampStrength, LAMP_COLOUR, LAMP_FIELDS, LAMP_REACH, LOW_LAMP } from './lamps'
 import { dropAt, type OutdoorsDrop } from './outdoorsDrop'
@@ -19,20 +19,6 @@ import type { Looking } from './walker'
 import { drawnAs } from './trees'
 import { TREE_FIELDS, type World } from './world'
 
-/** The picture of each kind of ground. What is not here is drawn in one colour. */
-const pictures: Record<string, GroundKind> = {
-  ...{ grass: 'grass', woods: 'woods', garden: 'garden', bed: 'bed', water: 'water', track: 'track', gravel: 'gravel' },
-  ...{ road: 'asphalt', parking: 'asphalt', asphalt: 'asphalt', plaza: 'concrete', walk: 'concrete', plot: 'plot' },
-  ...{
-    pavers16: 'pavers16',
-    'pavers-15': 'pavers-15',
-    pavers0: 'pavers0',
-    brick: 'pavers0',
-    old: 'old',
-    stone: 'stone',
-    chips: 'chips',
-  },
-}
 /** Metres: how far round the viewer the sun's shadows reach, and how far they walk before it is worked out anew. */
 const SHADED = 70
 const AGAIN = 6
@@ -100,9 +86,9 @@ interface Gone {
 
 /** A kind of ground with its picture, and wide faint patches over it so that the repeat does not show. */
 function groundMaterial(kind: string, gone: Gone) {
-  const known = pictures[kind]
-  if (!known) return undefined
-  const { width, height, data } = groundTile(known, groundColour(kind, 'real'))
+  const picture = groundPicture(kind)
+  if (!picture) return undefined
+  const { width, height, data } = picture
   const map = new THREE.DataTexture(new Uint8Array(data.buffer), width, height)
   map.colorSpace = THREE.SRGBColorSpace
   map.wrapS = map.wrapT = THREE.RepeatWrapping
