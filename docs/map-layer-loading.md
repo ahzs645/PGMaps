@@ -195,6 +195,10 @@ Rules for a run:
 
 ## What was measured
 
+### Design Lab hillshade, 29 December 2026
+
+Use `--setup scripts/map-loading/setups/design-lab.mjs --layer lab-shading --host elevation-tiles-prod --host cartocdn.com` on `/dev/design`. In software Chromium at 1400 × 900, the original editor sampled 130 drag, 26 zoom-in and 38 zoom-out frames. The MapLibre 6 build sampled 126, 27 and 40. Both kept the layer and its source on every frame, with no fully blank gesture frame. The first run made 91 elevation and 5 CARTO requests and the second made 115 and 6. These counts include startup. The runs used a built preview and a development server respectively, so they do not isolate the cost of the renderer change.
+
 ### Traffic surveys, 28 December 2026
 
 At 122.77° W, 53.90° N and zoom 11.7, `setups/traffic.mjs` isolated the
@@ -1600,6 +1604,8 @@ Cancelling another 093B096 import left the four images and three numeric grids i
 ## Not built
 
 Known gaps, so nobody assumes they are covered.
+
+- Design Lab uses the map renderer's native elevation tiles. During a fast zoom out, the isolated hillshade test saw up to 83% additional uncovered pixels until the next tiles arrived. Unshaded areas also show the background. The measurement checks layer presence and does not establish complete coverage or GPU performance.
 
 - Ski conditions use a hill's packaged terrain and a few weather samples. Turning or zooming the map
   cannot add forecast detail. The sun model ends at the edge of the terrain package.

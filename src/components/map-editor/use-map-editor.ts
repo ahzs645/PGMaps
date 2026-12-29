@@ -1,3 +1,4 @@
+import { SHARE_FRAGMENT } from '@/lib/share/envelope'
 import { useRef, useState } from 'react'
 import type { MapRef } from '@/components/ui/map'
 import {
@@ -38,7 +39,9 @@ export type Draw = 'markers' | 'paths' | 'areas' | 'building' | 'focus' | 'inspe
 export function useMapEditor() {
   const [params] = useState(() => new URLSearchParams(location.search))
   const embed = params.has('embed')
-  const [preview, changePreview] = useState(embed || params.has('view'))
+  const [preview, changePreview] = useState(
+    () => embed || params.has('view') || location.hash.startsWith(SHARE_FRAGMENT),
+  )
   // Reader presentation changes stay local to that preview session.
   const [reader, setReader] = useState<{ size?: number; visible?: boolean }>({})
   const setPreview = (v: boolean) => {

@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { strFromU8, strToU8, zlibSync, Unzlib } from 'fflate'
 import Dexie from 'dexie'
+import {
+  SHARE_FRAGMENT,
+  tokenEnvelope,
+  envelopeToken,
+  shareLink,
+  shareFileText,
+  ShareTooLargeError,
+  type ShareEnvelope,
+} from '@/lib/share/envelope'
 import { toBase64Url, fromBase64Url } from '@/lib/bytes'
 import { keepStoragePersistent } from '@/lib/offline/persistentStorage'
 import { downloadText } from '@/lib/download'
@@ -39,16 +48,37 @@ export function decodeDesign(code: string) {
   return parseDesign(JSON.parse(strFromU8(out)))
 }
 
+// A local edit address also reads Design Lab snapshots saved before the common share format.
+const designEnvelope = (doc: Design): ShareEnvelope<'map-design', Design> => ({ v: 1, kind: 'map-design', data: doc })
+export function downloadSharedDesign(doc: Design) {
+  try {
+    downloadText(shareFileText(designEnvelope(doc)), 'design.pgmaps.json', 'application/json')
+  } catch {
+    // Large images may take a design over the shared-file cap. A native backup has no such cap.
+    downloadText(JSON.stringify(serializeEditorMap(doc)), 'pgmap.json', 'application/json')
+  }
+}
 export function designURL(doc: Design, mode: 'view' | 'edit' | 'embed' = 'view', scale = 1) {
-  const code = encodeDesign(doc)
-  if (!code) return null
   const u = new URL(location.href)
-  for (const key of ['design', 'draft', 'view', 'embed', 'scale']) u.searchParams.delete(key)
-  if (mode !== 'edit') u.searchParams.set(mode, '1')
-  if (scale !== 1) u.searchParams.set('scale', String(scale))
-  // Fragments stay out of HTTP requests and don't hit server request-line limits.
-  u.hash = 'studio=' + code
-  return u.href
+  u.hash = ''
+  for (const key of ['design', 'draft', 'view', 'embed', 'scale', 'layout']) u.searchParams.delete(key)
+  if (mode === 'edit') {
+    const code = encodeDesign(doc)
+    if (!code) return null
+    u.hash = 'studio=' + code
+    return u.href
+  }
+  try {
+    const envelope = designEnvelope(doc)
+    if (mode === 'view') return shareLink(envelope, u.origin)
+    u.searchParams.set('embed', '1')
+    if (scale !== 1) u.searchParams.set('scale', String(scale))
+    u.hash = SHARE_FRAGMENT + envelopeToken(envelope, u.href.length)
+    return u.href
+  } catch (error) {
+    if (error instanceof ShareTooLargeError) return null
+    throw error
+  }
 }
 
 type LocalSnapshot = { key: string; doc: Design; updated: number }
@@ -83,9 +113,21 @@ function initial() {
   const url = new URL(location.href)
   const code = url.hash.startsWith('#studio=') ? url.hash.slice(8) : null
   const legacy = url.searchParams.get('design')
+  // A layout shortcut chooses the starter map only. A saved map owns its layout.
+  const layout = url.searchParams.get('layout')
   try {
+    if (url.hash.startsWith(SHARE_FRAGMENT)) {
+      const shared = tokenEnvelope(url.hash.slice(SHARE_FRAGMENT.length))
+      if (shared.kind !== 'map-design') throw Error('Expected a Design Lab map.')
+      return { doc: parseDesign(shared.data), error: '', local: null }
+    }
     return {
-      doc: code !== null ? decodeDesign(code) : legacy ? legacyDesign(legacy) : sample(),
+      doc:
+        code !== null
+          ? decodeDesign(code)
+          : legacy
+            ? legacyDesign(legacy)
+            : sample(layout === 'cards' || layout === 'classic' ? layout : 'story'),
       error: '',
       local: !code && !legacy ? url.searchParams.get('draft') : null,
     }
@@ -176,7 +218,7 @@ export function useDocument() {
         const url = designURL(doc, 'edit')
         const local = new URL(location.href)
         local.hash = ''
-        for (const k of ['design', 'view', 'embed', 'scale']) local.searchParams.delete(k)
+        for (const k of ['design', 'view', 'embed', 'scale', 'layout']) local.searchParams.delete(k)
         local.searchParams.set('draft', key)
         window.history.replaceState(window.history.state, '', url ?? local.href)
         setLocalOnly(!url)

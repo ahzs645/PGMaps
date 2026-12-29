@@ -1,3 +1,4 @@
+import { readShareFile } from '@/lib/share/envelope'
 import { unzipSync } from 'fflate'
 import { coords, newArticle, newMarker, newPath, newArea, type LngLat, type Studio, type Item, kind } from './document'
 import { inBox } from './geometry'
@@ -85,6 +86,7 @@ export async function readData(file: File) {
   }
   if (['geojson', 'json'].includes(ext) || text.trim().startsWith('{')) {
     const obj = JSON.parse(text)
+    if (obj.kind === 'map-design') return { doc: readShareFile(text).data }
     if (obj.studio) return { doc: obj as unknown }
     if (file.size > 10485760) throw Error('Geographic file exceeds 10 MB.')
     return { geo: obj as GeoJSON.GeoJSON }

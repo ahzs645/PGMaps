@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useClipboardText } from '@/hooks/useClipboardText'
 import { downloadBlob } from '@/lib/download'
 import { Action, Choose, Color, Photo, Slider, Text, Toggle } from './fields'
-import { designURL } from './storage'
+import { designURL, downloadSharedDesign } from './storage'
 import { type MapEditorController } from './use-map-editor'
 
 type Device = [number, number] | null
@@ -182,36 +182,42 @@ export function Share({
               <img src={qr.data} alt="Download QR code" />
             </a>
           )}
-          <Choose
-            label="Embed shape"
-            options={['16 / 9', '4 / 3', '1 / 1', '9 / 16', 'Fill container']}
-            value={aspect}
-            set={ratio}
-          />
+          {embed ? (
+            <>
+              <Choose
+                label="Embed shape"
+                options={['16 / 9', '4 / 3', '1 / 1', '9 / 16', 'Fill container']}
+                value={aspect}
+                set={ratio}
+              />
 
-          <div className="lab-row">
-            <Action onClick={() => clip.copy(html)}>Copy HTML</Action>
-            <Action onClick={() => clip.copy(embed!)}>Copy embed URL</Action>
-          </div>
-          <details className="lab-group">
-            <summary>Preview embed</summary>
-            <iframe
-              title="Map embed"
-              className="w-full"
-              loading="lazy"
-              style={{
-                aspectRatio: aspect === 'Fill container' ? undefined : aspect,
-                height: aspect === 'Fill container' ? 340 : undefined,
-              }}
-              src={embed!}
-            />
-          </details>
+              <div className="lab-row">
+                <Action onClick={() => clip.copy(html)}>Copy HTML</Action>
+                <Action onClick={() => clip.copy(embed)}>Copy embed URL</Action>
+              </div>
+              <details className="lab-group">
+                <summary>Preview embed</summary>
+                <iframe
+                  title="Map embed"
+                  className="w-full"
+                  loading="lazy"
+                  style={{
+                    aspectRatio: aspect === 'Fill container' ? undefined : aspect,
+                    height: aspect === 'Fill container' ? 340 : undefined,
+                  }}
+                  src={embed}
+                />
+              </details>
+            </>
+          ) : (
+            <p>The embed exceeds the link limit. Use the shorter map link above.</p>
+          )}
           {clip.status === 'copied' && <span>Copied</span>}
         </>
       ) : (
         <>
           <p>This design exceeds the link size limit. Download a JSON copy to transfer it.</p>
-          <Action onClick={ed.download}>Download map JSON</Action>
+          <Action onClick={() => downloadSharedDesign(doc)}>Download map JSON</Action>
         </>
       )}
       <details className="lab-group">

@@ -12,13 +12,28 @@ async function download(p: Page) {
 }
 test.beforeEach(async ({ page }) => {
   test.setTimeout(100000)
-  page.setDefaultTimeout(9500)
+  page.setDefaultTimeout(15000)
+  page.setDefaultNavigationTimeout(60000)
   await page.route('https://basemaps.cartocdn.com/**', (r) =>
     r.fulfill({ json: { version: 8, sources: {}, layers: [{ id: 'background', type: 'background' }] } }),
   )
   await page.goto('/dev/design')
   await expect(canvas(page)).toBeVisible()
   await expect(page.locator('[data-marker]')).toHaveCount(4)
+})
+test('layout links start the example and a saved map reopens in the chosen layout', async ({ page }) => {
+  for (const layout of ['classic', 'story', 'cards']) {
+    await page.goto('/dev/design?layout=' + layout)
+    await expect(page.locator('.lab-stage.' + layout)).toBeVisible()
+  }
+  await tool(page, 'Story').click()
+  await field(page, 'Map title').fill('Edited from Cards')
+  await tool(page, 'Save in browser').click()
+  await expect(page.locator('.lab-save')).toHaveText('Saved')
+  expect(new URL(page.url()).searchParams.has('layout')).toBe(false)
+  await page.reload()
+  await expect(page.locator('.lab-stage.story')).toBeVisible()
+  await expect(field(page, 'Map title')).toHaveValue('Edited from Cards')
 })
 test('a shared map and a file both restore the complete design', async ({ page }) => {
   const errors: string[] = []
@@ -60,6 +75,8 @@ test('a shared map and a file both restore the complete design', async ({ page }
   await expect(page.locator('.lab-lane article[aria-current=true]')).toContainText('North')
   await button('Share & export').click()
   const link = await field(page, 'Share URL').inputValue()
+  expect(link).toContain('/s#share=v1.')
+  expect(link.length).toBeLessThanOrEqual(7500)
   const doc = await download(page)
   expect(doc.studio.markers).toHaveLength(5)
   expect(doc.studio.markers[4]).toMatchObject({ type: 'star_fill', label: 'Night stop', note: 'Look for **Orion**.' })

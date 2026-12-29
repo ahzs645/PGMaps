@@ -252,7 +252,7 @@ export const kind = (item: Item): Kind => ('lngLat' in item ? 'markers' : 'holes
 export const nameOf = (item: Item) => item.label || featureNames[item.type]
 export const assetURL = (s: Studio, url: string) =>
   url.startsWith('asset:') ? (s.assets.find((a) => a.id === url.slice(6))?.url ?? '') : url
-export function sample(): Design {
+export function sample(template: Design['meta']['template'] = 'story'): Design {
   const markers = [
     {
       id: 'start',
@@ -289,7 +289,7 @@ export function sample(): Design {
   ]
   return mapSchema.parse({
     version: 2,
-    meta: {},
+    meta: { template },
     theme: {},
     settings: {},
     camera: {},

@@ -2,6 +2,8 @@
 
 Open `/dev/design` and choose Files → Blank map, or edit the example in place.
 
+To compare the same example, open `/dev/design?layout=classic`, `/dev/design?layout=story` or `/dev/design?layout=cards`. The shortcut only sets the starting layout. Saving keeps whichever layout you chose last.
+
 ## Telling a story
 
 - **Classic** opens an individual note when someone chooses a marker, path or area. Select the feature to edit its label and Markdown note.
@@ -24,7 +26,9 @@ Auto-save writes the complete map to IndexedDB in this browser and updates the a
 
 With auto-save off, use **Save in browser** to update your local copy. If the toolbar says **Save failed**, keep the tab open and choose Files → Download map JSON. You can retry saving after freeing browser storage. Opening an older design creates a new copy, and Undo returns to the previous design.
 
-Share creates a snapshot link. Anyone with the link can read all included notes, images and settings. The snapshot uses a compressed URL fragment so it does not require a publishing service. Later changes require a new link. If a design exceeds the link limit, its address identifies a local draft. Use JSON to move it to another browser. QR codes have a smaller capacity. Keep a downloaded copy before clearing browser data.
+Share creates a snapshot link. Anyone with the link can read all included notes, images and settings. Later changes require a new link. A shared link can hold 7,500 characters and up to 64,000 uncompressed bytes. Larger maps transfer as a `.pgmaps.json` file, or a native JSON backup above 8 MiB. Open either under Files → Open design or data file. QR codes have a smaller capacity. Keep a downloaded copy before clearing browser data.
+
+Only the Share link is intended for distribution. The editor address can contain a compressed copy of the design or a reference to a draft available in this browser alone.
 
 ## Scope and services
 
