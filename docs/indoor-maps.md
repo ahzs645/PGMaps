@@ -636,29 +636,29 @@ from them is here, and none may be added.
 The address keeps the choices: `mode` (`rooms`, `offices`, `building`, `cameras`, `people`, `safety`, `work`, `feed`;
 doors without one), `building` (`sport`, `lab`), `scenario`, `look` (`flat`, `stacked`) and `floor`.
 
-| Mode | Real | Made up |
-| --- | --- | --- |
-| Doors | Every door on the walking network | Open, closed or locked, its lock and battery |
-| Rooms | The rooms; **Library, live** has the Library's own times | The simulated day's bookings |
-| Offices | The offices | A numbered person in each, and whether they are in |
-| Building | The rooms | Temperature, people, devices; by room or as a heatmap |
-| Cameras | The hallways, walls and doors in the picture | The cameras, the people, the light |
-| People | The walks | Five staff and their rounds |
-| Safety | Ways out, the detour, the recorded AED, naloxone and exit marks | The incident, who comes, extinguishers and standpipes |
-| Work orders | The walks between stops | The jobs |
-| Live feed | The places | Every message |
+| Mode        | Real                                                            | Made up                                               |
+| ----------- | --------------------------------------------------------------- | ----------------------------------------------------- |
+| Doors       | Every door on the walking network                               | Open, closed or locked, its lock and battery          |
+| Rooms       | The rooms; **Library, live** has the Library's own times        | The simulated day's bookings                          |
+| Offices     | The offices                                                     | A numbered person in each, and whether they are in    |
+| Building    | The rooms                                                       | Temperature, people, devices; by room or as a heatmap |
+| Cameras     | The hallways, walls and doors in the picture                    | The cameras, the people, the light                    |
+| People      | The walks                                                       | Five staff and their rounds                           |
+| Safety      | Ways out, the detour, the recorded AED, naloxone and exit marks | The incident, who comes, extinguishers and standpipes |
+| Work orders | The walks between stops                                         | The jobs                                              |
+| Live feed   | The places                                                      | Every message                                         |
 
 A scenario (`live/scenario.ts`) is a made-up day with a time and, for most, a place. The doors, rooms, offices,
 devices, cameras and feed all read the same one, so they agree about what happened.
 
-| `scenario` | What happens |
-| --- | --- |
-| (none) | An ordinary day |
-| `busy` | Every room that can be booked is taken all day |
-| `fire` | Smoke at 13:10; everyone is out until 13:50 |
-| `power` | Devices near one place are without power from 11:00 to 12:30 |
-| `cold` | A heating pump stops at 7:05; the rooms near it cool until 17:00 |
-| `forced` | One outside door opens at 21:32 while the rest are locked |
+| `scenario` | What happens                                                     |
+| ---------- | ---------------------------------------------------------------- |
+| (none)     | An ordinary day                                                  |
+| `busy`     | Every room that can be booked is taken all day                   |
+| `fire`     | Smoke at 13:10; everyone is out until 13:50                      |
+| `power`    | Devices near one place are without power from 11:00 to 12:30     |
+| `cold`     | A heating pump stops at 7:05; the rooms near it cool until 17:00 |
+| `forced`   | One outside door opens at 21:32 while the rest are locked        |
 
 Rules for this page:
 
@@ -955,7 +955,8 @@ that were missing to `plan-fixes.json`, and those are on the map too.
 - `styles` says how a window looks: `low`, `high`, its frame, the heights of its `rails`, and its `panels` (solid
   boards). A style without a `frame` is an opening with no glass, such as the café's front.
 - `lids` has what the visitor draws as walls but which ends lower: the two curved rooms by the atrium on Floor 2, with a ceiling of
-  their own, and three tables by the study bay on Floor 1, with a top (`table`).
+  their own, and three tables by the study bay on Floor 1 (`table`). A table is drawn whole from its triangles, in place of the
+  visitor's pieces.
 
 **Heights.** The plan has none. `timber` and `pale`, the styles of nearly all windows, go from 0.1 to 2.1 m with a rail at 0.9 m:
 that is assumed from the few that photographs show. So are the ceiling of the curved rooms (3.0 m), the

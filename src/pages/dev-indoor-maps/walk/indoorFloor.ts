@@ -13,7 +13,7 @@ import type { FloorDetails } from '../roomAreas'
 import type { Point } from '../shellSurfaces'
 import { outline, type Collector, type Spot } from './indoorFaces'
 import { apart, byPlace, isGlass, parallel, windowsOf, without, type Face, type Window } from './indoorShell'
-import { addWindow, holeOf, lidOver, windowsOn, type RoomWindows } from './roomWindows'
+import { addWindow, holeOf, lidOver, outerEdges, sideOfTable, windowsOn, type RoomWindows } from './roomWindows'
 import { heightGrid, slabOf, zeroOf, type HeightGrid } from './storeys'
 import { acrossFoot, addLevelWalls, isClosedRoom, isLevel, levelPlates, levelScene } from './venueFloor'
 import { frameOf } from './venueFrames'
@@ -282,11 +282,12 @@ export function addFloor(
     }
   }
 
-  /** A room in a taller hall has a ceiling of its own, and its walls end there. So do the sides of a large table. */
-  const lids = inner?.lids[floor] ?? []
+  /** A room in a taller hall has a ceiling of its own, and its walls end there. A large table has a top and sides. */
+  const lids = (inner?.lids[floor] ?? []).filter(({ table }) => !table)
+  const tables = (inner?.lids[floor] ?? []).filter(({ table }) => table)
   const slabAt = (x: number, z: number) =>
     around.map(([dx, dz]) => slabs.at(x + dx, z + dz)).find((height) => !Number.isNaN(height)) ?? NaN
-  for (const { height, triangles, table } of lids) {
+  for (const { height, triangles, table } of [...lids, ...tables]) {
     for (const [ax, az, bx, bz, cx, cz] of triangles) {
       const at = (slabAt((ax + bx + cx) / 3, (az + bz + cz) / 3) || slabOf(floor)) + height
       if (mask && !mask.has((ax + bx + cx) / 3, (az + bz + cz) / 3)) continue
@@ -298,12 +299,24 @@ export function addFloor(
       if (!table) faces.put('ceiling', corners, 'plaster', false)
       const over = corners.map(([x, y, z]): Spot => [x, y + (table ? 0 : LID), z])
       faces.put('walls', over, table ?? 'plaster')
+      if (!table) continue
+      for (const [px, pz, qx, qz] of outerEdges([ax, az, bx, bz, cx, cz], triangles))
+        faces.put(
+          'walls',
+          [
+            [px, at - height, pz],
+            [qx, at - height, qz],
+            [qx, at, qz],
+            [px, at, pz],
+          ],
+          table,
+        )
     }
   }
   /** A wall under a gallery ends there, and one under a lecture theatre at its steps. */
   const end: Tops = (x, z, foot) => {
     const lid = lids.length ? lidOver(lids, x, z) : undefined
-    if (lid) return Math.min(top(x, z), (slabAt(x, z) || slabOf(floor)) + lid.height + (lid.table ? 0 : LID))
+    if (lid) return Math.min(top(x, z), (slabAt(x, z) || slabOf(floor)) + lid.height + LID)
     // Inside it, not its own walls round the seats.
     const over = Math.min(...beside.map(([dx, dz]) => seats.at(x + dx, z + dz) || -Infinity))
     if (over > foot + 1) return Math.min(top(x, z), over - UNDER_SEATS)
@@ -339,6 +352,7 @@ export function addFloor(
     const [ox, oz] = [(a[2] - b[2]) / run, (b[0] - a[0]) / run]
     const off = [0.25, 0.5].map((by) => [x + ox * by, z + oz * by])
     if (off.every(([x, z]) => !under.has(x, z) && outdoors(x, z))) continue
+    if (sideOfTable(tables, x, z, [ox, oz])) continue
     // Between two levels, down to the lower one.
     let foot = a[1]
     for (const [dx, dz] of around) {
@@ -348,7 +362,6 @@ export function addFloor(
     const material =
       raised.find(({ hall, area }) => within(area, toHall(hall, x, z), 0.05))?.material ??
       painted.find(({ hall, line }) => awayFrom(line, toHall(hall, x, z)) < PAINT)?.material ??
-      (lids.length ? lidOver(lids, x, z)?.table : undefined) ??
       'plaster'
     addWall(faces, a, b, foot, end, material, { windows, out: [ox, oz] })
   }

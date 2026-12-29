@@ -726,6 +726,13 @@ describe('a window or an opening between two rooms', () => {
     const [x, z] = spot(19.5, 27.5)
     expect(levels('walls', x, z).filter((y) => y > 0.1 && y < 2)).toEqual([expect.closeTo(0.95, 1)])
   })
+  it.each([
+    ['its side to the hall', 0.5, [18.6, 32], [18.6, 30.5], true],
+    ['nothing over the table round the column', 1.5, [17, 24.2], [17, 27.5], false],
+    ['the wall with the bell behind the third one', 2, [25, 25.5], [25, 28], true],
+  ] as const)('draws the tables of the study bay whole: %s', (_, up, from, to, wall) => {
+    expect(across(parts, up, [...spot(from[0], from[1])], [...spot(to[0], to[1])]).includes('walls')).toBe(wall)
+  })
   it('has the offices of Floor 4 closed to the atrium, but for their windows', () => {
     // Under their sills.
     expect(across(fourth, slabOf('4') + 0.05, [...spot(65.2, 159.1)], [...spot(67.2, 158.5)])).toContain('walls')

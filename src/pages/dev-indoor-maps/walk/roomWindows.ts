@@ -129,5 +129,23 @@ function inTriangle([ax, az, bx, bz, cx, cz]: readonly number[], x: number, z: n
   })
 }
 /** The lid over a place, if the wall there belongs to it. */
-export const lidOver = (lids: readonly Lid[], x: number, z: number) =>
-  lids.find(({ table, triangles }) => triangles.some((shape) => inTriangle(shape, x, z, table ? TABLE : EDGE)))
+export const lidOver = (lids: readonly Lid[], x: number, z: number, by = EDGE) =>
+  lids.find(({ triangles }) => triangles.some((shape) => inTriangle(shape, x, z, by)))
+/**
+ * Whether the piece of a wall at a place, which looks along `out`, is the drawing's side of a table: inside the table or
+ * looking away from it. The face of a wall that a table stands against looks at the table.
+ */
+export const sideOfTable = (tables: readonly Lid[], x: number, z: number, [ox, oz]: readonly number[]) =>
+  !!lidOver(tables, x, z, -0.03) ||
+  (!!lidOver(tables, x, z, TABLE) && !lidOver(tables, x + ox * 0.25, z + oz * 0.25, TABLE))
+/** The sides of a triangle that no other one of the same table has. */
+export function outerEdges(of: readonly number[], triangles: readonly number[][]) {
+  const edges = ([ax, az, bx, bz, cx, cz]: readonly number[]) => [
+    [ax, az, bx, bz],
+    [bx, bz, cx, cz],
+    [cx, cz, ax, az],
+  ]
+  const key = ([px, pz, qx, qz]: readonly number[]) => [`${px} ${pz}`, `${qx} ${qz}`].sort().join(' ')
+  const all = triangles.flatMap(edges).map(key)
+  return edges(of).filter((edge) => all.filter((one) => one === key(edge)).length === 1)
+}
