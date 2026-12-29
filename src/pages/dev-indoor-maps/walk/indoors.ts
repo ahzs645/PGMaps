@@ -278,14 +278,20 @@ function addHalls(faces: Collector, floor: Storey) {
 /** Where they have floors, ramps and steps of their own. */
 function hallFloors(floor: Storey) {
   const laid = heightGrid()
-  for (const { shape, up } of hallShapes(floor))
-    if (up > 0.5) for (let k = 2; k < shape.length; k++) laid.add([shape[0], shape[k - 1], shape[k]], 'high')
+  for (const { shape, up, over } of hallShapes(floor))
+    if (up > 0.5 && !over) for (let k = 2; k < shape.length; k++) laid.add([shape[0], shape[k - 1], shape[k]], 'high')
   return laid
 }
 function* hallShapes(floor: Storey) {
   for (const hall of halls) {
     // The Sport Centre's hall shows from all of its levels.
-    const own = isLevel(floor) ? storeysWith(floor).find((level) => level in hall.floors) : floor
+    // And a ceiling from the foot of the stair that goes up under it.
+    const over = hall.under === floor
+    const own = isLevel(floor)
+      ? storeysWith(floor).find((level) => level in hall.floors)
+      : over
+        ? (Object.keys(hall.floors)[0] as Storey)
+        : floor
     if (!own || hall.floors[own] === undefined) continue
     const shift = hall.floors[own] - (isLevel(floor) ? zeroOf(floor) - zeroOf('1') : 0)
     for (const { corners, place, material, normal } of hallFaces(hall, own)) {
@@ -297,7 +303,7 @@ function* hallShapes(floor: Storey) {
       })
       // A floor's joints go on into those of the floor round it.
       const grain = lift ? undefined : place
-      yield { shape, material, up: normal[2], grain }
+      yield { shape, material, up: normal[2], grain, over }
     }
   }
 }

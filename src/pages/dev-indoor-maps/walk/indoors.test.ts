@@ -466,6 +466,11 @@ describe('a window that the closed building has and the floor drawing has not', 
     ['over the doors of the main hall', '1', 3, [14.4, 33.8], [15.8, 38.5]],
     ['the hallway by the courtyard', '1', 1.1, [9.2, 75], [14.6, 76.54]],
     ['Floor 2 of Building 06', '2', 5.7, [0.9, 107.3], [3.2, 108.6]],
+    // The lounge by 07-239, under and over the bar across its windows, from photos 337 to 339 and the plan.
+    ['the lounge, to the north', '1', 1.1, [17, 82.5], [17.6, 77.5]],
+    ['the lounge, to the north, over the bar', '1', 3, [17, 82.5], [17.6, 77.5]],
+    ['the lounge, to the east', '1', 3, [11, 77.6], [15.8, 76.2]],
+    ['by the doors of the lounge', '1', 1.1, [10.5, 72.8], [14.5, 71.6]],
   ] as const)('is open from inside, but for its glass: %s', (_, floor, up, from, to) => {
     const met = across(floor === '1' ? parts : second, up, [...from], [...to])
     expect(met).toContain('outside-glass')
@@ -489,6 +494,8 @@ describe('a hallway with a measured ceiling', () => {
     ['Floor 3 in the bend by the lockers', '3', 9.16, 2.9, [-10.2, 128.85]],
     ['Floor 3 by the lockers', '3', 9.16, 2.9, [-16.8, 130.65]],
     ['Floor 3 by the classrooms', '3', 9.16, 2.9, [-2.2, 117.2]],
+    ['Floor 3 by the north window', '3', 9.16, 2.9, [6.0, 102.6]],
+    ['Floor 3 past the blue wall', '3', 9.16, 2.9, [-26.8, 128.1]],
     ['Floor 2 in the lobby', '2', 4.42, 3.23, [3.9, 104.6]],
     ['Floor 1 before the lift', '1', 0, 3.2, [12.2, 95]],
   ] as const)('has nothing hanging under it: %s', (_, floor, foot, height, [x, z]) => {
@@ -499,6 +506,15 @@ describe('a hallway with a measured ceiling', () => {
       .sort((a, b) => a.y - b.y)
     expect(over[0].id).toBe('halls')
     expect(over[0].y).toBeCloseTo(height, 1)
+  })
+})
+
+describe('a measured ceiling over an open stair', () => {
+  it('is the one seen from the floor under it, with no plain one', () => {
+    // Over the stair from Floor 1 to the lobby of Building 06, from photos 406 to 411 of 21 December 2026.
+    const [x, z] = [8, 101]
+    const over = parts.flatMap(({ id }) => levels(id, x, z).map((y) => ({ id, y }))).filter(({ y }) => y > 5)
+    expect(over.sort((a, b) => a.y - b.y)[0]).toEqual({ id: 'halls', y: expect.closeTo(7.65, 1) })
   })
 })
 
