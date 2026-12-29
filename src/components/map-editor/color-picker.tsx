@@ -14,7 +14,7 @@ function clamp01(value: number) {
   return Math.min(1, Math.max(0, value))
 }
 
-function hexToHsv(hex: string): { h: number; s: number; v: number } {
+export function hexToHsv(hex: string): { h: number; s: number; v: number } {
   const normalized = hex.replace('#', '')
   const full =
     normalized.length === 3
@@ -43,7 +43,7 @@ function hexToHsv(hex: string): { h: number; s: number; v: number } {
   return { h, s, v: max }
 }
 
-function hsvToHex(h: number, s: number, v: number): string {
+export function hsvToHex(h: number, s: number, v: number): string {
   const c = v * s
   const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
   const m = v - c
@@ -115,6 +115,9 @@ export function MapColorPicker({
   }, [open])
 
   const hsv = hexToHsv(value)
+  const [text, setText] = useState<string | null>(null)
+  const alpha = value.slice(7)
+  const opacity = alpha ? Math.round((parseInt(alpha, 16) * 100) / 255) : 100
 
   return (
     <div ref={rootRef} className={cn('relative', className)}>
@@ -129,12 +132,12 @@ export function MapColorPicker({
       {open ? (
         <div
           className={cn(
-            'absolute right-0 z-50 w-56 rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-2xl',
-            placement === 'top' ? 'bottom-full mb-2' : 'top-full mt-2',
+            'relative mt-2 z-50 w-full rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-2xl',
+            placement === 'top' && 'mb-2',
           )}
         >
           <div
-            onPointerDown={dragHandler((x, y) => onChange(hsvToHex(hsv.h, x, 1 - y)))}
+            onPointerDown={dragHandler((x, y) => onChange(hsvToHex(hsv.h, x, 1 - y) + alpha))}
             className="relative h-28 w-full cursor-crosshair rounded-md"
             style={{
               background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hsv.h} 100% 50%))`,
@@ -146,7 +149,7 @@ export function MapColorPicker({
             />
           </div>
           <div
-            onPointerDown={dragHandler((x) => onChange(hsvToHex(x * 360, hsv.s, hsv.v)))}
+            onPointerDown={dragHandler((x) => onChange(hsvToHex(x * 360, hsv.s, hsv.v) + alpha))}
             className="relative mt-3 h-3 w-full cursor-pointer rounded-full"
             style={{
               background: 'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)',
@@ -158,11 +161,38 @@ export function MapColorPicker({
             />
           </div>
           <input
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
+            aria-label={(title ?? 'Color') + ' hex'}
+            value={text ?? value}
+            onBlur={() => setText(null)}
+            onChange={({ target }) => {
+              setText(target.value)
+              const hex = '#' + target.value.replace(/^#/, '')
+              if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(hex)) onChange(hex)
+            }}
             spellCheck={false}
             className="mt-3 w-full rounded-md border border-input bg-background px-2 py-1 text-xs uppercase text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
           />
+          <label className="mt-2 block text-xs">
+            Opacity {opacity}%
+            <input
+              className="w-full"
+              aria-label={(title ?? 'Color') + ' opacity'}
+              type="range"
+              min="0"
+              max="100"
+              value={opacity}
+              onChange={(e) =>
+                onChange(
+                  value.slice(0, 7) +
+                    (Number(e.target.value) === 100
+                      ? ''
+                      : Math.round((Number(e.target.value) * 255) / 100)
+                          .toString(16)
+                          .padStart(2, '0')),
+                )
+              }
+            />
+          </label>
           {swatches.length > 0 ? (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {swatches.map((swatch) => (
