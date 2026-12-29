@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { encode } from 'fast-png'
 import { graphs, openFigure } from './figure-menu'
 
-test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', deviceScaleFactor: 0.5 })
+test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, deviceScaleFactor: 0.5 })
 test.setTimeout(120_000)
 
 test.beforeEach(async ({ page }) => {
@@ -16,16 +16,30 @@ test.beforeEach(async ({ page }) => {
   }
 })
 
-test('marker, card and sidebar follow one simulated reading', async ({ page }) => {
-  await page.goto('/dev/corridor?view=mcbride')
-  const sidebar = page.getByRole('complementary')
-  const fire = page.getByRole('button', { name: 'Wildfire, High risk, West ridge' })
+async function expectWestRidgeMarker(page: Page) {
+  // The lazy route loads its surveys and mounts MapLibre after document load.
+  const fire = page.getByRole('button', { name: 'Wildfire, High risk, West ridge', exact: true })
+  await expect(fire).toBeVisible()
+  return fire
+}
+
+async function pinWestRidge(page: Page) {
+  // The preview follows its marker and closes on mouseleave. Wait for the initial camera and terrain first.
+  const fire = await expectWestRidgeMarker(page)
   await expect
     .poll(() => lineState(page), { timeout: 35_000 })
     .toMatchObject({ pitch: 46, conductors: true, settled: true })
   await expect(fire).toBeInViewport()
   await fire.hover()
-  await page.getByRole('button', { name: 'Pin reading' }).click()
+  await page.getByRole('button', { name: 'Pin reading', exact: true }).click()
+}
+
+test('marker, card and sidebar follow one simulated reading', async ({ page }) => {
+  // Rebuild the WebGL map after visiting the screening view.
+  test.slow()
+  await page.goto('/dev/corridor?view=mcbride')
+  const sidebar = page.getByRole('complementary')
+  await pinWestRidge(page)
   await page.mouse.move(0, 0)
   await page.getByRole('button', { name: 'Fly to' }).click()
   await expect(sidebar.getByText('Burn area')).toBeVisible()
@@ -43,6 +57,16 @@ test('marker, card and sidebar follow one simulated reading', async ({ page }) =
   await sidebar.getByRole('button', { name: 'Back to overview' }).click()
   await expect(sidebar.getByText('Fire perimeter expanding')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Unpin reading' })).toBeVisible()
+  const at = await slider.getAttribute('aria-valuenow')
+  expect(at).toBeTruthy()
+  await choose(page.getByRole('combobox', { name: 'Corridor view' }), 'screening')
+  await expect(page.getByRole('heading', { name: 'Wind & solar', exact: true })).toBeVisible()
+  await page.goBack()
+  await expect(slider).toHaveAttribute('aria-valuenow', at!)
+  await expect(page.getByRole('button', { name: 'Unpin reading' })).toBeVisible()
+  await page.getByRole('button', { name: 'Fly to' }).click()
+  await expect(sidebar.getByText('102', { exact: true })).toBeVisible()
+  await expect(sidebar.getByText(/Field inspection/)).toBeVisible()
 })
 
 test('small screens keep the fly-to popup and timeline reachable', async ({ page }) => {
@@ -62,6 +86,9 @@ test('small screens keep the fly-to popup and timeline reachable', async ({ page
   await expect(slider).not.toHaveAttribute('aria-valuenow', '36')
   await page.getByRole('button', { name: 'Reset view' }).click()
   await expect(page.getByRole('button', { name: /Flooding, .*risk/ })).toBeInViewport()
+  await choose(page.getByRole('combobox', { name: 'Corridor view' }), 'Corridor replay')
+  await expect(page).toHaveURL('/dev/corridor')
+  await expect(page).toHaveTitle('Corridor watch · PGMaps')
 })
 
 test('the tour visits different sites and yields to manual navigation', async ({ page }) => {
@@ -142,6 +169,7 @@ function lineState(page: Page) {
 
 test('the selected span follows the timeline and both tower cameras', async ({ page }) => {
   await page.goto('/dev/corridor?view=mcbride')
+  await expectWestRidgeMarker(page)
   await expect.poll(() => lineState(page)).toMatchObject({ conductors: true, route: true })
   await page.getByRole('button', { name: '08:15 · Wildfire reaches high risk' }).click()
   const sidebar = page.getByRole('complementary')
@@ -369,10 +397,7 @@ test('LiDAR canopy and orbit operate separately from gap markers and yield to Es
 
 test('a pinned reading opens its editable figure and remains selected', async ({ page }) => {
   await page.goto('/dev/corridor?view=mcbride')
-  const fire = page.getByRole('button', { name: 'Wildfire, High risk, West ridge' })
-  await expect(fire).toBeInViewport({ timeout: 35000 })
-  await fire.hover()
-  await page.getByRole('button', { name: 'Pin reading' }).click()
+  await pinWestRidge(page)
   const plot = graphs(page.locator('.cw-metric')).first()
   await expect(plot.locator('[data-graphkit="point"]')).toBeVisible()
   await openFigure(plot)

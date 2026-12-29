@@ -5,6 +5,9 @@ import { paintGround, useGround } from './ground'
 import { soilWater } from './models'
 import { useTwin } from './store'
 
+// Keep the MapLibre paint expression stable when a mission advances.
+const contourWidth = ['case', ['get', 'index'], 0.9, 0.45] as const
+
 /** Contours inside the site and, on the ground page, the classes under them. */
 export function GroundLayers({ classes }: { classes: boolean }) {
   const { site, time, groundTab } = useTwin()
@@ -36,7 +39,7 @@ export function GroundLayers({ classes }: { classes: boolean }) {
         data={ground.contours}
         sourceKey="contours"
         color="#ffffff"
-        width={['case', ['get', 'index'], 0.9, 0.45] as never}
+        width={contourWidth}
         opacity={classes ? 0.4 : 0.2}
         interactive={false}
       />

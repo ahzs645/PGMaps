@@ -1,8 +1,8 @@
-import { choose } from './styled-select'
+import { choose, expectSelected } from './styled-select'
 import { expect, test, type Page } from '@playwright/test'
 import { encode } from 'fast-png'
 
-test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', deviceScaleFactor: 0.5 })
+test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, deviceScaleFactor: 0.5 })
 test.setTimeout(90_000)
 
 test.beforeEach(async ({ page }) => {
@@ -18,21 +18,32 @@ const details = (page: Page) => page.getByRole('complementary', { name: 'Details
 test('a condition says where it is heading and the clock takes it there', async ({ page }) => {
   await page.goto('/dev/corridor')
   await expect(page.getByRole('heading', { name: 'Coldwater River', level: 1 })).toBeVisible()
+  const risk = details(page).getByRole('listitem').filter({ hasText: 'risk at this time' })
+  // The river forecast stays below the record. At Hope the rain still crosses a high-risk threshold.
   await details(page)
-    .getByRole('button', { name: /River in flood Coldwater River near Brookmere/ })
-    .first()
+    .getByRole('button', { name: /^River level Coldwater River near Brookmere/ })
     .click()
   await expect(page).toHaveURL(/condition=river/)
-  await expect(details(page).getByText('Medium risk').first()).toBeVisible()
+  await expect(risk.getByText('Low', { exact: true })).toBeVisible()
+  await expect(details(page).getByRole('button', { name: /Stays under high risk/ })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(page).not.toHaveURL(/condition=/)
   await details(page)
-    .getByRole('button', { name: /Reaches high risk in 3 h/ })
+    .getByRole('button', { name: /^Heavy rain Hope Airport/ })
     .click()
-  await expect(details(page).getByText('High risk', { exact: true }).first()).toBeVisible()
+  await expect(page).toHaveURL(/condition=rain/)
+  await expect(risk.getByText('Medium', { exact: true })).toBeVisible()
+  await details(page)
+    .getByRole('button', { name: /Reaches high risk in 25 min/ })
+    .click()
+  await expect(risk.getByText('High', { exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page).not.toHaveURL(/condition=/)
 })
 
 test('an added firebreak changes the outlook in its own branch and can be saved', async ({ page }) => {
+  // Includes a round trip through a second 3D scene and a fresh mount of the replay.
+  test.slow()
   await page.goto('/dev/corridor?condition=fire-5l072&mode=simulate')
   const dock = page.getByRole('group', { name: 'What if' })
   await dock.getByRole('button', { name: 'Firebreak' }).click()
@@ -49,11 +60,24 @@ test('an added firebreak changes the outlook in its own branch and can be saved'
   await page.getByRole('dialog').getByRole('textbox').fill('Break north of the line')
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await expect(dock.getByLabel('Saved simulations')).toBeVisible()
+  await page.getByRole('button', { name: 'Explore BC maps' }).click()
+  await page
+    .getByRole('dialog', { name: 'Explore BC maps' })
+    .getByRole('link', { name: /Wind & solar/ })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Wind & solar', exact: true })).toBeVisible()
+  await page.goBack()
+  await expect(dock.getByRole('button', { name: 'Remove Firebreak' })).toBeVisible()
+  await expect(details(page).getByText(/0\.0 → 1\.\d km/)).toBeVisible()
+  await dock.getByRole('button', { name: 'Branch B' }).click()
+  await expect(dock.getByRole('button', { name: 'Remove Firebreak' })).toHaveCount(0)
+  await choose(dock.getByLabel('Saved simulations'), 'Break north of the line')
+  await expect(dock.getByRole('button', { name: 'Remove Firebreak' })).toBeVisible()
 })
 
 test('a session drafts a notice, shows it as a PDF and follows it to legal', async ({ page }) => {
   await page.goto('/dev/corridor?condition=digging-dpr2021-243&page=session')
-  await expect(page.getByRole('heading', { name: /Irregular activity, Westcoast 8AL1/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /^Digging near the pipe, Westcoast 8AL1/ })).toBeVisible()
   await expect(page.getByText(/may not show the dig itself/)).toBeVisible()
   await page.getByRole('button', { name: 'Draft notice' }).click()
   await page.getByRole('button', { name: 'Review PDF' }).click()
@@ -67,13 +91,18 @@ test('a session drafts a notice, shows it as a PDF and follows it to legal', asy
 
 test('a mission is planned from a condition and flown on the missions page', async ({ page }) => {
   await page.goto('/dev/corridor?condition=slope')
-  await details(page).getByRole('button', { name: 'Plan a mission' }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('textbox').first()).toHaveValue(/slope stability/i)
+  await details(page).getByRole('button', { name: 'New mission' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New mission' })
+  const target = dialog.getByLabel('Answers')
+  await expectSelected(target, 'slope')
+  await expect(target).toContainText('Slope stability, Trans Mountain, km 21')
+  await expect(dialog.getByRole('textbox', { name: 'Objective' })).toHaveValue(/Trans Mountain, km 21/)
   await choose(dialog.getByLabel('Lead'), { index: 1 })
-  await dialog.getByRole('button', { name: 'Schedule mission' }).click()
-  await page.getByRole('button', { name: 'Missions', exact: true }).click()
+  // Rain closes the drone's usual work window at the start of this replay.
+  await dialog.getByRole('button', { name: 'Schedule anyway' }).click()
   await expect(page.getByRole('heading', { name: 'Missions', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Laser scan, slope stability', level: 2 })).toBeVisible()
+  await expect(page.getByText('Field lead', { exact: true })).toBeVisible()
   await expect(page.getByText(/simulated/).first()).toBeVisible()
 })
 
@@ -88,65 +117,99 @@ test('ask shows the statement it ran and refuses what it does not hold', async (
   await expect(page.getByText(/none of these words/)).toBeVisible()
 })
 
+test('Back from screening restores the replay page, place and browser title', async ({ page }) => {
+  const replay = '/dev/corridor?page=ask&site=beaverley'
+  await page.goto(replay)
+  const ask = page.getByRole('heading', { name: 'Ask the twin anything about Beaverley line.' })
+  await expect(ask).toBeVisible()
+  await expect(page).toHaveTitle('Corridor watch · PGMaps')
+  await expect(page.locator('.maplibregl-map')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Explore BC maps' }).click()
+  const menu = page.getByRole('dialog', { name: 'Explore BC maps' })
+  await menu.getByRole('link', { name: /Wind & solar/ }).click()
+  await expect(page).toHaveURL('/dev/corridor?view=screening')
+  await expect(page.getByRole('heading', { name: 'Wind & solar', exact: true })).toBeVisible()
+  await expect(page).toHaveTitle('Wind & solar screening · PGMaps')
+  await page.goBack()
+  await expect(page).toHaveURL(replay)
+  await expect(ask).toBeVisible()
+  await expect(page).toHaveTitle('Corridor watch · PGMaps')
+})
+
 test('risk opens a record, and an acknowledged one leaves the open list', async ({ page }) => {
   await page.goto('/dev/corridor?page=risk')
   await expect(page.getByRole('heading', { name: 'Risk', level: 1 })).toBeVisible()
-  await page
-    .getByRole('button', { name: /^Slope stability/ })
-    .first()
-    .click()
-  const drawer = page.getByRole('dialog').or(page.getByRole('complementary')).filter({ hasText: 'Slope stability' })
+  // The slope already has a crew assigned. This open 2021 record starts in To decide.
+  const row = page.getByRole('button', { name: /^Digging near the pipe Westcoast 8AL1,.*2021$/ })
+  await row.click()
+  const drawer = details(page)
+  await expect(drawer.getByRole('heading', { name: 'Digging near the pipe' })).toBeVisible()
   await drawer.getByRole('button', { name: 'Acknowledge' }).click()
-  await expect(drawer.getByText('Acknowledged').first()).toBeVisible()
+  await expect(drawer.getByRole('status')).toContainText('Acknowledged: Digging near the pipe')
+  await expect(row).toHaveCount(0)
 })
 
-test('every place, page and older view opens without an error', async ({ page }) => {
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
-  for (const query of [
-    'page=weather',
-    'page=ground',
-    'page=vegetation&site=shuswap',
-    'site=shelley&condition=rupture',
-    'site=shelley-2024',
-    'site=beaverley',
-    'page=vegetation&site=beaverley',
-    'site=mcbride',
-    'site=mcbride-2021',
-    'page=vegetation&site=mcbride-2021',
-    'page=vegetation&site=mcbride-2023',
-    'page=ground&site=mcbride-2023',
-  ]) {
+// Each deep link is a cold document load. Isolate its WebGL context, errors and timeout.
+for (const query of [
+  'page=weather',
+  'page=ground',
+  'page=vegetation&site=shuswap',
+  'site=shelley&condition=rupture',
+  'site=shelley-2024',
+  'site=beaverley',
+  'page=vegetation&site=beaverley',
+  'site=mcbride',
+  'site=mcbride-2021',
+  'page=vegetation&site=mcbride-2021',
+  'page=vegetation&site=mcbride-2023',
+  'page=ground&site=mcbride-2023',
+  'view=mcbride',
+]) {
+  test(`direct entry to ${query} opens without an error`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
     await page.goto('/dev/corridor?' + query)
-    await expect(details(page)).toBeVisible()
-  }
-  await page.goto('/dev/corridor?view=mcbride')
-  await expect(page.getByRole('combobox', { name: 'Corridor view' })).toBeVisible()
-  expect(errors).toEqual([])
-})
+    if (query === 'view=mcbride') {
+      await expect(page.getByRole('combobox', { name: 'Corridor view' })).toBeVisible()
+      await expect(page).toHaveTitle('McBride transmission line · PGMaps')
+    } else await expect(details(page)).toBeVisible()
+    expect(errors).toEqual([])
+  })
+}
 
-/** The deck.gl layers on the map by id, with how many things each draws. */
+/** Layers by id and count. A missing map is different from a map with its models switched off. */
 const models = (page: Page) =>
   page.evaluate(() => {
     const element = document.querySelector('.maplibregl-map')
-    if (!element) return {}
-    const key = Object.keys(element).find((name) => name.startsWith('__reactFiber$'))!
+    const key = element && Object.keys(element).find((name) => name.startsWith('__reactFiber$'))
+    if (!element || !key) return null
     type Deck = { __deck?: { props: { layers: { id: string; props: { data: unknown[] } }[] } }; getLayer?: unknown }
     type Hook = { memoizedState?: Deck; next?: Hook }
-    type Fiber = { memoizedState?: Hook; return?: Fiber }
-    for (let node = (element as unknown as Record<string, Fiber | undefined>)[key]; node; node = node.return)
-      for (let hook = node.memoizedState; hook; hook = hook.next)
-        if (typeof hook.memoizedState?.getLayer === 'function')
+    type Fiber = { memoizedState?: Hook; return?: Fiber; alternate?: Fiber }
+    for (let node = (element as unknown as Record<string, Fiber | undefined>)[key]; node; node = node.return) {
+      // The DOM node can point at either copy while React updates the map.
+      for (const fiber of [node, node.alternate]) {
+        for (let hook = fiber?.memoizedState; hook; hook = hook.next) {
+          const map = hook.memoizedState
+          if (typeof map?.getLayer !== 'function') continue
           return Object.fromEntries(
-            (hook.memoizedState.__deck?.props.layers ?? []).map((layer) => [layer.id, layer.props.data.length]),
+            (map.__deck?.props.layers ?? []).map((layer) => [layer.id, layer.props.data.length]),
           )
-    return {}
+        }
+      }
+    }
+    return null
   })
+
+const modelIds = async (page: Page) => {
+  const layers = await models(page)
+  return layers && Object.keys(layers)
+}
 
 test('pipes, towers and vehicles stand on the map and can be switched off', async ({ page }) => {
   await page.goto('/dev/corridor?site=coldwater')
   await expect
-    .poll(async () => Object.keys(await models(page)), { timeout: 40_000 })
+    .poll(() => modelIds(page), { timeout: 40_000 })
     .toEqual(
       expect.arrayContaining([
         'pipe-trans-mountain',
@@ -158,7 +221,7 @@ test('pipes, towers and vehicles stand on the map and can be switched off', asyn
     )
   await page.getByRole('button', { name: 'Layers' }).click()
   await page.getByRole('checkbox', { name: '3D models' }).uncheck()
-  await expect.poll(async () => Object.keys(await models(page))).toEqual([])
+  await expect.poll(() => modelIds(page)).toEqual([])
 })
 
 test('the line studies are places, and a line is walked tower by tower', async ({ page }) => {
@@ -170,7 +233,9 @@ test('the line studies are places, and a line is walked tower by tower', async (
   for (const name of ['McBride line', 'LiDAR spans, 2021', 'Teare Creek fire, 2023'])
     await expect(list.getByRole('button', { name }).first()).toBeVisible()
   await list.getByRole('button', { name: /^Beaverley line \d+ km/ }).click()
-  await details(page).getByRole('button', { name: 'Inspect it tower by tower' }).click()
+  await details(page).getByRole('button', { name: 'Tower', exact: true }).click()
+  // The tower view opens at the threatened span. Start the walk at the first support.
+  await details(page).getByRole('slider', { name: 'Place on Transmission line' }).press('Home')
   await expect(details(page).getByText('Tower 1 of 25')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Previous tower' })).toBeDisabled()
   await page.getByRole('button', { name: 'Next tower' }).click()
@@ -178,9 +243,11 @@ test('the line studies are places, and a line is walked tower by tower', async (
   await expect(details(page).getByRole('slider', { name: /T-2 to T-3: least clearance 8\.7 m/ })).toBeVisible()
   await expect.poll(() => models(page), { timeout: 40_000 }).toMatchObject({ gaps: 48 })
   await page.getByRole('checkbox', { name: /measured gaps/ }).uncheck()
-  await expect.poll(async () => Object.keys(await models(page))).not.toContain('gaps')
+  await expect.poll(async () => (await modelIds(page))?.includes('gaps')).toBe(false)
   await page.getByRole('button', { name: 'Fly the line' }).click()
-  await expect(details(page).getByRole('heading', { name: 'T-3' })).toBeVisible({ timeout: 30_000 })
+  await expect(details(page).getByRole('heading', { name: 'T-3', level: 2, exact: true })).toBeVisible({
+    timeout: 30_000,
+  })
   await page.getByRole('button', { name: 'Stop flying' }).click()
   await page.getByRole('button', { name: '3D parts' }).click()
   const parts = page.getByRole('dialog')

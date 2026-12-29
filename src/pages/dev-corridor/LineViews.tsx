@@ -1,5 +1,6 @@
 import { ResponsiveToolbar } from '@/components/ui/responsive-toolbar'
 import { StyledSelect } from '@/components/ui/styled-select'
+import { useAtom } from '@effect/atom-react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
@@ -31,7 +32,8 @@ import { ToggleRow } from '@/components/ui/toggle-row'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { CorridorMap, layerNames, type Layers } from './CorridorMap'
 import { ConditionRow, type Scene } from './ConditionUI'
-import { PlanDialog, Sidebar, type Plans } from './Sidebar'
+import { PlanDialog, Sidebar } from './Sidebar'
+import { lineAcknowledgedAtom, lineConditionAtom, linePlansAtom, lineStepAtom, lineTowerAtom } from './state/visit'
 import { locationAt, nowStep, winds, type Condition } from './scenario'
 import { LineContext, princeGeorgeLine, mcbrideLine, useLine } from './transmission'
 import { LineInfo, TowerControls, SourcesDialog } from './LineInfo'
@@ -126,7 +128,7 @@ function SearchBox({ scene }: { scene: Scene }) {
 }
 
 function Corridor() {
-  const { pg, sites: conditions, centreSupport, nearestSupport, path, name } = useLine()
+  const { id: lineId, pg, sites: conditions, centreSupport, nearestSupport, path, name } = useLine()
   const [flying, setFlying] = useState<Flight | null>(null)
   const [clearance, setClearance] = useState(true)
   const [params, setParams] = useSearchParams()
@@ -134,19 +136,21 @@ function Corridor() {
   const mode = view === 'lidar' || view === 'fire' ? view : null
   const compact = useMediaQuery('(max-width: 820px)')
   const [map, setMap] = useState<MapRef | null>(null)
-  const [active, setActive] = useState<Condition | null>(null)
+  const [activeId, setActiveId] = useAtom(lineConditionAtom(lineId))
+  const active = conditions.find((item) => item.id === activeId) ?? null
   const [highlight, setHighlight] = useState<Condition | null>(null)
-  const [step, setStep] = useState(nowStep)
+  const [savedStep, setStep] = useAtom(lineStepAtom(lineId))
+  const step = savedStep ?? nowStep
   const [side, setSide] = useState(!compact)
   const [tilted, setTilted] = useState(true)
   const [layersOpen, setLayersOpen] = useState(false)
   const [layers, setLayers] = useState<Layers>({ line: true, zones: true, places: true, vegetation: pg })
-  const [acknowledged, setAcknowledged] = useState<string[]>([])
-  const [plans, setPlans] = useState<Plans>({})
+  const [acknowledged, setAcknowledged] = useAtom(lineAcknowledgedAtom(lineId))
+  const [plans, setPlans] = useAtom(linePlansAtom(lineId))
   const [planning, setPlanning] = useState<Condition | null>(null)
   const [assembly, setAssembly] = useState<(number | null)[] | null>(null)
   const [sources, setSources] = useState(false)
-  const [tower, setTower] = useState<number | null>(null)
+  const [tower, setTower] = useAtom(lineTowerAtom(lineId))
   const [across, setAcross] = useState(false)
   const [tour, setTour] = useState(false)
   const [frame, setFrame] = useState(0)
@@ -162,13 +166,13 @@ function Corridor() {
       setFlying(null)
       setHighlight(null)
       setTower(null)
-      setActive(item)
+      setActiveId(item?.id ?? null)
       setFrame((n) => n + 1)
       setLayersOpen(false)
       if (compact) setSide(false)
       else if (item) setSide(true)
     },
-    [compact],
+    [compact, setActiveId, setTower],
   )
 
   const inspect = useCallback(
@@ -179,7 +183,7 @@ function Corridor() {
       setLayers((old) => (old.line ? old : { ...old, line: true }))
       setSide(!compact)
     },
-    [compact, select],
+    [compact, select, setTower],
   )
 
   function showAssembly() {
@@ -202,7 +206,8 @@ function Corridor() {
     setLayersOpen(false)
     setHighlight(null)
     setSide(!compact)
-    setParams({ view })
+    // The replay lives at the bare route. An empty view still opens the Prince George line.
+    setParams(view === 'replay' ? {} : { view })
   }
   function showData() {
     stopTour()
@@ -213,11 +218,11 @@ function Corridor() {
     if (!tour || mode) return
     const id = setTimeout(() => {
       const next = active ? conditions[conditions.indexOf(active) + 1] : conditions[0]
-      setActive(next ?? null)
+      setActiveId(next?.id ?? null)
       if (!next) setTour(false)
     }, 5500)
     return () => clearTimeout(id)
-  }, [tour, active, mode, conditions])
+  }, [tour, active, mode, conditions, setActiveId])
 
   useEffect(() => {
     function escape(e: KeyboardEvent) {
@@ -299,6 +304,13 @@ function Corridor() {
             <option value="mcbride">McBride</option>
             <option value="lidar">LiDAR spans</option>
             <option value="fire">Fire history</option>
+            <option value="city">Live city · Prince George</option>
+            <option value="mining">BC mining</option>
+            <option value="forests">BC forests</option>
+            <option value="energy">BC energy</option>
+            <option value="tabletop">Tabletop models</option>
+            <option value="screening">Wind & solar screening</option>
+            <option value="replay">Corridor replay</option>
           </StyledSelect>
         </div>
         <ResponsiveToolbar

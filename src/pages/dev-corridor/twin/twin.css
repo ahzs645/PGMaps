@@ -65,7 +65,7 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   cursor: pointer;
 }
 .tw :is(button, a, summary, textarea, input):focus-visible,
-.tw-switchlist button:focus-visible {
+.tw-switchlist :is(button, a):focus-visible {
   outline: 2px solid #fff;
   outline-offset: 1px;
 }
@@ -128,8 +128,47 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
   border-radius: 8px;
   color: #a3a3a3;
 }
-.tw-rail > button:hover {
+.tw-rail > :is(button, a):hover {
   color: #fff;
+}
+.tw-rail {
+  overflow-y: auto;
+}
+.tw-rail > :is(button, a) {
+  flex-shrink: 0;
+}
+.tw-explore span {
+  display: none;
+}
+@media (min-height: 580px) {
+  .tw-rail > .tw-explore {
+    height: auto;
+    gap: 2px;
+    padding-block: 4px;
+  }
+  .tw-explore span {
+    display: block;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+}
+.tw-city-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #85dfd5;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  border-left: 1px solid var(--line);
+  padding-inline-start: 0.75rem;
+}
+.tw-city-link:hover {
+  color: #fff;
+}
+@media (max-width: 1180px) {
+  .tw-city-link {
+    display: none;
+  }
 }
 .tw-rail > [aria-current='page'] {
   color: #fff;
@@ -3536,11 +3575,14 @@ body:has(.tw) :is([role='dialog'], [role='listbox'], [role='menu'], [role='toolt
     min-height: 42px;
   }
   .tw-more {
-    width: 250px;
+    width: min(292px, calc(100vw - 16px));
   }
   .tw-more :is(button, a) {
     justify-content: flex-start;
     min-height: 44px;
+  }
+  .tw-more a:has(small) {
+    justify-content: space-between;
   }
   .tw-more hr {
     margin: 6px 8px;

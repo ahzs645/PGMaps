@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   Bell,
   Box,
+  Building2,
   ChevronDown,
   CircleHelp,
   Clock3,
@@ -32,6 +33,7 @@ import { SearchPalette } from '@/components/ui/search-palette'
 import { type MapRef } from '@/components/ui/map'
 import { useElementSize } from '@/hooks/useElementSize'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { isApplePlatform } from '@/lib/platform'
 import { AskPage } from './AskPage'
 import { GroundPanel } from './GroundPanel'
 import { DigsDialog } from './DigsDialog'
@@ -70,6 +72,25 @@ const rail: { id: PageId; label: string; icon: typeof Box }[] = [
 /** The pages with a tab of their own on a phone. The rest are under More. */
 const tabs: PageId[] = ['control', 'risk', 'missions', 'weather']
 const mapPages: PageId[] = ['control', 'weather', 'ground', 'vegetation']
+const explorers = [
+  {
+    view: 'city',
+    title: 'Live city',
+    detail: 'Prince George',
+    words: 'digital twin downtown buildings permits water air quality',
+  },
+  { view: 'mining', title: 'BC mining', detail: 'Mines and geology', words: 'smelters exploration minerals' },
+  { view: 'forests', title: 'BC forests', detail: 'Harvest, fires and loss', words: 'tree cover wildfire replanting' },
+  { view: 'energy', title: 'BC energy', detail: 'Plants, dams and lines', words: 'power turbines electricity solar' },
+  { view: 'screening', title: 'Wind & solar', detail: 'Site screening', words: 'wind and solar panel resource slope' },
+  { view: 'tabletop', title: 'Tabletop models', detail: '3D and AR', words: 'augmented reality scale terrain' },
+  { view: 'prince-george', title: 'Transmission lines', detail: 'Inspect spans', words: 'line views prince george' },
+]
+const studies = [
+  { view: 'mcbride', title: 'McBride transmission line', detail: 'Line study' },
+  { view: 'lidar', title: 'LiDAR spans', detail: 'Line study' },
+  { view: 'fire', title: 'Fire history', detail: 'Line study' },
+]
 
 function Shell() {
   const state = useTwin()
@@ -114,6 +135,9 @@ function Shell() {
   const [bottom, setBottom] = useState<HTMLDivElement | null>(null)
   const { height: dockHeight } = useElementSize(bottom)
   const onMap = mapPages.includes(page)
+  // Direct links to a full page need no background WebGL scene. Keep the camera once it has been seen.
+  const [visitedMap, setVisitedMap] = useState(onMap)
+  if (onMap && !visitedMap) setVisitedMap(true)
   const showPanel = onMap && (compact ? sheet : panel)
 
   useEffect(() => {
@@ -189,7 +213,7 @@ function Shell() {
   }, [site])
   // A new address is drawn when the page has a moment to spare, and a running clock leaves it none on a slow
   // computer: the clock waits until the page asked for is there.
-  const [drawn] = useSearchParams()
+  const [drawn, setView] = useSearchParams()
   const tick = (to: number) => {
     if (playing && new URLSearchParams(window.location.search).toString() !== drawn.toString()) return
     setTime(to)
@@ -237,6 +261,21 @@ function Shell() {
       title: item.label,
       detail: '',
       run: () => turnTo(item.id),
+    })),
+    ...explorers.map(({ view, title, detail, words }) => ({
+      key: 'explore-' + view,
+      group: 'Explore',
+      title,
+      detail,
+      words: 'Explore BC maps ' + words,
+      run: () => setView({ view }),
+    })),
+    ...studies.map(({ view, title, detail }) => ({
+      key: 'study-' + view,
+      group: 'Transmission lines',
+      title,
+      detail,
+      run: () => setView({ view }),
     })),
   ].filter((item) =>
     `${item.title} ${item.detail} ${'words' in item ? item.words : ''}`
@@ -316,6 +355,7 @@ function Shell() {
             </button>
           ))}
         {compact && <More page={page} onPage={turnTo} />}
+        {!compact && <Explore />}
         <span className="tw-grow" />
         <button
           type="button"
@@ -330,10 +370,22 @@ function Shell() {
 
       <header className="tw-bar">
         <Switcher />
-        <button type="button" className="tw-search" onClick={() => setSearching(true)}>
+        {!compact && (
+          <Link to="?view=city" className="tw-city-link">
+            <Building2 size={14} /> Live city
+          </Link>
+        )}
+        <button
+          type="button"
+          className="tw-search"
+          aria-label="Search assets, conditions, pages and BC maps"
+          aria-keyshortcuts="Control+K Meta+K"
+          aria-haspopup="dialog"
+          onClick={() => setSearching(true)}
+        >
           <Search size={13} />
           <span>Search assets, conditions, pages</span>
-          <kbd>⌘K</kbd>
+          <kbd>{isApplePlatform() ? '⌘K' : 'Ctrl+K'}</kbd>
         </button>
         <span className="tw-grow" />
         <Alerts list={urgent} />
@@ -354,7 +406,7 @@ function Shell() {
       </header>
 
       <main>
-        <TwinMap onMap={setMap} padding={padding} filter={filter} hidden={!onMap} steer={onMap} />
+        {visitedMap && <TwinMap onMap={setMap} padding={padding} filter={filter} hidden={!onMap} steer={onMap} />}
         {onMap && page === 'control' && !opened && !simulating && (
           <div className="tw-title">
             <span>{site.region}</span>
@@ -543,7 +595,7 @@ function Shell() {
           if (!next) setQuery('')
         }}
         title="Search the twin"
-        description="Assets, conditions and pages"
+        description="Assets, conditions, pages and BC maps"
         query={query}
         onQueryChange={setQuery}
         placeholder="Search assets, conditions, pages"
@@ -611,6 +663,53 @@ function SheetHandle({
   )
 }
 
+function ExploreLinks() {
+  return explorers.map(({ view, title, detail }) => (
+    <Link key={view} to={'?view=' + view}>
+      <b>{title}</b>
+      <small>{detail}</small>
+    </Link>
+  ))
+}
+
+/** The region switcher changes the replay. These pages leave it entirely. */
+function Explore() {
+  const anchor = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Link to="?view=city" title="Live city · Prince George" aria-label="Live city · Prince George">
+        <Building2 size={17} strokeWidth={1.7} />
+      </Link>
+      <button
+        ref={anchor}
+        type="button"
+        className="tw-explore"
+        title="Explore BC maps"
+        aria-label="Explore BC maps"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <MapIcon size={17} strokeWidth={1.7} />
+        <span>Maps</span>
+      </button>
+      <AnchoredPopover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={anchor}
+        initialFocus
+        role="dialog"
+        ariaLabel="Explore BC maps"
+        className="tw-switchlist"
+      >
+        <h3>Explore BC maps</h3>
+        <ExploreLinks />
+      </AnchoredPopover>
+    </>
+  )
+}
+
 /** The pages a phone's tab bar has no room for. */
 function More({ page, onPage }: { page: PageId; onPage: (page: PageId) => void }) {
   const { setDialog } = useTwin()
@@ -639,6 +738,7 @@ function More({ page, onPage }: { page: PageId; onPage: (page: PageId) => void }
         onClose={() => setOpen(false)}
         anchorRef={anchor}
         initialFocus
+        role="dialog"
         ariaLabel="More pages"
         align="end"
         className="tw-switchlist tw-more"
@@ -656,6 +756,9 @@ function More({ page, onPage }: { page: PageId; onPage: (page: PageId) => void }
             <Icon size={17} strokeWidth={1.7} /> {label}
           </button>
         ))}
+        <hr />
+        <h3>Explore BC maps</h3>
+        <ExploreLinks />
         <hr />
         {dialogs.map(({ kind, label, icon: Icon }) => (
           <button
