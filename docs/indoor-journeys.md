@@ -2,17 +2,11 @@
 
 The same campus data should produce the same stop, distance, access warnings and next action across the browser, Field and a kiosk link. Verify the journey again after a drawing, access rule or directory update.
 
-## Offline review and GeoToolkit patch
+## Offline review
 
-Download the [indoor review pack](indoor-map-review/PGMaps-Indoor-Review-Pack.zip), extract it and open `PGMaps-Indoor-Verification.html` in a browser. It includes desktop and phone screenshots, Field export checks, the 31 search cases and a checklist you can save as CSV. The pack records PGMaps commit `5249e8945`. This branch already contains the application changes in the ZIP.
+Download the [indoor review pack](indoor-map-review/PGMaps-Indoor-Review-Pack.zip), extract it and open `PGMaps-Indoor-Verification.html` in a browser. It includes desktop and phone screenshots, Field export checks, the 31 search cases and a checklist you can save as CSV. The pack is a record of PGMaps commit `5249e8945` and is not updated: this guide is. The application changes in it are already here.
 
-The [GeoToolkit accessibility patch](indoor-map-review/PGMaps-Sheet-Accessibility.patch) gives the mobile panel’s resize handle and show or hide button separate keyboard focus. It includes a browser test and matches the copy in the ZIP. PGMaps still pins GeoToolkit `9d083cbb8`. The fix needs to pass [GeoToolkit’s own checks](agent-rules/shared-ui.md) upstream before the pin moves.
-
-To check that the patch still applies without changing the submodule, run this from the PGMaps root.
-
-```sh
-git -C packages/geo-toolkit apply --check ../../docs/indoor-map-review/PGMaps-Sheet-Accessibility.patch
-```
+The pack also holds a GeoToolkit patch that gives the mobile panel’s resize handle and its show or hide button separate keyboard focus. It is in GeoToolkit since `8b5973741`, which PGMaps pins, so there is nothing to apply.
 
 ## Run the checks
 
