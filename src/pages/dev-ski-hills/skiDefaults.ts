@@ -12,7 +12,7 @@ export const SKI_DEFAULTS = {
   avalanche: false,
   /** Chairs, cabins and bars going round on the lifts. The website only: Field has the lines and stations. */
   movingLifts: true,
-  /** Made-up skiers coming down the runs. The website only. */
+  /** Made-up skiers coming down the runs, on the map in 3D. The website only. */
   skiers: true,
   /** Named peaks, and on the painted trail map the towns too. The website only. */
   places: true,

@@ -64,7 +64,6 @@ import {
   type TrailPicture,
 } from './trailMap'
 
-const SkiMapSkiers = lazy(() => import('./SkiMapSkiers').then((m) => ({ default: m.SkiMapSkiers })))
 const SkiMovingLifts = lazy(() => import('./SkiMovingLifts').then((m) => ({ default: m.SkiMovingLifts })))
 
 const MOST_ZOOM = 16.5
@@ -207,7 +206,6 @@ function Picture({
   colors,
   night,
   movingLifts,
-  skiers,
   places,
   floodlights,
   whole,
@@ -228,7 +226,6 @@ function Picture({
   /** Painted after dark. */
   night: boolean
   movingLifts: boolean
-  skiers: boolean
   /** The names of peaks and towns. */
   places: boolean
   floodlights: boolean
@@ -374,11 +371,6 @@ function Picture({
           />
           {places && <SkiPlaces hill={onPicture} onPicture dark={night} />}
           {floodlights && <SkiFloodlights hill={onPicture} dark={night} />}
-          {skiers && (
-            <Suspense fallback={null}>
-              <SkiMapSkiers hill={onPicture} report={layers.report} onPicture />
-            </Suspense>
-          )}
           {movingLifts && (
             <Suspense fallback={null}>
               <SkiMovingLifts hill={onPicture} onPicture />
