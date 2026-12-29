@@ -41,5 +41,7 @@ it.each(['hart', 'revelstoke'])('keys only the mapped difficulties, areas and ro
     expect(labels.includes(label)).toBe(hill.areas.some((a) => a.kind === kind))
   expect(labels).toContain('Lift')
   expect(labels).not.toContain('Planned route')
+  expect(labels).not.toContain('Lamp post')
+  expect(skiLegend(hill, false, true)[1].entries.some((e) => e.label === 'Lamp post')).toBe(!!hill.floodlights)
   expect(skiLegend(hill, true)[1].entries.filter((e) => e.label === 'Planned route')).toHaveLength(1)
 })

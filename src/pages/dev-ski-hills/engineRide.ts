@@ -22,7 +22,12 @@
 
 import {
   createRideStage,
+  lampShare,
   LiftCarriers,
+  nearestLamps,
+  NIGHT_LAMP,
+  NightParts,
+  OtherPeopleParts,
   RIDE_CONDITIONS,
   RIDE_LAMP,
   RIDE_LENS,
@@ -113,6 +118,19 @@ export type WindowChange = {
 const FIRST_PICTURE_MS = 60_000
 /** An engine that has drawn and then answers no frame for this long has died: the ride's own picture takes over. */
 const SILENT_MS = 5000
+/** The hill's own lamps an engine is given beside the headlamp: a frame takes four in all (`FRAME_LAMPS`). */
+const HILL_LAMPS = 3
+/** Their strength, on the scale where the headlamp is 1; one at a station is weaker, being nearer what it lights. */
+const LAMP_STRENGTH = { post: 5, station: 0.9 } as const
+/**
+ * The glow about a lamp an engine lights: puffs before it, each so wide (metres) and so thick, that its own light shows.
+ * An engine draws nothing else that is seen through.
+ */
+const LAMP_GLOW: ReadonlyArray<readonly [number, number]> = [
+  [9, 0.22],
+  [4.2, 0.4],
+  [1.7, 0.9],
+]
 /** Metres the rider may come within the fine ground's edge before the window moves (never, on a small hill). */
 const WINDOW_MARGIN_M = 60
 /** Share of the way to a window's edge at which the next is made ready, a little each frame. */
@@ -233,7 +251,9 @@ class EngineRide implements RideRenderer {
   private box: HTMLDivElement | null
   private fallback: RideRenderer | null = null
   private readonly figure = new RiderFigure()
-  private readonly carriers: LiftCarriers
+  private carriers: LiftCarriers
+  private night: NightParts
+  private people: OtherPeopleParts
   private readonly spray = new SprayPuffs()
   private readonly scenery: ReturnType<typeof rideScenery>
   private readonly trees: RideWorld['surveyedTrees']
@@ -268,7 +288,9 @@ class EngineRide implements RideRenderer {
     this.options = options
     this.conditions = setup.conditions
     this.scenery = rideScenery(setup.hill, setup.world)
-    this.carriers = new LiftCarriers(setup.world.lifts)
+    this.carriers = new LiftCarriers(setup.world.lifts, setup.world.dress)
+    this.night = new NightParts(setup.hill, setup.world)
+    this.people = new OtherPeopleParts(setup.world.dress.others !== 'none')
     this.trees = setup.world.surveyedTrees
     this.centre = hillCentre(setup.hill)
 
@@ -452,7 +474,10 @@ class EngineRide implements RideRenderer {
       ...this.placed,
       ...(route ? [meshToPackage(this.frame, route)] : []),
       // The moving parts' transforms come in this order (`draw`).
-      ...[...this.figure.parts, ...this.carriers.parts].map((part) => ({ ...part, moving: true as const })),
+      ...[...this.figure.parts, ...this.carriers.parts, ...this.night.parts, ...this.people.parts].map((part) => ({
+        ...part,
+        moving: true as const,
+      })),
     ]
   }
 
@@ -511,6 +536,20 @@ class EngineRide implements RideRenderer {
     this.shown = shown
     this.figure.show(shown)
     this.fallback?.showRider(shown)
+  }
+
+  /** New paint on the cabins or other runs lit: the meshes are sent again, the scene and the ride carry on. */
+  setDress(): void {
+    if (this.fallback) {
+      this.fallback.setDress?.()
+      return
+    }
+    const { hill, world } = this.setup
+    this.carriers = new LiftCarriers(world.lifts, world.dress)
+    this.night = new NightParts(hill, world)
+    if ((world.dress.others !== 'none') !== this.people.parts.length > 0)
+      this.people = new OtherPeopleParts(world.dress.others !== 'none')
+    if (this.frame) this.session?.setMeshes(this.meshes())
   }
 
   setRoute(line: readonly Point3[] | null): void {
@@ -602,13 +641,23 @@ class EngineRide implements RideRenderer {
     // An engine that cannot reshape a mesh is shown the clothes in stiff pieces, and not the wingsuit's cloth.
     const reshapes = session.accepts(MESH_SHAPES)
     const rider = this.figure.parts.length * 16
-    const local = new Float32Array(rider + this.carriers.parts.length * 16)
+    const carried = rider + this.carriers.parts.length * 16
+    const lamps = carried + this.night.parts.length * 16
+    const local = new Float32Array(lamps + this.people.parts.length * 16)
+    const others = this.setup.world.others.shown(view, this.people.most)
+    const share = lampShare(this.conditions)
     this.figure.transforms(local.subarray(0, rider), reshapes)
-    this.carriers.transforms(view, local.subarray(rider))
+    this.carriers.transforms(view, local.subarray(rider, carried), share > 0, others.towed)
+    this.night.transforms(share > 0, local.subarray(carried, lamps), view.eye)
+    this.people.transforms(others, local.subarray(lamps))
     const shapes = reshapes ? this.figure.shapes() : []
     const transforms = new Float32Array(local.length)
     for (let i = 0; i < local.length; i += 16) transformToPackage(m, local.subarray(i, i + 16), transforms, i)
-    const points = this.spray.live()
+    const spray = this.spray.live()
+    const glows = share > 0 ? this.glows(view, share) : []
+    const points = new Float32Array(spray.length + glows.length)
+    points.set(spray)
+    points.set(glows, spray.length)
     for (let i = 0; i < points.length; i += 5) {
       const [e, n, u] = place({ x: points[i], y: points[i + 1], z: points[i + 2] })
       points[i] = e
@@ -628,18 +677,68 @@ class EngineRide implements RideRenderer {
       ...(marks ? { marks } : {}),
       ...(clearMarks ? { clearMarks: true as const } : {}),
       ...(shapes.length ? { shapes } : {}),
-      ...(view.lamp ? { lamps: this.lampNumbers(view.lamp) } : {}),
+      ...this.lamps(view, share),
     })
   }
 
-  private lampNumbers({ at, toward }: NonNullable<RideViewpoint['lamp']>): Float32Array {
+  /** The puffs of `LAMP_GLOW`, in the hill's frame, five numbers each. */
+  private glows(view: RideViewpoint, share: number): number[] {
+    return nearestLamps(this.setup.world.lamps, view.rider, HILL_LAMPS).lamps.flatMap(({ lamp, share: near }) => {
+      if (lamp.kind !== 'post') return []
+      const { at, toward } = lamp
+      const [x, y, z] = [view.eye.x - at.x, view.eye.y - at.y, view.eye.z - at.z]
+      const away = Math.hypot(x, y, z) || 1
+      // On the eye's side of the lamps, so they do not stand dark against it, but always in the beam that lights it.
+      const faced = (x * toward.x + y * toward.y + z * toward.z) / away
+      const ahead = Math.max(0, 0.6 - faced) * 1.5
+      const before = [x / away + toward.x * ahead, y / away + toward.y * ahead, z / away + toward.z * ahead]
+      const far = Math.min(0.8, away * 0.2) / (Math.hypot(before[0], before[1], before[2]) || 1)
+      return LAMP_GLOW.flatMap(([size, thick]) => [
+        at.x + before[0] * far,
+        at.y + before[1] * far,
+        at.z + before[2] * far,
+        size,
+        thick * near * share,
+      ])
+    })
+  }
+
+  /** The headlamp and the hill's lamps nearest the rider, each fading in as it comes near. */
+  private lamps(view: RideViewpoint, share: number): { lamps?: Float32Array } {
+    const lit = view.lamp
+      ? [this.lampNumbers(view.lamp, RIDE_LAMP.colour, 1, RIDE_LAMP.reachM, RIDE_LAMP.halfAngleDegrees)]
+      : []
+    if (share > 0)
+      for (const near of nearestLamps(this.setup.world.lamps, view.rider, HILL_LAMPS).lamps)
+        lit.push(
+          this.lampNumbers(
+            near.lamp,
+            NIGHT_LAMP.colour,
+            LAMP_STRENGTH[near.lamp.kind] * near.share * share,
+            NIGHT_LAMP.reachM,
+            NIGHT_LAMP.halfAngleDegrees,
+          ),
+        )
+    if (!lit.length) return {}
+    const lamps = new Float32Array(LAMP_FIELDS * lit.length)
+    lit.forEach((numbers, i) => lamps.set(numbers, i * LAMP_FIELDS))
+    return { lamps }
+  }
+
+  private lampNumbers(
+    { at, toward }: { at: Point3; toward: Point3 },
+    colour: readonly number[],
+    strength: number,
+    reachM: number,
+    halfAngleDegrees: number,
+  ): Float32Array {
     const m = this.matrix
     const out = new Float32Array(LAMP_FIELDS)
     for (let k = 0; k < 3; k++) {
       out[k] = m[k] * at.x + m[4 + k] * at.y + m[8 + k] * at.z + m[12 + k]
       out[3 + k] = m[k] * toward.x + m[4 + k] * toward.y + m[8 + k] * toward.z
     }
-    out.set([...RIDE_LAMP.colour, 1, RIDE_LAMP.reachM, RIDE_LAMP.halfAngleDegrees], 6)
+    out.set([...colour, strength, reachM, halfAngleDegrees], 6)
     return out
   }
 

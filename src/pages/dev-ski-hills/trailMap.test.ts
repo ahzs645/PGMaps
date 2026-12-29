@@ -7,6 +7,9 @@ import {
   hillOnPicture,
   itemsOnPicture,
   looking,
+  paintingFor,
+  PICTURE_LIGHTS,
+  PICTURE_STYLES,
   pictureCorners,
   pictureFor,
   pictureMiddle,
@@ -38,7 +41,12 @@ describe.each(hills)('the trail map of $name', ({ id, name, hill, map }) => {
     for (const run of hill.runs) expect(whole.runs[run.id].parts).toHaveLength(run.parts.length)
     expect(Object.keys(whole.lifts)).toEqual(hill.lifts.map((lift) => lift.id))
     expect(!whole.boundary).toBe(!!hill.approximateExtent)
+    const paintings = PICTURE_STYLES.flatMap(({ value }) =>
+      PICTURE_LIGHTS.map((light) => paintingFor(value, light)),
+    ).sort()
+    expect(Object.keys(map.colors).sort()).toEqual(paintings)
     for (const picture of map.pictures) {
+      expect(Object.keys(picture.images).sort()).toEqual(paintings)
       for (const run of Object.keys(picture.runs)) expect(hill.runs.some((each) => each.id === run)).toBe(true)
       for (const file of Object.values(picture.images)) expect(existsSync(data + file), file).toBe(true)
     }
@@ -71,6 +79,17 @@ describe.each(hills)('the trail map of $name', ({ id, name, hill, map }) => {
     }
   })
 
+  it('stands every lamp post in sight on the page, in the order of the hill’s file', () => {
+    for (const picture of map.pictures) {
+      const posts = hill.floodlights?.posts ?? []
+      expect(picture.floodlights?.length ?? 0).toBe(posts.length)
+      const [[west, north], , [east, south]] = pictureCorners(picture)
+      const shown = hillOnPicture(hill, picture).floodlights?.posts ?? []
+      expect(shown.length).toBeGreaterThanOrEqual(posts.length * 0.9)
+      for (const { at } of shown) expect(at[0] > west && at[0] < east && at[1] > south && at[1] < north).toBe(true)
+    }
+  })
+
   it('puts a place on a run or lift on its line in the picture, and a planned route with it', () => {
     const place = placesOnPicture(hill, whole)
     const run = hill.runs.find((each) => each.parts[0].line.length > 6)!
@@ -93,7 +112,14 @@ const picture: TrailPicture = {
   w: 1000,
   h: 500,
   bearing: 175,
-  images: { painted: '', simple: '' },
+  images: {
+    painted: '',
+    simple: '',
+    'painted-sunset': '',
+    'simple-sunset': '',
+    'painted-night': '',
+    'simple-night': '',
+  },
   runs: { a: { parts: [{ xy: [1000, 1000, 2000, 2000, 3000, 3000, 4000, 4000, 5000, 4000], off: [2, 4] }] } },
   lifts: {},
   areas: {},
