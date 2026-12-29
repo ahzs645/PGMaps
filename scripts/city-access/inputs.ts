@@ -39,6 +39,8 @@ export type CityConfig = {
     /** OpenStreetMap crossings, and the city's signals in its own projection. */
     crossings: string
     signals: { path: string; projection: string }
+    /** Bus riders by route and stop. */
+    buses: string
   }
   labels: Record<'census' | 'streets' | 'links' | 'crashes', string>
   windows: Record<TimeWindow, [string, string]>
@@ -71,6 +73,20 @@ export type CityConfig = {
     /** Areas each served by the place they are named after, and the property with that name. */
     zones?: { path: string; name: string }
   })[]
+  jobs: {
+    /** Jobs by census tract of work, from `jobs/read-census.py`. */
+    census: string
+    /** `outside` is a pattern for the tracts round the city that share its census area. */
+    tracts: { path: string; id: string; outside: string }
+    /** Minutes. */
+    limits: number[]
+    window: TimeWindow
+    /** Licences where people work, joined to the city's own by number for how many do. */
+    licences: Omit<Rule, 'name'> & { number: string; staff: { path: string; number: string; workers: string } }
+    schools: Omit<Rule, 'name'> & { capacity: string; pupilsAStaff: number; usualCapacity: number }
+    /** Large employers with no licence and no published count. */
+    publicEmployers: Service['places']
+  }
   goals: { id: string; label: string; description: string; services: string[]; quintiles?: number[] }[]
   /** Other assumptions to build the order with. Ranges are drawn from evenly, `spread`s from a bell curve. */
   tests: {
@@ -123,17 +139,24 @@ const property = (feature: Feature, path: string) =>
 const titled = (text: string) =>
   text.toLowerCase().replace(/(^|[\s(#])([a-z])/g, (_, before: string, letter: string) => before + letter.toUpperCase())
 
+/** The points a rule picks out of its file. */
+function pick({ path: file, match, not = {} }: Pick<Rule, 'path' | 'match' | 'not'>) {
+  const test = ([path, pattern]: [string, string], feature: Feature) =>
+    new RegExp(pattern, 'i').test(property(feature, path))
+  return readFeatures(file).flatMap((feature) =>
+    feature.geometry?.type === 'Point' &&
+    Object.entries(match).every((entry) => test(entry, feature)) &&
+    !Object.entries(not).some((entry) => test(entry, feature))
+      ? [{ feature, point: feature.geometry.coordinates.slice(0, 2) as LonLat }]
+      : [],
+  )
+}
+
 /** The places a service is reached at: listed, or found by rule, one for each spot. */
 export function findPlaces(service: CityConfig['services'][number]): Service['places'] {
   const places = [...(service.places ?? [])]
   for (const rule of service.find ?? []) {
-    const test = ([path, pattern]: [string, string], feature: Feature) =>
-      new RegExp(pattern, 'i').test(property(feature, path))
-    for (const feature of readFeatures(rule.path)) {
-      if (feature.geometry?.type !== 'Point') continue
-      if (!Object.entries(rule.match).every((entry) => test(entry, feature))) continue
-      if (Object.entries(rule.not ?? {}).some((entry) => test(entry, feature))) continue
-      const point = feature.geometry.coordinates.slice(0, 2) as LonLat
+    for (const { feature, point } of pick(rule)) {
       const source = property(feature, rule.name)
       const known = Object.entries(service.names ?? {}).find(([pattern]) => new RegExp(pattern, 'i').test(source))
       const name = known?.[1] ?? (rule.titleCase ? titled(source) : source)
@@ -144,6 +167,28 @@ export function findPlaces(service: CityConfig['services'][number]): Service['pl
   }
   if (!places.length) throw new Error(`No places found for ${service.id}`)
   return places
+}
+
+/** Workplaces whose staff can be counted or guessed: licensed businesses, then schools by their size. */
+export function findWorkplaces({ licences, schools }: CityConfig['jobs']): { point: LonLat; workers: number }[] {
+  // The two files pad the same numbers differently.
+  const bare = (number: string) => number.replace(/^0+/, '')
+  const staff = new Map(
+    readFeatures(licences.staff.path).map((feature) => [
+      bare(property(feature, licences.staff.number)),
+      Number(property(feature, licences.staff.workers)) || 0,
+    ]),
+  )
+  return [
+    ...pick(licences).map(({ feature, point }) => ({
+      point,
+      workers: staff.get(bare(property(feature, licences.number))) ?? 0,
+    })),
+    ...pick(schools).map(({ feature, point }) => ({
+      point,
+      workers: (Number(property(feature, schools.capacity)) || schools.usualCapacity) / schools.pupilsAStaff,
+    })),
+  ].filter(({ workers }) => workers > 0)
 }
 
 export function readCyclingGraph({ data, folder }: CityConfig['inputs']['cycling']) {

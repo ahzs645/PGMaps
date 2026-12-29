@@ -246,7 +246,7 @@ const devEntries: DevEntry[] = [
   {
     title: 'City access',
     description:
-      'Who in Prince George can reach shops, a doctor, schools and campuses without a car, who misses out, what would help, and which proposed cycle links to build first.',
+      'Who in Prince George can reach shops, a doctor, schools, campuses and jobs without a car, who misses out, what would help, which proposed cycle links to build first, and how many ride each bus route.',
     href: '/dev/access',
     icon: MapPinned,
     color: 'bg-blue-700',
@@ -255,6 +255,8 @@ const devEntries: DevEntry[] = [
       { label: 'Who misses out', href: '/dev/access?view=who' },
       { label: 'What would help', href: '/dev/access?view=help' },
       { label: 'Build order', href: '/dev/access?view=build' },
+      { label: 'Jobs', href: '/dev/access?service=jobs' },
+      { label: 'Bus riders', href: '/dev/access?view=bus' },
     ],
   },
   {

@@ -1,7 +1,8 @@
 # City access
 
 `/dev/access` answers four questions about getting around a city without a car: what people can
-reach, who misses out, what would help, and which proposed cycle links to build first. Prince
+reach, who misses out, what would help, and which proposed cycle links to build first. Jobs can be asked
+about like a shop or a school, and a fifth view shows how many ride each bus route. Prince
 George is the first city. [How it compares with the Better Places Lab's tools](better-places-lab-comparison.md),
 which it follows, is a page of its own.
 
@@ -10,13 +11,13 @@ which it follows, is a page of its own.
 | Part                                                                                   | Where                                                                                             |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | A city: its input files, how its shops and clinics are found, standards, speeds, goals | `scripts/city-access/cities/<city>.json`                                                          |
-| The builder                                                                            | `scripts/city-access/` (`npm run city-access:build -- prince-george`, about 7 minutes on 4 cores) |
+| The builder                                                                            | `scripts/city-access/` (`npm run city-access:build -- prince-george`, about 12 minutes on 4 cores) |
 | The arithmetic, with no DOM and nothing about any city                                 | `src/lib/cityAccess/`                                                                             |
 | What is published                                                                      | `public/data/city-access/`: figures, block shapes, link lines, the calm cycling network           |
 | The page                                                                               | `src/pages/DevCityAccess.tsx`, `src/pages/dev-city-access/`                                       |
 
 In the builder, `inputs.ts` reads the files, `streets.ts` knows the crossings and the ploughing,
-`cycling.ts` the bikes and the proposed links, `model.ts` puts them together, and `workers.ts` spreads the
+`cycling.ts` the bikes and the proposed links, `workplaces.ts` where the jobs are, `model.ts` puts them together, and `workers.ts` spreads the
 slow work over the cores. It does all the routing but for a link someone draws. The page otherwise only compares minutes with the standard, so switching the
 bus or cycling off is immediate. The files in `public/data/city-access` belong to this repository, not a
 scraper, and are listed in `scripts/sync-bcdatamapper-data.mjs` so a clean sync keeps them. Run the
@@ -105,6 +106,26 @@ is built together when it beats every single link by 5% for each link more: some
 link waits for nobody along its street, and gets a signal where it crosses a busy one. Places more than a 30-minute ride away on any
 street are left out of the score, not out of the shares.
 
+**Jobs.** The number is the 2021 census's, by the tract people work in
+([table 98-10-0504](https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=9810050401)): everyone with a usual place of work. The
+census gives nothing finer, so `workplaces.ts` estimates where the jobs are inside each tract:
+
+1. Every licensed business gets the staff on its licence, and every school one for each ten places. Home businesses are left
+   out, and so are tree planting, silviculture, traffic control and cleaning crews, who work somewhere else.
+2. What the tract still has goes evenly to the large public employers in it, which publish no count: the hospital, UNBC, CNC,
+   the city, the courthouse, the provincial offices, Northern Health, the RCMP, the school district, the jail and the airport.
+3. A tract with none of those, or with more staff on its licences than the census found, is scaled to the census.
+
+A job is in reach within 30 or 45 minutes, TEAM's limits, leaving from 7:00 to 9:00. By bus it counts when at least half of
+the minutes to leave get there in time, and a block's figure is the middle of its starting points. Jobs have no standard to
+fall short of, so **What helps** does not answer for them.
+
+**Bus riders** are BC Transit's from the city's
+[Transit Future Action Plan](https://www.princegeorge.ca/sites/default/files/2022-06/Prince%20George%20Transit%20Action%20Plan%20-%20Full%20Report.pdf),
+copied by hand into `scripts/city-access/buses/`. Boardings a trip and a service hour are printed there. Boardings by route are
+only drawn as bars, so they are measured off the chart, to about 5. The trips now are counted from the timetable; the trips in
+2019 are boardings a day over boardings a trip.
+
 **Test runs.** The order is worked out 200 more times, each with its own draw of riding speed (12–20
 km/h), climbing (3–9 s a metre), how much stress counts as calm, crossing waits (none to double), how far
 people will ride (20–45 minutes), how much each service counts (half to one and a half), each link's
@@ -161,6 +182,26 @@ Built 29 December 2026 with the timetable for 7 October 2026. Shares of people w
 - **Links shorten rides more than they bring places within reach.** Building everything takes calm
   everyday rides from 51% to 54% of trips.
 
+**Jobs.** The average person's share of the city's 32,835 jobs, with the least and most over the test runs:
+
+|                         |   30 minutes |   45 minutes | 45 minutes after snow |
+| ----------------------- | -----------: | -----------: | --------------------: |
+| Walking                 |  10% (6–14%) | 20% (14–26%) |           17% (9–26%) |
+| Bus or walking          |  13% (9–17%) | 35% (28–40%) |          31% (22–40%) |
+| Calm cycling or walking | 28% (23–37%) | 42% (37–50%) |          33% (25–43%) |
+| Any of the three        | 28% (23–38%) | 44% (41–53%) |          36% (31–46%) |
+
+- **Deprived areas are nearer the jobs.** By bus or on foot in 45 minutes the most deprived fifth reaches 59% of them and the
+  least deprived 11%, because the jobs are central too.
+- **The bus needs the longer limit.** It adds 3 points to walking in 30 minutes and 15 in 45: the walk and the wait use up
+  most of a half hour.
+- **Where jobs are placed inside a tract hardly matters.** Spread evenly over the addresses instead, no share moves by more than
+  2.5 points.
+
+**Buses.** Routes 15, 88 and 89 carried half of the riders in 2019. Routes 5, 55, 46 and 47 had 1.7 to 2.2 times
+their target a trip, and run 1.5 to 2 times as often now. Of the ten busy stops that had no shelter or bench, the city's
+2026 list gives four a bench and four none; two are not on it.
+
 ## Limits
 
 - **Crossing waits and winter speeds are assumed**, not measured here. Darkness, cold, windrows left at the
@@ -180,7 +221,12 @@ Built 29 December 2026 with the timetable for 7 October 2026. Shares of people w
   from the plan's. The plan does not say what kind of facility each link would be, or its cost.
 - **Only the plan's proposed links are ordered.** Rebuilding a painted lane as a protected one is not among them.
 - Crashes are shown beside each link and are not in the score.
-- Jobs, fares, evening and weekend service, and capacity at any of the places are not counted.
+- **Jobs** leave out people who work at home or have no fixed workplace. The count is from May 2021, in the pandemic. Jobs in
+  the tracts around the city are left out. Where a job is inside its tract is an estimate, and splitting what is left evenly
+  among the public employers is a guess: the hospital has more staff than city hall.
+- **Bus riders** are from 2019 and early 2020, before the pandemic and before several routes changed. They are shown and not used
+  in any score. Boardings are published for ten stops only.
+- Fares, evening and weekend service, and capacity at any of the places are not counted.
 
 ## Adding a city
 
@@ -192,5 +238,7 @@ Built 29 December 2026 with the timetable for 7 October 2026. Shares of people w
    `services`. `match` and `not` are patterns on a property of the source; `places` lists a place by hand;
    `names` gives a shop the name people know. Run the builder and read the places it found on the map
    before anything else.
-4. A city with no proposed links or crash file needs `build.ts` to allow leaving them out.
-5. The page shows one city (`CITY` in `DevCityAccess.tsx`). Give it a picker with the second.
+4. Read its jobs with `python3 -I scripts/city-access/jobs/read-census.py <table zip> <census area code> <out>`, list its large
+   public employers under `jobs`, and copy its riders by route into `scripts/city-access/buses/`.
+5. A city with no proposed links, crash file, licences or riders needs `build.ts` to allow leaving them out.
+6. The page shows one city (`CITY` in `DevCityAccess.tsx`). Give it a picker with the second.
