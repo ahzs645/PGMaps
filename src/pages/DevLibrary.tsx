@@ -28,6 +28,7 @@ import {
   MessageCircleQuestion,
   Palette,
   PanelsTopLeft,
+  Ship,
   TreePine,
   Wind,
   Footprints,
@@ -197,6 +198,15 @@ const devEntries: DevEntry[] = [
     icon: Waves,
     color: 'bg-teal-700',
     label: '/dev/cambio',
+  },
+  {
+    title: 'Voyage replay',
+    description:
+      'Follow a ship up the Scheldt to Kallo Lock with a bow camera, 3D riverbed and route map. Adjust the draught to explore under-keel clearance.',
+    href: '/dev/voyage',
+    icon: Ship,
+    color: 'bg-cyan-700',
+    label: '/dev/voyage',
   },
   {
     title: 'Nechako water, weather and streamflow',
