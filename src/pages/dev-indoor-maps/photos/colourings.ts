@@ -1,6 +1,7 @@
 /** What the colours of the photos on the map and in the list can tell, and which of them are hidden. No DOM. */
 import type { GroundHeight } from '../campusGround'
 import {
+  BETWEEN,
   BY_HAND,
   isMatched,
   sideOf,
@@ -19,6 +20,7 @@ export const stateColours: Record<PhotoState, string> = {
   phone: '#9333ea',
   area: '#6b7280',
   none: '#9ca3af',
+  cannot: '#57534e',
 }
 const sideColours: Record<PhotoSide, string> = { outdoors: '#2563eb', indoors: '#d97706', unknown: '#6b7280' }
 
@@ -62,11 +64,11 @@ const from = (bands: readonly Band[], more: Record<string, [name: string, colour
 
 /**
  * Metres that an outdoor photo was taken over the ground. None where its height is only taken to be that of someone who
- * stands there: by the phone's place, or by hand.
+ * stands there: by the phone's place, by hand, or between the photos beside it.
  */
 export function overGround(photo: LibraryPhoto, ground?: GroundHeight): number | undefined {
   const { camera, level, how } = photo
-  if (!camera || level !== 'outdoors' || !isMatched(photo) || how === BY_HAND) return
+  if (!camera || level !== 'outdoors' || !isMatched(photo) || how === BY_HAND || how === BETWEEN) return
   const under = ground?.([camera.lng, camera.lat])
   return under == null ? undefined : camera.altitudeMeters - under
 }

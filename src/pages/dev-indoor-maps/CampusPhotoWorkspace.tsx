@@ -231,6 +231,23 @@ function Controls({ shot, model, change, manual }: { shot: Shot; model: Model; c
           {range('Horizontal field of view', pose.hfov, 10, 145, (hfov) =>
             adjust(cameraFromEye(photo, spot(pose), { ...pose, hfov })),
           )}
+          {/* A tenth of a per cent of the picture's width. Only a cropped or straightened photo needs them. */}
+          {range(
+            'Lens right of middle',
+            (pose.shiftX ?? 0) * 100,
+            -50,
+            50,
+            (x) => adjust({ ...pose, shiftX: x / 100 }),
+            '%',
+          )}
+          {range(
+            'Lens below middle',
+            (pose.shiftY ?? 0) * 100,
+            -50,
+            50,
+            (y) => adjust({ ...pose, shiftY: y / 100 }),
+            '%',
+          )}
           {range(
             'Elevation',
             h,
@@ -470,7 +487,13 @@ function Workspace({
     const targets = shots.flatMap((s, i) => {
       if (i === index || !s.photo) return []
       const hfov = s.photo.exif.fov?.horizontal ?? pose.hfov
-      return [{ i, pixels: s.photo.pixels, pose: s.pose ?? cameraFromEye(s.photo, spot(pose), { ...pose, hfov }) }]
+      return [
+        {
+          i,
+          pixels: s.photo.pixels,
+          pose: s.pose ?? cameraFromEye(s.photo, spot(pose), { ...pose, hfov, shiftX: 0, shiftY: 0 }),
+        },
+      ]
     })
     setOverlap({
       reference: { i: index, pixels: photo.pixels, pose },
@@ -818,7 +841,7 @@ function Workspace({
           ground={ground}
           initial={(active.points?.pairs.length && active.eye) || (pose && spot(pose))}
           bearing={pose?.bearing}
-          lens={pose?.hfov}
+          lens={pose}
           points={active.points ?? NO_PAIRS}
           onChange={(points, eye) => update({ points, eye })}
           onClose={() => setManual(false)}

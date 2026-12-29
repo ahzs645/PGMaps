@@ -5,7 +5,7 @@
  */
 import type { Floor } from '../campus'
 import { toHall, within, type Hall } from '../hallFrames'
-import { halls } from '../indoorMaterials'
+import { halls } from './halls'
 import { eachFace, type Drawings, type FloorDrawing } from './indoorFloor'
 import type { Storey } from '../mapFloors'
 import type { Spot } from './indoorFaces'

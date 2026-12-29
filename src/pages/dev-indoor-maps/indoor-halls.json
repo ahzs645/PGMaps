@@ -37,6 +37,16 @@
         ],
         "open": [-10.8, 8.4, -6.5, 6.5]
       },
+      "clears": [[9.2, 14.4, -5.7, 5.7, 4.5, 10.3]],
+      "ownWalls": {
+        "floors": ["2"],
+        "outline": [
+          [12.4, -4.2],
+          [15.4, -4.2],
+          [15.4, 4.3],
+          [12.4, 4.3]
+        ]
+      },
       "steps": [
         {
           "area": [-0.05, 5.15, -2.16, 2.16],
@@ -209,7 +219,7 @@
           "shape": "beam",
           "material": "glulam",
           "mirror": true,
-          "at": [6],
+          "at": [6, 12],
           "size": [0.6, 0.78],
           "lines": [
             [
@@ -218,6 +228,7 @@
             ]
           ],
           "floors": ["2"],
+          "walk": ["1", "2"],
           "source": "Photo 03, whose camera is good to about 5 cm.",
           "sure": "high"
         },
@@ -226,7 +237,7 @@
           "shape": "beam",
           "material": "glulam",
           "mirror": true,
-          "at": [6],
+          "at": [6, 12],
           "size": [0.5, 0.5],
           "lines": [
             [
@@ -235,6 +246,7 @@
             ]
           ],
           "floors": ["2"],
+          "walk": ["1", "2"],
           "source": "Photo 03, whose camera is good to about 5 cm.",
           "sure": "high"
         },
@@ -243,7 +255,7 @@
           "shape": "beam",
           "material": "glulam",
           "mirror": true,
-          "at": [6],
+          "at": [6, 12],
           "size": [0.24, 0.3],
           "lines": [
             [
@@ -252,6 +264,7 @@
             ]
           ],
           "floors": ["2"],
+          "walk": ["1", "2"],
           "source": "Photo 03, whose camera is good to about 5 cm. Its thickness is judged by eye.",
           "sure": "medium"
         },
@@ -260,7 +273,7 @@
           "shape": "beam",
           "material": "glulam",
           "mirror": true,
-          "at": [6],
+          "at": [6, 12],
           "size": [0.14, 0.34],
           "lines": [
             [
@@ -273,6 +286,7 @@
             ]
           ],
           "floors": ["2"],
+          "walk": ["1", "2"],
           "source": "Photo 03, whose camera is good to about 5 cm.",
           "sure": "high"
         },
@@ -294,6 +308,7 @@
             ]
           ],
           "floors": ["2"],
+          "walk": ["1", "2"],
           "source": "Photo 03, whose camera is good to about 5 cm. The upper ends are read to about 0.5 m.",
           "sure": "medium"
         },
@@ -315,6 +330,7 @@
             ]
           ],
           "floors": ["2"],
+          "walk": ["1", "2"],
           "source": "Photo 03, whose camera is good to about 5 cm. The upper ends are read to about 0.5 m.",
           "sure": "medium"
         },
@@ -577,6 +593,7 @@
           "material": "hall-concrete",
           "mirror": true,
           "floors": ["1"],
+          "walk": [],
           "line": [
             [-11.05, 5.82],
             [3.7, 5.82]
@@ -592,6 +609,7 @@
           "material": "hall-concrete",
           "mirror": true,
           "floors": ["2"],
+          "walk": ["1", "2"],
           "line": [
             [-11.05, 5.82],
             [7.2, 5.82]
@@ -607,6 +625,7 @@
           "material": "white-wall",
           "mirror": true,
           "floors": ["1"],
+          "walk": [],
           "line": [
             [-11.05, 5.82],
             [3.7, 5.82]
@@ -622,6 +641,7 @@
           "material": "white-wall",
           "mirror": true,
           "floors": ["2"],
+          "walk": ["1", "2"],
           "line": [
             [-11.05, 5.82],
             [7.2, 5.82]
@@ -637,6 +657,7 @@
           "material": "timber-window",
           "mirror": true,
           "floors": ["1"],
+          "walk": [],
           "line": [
             [-11.05, 5.82],
             [3.7, 5.82]
@@ -652,6 +673,7 @@
           "material": "timber-window",
           "mirror": true,
           "floors": ["2"],
+          "walk": ["1", "2"],
           "line": [
             [-11.05, 5.82],
             [7.2, 5.82]
@@ -726,6 +748,7 @@
           "material": "glulam",
           "mirror": true,
           "floors": ["1"],
+          "walk": [],
           "size": [0.2, 0.4],
           "lines": [
             [
@@ -742,6 +765,7 @@
           "material": "glulam",
           "mirror": true,
           "floors": ["2"],
+          "walk": ["1", "2"],
           "size": [0.2, 0.4],
           "lines": [
             [
@@ -789,6 +813,7 @@
           "material": "glulam",
           "mirror": true,
           "floors": ["2"],
+          "walk": ["1", "2"],
           "size": [0.14, 0.34],
           "lines": [
             [
@@ -798,6 +823,10 @@
             [
               [9.4, 5.8, 8.401],
               [9.4, 0, 11.8]
+            ],
+            [
+              [12.5, 5.8, 8.401],
+              [12.5, 0, 11.8]
             ]
           ],
           "source": "Photo 03, less than 0.8 m under the roof of the prepared exterior. Every second one is placed between two that were read.",
@@ -824,6 +853,7 @@
           "material": "glulam",
           "mirror": true,
           "floors": ["1"],
+          "walk": [],
           "size": [0.14, 0.3],
           "lines": [
             [
@@ -840,6 +870,7 @@
           "material": "glulam",
           "mirror": true,
           "floors": ["2"],
+          "walk": ["1", "2"],
           "size": [0.14, 0.3],
           "lines": [
             [
@@ -856,6 +887,7 @@
           "material": "glulam",
           "mirror": true,
           "floors": ["1"],
+          "walk": [],
           "size": [0.12, 0.24],
           "lines": [
             [
@@ -872,6 +904,7 @@
           "material": "glulam",
           "mirror": true,
           "floors": ["2"],
+          "walk": ["1", "2"],
           "size": [0.12, 0.24],
           "lines": [
             [
@@ -887,6 +920,7 @@
           "shape": "beam",
           "material": "glulam",
           "floors": ["1"],
+          "walk": [],
           "size": [0.18, 0.44],
           "lines": [
             [
@@ -902,6 +936,7 @@
           "shape": "beam",
           "material": "glulam",
           "floors": ["2"],
+          "walk": ["1", "2"],
           "size": [0.18, 0.44],
           "lines": [
             [
@@ -918,6 +953,7 @@
           "material": "roof-glass",
           "mirror": true,
           "floors": ["1"],
+          "walk": [],
           "clear": 0.22,
           "faces": [
             [
@@ -941,6 +977,7 @@
           "material": "roof-glass",
           "mirror": true,
           "floors": ["2"],
+          "walk": ["1", "2"],
           "clear": 0.22,
           "faces": [
             [
@@ -980,11 +1017,16 @@
           "material": "steel-tie",
           "mirror": true,
           "floors": ["2"],
+          "walk": ["1", "2"],
           "size": [0.05, 0.05],
           "lines": [
             [
               [6, 0, 7.35],
               [6, 3.6, 7.35]
+            ],
+            [
+              [12, 0, 7.35],
+              [12, 3.6, 7.35]
             ]
           ],
           "source": "Photo 03, whose camera is good to about 5 cm.",
@@ -996,51 +1038,52 @@
           "material": "glulam",
           "inward": [-1, 0],
           "floors": ["2"],
+          "walk": ["1", "2"],
           "size": [0.22, 0.28],
           "lines": [
             [
               [12.7, -3.35, 4.4],
-              [12.7, -3.35, 6.6]
+              [12.7, -3.35, 9.8]
             ],
             [
               [12.7, 3.35, 4.4],
-              [12.7, 3.35, 6.6]
+              [12.7, 3.35, 9.8]
             ],
             [
               [12.7, -3.35, 6.5],
               [12.7, 3.35, 6.5]
             ],
             [
-              [12.7, -3.35, 6.6],
-              [12.7, 0, 8.8]
-            ],
-            [
-              [12.7, 3.35, 6.6],
-              [12.7, 0, 8.8]
-            ],
-            [
-              [12.7, 0, 6.5],
-              [12.7, 0, 8.7]
+              [12.7, 0, 4.4],
+              [12.7, 0, 11.6]
             ],
             [
               [12.7, -1.6, 4.4],
-              [12.7, -1.6, 7.7]
+              [12.7, -1.6, 10.8]
             ],
             [
               [12.7, 1.6, 4.4],
-              [12.7, 1.6, 7.7]
+              [12.7, 1.6, 10.8]
             ],
             [
-              [12.7, -1.6, 6.5],
-              [12.7, 0, 7.7]
+              [12.7, -1.6, 8.25],
+              [12.7, 0, 7.3]
             ],
             [
-              [12.7, 1.6, 6.5],
-              [12.7, 0, 7.7]
+              [12.7, 1.6, 8.25],
+              [12.7, 0, 7.3]
+            ],
+            [
+              [12.7, -1, 6.6],
+              [12.7, 0, 7.3]
+            ],
+            [
+              [12.7, 1, 6.6],
+              [12.7, 0, 7.3]
             ]
           ],
-          "source": "Photo 03, whose camera is good to about 5 cm.",
-          "sure": "high"
+          "source": "Photograph of the stepped seats and the December 2026 ones: a post in the middle, glass all round and braces that cross. The posts go up to the roof that the hall has here; its height at this end is to be measured.",
+          "sure": "medium"
         },
         {
           "what": "Entry: glass of the gable",
@@ -1048,28 +1091,43 @@
           "material": "timber-window",
           "inward": [-1, 0],
           "floors": ["2"],
+          "walk": ["1", "2"],
           "clear": 0.45,
           "faces": [
             [
-              [12.75, -3.35, 5.01],
-              [12.75, -1.6, 5.01],
+              [12.75, -3.35, 4.45],
+              [12.75, -1.6, 4.45],
               [12.75, -1.6, 6.5],
               [12.75, -3.35, 6.5]
             ],
             [
-              [12.75, 3.35, 5.01],
-              [12.75, 1.6, 5.01],
+              [12.75, 3.35, 4.45],
+              [12.75, 1.6, 4.45],
               [12.75, 1.6, 6.5],
               [12.75, 3.35, 6.5]
             ],
             [
-              [12.75, -3.35, 6.6],
-              [12.75, 3.35, 6.6],
-              [12.75, 0, 8.8]
+              [12.75, -0.72, 4.45],
+              [12.75, 0, 4.45],
+              [12.75, 0, 6.5],
+              [12.75, -0.72, 6.5]
+            ],
+            [
+              [12.75, 0.72, 4.45],
+              [12.75, 0, 4.45],
+              [12.75, 0, 6.5],
+              [12.75, 0.72, 6.5]
+            ],
+            [
+              [12.75, -3.35, 6.5],
+              [12.75, 3.35, 6.5],
+              [12.75, 3.35, 10],
+              [12.75, 0, 11.95],
+              [12.75, -3.35, 10]
             ]
           ],
-          "source": "Photo 03, whose camera is good to about 5 cm.",
-          "sure": "high"
+          "source": "Photograph of the stepped seats and the December 2026 ones.",
+          "sure": "medium"
         },
         {
           "what": "Ceiling of narrow boards on both slopes, beside the skylight",
@@ -1077,6 +1135,7 @@
           "material": "red-glulam",
           "mirror": true,
           "floors": ["1"],
+          "walk": [],
           "faces": [
             [
               [-11.2, 5.85, 8.591],
@@ -1094,6 +1153,7 @@
           "material": "red-glulam",
           "mirror": true,
           "floors": ["2"],
+          "walk": ["1", "2"],
           "faces": [
             [
               [-11.2, 5.85, 8.591],
@@ -1103,6 +1163,138 @@
             ]
           ],
           "source": "Photos 084 and 159. The slope is the rafters'.",
+          "sure": "high"
+        },
+        {
+          "what": "Ceiling of narrow boards over the west end, past the skylight",
+          "shape": "face",
+          "material": "red-glulam",
+          "mirror": true,
+          "floors": ["2"],
+          "walk": ["1", "2"],
+          "faces": [
+            [
+              [9.4, 2.2, 10.73],
+              [12.6, 2.2, 10.73],
+              [12.6, 0, 12.02],
+              [9.4, 0, 12.02]
+            ]
+          ],
+          "source": "Photograph of the stepped seats, against the December 2026 photographs from the east door. The slope is that of the boards beside the skylight.",
+          "sure": "medium"
+        },
+        {
+          "what": "Beams along the roof, over the west end",
+          "shape": "beam",
+          "material": "glulam",
+          "mirror": true,
+          "floors": ["2"],
+          "walk": ["1", "2"],
+          "size": [0.14, 0.3],
+          "lines": [
+            [
+              [9.4, 5.8, 8.45],
+              [12.7, 5.8, 8.45]
+            ],
+            [
+              [9.4, 3.85, 9.664],
+              [12.7, 3.85, 9.664]
+            ],
+            [
+              [9.4, 2.2, 10.631],
+              [12.7, 2.2, 10.631]
+            ]
+          ],
+          "source": "Photograph of the stepped seats, against the December 2026 photographs from the east door.",
+          "sure": "medium"
+        },
+        {
+          "what": "Ridge beam over the west end",
+          "shape": "beam",
+          "material": "glulam",
+          "floors": ["2"],
+          "walk": ["1", "2"],
+          "size": [0.18, 0.44],
+          "lines": [
+            [
+              [9.4, 0, 11.7],
+              [12.7, 0, 11.7]
+            ]
+          ],
+          "source": "Photograph of the stepped seats, against the December 2026 photographs from the east door.",
+          "sure": "medium"
+        },
+        {
+          "what": "Struts of the last columns, away from the gable",
+          "shape": "beam",
+          "material": "glulam",
+          "mirror": true,
+          "floors": ["2"],
+          "walk": ["1", "2"],
+          "at": [12],
+          "size": [0.14, 0.3],
+          "lines": [
+            [
+              [0, 3.45, 7.4],
+              [-3, 2.2, 10.511]
+            ]
+          ],
+          "source": "Photograph of the stepped seats, against the December 2026 photographs from the east door.",
+          "sure": "medium"
+        },
+        {
+          "what": "Entry: white frames of the two doors",
+          "shape": "beam",
+          "material": "white-steel",
+          "mirror": true,
+          "door": true,
+          "inward": [-1, 0],
+          "floors": ["2"],
+          "walk": ["1", "2"],
+          "size": [0.1, 0.1],
+          "lines": [
+            [
+              [12.7, 1.46, 4.4],
+              [12.7, 1.46, 6.4]
+            ],
+            [
+              [12.7, 0.77, 4.4],
+              [12.7, 0.77, 6.4]
+            ],
+            [
+              [12.7, 0.72, 6.36],
+              [12.7, 1.5, 6.36]
+            ]
+          ],
+          "source": "Photograph of the stepped seats, against the December 2026 photographs from the east door.",
+          "sure": "medium"
+        },
+        {
+          "what": "Entry: tiled ceiling between the doors",
+          "shape": "face",
+          "material": "ceiling-tile",
+          "floors": [],
+          "walk": ["1", "2"],
+          "faces": [
+            [
+              [12.8, -3.9, 6.42],
+              [15.5, -3.9, 6.42],
+              [15.5, 4.1, 6.42],
+              [12.8, 4.1, 6.42]
+            ]
+          ],
+          "source": "Photograph of the stepped seats, against the December 2026 photographs from the east door.",
+          "sure": "medium"
+        },
+        {
+          "what": "Concrete shaft beside the upper stair",
+          "shape": "raise",
+          "material": "hall-concrete",
+          "floors": [],
+          "walk": ["2"],
+          "area": [8.3, 11, -5.5, -3.1],
+          "to": 7,
+          "source": "Photograph of the stepped seats, against the December 2026 photographs from the east door. The outline is the floor drawing's.",
           "sure": "high"
         },
         {
@@ -1168,6 +1360,7 @@
             [-0.11, 0.11, -0.11, 0.11, 8.93, 9.08]
           ],
           "floors": ["2"],
+          "walk": ["1", "2"],
           "source": "Photos 084 and 159, matched to about 0.3 m.",
           "sure": "medium"
         },
@@ -1193,6 +1386,7 @@
             ]
           ],
           "floors": ["2"],
+          "walk": ["1", "2"],
           "source": "Photos 084 and 159, matched to about 0.3 m.",
           "sure": "medium"
         },
@@ -1203,6 +1397,7 @@
           "mirror": true,
           "inward": [0, 0],
           "floors": ["2"],
+          "walk": ["1", "2"],
           "boxes": [[3.8, 4.2, 1.65, 2.25, 7.45, 7.6]],
           "source": "Photos 084 and 159, which agree on the place to about 1 m only.",
           "sure": "low"
@@ -1214,6 +1409,7 @@
           "mirror": true,
           "inward": [0, 0],
           "floors": ["2"],
+          "walk": ["1", "2"],
           "boxes": [
             [3.99, 4.01, 1.8, 1.82, 7.6, 10.65],
             [3.99, 4.01, 2.1, 2.12, 7.6, 10.6]
@@ -1453,6 +1649,10 @@
           }
         }
       ],
+      "clears": [
+        [-4.5, 36.6, -6.5, 6.5, 4.5, 16.6],
+        [-4.5, 36.6, -4.2, 4.2, 16.6, 17.05]
+      ],
       "parts": [
         {
           "what": "Pale floor down the middle",
@@ -1495,14 +1695,31 @@
           "floors": ["2"],
           "area": [-0.42, 28.42, -4.4, 4.4],
           "to": 8.08,
+          "ends": [-0.42, 28.42, -6.25, 6.25, 8.33],
           "source": "The walls and openings of the floor drawing; the panels are in photos 08 and 14.",
           "sure": "medium"
+        },
+        {
+          "what": "Top of the ground storey where the storeys over it stand back",
+          "shape": "floor",
+          "material": "white-wall",
+          "mirror": true,
+          "floors": [],
+          "walk": ["2", "3", "4"],
+          "height": 8.36,
+          "areas": [
+            [11.6, 18.45, 4.45, 6.25],
+            [23.7, 28.42, 4.45, 6.25]
+          ],
+          "source": "The floor drawings, which have no slab there. That it is level and white is assumed.",
+          "sure": "low"
         },
         {
           "what": "Walls of the ground storey, seen from above",
           "shape": "wall",
           "material": "yellow-panel",
           "floors": ["3", "4"],
+          "walk": [],
           "mirror": true,
           "line": [
             [-0.3, 4.42],
@@ -23302,7 +23519,7 @@
     },
     {
       "id": "tablets-canfor-theatre",
-      "name": "Canfor Theatre, the writing tablets folded away",
+      "name": "Canfor Theatre, the tables put away",
       "origin": [-14.9, 127.68],
       "along": [0, -1],
       "across": [1, 0],
@@ -23348,27 +23565,38 @@
       ],
       "parts": [
         {
-          "what": "Writing tablets, folded down beside the seats",
-          "shape": "figure",
+          "what": "Arms of the tables, with the tables put away",
+          "shape": "box",
           "material": "black-steel",
+          "seat": "each",
+          "boxes": [[0.1, 0.18, -0.241, -0.213, 0.34, 0.655]],
+          "source": "Photographs: one along the ends of the rows with the tables put away, one from the back row with two of them open, and one from the stage with both. How the table turns on its arm is assumed.",
+          "sure": "low"
+        },
+        {
+          "what": "Tables, put away beside the seats",
+          "shape": "figure",
+          "material": "dark-table",
           "seat": "each",
           "place": [0, 0, 0],
           "facing": [1, 0],
           "sides": 4,
           "limbs": [
             [
-              [0.13, -0.24, 0.34, 0.048, 0.424],
-              [0.14, -0.24, 0.62, 0.048, 0.679]
+              [0.14, -0.252, 0.655, 0.025, 0.651],
+              [0.14, -0.252, 0.485, 0.025, 0.651],
+              [0.14, -0.252, 0.395, 0.025, 0.537],
+              [0.14, -0.252, 0.355, 0.025, 0.368]
             ]
           ],
-          "source": "Photograph along the ends of the rows: a panel that widens upwards hangs beside each seat, and folds out over the lap.",
+          "source": "Photographs: one along the ends of the rows with the tables put away, one from the back row with two of them open, and one from the stage with both. Its size is that of the panel beside the seats, which it is.",
           "sure": "medium"
         }
       ]
     },
     {
       "id": "desks-canfor-theatre",
-      "name": "Canfor Theatre, the writing tablets in use",
+      "name": "Canfor Theatre, the tables open",
       "origin": [-14.9, 127.68],
       "along": [0, -1],
       "across": [1, 0],
@@ -23414,25 +23642,35 @@
       ],
       "parts": [
         {
-          "what": "Arms that carry the writing tablets",
+          "what": "Arms of the tables, under the open tables",
           "shape": "box",
           "material": "black-steel",
           "seat": "each",
           "boxes": [
-            [0.09, 0.17, -0.255, -0.225, 0.34, 0.62],
-            [-0.06, 0.32, -0.262, -0.222, 0.62, 0.655]
+            [0.1, 0.18, -0.241, -0.213, 0.34, 0.645],
+            [0.1, 0.4, -0.241, -0.193, 0.645, 0.667]
           ],
-          "source": "Photograph along the ends of the rows: a panel that widens upwards hangs beside each seat, and folds out over the lap. Its arm is assumed.",
+          "source": "Photographs: one along the ends of the rows with the tables put away, one from the back row with two of them open, and one from the stage with both. How the table turns on its arm is assumed.",
           "sure": "low"
         },
         {
-          "what": "Writing tablets, folded out over the lap",
-          "shape": "box",
+          "what": "Tables, open in front of the sitter",
+          "shape": "figure",
           "material": "dark-table",
           "seat": "each",
-          "boxes": [[0.08, 0.4, -0.27, 0.14, 0.665, 0.685]],
-          "source": "Photograph along the ends of the rows: a panel that widens upwards hangs beside each seat, and folds out over the lap. How far it reaches is taken from its folded size.",
-          "sure": "low"
+          "place": [0, 0, 0],
+          "facing": [1, 0],
+          "sides": 4,
+          "limbs": [
+            [
+              [0.17, -0.01, 0.676, 0.651, 0.025],
+              [0.34, -0.01, 0.676, 0.651, 0.025],
+              [0.43, -0.01, 0.676, 0.537, 0.025],
+              [0.47, -0.01, 0.676, 0.368, 0.025]
+            ]
+          ],
+          "source": "Photographs: one along the ends of the rows with the tables put away, one from the back row with two of them open, and one from the stage with both. Its size is that of the panel beside the seats, which it is.",
+          "sure": "medium"
         }
       ]
     }

@@ -4,16 +4,16 @@
  */
 import type { ClosedFaces } from '../closedBuildings'
 import { fromHall, hallFaces, type Hall } from '../hallFrames'
-import { halls } from '../indoorMaterials'
+import { halls } from './halls'
 import type { WallDoor } from '../exteriorDoors'
 import { venueOf, type Storey } from '../mapFloors'
 import { doorways } from './doorways'
 import { collector, outline, type Collector, type Spot } from './indoorFaces'
 import { addFloor, around, coveredBy, plates, walledBy, type Drawings } from './indoorFloor'
-import { clearOfFlights, clearOfHalls, hallCeilings, hallRoofs, roofsOver } from './indoorRoofs'
+import { clearOfFlights, clearOfHalls, hallCeilings, hallRoofs, roofsOver, underRoofs } from './indoorRoofs'
 import { addShell, isGlass, shellFaces, yardOf } from './indoorShell'
 import type { Part } from './part'
-import { seatPart, seatParts } from './seats'
+import { NO_SEAT, seatPart, seatParts } from './seats'
 import type { RoomWindows } from './roomWindows'
 import { clearOfRound, notRound, roundCeiling } from './roundRoom'
 import { CELL, flightShift, heightGrid, SLAB, slabOf, storeysWith, zeroOf, type HeightGrid } from './storeys'
@@ -73,6 +73,7 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false,
   const start = stack.findIndex(({ name }) => name === floor)
   if (start < 0) return []
   const own = hallRoofs(floor)
+  const inRoof = underRoofs(own)
   const round = floor === '1' ? roundCeiling() : []
   const rooms = heightGrid()
   for (const { slabs } of stack) slabs.each(rooms.set)
@@ -157,6 +158,7 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false,
       shell,
       mask,
       seen,
+      roofed: inRoof,
       inner,
     })
     if (!over) return under
@@ -299,8 +301,8 @@ function addVestibules(faces: Collector, floor: Storey) {
 
 /** The tall halls as they are measured. What the map thins out to look past is solid here, but for the glass. */
 function addHalls(faces: Collector, floor: Storey) {
-  for (const { shape, material, up, grain, door, seat } of hallShapes(floor))
-    faces.put(seat ?? (door ? 'doors' : isGlass(material) ? 'glass' : 'halls'), shape, material, up > -0.5, grain)
+  for (const { shape, material, up, grain, door, seat, one } of hallShapes(floor))
+    faces.put(seat ?? (door ? 'doors' : isGlass(material) ? 'glass' : 'halls'), shape, material, up > -0.5, grain, one)
 }
 /** Where they have floors, ramps and steps of their own. */
 function hallFloors(floor: Storey) {
@@ -328,7 +330,7 @@ function* hallShapes(floor: Storey) {
     if (!own || hall.floors[own] === undefined) continue
     const seat = hall.seats && seatPart(hall.shows ?? [])
     const shift = hall.floors[own] - (isLevel(floor) ? zeroOf(floor) - zeroOf('1') : 0)
-    for (const { corners, place, material, normal, door } of hallFaces(unpainted(hall), own)) {
+    for (const { corners, place, material, normal, door, seat: one } of hallFaces(unpainted(hall), own)) {
       // Over the drawing's own floor.
       const lift = Math.abs(normal[2]) > 0.99 ? 0.012 : 0
       const shape = corners.map(([t, u, h]): Spot => {
@@ -338,7 +340,7 @@ function* hallShapes(floor: Storey) {
       // A floor's joints go on into those of the floor round it.
       const grain = lift ? undefined : place
       // The rows are too close for the size of a person here, so one walks through them.
-      yield { shape, material, up: normal[2], grain, over, door, seat }
+      yield { shape, material, up: normal[2], grain, over, door, seat, one: seat && (one ?? NO_SEAT) }
     }
   }
 }

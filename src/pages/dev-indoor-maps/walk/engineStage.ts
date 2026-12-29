@@ -10,6 +10,7 @@ import { DRAW_WAIT_MS, LIVE_FRAMES, SCENE_MESHES, startEngineSession, type LiveM
 import { buildLiveScene, meshToPackage, toPackage, type LiveCamera, type LocalFrame } from '@/lib/engines/liveScene'
 import { frameLamps, lampsBurn } from './lamps'
 import { placeOf } from './outdoors'
+import { inSeason } from '../outsideGroups'
 import type { Solid } from './solid'
 import { campusTrees, drawnAs } from './trees'
 import type { Looking } from './walker'
@@ -77,6 +78,7 @@ export function createEngineStage(
 ) {
   if (!posts) throw Error('The ground for the engine was not made.')
   const { middle, half, heights, bare } = posts
+  const month = new Date().getMonth() + 1
   const frame: LocalFrame = { axes: ['east', 'up', 'south'], origin: [middle[0], 0, middle[1]] }
   const [lng, lat] = placeOf(...middle)
   const origin = { lng, lat }
@@ -125,7 +127,9 @@ export function createEngineStage(
             treeSource: 'measured',
             camera: camera(looking),
           }),
-          parts.filter(({ ground }) => ground !== 'woods').map((part) => mesh(part, frame)),
+          parts
+            .filter(({ ground, months }) => ground !== 'woods' && (!months || inSeason(months, month)))
+            .map((part) => mesh(part, frame)),
         )
       }
       session.frame({

@@ -3,7 +3,7 @@
  * one floor at a time, so whoever asks has shown the right one first. What was seen is kept for as long as the stage is.
  */
 import { surfaceCamera, type Vec3 } from '@/lib/photoMatching/surfaceProjection'
-import type { PhotoPose } from '@/lib/photoMatching/photoPose'
+import { lensCentre, type PhotoPose } from '@/lib/photoMatching/photoPose'
 import type { Storey } from '../mapFloors'
 import type { WalkStage } from '../walk/stage'
 import { bestShots, LOOK_SIDE, LOOK_WAYS, Patches, shownWell, wallArea, type Gaps, type Outlook } from './gaps'
@@ -125,11 +125,12 @@ export function spotAt(
   const small = { ...pose, width, height, focalPx: pose.focalPx * scale }
   const far = stage.sight({ eye, ...pose }, width, height, (Math.atan(height / 2 / small.focalPx) * 360) / Math.PI)
   const { point } = surfaceCamera({ eye, pose: small })
+  const [cx, cy] = lensCentre(small)
   const hit = (i: number, j: number): Vec3 | undefined => {
     if (i < 0 || j < 0 || i >= width || j >= height) return
     const metres = far[j * width + i]
     if (!(metres > 0)) return
-    const [u, v] = [(i + 0.5 - width / 2) / small.focalPx, (j + 0.5 - height / 2) / small.focalPx]
+    const [u, v] = [(i + 0.5 - cx) / small.focalPx, (j + 0.5 - cy) / small.focalPx]
     return point(i + 0.5, j + 0.5, metres / Math.hypot(u, v, 1))
   }
   const [i, j] = [Math.floor(x * width), Math.floor(y * height)]

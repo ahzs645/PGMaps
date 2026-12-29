@@ -25,6 +25,7 @@ import {
   matchPhoto,
   metresUnderground,
   MIN_PAIRS,
+  frameOver,
   photoCamera,
   type Holds,
   type Picture,
@@ -56,8 +57,8 @@ export default function CampusPhotoDialog({
   initial?: Spot
   /** The way the camera faces, where it is known: the model opens looking that way. */
   bearing?: number
-  /** The camera's lens so far, degrees across. */
-  lens?: number
+  /** The camera's lens so far: degrees across, and how far it looks off the middle. */
+  lens?: Pick<Fit['pose'], 'hfov' | 'shiftX' | 'shiftY'>
   /** The pairs kept with the photo. */
   points: PointPairs
   /** Keeps the pairs, and the place they start from, as they change. */
@@ -80,7 +81,7 @@ export default function CampusPhotoDialog({
   const [pending, setPending] = useState<ControlPair['pixel']>()
   const [moving, setMoving] = useState(false)
   const [snap, setSnap] = useState(true)
-  const [holds, setHolds] = useState<Holds>({ height: false, place: false, lens: !!photo.exif.fov })
+  const [holds, setHolds] = useState<Holds>({ height: false, place: false, lens: !!photo.exif.fov, middle: true })
   const [problem, setProblem] = useState('')
   const [match, setMatch] = useState<Fit>()
   const { pairs } = points
@@ -334,14 +335,9 @@ export default function CampusPhotoDialog({
                 />
                 {view && pose && (
                   <div
-                    className="pointer-events-none absolute left-1/2 top-1/2"
+                    className="pointer-events-none absolute"
                     ref={preview}
-                    style={{
-                      width: view.scale * 100 + '%',
-                      height: view.scale * 100 + '%',
-                      transform: 'translate(-50%, -50%) rotate(' + pose.roll + 'deg)',
-                      opacity: mix / 100,
-                    }}
+                    style={{ ...frameOver(view, pose.roll), opacity: mix / 100 }}
                   />
                 )}
                 <PairMarks
@@ -375,6 +371,10 @@ export default function CampusPhotoDialog({
             <DrawnToggle on={holds.lens} onChange={(lens) => hold({ lens })}>
               Lens
             </DrawnToggle>
+            <DrawnToggle on={holds.middle} onChange={(middle) => hold({ middle })}>
+              Lens in the middle
+            </DrawnToggle>
+            {!holds.middle && 'For a photo that was cropped or straightened. Spread the points to its edges.'}
             {!match && (
               <DrawnToggle on={snap} onChange={setSnap}>
                 <Magnet className="size-3.5" />
@@ -430,7 +430,7 @@ export default function CampusPhotoDialog({
             Drag to pan, right-drag to rotate and scroll to zoom. C marks the starting camera.{' '}
             {!holds.lens
               ? 'The lens will be estimated.'
-              : photo.exif.fov && (!lens || Math.abs(lens - photo.exif.fov.horizontal) < 0.05)
+              : photo.exif.fov && (!lens || Math.abs(lens.hfov - photo.exif.fov.horizontal) < 0.05)
                 ? 'Using the recorded lens.'
                 : 'Keeping the lens.'}
           </p>
