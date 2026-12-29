@@ -774,6 +774,10 @@ describe('a window or an opening between two rooms', () => {
     if (none.length) for (const id of none) expect(ids).not.toContain(id)
     else expect(ids).toContain('glass')
   })
+  it('has nothing across the recess beside the Cashier, nor before the last pier of the Student Street', () => {
+    expect(across(parts, 1.2, [...spot(10.6, 38.6)], [...spot(10.95, 40.2)])).toEqual([])
+    expect(across(parts, 1.2, [...spot(11.2, 32.5)], [...spot(10, 32.85)])).toEqual(['halls'])
+  })
   it('has the doors of the Canfor Theatre shut, and lets one walk through them', () => {
     const [from, to] = [spot(-9.6, 122.45), spot(-11.6, 123)]
     expect(across(second, slabOf('2') + 1.2, [...from], [...to])).toContain('doors')
