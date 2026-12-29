@@ -17,7 +17,7 @@ import { ToolbarPopover } from '@/components/ui/toolbar-popover'
 import type { TransportRequest } from '@/lib/goldflow/runs.worker'
 import type { Study } from '@/lib/goldflow/study'
 import { countsOverTime, summarize, travelBySize } from '@/lib/goldflow/transport'
-import { normalFlow } from '@/lib/goldflow/water'
+import { meanAlong, normalFlow } from '@/lib/goldflow/water'
 import { AlongCreek } from './AlongCreek'
 import { FlowMap } from './FlowMap'
 import { digits, FIELD, flowText, percent, SCENARIO_COLORS, sizeText, STATE_LOOK } from './look'
@@ -162,6 +162,14 @@ function Panes({
   const run = result[scenario]
   // The water the run on screen had, not that of settings still being run.
   const water = useMemo(() => normalFlow(request.network, run.discharge, request.roughness), [request, run])
+  const waters = useMemo(
+    () =>
+      result.map(({ discharge }) => {
+        const { speed, depth } = normalFlow(request.network, discharge, request.roughness)
+        return { speed: meanAlong(request.network, speed), depth: meanAlong(request.network, depth) }
+      }),
+    [request, result],
+  )
   const summaries = useMemo(() => result.map(summarize), [result])
   const bySize = useMemo(() => result.map((each) => travelBySize(each, SIZES.length)), [result])
   const minutes = useMemo(() => [...run.times].map((seconds) => seconds / 60), [run])
@@ -179,7 +187,7 @@ function Panes({
             title="Flows compared"
             className="p-2"
             aside={`${digits(run.size.length)} grains, ${digits(request.options.duration / 60)} minutes`}
-            help="What every grain was doing when the run ended. Each row adds up to all the grains. The grains are the same in every row; only the flow differs."
+            help="What every grain was doing when the run ended. The shares in a row add up to all the grains. Water speed and depth are means along the main creek. The grains are the same in every row; only the flow differs."
           >
             {() => (
               <div className="min-h-0 flex-1 overflow-auto">
@@ -187,6 +195,8 @@ function Panes({
                   <thead className="sticky top-0">
                     <tr>
                       <ColumnHeader label="Flow" unit="m³/s" className="text-left" />
+                      <ColumnHeader label="Mean speed" unit="m/s" />
+                      <ColumnHeader label="Mean depth" unit="m" />
                       <ColumnHeader label="Never moved" />
                       <ColumnHeader label="Moved, then rested" />
                       <ColumnHeader label="Still moving" />
@@ -208,6 +218,8 @@ function Panes({
                             <span className="text-muted-foreground">{study.scenarios[index].label}</span>
                           </button>
                         </th>
+                        <td>{digits(waters[index].speed, 2)}</td>
+                        <td>{digits(waters[index].depth, 2)}</td>
                         <td>{percent(row.neverMoved)}</td>
                         <td>{percent(row.restedAfterTravel)}</td>
                         <td>{percent(row.moving)}</td>

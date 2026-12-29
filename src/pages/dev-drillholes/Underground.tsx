@@ -18,14 +18,19 @@ import {
   type Slice,
 } from '@/lib/drillholes/geometry'
 import { surfaceOf } from '@/lib/drillholes/ground'
+import { isLayerBorneOut } from '@/lib/drillholes/layers'
+import { barriersOf, unitAt } from '@/lib/drillholes/mapped'
 import { METALS, type HoleData, type Site } from '@/lib/drillholes/sites'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import { EstimateNote } from './EstimateNote'
+import { LayersNote } from './LayersNote'
 import { GROUND_OPACITY, mountHolesScene, type HolesScene } from './holesScene'
-import { barsOf, ESTIMATE_COLOR, keysOf, type Paint } from './paints'
+import { barsOf, ESTIMATE_COLOR, keysOf, ROCK, type Paint } from './paints'
 import type { Pointing } from './pointing'
 import { useEstimate, useShells } from './useEstimate'
 import type { Ground } from './useGround'
+import { layerColor, useLayers } from './useLayers'
+import { useMapped } from './useMapped'
 import type { RockColors } from './useRockColors'
 import { ViewKey } from './ViewKey'
 import { ViewSettings } from './ViewSettings'
@@ -37,6 +42,8 @@ export interface Mark {
 
 const USUAL_WIDTH = 50
 const USUAL_REACH = 50
+/** A layer needs three holes to name it. */
+const LEAST_LOGS = 3
 const MIDDLE_BREAK = 2
 /** Fewer cells than this is too little to open on. */
 const ENOUGH_CELLS = 50
@@ -66,6 +73,8 @@ export function Underground({
   mark,
   pointing,
   onPick,
+  faults,
+  located = true,
 }: {
   initial: { metal: number; reach: number; from: number } | null
   holes: readonly (HoleData & { site: Site })[]
@@ -80,6 +89,10 @@ export function Underground({
   mark: Mark | null
   pointing: Pointing
   onPick: (id: string, depth: number) => void
+  /** Faults of the holes' own study. Without any, the Province's map is read once layers are asked for. */
+  faults?: GeoJSON.FeatureCollection | null
+  /** False for holes that are nowhere real. */
+  located?: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [scene, setScene] = useState<HolesScene | null>(null)
@@ -90,19 +103,9 @@ export function Underground({
   const [opacity, setOpacity] = useState(GROUND_OPACITY)
   const groundOn = opacity > 0
   const [tall, setTall] = useState(1)
-  const surface = useMemo(
-    () =>
-      ground
-        ? surfaceOf(
-            ground.window,
-            frameOf(
-              holes.map(({ site }) => site),
-              ground.heightAt,
-            ),
-          )
-        : null,
-    [holes, ground],
-  )
+  const sites = useMemo(() => holes.map(({ site }) => site), [holes])
+  const frame = useMemo(() => frameOf(sites, ground?.heightAt ?? null), [sites, ground])
+  const surface = useMemo(() => (ground ? surfaceOf(ground.window, frame) : null), [ground, frame])
   const home = placed.find(({ site }) => site.id === selected) ?? placed[0]
   const [slice, setSlice] = useState<Slice | null>(null)
   // A preset is a camera command. Asking for the same one after orbiting should re-align it.
@@ -121,6 +124,20 @@ export function Underground({
   const metal = paint.metal !== null && metals.includes(paint.metal) ? paint.metal : null
   const rock = paint.rock || metal === null
   const colored = useMemo<Paint>(() => ({ rock, metal }), [rock, metal])
+
+  const [layering, setLayering] = useState(false)
+  const [spread, setSpread] = useState<number | null>(null)
+  const [stepping, setStepping] = useState(true)
+  const mapped = useMapped(layering && located ? sites : null)
+  const read = typeof mapped === 'object' ? mapped : null
+  const barriers = useMemo(
+    () => barriersOf(faults?.features ?? read?.faults ?? [], frame),
+    [faults, read?.faults, frame],
+  )
+  const { layers, reach: reached } = useLayers(placed, layering, spread, stepping ? barriers : null, surface)
+  const layered = typeof layers === 'object' ? layers : null
+  const units = read?.units ?? null
+  const unit = useMemo(() => (home && units ? unitAt(units, home.site) : null), [units, home])
 
   const [estimating, setEstimating] = useState(!!initial)
   const [reach, setReach] = useState(initial?.reach ?? USUAL_REACH)
@@ -210,6 +227,22 @@ export function Underground({
     [scene, model, theme, from, shells, solid],
   )
 
+  const loose = colors[0]
+  useEffect(
+    () =>
+      scene?.layers(
+        layered && {
+          ...layered,
+          faults: barriers,
+          looks: layered.model.layers.map(({ cover, check }, index) => ({
+            color: layerColor(index, cover, loose),
+            sure: isLayerBorneOut(check),
+          })),
+        },
+      ),
+    [scene, layered, barriers, loose],
+  )
+
   // Asked for in one view: choosing a hole or a slice points the camera at that instead.
   const framed = `${selected} ${slice !== null} ${camera.plan}`
   const [wholeIn, setWholeIn] = useState<string | null>(null)
@@ -267,6 +300,29 @@ export function Underground({
             onEstimating={(on) => {
               if (on) onPaint({ rock: false, metal: metal ?? metals[0] })
               setEstimating(on)
+              if (on) setLayering(false)
+            }}
+            layers={
+              holes.filter(({ log }) => log.length).length < LEAST_LOGS
+                ? undefined
+                : layering
+                  ? {
+                      reach: reached,
+                      onReach: setSpread,
+                      faults: barriers.length ? stepping : null,
+                      onFaults: setStepping,
+                    }
+                  : null
+            }
+            onLayering={(on) => {
+              setLayering(on)
+              if (!on) return
+              setEstimating(false)
+              onPaint(ROCK)
+              if (slice) return
+              // Near one hole, the view would open inside the layers.
+              scene?.frame(selected, null, true, camera.plan)
+              setWholeIn(framed)
             }}
             slice={slice}
             onPreset={(preset) => {
@@ -358,6 +414,23 @@ export function Underground({
                 estimate={estimate}
                 from={from}
                 recordedOnly={recordedOnly && recorded.length < placed.length}
+              />
+            )}
+            {layers && (
+              <LayersNote
+                layers={layers}
+                loose={loose}
+                faults={
+                  !barriers.length
+                    ? located && mapped === null
+                      ? 'Looking for mapped faults.'
+                      : 'No mapped fault is known here, so no bed steps at one.'
+                    : stepping
+                      ? `Beds step at the faults ${faults ? 'in this study' : 'on the Province’s geological map'}, drawn as dark lines and taken as upright. Mapped traces can be hundreds of metres out.`
+                      : 'Beds run smoothly through the mapped faults.'
+                }
+                hole={home.site.name}
+                unit={unit}
               />
             )}
             <ViewKey

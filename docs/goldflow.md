@@ -53,7 +53,12 @@ drawn on a plain sheet, with no basemap or terrain.
 - **Rock at** is the depth the study reports. WD14-RC01 logs phyllite, but its
   authors gave no contact, so the page says none is given. Only a study with no
   `collars.csv` takes the first logged rock instead.
-- The rock line in the section is a guess between holes, not a mapped surface.
+- The rock line in the section is an estimate between holes, not a mapped surface. It carries the depth to rock
+  (`rockLevelAt`, on the drillhole explorer's `spread.ts`) and takes it off the creek bed. The pane's help says how far
+  out it was with each hole hidden in turn.
+- Water speed, depth and pull on the bed are each reach's own steady values. The water is not animated: the moving
+  dots are grains.
+- The study's faults step the beds in 3D (_Layers between holes_, `docs/drillhole-explorer.md`).
 - Cracks in the rock are a what-if. Nobody has measured any.
 
 ## Compared with goldflow's published figures

@@ -4,8 +4,10 @@
  */
 import proj4 from 'proj4'
 import { epsgCode, LOCAL_PLANE_DEFINITION, projectedCrsDefinition } from '@/lib/geo/projectedCrs'
+import { median } from '@/lib/median'
 import { parseCsvRecords } from '@/lib/parseCsv'
 import type { HoleData, Interval, Site } from '@/lib/drillholes/sites'
+import { valueAt } from '@/lib/drillholes/spread'
 import type { StoneClass } from './storage'
 import { madeUpDays, madeUpHoles, madeUpReaches, madeUpSurvey } from './creek'
 import { buildNetwork, CreekError, type Network, type Reach } from './network'
@@ -595,16 +597,35 @@ export function waterFor(
 export const covers = (days: readonly DailyFlow[], table: ReadonlyMap<number, Flow>) =>
   days.every(({ discharge }) => table.has(discharge))
 
-/** The rock surface at a point: contacts weighted by inverse squared distance. Null without one. */
-export function rockLevelAt(holes: readonly StudyHole[], x: number, y: number): number | null {
-  let [total, weights] = [0, 0]
-  for (const hole of holes) {
-    if (hole.rock === null || hole.level) continue
-    const level = hole.elevation - hole.rock
-    const away = (hole.x - x) ** 2 + (hole.y - y) ** 2
-    if (away < 1e-6) return level
-    total += level / away
-    weights += 1 / away
-  }
-  return weights ? total / weights : null
+/**
+ * The rock surface at a point: how deep rock is below the ground, carried from the holes, taken off the ground there.
+ * The depth to rock carries further than its level, which falls with the creek. `ground` is null where the bed's
+ * level is unknown. Null without a hole that gives a depth.
+ */
+export function rockLevelAt(
+  holes: readonly StudyHole[],
+  x: number,
+  y: number,
+  ground: number | null = null,
+): number | null {
+  const known = holes.filter(({ rock, level, elevation }) => rock !== null && !level && Number.isFinite(elevation))
+  if (!known.length) return null
+  const from = (value: (hole: StudyHole) => number) =>
+    valueAt(
+      known.map((hole) => ({ x: hole.x, y: hole.y, value: value(hole) })),
+      x,
+      y,
+    )
+  return (ground ?? from(({ elevation }) => elevation)) - from(({ rock }) => rock!)
+}
+
+/** How far out that is at holes left out in turn: the middle miss in metres, and how many holes were tried. */
+export function rockMiss(holes: readonly StudyHole[]): { holes: number; miss: number } | null {
+  const known = holes.filter(({ rock, level, elevation }) => rock !== null && !level && Number.isFinite(elevation))
+  if (known.length < 2) return null
+  const misses = known.map((hole) => {
+    const others = known.filter((other) => other !== hole)
+    return Math.abs(rockLevelAt(others, hole.x, hole.y, hole.elevation)! - (hole.elevation - hole.rock!))
+  })
+  return { holes: known.length, miss: median(misses)! }
 }

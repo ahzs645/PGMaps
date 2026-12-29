@@ -3,7 +3,7 @@ import { StyledSelect } from '@/components/ui/styled-select'
 import { TilePane } from '@/components/ui/tiled-workspace'
 import { useElementSize } from '@/hooks/useElementSize'
 import { nearestOnStem } from '@/lib/goldflow/network'
-import { MATERIALS, materialOf, rockLevelAt, type Study } from '@/lib/goldflow/study'
+import { MATERIALS, materialOf, rockLevelAt, rockMiss, type Study } from '@/lib/goldflow/study'
 import { SectionPlot } from '../../../vendor/graph-kit/src/react/SectionPlot'
 import type { Layer } from '../../../vendor/graph-kit/src/section'
 import { AXIS_INK, digits, FIELD, roundTicks } from './look'
@@ -41,7 +41,7 @@ export function CreekSection({
     ])
     const rock = stem.map((reach) => ({
       x: station[reach],
-      y: rockLevelAt(holes, reaches[reach].x0, reaches[reach].y0),
+      y: rockLevelAt(holes, reaches[reach].x0, reaches[reach].y0, reaches[reach].z0 ?? null),
     }))
     const sticks = placed.flatMap((hole) =>
       hole.log.map(({ from, to, unit }): Layer => {
@@ -73,6 +73,7 @@ export function CreekSection({
       ] as Layer[],
     }
   }, [stem, station, reaches, holes, placed, selected])
+  const miss = useMemo(() => rockMiss(holes), [holes])
   const line = study.surveys.find(({ id }) => id === survey) ?? null
   const readings = useMemo(() => {
     if (!line) return null
@@ -103,7 +104,11 @@ export function CreekSection({
     <TilePane
       title="Section along the creek"
       className="p-2"
-      help="Holes are moved square onto the creek, so one drilled well off it may not show what is under it. The dashed rock line is a guess between the holes with a rock depth, weighted by distance; it is not a mapped surface."
+      help={`Holes are moved square onto the creek, so one drilled well off it may not show what is under it. The dashed rock line is an estimate: the depth to rock in the holes, near ones counting most, taken off the creek bed.${
+        miss
+          ? ` With each of the ${miss.holes} holes hidden in turn, it was typically ${digits(miss.miss, 1)} m out.`
+          : ''
+      }`}
       heading={
         study.surveys.length > 0 && (
           <label className="flex min-w-0 items-center gap-2 pl-1 text-xs font-medium">

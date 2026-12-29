@@ -4,10 +4,10 @@ import { madeUpDays, madeUpReaches } from './creek'
 import { criticalShear, fallSpeed, motionIn } from './grain'
 import { buildNetwork, nearestOnStem, type Reach } from './network'
 import { renewalDays, runStorage, type Bed, type StorageOptions } from './storage'
-import { exampleStudy, materialOf, readStudy, readWaterTable, rockLevelAt, seasonsOf } from './study'
+import { exampleStudy, materialOf, readStudy, readWaterTable, rockLevelAt, rockMiss, seasonsOf } from './study'
 import { countsOverTime, EXITED, restingByReach, runTransport, summarize, type Release } from './transport'
 import { drawTransport, repeatStorage } from './trials'
-import { normalDepth, normalFlow } from './water'
+import { meanAlong, normalDepth, normalFlow } from './water'
 import { inventory, stayedBySize, zonesBetween } from './zones'
 
 const GOLD = { density: 19320, shape: 0.8 }
@@ -214,6 +214,15 @@ it('draws flow and roughness within the spread asked for', () => {
   }
 })
 
+describe('water along the main creek', () => {
+  it('means by length, and runs faster and deeper in a bigger flow', () => {
+    expect(meanAlong(creek, new Float64Array(creek.reaches.length).fill(2))).toBeCloseTo(2, 9)
+    const [low, high] = [1, 10].map((discharge) => normalFlow(creek, discharge))
+    expect(meanAlong(creek, high.speed)).toBeGreaterThan(meanAlong(creek, low.speed))
+    expect(meanAlong(creek, high.depth)).toBeGreaterThan(meanAlong(creek, low.depth))
+  })
+})
+
 describe('studies', () => {
   const network =
     'reach,x0,y0,x1,y1,length_m,downstream,slope,width_m,manning_n,discharge_fraction,trap\n' +
@@ -229,6 +238,11 @@ describe('studies', () => {
       study.holes[0].elevation - study.holes[0].rock!,
       9,
     )
+    // The depth to rock is what carries between holes: it comes off the ground given.
+    expect(rockLevelAt(study.holes, study.holes[0].x, study.holes[0].y, 100)).toBeCloseTo(100 - study.holes[0].rock!, 9)
+    expect(rockLevelAt([], 0, 0, 100)).toBeNull()
+    expect(rockMiss(study.holes)!.holes).toBe(6)
+    expect(rockMiss(study.holes.slice(0, 1))).toBeNull()
   })
 
   it('needs only the reaches, and places them where the study says', async () => {

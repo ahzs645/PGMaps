@@ -7,18 +7,21 @@ import { Slider } from '@/components/ui/slider'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { ToolbarPopover } from '@/components/ui/toolbar-popover'
 import type { Slice } from '@/lib/drillholes/geometry'
+import { LAYER_REACHES } from '@/lib/drillholes/layers'
 import { REACHES } from '@/lib/drillholes/validation'
 import { formatGrade, scaleOf } from '@/lib/drillholes/grades'
 
 const WIDTHS = [10, 20, 50, 100, 200, 500]
 /** Times the true height. */
-const HEIGHTS = [1, 2, 3, 5]
+const HEIGHTS = [1, 2, 5, 10, 20]
 const SELECT = 'h-8 w-full rounded-md border bg-background px-2 text-xs'
 
 /** The 3D view's settings, behind one button that counts those in force. */
 export function ViewSettings({
   estimate,
   onEstimating,
+  layers,
+  onLayering,
   slice,
   onSlicing,
   onPreset,
@@ -46,6 +49,19 @@ export function ViewSettings({
     | null
     | undefined
   onEstimating: (on: boolean) => void
+  /** The layers' choices, null while they are off, or undefined with too few logs. */
+  layers:
+    | {
+        /** Null until it is picked from how far apart the holes are. */
+        reach: number | null
+        onReach: (reach: number) => void
+        /** Null where no faults are known. */
+        faults: boolean | null
+        onFaults: (step: boolean) => void
+      }
+    | null
+    | undefined
+  onLayering: (on: boolean) => void
   slice: Slice | null
   onSlicing: (on: boolean) => void
   onPreset: (preset: 'orbit' | 'plan' | 'along' | 'across') => void
@@ -64,7 +80,7 @@ export function ViewSettings({
       label="View settings"
       icon={<SlidersHorizontal className="size-3.5" aria-hidden />}
       buttonSize="field"
-      count={Number(!!estimate) + Number(!!slice) + Number(!!onGround) + Number(tall !== 1)}
+      count={Number(!!estimate) + Number(!!layers) + Number(!!slice) + Number(!!onGround) + Number(tall !== 1)}
       align="end"
       width={256}
     >
@@ -127,6 +143,34 @@ export function ViewSettings({
                   </div>
                 )}
               </div>
+            )}
+          </div>
+        )}
+        {layers !== undefined && (
+          <div className="space-y-2">
+            <ToggleRow active={!!layers} label="Layers between holes" onClick={() => onLayering(!layers)} />
+            {layers && (
+              <>
+                <StyledSelect
+                  aria-label="How far layers reach from holes"
+                  value={String(layers.reach ?? '')}
+                  onChange={(event) => layers.onReach(Number(event.target.value))}
+                  className={SELECT}
+                >
+                  {LAYER_REACHES.map((metres) => (
+                    <option key={metres} value={String(metres)}>
+                      Within {metres.toLocaleString('en-CA')} m of holes
+                    </option>
+                  ))}
+                </StyledSelect>
+                {layers.faults !== null && (
+                  <ToggleRow
+                    active={layers.faults}
+                    label="Step beds at mapped faults"
+                    onClick={() => layers.onFaults(!layers.faults)}
+                  />
+                )}
+              </>
             )}
           </div>
         )}

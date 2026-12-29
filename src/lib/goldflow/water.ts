@@ -56,3 +56,8 @@ export function normalFlow({ reaches }: Network, discharge: number, roughness = 
   })
   return { discharge, depth, speed, shear }
 }
+
+/** The mean of a value along the main creek, each reach counting by its length. */
+export function meanAlong({ stem, reaches, length }: Network, values: Float64Array): number {
+  return stem.reduce((sum, reach) => sum + values[reach] * reaches[reach].length, 0) / length
+}

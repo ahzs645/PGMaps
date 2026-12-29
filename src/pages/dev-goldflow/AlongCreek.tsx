@@ -14,6 +14,7 @@ import { SIZES } from './settings'
 const MEASURES = {
   resting: { label: 'Grains at rest', unit: 'grains', color: STATE_LOOK[3].color },
   shear: { label: 'Pull on the bed', unit: 'Pa', color: '#2563eb' },
+  speed: { label: 'Water speed', unit: 'm/s', color: '#0d9488' },
   depth: { label: 'Water depth', unit: 'm', color: '#0891b2' },
   bed: { label: 'Bed level', unit: 'm', color: '#78716c' },
 } as const
@@ -41,7 +42,11 @@ export function AlongCreek({
   const { values, points, low, high } = useMemo(() => {
     const resting = measure === 'resting' ? restingByReach(run, reaches.length, size) : null
     const of = (reach: number) =>
-      resting ? resting[reach] : measure === 'bed' ? reaches[reach].z0 : water[measure as 'shear' | 'depth'][reach]
+      resting
+        ? resting[reach]
+        : measure === 'bed'
+          ? reaches[reach].z0
+          : water[measure as 'shear' | 'speed' | 'depth'][reach]
     const read = stem.map((reach) => of(reach) ?? NaN)
     const known = read.filter(Number.isFinite)
     const top = Math.max(...known, Number.EPSILON)

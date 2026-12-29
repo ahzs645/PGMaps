@@ -17,6 +17,8 @@ import {
   type Slice,
 } from '@/lib/drillholes/geometry'
 import { uncovered, type Span } from '@/lib/drillholes/intervals'
+import { cutOf, faultLines, type LayerModel, type Solid } from '@/lib/drillholes/layers'
+import type { Barrier } from '@/lib/drillholes/spread'
 import { gradeField, sectionOf, type GradeField, type Shell } from '@/lib/drillholes/shells'
 
 /** A coloured stretch of a hole. */
@@ -43,11 +45,21 @@ interface Estimate {
   solid: boolean
 }
 
+interface Layered {
+  model: LayerModel
+  /** The bodies and looks of its layers, in their order. */
+  solids: readonly Solid[]
+  looks: readonly { color: string; sure: boolean }[]
+  faults: readonly Barrier[]
+}
+
 export interface HolesScene {
   /** Colours every hole; what has no bar is drawn as a thin grey path. */
   paint: (selected: string, barsOf: (hole: PlacedHole) => readonly Bar[]) => void
   /** Draws the chance of one grade: surfaces from the least chance up, once worked out, or a slice's cut. */
   estimate: (estimate: Estimate | null) => void
+  /** Draws layers between holes: whole bodies, or a slice's cut through them. */
+  layers: (layers: Layered | null) => void
   slice: (slice: Slice | null) => void
   mark: (at: Place | null) => void
   /** The spot under the pointer in the log or here: a dot of constant size. */
@@ -112,6 +124,9 @@ const RIM_SHADE = 0.6
 const FACE_OPACITY = 0.75
 /** A cut shows chances from here, faintly, and all of `LIKELY` and up plainly. */
 const LEAST_SHOWN = 0.2
+/** How solid a layer is, and one its check does not bear out. A slice's cut hides nothing, so it is plainer. */
+const LAYER_OPACITY = { body: 0.5, bodyFaint: 0.12, cut: 0.8, cutFaint: 0.25 }
+const FAULT_COLOR = '#1f2937'
 const OPENING_VIEW = new THREE.Vector3(0.75, 0.42, 1).normalize()
 const UP = new THREE.Vector3(0, 1, 0)
 
@@ -167,6 +182,9 @@ export function mountHolesScene(
   let earth: Surface | null = null
   const shells = new THREE.Group()
   scene.add(shells)
+  let layered: Layered | null = null
+  const strata = new THREE.Group()
+  scene.add(strata)
   let face: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null
   let bars: THREE.InstancedMesh | null = null
   let cores: THREE.LineSegments | null = null
@@ -562,6 +580,47 @@ export function mountHolesScene(
     })
   }
 
+  const dropStrata = () => {
+    for (const { geometry, material } of strata.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) {
+      geometry.dispose()
+      material.dispose()
+    }
+    strata.clear()
+  }
+  const placeStrata = () => {
+    dropStrata()
+    if (!layered) return
+    const { model, solids, looks, faults } = layered
+    const count = model.layers.length
+    model.layers.forEach((layer, index) => {
+      const { positions, indices } = shown ? cutOf(model, layer, shown) : solids[index]
+      if (!indices.length) return
+      const { color, sure } = looks[index]
+      const geometry = new THREE.BufferGeometry()
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+      geometry.setIndex(new THREE.BufferAttribute(indices, 1))
+      geometry.computeVertexNormals()
+      const look = { color, side: THREE.DoubleSide, transparent: true, depthWrite: false }
+      const material = shown
+        ? new THREE.MeshBasicMaterial({ ...look, opacity: LAYER_OPACITY[sure ? 'cut' : 'cutFaint'] })
+        : new THREE.MeshLambertMaterial({ ...look, opacity: LAYER_OPACITY[sure ? 'body' : 'bodyFaint'] })
+      const depth = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true })
+      // The deepest first, each by its nearest face only, so one shows through another but not through itself.
+      for (const [step, each] of (shown ? [material] : [depth, material]).entries()) {
+        const mesh = new THREE.Mesh(geometry, each)
+        mesh.frustumCulled = false
+        mesh.renderOrder = (count - index + step / 2) / (count + 2)
+        strata.add(mesh)
+      }
+    })
+    const lines = faultLines(model, faults, shown)
+    if (!lines.length) return
+    const traces = segments([...lines], new THREE.LineBasicMaterial({ color: FAULT_COLOR }))
+    traces.frustumCulled = false
+    traces.renderOrder = 1
+    strata.add(traces)
+  }
+
   const dropFace = () => {
     if (!face) return
     scene.remove(face)
@@ -625,6 +684,7 @@ export function mountHolesScene(
     // A slice shows the cut itself: surfaces in front of it would hide it.
     shells.visible = !next
     placeFace()
+    placeStrata()
     ghosts.visible = !!next
     const planes = next
       ? [1, -1].map((side) => {
@@ -713,6 +773,11 @@ export function mountHolesScene(
       placeFace()
       draw()
     },
+    layers: (next) => {
+      layered = next
+      placeStrata()
+      draw()
+    },
     slice,
     mark: (at) => {
       marked = at
@@ -738,6 +803,7 @@ export function mountHolesScene(
       ghosts.scale.y = tall
       if (landMesh) landMesh.scale.y = tall
       shells.scale.y = tall
+      strata.scale.y = tall
       if (face) face.scale.y = tall
       limit()
       if (ids.size) {
@@ -821,6 +887,7 @@ export function mountHolesScene(
       orbit.dispose()
       dropBars()
       dropShells()
+      dropStrata()
       dropFace()
       dropGrid()
       dropLand()

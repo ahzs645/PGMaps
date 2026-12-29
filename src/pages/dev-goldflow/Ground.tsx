@@ -185,6 +185,8 @@ export function Ground({
               mark={mark}
               pointing={pointing}
               onPick={pick}
+              faults={study.faults}
+              located={study.located}
             />
           ),
           section: <CreekSection study={study} selected={selected} onSelect={onSelect} />,

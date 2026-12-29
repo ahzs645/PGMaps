@@ -12,6 +12,14 @@ import type { Flow } from '@/lib/goldflow/water'
 import { CreekMap, type ReachLook } from './CreekMap'
 import { digits, FIELD, flatPlace, flowText, RAMP, rampColor, STATE_LOOK, timeText } from './look'
 
+/** What the creek can be coloured by. */
+const SHADES = {
+  resting: { label: 'Grains at rest at the end', unit: '', places: 0 },
+  speed: { label: 'Water speed', unit: 'm/s', places: 2 },
+  depth: { label: 'Water depth', unit: 'm', places: 2 },
+  shear: { label: 'Pull on the bed', unit: 'Pa', places: 1 },
+} as const
+
 /** Seconds a whole run takes to play. */
 const PLAY_S = 20
 
@@ -70,7 +78,7 @@ export function FlowMap({
 }) {
   const duration = run.times[run.times.length - 1]
   const [clock, setClock] = useState({ time: duration, playing: false })
-  const [shade, setShade] = useState<'resting' | 'shear'>('resting')
+  const [shade, setShade] = useState<keyof typeof SHADES>('resting')
   const { playing } = clock
   const time = Math.min(clock.time, duration)
   useEffect(() => {
@@ -86,20 +94,17 @@ export function FlowMap({
   }, [playing, duration])
 
   const { values, most } = useMemo(() => {
-    const found = shade === 'shear' ? water.shear : restingByReach(run, study.network.reaches.length, size)
+    const found = shade === 'resting' ? restingByReach(run, study.network.reaches.length, size) : water[shade]
     return { values: found, most: Math.max(0, ...found) }
   }, [shade, water, run, study, size])
   const look = useCallback<ReachLook>(
     (reach) => ({
       color: rampColor(most ? values[reach] / most : 0),
-      rows: [
-        shade === 'shear'
-          ? ['Pull on the bed', `${digits(values[reach], 1)} Pa`]
-          : ['Grains at rest at the end', digits(values[reach])],
-      ],
+      rows: [[SHADES[shade].label, `${digits(values[reach], SHADES[shade].places)} ${SHADES[shade].unit}`.trim()]],
     }),
     [values, most, shade],
   )
+  const { label, unit, places } = SHADES[shade]
   return (
     <TilePane
       title="Map"
@@ -113,11 +118,14 @@ export function FlowMap({
           <StyledSelect
             aria-label="Colour the creek by"
             value={shade}
-            onChange={(event) => setShade(event.target.value === 'shear' ? 'shear' : 'resting')}
+            onChange={(event) => setShade(event.target.value as keyof typeof SHADES)}
             className={`${FIELD} w-44 min-w-0`}
           >
-            <option value="resting">Grains at rest at the end</option>
-            <option value="shear">Pull on the bed</option>
+            {Object.entries(SHADES).map(([key, { label }]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
           </StyledSelect>
         </label>
       }
@@ -132,10 +140,10 @@ export function FlowMap({
                 items: STATE_LOOK.slice(1, 5).map((item) => ({ ...item, shape: 'dot' as const })),
                 scale: {
                   colors: RAMP,
-                  label: shade === 'shear' ? 'Pull on the bed (Pa)' : 'At rest at the end',
+                  label: unit ? `${label} (${unit})` : label,
                   minLabel: '0',
-                  maxLabel: digits(most, most < 10 ? 1 : 0),
-                  description: `Creek colours from 0 to ${digits(most, 1)}`,
+                  maxLabel: digits(most, most < 10 ? places : 0),
+                  description: `Creek colours from 0 to ${digits(most, places)}`,
                 },
               }}
             />

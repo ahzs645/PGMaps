@@ -155,6 +155,32 @@ These rules are PGMaps' own. Do not port code from GPL drillhole tools
 - **Highest sample** colours the map from every assay in the package. It reads
   them all once, the first time a metal is chosen.
 
+## Layers between holes
+
+`layers.ts` (its worker beside it, `spread.ts` for the interpolation) carries named layers from hole to hole, the way
+the British Geological Survey's national model does: name the bed in each log, then fill in between, with faults where
+they are mapped. The method here is our own and far plainer.
+
+- **A bed is a name met once per hole**, in the same order down most holes, in at least three holes and a tenth of
+  them. In most reports the names are rock types that come again and again; those are never joined up, and only the
+  loose ground is drawn.
+- **Inverse squared distance** (Shepard 1968) from the nearest 12 holes, out to the chosen reach, where at least two
+  speak, and only in the ground the holes surround. Loose ground goes by its **thickness below the ground**, rock beds by their **level**. Thickness was
+  chosen in a trial that hid one hole at a time: at Cow Mountain (602 holes) it missed by a median 1.6 m against
+  2.1 m for level, at Mink Creek by 2.4 against 20.4 m (41 holes) and 2.4 against 11.8 m (17 holes). The page's own
+  figures run a little higher, because it hides the rest of the pad too.
+- **A hole that stops short is a limit**, not a missing value: the bed must lie below its end. So is a bed worn away
+  at the rock surface. Holes that pass through where a bed should be thin it out.
+- **Rock beds step at mapped faults**; loose ground lies over them. The faults are the Province's
+  (`mapped.ts`, `GEOL_FAULT_LINE` on DataBC, read only once layers are asked for) and are taken as upright. The
+  request carries a box rounded out to 0.05°, never a hole's place. The rock unit mapped at the chosen hole comes the
+  same way.
+- **Check it by hiding holes** (`LayerCheck`): each hole in turn with any within 10 m, so twins do not flatter it. The
+  note gives each layer's median miss. A layer is drawn faint where fewer than five holes could be checked or one
+  average for every hole did as well. Do not drop the figures: in folded ground a bed can be tens of metres out.
+- After changing the rules, run `npx tsx scripts/drillholes/check-layers.ts /path/to/package.zip`. It prints totals by
+  report, no holes.
+
 ## Reading the 3D view and the log
 
 - **The key lists only what the holes shown have**, and names a direction only when
@@ -233,7 +259,7 @@ the open hole share one bar; what colours the map is in the map's own title bar.
 - `src/lib/drillholes/package.ts` reads and checks a package, `sites.ts` turns it
   into map records and logs (both free of DOM access), `packageStore.ts` keeps it.
 - `src/lib/drillholes/intervals.ts`, `grades.ts`, `checks.ts`, `geometry.ts`, `ground.ts`, `depthView.ts`,
-  `estimate.ts`, `shells.ts` (each run in a worker beside it) and `summary.ts` hold the rules
+  `estimate.ts`, `shells.ts`, `layers.ts` (each run in a worker beside it) and `summary.ts` hold the rules
   above, tested in `analysis.test.ts` and `summary.test.ts`.
 - `src/pages/dev-drillholes/` holds the opening screen and the explorer:
   `HoleBar.tsx` and `Findings.tsx` (the open record and its warnings),

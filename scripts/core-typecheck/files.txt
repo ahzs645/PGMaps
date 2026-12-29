@@ -901,8 +901,11 @@ src/lib/drillholes/estimate.ts
 src/lib/drillholes/geometry.ts
 src/lib/drillholes/grades.ts
 src/lib/drillholes/intervals.ts
+src/lib/drillholes/layers.ts
+src/lib/drillholes/mapped.ts
 src/lib/drillholes/package.ts
 src/lib/drillholes/sites.ts
+src/lib/drillholes/spread.ts
 src/lib/drillholes/summary.ts
 src/lib/drillholes/validation.ts
 src/lib/goldflow/bed.ts
