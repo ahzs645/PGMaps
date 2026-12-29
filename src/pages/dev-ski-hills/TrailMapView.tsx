@@ -75,16 +75,29 @@ const NOTHING: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features
 const OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 const GLYPHS = 'https://tiles.basemaps.cartocdn.com/fonts/{fontstack}/{range}.pbf'
 
-/** A decoded picture, held until the next one has arrived: the lines never lie over another picture's ground. */
-function usePicture(picture: TrailPicture | null, style: PicturePainting) {
-  const [shown, setShown] = useState<{ picture: TrailPicture; style: PicturePainting; image: HTMLImageElement } | null>(
-    null,
-  )
+/** What a picture is of: the hill as it is in one season, with that season's pictures. */
+interface Subject {
+  map: TrailMap
+  hill: SkiHill
+  items: readonly SkiItem[]
+}
+
+/**
+ * A decoded picture and what it is of, held until the next one has arrived: the lines never lie over another picture's
+ * ground, and a change of season does not blank the page.
+ */
+function usePicture(picture: TrailPicture | null, style: PicturePainting, of: Subject | null) {
+  const [shown, setShown] = useState<{
+    picture: TrailPicture
+    style: PicturePainting
+    image: HTMLImageElement
+    of: Subject
+  } | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [tries, setTries] = useState(0)
   const url = picture && trailPictureUrl(picture.images[style])
   useEffect(() => {
-    if (!picture || !url) return
+    if (!picture || !url || !of) return
     let gone = false
     const image = new Image()
     image.src = url
@@ -92,7 +105,7 @@ function usePicture(picture: TrailPicture | null, style: PicturePainting) {
       () => {
         if (gone) return
         setFailed(null)
-        setShown({ picture, style, image })
+        setShown({ picture, style, image, of })
       },
       () => {
         if (!gone) setFailed(url)
@@ -101,7 +114,7 @@ function usePicture(picture: TrailPicture | null, style: PicturePainting) {
     return () => {
       gone = true
     }
-  }, [picture, style, url, tries])
+  }, [picture, style, of, url, tries])
   return {
     shown,
     failed: failed !== null && failed === url,
@@ -443,7 +456,8 @@ export function TrailMapView({
   posterSource: PosterSource
   /** Whether the poster is asked for; the address holds it. */
   posterOpen: boolean
-  onPoster: (open: boolean) => void
+  /** Left out in summer: a poster is painted with snow on the ground. */
+  onPoster?: (open: boolean) => void
   /** The street map's font server, which the page has already read. */
   glyphs?: StyleSpecification['glyphs']
   /** The way back to the ground map. */
@@ -464,7 +478,8 @@ export function TrailMapView({
   const wanted = map && (open.item === id ? open.id : pictureFor(map, id, open.id))
   if (wanted && (open.item !== id || open.id !== wanted)) setOpen({ id: wanted, item: id })
   const picture = map?.pictures.find((each) => each.id === wanted) ?? null
-  const baked = usePicture(posterOpen ? null : picture, paintingFor(style, light))
+  const of = useMemo(() => map && { map, hill, items }, [map, hill, items])
+  const baked = usePicture(posterOpen ? null : picture, paintingFor(style, light), of)
   const { failed, retry: again } = baked
   const [way, setWay] = useState('best')
   // Sharp enough to print and to read when enlarged; a phone has neither the memory nor the screen for it.
@@ -480,11 +495,11 @@ export function TrailMapView({
         image: poster.poster.images,
         colors: POSTER_PAGE,
         light: 'day' as PictureLight,
+        of: { hill, items },
       }
-    : map &&
-      baked.shown && {
+    : baked.shown && {
         ...baked.shown,
-        colors: map.colors[baked.shown.style],
+        colors: baked.shown.of.map.colors[baked.shown.style],
         light: paintedLight(baked.shown.style),
       }
   const [firstGlyphs] = useState(glyphs)
@@ -506,7 +521,13 @@ export function TrailMapView({
     )
   const lost = shown && (!posterOpen || poster.ready) && selected && !pictureShows(shown.picture, selected)
   return (
-    <div className="h-full" data-testid="ski-trail-map" data-picture={shown?.picture.id} data-light={shown?.light}>
+    <div
+      className="h-full"
+      data-testid="ski-trail-map"
+      data-picture={shown?.picture.id}
+      data-light={shown?.light}
+      data-season={shown?.of.hill.season ?? 'winter'}
+    >
       <MapView
         className={bare ? BARE_MAP : undefined}
         styles={styles}
@@ -534,30 +555,30 @@ export function TrailMapView({
       >
         {shown && (
           <Picture
-            key={`${shown.picture.id}:${shown.picture.bearing}`}
+            key={`${shown.of.hill.season ?? 'winter'}:${shown.picture.id}:${shown.picture.bearing}`}
             picture={shown.picture}
             image={shown.image}
             colors={shown.colors}
             night={shown.light === 'night'}
-            hill={hill}
-            items={items}
+            hill={shown.of.hill}
+            items={shown.of.items}
             selected={selected}
             isMobile={isMobile}
             {...rest}
           />
         )}
-        {map && !bare && (
+        {map && !bare && (onPoster || map.pictures.length > 1) && (
           <div className="absolute left-3 top-[calc(var(--map-mobile-toolbar-height,0px)_+_3.75rem)] z-10 max-w-[calc(100%-5rem)] space-y-1.5 md:left-auto md:right-14 md:top-2">
             <div className="w-72 max-w-full rounded-md bg-background shadow-sm">
               <SegmentedControl
                 label="Picture"
                 options={[
                   ...map.pictures.map(({ id: each }) => ({ value: each, label: PICTURE_NAMES[each] })),
-                  { value: 'poster' as const, label: PICTURE_NAMES.poster },
+                  ...(onPoster ? [{ value: 'poster' as const, label: PICTURE_NAMES.poster }] : []),
                 ]}
                 value={posterOpen ? 'poster' : (wanted ?? 'hill')}
                 onChange={(next) => {
-                  onPoster(next === 'poster')
+                  onPoster?.(next === 'poster')
                   if (next !== 'poster') setOpen({ id: next, item: id })
                 }}
               />
@@ -611,7 +632,10 @@ export function TrailMapView({
           </p>
         )}
         {snowfall && !posterOpen && <SkiSnowfall />}
-        {shown && !posterOpen && !bare && legend(looking(shown.picture.bearing), legendHill(hill, shown.picture))}
+        {shown &&
+          !posterOpen &&
+          !bare &&
+          legend(looking(shown.picture.bearing), legendHill(shown.of.hill, shown.picture))}
         {children}
       </MapView>
     </div>

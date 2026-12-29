@@ -61,8 +61,8 @@ def tidy(ok, x, y):
 class Page:
     """One picture's layout. `only` chooses the view by those runs alone, for a closer second picture."""
 
-    def __init__(p, name, only=None, width=2400, most=1130):
-        h = p.h = Hill(name, only)
+    def __init__(p, name, only=None, width=2400, most=1130, summer=False):
+        h = p.h = Hill(name, only, summer)
         v = p.v = choose(h)
         p.closer = only is not None
         p.W = width
@@ -181,6 +181,8 @@ class Page:
 
     def unclear(p):
         """Runs this page does not show: those mostly hidden, and those that cannot be told apart where four or more meet."""
+        if not p.h.whole["runs"]:
+            return []
         ids, world, page, ok = [], [], [], []
         for r in p.h.whole["runs"]:
             for q in r["parts"]:

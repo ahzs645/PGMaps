@@ -13,6 +13,7 @@
     "boundarySign": "plain",
     "treesShown": null,
     "nightSkiing": null,
+    "summer": null,
     "build": {
       "boundary": 1133346229,
       "box": [53.95, -122.902, 53.976, -122.84],

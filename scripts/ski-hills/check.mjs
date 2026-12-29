@@ -48,6 +48,23 @@ const server = await createServer({
 const load = (file) => server.ssrLoadModule('/' + file)
 const web = (file) => load('src/pages/dev-ski-hills/' + file + '.ts')
 const results = []
+
+/** The summer files belong together: every trail and lift is on the painted map, and the lifts said to run are the hill's. */
+function checkSummer({ id, summer, summerUrl, summerTrailMapUrl }, map) {
+  const { trails, liftTops, osmDate } = json(summerUrl.slice(1))
+  const painted = json(summerTrailMapUrl.slice(1))
+  const [whole] = painted.pictures
+  const ids = (of) => of.map((one) => one.id).sort()
+  const again = id + ' summer: run build_summer.py, then build_trail_map.py --summer'
+  assert.equal(painted.osmDate, osmDate, again)
+  assert.deepEqual(Object.keys(whole.runs).sort(), ids(trails), again)
+  assert.deepEqual(Object.keys(whole.lifts).sort(), ids(map.lifts), again)
+  assert.deepEqual(Object.keys(liftTops).sort(), ids(map.lifts), again)
+  for (const trail of trails) assert.equal(whole.runs[trail.id].parts.length, trail.parts.length, again)
+  for (const { images } of painted.pictures)
+    for (const image of Object.values(images)) assert(readFileSync(data + '/' + image).length > 0)
+  for (const lift of summer?.lifts ?? []) assert(ids(map.lifts).includes(lift), id + ' has no summer lift ' + lift)
+}
 try {
   const { HILLS, hillById } = await web('hills')
   const { skiDestinations } = await web('skiDestinations')
@@ -122,6 +139,7 @@ try {
     assert.equal(trailMap.osmDate, map.osmDate, id + ' trail map is older than its runs: run build_trail_map.py')
     for (const { images } of trailMap.pictures)
       for (const image of Object.values(images)) assert(readFileSync(data + '/' + image).length > 0)
+    checkSummer(entry, map)
     const buffer = readFileSync(entry.treesUrl.slice(1))
     const forest = readForest(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength))
     expected.set('map trees', sha(buffer))

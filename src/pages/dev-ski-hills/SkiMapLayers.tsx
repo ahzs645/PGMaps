@@ -103,6 +103,7 @@ const ratingPaint: Expression = [
   UNRATED_COLOR,
 ]
 const CLOSED: maplibregl.ExpressionFilterSpecification = ['==', ['get', 'closed'], true]
+const ARROWS: maplibregl.ExpressionFilterSpecification = ['all', ['!', CLOSED], ['==', ['get', 'arrows'], true]]
 const named = (from: number): Filter => ['any', ['get', 'named'], ['>=', ['zoom'], from]] as Filter
 const isOne = (ids: readonly string[]): Filter => ['in', ['get', 'id'], ['literal', [...ids]]]
 /**
@@ -331,10 +332,8 @@ function addLayers(
       type: 'symbol',
       source: 'ski-runs',
       minzoom: 14,
-      filter: ['!', CLOSED],
+      filter: ARROWS,
       layout: {
-        // Nordic way order records a survey path, not a permitted travel direction.
-        visibility: hill.nordic ? 'none' : 'visible',
         'symbol-placement': 'line',
         'symbol-spacing': 60,
         'icon-image': 'ski-arrow',
@@ -547,10 +546,7 @@ function paintState(map: maplibregl.Map, selected: SkiItem | null, ratings: Read
   map.setPaintProperty('ski-run-case', 'line-opacity', strength(0.9))
   map.setPaintProperty('ski-run-name', 'text-opacity', strength(1))
   map.setPaintProperty('ski-run-badge', 'icon-opacity', strength(1))
-  map.setFilter(
-    'ski-run-arrow',
-    kept.length ? ['all', ['!', CLOSED], ['in', ['get', 'rating'], ['literal', kept]]] : ['!', CLOSED],
-  )
+  map.setFilter('ski-run-arrow', kept.length ? ['all', ARROWS, ['in', ['get', 'rating'], ['literal', kept]]] : ARROWS)
   // A closed run is marked on the whole hill too, as many as there is room for.
   map.setPaintProperty('ski-closed-badge', 'icon-opacity', strength(1))
 }
