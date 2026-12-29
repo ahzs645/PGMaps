@@ -8,7 +8,7 @@ import { filmNote, sceneSky } from './core/film'
 describe('Reconstructed ride', () => {
   it('measures riding lines only, excluding unlocated cuts and trucks', () => {
     const profile = profileForRide((lng, lat) => lat * 2 + lng)
-    expect(miles(rideLength)).toBe('498 mi')
+    expect(miles(rideLength)).toBe('514 mi')
     expect(profile.length).toBeGreaterThan(1600)
     expect(profile[0].x).toBe(0)
     expect(profile.at(-1)?.x).toBe(rideLength)
@@ -32,7 +32,9 @@ describe('Reconstructed ride', () => {
         expect(loc.fraction, stop.id).toBeCloseTo(fraction)
         const next = replayAt(time)
         expect(next.index, stop.id).toBe(index)
-        expect(next.fraction, stop.id).toBeCloseTo(['mina', 'tonopah', 'cemetery'].includes(stop.id) ? 1 : fraction)
+        expect(next.fraction, stop.id).toBeCloseTo(
+          ['mina', 'table', 'tonopah', 'cemetery', 'sand'].includes(stop.id) ? 1 : fraction,
+        )
       }
     }
     for (let t = 0; t <= FILM_DURATION; t += 0.5) {
@@ -45,6 +47,18 @@ describe('Reconstructed ride', () => {
   })
 })
 describe('Chapter cuts and frame subjects', () => {
+  it('ties road views and cuts to their own frame while keeping the travel order', () => {
+    expect(replayAt(843)).toMatchObject({ lng: -119.0174, lat: 38.6543 })
+    expect(replayAt(2082)).toMatchObject({ lng: -115.7644, lat: 36.0041 })
+    expect(replayAt(996).index).toBeGreaterThan(replayAt(992).index)
+    expect(replayAt(1001).index).toBeGreaterThan(replayAt(1021).index)
+    expect(replayAt(1001)).toMatchObject({ stop: { id: 'table' }, moving: false })
+    expect(sceneSky(replayAt(995), 995)).toBe('night')
+    expect(sceneSky(replayAt(996), 996)).toBe('morning')
+    expect(replayAt(1260)).toMatchObject({ lng: -116.91478, lat: 37.10903 })
+    expect(replayAt(1263)).toMatchObject({ stop: { id: 'sand' }, moving: false })
+    expect(replayAt(1275)).toMatchObject({ lng: -116.72583, lat: 36.9371 })
+  })
   it('respects the subject even when the continuous track is already moving', () => {
     expect(routeShot(1100, 'clown', false)?.id).toBe('cemetery')
     expect(routeShot(1100, 'clown', true)?.id).toBe('clown')

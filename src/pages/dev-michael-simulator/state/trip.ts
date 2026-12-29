@@ -4,7 +4,7 @@ import * as Effect from 'effect/Effect'
 import { freshRun, type Run } from '../core/drive'
 import { DEPARTURE } from '../core/trip'
 
-export type Elevations = { at: (lng: number, lat: number) => number; data: Uint8ClampedArray }
+export type Elevations = { at: (lng: number, lat: number) => number; data: Uint8ClampedArray; fine?: Uint16Array }
 export type Camera = 'Chase' | 'Driver' | 'Drone' | 'Side'
 export type Panel =
   | 'pause'

@@ -24,10 +24,10 @@ describe('Frame map references', () => {
   const byId = new Map(file.features.map((f) => [f.id, f]))
 
   it('covers every stop with dated, bounded subject pins in one GIS layer', () => {
-    expect(frameTimes).toHaveLength(130)
+    expect(frameTimes).toHaveLength(155)
     expect(frameTimes).toEqual([...new Set(frameTimes)].sort((a, b) => a - b))
     expect(new Set(references.map((r) => r.id))).toEqual(new Set(stops.map((s) => s.id)))
-    expect(file.features).toHaveLength(139)
+    expect(file.features).toHaveLength(171)
     expect(byId.size).toBe(references.length)
     const { layers, warnings } = layersFromGeoJson(file, { name: 'review' })
     expect(warnings).toEqual([])
@@ -89,6 +89,13 @@ describe('Personal frame links', () => {
   const check: FrameLink = { ...mark, id: 'check', x: 100, y: 0, use: 'check' }
   const other: FrameLink = { ...fit, id: 'adjacent', time: 88.124 }
   const marks = [mark, fit, check, other]
+  it('never reuses a projected area as an input to the camera that located it', () => {
+    const projected: FrameLink = { ...mark, projected: true }
+    expect(importLinks(linkFile([projected]))).toEqual([projected])
+    const circular: FrameLink = { ...projected, use: 'control' }
+    expect(userPairs([circular], circular.time, 800, 450, () => 0).pairs).toHaveLength(0)
+    expect(() => importLinks(linkFile([circular]))).toThrow(/invalid/)
+  })
   it('keeps subsecond marks in GeoJSON and merges repeatedly without replacing local edits', () => {
     const text = linkFile(marks)
     const copy = importLinks(text)

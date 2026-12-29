@@ -106,6 +106,14 @@ describe('Frame estimates', () => {
     expect(() => readTripCameras(text.replace('"k2": 0.05', '"k2": null'), full)).toThrow(/radial/)
   })
 
+  it('keeps the lens origin of a cropped wide-angle picture in the shared camera format', () => {
+    const cropped = { ...pose, k1: -0.18, k2: 0.05, shiftX: 0.17, shiftY: -0.12 }
+    const [saved] = readTripCameras(cameraFile([cameraCaseAt({ time, pose: cropped })]), small)
+    expect(sameCamera(saved.pose, cropped)).toBe(true)
+    expect(sameCamera(saved.pose, { ...cropped, shiftY: 0 })).toBe(false)
+    expect(actualHFov(saved.pose)).toBeCloseTo(actualHFov(cropped))
+  })
+
   it('retains lens endpoints and recognises a full turn as north', () => {
     for (const degrees of [3, 150]) {
       const original = { ...pose, bearing: 360, focalPx: focalAt(full.width, degrees) }

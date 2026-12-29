@@ -98,7 +98,8 @@ const visits = stops.map((stop) => southbound[stop.id] ?? [stop.at, stop.until])
 export const epilogue = { garage: 2388, flashback: 2395.6, return: 2400.3, test: 2446, outtake: 2458.6 }
 
 const montage: Array<[number, StopId]> = [
-  [1008, 'goldpoint'],
+  [1001, 'table'],
+  [1007, 'goldpoint'],
   [1014, 'goldfield'],
   [1019, 'gem'],
   [1020, 'mina'],
@@ -121,30 +122,45 @@ const pauses: Partial<Record<StopId, Pause[]>> = {
   descent: [[0.47, 142, 148]],
   storm: [[0.4, 496, 505]],
   ludwig: [[0.26, 710, 718]],
-  walker: [[0.39, 827, 841]],
+  walker: [
+    [0.51, 827, 841],
+    [alongLeg(indexOf('walker'), [-119.0174, 38.6543]), 843, 843],
+  ],
+  beatty: [[alongLeg(indexOf('beatty'), [-116.72583, 36.9371]), 1275, 1276]],
+  winch: [[alongLeg(indexOf('winch'), [-115.7644, 36.0041]), 2082, 2082]],
 }
 type Cue = { time: number; index: number; fraction: number; cut: boolean; anchor: number }
 const cues: Cue[] = montage.map(([time, id]) => ({ time, index: indexOf(id), fraction: 1, cut: true, anchor: time }))
 const segments = stops.map((stop, index) => {
   const [at, until] = visits[index]
-  const cut = legs[index].edit || (!stop.approach && !legs[index].transfer)
-  const jump = (at >= 1008 && at < 1104) || at >= 2304
+  const cut = legs[index].edit || stop.id === 'sand' || (!stop.approach && !legs[index].transfer)
+  const jump = (at >= 1001 && at < 1104) || at >= 2304
   const points: Array<[number, number]> = []
   if (!jump) {
     // The cemetery shot is a montage cut. It has no separate departure cue.
     if (index && !cut) points.push([0, stop.id === 'clown' ? stops[index - 1].at : visits[index - 1][1]])
     for (const [fraction, arrive, leave] of pauses[stop.id] ?? []) {
-      cues.push(
-        { time: arrive, index, fraction, cut: false, anchor: arrive },
-        { time: leave, index, fraction, cut: false, anchor: arrive },
-      )
-      points.push([fraction, arrive], [fraction, leave])
+      cues.push({ time: arrive, index, fraction, cut: false, anchor: arrive })
+      points.push([fraction, arrive])
+      if (leave > arrive) {
+        cues.push({ time: leave, index, fraction, cut: false, anchor: arrive })
+        points.push([fraction, leave])
+      }
     }
     cues.push({ time: at, index, fraction: 1, cut, anchor: at })
     if (until !== at) cues.push({ time: until, index, fraction: 1, cut: false, anchor: at })
   }
   points.push([1, at])
   return points
+})
+// These two seconds look down the road before the edit returns to
+// the lakebed. Do not count this distance twice in Drive.
+cues.push({
+  time: 1259.5,
+  index: indexOf('belt'),
+  fraction: alongLeg(indexOf('belt'), [-116.91478, 37.10903]),
+  cut: true,
+  anchor: 1259.5,
 })
 cues.sort((a, b) => a.time - b.time)
 

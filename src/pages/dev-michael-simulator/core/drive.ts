@@ -426,9 +426,13 @@ export function restoreRun(value: unknown): Run {
   // Named stops survive refinements to travel order. Early local v1 saves
   // used only an array index, with the mill between Mina and Tonopah.
   if (save.stop !== undefined) {
-    const i = stops.findIndex((s) => s.id === save.stop)
+    // The poster's Luning detour was replaced by the filmed road near Mina.
+    const id = save.stop === 'luning' ? 'table' : save.stop
+    const i = stops.findIndex((s) => s.id === id)
     if (i < FIRST_STOP) throw Error('Unknown stop')
     r.index = i
+  } else if (r.index >= indexOf('hawthorne') && r.index <= indexOf('table')) {
+    r.index = indexOf((['basin', 'hawthorne', 'table', 'mina'] as const)[r.index - indexOf('hawthorne')])
   } else if (r.index === indexOf('tonopah')) r.index = indexOf('ore')
   else if (r.index > indexOf('tonopah') && r.index <= indexOf('ore')) r.index--
   r.distance = finite('distance', 0, stops[r.index].approach)

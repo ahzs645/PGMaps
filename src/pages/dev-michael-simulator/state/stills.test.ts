@@ -34,6 +34,29 @@ describe('Offline frame files', () => {
     registry.dispose()
   })
 
+  it('offers optional estimates only for exact frames inside the same ZIP', async () => {
+    const registry = registryForPhotos()
+    const { open } = registry.get(stillsReaderAtom)
+    const pack = async (file: string) =>
+      open(
+        await archive({
+          [fileName(first)]: signature,
+          'Trip review cameras.json': new TextEncoder().encode(file),
+        }).arrayBuffer(),
+      )
+    const estimates = JSON.stringify({
+      format: 'pgmaps-photo-cameras-v1',
+      cases: [second, first].map((t) => ({
+        photo: 'trip-frame-' + t * 1000 + 'ms',
+        pose: { lng: -117, lat: 37, alt: 1250, bearing: 30, pitch: -10, roll: 3, hfov: 78, source: 'review-candidate' },
+      })),
+    })
+    expect((await pack(estimates)).estimates?.map((c) => c.time)).toEqual([first])
+    expect((await pack('not JSON')).estimates).toBeUndefined()
+    expect((await pack('x'.repeat(256001))).times).toEqual([first])
+    registry.dispose()
+  })
+
   it('skips deflated entries, incorrect signatures, oversized files and unexpected names, without losing a valid pack', async () => {
     const registry = registryForPhotos()
     const tooLarge = new Uint8Array(2_000_001)

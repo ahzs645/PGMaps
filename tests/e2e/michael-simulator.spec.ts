@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 // Generate a valid photo in memory. These tests never need the source footage.
-async function chooseStills(page: Page, times = [1038, 1100]) {
+async function chooseStills(page: Page, times = [1038, 1100], estimates?: Buffer) {
   const data = await page.evaluate(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 640
@@ -39,6 +39,7 @@ async function chooseStills(page: Page, times = [1038, 1100]) {
   })
   const jpg = Buffer.from(data, 'base64')
   const files = Object.fromEntries(times.map((t) => ['frames/' + t + '.jpg', jpg]))
+  if (estimates) files['Trip review cameras.json'] = estimates
   const bytes = zipSync(files, { level: 0 })
   await page
     .getByLabel('Open matched stills')
@@ -68,7 +69,7 @@ test('a frame link opens its specified subject, saves a holdout and restores it 
   const path = await (await pending).path()
   const bytes = await readFile(path)
   const geo = JSON.parse(bytes.toString('utf8'))
-  expect(geo.features.length).toBeGreaterThan(139)
+  expect(geo.features.length).toBeGreaterThan(171)
   expect(geo.features.at(-1)).toMatchObject({
     properties: { time: 1038, use: 'check', title: 'Distant peak' },
     geometry: { coordinates: [-117.1001, 37.215] },
@@ -141,7 +142,7 @@ test('on a phone, pitching a practice tent leaves the drive checkpoint unchanged
 test('the same pin opens both visits and keeps the correct still beside a mobile replay', async ({ page }) => {
   await page.goto(url + '?view=photos&t=2317&feature=ref-2317-luxor', { waitUntil: 'domcontentloaded' })
   await expect(title(page)).toHaveText('Luxor pyramid', { timeout: 60000 })
-  await expect(button(page, 'Map or caption · 7')).toBeEnabled()
+  await expect(button(page, 'Map or caption · 8')).toBeEnabled()
   await chooseStills(page, [2317, 2400])
   await expect(button(page, 'Map or caption · 0')).toBeDisabled()
   await button(page, 'By place').click()
@@ -166,4 +167,62 @@ test('the same pin opens both visits and keeps the correct still beside a mobile
   await expect(still).toBeVisible()
   await button(page, 'Open matched frame at 40:00').click()
   await expect(title(page)).toHaveText('Luxor in the epilogue')
+})
+
+test('camera proposals stay with their exact photos and a ground estimate stays out of the fit', async ({ page }) => {
+  const estimates = Buffer.from(
+    JSON.stringify({
+      format: 'pgmaps-photo-cameras-v1',
+      cases: [654, 655].map((t, i) => ({
+        photo: 'trip-frame-' + t * 1000 + 'ms',
+        pose: {
+          lng: -119.48,
+          lat: 38.85,
+          alt: 3000,
+          bearing: 142 + i,
+          pitch: -40,
+          roll: 0,
+          hfov: 72,
+          source: 'review-candidate',
+        },
+      })),
+    }),
+  )
+  await page.goto(url + '?view=photos&t=654&feature=ref-654-granite', { waitUntil: 'domcontentloaded' })
+  await expect(title(page)).toHaveText('Granite Peak', { timeout: 60000 })
+  await chooseStills(page, [654, 665], estimates)
+  await expect(title(page)).toHaveText('Granite Peak')
+  await button(page, 'Cameras · 1').click()
+  await expect(page.locator('.mf-strip canvas')).toHaveCount(1)
+  await button(page, 'Match terrain').click()
+  const panel = page.locator('.ms-adjust')
+  await expect(page.locator('.ms-picture')).toContainText('Granite Peak')
+  await panel
+    .locator('input[accept=".json,application/json"]')
+    .setInputFiles({ name: 'review.json', mimeType: 'application/json', buffer: estimates })
+  await expect(panel).toContainText('1 camera needs a missing frame')
+  await expect(panel).toContainText('0 in this tab')
+  await button(page, 'Next still').click()
+  await expect(button(page, 'Try estimated camera')).toHaveCount(0)
+  await button(page, 'Previous still').click()
+  await button(page, 'Try estimated camera').click()
+  await expect(button(page, 'Trying estimated camera')).toBeDisabled()
+  await button(page, 'Keep camera').click()
+  await button(page, 'Pair on map').click()
+  await expect(page.getByRole('img', { name: /Kept camera direction 142°/ })).toBeAttached()
+  await button(page, 'Add mark').click()
+  await button(page, 'Start at frame centre').click()
+  await page.getByLabel('Detail name').fill('Distant terrain')
+  await page.getByRole('button', { name: /Use estimated ground/ }).click()
+  await expect(page.getByLabel('Use in camera fit')).toBeDisabled()
+  await button(page, 'Keep link').click()
+  await expect(title(page)).toHaveText('Distant terrain')
+  const download = page.waitForEvent('download')
+  await button(page, 'Save KML').click()
+  const kml = await readFile(await (await download).path(), 'utf8')
+  expect(kml).toContain('Distant terrain')
+  expect(kml).toContain('Approximate riding route')
+  await button(page, 'Match terrain').click()
+  await expect(button(page, 'Pair on map')).toBeVisible()
+  await expect(button(page, 'Fit 1 point')).toHaveCount(0)
 })

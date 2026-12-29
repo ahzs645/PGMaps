@@ -1,8 +1,24 @@
+import { readFileSync } from 'node:fs'
+import { decode } from 'fast-png'
+import { indexOf, stops, type StopId } from '../core/trip'
+import { projectGround } from './projectGround'
 import { describe, expect, it } from 'vitest'
 import type { PhotoPose } from '@/lib/photoMatching/photoPose'
 import { terrainLinesAt, type Pixels, type ProfilePoint } from '@/lib/photoMatching/skylineFit'
 import { createTerrainHost, searchFrame } from './terrain'
-import { density, east, height, north, south, terrainElevation, west, width } from './terrainElevation'
+import {
+  density,
+  east,
+  height,
+  north,
+  resolutionAt,
+  ridgeRows,
+  ridgeWidth,
+  south,
+  terrainElevation,
+  west,
+  width,
+} from './terrainElevation'
 
 // Synthetic contours, with no photograph, case file or measured position.
 const camera: PhotoPose = {
@@ -50,6 +66,50 @@ function silhouette(profile: ProfilePoint[], twilight = false): Pixels {
 }
 
 describe('trip elevation and film matching', () => {
+  it('reads the detailed USGS windows, preserving ground heights and blending to the overview', () => {
+    const base = new Uint8ClampedArray(decode(readFileSync(new URL('../nevada.png', import.meta.url))).data)
+    const png = decode(readFileSync(new URL('../ridges.png', import.meta.url)))
+    expect(png).toMatchObject({ width: ridgeWidth, height: ridgeRows, depth: 16, channels: 1 })
+    if (!(png.data instanceof Uint16Array)) throw Error('Expected sixteen-bit samples')
+    const high = png.data
+    const detailed = terrainElevation(base, high)
+    const coarse = terrainElevation(base)
+    const heights: [StopId, number][] = [
+      ['spam', 1854],
+      ['climb', 2380],
+      ['crest', 2740],
+      ['frozen', 2565],
+      ['steering', 1859],
+      ['basin', 1712],
+      ['ore', 1236],
+      ['playa', 1203],
+      ['rice', 937],
+      ['epoxy', 729],
+      ['chili', 926],
+      ['glow', 1859],
+    ]
+    for (const [id, metres] of heights) {
+      const [x, y] = stops[indexOf(id)].point
+      expect(detailed(x, y), id).toBeCloseTo(metres, 0)
+      expect(resolutionAt(x, y, high)).toBe(id === 'glow' ? '8–10 m' : '24–31 m')
+      expect(resolutionAt(x, y)).toBe('400–500 m')
+    }
+    for (const x of [-115.5575, -115.55749, -115.55751]) expect(detailed(x, 35.984)).toBe(coarse(x, 35.984))
+    expect(() => terrainElevation(base, high.subarray(1))).toThrow(/grid/)
+  })
+
+  it('uses camera pitch for ground estimates and refuses sky or missing terrain', () => {
+    const eye = { ...camera, lat: 37, lng: -117, altitudeMeters: 1100, bearing: 90, pitch: -45 }
+    const grid = { at: () => 1000 }
+    const hit = projectGround(eye, [50, 50], grid)!
+    expect(hit.distanceMeters).toBeCloseTo(100, 1)
+    expect(hit.lng).toBeGreaterThan(eye.lng)
+    expect(hit.lat).toBeCloseTo(eye.lat)
+    expect(projectGround({ ...eye, pitch: 30 }, [50, 50], grid)).toBeNull()
+    expect(projectGround({ ...eye, altitudeMeters: 899 }, [50, 50], grid)).toBeNull()
+    expect(projectGround({ ...eye, lng: east - 0.00005 }, [50, 50], grid)).toBeNull()
+  })
+
   it('samples cell centres, the midpoint and all four edges in the same units as the scene', () => {
     const data = new Uint8ClampedArray(width * height)
     data.set([20, 40])

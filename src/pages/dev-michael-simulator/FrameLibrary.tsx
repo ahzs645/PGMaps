@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import { useAtomValue } from '@effect/atom-react'
 import {
   ArrowUpRight,
+  Camera,
   Navigation2,
   ChevronLeft,
   ChevronRight,
@@ -28,7 +29,7 @@ import type { Elevations } from './state/trip'
 import { clockText, replayAt } from './core/route'
 import { closestTime, frameTimes, matchTypes, references, type XY } from './core/observations'
 import { segmentMetres } from '@/lib/routeTools/geometry'
-import { frameTime } from './matching/camera'
+import { actualHFov, frameTime, type FrameCamera } from './matching/camera'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { byDistance, spotId, spotsFor } from './matching/spots'
 import { SpotStrip } from './matching/SpotStrip'
@@ -46,6 +47,7 @@ type Props = {
   src: string
   scale: number
   sampleTimes?: number[]
+  estimates?: readonly FrameCamera[]
   links: readonly FrameLink[]
   save: (items: readonly FrameLink[]) => void
   onView: (time: number, key: string) => void
@@ -65,6 +67,7 @@ export default function FrameLibrary({
   grid,
   scale,
   sampleTimes,
+  estimates,
   links,
   save,
   onView,
@@ -79,6 +82,11 @@ export default function FrameLibrary({
   const [time, view] = useState(() => frameTime(opening, !!sampleTimes, sampleTimes))
   const [choice, setChoice] = useState(initialKey)
   const [mode, browse] = useState<'time' | 'place' | 'clue'>('time')
+  const [camerasOnly, filterCameras] = useState(false)
+  const cameraTimes = useMemo(() => estimates?.map(({ time }) => time) ?? [], [estimates])
+  const estimated = cameraTimes.includes(time)
+  const viewingCameras = camerasOnly && estimated && mode === 'time'
+  const pose = saved.find((p) => p.src === src && p.time === time)?.pose
   const [search, near] = useState<XY | null>(null)
   const spots = useMemo(() => spotsFor(links, sampleTimes), [links, sampleTimes])
   const clues = useMemo(() => spots.filter((s) => s.graphicOnly), [spots])
@@ -100,12 +108,13 @@ export default function FrameLibrary({
   const loc = replayAt(time)
   const annotations = linksAt(links, time)
   const times = useMemo(() => {
+    if (viewingCameras) return cameraTimes
     const times = sampleTimes ?? frameTimes
     const extras = !sampleTimes
       ? [opening, time, ...links.map((l) => l.time), ...saved.filter((c) => c.src === src).map((c) => c.time)]
       : []
     return [...new Set([...times, ...extras.map((t) => frameTime(t))])].sort(byTime)
-  }, [opening, src, time, links, saved, sampleTimes])
+  }, [opening, src, time, links, saved, sampleTimes, viewingCameras, cameraTimes])
   const options = useMemo(
     () =>
       times.map((t) => {
@@ -113,7 +122,11 @@ export default function FrameLibrary({
         const personal = linksAt(links, t)
         const titles = [...found.map((s) => s.title), ...personal.map((s) => s.title)]
         const stop = replayAt(t).stop
-        const label = itemLabel(t) + ' · ' + (titles.join(' / ') || stop.name)
+        const label =
+          itemLabel(t) +
+          ' · ' +
+          (titles.join(' / ') || stop.name) +
+          (cameraTimes.includes(t) ? ' · Camera estimate' : '')
         const searchText = [
           label,
           stop.name,
@@ -123,7 +136,7 @@ export default function FrameLibrary({
         ].join(' ')
         return { value: String(t), label, searchText }
       }),
-    [links, times],
+    [links, times, cameraTimes],
   )
   const selected = times.indexOf(time)
   const show = useCallback(
@@ -140,10 +153,11 @@ export default function FrameLibrary({
   const go = useCallback(
     (t: number, key = '') => {
       browse('time')
+      if (!cameraTimes.includes(t)) filterCameras(false)
       near(null)
       show(t, key)
     },
-    [show],
+    [show, cameraTimes],
   )
   const built = references.filter((ref) => ref.time === time)
   const ref = built.find((ref) => ref.key === choice) ?? built[0]
@@ -186,7 +200,7 @@ export default function FrameLibrary({
     : references.filter((s) => s.time !== time && (group ? s.group === group : s.id === ref?.id))
   const available = sampleTimes ? new Set(sampleTimes) : null
   const otherFrames = related.filter((s) => !available || available.has(s.time))
-  const put = useCallback((point: XY) => edit((prev) => prev && { ...prev, point }), [])
+  const put = useCallback((point: XY) => edit((prev) => prev && { ...prev, point, projected: false }), [])
   const nearestTime = !marks.length
     ? closestTime(
         time,
@@ -195,6 +209,11 @@ export default function FrameLibrary({
     : null
   const nearest = spots.flatMap((s) => s.hits).find((h) => h.time === nearestTime)
   const here = own?.title ?? ref?.title ?? loc.stop.name
+  const movePixel = (pixel: XY) => {
+    if (!draft) return
+    // A projected ground point is tied to its original sightline.
+    edit(draft.projected && pose ? { ...draft, pixel, point: null, projected: false } : { ...draft, pixel })
+  }
   const pick = (e: MouseEvent<HTMLElement>) => {
     if (!draft) return
     const box = e.currentTarget.getBoundingClientRect()
@@ -202,9 +221,10 @@ export default function FrameLibrary({
       e.detail === 0
         ? [50, 50]
         : [(100 * (e.clientX - box.left)) / box.width, (100 * (e.clientY - box.top)) / box.height]
-    edit({ ...draft, pixel })
+    movePixel(pixel)
   }
   const start = (existing?: FrameLink) => {
+    magnify(0)
     reveal()
     if (existing) edit({ ...existing, pixel: [existing.x, existing.y] })
     else
@@ -325,7 +345,7 @@ export default function FrameLibrary({
                         },
                       ]}
                       onMove={(_, pixel) =>
-                        edit({ ...draft, pixel: [(pixel[0] * 100) / pixels.width, (pixel[1] * 100) / pixels.height] })
+                        movePixel([(pixel[0] * 100) / pixels.width, (pixel[1] * 100) / pixels.height])
                       }
                     />
                   )}
@@ -357,7 +377,7 @@ export default function FrameLibrary({
             origin={point}
             marks={marks}
             time={time}
-            src={src}
+            pose={pose}
             selected={shown}
             pending={draft?.point ?? null}
             placing={!!draft}
@@ -370,8 +390,20 @@ export default function FrameLibrary({
         </div>
         <div className="mf-info">
           <span>
-            {linked ? 'Linked video' : src ? 'Matched stills' : 'Reference list'} · {selected + 1} / {times.length}
+            {viewingCameras ? 'Camera estimates' : linked ? 'Linked video' : src ? 'Matched stills' : 'Reference list'}{' '}
+            · {selected + 1} / {times.length}
           </span>
+          {pose ? (
+            <span className="mf-camera-note">
+              <Camera size={13} />
+              Kept · {Math.round(pose.bearing)}° · {Math.round(actualHFov(pose))}° across
+            </span>
+          ) : estimated ? (
+            <span className="mf-camera-note" title="Choose Match terrain to try the estimate">
+              <Camera size={13} />
+              Camera estimate
+            </span>
+          ) : null}
           <span
             className="mf-replay"
             title="Estimated position on the replay. This is separate from a camera estimate."
@@ -403,6 +435,7 @@ export default function FrameLibrary({
                   },
                 ]}
                 onChange={(value) => {
+                  filterCameras(false)
                   browse(value)
                   near(null)
                   if (value === 'time') return
@@ -414,6 +447,24 @@ export default function FrameLibrary({
                   }
                 }}
               />
+              {!!cameraTimes.length && (
+                <Button
+                  variant={viewingCameras ? 'secondary' : 'outline'}
+                  size="xs"
+                  touchSize="sm"
+                  aria-pressed={viewingCameras}
+                  title="Show only shots with a camera estimate. Use Match terrain to try one."
+                  onClick={() => {
+                    filterCameras(!viewingCameras)
+                    browse('time')
+                    near(null)
+                    if (!estimated)
+                      show(cameraTimes.reduce((a, b) => (Math.abs(a - time) <= Math.abs(b - time) ? a : b)))
+                  }}
+                >
+                  <Camera /> Cameras · {cameraTimes.length}
+                </Button>
+              )}
               {filter === 'time' && selectedPin && selectedPin.hits.length > 1 && (
                 <Button
                   size="xs"
@@ -421,6 +472,7 @@ export default function FrameLibrary({
                   variant="ghost"
                   onClick={() => {
                     near(null)
+                    filterCameras(false)
                     browse('place')
                   }}
                 >
@@ -447,17 +499,28 @@ export default function FrameLibrary({
           </div>
         )}
         {draft ? (
-          <MarkEditor value={draft} set={edit} links={links} full={full} close={() => edit(null)} onSave={keep} />
+          <MarkEditor
+            pose={pose}
+            grid={grid}
+            value={draft}
+            set={edit}
+            links={links}
+            full={full}
+            close={() => edit(null)}
+            onSave={keep}
+          />
         ) : (
           <div className="mf-review">
             <section>
               <div className="mf-kicker">
                 {own
-                  ? own.use === 'control'
-                    ? 'Fit point'
-                    : own.use === 'check'
-                      ? 'Check point'
-                      : 'Personal mark'
+                  ? own.projected
+                    ? 'Ground estimate from camera'
+                    : own.use === 'control'
+                      ? 'Fit point'
+                      : own.use === 'check'
+                        ? 'Check point'
+                        : 'Personal mark'
                   : ref
                     ? matchTypes[ref.kind]
                     : 'Between references'}

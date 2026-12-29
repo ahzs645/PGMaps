@@ -70,13 +70,13 @@ type Ask = Request<'view'> | Request<'search'> | Request<'landmarks'>
 
 /** One worker while comparing, retaining the local elevation grid between
  * camera moves. Replace a busy worker only after the controls settle. */
-export const comparisonRuns = Atom.family((data: Uint8ClampedArray) => {
+export const comparisonRuns = Atom.family(({ data, fine }: { data: Uint8ClampedArray; fine?: Uint16Array }) => {
   const channelAtom = Atom.make((get) => {
     const { start } = get(frameWorkerAtom)
     const connection = workerConnection<Ask, TerrainResponse>(
       () => {
         const worker = start()
-        worker.postMessage({ kind: 'grid', data } satisfies TerrainRequest)
+        worker.postMessage({ kind: 'grid', data, fine } satisfies TerrainRequest)
         return worker
       },
       {

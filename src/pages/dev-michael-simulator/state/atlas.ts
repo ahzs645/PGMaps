@@ -7,8 +7,9 @@ import { readFailure } from '@/lib/state/reads'
 import { afterQuiet } from '@/lib/state/quiet'
 import { frameReaderAtom, type FrameRead } from './frames'
 import { importLinks, type FrameLink } from '../matching/links'
+import type { FrameCamera } from '../matching/camera'
 
-export type Stills = { src: string; times: number[] }
+export type Stills = { src: string; times: number[]; estimates?: FrameCamera[] }
 type LibraryReader = { open: (buffer: ArrayBuffer) => Promise<Stills>; bundled: () => Stills | null }
 export const stillsReaderAtom = capabilityAtom<LibraryReader>('michael:still-sources', {
   open: refusing('No frame reader available.'),

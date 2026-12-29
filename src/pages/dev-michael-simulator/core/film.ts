@@ -52,9 +52,9 @@ const events: Interlude[] = [
   ],
   [
     252,
-    257,
+    266,
     'Canyon morning',
-    'A map sketch is the only clue to their first night out. The day changes before the mowers move.',
+    'The tents come down on a dirt shelf between wooded slopes. The map sketch places them in the canyon.',
   ],
   [
     285,
@@ -132,6 +132,18 @@ const events: Interlude[] = [
     'A drill comes out at the red mower. These cuts compress several repairs into a few seconds.',
   ],
   [
+    992,
+    994,
+    'Lights in the distance',
+    'The night lights are unidentified. The poster suggests Hawthorne before the turn toward Garfield Flat.',
+  ],
+  [
+    1001,
+    1007,
+    'A jump to Table Mountain Road',
+    'The red mower passes a new ridge northeast of Mina. A route poster overlays Luning farther north.',
+  ],
+  [
     1042,
     1069,
     'Looking for provisions',
@@ -172,7 +184,19 @@ const events: Interlude[] = [
     1225,
     1258,
     'Coffee on the lakebed',
-    'Two tents on an unnamed dry lake. The broad horizon suggests Sarcobatus Flat. Michael puts the remaining ride at about 230 miles.',
+    'The ridge lines fit Sarcobatus Flat. After the stove on white crust, the coffee shot cuts to brown gravel. Its location is unclear. Michael estimates another 230 miles.',
+  ],
+  [
+    1259.5,
+    1263,
+    'Dust on the road to Beatty',
+    'The film jumps ahead along the dirt road, then cuts back to the edge of the playa where Ed gets stuck.',
+  ],
+  [
+    1275,
+    1284,
+    'Towing on the highway',
+    'The shoulder, white stripe and skyline fit US 95 on the last stretch into Beatty.',
   ],
   [
     1284,
@@ -287,7 +311,7 @@ const events: Interlude[] = [
     'A missing camera',
     'One of the cameras disappeared on the rough section. The route continues without it.',
   ],
-  [2121, 2132, 'On Potosi Pass', 'Snow is still in the hills. Another part of the mower’s drive is about to fail.'],
+  [2121, 2132, 'Toward Potosi Pass', 'Snow is still in the hills. Another part of the mower’s drive is about to fail.'],
   [
     2160,
     2183,
@@ -378,6 +402,7 @@ export function sceneSky({ stop, stage, s }: Location, time: number | null): Sky
       (time >= 378 && time < 396) ||
       (time >= 573 && time < 650) ||
       (time >= 857 && time < 888) ||
+      (time >= 992 && time < 996) ||
       (time >= 1104 && time < 1140) ||
       (time >= 1404 && time < 1442) ||
       (time >= 1614 && time < 1632) ||
@@ -390,9 +415,10 @@ export function sceneSky({ stop, stage, s }: Location, time: number | null): Sky
       (time >= 396 && time < 413) ||
       (time >= 763 && time < 816) ||
       (time >= 888 && time < 900) ||
+      (time >= 996 && time < 1001) ||
       (time >= 1140 && time < 1188) ||
       (time >= 1225 && time <= 1258) ||
-      (time >= 1442 && time < 1466) ||
+      (time >= 1442 && time < 1480) ||
       (time >= 1632 && time < 1644) ||
       (time >= 1738 && time < 1773) ||
       (time >= 1893 && time < 1916) ||

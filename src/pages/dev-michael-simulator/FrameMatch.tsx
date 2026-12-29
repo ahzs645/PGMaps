@@ -30,6 +30,7 @@ import { personalAtom } from './state/atlas'
 import { linksAt } from './matching/links'
 import { FrameView } from './matching/FrameView'
 import { AdjustCamera } from './matching/AdjustCamera'
+import { resolutionAt } from './matching/terrainElevation'
 import { CameraLibrary } from './matching/CameraLibrary'
 import { FrameClock } from './matching/FrameClock'
 import { Estimate } from './matching/Estimate'
@@ -43,6 +44,7 @@ import {
   matchedTimes,
   sameCamera,
   stopTimes,
+  actualHFov,
   trailCamera,
   type FrameCamera,
 } from './matching/camera'
@@ -52,9 +54,11 @@ type Props = {
   video: Pick<HTMLVideoElement, 'src' | 'videoWidth' | 'videoHeight'>
   grid: Elevations
   time: number
+  feature?: string
   mediaScale?: number
   isSampled?: boolean
   sampleTimes?: readonly number[]
+  estimates?: readonly FrameCamera[]
   pairs?: (time: number) => PointPairs
   onPairs?: (time: number, points: PointPairs) => void
   onFrames?: (time: number) => void
@@ -66,9 +70,11 @@ export default function FrameMatch({
   video,
   grid,
   time: opening,
+  feature,
   mediaScale = 1,
   isSampled = false,
   sampleTimes,
+  estimates,
   pairs,
   onPairs,
   onFrames,
@@ -82,7 +88,7 @@ export default function FrameMatch({
   const available = useMemo(() => (isSampled ? matchedTimes(sampleTimes) : undefined), [isSampled, sampleTimes])
   const start = (t: number, imported?: FrameCamera) => {
     const time = frameTime(t, isSampled, available)
-    const saved = imported ?? kept.find((item) => item.time === time)
+    const saved = imported?.time === time ? imported : kept.find((item) => item.time === time)
     return {
       time,
       pose: saved ? resizedCamera(saved.pose, size) : trailCamera(time, grid, size),
@@ -93,17 +99,22 @@ export default function FrameMatch({
   const { time, pose, leg } = active
   const loc = replayAt(time)
   const shots = references.filter((ref) => ref.time === time)
-  const shot = shots[0]
   const links = useAtomValue(personalAtom)
+  const own = linksAt(links, time)
+  const shot =
+    own.find((mark) => mark.id === feature) ?? shots.find((mark) => mark.key === feature) ?? shots[0] ?? own[0]
   // Mirror the Frame map's numbering, including its built-in and area pins.
   // Keep those pins out of the point pairs that can affect a camera fit.
   const points = {
     ...(pairs?.(time) ?? NO_PAIRS),
-    mapNumbers: new Map(linksAt(links, time).map((link, i) => [link.id, shots.length + i + 1])),
+    mapNumbers: new Map(own.map((link, i) => [link.id, shots.length + i + 1])),
   }
   const enabled = pairsInSolve(points).length
   const [refine, setRefine] = useState(false)
   const [matching, setMatching] = useState<'skyline' | 'points'>('skyline')
+  const needsSecond = enabled === 1 && !!(pose.k1 || pose.k2)
+  const estimate = estimates?.find((item) => item.time === time)
+  const trial = estimate && resizedCamera(estimate.pose, size)
   const current = kept.find((item) => item.time === time)
   const identical = current && sameCamera(current.pose, pose)
   const { before, after } = stopTimes(time, isSampled, available)
@@ -115,7 +126,7 @@ export default function FrameMatch({
   const aboveGround = eyeHeight(pose, grid) > 0
   const step = isSampled ? SAMPLE_SECONDS : 1
   const unit = step === 1 ? 'second' : 'seconds'
-  const { viewAtom, searchAtom, channelAtom } = useMemo(() => comparisonRuns(grid.data), [grid])
+  const { viewAtom, searchAtom, channelAtom } = useMemo(() => comparisonRuns(grid), [grid])
   // Reading the connection here keeps it alive through long searches.
   const channel = useAtomValue(channelAtom)
   const [frame, read] = useOwnedRun(videoFrameAtom)
@@ -150,6 +161,10 @@ export default function FrameMatch({
         next.lat !== pose.lat ||
         next.altitudeMeters !== pose.altitudeMeters ||
         next.focalPx !== pose.focalPx ||
+        next.k1 !== pose.k1 ||
+        next.k2 !== pose.k2 ||
+        next.shiftX !== pose.shiftX ||
+        next.shiftY !== pose.shiftY ||
         (result?.kind === 'landmarks' && result.fit.ok && result.fit.mode === 'point' && next.roll !== pose.roll))
     )
       cancel()
@@ -281,8 +296,32 @@ export default function FrameMatch({
                   : loc.stop.evidence === 'Area'
                     ? 'Only the general area is known.'
                     : 'The stop is inferred from the trip.'}{' '}
-            The USGS grid averages 400–500 m cells. Compare distant ridges and check nearby landmarks separately.
+            USGS terrain close to the camera uses {resolutionAt(pose.lng, pose.lat, grid.fine)} cells. Distant ranges
+            may be coarser.
           </p>
+          {trial && (
+            <div className="space-y-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={sameCamera(trial, pose)}
+                onClick={() => update(trial, loc.index)}
+              >
+                <Camera />
+                {sameCamera(trial, pose) ? 'Trying estimated camera' : 'Try estimated camera'}
+              </Button>
+              <p className="text-muted-foreground">
+                From the stills file · {Math.round(trial.bearing)}° heading · {Math.round(actualHFov(trial))}° across.
+                Compare the ridge before keeping this estimate. The film has no camera coordinates.
+              </p>
+            </div>
+          )}
+          {!!(pose.k1 || pose.k2) && (
+            <p>
+              Wide-angle lens correction active · {actualHFov(pose).toFixed(1)}° across. The lens slider shows the
+              nominal angle.
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
@@ -317,7 +356,7 @@ export default function FrameMatch({
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={searching || !ready || !aboveGround}
+                    disabled={searching || !ready || !aboveGround || needsSecond}
                     onClick={() => {
                       setMatching('points')
                       find({ kind: 'landmarks', pose, points, refine })
@@ -343,9 +382,11 @@ export default function FrameMatch({
                   Numbers mark your picks. Lines lead to where this camera puts the map pins.
                   {enabled === 0
                     ? ' All pairs are check points.'
-                    : enabled === 1
-                      ? ' One point holds roll and lens fixed.'
-                      : ''}
+                    : needsSecond
+                      ? ' Add another independent point for a wide-angle lens, or reset to the route camera.'
+                      : enabled === 1
+                        ? ' One point holds roll and lens fixed.'
+                        : ''}
                 </p>
               )}
               {!!marks.length && onPairs && (
@@ -398,6 +439,7 @@ export default function FrameMatch({
           {ready && model.data && (
             <ComparisonSheet
               active={active}
+              resolution={resolutionAt(pose.lng, pose.lat, grid.fine)}
               points={points}
               rows={marks}
               result={result}

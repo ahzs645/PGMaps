@@ -47,6 +47,8 @@ function Panels({ driver, grid, video, openFile }: Props) {
   const src = current?.src ?? ''
 
   const time = ui.frameAt ?? ui.time
+  // Only suggest archive poses on their own images. A linked movie may be a different edit.
+  const estimates = ui.mediaURL ? undefined : pack?.estimates
   const sampleTimes = ui.mediaURL ? undefined : pack?.times
   if (ui.video && (!ui.mediaURL || !linked))
     return (
@@ -71,9 +73,11 @@ function Panels({ driver, grid, video, openFile }: Props) {
           grid={grid}
           video={current}
           time={time}
+          feature={driver.frameKey}
           mediaScale={scale}
           isSampled={!!sampleTimes}
           sampleTimes={sampleTimes}
+          estimates={estimates}
           onClose={close}
           onFrames={(t) => driver.frames(t)}
           onSeek={replay}
@@ -101,6 +105,7 @@ function Panels({ driver, grid, video, openFile }: Props) {
           src={src}
           scale={scale}
           sampleTimes={sampleTimes}
+          estimates={estimates}
           initialKey={driver.frameKey}
           onView={driver.reviewing}
           onClose={close}

@@ -1,4 +1,11 @@
-import { fieldOfView, lensHalfAngle, normalizeBearing, type PhotoPose } from '@/lib/photoMatching/photoPose'
+import {
+  fieldOfView,
+  lensCentre,
+  lensHalfAngle,
+  normalizeBearing,
+  shiftOf,
+  type PhotoPose,
+} from '@/lib/photoMatching/photoPose'
 import { readCameraFile } from '@/lib/photoMatching/matchedCamera'
 import { resizedCamera, type FrameSize } from '@/lib/photoMatching/surfaceProjection'
 import { clamp, clockText, locate, replayAt } from '../core/route'
@@ -40,7 +47,15 @@ export const across = ({ focalPx, width, height }: PhotoPose) =>
   fieldOfView(focalPx / Math.max(width, height), width, height).horizontal
 /** Horizontal coverage for the map and display. Files and the lens slider
  * use the nominal angle in `across` so their focal length stays reversible. */
-export const actualHFov = (pose: PhotoPose) => 2 * lensHalfAngle(pose, pose.width / 2)
+/** Angular extents at the optical row, including cropped or wide frames. */
+export function horizontalView(pose: PhotoPose) {
+  const [cx] = lensCentre(pose)
+  const angle = (x: number) => Math.sign(x) * lensHalfAngle(pose, Math.abs(x))
+  const left = angle(-cx)
+  const right = angle(pose.width - cx)
+  return { bearing: normalizeBearing(pose.bearing + (left + right) / 2), hfov: right - left }
+}
+export const actualHFov = (pose: PhotoPose) => horizontalView(pose).hfov
 export const focalAt = (width: number, hfov: number) => width / (2 * Math.tan((hfov * Math.PI) / 360))
 
 // The rider's position and travel heading are starting guesses. They cannot
@@ -77,10 +92,10 @@ export function moveAlong(pose: PhotoPose, grid: Terrain, index: number, fractio
 
 export function sameCamera(a: PhotoPose, b: PhotoPose) {
   const other = resizedCamera(b, a)
-  const keys = ['lng', 'lat', 'altitudeMeters', 'pitch', 'roll', 'focalPx', 'k1', 'k2'] as const
+  const keys = ['lng', 'lat', 'altitudeMeters', 'pitch', 'roll', 'focalPx', 'k1', 'k2', 'shiftX', 'shiftY'] as const
   return (
     Math.abs(normalizeBearing(a.bearing - b.bearing + 180) - 180) < 1e-8 &&
-    keys.every((key) => Math.abs(a[key] - other[key]) < 1e-8)
+    keys.every((key) => Math.abs((a[key] ?? 0) - (other[key] ?? 0)) < 1e-8)
   )
 }
 
@@ -100,7 +115,7 @@ export function cameraCaseAt({ time, pose }: FrameCamera) {
 export function readTripCameras(text: string, { width, height }: FrameSize) {
   const times = new Set<number>()
   return readCameraFile(text).map(
-    ({ photoName, lng, lat, altitudeMeters, bearing, pitch, roll, hfov, k1 = 0, k2 = 0 }) => {
+    ({ photoName, lng, lat, altitudeMeters, bearing, pitch, roll, hfov, k1 = 0, k2 = 0, shiftX, shiftY }) => {
       const name = photoName?.match(/^trip-frame-(\d+)ms$/)
       if (!name) throw Error('Choose a camera file saved from this trip. Its frame times are needed.')
       const time = Number(name[1]) / 1000
@@ -123,6 +138,7 @@ export function readTripCameras(text: string, { width, height }: FrameSize) {
           focalPx: focalAt(width, hfov),
           k1,
           k2,
+          ...shiftOf({ shiftX, shiftY }),
         },
       }
     },

@@ -20,6 +20,7 @@ function canvas(pixels: Pixels) {
 type Candidate = Extract<TerrainResponse, { kind: 'search' | 'landmarks' }> & { pose: FrameCamera['pose'] }
 export function ComparisonSheet({
   active,
+  resolution,
   points,
   rows,
   result,
@@ -27,6 +28,7 @@ export function ComparisonSheet({
   model,
 }: {
   active: FrameCamera
+  resolution: string
   points: PointPairs
   rows: PairResidualRow[]
   result?: Candidate
@@ -60,11 +62,11 @@ export function ComparisonSheet({
         pairedCount: rows.length,
         checks: worstCheckPoint(rows),
         outline: ridge ? ridge.fit.agreeing + ' of ' + ridge.fit.columns + ' skyline columns agree.' : null,
-        doubts: ['The camera position is estimated. The coarse terrain omits buildings, vegetation and nearby detail.'],
+        doubts: ['The camera position is estimated. The terrain omits buildings, vegetation and small objects.'],
       }}
       pairs={points.pairs}
       rows={rows}
-      credits="Terrain from USGS 3DEP. The grid averages 400–500 m cells."
+      credits={'USGS 3DEP · ' + resolution + ' grid at camera. Distant terrain uses coarser cells.'}
       pictures={async () => ({ photo: canvas(pixels), scene: canvas(model) })}
     />
   )

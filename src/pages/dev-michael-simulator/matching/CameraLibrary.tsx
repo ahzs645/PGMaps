@@ -28,6 +28,10 @@ export function CameraLibrary({
   const [opened, load] = useOwnedRun(loadedCamerasAtom)
   const error = failureText(opened, 'Could not read camera estimates.')
   const found = settledSuccess(opened)
+  // A neighbouring frame may be on the other side of a cut. Never assign
+  // an imported pose to a time that is missing from the active archive.
+  const exact = found?.filter((c) => frameTime(c.time, sampled, available) === c.time) ?? []
+  const missing = (found?.length ?? 0) - exact.length
   const cameras = kept.map(cameraCaseAt)
   const choices = (items: FrameCamera[], loaded = false) => {
     const label = loaded ? 'Review a camera from file' : 'Open a camera kept in this tab'
@@ -79,15 +83,14 @@ export function CameraLibrary({
       {found && (
         <>
           <p role="status">
-            {found.length} in file. Choose a camera, check the frame and keep the estimate to add it here.
+            {found.length} in file.{' '}
+            {!!exact.length && 'Choose a camera, check the frame and keep the estimate to add it here.'}
           </p>
-          {choices(found, true)}
-          {sampled && found.some((c) => frameTime(c.time, true, available) !== c.time) && (
+          {!!exact.length && choices(exact, true)}
+          {missing > 0 && (
             <p className="text-warning">
-              {available
-                ? 'Unavailable times use the nearest matched still.'
-                : 'Times fall back to the previous six-second sample.'}{' '}
-              Link the original for exact times.
+              {missing} {missing === 1 ? 'camera needs a missing frame' : 'cameras need missing frames'}. Link the
+              original film or open a ZIP with those exact times.
             </p>
           )}
         </>

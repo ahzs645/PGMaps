@@ -313,7 +313,8 @@ export function createView(
     const rs = winchStation(loc, replay, r.pull)
     const x = center(land, rs) + (isFilm ? 0 : r.lateral)
     const stopCam = !isFilm && r.task ? jobStep(r)?.camera : undefined
-    const inCamp = stop.kind === 'camp' && (isFilm ? loc.fraction >= 0.96 : r.task)
+    const packed = isFilm && ((stop.id === 'canyon' && replay >= 261) || (stop.id === 'basin' && replay >= 999.6))
+    const inCamp = stop.kind === 'camp' && (isFilm ? loc.fraction >= 0.96 && !packed : r.task)
     const discarded = isFilm ? replay >= 1993 && replay < 2009 : r.packed && index === afterRack && r.distance < 21
     const visibleRack = isFilm ? replay < 1993 || outtake : !r.packed
     const stopped = isFilm ? loc.fraction > 0.98 : r.task

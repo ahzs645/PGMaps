@@ -16,6 +16,8 @@ export type FrameLink = {
   y: number
   point: XY
   use: 'area' | 'control' | 'check'
+  /** Derived terrain positions cannot serve as independent controls. */
+  projected?: boolean
 }
 export const inGrid = ([x, y]: XY) => x >= west && x <= east && y >= south && y <= north
 export const linksAt = (links: readonly FrameLink[], time: number) =>
@@ -31,7 +33,7 @@ export function userPairs(
   height: number,
   at: (lng: number, lat: number) => number,
 ): PointPairs {
-  const points = linksAt(links, time).filter((link) => link.use !== 'area')
+  const points = linksAt(links, time).filter((link) => link.use !== 'area' && !link.projected)
   const checked = readPairs({
     pairs: points.map((link) => ({
       id: link.id,
@@ -67,6 +69,7 @@ function feature(link: FrameLink, ref?: (typeof references)[number]) {
       y,
       use,
       builtIn: !!ref,
+      projected: link.projected || undefined,
       anchor: ref?.id,
       place: ref?.place,
       confidence: ref?.kind,
@@ -108,6 +111,7 @@ export function linkLayer(links: readonly FrameLink[]): GisLayer {
       ].map((name) => ({ name, type: 'text' as const })),
       ...['time', 'x', 'y', 'replayLon', 'replayLat'].map((name) => ({ name, type: 'real' as const })),
       { name: 'builtIn', type: 'boolean' },
+      { name: 'projected', type: 'boolean' },
     ],
     features: [
       ...references.map((ref) => feature({ ...ref, id: ref.key, use: 'area' }, ref)),
@@ -163,6 +167,7 @@ export function importLinks(text: string) {
       p.title.length > 100 ||
       typeof p.note !== 'string' ||
       p.note.length > 500 ||
+      (p.projected != null && (typeof p.projected !== 'boolean' || (p.projected && p.use !== 'area'))) ||
       !['area', 'control', 'check'].includes(p.use)
     )
       throw Error('One of the frame links is invalid. Your current links are unchanged.')
@@ -175,6 +180,7 @@ export function importLinks(text: string) {
       x: p.x,
       y: p.y,
       use: p.use,
+      ...(p.projected ? { projected: true } : {}),
       point: [coords[0], coords[1]],
     })
   }

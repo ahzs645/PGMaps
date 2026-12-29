@@ -19,8 +19,8 @@ const personal: FrameLink = {
 describe('Frames at a subject pin', () => {
   it('keeps each mark, joins repeated stops, and separates places in a montage', () => {
     const spots = spotsFor([])
-    expect(spots).toHaveLength(63)
-    expect(spots.filter((spot) => spot.graphicOnly)).toHaveLength(7)
+    expect(spots).toHaveLength(73)
+    expect(spots.filter((spot) => spot.graphicOnly)).toHaveLength(8)
     expect(spots.flatMap((s) => s.hits.map((h) => h.key)).sort()).toEqual(references.map((r) => r.key).sort())
     const frames = (key: string) => spots.find((s) => s.id === spotId(pin(key)))!.hits
     expect(frames('ref-2317-luxor').map((h) => h.time)).toEqual([2317, 2400])
@@ -48,7 +48,7 @@ describe('Frames at a subject pin', () => {
   it('hides missing frames without mistaking a partial ZIP for a lack of evidence', () => {
     const spots = spotsFor([personal], [300, 264, 300])
     expect(spots.map((s) => [s.hits.map((h) => h.time), s.graphicOnly])).toEqual([
-      [[264], true],
+      [[264], false],
       [[300], false],
     ])
     expect(spotsFor([personal], [])).toEqual([])

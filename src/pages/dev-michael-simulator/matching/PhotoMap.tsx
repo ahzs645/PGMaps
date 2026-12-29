@@ -3,8 +3,8 @@ import type { GeoJSONSource, MapMouseEvent } from 'maplibre-gl'
 import { Crosshair, Expand, MapPin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Map, MapControls, MapMarker, MarkerContent, useMap, type MapRef } from '@/components/ui/map'
-import { useAtomValue } from '@effect/atom-react'
-import { keptCamerasAtom } from '../state/frames'
+import type { PhotoPose } from '@/lib/photoMatching/photoPose'
+import { horizontalView } from './camera'
 import { geometryBounds } from '@/lib/geo'
 import { replayAt } from '../core/route'
 import { towns } from '../chart'
@@ -21,7 +21,7 @@ type Props = {
   origin: XY
   marks: Mark[]
   time: number
-  src: string
+  pose?: PhotoPose
   selected: string
   focusZoom: number
   pending: XY | null
@@ -45,13 +45,12 @@ function Features({
   find,
   put,
   time,
-  src,
+  pose,
   pending,
   placing,
 }: Omit<Props, 'grid'>) {
   const { map, isLoaded } = useMap()
-  const kept = useAtomValue(keptCamerasAtom)
-  const pose = kept.find((p) => p.src === src && p.time === time)?.pose
+  const { hfov: field, bearing } = pose ? horizontalView(pose) : { hfov: 0, bearing: 0 }
   const [lng, lat] = origin
   const loc = replayAt(time)
   const pins = useMemo(() => new globalThis.Map(spots.map((s) => [s.id, s])), [spots])
@@ -77,7 +76,12 @@ function Features({
   // Depend on the four limits so typing or dragging a mark never moves the map.
   const [west, south, east, north] = geometryBounds({
     type: 'MultiPoint',
-    coordinates: [mower, ...marks.map((m) => m.point)],
+    coordinates: [
+      mower,
+      ...marks.map((m) => m.point),
+      ...(pose ? [[pose.lng, pose.lat]] : []),
+      ...(pending ? [pending] : []),
+    ],
   }) ?? [lng, lat, lng, lat]
   useEffect(() => {
     if (!map || !isLoaded) return
@@ -143,7 +147,7 @@ function Features({
           !town ||
           !pin ||
           Math.hypot(lng - stop.point[0], lat - stop.point[1]) < 0.49 * 2 ** (7 - zoom) ||
-          (zoom < 7 && ['luning', 'minden', 'crystal', 'goldpoint', 'goldfield'].includes(stop.id))
+          (zoom < 7 && ['minden', 'crystal', 'goldpoint', 'goldfield'].includes(stop.id))
         )
           return null
         return (
@@ -201,9 +205,25 @@ function Features({
         </MapMarker>
       ))}
       {pose && (
-        <MapMarker longitude={pose.lng} latitude={pose.lat} rotation={pose.bearing} rotationAlignment="map">
+        <MapMarker longitude={pose.lng} latitude={pose.lat} rotation={bearing} rotationAlignment="map">
           <MarkerContent className="pointer-events-none">
-            <div title="Kept camera direction" className="mf-look" />
+            <div
+              className="mf-look"
+              role="img"
+              aria-label={
+                'Kept camera direction ' + Math.round(bearing) + '°, field of view ' + Math.round(field) + '°'
+              }
+              style={{
+                backgroundImage:
+                  'conic-gradient(from -' +
+                  field / 2 +
+                  'deg, #7afddd 0deg ' +
+                  field +
+                  'deg, transparent ' +
+                  field +
+                  'deg)',
+              }}
+            />
           </MarkerContent>
         </MapMarker>
       )}

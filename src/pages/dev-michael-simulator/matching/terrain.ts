@@ -1,7 +1,7 @@
 /**
  * Film views use the same pinhole projection, terrain hit buffer and full-circle
  * skyline checks as Visual Quality. No GPS, imagery service or browser APIs are
- * needed. The caller supplies the trip's coarse USGS grid once and each still
+ * needed. The caller supplies the trip's USGS grid once and each still
  * only when asking for a heading search.
  */
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
@@ -28,11 +28,11 @@ import {
   searchOrientation,
   type WideSearchResult,
 } from '../../dev-forestry/wideOrientation'
-import { east, north, south, terrainElevation, west } from './terrainElevation'
+import { east, north, south, spacingAt, terrainElevation, west } from './terrainElevation'
 
 type Trace = Array<{ x: number; y: number } | null>
 export type TerrainRequest =
-  | { kind: 'grid'; data: Uint8ClampedArray }
+  | { kind: 'grid'; data: Uint8ClampedArray; fine?: Uint16Array }
   | { kind: 'view'; id: number; pose: PhotoPose }
   | { kind: 'search'; id: number; pose: PhotoPose; pixels: Pixels }
   | { kind: 'landmarks'; id: number; pose: PhotoPose; points: PointPairs; refine: boolean }
@@ -47,16 +47,17 @@ const inBounds = (lng: number, lat: number) => lng >= west && lng <= east && lat
 
 /** Synthetic relief shaded from the northwest, like the route map. Bare
  * slopes only. Distance haze and the sky come from renderModelView. */
-function relief(source: ElevationSource): ImagerySampler {
+type ReliefGrid = ElevationSource & { detailed: boolean }
+function relief(source: ReliefGrid): ImagerySampler {
   return (lng, lat) => {
-    const [x, y, z] = terrainNormal(source, lng, lat, 375)
+    const [x, y, z] = terrainNormal(source, lng, lat, source.detailed ? spacingAt(lng, lat) : 375)
     const slope = Number.isFinite(z) ? Math.max(-62, Math.min(76, 180 * (y - x) + 120 * (z - 1))) : 0
     const high = Math.max(0, Math.min(1, (source.elevationAt(lng, lat) - 1100) / 1600))
     return [163 + slope - 50 * high, 125 + slope - 36 * high, 91 + slope - 6 * high]
   }
 }
 
-function terrainView(pose: PhotoPose, source: ElevationSource, profile: ProfilePoint[]) {
+function terrainView(pose: PhotoPose, source: ReliefGrid, profile: ProfilePoint[]) {
   const model = renderModelView(
     pose,
     source,
@@ -120,12 +121,12 @@ export async function searchFrame(pose: PhotoPose, pixels: Pixels, profile: Prof
 /** Retain just the panorama for the current eye while the reviewer turns,
  * adjusts the lens or compares a nearby frame. Moving the eye invalidates it. */
 export function createTerrainHost() {
-  let source: ElevationSource | undefined
+  let source: ReliefGrid | undefined
   let horizon: { pose: PhotoPose; profile: ProfilePoint[] } | undefined
   return async (request: TerrainRequest): Promise<TerrainResponse | undefined> => {
     if (request.kind === 'grid') {
-      const at = terrainElevation(request.data)
-      source = { elevationAt: (lng, lat) => (inBounds(lng, lat) ? at(lng, lat) : NaN) }
+      const at = terrainElevation(request.data, request.fine)
+      source = { detailed: !!request.fine, elevationAt: (lng, lat) => (inBounds(lng, lat) ? at(lng, lat) : NaN) }
       horizon = undefined
       return
     }

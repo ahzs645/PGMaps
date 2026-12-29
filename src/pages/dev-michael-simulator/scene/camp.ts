@@ -18,6 +18,8 @@ const mealTimes: Partial<Record<StopId, number>> = {
 }
 
 function replayPegs(id: StopId, replay: number) {
+  if (id === 'canyon') return clamp(Math.ceil(260 - replay), 0, 4)
+  if (id === 'basin') return clamp(Math.ceil((999.6 - replay) * 2.5), 0, 4)
   return id === 'epoxy' ? clamp(Math.floor(replay - 1728), 0, 4) : 4
 }
 

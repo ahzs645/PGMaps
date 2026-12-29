@@ -142,11 +142,23 @@
   color: #231707;
 }
 .mf-look {
-  width: 3rem;
-  height: 3rem;
-  clip-path: polygon(50% 50%, 17% 0, 83% 0);
-  background: linear-gradient(transparent, #7afddd 50%);
+  width: 7.75rem;
+  height: 7.75rem;
+  mask-image: radial-gradient(closest-side, #000, #0007 54%, transparent);
   pointer-events: none;
+}
+.mf-camera-note {
+  color: #7afddd;
+}
+.mf-projection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  font-size: 0.8rem;
+}
+.mf-projection p {
+  flex: 1 1 12rem;
 }
 .mf-image canvas {
   display: block;

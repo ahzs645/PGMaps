@@ -28,6 +28,19 @@ function campsite() {
 }
 
 describe('Campsite', () => {
+  it('packs the two orange tents at the morning cut and rewinds on a seek', () => {
+    const site = campsite()
+    for (const [id, start, finish] of [
+      ['canyon', 256, 260],
+      ['basin', 998, 999.6],
+    ] as const) {
+      expect(site.replayPegs(id, start)).toBe(4)
+      expect(site.replayPegs(id, (start + finish) / 2)).toBeLessThan(4)
+      expect(site.replayPegs(id, finish)).toBe(0)
+      expect(site.replayPegs(id, start)).toBe(4)
+    }
+    disposeScene(site.root)
+  })
   it('keeps all four pegs out during the gust, then pitches in order and reverses on replay seek', () => {
     const site = campsite()
     const { orange, object, replay } = site

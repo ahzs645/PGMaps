@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAtomSet } from '@effect/atom-react'
 import { AsyncResult } from 'effect/reactivity'
 import { Check, FileInput, Film, Images, X } from 'lucide-react'
@@ -11,6 +11,10 @@ import { addedAtom, openStillsAtom, readLinkFileAtom } from '../state/atlas'
 import { stops } from '../core/trip'
 import type { XY } from '../core/observations'
 import { inGrid, linkFile, mergeLinks, type FrameLink } from './links'
+import type { PhotoPose } from '@/lib/photoMatching/photoPose'
+import type { Elevations } from '../state/trip'
+import { projectGround } from './projectGround'
+import { routeKml } from './routeKml'
 
 export type Draft = Omit<FrameLink, 'point' | 'x' | 'y'> & { pixel: XY | null; point: XY | null }
 export function MarkEditor({
@@ -20,7 +24,11 @@ export function MarkEditor({
   close,
   links,
   full,
+  pose,
+  grid,
 }: {
+  pose?: PhotoPose
+  grid: Elevations | null
   full: boolean
   value: Draft
   set: (link: Draft) => void
@@ -28,7 +36,8 @@ export function MarkEditor({
   close: () => void
   links: readonly FrameLink[]
 }) {
-  const { pixel, point, title, note, use } = value
+  const { pixel, point, title, note, use, projected } = value
+  const hit = useMemo(() => (pose && pixel && grid ? projectGround(pose, pixel, grid) : null), [pose, pixel, grid])
   const reuse = [...new Map(links.map((item) => [item.title, item])).values()]
   const from = point ? stops.find((s) => s.point[0] === point[0] && s.point[1] === point[1]) : null
   const [entry, type] = useState('')
@@ -41,7 +50,7 @@ export function MarkEditor({
   const waiting = !!entry.trim()
   const apply = () => {
     if (valid) {
-      set({ ...value, point: typed })
+      set({ ...value, point: typed, projected: false })
       type('')
     }
   }
@@ -55,6 +64,7 @@ export function MarkEditor({
             time: value.time,
             id: value.id,
             title: title.trim(),
+            ...(projected ? { projected: true } : {}),
             note: note.trim(),
             use,
             point,
@@ -108,8 +118,15 @@ export function MarkEditor({
             type('')
             const old = reuse.find((p) => p.id === id)
             const stop = stops.find((s) => s.id === id)
-            if (old) set({ ...value, title: old.title, point: old.point })
-            if (stop) set({ ...value, title: title || stop.name, point: stop.point })
+            if (old)
+              set({
+                ...value,
+                title: old.title,
+                point: old.point,
+                projected: old.projected,
+                use: old.projected ? 'area' : use,
+              })
+            if (stop) set({ ...value, title: title || stop.name, point: stop.point, projected: false })
           }}
         >
           {reuse.length > 0 && (
@@ -143,6 +160,7 @@ export function MarkEditor({
           value={use}
           onValueChange={(type) => set({ ...value, use: type as FrameLink['use'] })}
           aria-label="Use in camera fit"
+          disabled={!!projected}
         >
           <option value="area">Area only</option>
           <option value="control" disabled={full}>
@@ -153,6 +171,34 @@ export function MarkEditor({
           </option>
         </StyledSelect>
       </div>
+      {pose && grid && pixel && (
+        <div className="mf-projection">
+          {hit ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              touchSize="sm"
+              onClick={() => {
+                type('')
+                set({ ...value, point: [hit.lng, hit.lat], use: 'area', projected: true })
+              }}
+            >
+              Use estimated ground ·{' '}
+              {hit.distanceMeters >= 1000
+                ? (hit.distanceMeters / 1000).toFixed(2) + ' km'
+                : Math.round(hit.distanceMeters) + ' m'}
+            </Button>
+          ) : (
+            <span>No terrain hit. The detail may be above the horizon.</span>
+          )}
+          <p>
+            {projected
+              ? 'From your kept camera. Use an independent map location for a fit or check.'
+              : 'The ray from your kept camera stops on bare terrain. Trees and buildings can hide it.'}
+          </p>
+        </div>
+      )}
       <div className="mf-manual">
         <input
           aria-label="Latitude and longitude"
@@ -249,6 +295,22 @@ export function FrameFiles({
         >
           Save links
         </SaveAsButton>
+        <SaveAsButton
+          variant="outline"
+          size="xs"
+          touchSize="sm"
+          suggestedName="Nevada route and frames.kml"
+          showWithoutPicker
+          content={() => routeKml(links)}
+          fileType={{
+            description: 'Route and frame links',
+            extension: 'kml',
+            mime: 'application/vnd.google-earth.kml+xml',
+          }}
+          title="Export the route, film cuts and frame marks for Google Earth"
+        >
+          Save KML
+        </SaveAsButton>
         <Button
           variant="outline"
           size="xs"
@@ -302,7 +364,7 @@ export function FrameFiles({
       </div>
       <p>
         {links.length} personal {links.length === 1 ? 'mark' : 'marks'} in this tab. Marks follow the film clock across
-        stills and video. Save links before leaving. The GeoJSON contains the marks and their times.
+        stills and video. Save links as editable GeoJSON before leaving. Save KML includes the route for Google Earth.
       </p>
       {(error || status) && <p role="status">{error || status}</p>}
     </div>

@@ -170,7 +170,7 @@ function Follow({
             Math.hypot(s.point[0] - stop.point[0], s.point[1] - stop.point[1]),
           ) <
             0.72 * 2 ** (6 - zoom) ||
-          (zoom < 7 && ['luning', 'mina', 'minden', 'crystal', 'goldpoint', 'goldfield'].includes(s.id))
+          (zoom < 7 && ['mina', 'minden', 'crystal', 'goldpoint', 'goldfield'].includes(s.id))
         )
           return null
         const westSide = compact
