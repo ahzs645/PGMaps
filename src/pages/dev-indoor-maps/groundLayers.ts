@@ -54,6 +54,7 @@ const paved = [
   ['pavers0', 'grey', turned(0)],
   ['old', 'old', kindIs('old')],
   ['stone', 'stone', kindIs('stone')],
+  ['chips', 'chips', kindIs('chips')],
 ] as const satisfies readonly (readonly [GroundKind, string, ExpressionSpecification])[]
 
 const PAVED = 'campus-ground-paving'
@@ -179,7 +180,7 @@ export function addGroundTextures(map: MapGL, source: string, tones: GroundTones
           zoom === 19 ? ['interpolate', ['linear'], ['zoom'], 18.5, 0, 19.3, 1, 20, 1, 20.001, 0] : shown(zoom),
       }),
     )
-  /** The pavers and the old concrete, their bands, joints and cracks. */
+  /** The pavers and the old concrete, their bands and joints. */
   const layPaving = (): LayerSpecification[] => {
     const flat = (
       id: string,
@@ -249,11 +250,6 @@ export function addGroundTextures(map: MapGL, source: string, tones: GroundTones
         'line-color': dark,
         'line-width': metres(0.02, 0.5),
         'line-opacity': grow(17.8, 18.8, 0.34),
-      }),
-      line('crack', PAVED, kindIs('crack'), 17.8, {
-        'line-color': dark,
-        'line-width': metres(['coalesce', wide, 0.02], 0.5),
-        'line-opacity': grow(17.8, 18.8, 0.5),
       }),
       // The yellow line along the middle of Campus Ring Road.
       line('centre', PAVED, kindIs('centre'), 16.5, {

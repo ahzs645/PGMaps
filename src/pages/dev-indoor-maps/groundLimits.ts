@@ -53,8 +53,11 @@ export function readGrade(packed: Uint8Array): Grade {
   return { low, high: unpacked(bytes.subarray(bytes.length / 2), low) }
 }
 
+/** One limit in a file of its own: `campus-floor-ground.bin`. */
+export const readLimit = (packed: Uint8Array) => unpacked(gunzipSync(packed))
+
 /** A limit between its cells, from those that have one. NaN where the nearest has none. */
-function limitAt(cells: Uint16Array, x: number, y: number) {
+export function limitAt(cells: Uint16Array, x: number, y: number) {
   const { columns, rows, base } = gradeGrid
   const i = Math.floor(x)
   const j = Math.floor(y)

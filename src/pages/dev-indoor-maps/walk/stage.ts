@@ -26,6 +26,7 @@ const pictures: Record<string, GroundKind> = {
     brick: 'pavers0',
     old: 'old',
     stone: 'stone',
+    chips: 'chips',
   },
 }
 /** Metres: how far round the viewer the sun's shadows reach, and how far they walk before it is worked out anew. */

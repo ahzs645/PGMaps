@@ -104,7 +104,10 @@ export const readPaving = (bytes: Uint8Array) =>
   Float32Array.from(unpacked(bytes), (height) => (height ? base + height / 100 : NaN))
 
 /** Every cell in a triangle or beside its edge, with the height there. */
-function fill(corners: readonly (readonly [number, number, number])[], visit: (cell: number, height: number) => void) {
+export function fill(
+  corners: readonly (readonly [number, number, number])[],
+  visit: (cell: number, height: number) => void,
+) {
   const [[ax, ay, ah], [bx, by, bh], [cx, cy, ch]] = corners
   const area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
   if (Math.abs(area) < 1e-6) return
