@@ -98,7 +98,10 @@ export default function Riverbed({ frame }: { frame: Frame }) {
         onChange={setView}
       />
       <MapOverlay position="bottom-left" className="px-2.5 py-1 sm:px-3">
-        <StatGroup items={[{ label: 'Charted depth', value: frame.depth.toFixed(1) + ' m' }]} />
+        <StatGroup
+          className="[container-type:normal]"
+          items={[{ label: 'Charted depth', value: frame.depth.toFixed(1) + ' m' }]}
+        />
       </MapOverlay>
       <MapOverlay position="bottom-right" className="w-[clamp(140px,32%,300px)] bg-background/95 px-2.5 py-2">
         <MapGradientLegendItem
