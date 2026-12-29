@@ -91,6 +91,15 @@ export const STORE_CATALOGUE: readonly StoreEntry[] = [
     databases: [{ name: 'pgmaps-packs-v1', stores: ['packs'] }],
   },
   {
+    id: 'design-lab',
+    label: 'Design Lab',
+    detail: 'Your maps, stories, styles and uploaded images.',
+    role: 'work',
+    note: 'Open a copy in Design Lab under Files → Recent designs.',
+    databases: [{ name: 'PGMapsDesignLab' }],
+    href: '/dev/design',
+  },
+  {
     id: 'mini-apps',
     label: 'Mini maps',
     detail: 'Map packages you opened from a ZIP file or link.',
