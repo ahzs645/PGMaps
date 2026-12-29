@@ -95,6 +95,28 @@ describe('the ground beside an open floor', () => {
     expect(even[7]).toEqual([764, 764])
   })
 
+  it('ends both sides at the lower ground at a corner by a retaining wall', () => {
+    const point = (x: number, z: number, out: readonly [number, number]) => ({ x, z, out })
+    const pieces = [
+      [point(0, 0, [0, 1]), point(1, 0, [0, 1])],
+      [point(1, 0, [1, 0]), point(1, -1, [1, 0])],
+    ] as const
+    expect(
+      evened(pieces, [
+        [761, 761],
+        [765, 765],
+      ]),
+    ).toEqual([
+      [761, 761],
+      [761, 765],
+    ])
+    const [[, before], [after]] = evened(pieces, [
+      [761, 761],
+      [761.3, 761.3],
+    ])
+    expect(before).toBe(after)
+  })
+
   it('goes on past a well dug beside the floor', () => {
     const pieces = Array.from({ length: 9 }, (_, i) => [i, i + 1].map((x) => ({ x, z: 0, out: [0, -1] as const }))).map(
       ([a, b]) => [a, b] as const,
