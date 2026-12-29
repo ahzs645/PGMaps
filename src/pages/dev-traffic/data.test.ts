@@ -224,6 +224,23 @@ describe('Observed traffic history and active travel', () => {
     expect(studies(db).some((s) => s.id === '131')).toBe(false)
     expect(studies(db, true).some((s) => s.id === '131')).toBe(false)
   })
+  it('maps the checked Nelson scans and keeps the separate Salmo sites apart', () => {
+    const walks = activeStudies(db, 'walk')
+    expect(walks.find((s) => s.id === '493')).toMatchObject({ count: 1826, periods: 48 })
+    expect(byApproach(activeRows(db, 'walk', '493'), 0, 0).map((r) => r.count)).toEqual([239, 556, 558, 473])
+    const rows = query<Turn>(db, "SELECT * FROM turns WHERE study='492'")
+    expect(intervals(rows, 60)).toEqual([{ start: 975, vehicles: 1546 }])
+    expect(walks.some((s) => s.id === '1510')).toBe(false)
+    expect(db.exec("SELECT count(*) FROM reviewed_counts WHERE survey='1510'")[0].values[0][0]).toBe(160)
+  })
+  it('keeps walking-only observations, bicycle turns and partial shift boundaries separate', () => {
+    expect(activeStudies(db, 'walk').find((s) => s.id === '731')).toMatchObject({ count: 503, periods: 28 })
+    expect(activeStudies(db, 'cycle').find((s) => s.id === '1489')).toMatchObject({ count: 45, periods: 24 })
+    expect(studies(db).some((s) => ['731', '1251', '1372'].includes(s.id))).toBe(false)
+    const rows = query<Turn>(db, "SELECT * FROM turns WHERE study='1925'")
+    expect(intervals(rows, 15)).toHaveLength(32)
+    expect(intervals(rows, 60).some((r) => r.start === 555)).toBe(false)
+  })
   it('does not join morning and afternoon, or infer a missing quarter-hour', () => {
     const rows = activeRows(db, 'walk', 'pg-106-2008-04-07')
     expect(observedWindows(rows, 60).map((o) => o.start)).not.toContain(900)

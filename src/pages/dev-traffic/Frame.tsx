@@ -127,14 +127,15 @@ export function StudySelect({ items, study, choose }: { items: Study[]; study: S
 export function StudySource({ db, study }: Pick<AnalysisProps, 'db'> & { study: Study }) {
   const note = query<{ detail: string }>(
     db,
-    "SELECT detail FROM survey_imports WHERE survey=? AND detail LIKE 'Counts from a supplied readable copy%'",
-    [study.id],
+    `SELECT detail FROM survey_imports JOIN sources ON id='survey-'||survey
+     WHERE url=? AND status IN ('turns','pedestrian observations') AND detail<>''`,
+    [study.url],
   )[0]?.detail
   return (
     <>
       {note && <p className="text-xs leading-relaxed text-muted-foreground">{note}</p>}
       <ExternalLink href={study.url}>
-        {study.source === 'BC' ? 'Original survey workbook (ZIP)' : 'City count sheet (PDF)'}
+        {study.source === 'BC' ? 'Original survey archive (ZIP)' : 'City count sheet (PDF)'}
       </ExternalLink>
     </>
   )
