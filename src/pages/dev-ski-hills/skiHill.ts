@@ -4,6 +4,8 @@ import { formatNumber } from '@/lib/format'
 import { groundMetres, uphillView, type GroundPoint } from '@/lib/geo/terrainFraming'
 import { NO_GO } from './badgePaths'
 import { runPieces, type RunReport } from './runReport'
+import { AGE_BANDS, type NordicReport, type NordicTrail } from './nordicPulse'
+import { nordicLegend, STATUS, type NordicColour } from './nordicReport'
 import { pointInRing } from '@/lib/geo/pointInRing'
 
 export type Rating = 'easy' | 'intermediate' | 'advanced' | 'expert'
@@ -14,6 +16,10 @@ export type TrailUse = 'bike' | 'foot' | 'both' | 'coaster'
 
 export interface SkiRun {
   id: string
+  /** Present only in the dated Nordic report view. */
+  nordicTrail?: NordicTrail
+  /** Mapped distance beyond the reported trace. No status is inferred on these branches. */
+  osmExtraM?: number
   name: string | null
   /** Shaded as a slow area, end to end, on the resort's trail map. */
   slow: boolean
@@ -35,6 +41,7 @@ export interface SkiRun {
     way: number
     rating: Rating | null
     line: GroundPoint[]
+    conditions?: Pick<NordicTrail['parts'][number], 'groomed' | 'trackset'> & Pick<NordicTrail, 'status'>
     /** Marked in OpenStreetMap as lit after dark. One without it is not known to be dark. */
     lit?: boolean
   }>
@@ -101,6 +108,11 @@ export interface HillFloodlights {
 
 export interface SkiHill {
   id: string
+  nordicReport?: NordicReport
+  /** Original section links and GPX legs resolve to the combined trail on the winter ground map. */
+  nordicWays?: ReadonlyMap<string, string>
+  /** Overlapping tours can be selected without duplicating the network. */
+  nordicRoutes?: SkiRun[]
   /** Set on the hill `summerHill` makes, whose `runs` are walking and bike trails. */
   season?: 'summer'
   /** Where it is known which lifts run in summer. */
@@ -163,8 +175,8 @@ const USE_LABELS: Record<TrailUse, string> = {
 export const trailKind = (use: TrailUse | null | undefined) => (use ? USE_LABELS[use] : 'Trail')
 
 /** What this hill's lines are called: ski runs, sections of a Nordic trail, or a summer trail. */
-export const lineNoun = ({ season, nordic }: Pick<SkiHill, 'season' | 'nordic'>) =>
-  season ? 'trail' : nordic ? 'trail section' : 'run'
+export const lineNoun = ({ season, nordic, nordicWays }: Pick<SkiHill, 'season' | 'nordic' | 'nordicWays'>) =>
+  season || nordicWays ? 'trail' : nordic ? 'trail section' : 'run'
 /** Trails go up and down along their length, so what is said of them is their range of height and not a drop. */
 export const byRange = ({ season, nordic }: Pick<SkiHill, 'season' | 'nordic'>) => !!season || !!nordic
 
@@ -182,7 +194,13 @@ const boundaryLabel = (hill: SkiHill) => (hill.approximateExtent ? 'Approximate 
  * Use each part of a run, including changes in difficulty along the way. `closedOn` is the day of the
  * resort's report, where the map marks what it says is closed.
  */
-export function skiLegend(hill: SkiHill, route: boolean, floodlights = false, closedOn?: string): LegendSection[] {
+export function skiLegend(
+  hill: SkiHill,
+  route: boolean | 'reported',
+  floodlights = false,
+  closedOn?: string,
+  colour: NordicColour = 'difficulty',
+): LegendSection[] {
   const ratings = new Set(hill.runs.flatMap((run) => run.parts.map((part) => part.rating)))
   const runs: LegendEntry[] = RATINGS.filter(({ id }) => ratings.has(id)).map(({ label, color, id }) => ({
     label,
@@ -198,10 +216,16 @@ export function skiLegend(hill: SkiHill, route: boolean, floodlights = false, cl
   if (hill.runs.some((run) => run.slow)) features.push({ label: 'Slow zone', color: SLOW_COLOR, symbol: 'area' })
   if (closedOn) features.push({ label: `Closed on ${closedOn}`, color: NO_GO.color, symbol: 'no-go' })
   if (floodlights && hill.floodlights) features.push({ label: 'Lamp post', color: LAMP_COLOR, symbol: 'point' })
-  if (route) features.push({ label: 'Planned route', color: ROUTE_COLOR, symbol: 'line' })
+  if (route)
+    features.push({
+      label: route === 'reported' ? 'Selected route' : 'Planned route',
+      color: ROUTE_COLOR,
+      symbol: 'line',
+    })
   if (hill.boundary.length)
     features.push({ label: boundaryLabel(hill), color: BOUNDARY_COLOR, symbol: 'line', dashed: true })
   return [
+    ...(hill.nordicReport ? nordicLegend(hill.nordicReport, colour) : []),
     { title: hill.season ? 'Bike trail difficulty' : 'Trail difficulty', entries: runs },
     { title: 'On the hill', entries: features },
   ]
@@ -278,17 +302,19 @@ export function hillItems(hill: SkiHill, name: string): SkiItem[] {
     points: lift.line,
     lift,
   }))
-  const runs = hill.runs.map<SkiItem>((run) => {
+  const runs = [...hill.runs, ...(hill.nordicRoutes ?? [])].map<SkiItem>((run) => {
     const ratings = RATINGS.filter((r) => run.parts.some((part) => part.rating === r.id)).map((r) => r.label)
     return {
       type: 'run',
       id: run.id,
       title: run.name ?? runNames.get(run) ?? 'Unnamed run',
-      subtitle: hill.season
-        ? [trailKind(run.use), ...ratings].join(', ')
-        : ratings.length
-          ? ratings.join(', ')
-          : 'Not rated',
+      subtitle: run.nordicTrail?.route
+        ? 'Route · ' + ratingLabel(hardestRating(run))
+        : hill.season
+          ? [trailKind(run.use), ...ratings].join(', ')
+          : ratings.length
+            ? ratings.join(', ')
+            : 'Not rated',
       points: run.parts.flatMap((part) => part.line),
       run,
     }
@@ -311,6 +337,7 @@ export function hillItems(hill: SkiHill, name: string): SkiItem[] {
 /** Keep the chart, the scrub marker and the printed statistics on the same path. */
 export function itemProfile(item: SkiItem) {
   if (item.type !== 'lift' && item.type !== 'run') return
+  if (item.type === 'run' && item.run.nordicTrail && !item.run.profile) return
   const line = item.type === 'lift' ? item.lift.line : (item.run.profile ?? item.run.parts[0].line)
   const color = item.type === 'lift' ? LIFT_COLOR : ratingColor(hardestRating(item.run))
   return { ...evenProfile(line), line, color }
@@ -442,14 +469,19 @@ export function runFeatures(
   return {
     type: 'FeatureCollection',
     features: hill.runs.flatMap((run) =>
-      runPieces(run, report).map(({ rating, line, state, label }) => ({
+      runPieces(run, report).map(({ rating, line, state, label, conditions }) => ({
         type: 'Feature' as const,
         properties: {
           id: run.id,
           label: label || (titles.get(run.id) ?? ''),
           named: label !== '',
           rating: rating ?? 'none',
-          // Nordic dimensions and daily grooming are unknown. Keep the trail
+          ...(hill.nordicReport && {
+            groomed: AGE_BANDS[conditions?.groomed ?? 'unknown'].color,
+            trackset: AGE_BANDS[conditions?.trackset ?? 'unknown'].color,
+            status: STATUS[conditions?.status ?? 'unknown'].color,
+          }),
+          // Nordic trail widths are unknown. Keep the trail
           // stroke without painting the downhill simulator's groomed cut.
           width: byRange(hill) ? 0 : groomedWidth(run, rating),
           // Nordic way order records a survey path, not a permitted travel direction; a summer trail says if it has one.

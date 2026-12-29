@@ -195,6 +195,26 @@ Rules for a run:
 
 ## What was measured
 
+### Otway Nordic trails, 29 December 2026
+
+On `/dev/ski-hills/?hill=otway&view=2d`, isolate `ski-run` and `ski-run-closed` and count
+`--host otway --host nordic-pulse.com`. For the [local report demo](ski-hills.md#try-the-dated-report),
+add `--setup scripts/map-loading/setups/ski-nordic.mjs`. It collapses the legend so the drag
+starts on the map, checks that the map receives the drag, then checks the same GeoJSON source
+and the new paint for Trackset, Status, Difficulty and Groomed.
+
+| Software Chromium, 1400 × 900 | Drag frames | Zoom in | Zoom out | Colour changes | Missing layer or source | Local Otway requests at startup |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original OSM sections | 163 | 24 | 38 | — | 0 | 31 |
+| Consolidated with the saved report | 154 | 23 | 37 | 16 | 0 | 32 |
+
+The additional local request reads the private snapshot. Neither run requested Nordic Pulse
+data or fetched another Otway file during movement or colour changes. Both drags took the
+following zoom beyond the network. A second run over the trails with `--journey zoom-in,zoom-out`
+kept the layers for all 28 and 34 frames and all 16 colour-change frames. The sparse lines
+leave most pixels empty, so check the screenshots alongside the counts. These samples measure
+layer presence and requests. Software rendering cannot establish device frame rates.
+
 ### Design Lab hillshade, 29 December 2026
 
 Use `--setup scripts/map-loading/setups/design-lab.mjs --layer lab-shading --host elevation-tiles-prod --host cartocdn.com` on `/dev/design`. In software Chromium at 1400 × 900, the original editor sampled 130 drag, 26 zoom-in and 38 zoom-out frames. The MapLibre 6 build sampled 126, 27 and 40. Both kept the layer and its source on every frame, with no fully blank gesture frame. The first run made 91 elevation and 5 CARTO requests and the second made 115 and 6. These counts include startup. The runs used a built preview and a development server respectively, so they do not isolate the cost of the renderer change.

@@ -86,8 +86,8 @@ async function weather(page: Page) {
 }
 
 /** Inspect the live map so a label alone cannot pass the test. */
-async function paint(page: Page, centre?: readonly [number, number]) {
-  return page.evaluate((point) => {
+async function paint(page: Page, centre?: readonly [number, number] | 'trails') {
+  return page.evaluate(async (point) => {
     const el = document.querySelector('.maplibregl-map')
     const key = el && Object.keys(el).find((k) => k.startsWith('__reactFiber$'))
     if (!el || !key) return
@@ -99,7 +99,25 @@ async function paint(page: Page, centre?: readonly [number, number]) {
       for (let h = fiber.memoizedState, n = 0; h && n < 40; h = h.next, n++) {
         const v = h.memoizedState
         const map = v && typeof v === 'object' && 'current' in v ? v.current : (v as Map | undefined)
-        if (typeof map?.getLayer !== 'function' || !map.getLayer('ski-conditions')) continue
+        if (typeof map?.getLayer !== 'function') continue
+        if (point === 'trails') {
+          if (!map.getLayer('ski-run')) continue
+          const lines = await map.getSource<import('maplibre-gl').GeoJSONSource>('ski-runs')?.getData()
+          const overlay = await map.getSource<import('maplibre-gl').GeoJSONSource>('ski-route')?.getData()
+          if (lines?.type !== 'FeatureCollection') continue
+          return {
+            colour: map.getPaintProperty('ski-run', 'line-color'),
+            sectionCount: lines.features.length,
+            larchIds: [
+              ...new Set(
+                lines.features.filter((f) => f.properties?.label === 'Larch Loop').map((f) => f.properties?.id),
+              ),
+            ],
+            closed: lines.features.filter((f) => f.properties?.closed).length,
+            route: overlay?.type,
+          }
+        }
+        if (!map.getLayer('ski-conditions')) continue
         const ids = map.getStyle().layers.map((l) => l.id)
         if (point) {
           const { x, y } = map.project([point[0], point[1]])
@@ -115,6 +133,112 @@ async function paint(page: Page, centre?: readonly [number, number]) {
     }
   }, centre)
 }
+
+test('Otway consolidates the sections, changes colour, and keeps a shared route off the base layer', async ({
+  page,
+}) => {
+  test.setTimeout(150000)
+  await weather(page)
+  // The test must work without a private demo file, including with the local endpoint unavailable.
+  await page.route('**/__dev_otway', (r) => r.fulfill({ status: 404 }))
+  await page.goto('/dev/ski-hills/?hill=otway&view=2d', { waitUntil: 'domcontentloaded' })
+  const sidebar = page.getByLabel('Nordic trail report')
+  const input = page.getByPlaceholder('Find a Nordic trail')
+  const detail = page.getByTestId('nordic-trail').filter({ visible: true })
+  const back = page.getByRole('button', { name: 'Back to the list' })
+  const trails = () => expect.poll(() => paint(page, 'trails'), { timeout: 30000 })
+  await expect(sidebar).toBeVisible({ timeout: 60000 })
+  await trails().toMatchObject({ sectionCount: 187, closed: 0 })
+  await input.fill('Larch Loop')
+  await expect(page.getByText('Larch Loop', { exact: true })).toHaveCount(1)
+  await sidebar.getByRole('button', { name: 'Larch Loop demo' }).click()
+  await expect(detail).toContainText('Dec 29, 11:01 AM')
+  await expect(detail).toContainText('Dec 17, 11:44 AM')
+  for (const label of ['70%', '24%', '92%', '1.91 km', 'Lit for night skiing', 'Skate and classic'])
+    await expect(detail.getByText(label, { exact: true })).toBeVisible()
+  await expect(detail.getByLabel('Trail profile by distance')).toBeVisible()
+  await trails().toMatchObject({ colour: ['get', 'status'], larchIds: ['nordic-larch-example'], sectionCount: 187 })
+  await back.click()
+  await expect(back).toHaveCount(0)
+  await sidebar.getByRole('button', { name: /Grooming by distance/ }).click()
+  const file = sidebar.getByLabel('Open saved Nordic Pulse report')
+  const open = (html: string) =>
+    file.setInputFiles({ name: 'snapshot.html', mimeType: 'text/html', buffer: Buffer.from(html) })
+  await open('<html></html>')
+  await expect(sidebar).toContainText('no Nordic Pulse report')
+  await trails().toMatchObject({ larchIds: ['nordic-larch-example'] })
+
+  const clubId = 'BC-CaledoniaNordic'
+  const u = 'https://api.nordic-pulse.com/v3/ski-areas/' + clubId
+  const trail = {
+    _id: 'ridge',
+    type: 'trail',
+    name: 'Example Ridge',
+    distance: 130,
+    open: false,
+    elevation: {
+      asc: 5,
+      dsc: 0,
+      low: 610,
+      high: 615,
+      ways: [
+        {
+          id: 9,
+          ele: [
+            [-122.88, 53.96, 610],
+            [-122.878, 53.96, 615],
+          ],
+        },
+      ],
+    },
+    waypointsLastGroomedRendered: [{ id: 9, '14d': 'today' }],
+  }
+  const state = {
+    area: { u, b: { clubId, timezone: 'America/Vancouver', updatedAt: '2026-12-29T19:00:00Z', distance: 130 } },
+    data: {
+      u: u + '/data-npw',
+      b: { trails: [trail, { ...trail, type: 'route', _id: 'circuit', name: 'Example Circuit' }] },
+    },
+  }
+  await open('<script type="application/json" id="ng-state">' + JSON.stringify(state) + '</script>')
+  await expect(sidebar).toContainText('1 closed')
+  await sidebar.getByRole('button', { name: 'Trackset', exact: true }).click()
+  await trails().toMatchObject({ colour: ['get', 'trackset'], closed: 1 })
+  await sidebar.getByRole('button', { name: 'Status', exact: true }).click()
+  await trails().toMatchObject({ colour: ['get', 'status'], closed: 1 })
+  await input.fill('Example Circuit')
+  await page.getByRole('button', { name: /Example Circuit.*Route/ }).click()
+  await trails().toMatchObject({ route: 'MultiLineString', closed: 1 })
+  await back.click()
+  await expect(back).toHaveCount(0)
+  await trails().toMatchObject({ route: 'FeatureCollection', closed: 1 })
+  await sidebar.getByRole('button', { name: 'Clear report' }).click()
+  await trails().toMatchObject({ sectionCount: 187, closed: 0 })
+  await page.getByRole('group', { name: 'Season' }).getByRole('button', { name: 'Summer' }).click()
+  await expect(sidebar).toHaveCount(0)
+})
+
+test('Otway in Field opens a dated trail card with a usable elevation graph on a small screen', async ({ page }) => {
+  test.setTimeout(90000)
+  await weather(page)
+  await page.route('**/__dev_otway', (r) => r.fulfill({ body: 'null', contentType: 'application/json' }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.addInitScript(() => Object.assign(window, { ReactNativeWebView: { postMessage: () => undefined } }))
+  await page.goto('/dev/ski-hills/?hill=otway&field=1&view=2d&item=nordic-larch-example', {
+    waitUntil: 'domcontentloaded',
+  })
+  const card = page.getByTestId('nordic-trail').filter({ visible: true })
+  await expect(card).toContainText('Example · Dec 29, 2026', { timeout: 60000 })
+  await page.getByRole('separator', { name: 'Resize selected feature card' }).press('ArrowUp')
+  const profile = card.getByLabel('Trail profile by distance')
+  await profile.scrollIntoViewIfNeeded()
+  await expect(profile).toBeInViewport()
+  expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  await expect
+    .poll(() => paint(page, 'trails'), { timeout: 30000 })
+    .toMatchObject({ larchIds: ['nordic-larch-example'] })
+})
 
 for (const { id } of Object.values(skiMaps)) {
   test(id + ' shows five condition layers, the reports and 7 days of hours in both themes', async ({ page }) => {

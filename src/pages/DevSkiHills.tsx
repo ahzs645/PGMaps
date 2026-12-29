@@ -29,10 +29,12 @@ import { MAP_STYLES } from '@/components/ui/map-styles'
 import { MobileFeatureCard, ResponsiveFeatureDetail } from '@/components/ui/mobile-feature-card'
 import { OfflinePacksMapLayer, OfflinePacksPanel, useOfflinePacks } from '@/components/ui/offline-packs'
 import { ListHeader, ListState, ResultRow } from '@/components/ui/result-list'
+import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { ConditionsFields, useStoredConditions } from '@/components/ui/light-conditions'
 import { RendererChoiceField, useStoredEnginePreference } from '@/components/ui/renderer-choice'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StyledSelect } from '@/components/ui/styled-select'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useFetchData } from '@/hooks/useFetchData'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -63,6 +65,17 @@ import { rideWarmScene } from './dev-ski-hills/rideForest'
 import { hasRide } from './dev-ski-hills/skiDestinations'
 import { useRoutePlan } from './dev-ski-hills/routePlan'
 import { reportDate, runClosed, type RunReport } from './dev-ski-hills/runReport'
+import { NordicColours, NordicPanel, NordicSource, TrailStatus, trailKm } from './dev-ski-hills/NordicPanel'
+import { nordicTrails } from './dev-ski-hills/nordicTrails'
+import type { NordicReport } from './dev-ski-hills/nordicPulse'
+import {
+  groomingTime,
+  larchExample,
+  NORDIC_COLOURS,
+  snapshotDate,
+  STATUS,
+  type NordicColour,
+} from './dev-ski-hills/nordicReport'
 import { SkiItemDetail, StepButtons } from './dev-ski-hills/SkiItemDetail'
 import {
   AREA_COLORS,
@@ -184,6 +197,7 @@ const SKIERS_KEY = 'pgmaps-ski-hills-skiers'
 const PLACES_KEY = 'pgmaps-ski-hills-places'
 const FLOODLIGHTS_KEY = 'pgmaps-ski-hills-floodlights'
 const SNOWFALL_KEY = 'pgmaps-ski-hills-snowfall'
+const NORDIC_COLOUR_KEY = 'pgmaps-ski-hills-nordic-colour'
 /** The trail map's light. It is the map's look seen as one of the three, so the two maps never disagree. */
 const LIGHTS = [
   { value: 'auto', label: 'Auto' },
@@ -233,8 +247,30 @@ const RUN_COLUMNS = [
   numberColumn<SkiRun>('bottom', 'Bottom (m)', (run) => run.bottomM),
 ]
 /** Trails, of a Nordic hill or in summer: their length and heights, with no drop or grade. */
-const trailColumns = (noun: string) => [
-  textColumn<SkiRun>('name', noun, (run) => run.name ?? 'Unnamed trail', { width: 220 }),
+const trailColumns = (noun: string, snapshot?: NordicReport, titles?: ReadonlyMap<string, SkiItem>) => [
+  textColumn<SkiRun>(
+    'name',
+    noun,
+    (run) => (run.name ?? titles?.get(run.id)?.title ?? 'Unnamed trail') + (run.nordicTrail?.route ? ' · Route' : ''),
+    { width: 220 },
+  ),
+  ...(snapshot
+    ? [
+        textColumn<SkiRun>(
+          'status',
+          'Status · ' + snapshotDate(snapshot),
+          (run) => STATUS[run.nordicTrail?.status ?? 'unknown'].label,
+        ),
+        ...(['groomed', 'trackset'] as const).map((key) =>
+          textColumn<SkiRun>(
+            key,
+            key === 'groomed' ? 'Last groomed' : 'Last trackset',
+            (run) => groomingTime(run.nordicTrail?.[key].last ?? null, snapshot),
+            { getSortValue: (run) => run.nordicTrail?.[key].last ?? null },
+          ),
+        ),
+      ]
+    : []),
   ...RUN_COLUMNS.filter((column) => ['rating', 'length', 'top', 'bottom'].includes(column.id)),
 ]
 const USE_COLUMN = textColumn<SkiRun>('use', 'Kind', (run) => trailKind(run.use))
@@ -381,6 +417,9 @@ function LoadedSkiHill({ hillEntry, initialRoute }: { hillEntry: HillEntry; init
   const { data: hill, error, retry } = useFetchData<SkiHill>(hillEntry.url)
   // Without the report the map is whole, only unmarked.
   const report = useFetchData<RunReport>(hillEntry.reportUrl)
+  const localDemo =
+    import.meta.env.DEV && hillEntry.id === 'otway' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+  const nordic = useFetchData<NordicReport>(localDemo ? '/__dev_otway' : null, { optional: true })
   const style = useFetchData<StyleSpecification>(MAP_STYLES.light)
   // Summer is the same map with another hill on it. Until its trails are read the winter one stays, but a page that opens
   // in summer waits for them. The ride is always in winter.
@@ -406,13 +445,19 @@ function LoadedSkiHill({ hillEntry, initialRoute }: { hillEntry: HillEntry; init
   // The look goes into the first style the map gets: a new style later would blank it (`lookChanges`).
   if (riding && !hill)
     return <RideLoading hill={hillEntry.name} message="Loading the hill…" onClose={() => setParams({ show: null })} />
-  if (!hill || !shownHill || (!riding && (style.loading || report.loading)) || (opensInSummer && summer.loading))
+  if (
+    !hill ||
+    !shownHill ||
+    (!riding && (style.loading || report.loading || nordic.loading)) ||
+    (opensInSummer && summer.loading)
+  )
     return <div className="h-full bg-background" role="status" aria-label="Loading ski hill" />
   return (
     <SkiHillMap
       key={hill.id}
       initialRoute={initialRoute}
       hill={shownHill}
+      localReport={nordic.data}
       report={shownHill.season ? null : report.data}
       entry={hillEntry}
       summerError={wantsSummer ? summer.error : null}
@@ -426,9 +471,27 @@ function LoadedSkiHill({ hillEntry, initialRoute }: { hillEntry: HillEntry; init
   )
 }
 
+function useNordicTrails(baseHill: SkiHill, localReport: NordicReport | null, params: URLSearchParams) {
+  const [fileReport, setFileReport] = useState<NordicReport | null>(localReport)
+  const [colour, setColour] = useState<NordicColour>(() => {
+    const saved = readChoice(NORDIC_COLOUR_KEY)
+    return NORDIC_COLOURS.find(({ value }) => value === saved)?.value ?? SKI_DEFAULTS.nordicColour
+  })
+  const itemId = params.get('item')
+  const example = useMemo(() => larchExample(baseHill), [baseHill])
+  const snapshot = itemId === 'nordic-larch-example' ? example : fileReport
+  // Only the ground map can place report geometry. The illustration is keyed by OSM way.
+  const combine = !baseHill.season && !!baseHill.nordic && params.get('show') !== 'trail'
+  const hill = useMemo(() => (combine ? nordicTrails(baseHill, snapshot) : baseHill), [baseHill, combine, snapshot])
+  const { nordicReport } = hill
+  const nordicColour = !nordicReport ? 'difficulty' : !nordicReport.total && colour !== 'difficulty' ? 'status' : colour
+  return { hill, snapshot, example, combine, nordicColour, setFileReport, setColour }
+}
+
 function SkiHillMap({
   initialRoute,
-  hill,
+  hill: baseHill,
+  localReport,
   report,
   entry,
   summerError,
@@ -441,6 +504,7 @@ function SkiHillMap({
 }: {
   initialRoute?: SharedSkiRoute
   hill: SkiHill
+  localReport: NordicReport | null
   report: RunReport | null
   entry: HillEntry
   /** Why the summer trails could not be read, with the winter hill still shown. */
@@ -455,13 +519,20 @@ function SkiHillMap({
 }) {
   const { name, boundarySign, exaggeration } = entry
   // In summer the page has no ride, routes, ski days, snow, weather or avalanche forecast.
-  const summer = hill.season === 'summer'
+  const summer = baseHill.season === 'summer'
   const ride = summer ? null : entry.ride
   const rideable = ride !== null
   const rideId = rideable && hasRide(entry.id) ? entry.id : null
   const isMobile = useIsMobile()
   const [params] = useSearchParams()
   const setParams = useSetUrlParams()
+  const { hill, snapshot, example, combine, nordicColour, setFileReport, setColour } = useNordicTrails(
+    baseHill,
+    localReport,
+    params,
+  )
+  const { nordicReport } = hill
+  const itemId = params.get('item')
   const [ratings, setRatings] = useState<ReadonlySet<Rating>>(NO_RATINGS)
   const [search, setSearch] = useState('')
   const [cursor, setCursor] = useState<[number, number] | null>(null)
@@ -501,7 +572,7 @@ function SkiHillMap({
   const avalanche = useAvalancheRegions(avalancheOn)
   const forecastRegion = forecastPick ? (avalanche.data?.regions.get(forecastPick) ?? null) : null
   const terrainLabels = skiTerrainLabels(mapOptions)
-  const weather = useSkiWeather(hill, entry.id)
+  const weather = useSkiWeather(baseHill, entry.id)
   const flat = params.get('view') === '2d'
   const asked = params.get('show')
   const show: Show = asked === 'trail' || (rideable && asked === 'ride') ? asked : 'map'
@@ -582,8 +653,9 @@ function SkiHillMap({
 
   const items = useMemo(() => hillItems(hill, name), [hill, name])
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
-  const selected = byId.get(params.get('item') ?? '') ?? null
-  const titleOf = (id: string) => byId.get(id)?.title ?? 'Unnamed'
+  const resolveId = (id: string) => hill.nordicWays?.get(id) ?? id
+  const selected = byId.get(resolveId(itemId ?? '')) ?? null
+  const titleOf = (id: string) => byId.get(resolveId(id))?.title ?? 'Unnamed'
   const {
     winter,
     error: winterError,
@@ -601,7 +673,21 @@ function SkiHillMap({
     setCursor(null)
     setRouteCursor(null)
     setDivePicture(null)
-    setParams({ show: next === 'map' ? null : next, from: null, picture: null, conditions: null })
+    setParams({
+      show: next === 'map' ? null : next,
+      from: null,
+      picture: null,
+      conditions: null,
+      ...(next === 'trail' &&
+        nordicReport && {
+          item:
+            selected?.type === 'run'
+              ? ([...(hill.nordicWays ?? [])].find(([, id]) => id === selected.id)?.[0] ?? null)
+              : null,
+          table: null,
+          row: null,
+        }),
+    })
   }
   /** The other season, on whichever map is open. A lift stays chosen: it is there all year. */
   const goToSeason = (next: 'winter' | 'summer') => {
@@ -621,6 +707,14 @@ function SkiHillMap({
       row: null,
     })
   }
+  const changeTrails = (next: NordicReport | null) => {
+    closeBars()
+    setCursor(null)
+    setRatings(NO_RATINGS)
+    setSearch('')
+    setFileReport(next)
+    setParams({ item: next && !next.total ? next.trails[0].id : null, table: null, row: null })
+  }
   const startDive = useCallback(
     (at: GroundPoint, bearing: number | null) => {
       setTour(null)
@@ -628,7 +722,7 @@ function SkiHillMap({
       setDive({ at, bearing })
       onDiving(true)
     },
-    [onDiving],
+    [onDiving, setTour, setReplaying, setDive],
   )
   const endDive = (picture: string | null) => {
     if (!dive) return
@@ -649,7 +743,7 @@ function SkiHillMap({
       if (id !== null) setTour(null)
       setParams({ item: id })
     },
-    [setParams],
+    [setParams, setCursor, setForecastPick, setTour],
   )
   // A click on a forecast area closes any run, lift or area that was open; the map's own click runs first.
   const selectRegion = useCallback(
@@ -658,17 +752,23 @@ function SkiHillMap({
       setForecastPick(id)
       setParams({ item: null })
     },
-    [setParams],
+    [setParams, setCursor, setForecastPick],
   )
-  const toggleAvalanche = useCallback((on: boolean) => {
-    setAvalancheOn(on)
-    writeSwitch(AVALANCHE_KEY, on)
-    if (!on) setForecastPick(null)
-  }, [])
-  const toggleSharperTrees = useCallback((on: boolean) => {
-    setSharperTrees(on)
-    writeSwitch(SHARPER_KEY, on)
-  }, [])
+  const toggleAvalanche = useCallback(
+    (on: boolean) => {
+      setAvalancheOn(on)
+      writeSwitch(AVALANCHE_KEY, on)
+      if (!on) setForecastPick(null)
+    },
+    [setAvalancheOn, setForecastPick],
+  )
+  const toggleSharperTrees = useCallback(
+    (on: boolean) => {
+      setSharperTrees(on)
+      writeSwitch(SHARPER_KEY, on)
+    },
+    [setSharperTrees],
+  )
   const onTrailMap = show === 'trail' && !plan.picking
   // Only where the hill stands up in 3D: the owner wants none on a flat map.
   const skiersFit = !summer && !flat && !onTrailMap
@@ -807,12 +907,21 @@ function SkiHillMap({
     select(list[at < 0 ? 0 : (at + by + list.length) % list.length].id)
   }
 
-  const home = useMemo<FramingSubject>(() => ({ key: hill.id, points: hill.boundary, ...hillView(hill) }), [hill])
+  const home = useMemo<FramingSubject>(
+    () => ({
+      key: hill.id,
+      // Dogpatch, Moon Dog and Wild Dog extend past the mapped ski-area boundary.
+      points: hill.nordicWays ? items.flatMap((item) => item.points) : hill.boundary,
+      ...hillView(hill),
+    }),
+    [hill, items],
+  )
   const { route, drawnRoute } = plan
   const tours = useMemo(() => hillTours(hill, items, name), [hill, items, name])
   // What a map shows as chosen: a tour's own stop while one is under way, which is not a choice of the reader's.
   const stop = tour ? tour.tour.stops[tour.stop].item : null
   const focus = tour ? (byId.get(stop ?? '') ?? null) : selected
+  const reportRoute = focus?.type === 'run' && focus.run.nordicTrail?.route
   const wholeHill = tour !== null && focus === null
   const barOpen = tour !== null || replaying
   const subject = useMemo<FramingSubject | null>(() => {
@@ -820,7 +929,8 @@ function SkiHillMap({
     if (wholeHill) return { ...home, key: 'whole' }
     if (!focus && replaying && day) {
       // The lifts and runs of the day rather than its track, which has no heights of the map's own.
-      const points = day.legs.flatMap(({ id }) => byId.get(id)?.points ?? [])
+      const visited = new Set(day.legs.map(({ id }) => hill.nordicWays?.get(id) ?? id))
+      const points = [...visited].flatMap((id) => byId.get(id)?.points ?? [])
       return { ...home, key: `day:${day.points[0].t}`, ...(points.length > 1 && { points }) }
     }
     if (!focus) {
@@ -830,7 +940,7 @@ function SkiHillMap({
     }
     if (focus.type === 'boundary') return { ...home, key: 'boundary' }
     return { key: focus.id, points: focus.points, ...uphillView(focus.points), maxZoom: 17 }
-  }, [focus, wholeHill, home, drawnRoute, dive, replaying, day, byId])
+  }, [focus, wholeHill, home, drawnRoute, dive, replaying, day, byId, hill.nordicWays])
   // A place along the route's profile, or along the chosen run's.
   const marked = routeCursor != null && drawnRoute?.line.length ? pointAlong(drawnRoute.line, routeCursor) : cursor
 
@@ -854,14 +964,14 @@ function SkiHillMap({
     () => [
       defineTableSource<SkiRun>({
         id: 'runs',
-        label: summer ? 'Trails' : hill.nordic ? 'Trail sections' : 'Runs',
+        label: summer || combine ? 'Trails' : hill.nordic ? 'Trail sections' : 'Runs',
         color: RATINGS[1].color,
         shape: 'line',
         rows: shown.flatMap((item) => (item.type === 'run' ? [item.run] : [])),
         columns: summer
           ? [...trailColumns('Trail'), USE_COLUMN]
           : hill.nordic
-            ? trailColumns('Trail section')
+            ? trailColumns(combine ? 'Trail' : 'Trail section', nordicReport, byId)
             : RUN_COLUMNS,
         getRowId: (run) => run.id,
         exportFileName: `${hill.id}-${summer ? 'summer-trails' : 'runs'}`,
@@ -881,7 +991,7 @@ function SkiHillMap({
             }),
           ]),
     ],
-    [shown, hill.id, hill.nordic, hill.lifts.length, summer],
+    [shown, hill.id, hill.nordic, hill.lifts.length, summer, combine, nordicReport, byId],
   )
   const table = useMapTable({
     sources: tableSources,
@@ -890,9 +1000,20 @@ function SkiHillMap({
     flyOnSelect: false,
   })
 
+  const colourControl = nordicReport && (
+    <NordicColours
+      value={nordicColour}
+      example={!nordicReport.total}
+      onChange={(next) => {
+        setColour(next)
+        writeChoice(NORDIC_COLOUR_KEY, next)
+      }}
+    />
+  )
   const detail = selected && (
     <SkiItemDetail
       item={selected}
+      nordicColours={colourControl}
       hill={hill}
       report={report}
       horizonUrl={entry.horizonUrl}
@@ -902,7 +1023,8 @@ function SkiHillMap({
       onRide={rideable ? () => go('ride') : undefined}
     />
   )
-  const counts = (rating: Rating) => hill.runs.filter((run) => run.parts.some((part) => part.rating === rating)).length
+  const counts = (rating: Rating) =>
+    items.filter((item) => item.type === 'run' && item.run.parts.some((part) => part.rating === rating)).length
 
   const find = summer
     ? hill.lifts.length
@@ -927,6 +1049,97 @@ function SkiHillMap({
         }
       />
     </Suspense>
+  )
+  const resultRow = (item: SkiItem) => {
+    const trail = item.type === 'run' && item.run.nordicTrail
+    if (nordicReport && trail) {
+      const trackset = nordicColour === 'trackset'
+      const last = trackset ? trail.trackset.last : trail.groomed.last
+      return (
+        <ResultRow
+          title={trail.route ? item.title + ' · Route' : item.title}
+          subtitle={
+            trailKm(trail.distance) +
+            ' · ' +
+            (last
+              ? (trackset ? 'Trackset ' : 'Groomed ') + groomingTime(last, nordicReport)
+              : trackset
+                ? 'Trackset unreported'
+                : 'Grooming unreported')
+          }
+          leading={itemLeading(item, report)}
+          trailing={<TrailStatus trail={trail} />}
+          selected={item.id === selectedId}
+          onClick={() => select(item.id === selectedId ? null : item.id)}
+        />
+      )
+    }
+    return (
+      <ResultRow
+        title={item.title}
+        subtitle={
+          item.type === 'run'
+            ? `${item.subtitle} · ${metres(item.run.lengthM)}`
+            : item.type === 'lift'
+              ? `${item.subtitle} · ${metres(item.lift.lengthM)}`
+              : item.subtitle
+        }
+        leading={itemLeading(item, report)}
+        trailing={
+          item.type === 'run' && nordicReport ? (
+            <Badge>Unreported</Badge>
+          ) : item.type === 'run' ? (
+            byRange(hill) ? (
+              rise(item.run.topM - item.run.bottomM)
+            ) : (
+              rise(item.run.dropM)
+            )
+          ) : item.type === 'lift' ? (
+            rise(item.lift.topM - item.lift.bottomM)
+          ) : undefined
+        }
+        selected={item.id === selectedId}
+        onClick={() => select(item.id === selectedId ? null : item.id)}
+      />
+    )
+  }
+  const results = (
+    <>
+      <ListHeader
+        count={shown.length}
+        noun={
+          hill.nordicRoutes?.length
+            ? ['trail or route', 'trails and routes']
+            : summer || combine
+              ? hill.lifts.length
+                ? ['trail or lift', 'trails and lifts']
+                : ['trail', 'trails']
+              : hill.nordic
+                ? ['trail section', 'trail sections']
+                : ['run, lift or area', 'runs, lifts and areas']
+        }
+        aside={nordicReport ? snapshotDate(nordicReport) : byRange(hill) ? 'Elevation range' : 'Drop or climb'}
+      />
+      <ListState
+        empty={!shown.length}
+        onReset={() => {
+          setRatings(NO_RATINGS)
+          setSearch('')
+        }}
+      >
+        {combine ? (
+          <VirtualResultList items={shown} getKey={(item) => item.id} label="Nordic trails" estimateSize={68}>
+            {resultRow}
+          </VirtualResultList>
+        ) : (
+          <ul className="divide-y divide-border">
+            {shown.map((item) => (
+              <li key={item.id}>{resultRow(item)}</li>
+            ))}
+          </ul>
+        )}
+      </ListState>
+    </>
   )
   const sidebar = (
     <div className="relative h-full">
@@ -1017,6 +1230,11 @@ function SkiHillMap({
               value={show}
               onChange={(next) => go(next)}
             />
+            {entry.id === 'otway' && !summer && !onTrailMap && (
+              <NordicPanel hill={hill} onLoad={changeTrails} onExample={() => changeTrails(example)} onSelect={select}>
+                {colourControl}
+              </NordicPanel>
+            )}
             {!summer && <SnowSummary weather={weather} active={conditionsOpen && !plan.picking} open={toggleWeather} />}
             {rideSettings}
             <SearchInput
@@ -1051,6 +1269,7 @@ function SkiHillMap({
             />
           </div>
         </SidebarSection>
+        {combine && results}
         {avalancheOn && (
           <SidebarSection title="Avalanche forecast">
             {avalanche.error ? (
@@ -1068,7 +1287,7 @@ function SkiHillMap({
         {!field && !shared && planner}
         {!field && !summer && (
           <SkiDaySection
-            hill={hill}
+            hill={baseHill}
             name={name}
             day={day}
             titleOf={titleOf}
@@ -1123,58 +1342,19 @@ function SkiHillMap({
             </SidebarSection>
           </>
         )}
-        <ListHeader
-          count={shown.length}
-          noun={
-            summer
-              ? hill.lifts.length
-                ? ['trail or lift', 'trails and lifts']
-                : ['trail', 'trails']
-              : hill.nordic
-                ? ['trail section', 'trail sections']
-                : ['run, lift or area', 'runs, lifts and areas']
-          }
-          aside={byRange(hill) ? 'Elevation range' : 'Drop or climb'}
-        />
-        <ListState
-          empty={!shown.length}
-          onReset={() => {
-            setRatings(NO_RATINGS)
-            setSearch('')
-          }}
-        >
-          <ul className="divide-y divide-border">
-            {shown.map((item) => (
-              <li key={item.id}>
-                <ResultRow
-                  title={item.title}
-                  subtitle={
-                    item.type === 'run'
-                      ? `${item.subtitle} · ${metres(item.run.lengthM)}`
-                      : item.type === 'lift'
-                        ? `${item.subtitle} · ${metres(item.lift.lengthM)}`
-                        : item.subtitle
-                  }
-                  leading={itemLeading(item, report)}
-                  trailing={
-                    item.type === 'run'
-                      ? byRange(hill)
-                        ? rise(item.run.topM - item.run.bottomM)
-                        : rise(item.run.dropM)
-                      : item.type === 'lift'
-                        ? rise(item.lift.topM - item.lift.bottomM)
-                        : undefined
-                  }
-                  selected={item.id === selectedId}
-                  onClick={() => select(item.id === selectedId ? null : item.id)}
-                />
-              </li>
-            ))}
-          </ul>
-        </ListState>
+        {!combine && results}
         <p className="p-4 text-xs text-muted-foreground">
-          {summer ? 'Trails' : hill.nordic ? 'Cross-country trail sections' : 'Runs and lifts'} come from OpenStreetMap
-          ({hill.osmDate}).{' '}
+          {nordicReport?.total ? (
+            <>
+              Trails combine the {snapshotDate(nordicReport)} Nordic Pulse snapshot with OpenStreetMap ({hill.osmDate}).
+              Grey means the chosen condition is unreported. Network totals come from the club. <NordicSource />.{' '}
+            </>
+          ) : (
+            <>
+              {summer || combine ? 'Trails' : hill.nordic ? 'Cross-country trail sections' : 'Runs and lifts'} come from
+              OpenStreetMap ({hill.osmDate}). Elevations come from the terrain map.{' '}
+            </>
+          )}
           {summer &&
             'A trail’s rating is its mountain bike sign, and one without a rating has no sign mapped. Whether a trail is open or fit to use is not known. '}
           {hill.summerLifts && (
@@ -1187,13 +1367,12 @@ function SkiHillMap({
             </>
           )}
           {hill.approximateExtent && 'The dashed outline shows the approximate extent of the model. '}
-          Elevations come from the terrain map.{' '}
           {entry.treeSource === 'chmv2'
             ? 'Tree positions and heights are estimates from Meta and WRI’s satellite canopy map'
             : 'Trees come from NRCan LiDAR'}
           {entry.treesShown && `. The map’s single trees show ${entry.treesShown}`}.{' '}
-          {!summer && 'Trail widths reflect difficulty. '}This map is for simulation only. Follow posted signs on the
-          mountain.
+          {!summer && !hill.nordic && 'Trail widths reflect difficulty. '}This map is for simulation only. Follow posted
+          signs on the mountain.
           {report && (
             <>
               {' '}
@@ -1359,7 +1538,9 @@ function SkiHillMap({
     mobilePeekTitle: name,
     mobilePeekSubtitle:
       hill.nordic && !summer
-        ? `${hill.runs.length} Nordic trail sections`
+        ? nordicReport
+          ? `${nordicReport.total ? 'Trail snapshot' : 'Larch Loop demo'} · ${snapshotDate(nordicReport)}`
+          : `${hill.runs.length} Nordic ${lineNoun(hill)}s`
         : [
             `${hill.runs.length} ${lineNoun(hill)}s${summer ? ' in summer' : ''}`,
             ...(hill.lifts.length ? [`${hill.lifts.length} lifts`] : []),
@@ -1371,7 +1552,11 @@ function SkiHillMap({
     const rating = RATINGS.find((r) => r.label === label)
     return rating ? <RatingBadge rating={rating.id} /> : undefined
   }
-  const closedOn = report ? reportDate(report) : undefined
+  const closedOn = report
+    ? reportDate(report)
+    : nordicReport?.trails.some((t) => t.status === 'closed' && t.parts.length)
+      ? snapshotDate(nordicReport)
+      : undefined
 
   if (onTrailMap)
     return (
@@ -1602,6 +1787,7 @@ function SkiHillMap({
           <MapSharpness active={trees && sharperTrees && basemap !== 'satellite'} />
           <SkiMapLayers
             report={report}
+            nordicColour={nordicColour}
             boundarySign={boundarySign}
             hill={hill}
             items={items}
@@ -1634,6 +1820,7 @@ function SkiHillMap({
           {conditionsOpen && !plan.picking && (
             <SkiConditions
               hill={hill}
+              nordicReport={snapshot}
               id={entry.id}
               winter={winter}
               error={winterError}
@@ -1667,7 +1854,7 @@ function SkiHillMap({
               contentClassName="space-y-2"
             >
               <LegendSections
-                sections={skiLegend(hill, !!route, floodlights, closedOn)}
+                sections={skiLegend(hill, reportRoute ? 'reported' : !!route, floodlights, closedOn, nordicColour)}
                 swatch={ratingSwatch}
                 alignLabels
               />

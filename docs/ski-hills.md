@@ -156,7 +156,7 @@ counts from the trail map or schedule resort reads without permission.
 | Revelstoke | [Snow](https://www.revelstokemountainresort.com/mountain/conditions/snow-report/), [lifts and grooming](https://www.revelstokemountainresort.com/mountain/conditions/lifts-grooming/), [winter totals](https://www.revelstokemountainresort.com/mountain/conditions/historical-snowfall-tracker/) | New snow, base, season, surface and three completed winters. Three chairs listed open, with no resort-wide totals confirmed. |
 | Hart | [Hill](https://www.hartskihill.com/), [hours](https://www.hartskihill.com/hours.html) | Operating hours. No verified operator snow figures. |
 | Troll | [Morning report](https://www.trollresort.com/) | New snow, base, season, surface and open lifts on 26 December. No trail count. |
-| Otway | [Caledonia Nordic Ski Club](https://caledonianordic.com/trails-facilities/trails/winter-trails/), [Nordic Pulse](https://nordic-pulse.com/ski-areas/CA/BC/Caledonia-Nordic) | Club links to the grooming report. No verified snow or open trail totals. |
+| Otway | [Caledonia Nordic Ski Club](https://caledonianordic.com/trails-facilities/trails/winter-trails/), [Nordic Pulse](https://nordic-pulse.com/ski-areas/CA/BC/Caledonia-Nordic) | The club links to the grooming report. [Otway's local demo](#otway--caledonia-nordic-ski-club) reads a dated report on request. No operator snow totals. |
 
 **Calling the sources.** `skiWeather(id, hill, Date.now())` in `src/pages/dev-ski-hills/skiWeather.ts`
 returns the operator entry and separate `forecast` and `warnings` requests. Each request provides a URL
@@ -381,15 +381,70 @@ and asking for ways alone dropped ten of them without an error.
 
 ### Otway · Caledonia Nordic Ski Club
 
-Open `/dev/ski-hills/?hill=otway&conditions=1` or search for Otway in Field. The club in Prince George
-is an online cross-country map. Field offers the same snow, terrain and trail controls as the website.
+Open `/dev/ski-hills/?hill=otway` or search for Otway in Field. Add `&conditions=1` to open the
+weather panel. The club in Prince George is an online cross-country map. Field offers the same
+snow, terrain and trail controls as the website.
 The route planner, ride and bundled offline packages apply to the three downhill hills.
 
 The [club location](https://www.openstreetmap.org/node/6036091883) supplies the forecast point.
 The [winter sports boundary](https://www.openstreetmap.org/way/1133346229) clips the weather grid.
-Some mapped Dogpatch sections extend past that outline. The 187 OpenStreetMap `piste:type=nordic`
-sections in the 29 December 2026 extract keep their own direction and difficulty. Each profile covers
-one mapped section. A way count cannot tell us how many complete loops are open or recently groomed.
+Some paths extend beyond it. The winter ground map groups the 187 OpenStreetMap `piste:type=nordic`
+sections in the 29 December 2026 extract into 53 named trails and 15 unnamed links. An old section
+link still selects its trail. The illustrated trail map and poster keep the original sections.
+
+#### Try the dated report
+
+- **Larch Loop demo** opens the supplied example, also at
+  `/dev/ski-hills/?hill=otway&item=nordic-larch-example`. The 1.91 km, 19 m of ascent and descent,
+  dates and percentages are trail figures. The elevation graph follows 1.80 km of connected OSM
+  geometry. The example supplies no section ages, so its map offers status and difficulty.
+- **Open saved report** reads an authorised copy of the original
+  [Nordic Pulse Caledonia Nordic page](https://nordic-pulse.com/ski-areas/CA/BC/Caledonia-Nordic)
+  in the browser. Choose the original HTML with its embedded JSON (`ng-state`), up to 12 MB.
+  A copy of the rendered screen can lack that data. Nothing is uploaded or executed. Opening
+  another valid file replaces the report. **Clear report** under **Grooming by distance**
+  returns to the OSM map. Reloading discards a file opened in the tab.
+- To start a local demo with a report already loaded, keep the original file outside the
+  checkout and run the following after the [local setup](../README.md#local-setup).
+
+```sh
+npm run ski:otway-demo -- /path/to/Caledonia-Nordic.html
+npx vite --host 127.0.0.1
+```
+
+The command and picker share the allowlist in `nordicPulse.ts`. The command writes just those
+fields to the ignored `.vite/pgmaps-ski/otway.json`. Only the loopback development server reads
+it. Delete that file to remove the preload. Keep both files out of commits, Field packages and
+public data. This demo makes no automated requests to the provider. Follow the report link for
+current conditions. A report with separate temporary closures is rejected until those closures
+can be drawn correctly.
+
+**Reading the map.** Groomed and Trackset use the source's 14-day classes (`AGE_BANDS`) for each
+section. Status shows reported open and closed paths. Closures also have a dashed stroke and a
+no-entry symbol. Difficulty uses the usual ski colours. Grey in the first three views means the
+chosen value is unreported. The date beside the legend defines “Today” in Prince George time.
+The bars show shares of reported distance. Missing shares remain unreported. Network figures
+come directly from the club. Selecting a route such as The Loop highlights the sections it uses
+without adding them to the trail network a second time.
+
+**Matching the two sources.** `nordicTrails.ts` keeps each reported trace and fills in additional
+OpenStreetMap paths. A branch outside the profile can carry a report if the club lists the
+section IDs, all the missing IDs match the trail name and their combined length accounts for
+the gap within 3 m or 2%, whichever is larger. Only the recorded section ages are used.
+For a shared route, an OSM connector needs an explicit reference, a matching endpoint within
+1 m and room in the reported distance. No line is drawn between disconnected parts.
+
+For duplicate geometry the comparison samples OSM every 6 m or less (`STEP_M`), in either
+direction within 45 degrees. The tolerance is 16 m for a shared name or way ID (`RELATED_M`),
+3 m otherwise (`UNRELATED_M`). Proximity alone never supplies conditions. The overlap must cover
+42 m or 70% of the way, whichever is less. Short gaps below 24 m or a quarter of the way,
+whichever is less, count as survey differences. Interior gaps also need to reach 2% of the way.
+This is an approximate match. Different surveys can still show parallel lines, so adding OSM
+lengths to the club total would overstate coverage. The graph uses the continuous profile in
+the report, or the longest connected OSM chain between junctions when there is no reported
+geometry. Its traced distance is shown separately when it differs from the report.
+
+#### Rebuild the OpenStreetMap data
 
 The source is `scripts/ski-hills/nordic.json`. From the repository root, run these in order with the
 Python dependencies described in each builder. The ground for weather uses [Mapterhorn](https://mapterhorn.com/attribution)

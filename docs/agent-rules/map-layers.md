@@ -4,6 +4,8 @@
 
 ## Map layer loading
 
+- Otway's winter map groups its OSM sections and dated report once in `nordicTrails.ts`. A trail colour change only switches the paint on the existing `ski-runs` layers. Rebuilding that source loses feature state and makes the map retile the network. Check with `scripts/map-loading/setups/ski-nordic.mjs`.
+
 - Design Lab keeps the hillshade source in the map style. Do not remove it while the camera moves. Check a pan and zoom with `scripts/map-loading/setups/design-lab.mjs` and the `lab-shading` layer.
 
 - Traffic surveys share one point per location. Keep the source independent of the camera and time window. Changing a quarter-hour only changes the selected survey's figures. Test `/dev/traffic?view=active` with `scripts/map-loading/setups/traffic.mjs`.

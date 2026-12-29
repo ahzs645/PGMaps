@@ -6,6 +6,7 @@ import { type LookId, type ReliefId } from './looks'
  * No DOM access.
  */
 export const SKI_DEFAULTS = {
+  nordicColour: 'groomed',
   satellite: false,
   /** The single trees in 3D: the mapped woods read better as a trail map, and draw faster. */
   trees: false,

@@ -10,6 +10,7 @@ import { formatNumber } from '@/lib/format'
 import { useTheme } from '@/lib/theme/ThemeProvider'
 import type { GroundPoint } from '@/lib/geo/terrainFraming'
 import { RatingBadge } from './RatingBadge'
+import { NordicTrailDetail } from './NordicPanel'
 import { SunToday } from './SunToday'
 import { reportDate, reportedState, runClosed, type RunReport } from './runReport'
 import {
@@ -94,6 +95,7 @@ export function SkiItemDetail({
   onSelect,
   onCursor,
   onRide,
+  nordicColours,
 }: {
   item: SkiItem
   hill: SkiHill
@@ -103,11 +105,44 @@ export function SkiItemDetail({
   onSelect: (id: string) => void
   onCursor: (at: [number, number] | null) => void
   /** Given where the hill can be ridden. */
+  nordicColours?: ReactNode
   onRide?: () => void
 }) {
   const { resolvedTheme, forcedTheme } = useTheme()
   const profile = useMemo(() => itemProfile(item), [item])
   const place = useMemo(() => skiHillPlace(hill), [hill])
+
+  const chart = profile && (
+    <FigureMenu
+      build={() => {
+        const { samples, distance, color } = profile
+        const points = samples.map((y, i) => ({ x: (distance * i) / Math.max(samples.length - 1, 1), y }))
+        return profilePlotFigure('Elevation profile', 'Height', points, { color, grades: true, ends: true })
+      }}
+    >
+      <TrailProfile
+        key={item.id}
+        samples={profile.samples}
+        distance={profile.distance}
+        dark={(forcedTheme ?? resolvedTheme) === 'dark'}
+        color={profile.color}
+        onScrub={async (reading) => onCursor(reading ? pointAlong(profile.line, reading.fraction) : null)}
+      />
+    </FigureMenu>
+  )
+  if (item.type === 'run' && item.run.nordicTrail && hill.nordicReport) {
+    return (
+      <NordicTrailDetail
+        trail={item.run.nordicTrail}
+        report={hill.nordicReport}
+        distance={profile?.distance}
+        osmExtraM={item.run.osmExtraM}
+        colours={nordicColours}
+      >
+        {chart}
+      </NordicTrailDetail>
+    )
+  }
 
   let stats: StatItem[]
   let rows: Array<{ label: string; value: ReactNode }> = []
@@ -117,7 +152,7 @@ export function SkiItemDetail({
     const steep = run.steepestGrade != null && profile ? steepestPart(profile.line) : null
     stats = byRange(hill)
       ? [
-          { label: hill.season ? 'Length' : 'Section length', value: metres(run.lengthM) },
+          { label: hill.season || hill.nordicWays ? 'Length' : 'Section length', value: metres(run.lengthM) },
           { label: 'Elevation range', value: rise(run.topM - run.bottomM) },
         ]
       : [
@@ -131,6 +166,7 @@ export function SkiItemDetail({
           },
         ]
     rows = [
+      ...(hill.nordicReport ? [{ label: 'Status', value: 'Unreported · OpenStreetMap' }] : []),
       ...(report ? [{ label: `Resort report, ${reportDate(report)}`, value: reportedState(run, report) }] : []),
       ...(hill.season ? [{ label: 'Kind', value: trailKind(run.use) }] : []),
       ...(run.oneWay ? [{ label: 'Direction', value: 'One way, as mapped' }] : []),
@@ -228,27 +264,15 @@ export function SkiItemDetail({
   return (
     <div className="space-y-3">
       <StatGroup items={stats} variant="tiles" size="sm" columns={stats.length === 4 ? 4 : 2} aria-label="Figures" />
-      {profile && (
-        <>
-          <FigureMenu
-            build={() => {
-              const { samples, distance, color } = profile
-              const points = samples.map((y, i) => ({ x: (distance * i) / Math.max(samples.length - 1, 1), y }))
-              return profilePlotFigure('Elevation profile', 'Height', points, { color, grades: true, ends: true })
-            }}
-          >
-            <TrailProfile
-              key={item.id}
-              samples={profile.samples}
-              distance={profile.distance}
-              dark={(forcedTheme ?? resolvedTheme) === 'dark'}
-              color={profile.color}
-              onScrub={async (reading) => onCursor(reading ? pointAlong(profile.line, reading.fraction) : null)}
-            />
-          </FigureMenu>
-        </>
+      {chart}
+      {profile && hill.nordicWays && item.type === 'run' && item.run.lengthM - profile.distance > 5 && (
+        <p className="text-xs text-muted-foreground">
+          The profile follows the longest continuous section, {metres(profile.distance)}.
+        </p>
       )}
-      {profile && !hill.season && <SunToday url={horizonUrl} id={item.id} hill={place} />}
+      {profile && !hill.season && !(item.type === 'run' && hill.nordicWays && item.run.parts.length > 1) && (
+        <SunToday url={horizonUrl} id={item.id} hill={place} />
+      )}
       <KeyValueRows rows={rows} />
       {links}
       {item.type === 'run' && onRide && (
