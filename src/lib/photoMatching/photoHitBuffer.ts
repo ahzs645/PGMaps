@@ -19,7 +19,7 @@
  */
 import type { ElevationSource } from '@/lib/forestry/terrain/terrain'
 import { earthCurvatureDropMeters } from './curvature'
-import { cameraAxes, inverseRadial, type PhotoPose } from './photoPose'
+import { cameraAxes, lensCentre, inverseRadial, type PhotoPose } from './photoPose'
 
 const RAD = Math.PI / 180
 const METRES_PER_DEGREE_LAT = 110574
@@ -101,6 +101,7 @@ export function buildHitBuffer(
   // `rayThrough` gives.
   const { right, down, forward } = cameraAxes(pose)
   const undo = inverseRadial(pose)
+  const [cx, cy] = lensCentre(pose)
   const east = new Float64Array(n),
     north = new Float64Array(n),
     rise = new Float64Array(n),
@@ -111,9 +112,9 @@ export function buildHitBuffer(
   const mx = metresPerDegreeLng(pose.lat)
   const steep: number[] = []
   for (let y = 0; y < H; y++) {
-    const row = ((y + 0.5) / scale - pose.height / 2) / pose.focalPx
+    const row = ((y + 0.5) / scale - cy) / pose.focalPx
     for (let x = 0; x < W; x++) {
-      let nx = ((x + 0.5) / scale - pose.width / 2) / pose.focalPx
+      let nx = ((x + 0.5) / scale - cx) / pose.focalPx
       let ny = row
       if (undo) {
         const factor = undo(nx, ny)

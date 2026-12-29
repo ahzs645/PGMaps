@@ -9,6 +9,8 @@ export interface Spot {
   bearing: number
   /** A floor of a building. Without it the spot is outdoors. */
   floor?: Storey
+  /** Metres over that floor, as in the rows of a theatre, which have other rooms under them. */
+  up?: number
 }
 export const spots: readonly (Spot & { id: string; name: string })[] = [
   { id: 'agora', name: 'Agora court', lng: -122.8135, lat: 53.89247, bearing: 350 },
@@ -30,16 +32,23 @@ export const spots: readonly (Spot & { id: string; name: string })[] = [
 const floors: readonly string[] = ['B', '1', '2', '3', '4', '11-1', '11-2', '14-1', '14-2', '14-3'] satisfies Storey[]
 const isFloor = (text: string | undefined): text is Storey => floors.includes(text ?? '')
 
-/** `at=lng,lat,bearing`, and `,floor` for one indoors. Anything else opens at the first of `spots`. */
+/** `at=lng,lat,bearing`, and `,floor` for one indoors with `,up` for one who stands higher or lower than it. Anything else opens at the first of `spots`. */
 export function readSpot(at: string | null): Spot {
   const parts = (at ?? '').split(',')
   const [lng, lat, bearing = 0] = parts.slice(0, 3).map(Number)
+  const up = Number(parts[4])
   return at &&
     [lng, lat, bearing].every(Number.isFinite) &&
     Math.abs(lng + 122.814) < 0.02 &&
     Math.abs(lat - 53.893) < 0.02
-    ? { lng, lat, bearing, ...(isFloor(parts[3]) && { floor: parts[3] }) }
+    ? { lng, lat, bearing, ...(isFloor(parts[3]) && { floor: parts[3], ...(Math.abs(up) < 12 && up && { up }) }) }
     : spots[0]
 }
-export const spotAddress = ({ lng, lat, bearing, floor }: Spot) =>
-  [lng.toFixed(6), lat.toFixed(6), Math.round(bearing), ...(floor ? [floor] : [])].join()
+export const spotAddress = ({ lng, lat, bearing, floor, up = 0 }: Spot) =>
+  [
+    lng.toFixed(6),
+    lat.toFixed(6),
+    Math.round(bearing),
+    ...(floor ? [floor] : []),
+    ...(floor && Math.abs(up) > 0.3 ? [up.toFixed(1)] : []),
+  ].join()

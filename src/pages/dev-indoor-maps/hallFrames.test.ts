@@ -293,6 +293,12 @@ describe('The halls of the campus', () => {
     }
   })
 
+  it('name only floors of their own for the walk', () => {
+    for (const hall of halls)
+      for (const { what, walk } of hall.parts)
+        for (const floor of walk ?? []) expect(Object.keys(hall.floors), what).toContain(floor)
+  })
+
   it('stand on their own floors and end at their roofs', () => {
     const [garden, atrium] = halls
     for (const floor of ['1', '2']) {
@@ -394,6 +400,31 @@ describe('The halls of the campus', () => {
       for (const [r0, r1, a0, a1] of steps.pieces)
         if (r1 > r - 0.4 && r0 < r + 0.4) expect(a1 <= from || a0 >= to, `row ${row + 1}`).toBe(true)
     }
+  })
+
+  it('have tables that leave room for whoever sits there, and are as large put away as open', () => {
+    /** What the table of a seat on its own takes up: ahead of it, across and up. */
+    const table = (id: string) => {
+      const [part] = named(id).parts.filter(({ what }) => what.startsWith('Tables'))
+      const corners = hallFaces({ ...named(id), seats: [[0, 0, 180, 180, 1]], parts: [part] }, '2').flatMap(
+        ({ corners }) => corners,
+      )
+      return [0, 1, 2].map((k) => {
+        const those = corners.map((corner) => corner[k])
+        return [Math.min(...those), Math.max(...those)]
+      })
+    }
+    const [ahead, across, up] = table('desks-canfor-theatre')
+    // The cushion is 0.46 m up and its back a little behind the seat's own place.
+    expect(up[0]).toBeGreaterThan(0.46 + 0.18)
+    expect(ahead[0]).toBeGreaterThan(0.15)
+    expect(across[1] - across[0]).toBeCloseTo(0.46, 2)
+    const [along, thick, high] = table('tablets-canfor-theatre')
+    expect(along[1] - along[0]).toBeCloseTo(across[1] - across[0], 2)
+    expect(high[1] - high[0]).toBeCloseTo(ahead[1] - ahead[0], 2)
+    // It hangs in the gap beside the cushion, which is 0.42 m wide.
+    expect(Math.min(...thick.map(Math.abs))).toBeGreaterThan(0.21)
+    expect(thick[1] - thick[0]).toBeLessThan(0.03)
   })
 
   it('have their seats on the floors that offer them', () => {

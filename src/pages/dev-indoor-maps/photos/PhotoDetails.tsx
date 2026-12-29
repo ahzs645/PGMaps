@@ -146,7 +146,12 @@ export function PhotoDetails({
                 }
               : null,
             camera
-              ? { label: 'Lens', value: photo.pano ? 'All round, 360°' : `${Math.round(camera.hfov)}° across` }
+              ? {
+                  label: 'Lens',
+                  value: photo.pano
+                    ? 'All round, 360°'
+                    : `${Math.round(camera.hfov)}° across${camera.shiftX || camera.shiftY ? ', cropped or straightened' : ''}`,
+                }
               : null,
           ]}
         />

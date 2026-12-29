@@ -22,6 +22,11 @@ interface Common {
   at?: number[]
   /** The floors that show it. Without it, all of the hall's. */
   floors?: string[]
+  /**
+   * The same for the walk through the rooms, where a hall shows whole from each of its storeys (`walk/halls.ts`). Empty
+   * where another part has all of it.
+   */
+  walk?: string[]
   /** For glass: how much of what is behind it is covered, from 0 to 1. */
   clear?: number
   /** A door that is drawn shut: in the walk through the rooms one goes through it. */
@@ -52,8 +57,12 @@ export type HallPart = Common &
     | { shape: 'face'; faces: number[][][]; paint?: boolean }
     /** The floor's own covering, from and to along and across. */
     | { shape: 'floor'; areas: number[][]; height: number }
-    /** The drawing's own walls round this area, carried up to a height. */
-    | { shape: 'raise'; area: number[]; to: number }
+    /**
+     * The drawing's own walls round this area, carried up to a height. In the walk they go up to what is over them.
+     * Where the storey over them stands back, that would be the roof, so within `ends` (from and to along and across,
+     * and a height) they end there.
+     */
+    | { shape: 'raise'; area: number[]; to: number; ends?: number[] }
     /**
      * A simple figure on its own axes: metres ahead, to its left and up from `place`, with `facing` the way it looks.
      * Each limb is a line of points with its width and depth there. `pairs` are the same on its right side too.
@@ -125,6 +134,8 @@ export interface Face {
   material: string
   /** Out of what it belongs to, or into the hall for a wall. */
   normal: Point
+  /** Which of the hall's `seatsOf` it belongs to. */
+  seat?: number
   /** Drawn only from the side that `normal` points to. */
   oneSided: boolean
   /** The way into the hall from its side of it: this is cut low while the viewer is behind it. Zero for the middle. */
@@ -318,6 +329,8 @@ const onSeat = (
   const turned = ([a, b, c]: Point): Point => [a * ct + b * cu, a * cu - b * ct, c]
   return { corners: corners.map((corner) => plus(at, turned(corner))), place, normal: turned(normal) }
 }
+const onSeats = (face: Flat, seats: ReturnType<typeof seatsOf>, ends: boolean) =>
+  seats.flatMap((one, seat) => (ends && !one.end ? [] : [{ ...onSeat(face, one), seat }]))
 
 /** Every face of a hall on one floor, in the hall's own metres. */
 export function hallFaces(hall: Hall, floor: string): Face[] {
@@ -329,9 +342,8 @@ export function hallFaces(hall: Hall, floor: string): Face[] {
     for (const along of part.at ?? [0])
       for (const side of part.mirror ? [1, -1] : [1]) {
         const move = ([t, u, h]: number[]): Point => [t + along, side * u, h]
-        const add = (faces: { corners: Point[]; place: XY[]; normal: Point }[], oneSided = false) => {
-          const those = part.seat && seats.filter(({ end }) => end || part.seat === 'each')
-          for (const face of those ? faces.flatMap((one) => those.map((seat) => onSeat(one, seat))) : faces) {
+        const add = (faces: (Flat & { seat?: number })[], oneSided = false) => {
+          for (const face of part.seat ? faces.flatMap((one) => onSeats(one, seats, part.seat === 'end')) : faces) {
             const upright: XY = oneSided && Math.abs(face.normal[2]) < 0.5 ? [face.normal[0], face.normal[1]] : [0, 0]
             // A floor to walk on in the middle of the hall never goes.
             const inward: XY = part.inward ? (part.inward as XY) : part.mirror ? [0, -side] : upright

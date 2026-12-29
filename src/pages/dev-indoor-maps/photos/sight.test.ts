@@ -37,6 +37,13 @@ describe('the photos that show a spot', () => {
     expect(found.look.y).toBeCloseTo(0.5)
     expect(found.look.far).toBeCloseTo(5)
   })
+  it('looks where the lens of a straightened picture does, off its middle', () => {
+    const camera = { ...photo().camera!, shiftX: 0.1, shiftY: 0.2 }
+    const [{ look: far }] = facingViews(look({ camera }), { at: [0, 764, -5], floor: '1' })
+    expect(far.x).toBeCloseTo(0.6)
+    // Both are shares of the width, and this one is three wide and four high.
+    expect(far.y).toBeCloseTo(0.5 + 0.2 * 0.75, 2)
+  })
   it('leaves out what is behind the camera, to the side of it, too far or on another floor', () => {
     const views = look()
     expect(facingViews(views, { at: [0, 764, 5], floor: '1' })).toEqual([])

@@ -32,6 +32,9 @@ const DATABASE = 'pgmaps-forestry-roads-v1'
 let renderer: ReactTestRenderer | undefined
 let workspace: RoadWorkspace
 
+/** Milliseconds a project may take to open or to be saved. Two seconds failed at random beside the rest of the suite. */
+const SLOW = 10_000
+
 async function stored(factory: IDBFactory, project?: RoadProject): Promise<RoadProject | undefined> {
   return new Promise((resolve, reject) => {
     const request = factory.open(DATABASE, 1)
@@ -72,8 +75,8 @@ async function openWorkspace(startFromBlock = false) {
   await act(async () => {
     renderer = create(createElement(ToolState, null, createElement(Harness)))
   })
-  // Startup loads and analyses the default scenario; CI runners need more than waitFor's 1 s default.
-  await vi.waitFor(() => expect(workspace.ready).toBe(true), { timeout: 5000 })
+  // Startup loads and analyses the default scenario, which takes more than waitFor's 1 s default.
+  await vi.waitFor(() => expect(workspace.ready).toBe(true), { timeout: SLOW })
 }
 
 beforeEach(() => {
@@ -131,7 +134,7 @@ describe('road workspace persistence', () => {
       })
       vi.stubGlobal('history', { state: { keep: true }, replaceState })
       await openWorkspace()
-      await vi.waitFor(() => expect(workspace.browserSave.kind).toBe('training'), { timeout: 2000 })
+      await vi.waitFor(() => expect(workspace.browserSave.kind).toBe('training'), { timeout: SLOW })
       expect(workspace.projectId).toBeNull()
       const adopted = { ...createDemoProject(), name: `My ${action} project` }
       await act(async () => {
@@ -142,7 +145,7 @@ describe('road workspace persistence', () => {
           workspace.enablePersistence()
         }
       })
-      await vi.waitFor(() => expect(workspace.browserSave.kind).toBe('saved'), { timeout: 2000 })
+      await vi.waitFor(() => expect(workspace.browserSave.kind).toBe('saved'), { timeout: SLOW })
       expect(address.search).toBe('?interface=workbench')
       expect(address.hash).toBe('#section')
       expect(replaceState).toHaveBeenCalledWith(
@@ -234,7 +237,7 @@ describe('road workspace persistence', () => {
     await act(async () => {
       renderer = create(createElement(Recorder))
     })
-    await vi.waitFor(() => expect(workspace.ready).toBe(true), { timeout: 5000 })
+    await vi.waitFor(() => expect(workspace.ready).toBe(true), { timeout: SLOW })
     expect(renders[0].opening).toBe(true)
     // The stand-in is never analysed, and the first render after the hold is the saved project.
     expect(renders.filter((r) => r.opening).every((r) => r.stations === 0)).toBe(true)
@@ -263,7 +266,7 @@ describe('road workspace persistence', () => {
     await act(async () => {
       workspace.update((project) => ({ ...project, name: 'New saved road' }))
     })
-    await vi.waitFor(() => expect(workspace.saving).toBe('Saved on this device'), { timeout: 2000 })
+    await vi.waitFor(() => expect(workspace.saving).toBe('Saved on this device'), { timeout: SLOW })
     const { entries, activeId } = await readLibrary()
     expect(entries.map((e) => e.name)).toEqual(['New saved road'])
     expect((await readProject(activeId!))?.name).toBe('New saved road')
@@ -320,7 +323,7 @@ describe('road workspace persistence', () => {
     await act(async () => {
       workspace.updateAlignment((road) => ({ ...road, name: 'Edited imported road' }))
     })
-    await vi.waitFor(() => expect(workspace.saving).toBe('Saved on this device'), { timeout: 2000 })
+    await vi.waitFor(() => expect(workspace.saving).toBe('Saved on this device'), { timeout: SLOW })
     await act(async () => {
       renderer!.unmount()
     })
@@ -334,7 +337,7 @@ describe('road workspace persistence', () => {
 })
 
 describe('local project library', () => {
-  const saved = () => vi.waitFor(() => expect(workspace.saving).toBe('Saved on this device'), { timeout: 2000 })
+  const saved = () => vi.waitFor(() => expect(workspace.saving).toBe('Saved on this device'), { timeout: SLOW })
 
   it('moves the single pre-library autosave into the library and keeps it open', async () => {
     await stored(indexedDB as IDBFactory, { ...createDemoProject(), name: 'Saved before the library' })
