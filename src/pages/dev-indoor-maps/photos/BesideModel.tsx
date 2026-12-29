@@ -24,7 +24,7 @@ import { spot } from '../campusShot'
 import { ModelView, type RealisticModel } from '../walk/ModelPicture'
 import { metres } from '../walk/outdoors'
 import { useOutdoorLines } from '../walk/useOutdoorLines'
-import { floorOf, type LibraryPhoto, type PhotoCamera as LibraryCamera } from './library'
+import { floorOf, monthOf, type LibraryPhoto, type PhotoCamera as LibraryCamera } from './library'
 import { photoFile } from './libraryStore'
 import { layerGroups, layersOn, photoLayerIds, photoLayers, type CampusPhotoLayer, type LayersOn } from './photoLines'
 import type { ModelSpot } from './sight'
@@ -213,7 +213,7 @@ export function BesideModel({
     return at.every((share) => share > 0 && share < 1) ? at : undefined
   }, [pose, sought, floor])
   const scene: PhotoScene = {
-    view: pose && picture ? <ModelView {...{ picture, pose, indoors }} /> : null,
+    view: pose && picture ? <ModelView {...{ picture, pose, indoors }} month={monthOf(photo)} /> : null,
     live: !!pano && !lining,
     camera: pose,
     turn: pano || !locked ? turn : undefined,

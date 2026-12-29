@@ -1,4 +1,5 @@
 import { haversineKm } from '@/lib/geo'
+import { shiftOf, type LensShift } from './photoPose'
 /**
  * A camera matched outside the page, by the photo-matching bench (`scripts/forestry/photo-matching/`), read from its
  * case file so the road view can stand exactly there: position, absolute altitude, heading, pitch, roll and lens.
@@ -24,6 +25,9 @@ export type MatchedCamera = {
   roll: number
   /** Degrees across the photo's width. */
   hfov: number
+  /** How far the lens looks off the picture's middle, where it was cropped or straightened: see `LensShift`. */
+  shiftX?: number
+  shiftY?: number
   /** How the bench found it, as it recorded it ("skyline", "solve (skyline + controls; held hfov)"). */
   method: string
   /** Whether the bench marked the camera as trustworthy; null when the file does not say. */
@@ -35,6 +39,9 @@ export type MatchedCamera = {
   /** The photo file the case was made for, by name only. */
   photoName: string | null
 }
+
+/** Picture widths. A crop that leaves the lens looking farther out than this keeps almost nothing of the photo. */
+export const MOST_SHIFT = 1
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const record = (value: unknown): Record<string, unknown> | null =>
@@ -62,6 +69,11 @@ export function parseMatchedCamera(text: string): MatchedCamera {
   if (!finite(bearing) || !finite(pitch) || !finite(roll) || Math.abs(pitch) > 90 || Math.abs(roll) > 90)
     throw Error('The camera’s heading, pitch or roll is missing or out of range.')
   if (!finite(hfov) || hfov < 3 || hfov > 150) throw Error('The camera’s field of view is missing or out of range.')
+  const shift = (key: 'shiftX' | 'shiftY') => {
+    const share = pose[key] ?? 0
+    if (!finite(share) || Math.abs(share) > MOST_SHIFT) throw Error('The camera’s lens shift is out of range.')
+    return share
+  }
 
   const results = record(root.results)
   const orientation = record(results?.orientation)
@@ -85,6 +97,7 @@ export function parseMatchedCamera(text: string): MatchedCamera {
     pitch,
     roll,
     hfov,
+    ...shiftOf({ shiftX: shift('shiftX'), shiftY: shift('shiftY') }),
     method: typeof pose.source === 'string' ? pose.source.slice(0, 120) : 'not stated',
     trusted:
       pose.source === 'photo-overlap' || pose.source === 'review-candidate'
@@ -140,11 +153,14 @@ export function matchedCameraChecks(
 // can read an individual camera. Never serialise the original photo or EXIF.
 type SavedView = {
   name: string
-  pose: Pick<MatchedCamera, 'lng' | 'lat' | 'altitudeMeters' | 'bearing' | 'pitch' | 'roll' | 'hfov'>
+  pose: Pick<MatchedCamera, 'lng' | 'lat' | 'altitudeMeters' | 'bearing' | 'pitch' | 'roll' | 'hfov' | keyof LensShift>
 }
 export function cameraCase({ name, pose }: SavedView) {
   const { lng, lat, altitudeMeters: alt, bearing, pitch, roll, hfov } = pose
-  return { photo: name, pose: { lng, lat, alt, bearing, pitch, roll, hfov, source: 'review-candidate' } }
+  return {
+    photo: name,
+    pose: { lng, lat, alt, bearing, pitch, roll, hfov, ...shiftOf(pose), source: 'review-candidate' },
+  }
 }
 
 export function cameraFile(views: SavedView[]) {

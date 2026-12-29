@@ -55,10 +55,10 @@ export function collector(venue: Venue, zero: number, dark: boolean) {
     }
     return known
   }
-  const lists = new Map<string, { at: Numbers; tint: Numbers; face: Numbers }>()
+  const lists = new Map<string, { at: Numbers; tint: Numbers; face: Numbers; ones: number[] }>()
   /**
    * A flat face by its corners. `up` is false for what is only seen from below. `place` is where each corner is on the
-   * material, for what has a grain of its own, such as a post whose boards run up it.
+   * material, for what has a grain of its own, such as a post whose boards run up it. `one` is its seat (`Part.ones`).
    */
   function put(
     part: string,
@@ -66,9 +66,10 @@ export function collector(venue: Venue, zero: number, dark: boolean) {
     material: string | { row: number; rgb: Rgb },
     up = true,
     place?: readonly (readonly [number, number])[],
+    one?: number,
   ) {
     let list = lists.get(part)
-    if (!list) lists.set(part, (list = { at: numbers(), tint: numbers(), face: numbers() }))
+    if (!list) lists.set(part, (list = { at: numbers(), tint: numbers(), face: numbers(), ones: [] }))
     const { row, rgb } = typeof material === 'string' ? materialOf(material) : material
     const [a, b, c] = corners
     const [ux, uy, uz, vx, vy, vz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2], c[0] - a[0], c[1] - a[1], c[2] - a[2]]
@@ -86,6 +87,7 @@ export function collector(venue: Venue, zero: number, dark: boolean) {
     if (tx < 0 || (tx === 0 && tz < 0)) [tx, tz] = [-tx, -tz]
     for (let k = 1; k + 1 < corners.length; k++) {
       if (areaOf(a, corners[k], corners[k + 1]) < SPECK) continue
+      if (one !== undefined) list.ones.push(one)
       for (let n = 0; n < 3; n++) {
         const at = n && k + n - 1
         const [cx, py, cz] = corners[at]
@@ -101,12 +103,13 @@ export function collector(venue: Venue, zero: number, dark: boolean) {
   }
   /** `passed` are the ones that one walks through. */
   const parts = (clear: Record<string, number>, passed: readonly string[] = []): Part[] =>
-    [...lists].map(([id, { at, tint, face }]) => ({
+    [...lists].map(([id, { at, tint, face, ones }]) => ({
       id,
       positions: at.all(),
       colours: tint.all(),
       lit: true,
       surface: { values: face.all(), table: indoorTable },
+      ...(ones.length && { ones: Uint16Array.from(ones) }),
       ...(clear[id] && { clear: clear[id] }),
       ...(passed.includes(id) && { passed: true as const }),
     }))

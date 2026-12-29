@@ -1,6 +1,13 @@
 import { scenePerspective, type SceneCamera } from '@/lib/engines/sceneCamera'
 import { solveFromControls, type ControlPair } from '@/lib/photoMatching/controlPose'
-import { cameraAxes, localOffset, type PhotoPose } from '@/lib/photoMatching/photoPose'
+import {
+  cameraAxes,
+  lensCentre,
+  localOffset,
+  shiftOf,
+  type LensShift,
+  type PhotoPose,
+} from '@/lib/photoMatching/photoPose'
 import { metresBelowFloor } from '@/lib/photoMatching/groundCheck'
 import { ownPhotoPose, DEFAULT_HORIZONTAL_FOV, type ExifReading } from '@/lib/photoMatching/exifPose'
 import type { SurfaceMesh } from '@/lib/photoMatching/surfaceProjection'
@@ -41,6 +48,8 @@ export type Holds = {
   place: boolean
   /** The lens: the recorded one, or the one the camera has now. */
   lens: boolean
+  /** That the lens looks at the picture's middle. Let go of it for one that was cropped or straightened. */
+  middle: boolean
 }
 
 // Keep the walk-up capture area. A saved long shot can also stand
@@ -83,9 +92,9 @@ export function matchPhoto(
   photo: Picture,
   eye: Spot,
   pairs: ControlPair[],
-  holds: Holds = { height: false, place: false, lens: !!photo.exif.fov },
-  /** Degrees across, where the camera already has a lens of its own. */
-  lens?: number,
+  holds: Holds = { height: false, place: false, lens: !!photo.exif.fov, middle: true },
+  /** Degrees across, and how far off the middle, where the camera already has a lens of its own. */
+  lens?: Pick<Camera, 'hfov' | keyof LensShift>,
 ) {
   if (pairs.length < MIN_PAIRS) return null
   const { width, height } = photo
@@ -107,7 +116,7 @@ export function matchPhoto(
     offsets.some(([a, b, c]) => Math.hypot(y * c - z * b, z * a - x * c, x * b - y * a) > 0.1),
   )
   if (!distinct) return null
-  const start = cameraFromEye(photo, eye, undefined, lens)
+  const start = { ...cameraFromEye(photo, eye, undefined, lens?.hfov), ...(lens && shiftOf(lens)) }
   const fit = solveFromControls({
     pairs,
     start,
@@ -115,6 +124,11 @@ export function matchPhoto(
     unknowns: {
       hfov: holds.lens ? { mode: 'fixed' } : { mode: 'free' },
       up: holds.height ? { mode: 'fixed' } : { mode: 'prior', value: 0, tolerance: 5 },
+      // A tilt and a shift look much alike, so the points have to ask for a shift.
+      ...(!holds.middle && {
+        shiftX: { mode: 'prior', value: 0, tolerance: 0.2 },
+        shiftY: { mode: 'prior', value: 0, tolerance: 0.2 },
+      }),
       ...(holds.place && { east: { mode: 'fixed' }, north: { mode: 'fixed' } }),
     },
   })
@@ -134,12 +148,17 @@ export function matchPhoto(
   return { ...fit, worstId: worst.id, heldOutMetresMax: Number.isFinite(miss(worst)) ? fit.heldOutMetresMax : null }
 }
 
-// Live engines have an upright camera. Enlarge the frame while keeping the
-// focal length in pixels, then rotate the rendered view and crop to the photo.
+// Live engines have an upright camera that looks at the middle of its frame.
+// Enlarge the frame while keeping the focal length in pixels, put its middle
+// where the photo's lens looks, then rotate it there and crop to the photo.
 export function photoCamera(frame: PhotoFrame, pose: PhotoPose) {
   const { width, height, roll, focalPx } = pose
   const angle = (roll * Math.PI) / 180
-  const scale = Math.abs(Math.cos(angle)) + Math.abs(Math.sin(angle)) * Math.max(width / height, height / width)
+  const [cos, sin] = [Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle))]
+  const [cx, cy] = lensCentre(pose)
+  // From where the lens looks to the photo's farther sides.
+  const [far, high] = [Math.max(cx, width - cx), Math.max(cy, height - cy)]
+  const scale = 2 * Math.max((cos * far + sin * high) / width, (sin * far + cos * high) / height)
   const [x, y, z] = frame.point({ ...pose, elevation: pose.altitudeMeters })
   const vfov = (Math.atan((height * scale) / (2 * focalPx)) * 360) / Math.PI
   const camera: SceneCamera = {
@@ -149,14 +168,23 @@ export function photoCamera(frame: PhotoFrame, pose: PhotoPose) {
     verticalFovDegrees: vfov,
     projection: scenePerspective(vfov, { width: width * scale, height: height * scale, pixelRatio: 1 }),
   }
-  return { camera, scale }
+  return { camera, scale, middle: [cx / width, cy / height] as const }
 }
+
+/** Where the frame of `photoCamera` goes over the photo. */
+export const frameOver = ({ scale, middle }: Omit<ReturnType<typeof photoCamera>, 'camera'>, roll: number) => ({
+  left: middle[0] * 100 + '%',
+  top: middle[1] * 100 + '%',
+  width: scale * 100 + '%',
+  height: scale * 100 + '%',
+  transform: `translate(-50%, -50%) rotate(${roll}deg)`,
+})
 
 export type Camera = PhotoPose & { hfov: number }
 export function cameraFromEye(
   { width, height, exif }: Picture,
   eye: Spot,
-  angles?: Pick<Camera, 'bearing' | 'pitch' | 'roll' | 'hfov'>,
+  angles?: Pick<Camera, 'bearing' | 'pitch' | 'roll' | 'hfov' | keyof LensShift>,
   lens?: number,
 ): Camera {
   const hfov = angles?.hfov ?? lens ?? exif.fov?.horizontal ?? DEFAULT_HORIZONTAL_FOV
@@ -177,7 +205,7 @@ export function cameraFromEye(
     width,
     height,
   )
-  return { ...pose, hfov }
+  return { ...pose, hfov, ...(angles && shiftOf(angles)) }
 }
 
 // The map continues exterior walls into its terrain depth buffer. The photo

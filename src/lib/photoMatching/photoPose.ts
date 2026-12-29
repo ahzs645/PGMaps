@@ -43,7 +43,31 @@ export type PhotoPose = {
   focalPx: number
   k1: number
   k2: number
+} & LensShift
+
+/**
+ * How far the lens looks off the middle of the picture, as shares of the picture's width, right and down. A picture
+ * straight from a camera has none. One that was cropped on one side, or had its uprights straightened, does.
+ */
+export type LensShift = { shiftX?: number; shiftY?: number }
+
+/** The pixel that the lens looks at, where the optical axis meets the picture. */
+export const lensCentre = ({ width, height, shiftX = 0, shiftY = 0 }: LensShift & { width: number; height: number }) =>
+  [width / 2 + shiftX * width, height / 2 + shiftY * width] as const
+
+/** What a camera sees from side to side: the middle of it and its width, degrees. A shift moves both. */
+export function sweepOf({ bearing, hfov, shiftX = 0 }: LensShift & { bearing: number; hfov: number }) {
+  if (!shiftX) return { bearing, hfov }
+  const wide = 2 * Math.tan((hfov * RAD) / 2)
+  const [left, right] = [-0.5, 0.5].map((side) => Math.atan((side - shiftX) * wide) / RAD)
+  return { bearing: normalizeBearing(bearing + (left + right) / 2), hfov: right - left }
 }
+
+/** The shift alone, and nothing for a picture without one. */
+export const shiftOf = ({ shiftX, shiftY }: LensShift): LensShift => ({
+  ...(shiftX && { shiftX }),
+  ...(shiftY && { shiftY }),
+})
 
 export function normalizeBearing(degrees: number): number {
   return ((degrees % 360) + 360) % 360
@@ -169,7 +193,8 @@ export function projectToPhoto(
   const y = dot(v, down) / z
   const r2 = x * x + y * y
   const d = 1 + pose.k1 * r2 + pose.k2 * r2 * r2
-  return { x: pose.width / 2 + pose.focalPx * d * x, y: pose.height / 2 + pose.focalPx * d * y, depth: z }
+  const [cx, cy] = lensCentre(pose)
+  return { x: cx + pose.focalPx * d * x, y: cy + pose.focalPx * d * y, depth: z }
 }
 
 /**
@@ -193,7 +218,7 @@ export function terrainSkyline(
   const lngPerMetre = 1 / (METRES_PER_DEGREE_LNG_AT_EQUATOR * Math.cos(pose.lat * RAD))
   for (let column = 0; column < columns; column += 1) {
     const u = ((column + 0.5) / columns) * pose.width
-    const nx = (u - pose.width / 2) / pose.focalPx
+    const nx = (u - lensCentre(pose)[0]) / pose.focalPx
     // Horizontal direction of this column's ray (distortion is small at the
     // horizon line and ignored for choosing the azimuth).
     const ray: Vec3 = [forward[0] + nx * right[0], forward[1] + nx * right[1], 0]
