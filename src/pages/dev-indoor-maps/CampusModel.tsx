@@ -2,6 +2,7 @@ import type { ExpressionSpecification } from '@maplibre/maplibre-gl-style-spec'
 import type { Map as MapGL } from 'maplibre-gl'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAtomValue } from '@effect/atom-react'
+import { groundChanges } from '@pgmaps/geo-toolkit/map/map-ground'
 import { useMap } from '@/components/ui/map'
 import { MapTerrain } from '@/components/ui/map-layers'
 import { sceneLayer, type SurfacePattern } from '@/lib/geo/sceneLayers'
@@ -41,7 +42,7 @@ import { groundSlack, thingDrawer, type StandingThing } from './standing'
 import { pathCeiling } from './outdoorVisibility'
 import { deckLayers, doorStrip, walkLayer, type DeckWalk, type DoorWalk } from './deckWalk'
 import { emptyShell, withOutside } from './outside'
-import { outsideOf } from './outsideGroups'
+import { inSeason, outsideOf, seasonalGroups } from './outsideGroups'
 import { buildingLookAtom, useBuildingMaterials, useMaterialsComing } from './state/buildingLook'
 import { CAMPUS_DEM, openGround, standingHeight } from './groundGrade'
 import type { CampusMark } from './campusMarks'
@@ -57,7 +58,7 @@ export function CampusGround({ shaded, dark, open }: { shaded: boolean; dark: bo
   const { map, isLoaded } = useMap()
   useEffect(() => {
     // After the ground's own effects, which start it closed again for another style or for the dark.
-    if (map && isLoaded) openGround(map, open)
+    if (map && isLoaded) return openGround(map, open)
   }, [map, isLoaded, dark, open])
   return (
     <MapTerrain
@@ -163,7 +164,10 @@ function useOthers(
   const { map, isLoaded } = useMap()
   useEffect(() => {
     if (!map || !isLoaded) return
-    const groups = outsideOf('site').filter(({ id, building }) => !left?.has(building) && !pieces?.has(id))
+    const month = new Date().getMonth() + 1
+    const groups = [...outsideOf('site'), ...seasonalGroups.filter(({ months }) => inSeason(months!, month))].filter(
+      ({ id, building }) => !left?.has(building) && !pieces?.has(id),
+    )
     if (!groups.length) return
     const plain = withOutside(emptyShell(), groups, materials ? 'real' : 'simple')
     const real = materials?.dressShell(plain, 'main')
@@ -232,14 +236,17 @@ function useCourtyard(frame: Frame, dark: boolean, onStanding: OnStanding, left?
   useEffect(() => {
     if (!map || !isLoaded) return
     let heights: number[] = []
+    let next: number[] = []
+    const changed = groundChanges(map)
     const update = () => {
       // Until the terrain there arrives, the survey's height.
-      const next = standingPlaces.map((at, i) => standingHeight(map, at) || heights[i] || standingGrounds[i])
+      if (changed()) next = standingPlaces.map((at, i) => standingHeight(map, at) || heights[i] || standingGrounds[i])
       const slack = groundSlack(map.getZoom(), map.getCenter().lat)
       if (next.every((h, i) => Math.abs(h - heights[i]) < slack)) return
       heights = next
       let own: Float32Array | undefined
-      onStanding(COURTYARD, () => (own ??= standingVertices(frame, dark, next, 0, left)))
+      const read = next
+      onStanding(COURTYARD, () => (own ??= standingVertices(frame, dark, read, 0, left)))
       addStanding(map, COURTYARD, frame, standingVertices(frame, dark, next, BURIED, left))
     }
     update()
@@ -299,12 +306,23 @@ function useThings(
     // There are thousands of places, so the page has turns between them. The map asks again after a move.
     let reading: AbortController | undefined
     const stop = () => reading?.abort()
+    /** What was read of the ground that is still there. None after a reading that was stopped. */
+    let last: { next: (number | undefined)[]; done: boolean } | undefined
+    const changed = groundChanges(map)
     const update = () => {
+      if (changed() || last?.done !== done) last = undefined
+      if (last) return draw(last.next)
       stop()
       const { signal } = (reading = new AbortController())
-      runCooperatively(read(), { signal }).then(draw, (error: unknown) => {
-        if (!signal.aborted) throw error
-      })
+      runCooperatively(read(), { signal }).then(
+        (next) => {
+          last = { next, done }
+          draw(next)
+        },
+        (error: unknown) => {
+          if (!signal.aborted) throw error
+        },
+      )
     }
     // A slow map is busy for long after the ground is there. Look now and then until it is done, and once more after
     // the last frame.

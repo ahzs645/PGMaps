@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useElementSize } from '@/hooks/useElementSize'
 import { resolveLight } from '@/lib/engines/conditions'
-import { photoCamera, photoFrame, type Camera } from '../campusPhoto'
+import { frameOver, photoCamera, photoFrame, type Camera } from '../campusPhoto'
 import type { Storey } from '../mapFloors'
 import { WALK_CONDITIONS, WALK_LIGHT } from './engines'
 import type { Indoors } from './indoor.worker'
@@ -76,12 +76,24 @@ export function useRealisticModel(floor: Storey | undefined, lines = false, want
   return { picture: ready, indoors, lines: drawn, note }
 }
 
-export function ModelView({ picture, pose, indoors }: { picture: ModelPicture; pose: Camera; indoors?: Indoors }) {
+export function ModelView({
+  picture,
+  pose,
+  indoors,
+  month,
+}: {
+  picture: ModelPicture
+  pose: Camera
+  indoors?: Indoors
+  /** When the photo is from, 1 to 12, for what is only out for part of the year. */
+  month?: number
+}) {
   const host = useRef<HTMLDivElement>(null)
   // Its own size: on screen it is turned, and the box round a turned picture has another shape.
   const { width, height } = useElementSize(host, { box: 'content' })
   // The renderer's camera is upright. A bigger picture is drawn, turned by the roll, and its corners cut off.
-  const { scale, camera } = useMemo(() => photoCamera(photoFrame(PLACE), pose), [pose])
+  const frame = useMemo(() => photoCamera(photoFrame(PLACE), pose), [pose])
+  const { camera } = frame
   useEffect(() => {
     host.current?.replaceChildren(picture.canvas)
   }, [picture])
@@ -90,18 +102,9 @@ export function ModelView({ picture, pose, indoors }: { picture: ModelPicture; p
     const { stage } = picture
     const [x, z] = metres.at([pose.lng, pose.lat])
     stage.show(indoors)
+    stage.season(month)
     stage.size(width, height, Math.min(window.devicePixelRatio, 2), camera.verticalFovDegrees)
     stage.draw({ eye: [x, pose.altitudeMeters, z], bearing: pose.bearing, pitch: pose.pitch })
-  }, [picture, pose, camera, indoors, width, height])
-  return (
-    <div
-      ref={host}
-      className="pointer-events-none absolute left-1/2 top-1/2"
-      style={{
-        width: scale * 100 + '%',
-        height: scale * 100 + '%',
-        transform: `translate(-50%, -50%) rotate(${pose.roll}deg)`,
-      }}
-    />
-  )
+  }, [picture, pose, camera, indoors, month, width, height])
+  return <div ref={host} className="pointer-events-none absolute" style={frameOver(frame, pose.roll)} />
 }

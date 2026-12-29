@@ -88,8 +88,8 @@ export async function findAlike(
     }
     const shared = async (one: Pictured, other: Pictured) =>
       matcher.match({ reference: await frame(one), target: await frame(other) })
-    const view = (id: string, camera: PhotoCamera, hfov = camera.hfov) =>
-      cameraFromEye({ ...sent.get(id)!, exif: NO_TAGS }, spot(camera), { ...camera, hfov })
+    const view = (id: string, camera: PhotoCamera) =>
+      cameraFromEye({ ...sent.get(id)!, exif: NO_TAGS }, spot(camera), camera)
 
     /** Where the things in a known photo are, worked out once for all the photos like it. */
     const surroundings = new Map<string, ReturnType<typeof seenTwice>>()
@@ -133,7 +133,7 @@ export async function findAlike(
       }
       if (seen.length < ENOUGH) return
       const from = known[0].photo
-      const camera = cameraFrom(view(photo.id, from.camera!, photo.camera?.hfov), seen)
+      const camera = cameraFrom(view(photo.id, inOther(from.camera!, photo.camera?.hfov)), seen)
       return camera ? { camera: cameraOf(camera), from } : undefined
     }
     /** What the photo before was like: on a walk, the next one is too. */
@@ -191,10 +191,7 @@ export async function cameraFromAlike(
   const size = (pixels: ImageData) => ({ width: pixels.width, height: pixels.height, exif: NO_TAGS })
   const eye = spot(reference.camera)
   const known = cameraFromEye(size(reference.pixels), eye, reference.camera)
-  const start = cameraFromEye(size(target.pixels), eye, {
-    ...reference.camera,
-    hfov: target.hfov ?? reference.camera.hfov,
-  })
+  const start = cameraFromEye(size(target.pixels), eye, inOther(reference.camera, target.hfov))
   const view = { eye: model.point(eye), pose: resizedCamera(known, reference.pixels) }
   const depth = surfaceDepth({ positions: model.drawing.positions, indices: model.drawing.indices }, view)
   const [result] = await matchNeighbours(
@@ -209,4 +206,6 @@ export async function cameraFromAlike(
   )
   return result?.pose ? { camera: cameraOf(result.pose), agrees: result.agrees } : null
 }
+/** A photo's camera as a start for another photo, whose lens and crop are its own. */
+const inOther = (camera: PhotoCamera, hfov = camera.hfov) => ({ ...camera, hfov, shiftX: 0, shiftY: 0 })
 const NO_TAGS = { position: null, heading: null, fov: null, takenAt: null, camera: null, altitudeMeters: null }

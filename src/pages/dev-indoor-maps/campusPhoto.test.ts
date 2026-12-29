@@ -2,7 +2,16 @@ import { expect, it } from 'vitest'
 import { readExif } from '@/lib/photoMatching/exifPose'
 import { projectToPhoto } from '@/lib/photoMatching/photoPose'
 import type { ControlPair } from '@/lib/photoMatching/controlPose'
-import { campusViewInRange, groundNear, matchPhoto, metresUnderground, photoCamera, photoFrame } from './campusPhoto'
+import {
+  cameraFromEye,
+  campusViewInRange,
+  frameOver,
+  groundNear,
+  matchPhoto,
+  metresUnderground,
+  photoCamera,
+  photoFrame,
+} from './campusPhoto'
 
 // Synthetic scene, unrelated to any photograph or real-world location.
 const frame = photoFrame({ lng: 0, lat: 0 })
@@ -47,6 +56,77 @@ it('solves the camera and unknown lens across multiple depths and heights', () =
   expect(Math.hypot(...photoCamera(frame, fit.pose).camera.position.slice(0, 2))).toBeLessThan(0.01)
 })
 
+// A picture cropped on the left and from above looks right of its middle and below it.
+const cropped = { ...truth, shiftX: 0.08, shiftY: 0.15 }
+const croppedPairs = pairs.map((pair): ControlPair => {
+  const { x, y } = projectToPhoto(cropped, pair.lng, pair.lat, pair.elevation)!
+  return { ...pair, pixel: [x, y] }
+})
+
+it('finds how far the lens of a cropped picture looks off its middle, and only when it may', () => {
+  const free = { height: false, place: true, lens: false, middle: false }
+  const here = frame.at(0, 8, 0)
+  const { pose, rmsPx } = matchPhoto(picture, here, croppedPairs, free)!
+  expect(rmsPx).toBeLessThan(0.5)
+  expect(pose.shiftX).toBeCloseTo(0.08, 2)
+  expect(pose.shiftY).toBeCloseTo(0.15, 2)
+  expect(pose.pitch).toBeCloseTo(truth.pitch, 0)
+  const held = matchPhoto(picture, here, croppedPairs, { ...free, middle: true })!
+  expect(held.pose.shiftY).toBeUndefined()
+  expect(held.rmsPx).toBeGreaterThan(2)
+  // A camera that has a shift keeps it while the middle is held.
+  const kept = matchPhoto(picture, here, croppedPairs, { ...free, middle: true }, { ...cropped, hfov: 59.3 })!
+  expect(kept.pose.shiftY).toBe(0.15)
+  expect(kept.rmsPx).toBeLessThan(0.1)
+})
+
+it('draws the model for a cropped picture round where its lens looks, and over all of it', () => {
+  for (const roll of [0, 3, -40]) {
+    const pose = { ...cropped, roll }
+    const { width, height } = pose
+    const { camera, scale, middle } = photoCamera(frame, pose)
+    // The upright frame's own middle and focal length, then the turn that the page gives it.
+    const focal = (height * scale) / 2 / Math.tan((camera.verticalFovDegrees * Math.PI) / 360)
+    const upright = {
+      ...pose,
+      roll: 0,
+      width: width * scale,
+      height: height * scale,
+      focalPx: focal,
+      shiftX: 0,
+      shiftY: 0,
+    }
+    const spot = pairs[0]
+    const drawn = projectToPhoto(upright, spot.lng, spot.lat, spot.elevation)!
+    const [x, y] = [drawn.x - upright.width / 2, drawn.y - upright.height / 2]
+    const [cos, sin] = [Math.cos((roll * Math.PI) / 180), Math.sin((roll * Math.PI) / 180)]
+    const seen = projectToPhoto(pose, spot.lng, spot.lat, spot.elevation)!
+    expect(middle[0] * width + x * cos - y * sin).toBeCloseTo(seen.x, 6)
+    expect(middle[1] * height + x * sin + y * cos).toBeCloseTo(seen.y, 6)
+    for (const [u, v] of [
+      [0, 0],
+      [width, 0],
+      [0, height],
+      [width, height],
+    ]) {
+      const [a, b] = [u - middle[0] * width, v - middle[1] * height]
+      expect(Math.abs(a * cos + b * sin)).toBeLessThanOrEqual((width * scale) / 2 + 1e-6)
+      expect(Math.abs(b * cos - a * sin)).toBeLessThanOrEqual((height * scale) / 2 + 1e-6)
+    }
+  }
+  expect(frameOver(photoCamera(frame, { ...truth, roll: 0 }), 0)).toMatchObject({
+    left: '50%',
+    top: '50%',
+    width: '100%',
+  })
+})
+
+it('keeps the shift through a turn, and leaves it out of a camera that has none', () => {
+  const angles = { bearing: 10, pitch: 0, roll: 0, hfov: 60 }
+  expect(cameraFromEye(picture, eye, { ...angles, shiftX: 0.1 })).toMatchObject({ shiftX: 0.1 })
+  expect(cameraFromEye(picture, eye, angles)).not.toHaveProperty('shiftX')
+})
+
 it('keeps recorded field of view and identifies the worst independent landmark check', () => {
   const exif = readExif({ FocalLengthIn35mmFormat: 32 }, image)
   const bad = pairs.map((p, i): ControlPair => (i === 6 ? { ...p, pixel: [p.pixel[0] + 60, p.pixel[1]] } : p))
@@ -57,13 +137,13 @@ it('keeps recorded field of view and identifies the worst independent landmark c
 })
 
 it('holds the height, the place or the lens where they are', () => {
-  const free = { height: false, place: false, lens: false }
+  const free = { height: false, place: false, lens: false, middle: true }
   const high = matchPhoto(picture, eye, pairs, { ...free, height: true })!
   expect(high.pose.altitudeMeters).toBe(eye.elevation)
   const placed = matchPhoto(picture, eye, pairs, { ...free, place: true })!
   expect([placed.pose.lng, placed.pose.lat]).toEqual([eye.lng, eye.lat])
   expect(placed.pose.altitudeMeters).not.toBe(eye.elevation)
-  expect(matchPhoto(picture, eye, pairs, { ...free, lens: true }, 55)!.pose.hfov).toBe(55)
+  expect(matchPhoto(picture, eye, pairs, { ...free, lens: true }, { hfov: 55 })!.pose.hfov).toBe(55)
   // Let go of a recorded lens that is wrong, as on a cropped photo.
   const cropped = { ...image, exif: readExif({ FocalLengthIn35mmFormat: 20 }, image) }
   expect(matchPhoto(cropped, eye, pairs, free)!.pose.focalPx).toBeCloseTo(truth.focalPx, 0)

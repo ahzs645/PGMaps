@@ -10,6 +10,9 @@ const keys: Record<string, readonly [ahead: number, right: number]> = {
   KeyD: [0, 1],
 }
 const turns: Record<string, number> = { ArrowLeft: -1, KeyQ: -1, ArrowRight: 1, KeyE: 1 }
+/** A tap: pixels that a finger may slip and milliseconds that it may stay. */
+const SLIP = 6
+const TAP = 500
 /** Pixels that the stick goes to its full speed in. */
 export const STICK = 44
 
@@ -20,12 +23,22 @@ export interface Asked extends Going {
   spin: number
 }
 
-/** Listens on `box` for looking round and on the page for keys. `stick` is where a thumb walks from. */
-export function listen(box: HTMLElement, stick: HTMLElement, knob: HTMLElement, fov: () => number) {
+/**
+ * Listens on `box` for looking round and on the page for keys. `stick` is where a thumb walks from. `tapped` is told where
+ * on the picture someone tapped, -1 to 1 across and up.
+ */
+export function listen(
+  box: HTMLElement,
+  stick: HTMLElement,
+  knob: HTMLElement,
+  fov: () => number,
+  tapped: (across: number, up: number) => void,
+) {
   const held = new Set<string>()
   let push: readonly [number, number] = [0, 0]
   const dragged = { turn: 0, tilt: 0 }
   const fingers = new Map<number, [number, number]>()
+  let tap: { id: number; at: readonly [number, number]; since: number } | undefined
   const stop = new AbortController()
   const { signal } = stop
   const typing = (target: EventTarget | null) =>
@@ -60,6 +73,23 @@ export function listen(box: HTMLElement, stick: HTMLElement, knob: HTMLElement, 
       if (event.button) return
       box.setPointerCapture(event.pointerId)
       fingers.set(event.pointerId, [event.clientX, event.clientY])
+      // Two fingers are no tap.
+      tap =
+        fingers.size > 1
+          ? undefined
+          : { id: event.pointerId, at: [event.clientX, event.clientY], since: event.timeStamp }
+    },
+    { signal },
+  )
+  box.addEventListener(
+    'pointerup',
+    ({ pointerId, clientX, clientY, timeStamp }) => {
+      const was = tap
+      tap = undefined
+      if (was?.id !== pointerId || timeStamp - was.since > TAP) return
+      if (Math.hypot(clientX - was.at[0], clientY - was.at[1]) > SLIP) return
+      const { left, top, width, height } = box.getBoundingClientRect()
+      tapped((2 * (clientX - left)) / width - 1, 1 - (2 * (clientY - top)) / height)
     },
     { signal },
   )
