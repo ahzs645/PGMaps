@@ -1,15 +1,18 @@
-import { floorColours, storeyElevation, type DisplayStorey, type Frame } from './mapFloors'
+import { floorColours, RAISED_FLOOR, storeyElevation, type DisplayStorey, type Frame } from './mapFloors'
 import outlines from './floor-outlines.json'
+import raisedWalls from './raised-walls.json'
 
 /**
  * What is round and under an open floor of the joined buildings. The ground is up to a storey above some floors, and a
  * floor is drawn over it, so without these it seems to float over the grass and slides against it as the map turns.
  * The sides go from the floor up to the ground outside: from inside they are the earth beside the floor, and from
  * outside they only hide what is behind the ground. `floor-outlines.json` has the lines, in decimetres of the main plan with the
- * inside on the left, and the shafts and wells that a floor's drawing leaves open.
+ * inside on the left, and the shafts and wells that a floor's drawing leaves open. On Floor 1 it also has what lies under
+ * a ramp or a floor that stands higher than the one beside it: from the side, the grass showed below them.
  */
 interface Outlines {
   edges: number[][]
+  /** Triangles. A seventh number is how far over the lowest slab of the storey the floor beside one is. */
   gaps: number[][]
   /** Wells dug beside a floor, each with its middle and how far off the ground still goes down to it. */
   wells?: number[][]
@@ -22,6 +25,8 @@ export interface EdgePoint {
   z: number
   /** One metre outwards. */
   out: readonly [number, number]
+  /** How far the floor there is over the rest of its storey, in metres. */
+  up?: number
 }
 /** No longer than this between two readings of the ground, in metres. */
 const APART = 1
@@ -36,6 +41,23 @@ const CLEAR = 0.5
 /** The ground is not evened over a rise of this much. */
 const STEP = 0.8
 
+/** As far as the outside wall of a raised floor is from its line at most. */
+const BESIDE = 0.7
+
+/** Whether a piece of the outline of Floor 1 is where that floor stands higher. */
+function isRaised(ax: number, az: number, bx: number, bz: number) {
+  const [x, z] = [(ax + bx) / 2, (az + bz) / 2]
+  const long = Math.hypot(bx - ax, bz - az)
+  return raisedWalls.some((wall) => {
+    const [cx, cz, dx, dz] = wall.map((v) => v / 1000)
+    const [u, v] = [dx - cx, dz - cz]
+    const run = Math.hypot(u, v)
+    if (Math.abs((bx - ax) * v - (bz - az) * u) > 0.2 * long * run) return false
+    const t = Math.max(0, Math.min(1, ((x - cx) * u + (z - cz) * v) / run ** 2))
+    return Math.hypot(x - cx - t * u, z - cz - t * v) < BESIDE
+  })
+}
+
 const outlineOf = (storey: DisplayStorey): Outlines | undefined => floors[storey]
 
 /** The outline in short pieces: each has a start and an end. */
@@ -48,7 +70,18 @@ export function edgePoints(storey: DisplayStorey): [EdgePoint, EdgePoint][] {
       const out = [(bz - az) / long, (ax - bx) / long] as const
       const count = Math.max(1, Math.round(long / APART))
       const at = (k: number): EdgePoint => ({ x: ax + ((bx - ax) * k) / count, z: az + ((bz - az) * k) / count, out })
-      for (let k = 0; k < count; k++) pieces.push([at(k), at(k + 1)])
+      for (let k = 0; k < count; k++) {
+        const [a, b] = [at(k), at(k + 1)]
+        const up = storey === '1' && isRaised(a.x, a.z, b.x, b.z) ? RAISED_FLOOR : 0
+        pieces.push(
+          up
+            ? [
+                { ...a, up },
+                { ...b, up },
+              ]
+            : [a, b],
+        )
+      }
     }
     return pieces
   })
@@ -138,8 +171,13 @@ export function floorSurround(
   const corner = (x: number, z: number, height: number, colour: readonly number[]) =>
     out.push(...frame.put(x, z, height), ...colour)
   const [low, high] = [grey(176, dark), grey(206, dark)]
-  const side = (from: readonly [number, number], to: readonly [number, number], tops: readonly number[]) => {
-    const foot = level - UNDER
+  const side = (
+    from: readonly [number, number],
+    to: readonly [number, number],
+    up: number,
+    tops: readonly number[],
+  ) => {
+    const foot = level + up - UNDER
     corner(...from, foot, low)
     corner(...to, foot, low)
     corner(...to, tops[1], high)
@@ -147,25 +185,26 @@ export function floorSurround(
     corner(...to, tops[1], high)
     corner(...from, tops[0], high)
   }
-  const shown = pieces.flatMap((_, i) =>
-    Math.max(...ground[i]) > level + LEAST ? [{ i, tops: ground[i].map((h) => Math.max(h, level)) }] : [],
+  const shown = pieces.flatMap(([{ up = 0 }], i) =>
+    Math.max(...ground[i]) > level + up + LEAST ? [{ i, up, tops: ground[i].map((h) => Math.max(h, level + up)) }] : [],
   )
-  for (const { i, tops } of shown) {
+  for (const { i, up, tops } of shown) {
     const [a, b] = pieces[i]
-    side([a.x, a.z], [b.x, b.z], tops)
+    side([a.x, a.z], [b.x, b.z], up, tops)
   }
   const sides = out.length / 6
-  for (const { i, tops } of shown) {
+  for (const { i, up, tops } of shown) {
     const [a, b] = pieces[i]
     side(
       clear(a, joined(pieces, i) ? pieces[i - 1][1] : undefined),
       clear(b, joined(pieces, i + 1) ? pieces[i + 1][0] : undefined),
+      up,
       tops,
     )
   }
   const floor = grey(168, dark)
   for (const gap of outlineOf(storey)?.gaps ?? [])
-    for (let i = 0; i < 6; i += 2) corner(gap[i] / 10, gap[i + 1] / 10, level - UNDER, floor)
+    for (let i = 0; i < 6; i += 2) corner(gap[i] / 10, gap[i + 1] / 10, level + (gap[6] ?? 0) / 10 - UNDER, floor)
   return { vertices: Float32Array.from(out), sides }
 }
 export type FloorSurround = ReturnType<typeof floorSurround>

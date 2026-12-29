@@ -17,6 +17,8 @@ const STRIDE = 32
 const FLOOR_ORDER = 9
 /** Where the drawing cuts its walls, above their floor. */
 const CUT = 0.62
+/** A hall of which nothing is this low over the floor hangs from walls that the map cuts: a ceiling, or a wall over an opening. */
+const STANDS = 1.7
 /** The zooms between which a hall rises. A room that is chosen is shown at 19.4 or closer. */
 const FAR = 18.9
 const CLOSE = 19.35
@@ -54,6 +56,10 @@ export interface HallLook {
   colour: (material: string, dark: boolean) => [number, number, number]
 }
 
+/** Whether anything of a hall stands on the floor. `low` is the storey's own height in the hall's metres. */
+export const stands = (faces: ReturnType<typeof hallFaces>, low: number) =>
+  faces.some(({ corners }) => corners.some(([, , h]) => h < low + STANDS))
+
 /** The halls that a floor shows, ready for the graphics card. `uprights` are the cut walls of its drawing. */
 export function* hallMeshSteps(
   halls: Hall[],
@@ -78,6 +84,8 @@ export function* hallMeshSteps(
       if (part.shape === 'raise' && (!part.floors || part.floors.includes(floor)))
         for (const face of raisedWalls(part.area, part.to, yield* uprights(hall)))
           faces.push({ ...face, material: part.material })
+    // The walk through the rooms has the walls that it hangs from. What comes with a theatre's steps stands on those.
+    if (!hall.shows && !stands(faces, base - ground.floor1 - shift)) continue
     // Glass last, over what is behind it.
     faces.sort((a, b) => Number(a.cover < 1) - Number(b.cover < 1))
     pieces.push({ hall, shift, faces })

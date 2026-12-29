@@ -152,6 +152,9 @@ function round(add: Piece, toward: number, buried: number) {
 
 const draw = { advert, slatted, wooden, picnic, round }
 
+/** Those on a terrace that is part of the buildings, by id. */
+export const onDeck: ReadonlySet<string> = new Set(seats.filter(({ deck }) => deck !== undefined).map(({ id }) => id))
+
 /**
  * Draws each seat on its own ground. `buried` is 0 for the copy that a floor draws over its rooms, where what
  * stands on the building's own deck would hang in the air, so it is left out.
