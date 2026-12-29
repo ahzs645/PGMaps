@@ -1,0 +1,3 @@
+*.zip binary
+# Keep the patch identical to the archived copy on every OS. A single space marks a blank context line in a unified diff.
+PGMaps-Sheet-Accessibility.patch -text whitespace=-blank-at-eol
