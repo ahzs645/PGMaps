@@ -95,7 +95,7 @@
     "sidewalks:build": "tsx scripts/sidewalks/build.ts",
     "sidewalks:survey": "tsx scripts/sidewalks/survey.ts",
     "city-access:build": "tsx scripts/city-access/build.ts",
-    "city-access:areas": "tsx scripts/city-access/areas.ts",
+    "areas:build": "tsx scripts/area-measures/build.ts",
     "outdoors:sample-plan": "tsx scripts/generate-outdoors-sample-plan.ts",
     "phone:send": "tsx scripts/send-to-phone.ts",
     "bcforestmap:big-tree-registry:import": "npm --prefix vendor/bcdatamapper run bcforestmap:big-tree-registry:import --",

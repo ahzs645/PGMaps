@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { PencilLine, Route } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/form-field'
@@ -22,6 +22,10 @@ type Props = {
   onBuilt: (count: number) => void
   onLink: (link: number) => void
   onDraw: () => void
+  /** Set when an index says how much each person counts: the usual order, to compare with. */
+  standard: BuildGoal | null
+  /** The choice of index, under the goal. */
+  index: ReactNode
   /** Sits between the figures and the list, which runs to the end of the panel. */
   children: ReactNode
 }
@@ -30,13 +34,31 @@ const saved = ({ people }: BuildStep) =>
   people ? `${formatNumber(people)} people save a minute or more` : 'Small savings only'
 const tenth = (share: number) => `${(share * 100).toFixed(1)}%`
 
-export function BuildPanel({ city, goal, built, selected, onGoal, onBuilt, onLink, onDraw, children }: Props) {
+export function BuildPanel({
+  city,
+  goal,
+  built,
+  selected,
+  onGoal,
+  onBuilt,
+  onLink,
+  onDraw,
+  standard,
+  index,
+  children,
+}: Props) {
   const { goals, links } = city.links
   const { runs, first } = city.built.tests
-  const firm = goal.steps.filter((step) => firmness(step.held) === 'firm').length
+  const firm = goal.steps.filter(({ held }) => held !== undefined && firmness(held) === 'firm').length
+  const usual = useMemo(() => new Map(standard?.steps.map(({ link }, place) => [link, place + 1])), [standard])
+  /** How sure the place is, or how far the index moved it. */
+  const standing = ({ link, held }: BuildStep) => {
+    if (held !== undefined) return FIRMNESS_LABEL[firmness(held)]
+    return usual.has(link) ? `Number ${usual.get(link)} when everyone counts the same` : 'Adds nothing otherwise'
+  }
   const last = built ? goal.steps[built - 1] : null
   const chosen = goal.steps.findIndex((step) => step.link === selected)
-  const partners = goal.steps[chosen]?.with ?? []
+  const { with: partners = [], held } = goal.steps[chosen] ?? {}
   const total = goal.steps.reduce((sum, step) => sum + step.gain, 0)
   const gained = goal.steps.slice(0, built).reduce((sum, step) => sum + step.gain, 0)
   return (
@@ -54,6 +76,7 @@ export function BuildPanel({ city, goal, built, selected, onGoal, onBuilt, onLin
           ))}
         </SelectField>
         <p className="mt-2 text-xs leading-5 text-muted-foreground">{goal.description}</p>
+        {index}
         <div className="mt-3">
           <label id="built-links" className="text-xs font-medium">
             Links built: {built} of {goal.steps.length}
@@ -75,7 +98,7 @@ export function BuildPanel({ city, goal, built, selected, onGoal, onBuilt, onLin
           columns={3}
           items={[
             { label: 'Kilometres', value: (last?.km ?? 0).toFixed(1) },
-            { label: 'Of the full benefit', value: `${Math.round((gained / total) * 100)}%` },
+            { label: 'Of the full benefit', value: `${total ? Math.round((gained / total) * 100) : 0}%` },
             { label: 'Calm rides in time', value: tenth(last?.share ?? goal.share) },
           ]}
         />
@@ -85,8 +108,9 @@ export function BuildPanel({ city, goal, built, selected, onGoal, onBuilt, onLin
           and calmer; they cannot bring a far shop near.
         </p>
         <p className="mt-2 text-xs leading-5 text-muted-foreground">
-          {firm} links are firm: among the first {first} in at least 80% of {runs} runs with other assumptions. Trust
-          those more than the exact order.
+          {standard
+            ? 'An order by an index is not tested with other assumptions, as the usual one is. People and shares are still everyone; the index only decides the order and the benefit.'
+            : `${firm} links are firm: among the first ${first} in at least 80% of ${runs} runs with other assumptions. Trust those more than the exact order.`}
         </p>
         <Button className="mt-3" variant="outline" size="sm" onClick={onDraw}>
           <PencilLine className="size-4" />
@@ -104,10 +128,14 @@ export function BuildPanel({ city, goal, built, selected, onGoal, onBuilt, onLin
                 ? []
                 : [
                     { label: 'Save a minute or more', value: `${formatNumber(goal.steps[chosen].people)} people` },
-                    {
-                      label: `Among the first ${first}`,
-                      value: `${percentText(goal.steps[chosen].held)} of ${runs} test runs`,
-                    },
+                    held === undefined
+                      ? {
+                          label: 'When everyone counts the same',
+                          value: usual.has(goal.steps[chosen].link)
+                            ? `Number ${usual.get(goal.steps[chosen].link)}`
+                            : 'Adds nothing',
+                        }
+                      : { label: `Among the first ${first}`, value: `${percentText(held)} of ${runs} test runs` },
                   ]),
               ...partners.map((partner) => ({ label: 'Worth building with', value: links[partner].name })),
               { label: 'Cyclist crashes within 30 m', value: formatNumber(links[selected].crashes) },
@@ -130,7 +158,7 @@ export function BuildPanel({ city, goal, built, selected, onGoal, onBuilt, onLin
               className="border-b"
               title={`${place + 1}. ${link.name}`}
               subtitle={[
-                FIRMNESS_LABEL[firmness(step.held)],
+                standing(step),
                 saved(step),
                 link.crashes && `${link.crashes} cyclist ${link.crashes === 1 ? 'crash' : 'crashes'} beside it`,
               ]

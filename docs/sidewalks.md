@@ -77,6 +77,19 @@ The study's tables were read out of its PDF. Only the kind of thing, its place a
 - **Not measured**: 2.8 km on bridges, 0.7 km where the ground has gaps, and 0.4 km steeper than 20%, which is likely
   steps or a bank beside the path.
 
+## In the labs
+
+The [labs](area-measures.md) have these figures by census block and dissemination area, for what is
+[within 400 m of home](area-measures.md#near-home):
+
+- the share of paths with a barrier, and the share that is hard or has one, for each way of travelling. Paths that could not be
+  measured are left out of the share;
+- the share of main streets with no sidewalk, and the kilometres of path;
+- from the 2017 survey, curb ramps missing or poor and things in the way, for each kilometre surveyed.
+
+There is no share with under 100 m of path or main street nearby, and no survey figure with under 500 m surveyed. The
+recipe **Hard to get about in a wheelchair** uses two of them.
+
 ## Rebuilding
 
 ```bash
