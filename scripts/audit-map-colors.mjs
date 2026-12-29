@@ -23,7 +23,8 @@ const files = execFileSync('rg', ['--files', ...sourceRoots, 'public/data/projec
       !f.endsWith('.generated.json'),
   )
   .sort()
-const colorRE = /#[\da-f]{8}\b|#[\da-f]{6}\b|#[\da-f]{4}\b|#[\da-f]{3}\b|\b(?:rgba?|hsla?|oklch)\([^()]*\)/gi
+// Mentions of rgb() in messages describe syntax and have no colour channels.
+const colorRE = /#[\da-f]{8}\b|#[\da-f]{6}\b|#[\da-f]{4}\b|#[\da-f]{3}\b|\b(?:rgba?|hsla?|oklch)\([^()]+\)/gi
 const tokenRE =
   /(?:[\w-]+:)*(?:bg|text|border|ring|fill|stroke|from|via|to|decoration|outline)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|[1-9]00|950)(?:\/\d+)?\b/g
 const occurrences = [],
@@ -99,7 +100,7 @@ function unwrap(node) {
 function colorsIn(node) {
   const result = []
   function visit(n) {
-    if (ts.isStringLiteralLike(n) && /^(#[\da-f]{3,8}|rgba?\([^()]*\))$/i.test(n.text)) result.push(n.text)
+    if (isColor(n)) result.push(n.text)
     ts.forEachChild(n, visit)
   }
   visit(node)
@@ -146,7 +147,9 @@ for (const args of [
   extract(...args)
 // Discover literal arrays, positioned stops and keyed colour sets beyond the
 // curated groups above. No source module is executed by this audit.
-const isColor = (n) => n && ts.isStringLiteralLike(n) && /^(#[\da-f]{3,8}|rgba?\([^()]*\))$/i.test(n.text)
+function isColor(n) {
+  return n && ts.isStringLiteralLike(n) && /^(#[\da-f]{3,8}|rgba?\([^()]+\))$/i.test(n.text)
+}
 for (const [file, ast] of parsed) {
   if (!sourceRoots.some((prefix) => file.startsWith(prefix + '/'))) continue
   function visit(node, trail = '') {
