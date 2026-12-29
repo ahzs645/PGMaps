@@ -725,6 +725,21 @@ on the way to Floors 2, 3, 1 and 2, and now changes none. The main zooms drew
 The isolated check and the Sport Centre's kept their layers on every frame,
 with no fully empty gesture frame and no request during a gesture.
 
+To check the two lift landings, start on
+`/dev/indoor-maps/?from=10-2014&to=10-3012&instruction=2` with
+`--setup scripts/map-loading/setups/indoor-transfer.mjs --journey none --layer-prefix unbc-floor-main- --host 127.0.0.1 --host https://`.
+Step into Lift 10 West, go back, repeat the transfer and step out.
+In software Chromium the four actions sampled 16 / 12 / 14 / 8 frames
+on `3da1cce3e` and 14 / 12 / 15 / 8 with the landing controls and raised-floor camera.
+Each run loaded the Floor 3 drawing and details once on the first crossing,
+with three map tiles and one favicon. Only the favicon was requested on
+each following action. Neither run had a missing layer or a fully empty
+gesture frame. The campus zooms sampled 11 / 8 / 8 / 8 frames both times
+with no request. The simulated building's five changes of floor, stacking,
+mode and view sampled 5 / 5 / 4 / 2 / 5 both times, with only the favicon
+on each action. These are visibility checks. Use a device for frame timing.
+See the [visitor checks](indoor-journeys.md) for switching landings manually.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with

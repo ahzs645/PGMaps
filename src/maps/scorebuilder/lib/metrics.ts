@@ -1,3 +1,4 @@
+import { isAreaMeasureCategory } from '../constants/areaMeasureMetrics'
 import type { BoundarySource } from '@/lib/studyArea/types'
 import type { RegionLevel } from '@/maps/airquality/types'
 import { SCORE_METRICS, additionalMetricSources } from '../constants'
@@ -26,7 +27,7 @@ export function metricToDataSource(category: string): ScoreDataSource | null {
   if (category === 'bcEnviroScreen') return 'bcEnviroScreen'
   if (category === 'climateHealth') return 'climateHealth'
   if (category === 'publishedIndex') return 'publishedIndex'
-  if (category === 'areaMeasure') return 'areaMeasure'
+  if (isAreaMeasureCategory(category)) return 'areaMeasure'
   if (category === 'custom') return null
   return null
 }

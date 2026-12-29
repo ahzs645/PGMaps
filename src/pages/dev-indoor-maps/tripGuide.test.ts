@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { headingOf, stepCamera } from './stepCamera'
+import { mercator } from './mercator'
+import { floorStepZoom, guideColumn, headingOf, stepCamera } from './stepCamera'
+import { instructionRow } from './guideStep'
 import { tripGuide } from './tripGuide'
 
 const guide = tripGuide([
@@ -31,6 +33,18 @@ describe('the trip guide', () => {
       ['desk', 'Check in at reception · 14-206', '17 m'],
       ['arrive', 'Continue to Squash court · 14-268', '40 m'],
     ])
+  })
+
+  it('gives both clients one list with a clear direction of travel and no duplicate floor labels', () => {
+    expect(instructionRow(guide[1])).toEqual({ title: 'Take the lift up to Floor 2', detail: 'Floor 1 to Floor 2' })
+    expect(instructionRow(guide[3])).toEqual({ title: 'Exit Conference Centre', detail: '11 m · 06-201 · Floor 2' })
+    expect(instructionRow(guide[4])).toEqual({ title: 'Follow Trail 10', detail: '157 m · Outdoors' })
+    const [stairs, ramp] = tripGuide([
+      { message: 'Take the stairs down to Floor 1', floor: '2' },
+      { message: 'Take the west ramp down on Floor 1', floor: '1' },
+    ])
+    expect(instructionRow(stairs).detail).toBe('Floor 2 to Floor 1')
+    expect(instructionRow(ramp)).toEqual({ title: 'Take the west ramp down on Floor 1', detail: '' })
   })
 
   it('asks for 3D only where a floor changes, and says where that leads', () => {
@@ -95,6 +109,38 @@ describe('the trip guide', () => {
         [-122.8, 53.9],
       ]),
     ).toBeUndefined()
+  })
+
+  it('keeps a landing centred in the uncovered part of a short phone at every bearing', () => {
+    expect(guideColumn(390, 844)).toBe(0)
+    expect(guideColumn(320, 480)).toBe(0)
+    expect(guideColumn(768, 1024)).toBe(0)
+    const point = [-122.814, 53.892] as const
+    for (const width of [568, 640, 740]) {
+      const left = guideColumn(width, 320)
+      expect(left).toBe(288)
+      const view = { width, height: 320, top: 12, bottom: 56, side: 40, left }
+      for (const bearing of [0, 45, 90, 180, 270]) {
+        const { center, zoom } = stepCamera([point], view, { min: 16, max: 20 }, bearing)
+        const pixels = 512 * 2 ** zoom
+        const [x, y] = mercator([...point]).map((v, i) => (v - mercator(center)[i]) * pixels)
+        const angle = (bearing * Math.PI) / 180
+        const screenX = width / 2 + Math.cos(angle) * x + Math.sin(angle) * y
+        const screenY = view.height / 2 - Math.sin(angle) * x + Math.cos(angle) * y
+        expect(screenX).toBeCloseTo((width + left) / 2)
+        expect(screenY).toBeCloseTo((view.height + view.top - view.bottom) / 2)
+      }
+    }
+  })
+
+  it('compensates for a raised landing at map scale, including on a tilted landscape phone', () => {
+    // A 90° vertical field of view places the camera 160 pixels from a 320 px screen.
+    expect(floorStepZoom(20, 160, 320, 0, 90)).toBeCloseTo(19)
+    expect(floorStepZoom(20, 80, 320, 60, 90)).toBeCloseTo(19)
+    expect(floorStepZoom(20, 0, 320, 38, 36)).toBe(20)
+    expect(floorStepZoom(20, -40, 320, 38, 36)).toBe(20)
+    expect(floorStepZoom(20, 160, 0, 38, 36)).toBe(20)
+    expect(floorStepZoom(20, 160, 844, 38, 36)).toBeGreaterThan(floorStepZoom(20, 160, 320, 38, 36))
   })
 
   it('holds a step between the cards, upright and close', () => {

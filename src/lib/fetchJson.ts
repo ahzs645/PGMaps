@@ -20,8 +20,19 @@ function inflateGzip(bytes: Uint8Array): Response {
   if (!DecompressionStreamCtor) {
     throw new Error('This browser cannot decompress gzip map data')
   }
-  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStreamCtor('gzip'))
-  return new Response(stream)
+  // WebKit loads a Blob stream through a temporary URL. Reloading while the indoor map
+  // decodes its two floor files can invalidate both URLs. Keep the bytes in memory and
+  // feed the decoder in small chunks, including for much larger map datasets.
+  const chunk = 64 * 1024
+  let offset = 0
+  const input = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(bytes.subarray(offset, offset + chunk))
+      offset += chunk
+      if (offset >= bytes.length) controller.close()
+    },
+  })
+  return new Response(input.pipeThrough(new DecompressionStreamCtor('gzip')))
 }
 
 /**

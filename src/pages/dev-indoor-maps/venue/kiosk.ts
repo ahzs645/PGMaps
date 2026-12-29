@@ -6,14 +6,14 @@
  * `scripts/indoor-maps/pack-venue.mjs` bundles this file with the data it needs into the venue package, and adds
  * `drawRoute` to the visitor there. No DOM besides the worker it starts.
  */
-import { runIndoorWorker } from '@pgmaps/geo-toolkit/indoor'
 import type { Campus, Floor, StepGuide, Visitor } from '../campus'
-import { indoors, sameFacility, type CampusMapData } from '../campusJourney'
+import { usesOutdoorPaths, type CampusMapData } from '../campusJourney'
 import { checkRules, outagesAt } from '../campusRules'
 import { withLowerFloors } from '../lowerFloors'
 import type { FloorLine, Storey } from '../mapFloors'
+import { instructionRef } from '../instructionLink'
 import { planTrip } from '../planTrip'
-import { feetOf, planOf, readGraph } from '../routeGraph'
+import { feetOf, planOf } from '../routeGraph'
 import { destination, routeParams } from '../routeLink'
 import { withRoomNames } from '../roomNames'
 import type { RouteWorker } from '../ruledRoute'
@@ -25,6 +25,7 @@ import type { Walking } from '../walking'
 
 export { comingDates, dateText, spansText, todayHours, weekRows } from '../hoursText'
 export { isOpen, nextChange, writeCampusTime } from '../openHours'
+export { visitorWorker as kioskWorker } from '../visitorWorker'
 
 export const SITE = 'https://pgmaps.ahmadjalil.com/dev/indoor-maps/'
 
@@ -160,7 +161,7 @@ export function kioskVenue({
         outages: [...shippedRules.outages, ...own.map((outage) => ({ ...outage, id: 'kiosk-' + outage.id }))],
       }
       const profile = avoidSteps ? 'nosteps' : 'walk'
-      const outside = !sameFacility(from, to) && (!indoors(from) || !indoors(to))
+      const outside = usesOutdoorPaths(from, to)
       const trip = await planTrip({ campus, view, from, to, profile, outside, rules, at, worker, stepMap }, signal)
       const legs = [...new Set(trip.steps.flatMap((s) => (s.indoor ? [s.indoor.leg.trip] : [])))]
       const drawn = drawnRoute(
@@ -179,7 +180,7 @@ export function kioskVenue({
         )
       // The link has no dates, so it names only what is closed at the time.
       const out = outagesAt({ ...rules, outages: own }, at).map((outage) => outage.at)
-      const moves = tripGuide(trip.steps)
+      const moves = tripGuide(trip.steps, trip.floors)
       return {
         metres: trip.metres,
         steps: trip.steps.map((step, i) => ({
@@ -193,7 +194,18 @@ export function kioskVenue({
         leaves: trip.steps.some((step) => !step.floor),
         show: (index, guide) => (route ?? trip).show(index, guide),
         link: (index) =>
-          SITE + '?' + routeParams('', { from, to, profile, via: false, excluded: new Set(), index, out }).toString(),
+          SITE +
+          '?' +
+          routeParams('', {
+            from,
+            to,
+            profile,
+            via: false,
+            excluded: new Set(),
+            index,
+            out,
+            stepRef: index !== undefined && moves[index] ? instructionRef(moves, index) : undefined,
+          }).toString(),
       }
     },
   }
@@ -204,18 +216,4 @@ export type KioskVenue = ReturnType<typeof kioskVenue>
 export const kioskCampus = (campus: Campus, network: Walking): CampusMapData => ({
   ...withRoomNames(withLowerFloors(campus)),
   network,
-})
-/** The packaged route worker, by its address and its text. */
-export const kioskWorker = (url: string, text: string): RouteWorker => ({
-  url,
-  text,
-  graph: readGraph(text),
-  async run(copy, input, signal) {
-    const script = URL.createObjectURL(new Blob([copy], { type: 'text/javascript' }))
-    try {
-      return await runIndoorWorker(() => new Worker(script, { type: 'module' }), input, signal)
-    } finally {
-      URL.revokeObjectURL(script)
-    }
-  },
 })

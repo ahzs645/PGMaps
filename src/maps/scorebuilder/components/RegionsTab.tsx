@@ -3,8 +3,9 @@ import { histogram } from '@/lib/histogram'
 import { histogramFigure } from '@/lib/analysisFigures'
 import { IndexLabResultCard } from '@pgmaps/geo-toolkit/index-lab/react'
 import { useMemo, useState } from 'react'
-import { Download, Image as ImageIcon } from 'lucide-react'
+import { ArrowUpRight, Download, Image as ImageIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { TableFrame } from '@/components/ui/table-frame'
 import { CollapsibleSection, InlineAlert, SearchInput } from '@/components/ui/map-panels'
@@ -22,7 +23,7 @@ import { MAX_VISIBLE_REGION_ROWS } from './scoreBuilderPanelUtils'
 import { BaselineComparisonCard } from './BaselineComparisonCard'
 import { RadarChart } from './RadarChart'
 
-interface RegionsTabProps {
+export interface RegionsTabProps {
   className?: string
   loading: boolean
   dataErrors?: string[]
@@ -44,6 +45,8 @@ interface RegionsTabProps {
   onToggleComparison: (regionId: string) => void
   onClearComparison: () => void
   onExport: (format: ScoreBuilderExportFormat) => void
+  /** Pages that can use the index: see `useAreaScoreUses`. */
+  uses?: { id: string; label: string; onSelect: () => void }[]
   baseline: BaselineSnapshot | null
   baselineComparison: BaselineComparisonResult | null
   onPinBaseline: () => void
@@ -74,6 +77,7 @@ export function RegionsTab({
   onToggleComparison,
   onClearComparison,
   onExport,
+  uses = [],
   baseline,
   baselineComparison,
   onPinBaseline,
@@ -151,6 +155,12 @@ export function RegionsTab({
             </button>
           </div>
         </div>
+        {uses.map(({ id, label, onSelect }) => (
+          <Button key={id} variant="outline" size="sm" className="w-full" onClick={onSelect}>
+            {label}
+            <ArrowUpRight className="size-4" />
+          </Button>
+        ))}
         <div className="flex items-center justify-between" data-score-builder-region-stats="true">
           <span>
             {filteredRegions.length} of {regions.length} regions

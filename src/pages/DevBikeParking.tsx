@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Bike } from 'lucide-react'
+import { CompareInLab } from '@/components/area-measures/CompareInLab'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { DataRelease } from '@/components/map/DataRelease'
 import { NumberKinds } from '@/components/map/NumberKinds'
@@ -12,6 +13,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useFetchData } from '@/hooks/useFetchData'
 import { useUrlState, type UrlCodec } from '@/hooks/useUrlState'
 import { withBase } from '@/lib/dataUrl'
+import { BIKE_PARKING_MEASURES } from '@/lib/bikeParking/areaMeasureSet'
 import { STAGES, type BikeParking } from '@/lib/bikeParking/types'
 import { formatNumber } from '@/lib/format'
 import { heldText, STAGE_LOOK } from './dev-bike-parking/look'
@@ -90,6 +92,7 @@ function ParkingPage({ parking }: { parking: BikeParking }) {
                 { label: 'Within 40 minutes', value: formatNumber(centre.people.forty) },
               ]}
             />
+            <CompareInLab set={BIKE_PARKING_MEASURES} measure={centre.id} />
           </SidebarSection>
           {STAGES.map((stage) => {
             const sites = centre.sites.flatMap((site, i) => (site.stage === stage ? [{ ...site, i }] : []))

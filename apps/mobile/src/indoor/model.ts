@@ -5,11 +5,17 @@ import type { Destination as CampusPlace, Journey, Overview } from '@/pages/dev-
 import { facilityName, levels, type Facility } from '@/pages/dev-indoor-maps/facilityRoutes'
 import type { FacilityLevel, FacilitySection, FacilityStop } from '@/pages/dev-indoor-maps/facilityRoutes'
 import type { XY } from '@/pages/dev-indoor-maps/walking'
+import { instructionRef } from '@/pages/dev-indoor-maps/instructionLink'
+import type { VisitStop } from '@/pages/dev-indoor-maps/alongWalk'
+import { endpointId, type Avoid, type VisitChange } from '@/pages/dev-indoor-maps/routeHelp'
+import type { ServiceAdvice } from '@/pages/dev-indoor-maps/serviceAdvice'
+import type { RouteChoice } from '@/pages/dev-indoor-maps/visitorTrip'
 import type { GuideStep } from '@/pages/dev-indoor-maps/tripGuide'
 import type { NativeFloor, NativeRoute } from './nativeFloor'
 import type { ModelRoom } from '@/pages/dev-indoor-maps/modelNumbers'
 import type { StepGuide } from '@/pages/dev-indoor-maps/campus'
-import type { OutOfService } from '@/pages/dev-indoor-maps/campusRules'
+import type { Simulation } from '@/pages/dev-indoor-maps/live/preview'
+import type { TripClosure } from '@/pages/dev-indoor-maps/closureLink'
 import type { CampusMark } from '@/pages/dev-indoor-maps/campusMarks'
 import type { FigureTarget } from '@/pages/dev-indoor-maps/campusStatsLink'
 import type { StatProfile, StatTarget } from '@/pages/dev-indoor-maps/campusStatsTypes'
@@ -26,16 +32,25 @@ export type Panel =
   | 'directions'
   | 'entrances'
   | 'steps'
+  | 'sign'
+  | 'report'
+  | 'stop'
   | 'about'
   | 'offices'
   | 'here'
   | 'study'
+  | 'live'
   | 'room'
   | 'walks'
 export type Trip = {
   steps: { message: string; level?: Level; facility?: FacilitySection }[]
   /** The same steps as a guide gives them (`tripGuide.ts`). */
   guide: GuideStep[]
+  service?: ServiceAdvice
+  slowerService?: ServiceAdvice
+  alternative?: RouteChoice
+  stop?: VisitStop
+  detour?: string
   /** Locked doors, closures and lifts out of service on the way now. */
   notices: string[]
   warnings: string[]
@@ -101,13 +116,16 @@ export type RouteInput = {
   outside: boolean
   lift: boolean
   excluded?: string[]
+  shelter?: boolean
+  stop?: string
   /** When it is walked, in campus time. Now, when left out. */
   at?: string
   /** Lifts and stairs that the link it came from says are closed. */
-  closed?: OutOfService['at'][]
+  closed?: TripClosure[]
 }
 /** What a link to this map asks for, in the web page's own words. A new object for every link opened. */
 export type IndoorLink = { query: string }
+export type WalkPreview = { label: string; summary: string; input: RouteInput; warnings: string[]; avoid?: Avoid }
 export type Command =
   | { type: 'open'; query: string }
   | { type: 'room'; level: Floor; number: string }
@@ -116,6 +134,9 @@ export type Command =
   | { type: 'building'; id: string }
   | { type: 'path'; edge: string; point: XY }
   | { type: 'route'; input: RouteInput }
+  | { type: 'check'; slower: boolean; input: RouteInput; change: VisitChange }
+  | { type: 'cancelCheck' }
+  | { type: 'simulation'; query: string }
   | { type: 'show'; index?: number; guide?: StepGuide }
   | { type: 'clear' | 'fit' }
 /** A room the map has only a location for, with the place directions to it lead to where there is one. */
@@ -133,6 +154,10 @@ export type SceneEvent =
   | { type: 'location'; location: ModelRoom }
   | {
       type: 'results'
+      code: boolean
+      roomFirst: boolean
+      mapOnly?: string
+      suggestion?: string
       query: string
       places: Destination[]
       locations: FoundRoom[]
@@ -140,11 +165,15 @@ export type SceneEvent =
       marks: FoundMark[]
     }
   /** `asked` is the request, word for word. */
+  | { type: 'simulation'; query: string; data: Simulation | null }
+  | { type: 'openStudy' }
+  | { type: 'openSimulation'; query: string }
   | { type: 'walks'; asked: string; closest?: WalkRow[]; colours?: RoomColours; error?: boolean }
   | ({ type: 'here' } & Occupants)
-  | { type: 'route'; id: number; trip?: Trip; error?: string }
+  | { type: 'route'; id: number; trip?: Trip; error?: string; contact?: ServiceAdvice }
+  | { type: 'checked'; id: number; preview?: WalkPreview; error?: string }
   /** What the link of `open` leads to. A place is picked as if tapped. */
-  | { type: 'opened'; from: Destination; route?: RouteInput; index?: number }
+  | { type: 'opened'; from: Destination; route?: RouteInput; index?: number; stepRef?: string }
   | { type: 'failure'; message: string }
   | { type: 'notices'; text: string }
 
@@ -158,9 +187,7 @@ export function matchesCampus(query: string) {
     .every((word) => terms.includes(word))
 }
 
-export function destinationId(place: Destination) {
-  return 'key' in place ? place.key : place.id
-}
+export const destinationId = endpointId
 
 export function levelOf(place: Destination): Level | undefined {
   if ('key' in place) return place.floor
@@ -180,7 +207,9 @@ export function stepView(trip: Trip, index: number | undefined, inside: Exclude<
 export const stepAngle = (trip: Trip, index: number): Exclude<Mode, 'campus'> => (trip.guide[index]?.to ? '3d' : 'plan')
 
 export function instructionLink(trip: Trip, index?: number) {
-  return trip.link + (index === undefined ? '' : '&instruction=' + (index + 1))
+  return index === undefined || !trip.guide[index]
+    ? trip.link
+    : trip.link + '&instruction=' + (index + 1) + '&stepRef=' + instructionRef(trip.guide, index)
 }
 
 const gradeText = (grade: number) =>

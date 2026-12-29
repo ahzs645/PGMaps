@@ -15,11 +15,7 @@ import type { JourneyFloors } from './tripShape'
 import type { XY } from './walking'
 
 export const metresText = (metres: number) => Math.round(metres).toLocaleString('en-CA') + ' m'
-/** Seconds up to a minute, since most washrooms are closer than that, then whole minutes. */
-export function timeText(seconds: number) {
-  const short = Math.round(seconds / 5) * 5
-  return short < 60 ? short + ' s' : Math.round(seconds / 60) + ' min'
-}
+export { timeText } from '../../lib/routeTools/indoorTiming'
 
 // Washrooms, doors, lifts and stairs are named for what they are.
 const fixture = /washroom|all.gender|entrance$|\blift\b|elevator|stairs?$/i

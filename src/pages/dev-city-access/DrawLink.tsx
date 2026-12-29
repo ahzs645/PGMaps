@@ -4,39 +4,34 @@ import { Button } from '@/components/ui/button'
 import { InlineAlert, KeyValueRows } from '@/components/ui/map-panels'
 import type { MapSketchController } from '@/components/ui/map-sketch'
 import { MapToolCard } from '@/components/ui/map-tool-card'
-import { useFetchData } from '@/hooks/useFetchData'
 import { openNetwork } from '@/lib/cityAccess/drawnLink'
-import type { BuildGoal, CityAccess, LonLat, RideNetwork } from '@/lib/cityAccess/types'
-import { withBase } from '@/lib/dataUrl'
+import type { BuildGoal, CityAccess, LonLat } from '@/lib/cityAccess/types'
 import { formatNumber } from '@/lib/format'
+import { useRideNetwork } from './useIndexOrder'
 
 type Props = {
   city: CityAccess
   goal: BuildGoal
   /** How many of the plan's links are already built. */
   built: number
+  /** How much each block's people count, when an index says so. */
+  weights: number[] | null
   sketch: MapSketchController
   onClose: () => void
 }
-type Lines = GeoJSON.FeatureCollection<GeoJSON.LineString>
 
 const tenth = (share: number) => `${(share * 100).toFixed(1)}%`
 
-export function DrawLink({ city, goal, built, sketch, onClose }: Props) {
+export function DrawLink({ city, goal, built, weights, sketch, onClose }: Props) {
   // Read once someone asks to draw: the calm streets, and the lines of the plan's own links.
-  const { data: network, error } = useFetchData<RideNetwork>(withBase(`/data/city-access/${city.city}-rides.json`))
-  const { data: links, error: noLinks } = useFetchData<Lines>(withBase(`/data/city-access/${city.city}-links.geojson`))
-  const failed = error || noLinks
-  const tryLink = useMemo(() => network && openNetwork(network, city), [network, city])
+  const { network, lines, failed } = useRideNetwork(city.city, true)
+  const opened = useMemo(() => network && openNetwork(network, city), [network, city])
+  const first = useMemo(() => lines && goal.steps.slice(0, built).map(({ link }) => lines[link]), [lines, goal, built])
   const { mode, points } = sketch.state
   const drawn = useMemo(() => {
-    if (!tryLink || !links || mode !== 'complete') return null
-    return tryLink(
-      goal.id,
-      goal.steps.slice(0, built).map(({ link }) => links.features[link].geometry.coordinates as LonLat[]),
-      points as LonLat[],
-    )
-  }, [tryLink, links, mode, points, goal, built])
+    if (!opened || !first || mode !== 'complete') return null
+    return opened.tryLink(goal.id, first, points as LonLat[], weights ?? undefined)
+  }, [opened, first, mode, points, goal.id, weights])
   const next = goal.steps[built]
   const nextKm = next && next.km - (goal.steps[built - 1]?.km ?? 0)
   const against = drawn && next ? drawn.gain / drawn.km / (next.gain / nextKm) : 0
@@ -57,7 +52,7 @@ export function DrawLink({ city, goal, built, sketch, onClose }: Props) {
             : 'Add points along it. Double-click, or press Finish, to end it.'
           : undefined
       }
-      status={!(network && links) && !failed ? 'Reading the streets…' : undefined}
+      status={!(network && lines) && !failed ? 'Reading the streets…' : undefined}
       actions={
         mode === 'drawing' ? (
           <Button size="xs" disabled={!sketch.canFinish} onClick={sketch.finish}>
@@ -86,7 +81,8 @@ export function DrawLink({ city, goal, built, sketch, onClose }: Props) {
             ]}
           />
           <p className="text-xs leading-5 text-muted-foreground">
-            Judged by “{goal.label}”, with {built ? `the first ${built} links of the plan` : 'nothing else'} built.{' '}
+            Judged by “{goal.label}”{weights && ' and your index'}, with{' '}
+            {built ? `the first ${built} links of the plan` : 'nothing else'} built.{' '}
             {drawn.gain === 0
               ? 'It makes no calm ride shorter.'
               : next &&

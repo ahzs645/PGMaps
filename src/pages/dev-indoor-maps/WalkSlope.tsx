@@ -6,7 +6,7 @@ import { TrendingDown, TrendingUp } from 'lucide-react'
 import {
   slopeClass,
   slopeClasses,
-  STEEPEST_WALKED,
+  gradeLabel as grade,
   type SlopeClass,
   type WalkPoint,
   type WalkProfile,
@@ -16,9 +16,6 @@ import { distanceText, type XY } from './walking'
 
 /** Heights are never stretched past this: a flat walk must look flat. */
 const LEAST_SPAN = 6
-
-const grade = (value: number) =>
-  Math.abs(value) > STEEPEST_WALKED ? 'over ' + STEEPEST_WALKED + '%' : Math.round(Math.abs(value)) + '%'
 
 function readout(point: WalkPoint) {
   const at = distanceText(point.distance)

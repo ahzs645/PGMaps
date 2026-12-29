@@ -5,8 +5,14 @@ export function useMinute(active: boolean): Date {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     if (!active) return
-    const timer = setInterval(() => setNow(new Date()), 60_000)
-    return () => clearInterval(timer)
+    // A closed panel can be reopened long after the last tick.
+    const tick = () => setNow(new Date())
+    const first = setTimeout(tick, 0)
+    const timer = setInterval(tick, 60_000)
+    return () => {
+      clearTimeout(first)
+      clearInterval(timer)
+    }
   }, [active])
   return now
 }

@@ -2,19 +2,26 @@ import { FieldGroup, ListItem, Picker, Switch, Text } from '@expo/ui'
 import { useState } from 'react'
 import { Alert, Linking } from 'react-native'
 import { figureTargets, statsFiguresUrl, type FigureTarget } from '@/pages/dev-indoor-maps/campusStatsLink'
+import { buildings } from '@/pages/dev-indoor-maps/live/buildings'
+import { liveModes, liveQuery, liveSelection } from '@/pages/dev-indoor-maps/live/preview'
+import { scenarios } from '@/pages/dev-indoor-maps/live/scenario'
+import { clockText, DAY } from '@/pages/dev-indoor-maps/live/day'
+import { INDOOR_LIVE_PATH } from '@/pages/dev-indoor-maps/path'
+import { levelTitle } from './model'
 import { statTargets } from '@/pages/dev-indoor-maps/campusStatsTypes'
 import { exitNote, liftNote, paceNote, profileName } from '@/pages/dev-indoor-maps/campusStatsView'
 import { bookingPage, type StudyRoom } from '@/pages/dev-indoor-maps/libraryFeed'
 import { hoursText } from '@/pages/dev-indoor-maps/openHours'
 import {
   asHours,
-  campusClock,
   comingDays,
   dayText,
   freeDays,
   freeOn,
-  groupRooms,
-  studyRooms,
+  studyArrival,
+  studyLengths,
+  lengthLabel,
+  arrivalLabel,
   tidyHours,
   timeText,
 } from '@/pages/dev-indoor-maps/studyRooms.ts'
@@ -30,12 +37,15 @@ const seatText = (count: number) => count + (count === 1 ? ' seat' : ' seats')
 
 /** The Library's study rooms by when they are free, and its hours, as the web page lists them. */
 export function StudyPanel({ c, study }: { c: CampusController; study: StudyTimes }) {
-  const [large, setLarge] = useState(false)
-  const [accessible, setAccessible] = useState(false)
-  const { times, now, failed, open, opens } = study
-  const rooms = studyRooms.filter((room) => (!large || room.seats >= 4) && (!accessible || room.accessible))
-  const groups = groupRooms(rooms, times, now)
-  const free = groups.find(({ state }) => state === 'free')?.rooms.length ?? 0
+  const {
+    times,
+    now,
+    failed,
+    options,
+    change,
+    visit: { groups, title, details },
+  } = study
+  const { large, accessible, duration, after } = options
   return (
     <>
       <FieldGroup.Section>
@@ -45,26 +55,47 @@ export function StudyPanel({ c, study }: { c: CampusController; study: StudyTime
           onPress={failed ? study.retry : undefined}
           supportingText={
             <Supporting>
-              {times
-                ? (!free && open === false && opens ? 'Opens ' + opens + '. ' : '') +
-                  'Live from the library, checked at ' +
-                  timeText(campusClock(new Date(times.read)))
-                : failed
-                  ? 'Live times are not available. Tap to try again.'
-                  : 'Asking the library'}
+              {details ?? (failed ? 'Availability unknown. Tap to try again.' : 'Asking the library')}
             </Supporting>
           }
         >
-          {!times
-            ? studyRooms.length + ' study rooms'
-            : free
-              ? free + (free === 1 ? ' room' : ' rooms') + ' free now'
-              : open === false
-                ? 'The library is closed'
-                : 'No room is free right now'}
+          {title}
         </ListItem>
-        <Switch label="4 or more seats" value={large} onValueChange={setLarge} />
-        <Switch label="Accessible seat" value={accessible} onValueChange={setAccessible} />
+        {times ? (
+          <Picker
+            accessibilityLabel="Room needed for"
+            selectedValue={String(duration)}
+            onValueChange={(value: string) => change({ duration: Number(value) })}
+          >
+            {studyLengths.map((length) => (
+              <Picker.Item
+                key={length}
+                label={length ? 'Need ' + lengthLabel(length).toLowerCase() : lengthLabel(0)}
+                value={String(length)}
+              />
+            ))}
+          </Picker>
+        ) : null}
+        {times && duration ? (
+          <Picker
+            accessibilityLabel="Arriving"
+            selectedValue={String(after)}
+            onValueChange={(value: string) => change({ after: Number(value) })}
+          >
+            {studyArrival.map((minutes) => (
+              <Picker.Item
+                key={minutes}
+                label={'Arrive ' + arrivalLabel(minutes).toLowerCase()}
+                value={String(minutes)}
+              />
+            ))}
+          </Picker>
+        ) : null}
+        <ListItem onPress={() => visit(bookingPage())} trailing={<RowIcon name={ROW_ICONS.online} />}>
+          Confirm times and book at the library
+        </ListItem>
+        <Switch label="4 or more seats" value={large} onValueChange={(value) => change({ large: value })} />
+        <Switch label="Accessible seat" value={accessible} onValueChange={(value) => change({ accessible: value })} />
       </FieldGroup.Section>
       {groups.map(({ title, rooms: listed }) => (
         <FieldGroup.Section key={title} title={title || 'Study rooms'}>
@@ -84,7 +115,7 @@ export function StudyPanel({ c, study }: { c: CampusController; study: StudyTime
           ))}
         </FieldGroup.Section>
       ))}
-      {!rooms.length ? (
+      {!duration && !groups.some((group) => group.rooms.length) ? (
         <FieldGroup.Section>
           <Text>No study room has all of these.</Text>
         </FieldGroup.Section>
@@ -284,5 +315,95 @@ export function LeavingSection({ c }: { c: CampusController }) {
         </Picker>
       ) : null}
     </FieldGroup.Section>
+  )
+}
+
+/** Readings for the same made-up day the web map draws. No simulated state enters directions. */
+export function SimulationPanel({ c }: { c: CampusController }) {
+  const { data, query } = c.simulation
+  const { building, scenario, floor, view, mode, at } = liveSelection(new URLSearchParams(query))
+  const choose = (change: Parameters<typeof liveQuery>[1]) => c.simulate(liveQuery(query, change))
+  const all = view === 'stacked'
+  const minutes = new Set([
+    at,
+    scenario.at,
+    ...Array.from({ length: (DAY.to - DAY.from) / 30 + 1 }, (_, i) => DAY.from + 30 * i),
+  ])
+  return (
+    <>
+      <FieldGroup.Section title="Simulated day">
+        <Text>All readings are made up. For room availability, use Library study rooms.</Text>
+        <Picker
+          accessibilityLabel="Building"
+          selectedValue={building.id}
+          onValueChange={(id: string) => choose({ building: id })}
+        >
+          {buildings.map((b) => (
+            <Picker.Item key={b.id} label={b.label} value={b.id} />
+          ))}
+        </Picker>
+        <Picker
+          accessibilityLabel="Floor"
+          selectedValue={all ? 'all' : floor}
+          onValueChange={(id: string) =>
+            choose(id === 'all' ? { look: 'stacked' } : { look: all ? '3d' : view, floor: id })
+          }
+        >
+          <Picker.Item label="All floors" value="all" />
+          {building.floors.map((f) => (
+            <Picker.Item key={f} label={levelTitle(f)} value={f} />
+          ))}
+        </Picker>
+        <Picker
+          accessibilityLabel="Scenario"
+          selectedValue={scenario.id}
+          onValueChange={(id: string) => choose({ scenario: id })}
+        >
+          {scenarios.map((s) => (
+            <Picker.Item key={s.id} label={s.label} value={s.id} />
+          ))}
+        </Picker>
+        {scenario.words ? <Text>{scenario.words}</Text> : null}
+        <Picker
+          accessibilityLabel="Simulated time"
+          selectedValue={String(at)}
+          onValueChange={(minute: string) => choose({ minute })}
+        >
+          {[...minutes]
+            .sort((a, b) => a - b)
+            .map((t) => (
+              <Picker.Item key={t} label={clockText(t)} value={String(t)} />
+            ))}
+        </Picker>
+      </FieldGroup.Section>
+      <FieldGroup.Section title={(all ? 'All floors' : levelTitle(floor)) + ' · ' + clockText(at) + ' (simulated)'}>
+        {data ? (
+          <>
+            <Text>{data.busy + ' of ' + data.bookable + ' bookable rooms in use'}</Text>
+            <Text>{data.people + ' people in booked rooms'}</Text>
+            <Text>{'Average temperature · ' + data.average}</Text>
+            <Text>{data.offline + ' of ' + data.devices + ' devices offline'}</Text>
+          </>
+        ) : data === null ? (
+          <ListItem onPress={() => c.simulate()}>Could not load the building. Retry</ListItem>
+        ) : (
+          <Text>Reading the building…</Text>
+        )}
+      </FieldGroup.Section>
+      <FieldGroup.Section title="Explore on the web">
+        <Picker accessibilityLabel="Map mode" selectedValue={mode} onValueChange={(id: string) => choose({ mode: id })}>
+          {liveModes.map((m) => (
+            <Picker.Item key={m.id} label={m.label} value={m.id} />
+          ))}
+        </Picker>
+        <ListItem
+          testID="indoor-live-web"
+          trailing={<RowIcon name={ROW_ICONS.online} />}
+          onPress={() => visit(withBase(INDOOR_LIVE_PATH + '?' + query))}
+        >
+          Open simulation map
+        </ListItem>
+      </FieldGroup.Section>
+    </>
   )
 }

@@ -11,9 +11,32 @@ import {
   opensNext,
   roomStatus,
   studyRooms,
+  libraryPlaces,
+  studyAvailability,
+  studyParams,
+  readStudyLink,
+  studyWindow,
+  studyVisit,
+  currentStudyTimes,
+  studyRefreshDelay,
+  refreshStudyTimes,
 } from './studyRooms'
 import { hoursText } from './openHours'
+import { studyMap } from './studyMap'
 import seats from './room-seats.json'
+
+it('shares only the visit length and arrival delay, clearing unrelated values from a pasted link', () => {
+  const query = studyParams('view=study&booking=11258&person=example&accessible=1&arriveIn=5&out=lift:West', {
+    duration: 30,
+    after: 10,
+  })
+  expect(query.toString()).toBe('view=study&studyFor=30&arriveIn=10')
+  expect(readStudyLink(query)).toEqual({ duration: 30, after: 10 })
+  expect(studyParams('room=05-161', { duration: -1, after: 10 }).toString()).toBe('view=study')
+  expect(studyParams('', { duration: 45, after: 99 }).toString()).toBe('view=study&studyFor=45')
+  expect(studyParams('view=study&studyFor=45&arriveIn=10&from=P01').toString()).toBe('from=P01')
+  expect(studyParams('view=stats&studyFor=45&floor=2').toString()).toBe('view=stats&floor=2')
+})
 
 const push = (eid: number, gid: number, title: string, capacity: number) =>
   `resources.push({ id: "eid_${eid}", title: "${title} (Capacity ${capacity})", eid: ${eid}, gid: ${gid}, lid: 1637, capacity: ${capacity}, thumbnail: "https://example.org/${eid}.jpg", });`
@@ -67,6 +90,36 @@ describe('reading the library’s booking site', () => {
       '2': [],
     })
     expect(() => readTimes({ error: 'x' }, [1])).toThrow('could not be read')
+  })
+  it('orders opening periods and treats a midnight closing as the end of that day', () => {
+    const [library] = readLibraryHours({
+      locations: [
+        {
+          lid: libraryPlaces.library,
+          name: 'Library',
+          weeks: [
+            {
+              Friday: {
+                date: '2026-07-24',
+                times: {
+                  status: 'open',
+                  hours: [
+                    { from: '2pm', to: '12am' },
+                    { from: '9am', to: '12pm' },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      ],
+    })
+    expect(library.days[0].spans).toEqual([
+      ['09:00', '12:00'],
+      ['14:00', '24:00'],
+    ])
+    expect(openAt(library, '2026-07-24T13:00')).toBe(false)
+    expect(openAt(library, '2026-07-24T23:59')).toBe(true)
   })
   it('reads the hours feed', () => {
     const day = (date: string, times: object, rendered: string) => ({ date, times, rendered })
@@ -167,4 +220,163 @@ it('keeps one entry for each study room, each in the Library', () => {
     if (photo) expect(photo).toMatch(/^https:/)
   }
   expect(Object.keys(seats.rooms).every((room) => /^06-\d{3}$/.test(room))).toBe(true)
+})
+
+describe('free for a visit after walking there', () => {
+  const [room] = studyRooms
+  const now = '2026-07-24T09:00'
+  const times = {
+    read: '2026-07-24T16:00:00.000Z',
+    from: '2026-07-24',
+    to: '2026-07-25',
+    rooms: {
+      [room.id]: [
+        [now, '2026-07-24T09:40'],
+        ['2026-07-24T09:45', '2026-07-24T11:00'],
+      ] as [string, string][],
+    },
+  }
+  const open = (to: string) => ({
+    id: libraryPlaces.library,
+    name: 'Library',
+    part: false,
+    days: [{ date: times.from, words: '', spans: [['09:00', to] as [string, string]] }],
+  })
+  const instant = new Date(times.read)
+  const availability = (close?: string) => studyAvailability(times, close ? [open(close)] : undefined, instant)
+  const noTimes = studyAvailability(undefined, undefined, instant)
+  it('respects a closed building, a late opening and a break in both the directory and map', () => {
+    const library = open('12:00')
+    const opts = { large: false, accessible: false, after: 0, duration: 0 }
+    library.days[0].spans = []
+    const closed = studyAvailability(times, [library], instant)
+    expect(closed.status(room.id).state).toBe('none')
+    expect(closed.times?.rooms[room.id]).toEqual([])
+    expect(studyMap(studyVisit(closed, opts), false).notes.get('05')).toBe('Library closed')
+    library.days[0].spans = [
+      ['09:05', '09:25'],
+      ['09:35', '10:00'],
+    ]
+    const split = studyAvailability(times, [library], instant)
+    expect(split.status(room.id).text).toBe('Free from 9:05')
+    expect(split.times?.rooms[room.id]).toEqual([
+      ['2026-07-24T09:05', '2026-07-24T09:25'],
+      ['2026-07-24T09:35', '2026-07-24T09:40'],
+      ['2026-07-24T09:45', '2026-07-24T10:00'],
+    ])
+    expect(studyWindow([room], split, 5, 30)).toHaveLength(0)
+    expect(studyMap(studyVisit(split, opts), true).named.get(room.room)?.text).toContain('from 9:05')
+    expect(availability('09:25').status(room.id).text).toBe('Free until 9:25')
+    expect(availability().status(room.id).text).toBe('Free until 9:40')
+  })
+  it('clips a booking that crosses midnight at a published closure on the following day', () => {
+    const library = open('24:00')
+    library.days.push({ date: times.to, words: 'Closed', spans: [] })
+    const overnight = studyAvailability(
+      { ...times, rooms: { [room.id]: [['2026-07-24T23:30', '2026-07-25T01:00']] } },
+      [library],
+      instant,
+    )
+    expect(overnight.times?.rooms[room.id]).toEqual([['2026-07-24T23:30', '2026-07-25T00:00']])
+  })
+  it('keeps the free times of a day that closes after midnight, into the next morning', () => {
+    const library = open('02:00')
+    library.days.push({ date: times.to, words: '', spans: [['10:00', '17:00']] })
+    const late = studyAvailability(
+      {
+        ...times,
+        rooms: {
+          [room.id]: [
+            [now, '2026-07-24T12:00'],
+            ['2026-07-24T23:30', '2026-07-25T11:00'],
+          ],
+        },
+      },
+      [library],
+      instant,
+    )
+    expect(late.open).toBe(true)
+    expect(late.times?.rooms[room.id]).toEqual([
+      [now, '2026-07-24T12:00'],
+      ['2026-07-24T23:30', '2026-07-25T02:00'],
+      ['2026-07-25T10:00', '2026-07-25T11:00'],
+    ])
+    const at = (time: string) => openAt(library, time)
+    expect(['2026-07-24T08:59', '2026-07-24T23:59', '2026-07-25T01:59', '2026-07-25T02:00'].map(at)).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ])
+  })
+  it('requires one continuous span and accounts for both walking time and closing time', () => {
+    const visit = (after: number, duration: number, close = '12:00') =>
+      studyWindow([room], availability(close), after, duration)
+    expect(visit(0, 45)).toHaveLength(0)
+    expect(visit(10, 30)[0].rooms[0].room).toEqual(room)
+    expect(visit(15, 30)).toHaveLength(0)
+    expect(visit(15, 30, '09:25')).toHaveLength(0)
+    expect(visit(0, 30, '09:25')).toHaveLength(0)
+    expect(visit(45, 60)).toHaveLength(1)
+    expect(visit(45, 60, '10:44')).toHaveLength(0)
+  })
+  it('gives both clients the same status with and without opening hours', () => {
+    const opts = { large: false, accessible: false, after: 10, duration: 30 }
+    const visit = studyVisit(availability(), opts)
+    expect(visit.title).toBe('1 room fits your visit')
+    expect(visit.details).toContain('Building hours unconfirmed')
+    expect(studyVisit(availability('09:25'), opts).title).toBe('No listed times cover this visit')
+    expect(studyVisit(noTimes, opts).details).toBeUndefined()
+  })
+  it.each([false, true])('keeps floor colours and the campus badge in step with the visit (dark %s)', (dark) => {
+    const draw = (duration: number, after = 0, accessible = false) =>
+      studyMap(studyVisit(availability('12:00'), { large: false, accessible, duration, after }), dark)
+    const initial = draw(0)
+    expect(initial.notes.get('05')).toBe('1 room free')
+    const fit = draw(30, 10)
+    expect(fit.notes.get('05')).toBe('1 room fits')
+    const green = fit.legend.find(({ id }) => id === 'study-free')!
+    expect(green.label).toBe('Fits your visit')
+    expect(fit.named.get(room.room)?.text).toContain('9:40')
+    expect(fit.tint.get('2')?.get(room.room)).toBe(green.colour)
+    // A later opening covers the requested window. The first span is not the right label.
+    expect(draw(60, 45).named.get(room.room)?.text).toContain('11:00')
+    for (const rejected of [draw(45), draw(30, 15), draw(30, 10, true)]) {
+      expect(rejected.notes.get('05')).toBe('No matching times')
+      expect(rejected.named.has(room.room)).toBe(false)
+      expect(rejected.tint.get('2')?.get(room.room)).toBe(
+        rejected.legend.find(({ id }) => id === 'study-other')!.colour,
+      )
+      expect([...rejected.tint.values()].flatMap((floor) => [...floor.values()])).not.toContain(green.colour)
+    }
+    expect(draw(0, 0, true).named.has(room.room)).toBe(false)
+    expect(
+      studyMap(studyVisit(noTimes, { large: false, accessible: false, duration: 30, after: 10 }), dark).legend.map(
+        (entry) => entry.label,
+      ),
+    ).toEqual(['Study room'])
+  })
+  it('keeps the directory while dropping stale, missing and invalid availability', () => {
+    const at = Date.parse(times.read)
+    expect(studyRefreshDelay(times.read, at + 5000)).toBe(refreshStudyTimes - 5000)
+    expect(studyRefreshDelay(times.read, at + 2 * refreshStudyTimes)).toBe(0)
+    expect(studyRefreshDelay('malformed', at)).toBe(refreshStudyTimes)
+    expect(studyRefreshDelay(undefined, at)).toBe(0)
+    expect(currentStudyTimes({ ...times, rooms: {} }, at)).toBeUndefined()
+    expect(currentStudyTimes({ ...times, rooms: { '999': [] } }, at)).toBeUndefined()
+    expect(currentStudyTimes({ ...times, rooms: { [room.id]: [] } }, at)).toBeDefined()
+    expect(
+      currentStudyTimes({ ...times, rooms: { [room.id]: [['2026-02-30T10:00', '2026-02-30T11:00']] } }, at),
+    ).toBeUndefined()
+    expect(currentStudyTimes({ ...times, rooms: { [room.id]: [[now, 'invalid']] } }, at)).toBeUndefined()
+    expect(groupRooms([studyRooms[1]], times, now)[0].title).toBe('Availability unknown')
+    expect(currentStudyTimes(times, at + refreshStudyTimes)).toEqual(times)
+    expect(currentStudyTimes(times, at + 2 * refreshStudyTimes)).toBeUndefined()
+    expect(currentStudyTimes(times, at - 90000)).toBeUndefined()
+    expect(currentStudyTimes({ ...times, read: 'yesterday' }, at)).toBeUndefined()
+    expect(studyWindow([room], noTimes, 5, 45)[0]).toMatchObject({
+      state: 'unknown',
+      rooms: [{ room }],
+    })
+  })
 })

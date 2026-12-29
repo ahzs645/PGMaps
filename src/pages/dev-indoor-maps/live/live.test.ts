@@ -46,7 +46,8 @@ import {
   workOrders,
 } from './simulate'
 import type { XY } from '../walking'
-import { during, near, storyOf, type ScenarioId } from './scenario'
+import { during, near, scenarios, storyOf, type ScenarioId } from './scenario'
+import { liveModes, liveQuery, liveSelection, simulatedPreview } from './preview'
 import { roundOf, trackOf, trailOf, visitedBy, whereAt } from './tracks'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url))
@@ -56,6 +57,58 @@ const main = stats.rooms.filter(({ storey }) => venueOf(storey) === 'main')
 const [campus, sport, lab] = buildings
 const story = (id: ScenarioId, building = campus) => storyOf(stats, building, id)
 const normal = story('normal')
+
+describe('Live view shared with Field', () => {
+  it('round trips every building, room view and scenario, clearing dependent choices only', () => {
+    for (const building of buildings)
+      for (const scenario of scenarios)
+        for (const mode of liveModes) {
+          const params = liveQuery('floor=4&minute=425&look=stacked&from=P01', {
+            building: building.id,
+            scenario: scenario.id,
+            mode: mode.id,
+          })
+          expect(liveSelection(new URLSearchParams(params))).toEqual({
+            building,
+            scenario,
+            floor: building.start,
+            mode: mode.id,
+            view: 'stacked',
+            at: scenario.at,
+          })
+          expect(params).not.toContain('from=')
+          expect(liveQuery(params)).toBe(params)
+        }
+    expect(liveQuery('building=sport&floor=14-3&minute=440', { mode: 'feed' })).toContain(
+      'floor=14-3&scenario=normal&look=3d&mode=feed&minute=440',
+    )
+    for (const minute of ['12', '421', '1325', 'later', '-600'])
+      expect(liveQuery('building=main&floor=14-2&look=x&mode=1&scenario=unknown&minute=' + minute)).toBe(liveQuery(''))
+  })
+  it('returns only aggregate readings and counts the same rooms in a stack and its individual floors', () => {
+    for (const building of buildings)
+      for (const scenario of scenarios) {
+        const query = liveQuery('', { building: building.id, scenario: scenario.id })
+        const sum = simulatedPreview(stats, liveQuery(query, { look: 'stacked' }))
+        const parts = building.floors.map((floor) => simulatedPreview(stats, liveQuery(query, { floor })))
+        expect(Object.keys(sum).sort()).toEqual([
+          'average',
+          'bookable',
+          'busy',
+          'devices',
+          'inUse',
+          'offline',
+          'people',
+        ])
+        for (const key of ['bookable', 'busy', 'inUse', 'people', 'devices', 'offline'] as const)
+          expect(parts.reduce((n, part) => n + part[key], 0)).toBe(sum[key])
+        if (scenario.id === 'busy') expect(sum.inUse).toBe(sum.bookable)
+        if (scenario.id === 'fire') expect(sum.people).toBe(0)
+      }
+    expect(simulatedPreview(stats, 'look=stacked&minute=615')).toMatchObject({ bookable: 104, inUse: 79 })
+    expect(simulatedPreview(stats, 'scenario=power&look=stacked').offline).toBeGreaterThan(0)
+  })
+})
 
 describe('Made-up readings', () => {
   it('are the same every time and spread over their range', () => {

@@ -1,42 +1,42 @@
-/**
- * Lifts and stairs out of service, carried in a link (`out=lift:Lift 04`). A kiosk knows of a closure before the
- * page ships with it, so its code says which ones its trip went round, and a phone plans the same trip. No DOM.
- */
+/** Trip-specific restrictions stay separate from published campus rules, including timed outages. */
+import { indoorOutages } from '../../../packages/map-apps/src/indoorLinkValues'
 import type { OutOfService } from './campusRules'
 
 type Climb = OutOfService['at']
-/** More than this is not a kiosk's list. */
-const MOST = 12
+/** A visitor may also avoid a lift from a step card. Only the restriction travels in a link. */
+export type TripClosure = Climb & { local?: true }
+export const closureParam = (at: Climb) => ('lift' in at ? 'lift:' + at.lift : 'stairs:' + at.stairs)
+const name = (at: Climb) => ('lift' in at ? at.lift : 'stairs ' + at.stairs)
 
-export const closureParam = (at: Climb) => Object.entries(at)[0].join(':')
-
-export function readClosures(params: URLSearchParams): Climb[] {
-  const found = new Map<string, Climb>()
-  for (const value of params.getAll('out').slice(0, MOST)) {
-    const [, kind, which] = /^(lift|stairs):([\p{L}\d][\p{L}\d .,()/-]{0,63})$/u.exec(value) ?? []
-    if (kind) found.set(value, kind === 'lift' ? { lift: which } : { stairs: which })
-  }
-  return [...found.values()]
+export function readClosures(params: URLSearchParams): TripClosure[] {
+  return indoorOutages(params).map(({ kind, name }) => (kind === 'lift' ? { lift: name } : { stairs: name }))
 }
 
-/** As one of the rules. It has no dates: whoever gave the link looked just now. */
-export const linkedOutage = (at: Climb): OutOfService => ({
+export function tripRestrictions(doors: Iterable<string>, closed: readonly Climb[] = []) {
+  const items = [...Array.from(doors, (door) => 'door ' + door), ...closed.map(name)]
+  return items.length ? 'Avoiding ' + items.join(', ') + ' for this trip.' : undefined
+}
+
+export const linkedOutage = (item: TripClosure): OutOfService => ({
   id:
-    'link-' +
-    closureParam(at)
+    (item.local ? 'trip-' : 'link-') +
+    closureParam(item)
       .replace(/[^\w-]/g, '-')
       .slice(0, 58),
-  name: 'lift' in at ? at.lift : 'stairs ' + at.stairs,
-  at,
-  reason: 'Marked closed on the screen this link came from',
+  name: name(item),
+  at: 'lift' in item ? { lift: item.lift } : { stairs: item.stairs },
+  source: item.local ? 'visitor' : 'trip link',
 })
 
-/** The rules with those of a link after their own, each lift or stairs once. */
-export function withClosures<T extends { outages?: OutOfService[] }>(rules: T, closed: readonly Climb[] = []): T {
+/** An expired or future campus notice must never cancel a visitor's own restriction. */
+export function withClosures<T extends { outages?: OutOfService[] }>(rules: T, closed: readonly TripClosure[] = []): T {
   if (!closed.length) return rules
-  const known = new Set((rules.outages ?? []).map(({ at }) => closureParam(at)))
-  return {
-    ...rules,
-    outages: [...(rules.outages ?? []), ...closed.filter((at) => !known.has(closureParam(at))).map(linkedOutage)],
+  const outages = [...(rules.outages ?? [])]
+  const known = new Set(outages.filter((o) => !o.from && !o.to).map(({ at }) => closureParam(at)))
+  for (const item of closed) {
+    if (known.has(closureParam(item))) continue
+    outages.push(linkedOutage(item))
+    known.add(closureParam(item))
   }
+  return { ...rules, outages }
 }

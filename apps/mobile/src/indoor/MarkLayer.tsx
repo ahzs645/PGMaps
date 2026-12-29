@@ -4,7 +4,8 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols'
 import { Marker } from '@maplibre/maplibre-react-native'
 import { markColour, markKinds, markNumber, OUTDOOR_ZOOM, type MarkKind } from '@/pages/dev-indoor-maps/campusMarks'
 import { drawingColours } from '@/pages/dev-indoor-maps/presentation'
-import { clearBoxes, onScreen, type LabelBox } from '@/pages/dev-indoor-maps/campusLabels'
+import { clearMarks, markName, markOrder, markSize, numberBox } from '@/pages/dev-indoor-maps/markLayout'
+import { onScreen, type LabelBox } from '@/pages/dev-indoor-maps/campusLabels'
 import { mapScale, showsFrom } from '@/pages/dev-indoor-maps/roomLabels'
 import type { CampusCamera } from './CampusLayers'
 import type { FieldMark, Level, XY } from './model'
@@ -77,24 +78,8 @@ const [INDOORS, FEATURES] = [zoomOf(showsFrom.amenity), zoomOf(showsFrom.room)]
 const from = (mark: FieldMark) =>
   !mark.level ? OUTDOOR_ZOOM : markKinds[mark.kind].group === 'feature' ? FEATURES : INDOORS
 
-const groups = ['safety', 'service', 'feature'] as const
-const sizeOf = (own: boolean) => (own ? 32 : 24)
-const nameOf = (mark: FieldMark, own: boolean) =>
-  own || (markKinds[mark.kind].landmark && !mark.level) ? mark.name : undefined
-/** The room a mark takes up with its name under it, a little over what it needs. */
-function boxOf(mark: FieldMark, own: boolean, { x, y }: { x: number; y: number }): LabelBox {
-  const size = sizeOf(own)
-  const name = nameOf(mark, own)
-  if (!name) return { x, y, width: size, height: size }
-  const text = name.length * 6.5 + 10
-  const under = text > 170 ? 34 : 20
-  return { x, y: y + under / 2, width: Math.max(size, Math.min(170, text)), height: size + under }
-}
 /** The chosen place's name, which the map draws above it. */
 const chosenName = ({ x, y }: { x: number; y: number }): LabelBox => ({ x, y: y - 16, width: 190, height: 56 })
-
-/** A building's number, with the little it may stand aside (`spreadNumbers`). */
-const numberBox = ({ x, y }: { x: number; y: number }): LabelBox => ({ x, y, width: 40, height: 32 })
 
 /** The marks of the floor on show, or those outdoors. The one that is chosen shows from any distance.
  * None covers another: safety comes first, and the rest wait until the map is closer. */
@@ -118,8 +103,10 @@ export const MarkLayer = memo(function MarkLayer({
   pick(id: string): void
 }) {
   const here = useMemo(() => {
-    const first = (mark: FieldMark) => (mark.id === chosen ? -1 : groups.indexOf(markKinds[mark.kind].group))
-    return marks.filter((mark) => mark.level === level).sort((a, b) => first(a) - first(b))
+    return markOrder(
+      marks.filter((mark) => mark.level === level),
+      chosen,
+    )
   }, [marks, level, chosen])
   // As text, so the map draws them again only when another one comes or goes, not at every step of a zoom.
   const shown = useSyncExternalStore(view.subscribe, () => {
@@ -127,22 +114,17 @@ export const MarkLayer = memo(function MarkLayer({
     const near = here.filter((mark) => mark.id === chosen || now.zoom >= from(mark))
     if (!near.length) return ''
     const spot = onScreen(now)
-    const boxes = near.map((mark) => boxOf(mark, mark.id === chosen, spot(mark.place)))
     const taken = [...(place ? [chosenName(spot(place))] : []), ...(numbers ?? []).map(({ at }) => numberBox(spot(at)))]
-    // The chosen mark comes first, whatever it covers.
-    const own = near[0].id === chosen ? 1 : 0
-    const clear = clearBoxes([...boxes.slice(0, own), ...taken, ...boxes.slice(own)])
-    clear.splice(own, taken.length)
-    return near.flatMap((mark, i) => (clear[i] ? [mark.id] : [])).join(' ')
+    return clearMarks(near, chosen, (mark) => spot(mark.place), taken)
   })
   const ids = new Set(shown.split(' '))
   return here
     .filter((mark) => ids.has(mark.id))
     .map((mark) => {
       const own = mark.id === chosen
-      const size = sizeOf(own)
+      const size = markSize(own)
       const number = markNumber(mark)
-      const name = nameOf(mark, own)
+      const name = markName(mark, own)
       return (
         <Marker
           key={mark.id + (own ? ' chosen' : '')}
