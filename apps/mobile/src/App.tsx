@@ -1540,6 +1540,7 @@ function MapScreen({ store }: { store: ReturnType<typeof useAppStore> }) {
           onSaveToLibrary={keepInLibrary}
         />
         <LibrarySheet
+          tracking={tracking}
           trails={libraryTrails}
           setTrails={setLibraryTrails}
           visible={sheet === 'library'}

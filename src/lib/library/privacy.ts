@@ -63,6 +63,7 @@ export function privateItems(
     delete copy.originHash
     delete copy.visits
     delete copy.stages
+    delete copy.topo
     delete copy.relief
     if (!content.trail) delete copy.trail
     out.push(copy)

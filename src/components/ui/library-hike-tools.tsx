@@ -2,6 +2,10 @@ import { useRef, type ComponentProps, type PointerEvent } from 'react'
 import { formatDuration } from '@pgmaps/geo-toolkit/calculations/travel-time'
 import { TrailProfile } from '@/components/map/TrailProfile'
 import { fetchBytes } from '@/lib/fetchJson'
+import pack0 from '@/lib/library/bc-topo-0.zip?url'
+import pack1 from '@/lib/library/bc-topo-1.zip?url'
+import pack2 from '@/lib/library/bc-topo-2.zip?url'
+import pack3 from '@/lib/library/bc-topo-3.zip?url'
 import terrain from '@/lib/library/bc-relief.zip?url'
 import { HikeTools, type MapProps } from '@/lib/library/hooks/HikeTools'
 import { useRouteMap } from '@/lib/library/hooks/useRouteMap'
@@ -27,6 +31,7 @@ const device: TripDevice = {
   warn: () => {
     navigator.vibrate?.([300, 150, 300])
   },
+  topo: async (part) => (await fetchBytes([pack0, pack1, pack2, pack3][part])).bytes,
   terrain: async () => (await fetchBytes(terrain)).bytes,
 }
 export function RouteMap(props: MapProps) {
@@ -53,6 +58,21 @@ export function RouteMap(props: MapProps) {
       >
         {m.paths.map((v, i) => (
           <path key={i} fill="none" {...v} />
+        ))}
+        {m.labels.map(({ x, y, z }, i) => (
+          <text
+            key={'z' + i}
+            x={x}
+            y={y}
+            textAnchor="middle"
+            fill="#40331f"
+            fontSize={2.2 / props.zoom}
+            fontWeight="bold"
+            stroke="#fffbe8"
+            strokeWidth={0.12 / props.zoom}
+          >
+            {z}
+          </text>
         ))}
         {m.dots.map((v, i) => (
           <circle key={i} {...v} />

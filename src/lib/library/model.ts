@@ -71,6 +71,7 @@ export interface LibraryItem extends LibraryRecordBase {
   visits?: LibraryVisit[]
   stages?: StageStop[]
   relief?: string
+  topo?: string
 }
 
 /** One time the person was at a place, in their own words. Kept on this device: no share or export has it. */
@@ -447,6 +448,9 @@ export function readItem(value: unknown, hash: (content: LibraryContent) => stri
     ...(originHash ? { originHash: record.originHash as string } : {}),
     ...(visits.length ? { visits } : {}),
     ...(stages.length ? { stages } : {}),
+    ...(typeof record.topo === 'string' && record.topo.length > 0 && record.topo.length <= 1200000
+      ? { topo: record.topo }
+      : {}),
     ...(typeof record.relief === 'string' && record.relief.length < 64000 ? { relief: record.relief } : {}),
   }
 }

@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { followFix, startWalk, type TrailFix } from '../../routeTools/hikeNavigation'
+import { pointAtMetres, type LngLat } from '../../routeTools/geometry'
+import { nearestSegment } from '../../routeTools/edit'
+import { topoReader, saveTopo } from '../../routeTools/trailTopo'
 import { mapMember, readRelief } from '../../routeTools/relief'
 import { history, hikeBrief, km, navigationText, tripDays } from '../hikeTrip'
 import { itemLine, type ItemStats } from '../stats'
@@ -9,7 +12,26 @@ import { conditions } from './tripConditions'
 import { restrictedReturn } from '../trailItems'
 
 export type Watch = (accept: (fix: TrailFix) => void, error: (text: string) => void) => Promise<() => void>
+export type BackgroundControl = {
+  start?: () => void
+  reason?: string
+  active?: {
+    walk: ReturnType<typeof startWalk>
+    count: number
+    km: number
+    elapsed: number
+    paused: boolean
+    issue?: string | null
+    busy: boolean
+    canResume: boolean
+    pause(): void
+    resume(): void
+    save(complete: boolean): void
+    discard(): void
+  }
+}
 export type TripProps = {
+  background?: BackgroundControl
   item: LibraryItem
   stats: ItemStats
   store: LibraryStore
@@ -17,15 +39,21 @@ export type TripProps = {
   streets: boolean
   run(job: () => Promise<string | void>): Promise<void>
 }
-export type TripDevice = { watch: Watch; warn: () => void; terrain: () => Promise<Uint8Array> }
+export type TripDevice = {
+  topo: (part: number) => Promise<Uint8Array>
+  watch: Watch
+  warn: () => void
+  terrain: () => Promise<Uint8Array>
+}
 export const panels = ['Before you go', 'Terrain map', 'Plan days', 'Follow & record', 'History'] as const
 type Panel = (typeof panels)[number]
 
-export function useHikeTrip({ item, stats, store, records, run, streets }: TripProps, device: TripDevice) {
+export function useHikeTrip({ item, stats, store, records, run, streets, background }: TripProps, device: TripDevice) {
   const [panel, open] = useState<Panel>()
   const [park, setPark] = useState(item.trail?.area ?? '')
   const [news, setNews] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
+  const [detailAt, focus] = useState<number | 'live' | undefined>()
   const [zoom, setZoom] = useState(1)
   const [name, setName] = useState('')
   const [distance, setDistance] = useState('')
@@ -38,15 +66,49 @@ export function useHikeTrip({ item, stats, store, records, run, streets }: TripP
   const request = useRef<AbortController | undefined>(undefined)
   const line = useMemo(() => itemLine(item)!, [item])
   const relief = useMemo(() => readRelief(item.relief), [item.relief])
+  const readDetail = useMemo(() => topoReader(item.topo), [item.topo])
+  const tracking = Boolean(background?.active)
+  const along = background?.active?.walk.along ?? walk.along
+  const metres = line.distances[line.distances.length - 1]
+  const offset = detailAt === 'live' ? Math.round((along ?? 0) / 20) * 20 : detailAt
+  const centre = useMemo(
+    () => (offset === undefined ? undefined : pointAtMetres(line.points, line.distances, Math.min(offset, metres))),
+    [offset, line, metres],
+  )
+  const detail = useMemo(() => centre && readDetail?.(centre), [centre, readDetail])
+  function showDetail(distance?: number | 'live') {
+    setZoom(1)
+    focus(typeof distance === 'number' ? Math.max(0, Math.min(metres, distance)) : distance)
+  }
+  function inspect(at: LngLat) {
+    if (!readDetail) return
+    const seg = nearestSegment(line.points, at)
+    if (seg) {
+      const end = line.distances[seg.insertAt],
+        begin = line.distances[seg.insertAt - 1]
+      showDetail(begin + (end - begin) * seg.t)
+    }
+  }
+  function saveDetail(remove = false) {
+    if (busy) return
+    setBusy(true)
+    void run(async () => {
+      const topo = remove ? '' : await saveTopo(line.points, device.topo)
+      if ((await store.get(item.id))?.contentHash !== item.contentHash) throw Error('Reopen the changed route.')
+      await store.update(item.id, { topo })
+      showDetail(remove ? undefined : along != null ? 'live' : 0)
+      return remove ? 'Detailed map removed.' : 'Detailed topography saved with this route.'
+    }).finally(() => setBusy(false))
+  }
   const past = useMemo(() => history(records), [records])
   const stages = item.stages ?? []
   const stop = restrictedReturn(item)
   useEffect(() => () => request.current?.abort(), [])
   useEffect(() => {
-    if (!session && panel !== 'Before you go') return
+    if (!session && !tracking && panel !== 'Before you go') return
     const id = setInterval(() => tick(Date.now()), session ? 5000 : 30000)
     return () => clearInterval(id)
-  }, [session, panel])
+  }, [session, panel, tracking])
   useEffect(() => {
     if (!session || stopped) return
     let closed = false,
@@ -186,10 +248,20 @@ export function useHikeTrip({ item, stats, store, records, run, streets }: TripP
       'Route saved',
       stats.heights === 'none' ? 'elevation missing' : 'elevation saved',
       relief ? 'terrain saved' : 'terrain missing',
+      readDetail ? 'detailed topo saved' : 'detailed topo missing',
       streets ? 'street map saved' : 'street map unconfirmed',
     ].join(' · '),
     stop,
     relief,
+    detail,
+    centre,
+    offset,
+    detailAt,
+    showDetail,
+    metres,
+    hasTopo: !!readDetail,
+    inspect,
+    saveDetail,
     saveTerrain,
     busy,
     zoom,
@@ -220,7 +292,7 @@ export function useHikeTrip({ item, stats, store, records, run, streets }: TripP
       fail('')
       pause(false)
     },
-    nav: navigationText(walk, stats, now, item),
+    nav: navigationText(background?.active?.walk ?? walk, stats, now, item),
     past,
     elapsed: Math.max(0, Math.floor((now - (session?.at ?? now)) / 60000)),
   }

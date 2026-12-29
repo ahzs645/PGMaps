@@ -1,4 +1,5 @@
 import { draftSeed } from '@/lib/library/trailDraft'
+import type { useTracking } from '../location/Tracking'
 import { FieldHikeTools } from './HikeTools'
 import { Hikes, ManualTrail, useFieldHikes, type ManualSeed, type DrawTrail } from './Hikes'
 import { Trails, TrailActions } from './Trails'
@@ -73,6 +74,7 @@ type View =
 type Downloads = Pick<ReturnType<typeof useDownloads>, 'areas' | 'start' | 'progress' | 'jobName' | 'cancel'>
 
 interface Props {
+  tracking: ReturnType<typeof useTracking>
   drawTrail: DrawTrail
   trails: boolean
   setTrails(value: boolean): void
@@ -196,6 +198,15 @@ export function LibrarySheet(props: Props) {
           }
         : {})}
     >
+      {view.screen === 'home' &&
+      props.tracking.session?.walk?.library &&
+      records?.items.some((i) => i.id === props.tracking.session?.walk?.library?.id) ? (
+        <FieldGroup.Section title="Background GPS">
+          <ListItem onPress={() => setView({ screen: 'item', id: props.tracking.session!.walk!.library!.id })}>
+            {(props.tracking.session.stopped ? 'Paused · ' : 'Recording · ') + props.tracking.session.walk.name}
+          </ListItem>
+        </FieldGroup.Section>
+      ) : null}
       {error ? (
         <FieldGroup.Section>
           <Text>{error}</Text>
@@ -238,6 +249,7 @@ export function LibrarySheet(props: Props) {
         />
       ) : view.screen === 'item' ? (
         <ItemView
+          tracking={props.tracking}
           edit={editor}
           rate={props.rate}
           key={view.id}
@@ -591,6 +603,7 @@ function FolderPicker(props: {
 }
 
 function ItemView(props: {
+  tracking: Props['tracking']
   edit(item: LibraryContent): void
   trails: boolean
   near?: [number, number]
@@ -646,6 +659,7 @@ function ItemView(props: {
       {stats ? (
         <>
           <FieldHikeTools
+            tracking={props.tracking}
             key={item.id}
             item={item}
             stats={stats}

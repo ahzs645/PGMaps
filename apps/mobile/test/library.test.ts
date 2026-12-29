@@ -43,6 +43,49 @@ function library(sqlite: DatabaseSync) {
 }
 
 describe('the library in SQLite', () => {
+  it('reopens separate track legs and one completion after a background save retry', async () => {
+    const sqlite = new DatabaseSync(':memory:')
+    const store = library(sqlite)
+    const [saved] = await store.save([
+      {
+        kind: 'route',
+        title: 'Lake hike',
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [-122, 54],
+            [-122, 54.05],
+          ],
+        },
+      },
+    ])
+    const legs = [54, 54.04].map((lat, i) => ({
+      kind: 'track' as const,
+      title: 'Leg ' + i,
+      geometry: {
+        type: 'LineString' as const,
+        coordinates: [
+          [-122, lat],
+          [-122, lat + 0.01],
+        ],
+      },
+    }))
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await store.checkIn(
+        saved.item.id,
+        'Walk',
+        '2026-12-19T11:00:00Z',
+        { seconds: 2200, metres: 2220, climb: 15 },
+        legs,
+      )
+    }
+    const reopened = library(sqlite)
+    expect((await reopened.get(saved.item.id))?.visits).toHaveLength(1)
+    const tracks = (await reopened.records()).items.filter((i) => i.kind === 'track')
+    expect(tracks).toHaveLength(2)
+    expect(tracks.map((i) => i.geometry)).toEqual(expect.arrayContaining(legs.map((i) => i.geometry)))
+  })
+
   it('opens a BC hike, exports it to another library and keeps a manual copy after reopening', async () => {
     const guide = readHikeGuide(readFileSync(new URL('../../../src/lib/library/bc-hikes.zip', import.meta.url)))
     const route = guide.search('Shane Lake', { ...ALL_HIKES, shape: 'Loop' })[0]

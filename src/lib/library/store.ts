@@ -62,6 +62,7 @@ export interface SaveResult {
 export interface ItemPatch {
   stages?: LibraryItem['stages']
   relief?: string
+  topo?: string
   title?: string
   notes?: string
   tags?: readonly string[]
@@ -87,7 +88,7 @@ export interface LibraryStore {
     note?: string,
     at?: string,
     completion?: Completion,
-    track?: LibraryItemInput,
+    track?: LibraryItemInput | readonly LibraryItemInput[],
   ): Promise<LibraryItem>
   /** Takes the visit of that moment out of the journal. */
   removeVisit(id: string, at: string): Promise<LibraryItem>
@@ -275,8 +276,13 @@ export function createLibraryStore(backend: LibraryBackend, context: LibraryCont
         const rest: LibraryItem = { ...item }
         delete rest.colour
         if (patch.stages !== undefined) rest.stages = readStages(patch.stages)
+        if (patch.topo !== undefined && patch.topo.length <= 1200000) {
+          if (patch.topo) rest.topo = patch.topo
+          else delete rest.topo
+        }
         if (patch.relief !== undefined && patch.relief.length < 64000) rest.relief = patch.relief
         if (patch.geometry !== undefined) {
+          delete rest.topo
           delete rest.relief
           delete rest.trail
           delete rest.stages
@@ -290,7 +296,12 @@ export function createLibraryStore(backend: LibraryBackend, context: LibraryCont
         const item = findItem(records, id)
         const visits = readVisits([{ at: at ?? now, note, completion }, ...(item.visits ?? [])])
         const next = touch(item, now, { visits })
-        return { change: { items: track ? [next, newItem(track, null, now)] : [next] }, result: next }
+        // A background recording can contain multiple separated legs. Commit all legs
+        // and the private completion together, so a failed write leaves the journal usable.
+        const legs = track ? (Array.isArray(track) ? track : [track]) : []
+        if (completion && at && item.visits?.some((v) => v.at === at && v.completion))
+          return { change: {}, result: item }
+        return { change: { items: [next, ...legs.map((v) => newItem(v, null, now))] }, result: next }
       })
     },
     removeVisit(id, at) {

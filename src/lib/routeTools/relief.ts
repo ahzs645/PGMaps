@@ -10,7 +10,7 @@ export function mapMember(bytes: Uint8Array, ref: string) {
   return text
 }
 type Extent = [west: number, north: number, width: number, height: number]
-export function readRelief(text?: string) {
+export function readRelief(text?: string, detail = false) {
   if (!text) return
   try {
     const [box, diff] = JSON.parse(text)
@@ -29,7 +29,11 @@ export function readRelief(text?: string) {
     if (!grid.every((v) => Number.isFinite(v) && v >= -500 && v <= 7000)) return
     const min = Math.min(...grid),
       max = Math.max(...grid)
-    const step = [10, 20, 50, 100, 200, 500, 1000].find((v) => (max - min) / v <= 16) ?? 1000
+    const step = detail
+      ? max - min < 300
+        ? 10
+        : 20
+      : ([10, 20, 50, 100, 200, 500, 1000].find((v) => (max - min) / v <= 16) ?? 1000)
     // Interpolate contours on two triangles per cell, including saddles.
     const bands = [
       '#82a999',
@@ -44,7 +48,9 @@ export function readRelief(text?: string) {
       '#f3f1e6',
     ]
     const paths: string[][] = bands.map(() => [])
-    const lines: string[] = []
+    const lines: string[] = [],
+      indexLines: string[] = []
+    const labels: { x: number; y: number; z: number }[] = []
     function triangle(x: number, y: number, a: number, b: number, c: number, dir: number) {
       const low = Math.min(a, b, c),
         high = Math.max(a, b, c)
@@ -57,7 +63,22 @@ export function readRelief(text?: string) {
           const f = (k - b) / (c - b)
           add(1 - f, f)
         }
-        if (pts.length === 2) lines.push('M' + pts.join('L'))
+        if (pts.length === 2) {
+          const major = detail && k % (step * 5) === 0
+          ;(major ? indexLines : lines).push('M' + pts.join('L'))
+          if (
+            major &&
+            x > 4 &&
+            x < N - 4 &&
+            y > 3 &&
+            y < N - 3 &&
+            labels.length < 16 &&
+            !labels.some((p) => Math.hypot(p.x - x, p.y - y) < 10)
+          ) {
+            const [u, v] = pts[0].split(' ').map(Number)
+            labels.push({ x: u, y: v, z: k })
+          }
+        }
       }
     }
     for (let y = 0; y < N; y++)
@@ -68,7 +89,9 @@ export function readRelief(text?: string) {
           c = grid[i + N + 1],
           d = grid[i + N + 2]
         const k = Math.floor((9 * ((a + b + c + d) / 4 - min)) / Math.max(1, max - min))
-        paths[k].push('M' + x + ' ' + y + 'h1.02v1.02h-1.02Z')
+        // Northwest illumination over the height ramp.
+        const shade = detail ? Math.max(-2, Math.min(2, Math.round((d - a) / 9))) : 0
+        paths[Math.max(0, Math.min(9, k + shade))].push('M' + x + ' ' + y + 'h1.02v1.02h-1.02Z')
         triangle(x, y, a, b, c, 1)
         triangle(x + 1, y + 1, d, c, b, -1)
       }
@@ -78,6 +101,10 @@ export function readRelief(text?: string) {
       min,
       max,
       lines: lines.join(''),
+      indexLines: indexLines.join(''),
+      labels,
+      detail,
+      centre: grid[(grid.length - 1) / 2],
       bands: bands.map((fill, i) => ({ fill, d: paths[i].join('') })).filter((p) => p.d),
     }
   } catch {

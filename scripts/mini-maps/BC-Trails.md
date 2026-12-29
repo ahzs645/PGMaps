@@ -24,10 +24,12 @@ python3 scripts/mini-maps/hiker_atlas.py /path/to/release src/lib/library/bc-hik
   --date 2026-11-19 --dem-cache /path/to/dem
 python3 scripts/mini-maps/hike_relief.py src/lib/library/bc-hikes.zip src/lib/library/bc-relief.zip \
   --dem-cache /path/to/dem
+python3 scripts/mini-maps/hike_topo.py src/lib/library/bc-hikes.zip src/lib/library \
+  --dem-cache /path/to/dem
 npx vitest run src/lib/library/hikes.test.ts src/lib/library/hikeTrip.test.ts
 ```
 
-The relief builder needs tiles around the route too. Use the same `--fetch-dem` option for missing tiles. It stores a north-up 65 by 65 grid per itinerary as signed differences in metres. The app draws elevation bands and contours at the displayed interval. Refresh both archives together. The guide build flags trips sharing the uphill Grind and stops for review if it finds a substantial reverse overlap.
+Both terrain builders need tiles around the route too. Use the same `--fetch-dem` option for missing tiles. The relief builder stores a north-up 65 by 65 grid per itinerary as signed differences in metres. The topo builder divides Copernicus GLO-30 elevations into shared 64 by 64 blocks along the routes. The four `bc-topo-*.zip` archives contain 8,480 blocks for this snapshot. The app reads adjacent blocks to draw shaded relief and contour labels locally. Refresh the guide, relief and topo archives together. The tests check block coverage against the guide. The guide build flags trips sharing the uphill Grind and stops for review if it finds a substantial reverse overlap.
 
 Distances, ascent, descent and available technical grades come from the release. Short lines reported as zero kilometres use BC Albers length. Profiles sample the Copernicus GLO-30 terrain model independently, so the chart and reported climb can differ. The travel estimate uses the PGMaps hiking rate. Check the counts, sample routes and credit notices when updating.
 
