@@ -419,10 +419,10 @@ export default function IndoorDOM({
       surface.current = null
     }
   }, [show, choose])
-  const { enabled, real, steps, selected, following, dark: mapDark, marks, fills, labelsOff } = mesh
+  const { enabled, real, theatre, selected, following, dark: mapDark, marks, fills, labelsOff } = mesh
   useEffect(() => {
-    surface.current?.update({ enabled, real, steps, selected, following, dark: mapDark, marks, fills, labelsOff })
-  }, [enabled, real, steps, selected, following, mapDark, marks, fills, labelsOff])
+    surface.current?.update({ enabled, real, theatre, selected, following, dark: mapDark, marks, fills, labelsOff })
+  }, [enabled, real, theatre, selected, following, mapDark, marks, fills, labelsOff])
   const [scene, setScene] = useState<ReturnType<typeof mount>>()
   // The DOM bridge creates new prop wrappers for each update. A new query
   // must not reopen the visitor, decode a floor or repeat a route request.
@@ -471,6 +471,7 @@ export default function IndoorDOM({
       fail(error)
     }
   }, [scene, drawing, level, fail])
+  const steps = theatre !== 'flat'
   useEffect(() => {
     if (!scene || drawing) return
     const request = new AbortController()

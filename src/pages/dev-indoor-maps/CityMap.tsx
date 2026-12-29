@@ -9,6 +9,7 @@ import { deckWalk, doorWalks, type DeckWalk } from './deckWalk'
 import type { EditorMapView } from './editorMapView'
 import { campusFlight, type CampusFlight } from './campusFlight'
 import { outdoorRoute, pathsShown } from './outdoorVisibility'
+import type { Theatre } from './hallFrames'
 import { BuildingLookChoice } from './BuildingLookChoice'
 import { StandingChoice } from './StandingChoice'
 import { CampusGround, CampusModel } from './CampusModel'
@@ -554,7 +555,7 @@ export default function CityMap({
   aim,
   storeys,
   compareFourth,
-  steps,
+  theatre,
   doors,
   vestibuleMode,
   indoorPaths,
@@ -605,8 +606,8 @@ export default function CityMap({
   aim: Aim
   storeys: Storeys
   compareFourth: boolean
-  /** The lecture theatres' steps instead of a flat floor. */
-  steps: boolean
+  /** The lecture theatres' flat floor, their steps, or those with the seats. */
+  theatre: Theatre
   doors: DoorDisplay
   vestibuleMode: VestibuleMode
   indoorPaths?: IndoorPaths
@@ -1053,7 +1054,7 @@ export default function CityMap({
               storeys={storeys}
               compareFourth={compareFourth}
               shown={inside}
-              steps={steps}
+              theatre={theatre}
               doors={doors}
               vestibuleMode={vestibuleMode}
               indoorPaths={indoorPaths}

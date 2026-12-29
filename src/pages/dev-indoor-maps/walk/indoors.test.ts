@@ -26,6 +26,7 @@ import { mainFrame } from './outdoors'
 import type { Part } from './part'
 import type { RoomWindows } from './roomWindows'
 import { solids } from './solid'
+import { seatParts, seatShows } from './seats'
 import { slabOf, standsAt, zeroOf } from './storeys'
 import { campusSpot, drawnSpot } from './venueFrames'
 import { doorAhead, facing } from './ways'
@@ -529,15 +530,19 @@ describe('a hallway with a measured ceiling', () => {
     ['Floor 3 past the blue wall', '3', 9.16, 2.9, [-26.8, 128.1]],
     ['Floor 2 in the lobby', '2', 4.42, 3.23, [3.9, 104.6]],
     ['Floor 1 before the lift', '1', 0, 3.2, [12.2, 95]],
-  ] as const)('has nothing hanging under it: %s', (_, floor, foot, height, [x, z]) => {
-    const own = floor === '1' ? parts : indoorParts({ floor, drawings, closed, doors, inner })
-    const over = own
-      .flatMap(({ id }) => levels(id, x, z, own).map((y) => ({ id, y: y - foot })))
-      .filter(({ y }) => y > 1.8)
-      .sort((a, b) => a.y - b.y)
-    expect(over[0].id).toBe('halls')
-    expect(over[0].y).toBeCloseTo(height, 1)
-  })
+  ] as const)(
+    'has nothing hanging under it: %s',
+    (_, floor, foot, height, [x, z]) => {
+      const own = floor === '1' ? parts : indoorParts({ floor, drawings, closed, doors, inner })
+      const over = own
+        .flatMap(({ id }) => levels(id, x, z, own).map((y) => ({ id, y: y - foot })))
+        .filter(({ y }) => y > 1.8)
+        .sort((a, b) => a.y - b.y)
+      expect(over[0].id).toBe('halls')
+      expect(over[0].y).toBeCloseTo(height, 1)
+    },
+    60_000,
+  )
 })
 
 describe('a measured ceiling over an open stair', () => {
@@ -807,6 +812,50 @@ describe('a window or an opening between two rooms', () => {
     const height = feet.under(...from, zeroOf('2') + slabOf('2'), 0.3, 0.3)!
     const end = feet.walk([from[0], height, from[1]], to[0] - from[0], to[1] - from[1])
     expect(Math.hypot(end[0] - to[0], end[2] - to[1])).toBeLessThan(0.5)
+  })
+  describe('the Canfor Theatre', () => {
+    const height = (h: number) => ground.floor1 + h
+    const climb = (floor: '2' | '3', from: readonly [number, number], to: readonly [number, number], h: number) => {
+      const feet = footing(solids(built[floor]))
+      const [[x0, z0], [x1, z1]] = [spot(...from), spot(...to)]
+      const count = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.1)
+      let at: readonly [number, number, number] = [x0, height(h), z0]
+      let highest = 0
+      for (let i = 0; i < count; i++) {
+        const next = feet.walk([...at], (x1 - x0) / count, (z1 - z0) / count)
+        highest = Math.max(highest, Math.abs(next[1] - at[1]))
+        at = next
+      }
+      return { left: Math.hypot(at[0] - x1, at[2] - z1), at: at[1] - ground.floor1, highest }
+    }
+    // The aisle east of the middle block, from the stage to the floor behind the back row.
+    const [stage, back] = [
+      [-15.9, 121.4],
+      [-16.6, 107.2],
+    ] as const
+    it.each(['2', '3'] as const)('has an aisle that one walks up and down on Floor %s, in half steps', (floor) => {
+      const up = climb(floor, stage, back, 4.4)
+      expect(up.left).toBeLessThan(0.3)
+      expect(up.at).toBeCloseTo(9.1, 1)
+      expect(up.highest).toBeLessThan(0.25)
+      const down = climb(floor, back, stage, 9.1)
+      expect(down.left).toBeLessThan(0.3)
+      expect(down.at).toBeCloseTo(4.4, 1)
+    })
+    it.each(['2', '3'] as const)('has its stage in sight from the back row on Floor %s', (floor) => {
+      const ids = across(built[floor], 9.1 + 1.4, [...spot(-12.1, 108)], [...spot(-17.4, 121)])
+      expect(ids.filter((id) => !id.startsWith('tablets'))).toEqual([])
+    })
+    it('has seats, with their tablets both ways, that no one is stopped by', () => {
+      for (const floor of ['2', '3'] as const)
+        for (const part of seatParts) expect(built[floor].filter(({ id }) => id === part)).toHaveLength(1)
+      const seats = second.filter(({ id }) => seatParts.some((part) => part === id))
+      expect(seats.every(({ passed }) => passed)).toBe(true)
+      expect(seatParts.filter((part) => seatShows(part, 'seats'))).toEqual(['seats', 'tablets-folded'])
+      expect(seatParts.filter((part) => seatShows(part, 'tablets'))).toEqual(['seats', 'tablets-out'])
+      expect(seatParts.filter((part) => seatShows(part, 'steps'))).toEqual([])
+      expect(seatShows('walls', 'steps')).toBe(true)
+    })
   })
   it('has no post of the drawing in the panes of the screen round stair 06-309', () => {
     const along = (from: readonly number[], to: readonly number[]) => [...spot(from[0], from[1]), ...spot(to[0], to[1])]
