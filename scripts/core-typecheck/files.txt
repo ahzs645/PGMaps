@@ -964,6 +964,8 @@ src/lib/cityAccess/joinLink.ts
 src/lib/cityAccess/goalRides.ts
 src/lib/cityAccess/drawnLink.ts
 src/lib/cityAccess/ranges.ts
+src/lib/cityAccess/jobs.ts
+src/lib/cityAccess/buses.ts
 src/lib/bikeParking/sites.ts
 src/lib/bikeParking/types.ts
 src/lib/sidewalks/types.ts

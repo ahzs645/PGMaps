@@ -7,7 +7,7 @@ import { EVERYDAY, needOf, peopleByArea, peopleByReason, walkSpeed, type Need } 
 import { rangeOf } from '@/lib/cityAccess/ranges'
 import type { CityAccess, Season } from '@/lib/cityAccess/types'
 import { formatNumber } from '@/lib/format'
-import { REASON_LOOK } from './look'
+import { FIFTHS, REASON_LOOK } from './look'
 import { minutesText, percentText } from './text'
 
 type Props = { city: CityAccess; need: Need; modes: Modes; season: Season }
@@ -62,8 +62,6 @@ export function AccessPanel({ city, need, modes, season, onNeed }: Props & { onN
     </>
   )
 }
-
-const FIFTHS = ['Least deprived fifth', 'Second fifth', 'Middle fifth', 'Fourth fifth', 'Most deprived fifth']
 
 export function WhoPanel({ city, need }: Props) {
   const all = measured(city, need)

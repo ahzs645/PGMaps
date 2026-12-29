@@ -66,3 +66,26 @@ export const FIRMNESS_LABEL: Record<Firmness, string> = {
 }
 
 export const LINK_COLORS = { built: '#c2410c', next: '#0f766e', rest: '#64748b' }
+
+/** Deprivation, in the order of `quintile`. */
+export const FIFTHS = ['Least deprived fifth', 'Second fifth', 'Middle fifth', 'Fourth fifth', 'Most deprived fifth']
+
+/** Share of the city's jobs in reach, up to and not including each. */
+export const JOB_CLASSES = [
+  { color: '#eff3ff', upTo: 0.1, label: 'Under 10%' },
+  { color: '#bdd7e7', upTo: 0.25, label: '10 to 25%' },
+  { color: '#6baed6', upTo: 0.5, label: '25 to 50%' },
+  { color: '#3182bd', upTo: 0.75, label: '50 to 75%' },
+  { color: '#08519c', upTo: Infinity, label: '75% or more' },
+] as const
+export const jobColor = (share: number) => JOB_CLASSES.find(({ upTo }) => share < upTo)!.color
+
+/** Boardings a weekday, from each number up, the busiest first. */
+export const RIDER_CLASSES = [
+  { from: 1000, color: '#54278f', width: 6.5, label: '1,000 or more' },
+  { from: 500, color: '#a63603', width: 4.5, label: '500 to 999' },
+  { from: 200, color: '#f16913', width: 3, label: '200 to 499' },
+  { from: 1, color: '#fdae6b', width: 2, label: 'Under 200 a day' },
+  { from: 0, color: '#64748b', width: 1.5, label: 'Not counted' },
+] as const
+export const riderClass = (daily: number) => RIDER_CLASSES.find(({ from }) => daily >= from)!

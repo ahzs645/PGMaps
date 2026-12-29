@@ -12,13 +12,13 @@ all rights reserved: ideas and published formulas only.
 
 | Tool                        | The question                                             | PGMaps today                                     | Gap                              |
 | --------------------------- | -------------------------------------------------------- | ------------------------------------------------ | -------------------------------- |
-| **TEAM**                    | What can people reach without a car, and who misses out? | [City access](city-access.md)                    | Jobs, fares, disability          |
-| **SPAN**                    | Which cycling upgrades first?                            | Build order in City access, and your own link    | Costs, ridership                 |
+| **TEAM**                    | What can people reach without a car, and who misses out? | [City access](city-access.md)                    | Fares, disability, cars owned    |
+| **SPAN**                    | Which cycling upgrades first?                            | Build order in City access, and your own link    | Costs, counts of cyclists        |
 | **ALTO**                    | Where is every tree, and is the canopy changing?         | [Tree change](tree-change.md), the whole city    | Single trees in deep woods       |
 | **KYTE**                    | Can people correct the tree map?                         | A tree visit form in Field, with a review page   | Anyone using it yet              |
 | **MATE**                    | Is this sidewalk usable in a wheelchair or with a stroller? | [Sidewalks](sidewalks.md)                     | Curbs and poles since 2017       |
 | **PULSE**                   | How is the city moving now?                              | Scheduled buses                                  | Any counter in Prince George     |
-| **STAND**                   | Where should secure bike parking go?                     | [Bike parking](bike-parking.md), four centres    | Any count of riders              |
+| **STAND**                   | Where should secure bike parking go?                     | [Bike parking](bike-parking.md), four centres    | Any count of cyclists            |
 | **SHADE**, **ALTO Effects** | Shaded routes; heat and runoff (both due 2027)           | Heat and shade layers, calm routes with grades   | Nothing to compare yet           |
 
 ## Tool by tool
@@ -36,8 +36,10 @@ timetable router. It adds waits at busy crossings and a day after snow, which a 
 clinic that sees anyone, the share reaching all three everyday services falls from 30% to 23%, and to 9%
 without cycling.
 
-_Missing, and why._ Jobs by area: business licences leave out the hospital, UNBC, CNC, the city and the
-school district, which are the largest employers. Households without a car: the Canadian census does
+[Jobs in 30 and 45 minutes](city-access.md#method) are counted too. The census gives them by tract, and where they are inside one
+is estimated from business licences, schools and the large public employers.
+
+_Missing, and why._ Households without a car: the Canadian census does
 not ask. Fares: one flat fare covers the whole city, so they would not tell one neighbourhood from another.
 
 Share who reach a supermarket, a doctor and a pharmacy without a car:
@@ -73,8 +75,8 @@ in twos and threes, and no three turned out to depend on each other. Anyone can 
 do beside the plan's.
 
 _Missing, and why._ Costs: the plan gives none, the city's 2017 study prices only sidewalk repairs, and a guess would
-decide the order. Ridership: 2021 commute
-counts are too few and were taken in the pandemic.
+decide the order. How many ride each street: nobody has counted. The 2021 census has 285 people cycling to work in and around
+the city, in the pandemic, too few to say which streets they use.
 
 ### ALTO: every tree
 
@@ -121,7 +123,9 @@ Estimated, Live, Scheduled or Assumed. A zero from a counter is treated as missi
 change as a new series, and estimates are tested against simply repeating last week.
 
 _Ours._ Not possible yet: no cycling or walking counts were found for Prince George, only the places
-where traffic is counted. The labels are used: the four tools here say what is Recorded, Measured, Estimated or
+where traffic is counted. Bus riders are: City access shows [2019 boardings by route](city-access.md#method), the newest
+published. BC Transit [told council in May 2025](https://www.myprincegeorgenow.com/228040/news/city-council-gives-first-three-readings-for-transit-annual-operating-agreement/)
+that riders were rising and still below that. The labels are used: the four tools here say what is Recorded, Measured, Estimated or
 Assumed.
 
 ### STAND: secure bike parking
@@ -132,7 +136,7 @@ start, two when those are busy, others later.
 _Ours._ [Bike parking](bike-parking.md) stages sites in the same way for downtown, UNBC, CNC and the hospital. Theirs
 could not be read in detail, so how sites are chosen is our own: by the businesses or buildings within a walk.
 
-_Missing._ Any number of riders. Nobody has counted bikes there.
+_Missing._ Any number of cyclists. Nobody has counted bikes there.
 
 ## What they do that every tool of ours could
 
@@ -151,8 +155,8 @@ repository's history.
    first three bike parking sites.
 2. Go back to the 288 curb ramps the 2017 survey noted with the Field form, starting around the hospital and downtown, or
    ask the city which it has fixed.
-3. Ask the city for counter data. PULSE, ridership in the build order and the second stage of bike parking all
-   wait on it.
+3. Ask the city for counter data. PULSE, cyclists in the build order and the second stage of bike parking all
+   wait on it. Ask BC Transit for boardings by stop since 2022: the public ones stop at ten stops in 2019.
 4. Check a few dozen trees called gone or new on site with the Field form. So far they have only been checked by eye on
    the height pictures.
 5. A second city, once the timetable and cycling graph builders take a city as a setting.

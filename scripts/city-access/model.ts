@@ -6,6 +6,7 @@ import { busScanner } from '../../src/lib/cityAccess/busTimes'
 import { addCrossings } from '../../src/lib/cityAccess/crossings'
 import { goalRides, type Home } from '../../src/lib/cityAccess/goalRides'
 import { groupArcs, timesFrom, type Arc, type Arcs } from '../../src/lib/cityAccess/network'
+import { MODES } from '../../src/lib/cityAccess/ranges'
 import {
   UNREACHED,
   type LonLat,
@@ -19,6 +20,7 @@ import { readCycling, readLinks, usualRiding, type Riding } from './cycling'
 import { metresBetween, metresToLine, PointIndex } from '../../src/lib/cityAccess/geo'
 import { censusTable, findPlaces, readFeatures, readJson, type CityConfig } from './inputs'
 import { cityStreets, crossingWaits } from './streets'
+import { cityJobs } from './workplaces'
 
 type Area = Feature<Polygon | MultiPolygon>
 
@@ -277,26 +279,35 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
     for (const node of nodes) services.forEach((_, i) => wantedAt[at.get(node)!].add(targetFor(i, block)))
   })
 
+  /** The city at one pace: its networks, and its buses with the walk to them. */
+  const movingAt = (assumed: Pace) => {
+    const walks = walkingAt(assumed)
+    const pace = (assumed.walkKmh / 3.6) * snowOn('cleared', assumed)
+    return {
+      ...cycling.network({ ...assumed.riding, season: assumed.season }),
+      walks,
+      pace,
+      scan: busScanner({ ...transit, meta: { ...transit.meta, walkMetersPerSecond: pace } }),
+      /** Seconds on foot to each stop from where the times on foot start. */
+      toStops: (onFoot: Float64Array) =>
+        Float64Array.from(transit.stops, ({ access }) => (access ? onFoot[access[0]] + access[1] / pace : Infinity)),
+    }
+  }
+
   /** Every service's times from every block, for every minute of its window. */
   const timesIn = (assumed: Pace): ServiceTimes[] => {
-    const walks = walkingAt(assumed)
-    const { calm, any } = cycling.network({ ...assumed.riding, season: assumed.season })
-    const pace = (assumed.walkKmh / 3.6) * snowOn('cleared', assumed)
-    const scan = busScanner({ ...transit, meta: { ...transit.meta, walkMetersPerSecond: pace } })
+    const { walks, calm, any, scan, toStops } = movingAt(assumed)
     const onward = targets.map(({ walkSeeds }) => {
       const walk = timesFrom(walks, walkSeeds)
       // Nearest first, so the search for the best stop can end early.
-      const egress = transit.stops
-        .map(({ access }, stop) => ({ stop, time: access ? walk[access[0]] + access[1] / pace : Infinity }))
+      const egress = [...toStops(walk)]
+        .map((time, stop) => ({ stop, time }))
         .filter(({ time }) => time < limit)
         .sort((a, b) => a.time - b.time)
       return { walk, egress }
     })
     const reachable = starts.map((start, s) => {
-      const onFoot = timesFrom(walks, [[start, 0]], limit)
-      const access = Float64Array.from(transit.stops, ({ access: near }) =>
-        near ? onFoot[near[0]] + near[1] / pace : Infinity,
-      )
+      const access = toStops(timesFrom(walks, [[start, 0]], limit))
       const minutes = targets.map((): number[] => [])
       for (const window of ['peak', 'offpeak'] as const) {
         const wanted = [...wantedAt[s]].filter((i) => services[targets[i].service].config.window === window)
@@ -329,6 +340,75 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
       }
     })
   }
+
+  /** Jobs by the street point they are reached at. Off the network they stay in the total and nobody gets there. */
+  const jobSites = (even: boolean) => {
+    const sites = new Map<number, { node: number; ride: number; seconds: number; jobs: number }>()
+    for (const { point, jobs } of cityJobs(config, undefined, even).places) {
+      const [nearest] = streets.within(point, config.walk.snapMetres)
+      if (!nearest) continue
+      const site = sites.get(nearest.index) ?? {
+        node: nearest.index,
+        ride: rideStreets.within(point, config.walk.snapMetres)[0]?.index ?? -1,
+        seconds: nearest.metres / walking,
+        jobs: 0,
+      }
+      sites.set(nearest.index, { ...site, jobs: site.jobs + jobs })
+    }
+    return [...sites.values()]
+  }
+
+  /** Jobs within each limit of each block, by each set of ways to travel in `MODES`. */
+  const jobsIn = (assumed: Pace, even = false): number[][][] => {
+    const { walks, calm, scan, toStops } = movingAt(assumed)
+    const sites = jobSites(even)
+    const limits = config.jobs.limits.map((minutes) => minutes * 60)
+    const furthest = Math.max(...limits)
+    const fromSite = sites.map(({ node, seconds: lead }) => {
+      const walk = timesFrom(walks, [[node, lead]], furthest)
+      const stops = toStops(walk)
+      const near = [...stops.keys()].filter((stop) => stops[stop] < furthest).sort((a, b) => stops[a] - stops[b])
+      return { walk, stops: Int32Array.from(near), times: Float64Array.from(near, (stop) => stops[stop]) }
+    })
+    const rides = sites.map(({ ride, seconds: lead }) => (ride < 0 ? null : timesFrom(calm, [[ride, lead]], furthest)))
+    const leaving = departures(config.jobs.window, assumed.everyMinutes)
+    const reached = starts.map((start) => {
+      const access = toStops(timesFrom(walks, [[start, 0]], furthest))
+      const caught = limits.map(() => new Uint16Array(sites.length))
+      for (const departure of leaving) {
+        const arrival = scan(access, departure, furthest)
+        const soonest = arrival.reduce((a, b) => Math.min(a, b), Infinity) - departure
+        for (let site = 0; site < sites.length; site++) {
+          const { stops, times } = fromSite[site]
+          let quickest = furthest + 1
+          // Nearest first, so it ends once even the first stop reached would be too late.
+          for (let i = 0; i < stops.length && times[i] + soonest < quickest; i++)
+            quickest = Math.min(quickest, arrival[stops[i]] - departure + times[i])
+          for (let l = 0; l < limits.length; l++) if (quickest <= limits[l]) caught[l][site]++
+        }
+      }
+      return limits.map((most, l) =>
+        MODES.map(({ bus, cycle }) =>
+          sites.reduce((sum, { jobs }, site) => {
+            const there =
+              fromSite[site].walk[start] <= most ||
+              // Within the limit for whoever has the usual wait: at least half of the minutes to leave.
+              (bus && caught[l][site] * 2 >= leaving.length) ||
+              (cycle && (rides[site]?.[rideNode.get(start)!] ?? Infinity) <= most)
+            return there ? sum + jobs : sum
+          }, 0),
+        ),
+      )
+    })
+    return limits.map((_, l) =>
+      MODES.map((_mode, m) =>
+        samples.map((nodes) =>
+          nodes.length ? Math.round(median(nodes.map((node) => reached[at.get(node)!][l][m]))) : 0,
+        ),
+      ),
+    )
+  }
+
   // How often a bus comes within a short walk.
   const metresOnFoot = groupArcs(
     transit.walkNodes.length,
@@ -445,6 +525,7 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
       return blockMinutes((node) => times[rideNode.get(node)!] ?? Infinity)
     },
     timesIn,
+    jobsIn,
     orders,
     rideNetwork,
   }

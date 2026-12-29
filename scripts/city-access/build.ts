@@ -9,14 +9,25 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { EVERYDAY } from '../../src/lib/cityAccess/need'
+import { meanShare } from '../../src/lib/cityAccess/jobs'
 import { rangesOver } from '../../src/lib/cityAccess/ranges'
 import { shareAmongFirst } from '../../src/lib/cityAccess/testRuns'
-import { SEASONS, type CityAccess, type LonLat, type Service } from '../../src/lib/cityAccess/types'
+import {
+  SEASONS,
+  type CityAccess,
+  type CityBuses,
+  type CityJobs,
+  type LonLat,
+  type Season,
+  type Service,
+  type ShareRange,
+} from '../../src/lib/cityAccess/types'
 import { mulberry32 } from '../../src/lib/trees/treeModel'
 import { usualRiding } from './cycling'
-import { root, type CityConfig } from './inputs'
+import { readJson, root, type CityConfig } from './inputs'
 import { cityModel, rings, round, usualPace, type Assumed, type Pace } from './model'
 import { workOut } from './workers'
+import { cityJobs, type Workplaces } from './workplaces'
 
 const out = join(root, 'public/data/city-access')
 
@@ -70,14 +81,56 @@ function otherPaces({ tests }: CityConfig): Omit<Pace, 'season'>[] {
   }))
 }
 
+/** Workplaces drawn together, about 250 m apart, at the middle of their jobs. */
+function drawnTogether(places: Workplaces): CityJobs['sites'] {
+  const cells = new Map<string, { lon: number; lat: number; jobs: number }>()
+  for (const { point, jobs } of places) {
+    const key = `${Math.floor(point[0] / 0.004)} ${Math.floor(point[1] / 0.0024)}`
+    const cell = cells.get(key) ?? { lon: 0, lat: 0, jobs: 0 }
+    cells.set(key, { lon: cell.lon + point[0] * jobs, lat: cell.lat + point[1] * jobs, jobs: cell.jobs + jobs })
+  }
+  return [...cells.values()]
+    .map(({ lon, lat, jobs }) => ({
+      point: [round(lon / jobs, 4), round(lat / jobs, 4)] as LonLat,
+      jobs: Math.round(jobs),
+    }))
+    .filter(({ jobs }) => jobs > 0)
+    .sort((a, b) => b.jobs - a.jobs)
+}
+
+type Riders = Omit<CityBuses, 'routes'> & { routes: Omit<CityBuses['routes'][number], 'trips'>[] }
+
+/** Who rode each route, beside how often it runs now. */
+function ridership(config: CityConfig, transit: ReturnType<typeof cityModel>['transit']): CityBuses {
+  const { source, url, when, year, stops, routes } = readJson<Riders>(config.inputs.buses)
+  const now = new Map<string, number>()
+  for (const { pattern } of transit.trips) {
+    const { number } = transit.routes[transit.patterns[pattern].route]
+    now.set(number, (now.get(number) ?? 0) + 1)
+  }
+  return {
+    source,
+    url,
+    when,
+    year,
+    stops,
+    routes: routes.map((route) => ({ ...route, trips: now.get(route.number) ?? 0 })),
+  }
+}
+
 async function buildCity(config: CityConfig) {
   const started = Date.now()
   console.log(config.name)
   const { transit, blocks, middles, areaOf, groups, places, zones, counts, quintile, busesAnHour, links, rideNetwork } =
     cityModel(config, (line) => console.log(`  ${line}`))
   const { tests } = config
+  const { census, places: workplaces } = cityJobs(config, (line) => console.log(`  ${line}`))
   const paces = otherPaces(config)
-  const { times, orders } = await workOut(
+  const {
+    times,
+    jobs: jobRuns,
+    orders,
+  } = await workOut(
     config,
     [
       ...SEASONS.map((season) => usualPace(config, season)),
@@ -127,6 +180,19 @@ async function buildCity(config: CityConfig) {
       corners.reduce((best, corner) => pick(best, corner[axis]), corners[0][axis]),
       4,
     )
+  const totalJobs = workplaces.reduce((sum, { jobs }) => sum + jobs, 0)
+  /** The least and most of the average share over a season's runs, by limit and by ways that count. */
+  const jobRange = (season: Season): ShareRange[][] => {
+    const i = SEASONS.indexOf(season)
+    const from = SEASONS.length + i * paces.length
+    const runs = [jobRuns[i], ...jobRuns.slice(from, from + paces.length)]
+    return jobRuns[i].map((modes, l) =>
+      modes.map((_, m): ShareRange => {
+        const shares = runs.map((run) => meanShare(run[l][m], counts.everyone, totalJobs)!)
+        return [round(Math.min(...shares), 3), round(Math.max(...shares), 3)]
+      }),
+    )
+  }
   const city: CityAccess = {
     schema: 'city-access-v1',
     city: config.id,
@@ -162,6 +228,17 @@ async function buildCity(config: CityConfig) {
     groups,
     ranges: { usual: {}, winter: {} },
     links: { links: links.map(({ id, name, km, crashes }) => ({ id, name, km, crashes })), goals },
+    jobs: {
+      source: census.source,
+      url: census.url,
+      total: Math.round(totalJobs),
+      limits: config.jobs.limits,
+      reached: { usual: jobRuns[0], winter: jobRuns[1] },
+      ranges: { usual: jobRange('usual'), winter: jobRange('winter') },
+      sites: drawnTogether(workplaces),
+      commute: census.commute,
+    },
+    buses: ridership(config, transit),
   }
   SEASONS.forEach((season, i) => {
     const from = SEASONS.length + i * paces.length
