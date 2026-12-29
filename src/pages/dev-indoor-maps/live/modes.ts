@@ -10,7 +10,7 @@ import type { RoomLabel } from '../roomLabels'
 import type { LiveNetwork } from '../state/live'
 import type { LiveHeat, LivePress, LookAt } from './LiveMap'
 import type { LivePicture } from './livePaint'
-import type { Minutes } from './simulate'
+import type { Minutes } from './day'
 import type { LiveView } from './liveCamera'
 
 /** What every mode is given. */

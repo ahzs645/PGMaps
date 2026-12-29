@@ -4,7 +4,7 @@
  */
 import type { CampusStats, StatPlace } from '../campusStatsTypes'
 import type { LiveBuilding } from './buildings'
-import { chance, type Minutes } from './simulate'
+import { chance, type Minutes } from './day'
 
 export const scenarios = [
   { id: 'normal', label: 'Normal day', at: 615, words: '' },

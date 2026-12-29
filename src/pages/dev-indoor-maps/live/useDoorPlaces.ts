@@ -1,23 +1,20 @@
 import { useMemo } from 'react'
-import { notAsked } from '@/lib/state/reads'
 import { useRead } from '@/lib/state/web/hooks'
 import type { CampusStats } from '../campusStatsTypes'
 import { panelOpenings, type Opening } from '../doorOpenings'
 import { capital } from '../doorPlaces'
 import type { Storey } from '../mapFloors'
 import { accessPlacesAtom, accessPlacesIdle } from '../state/access'
-import { interiorAtom } from '../state/web'
-import type { readFacilityFloors } from '../visitorFloors'
 import type { LiveBuilding } from './buildings'
 import type { LiveDoorPlace } from './simulate'
+import { useFacilityPlans } from './useFloorScene'
 
-export type LiveDoorSpot = LiveDoorPlace & { opening?: Opening }
-const idle = notAsked<ReturnType<typeof readFacilityFloors>, Error>('indoor-maps:live-door-plans-idle')
+type LiveDoorSpot = LiveDoorPlace & { opening?: Opening }
 
 /** A building's doors: those on the walking network, or the ones in the plans of a building that has few there. */
 export function useDoorPlaces(active: boolean, stats: CampusStats, { venue, floors }: LiveBuilding) {
   const network = useRead(active && venue === 'main' ? accessPlacesAtom : accessPlacesIdle)
-  const plans = useRead(active && venue !== 'main' ? interiorAtom : idle)
+  const plans = useFacilityPlans(active && venue !== 'main')
   const doors = useMemo((): LiveDoorSpot[] | undefined => {
     if (venue === 'main')
       return (

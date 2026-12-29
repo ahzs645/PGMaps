@@ -662,7 +662,7 @@ devices, cameras and feed all read the same one, so they agree about what happen
 
 Rules for this page:
 
-- Every made-up value comes from `chance` in `live/simulate.ts`, by a place's own key, the time and the scenario, and
+- Every made-up value comes from `chance` in `live/day.ts`, by a place's own key, the time and the scenario, and
   each legend title says **(simulated)**. Keep that wording. Put a real feed beside it as a choice, as the Library's
   times are, never mixed into it.
 - People in offices are **Person 012**, never a name, and the panel says that they are not whoever has the office. Do

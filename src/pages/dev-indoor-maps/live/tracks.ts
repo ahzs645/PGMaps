@@ -5,7 +5,7 @@
 import type { CampusStats, StatPlace, StatProfile, StatWalk } from '../campusStatsTypes'
 import { statPace } from '../campusStatsTypes'
 import { type FloorLine, type Storey } from '../mapFloors'
-import { chance } from './simulate'
+import { chance } from './day'
 
 type Point = FloorLine['points'][number]
 /** One stretch on one floor, with the seconds at which it starts and ends. */

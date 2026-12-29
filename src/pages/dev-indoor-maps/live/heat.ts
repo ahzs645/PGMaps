@@ -4,7 +4,7 @@
  */
 import type { FloorScene } from '../mapFloors'
 import { drawingColours } from '../presentation'
-import { shownBytes } from './roomFill'
+import { codeAt, lightOf, shownBytes } from './roomFill'
 
 export interface HeatSample {
   at: readonly number[]
@@ -54,10 +54,7 @@ export function heatField(samples: readonly HeatSample[], { blend, reach }: Pick
 }
 
 export function heatColour(stops: HeatRamp['stops']) {
-  const list = stops.map(({ value, colour }) => ({
-    value,
-    rgb: [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16) / 255),
-  }))
+  const list = stops.map(({ value, colour }) => ({ value, rgb: lightOf(colour) }))
   return (value: number): readonly number[] => {
     const next = list.findIndex((stop) => stop.value > value)
     if (next === 0) return list[0].rgb
@@ -80,9 +77,8 @@ function surfaceOf(scene: FloorScene, dark: boolean): Surface {
   const known = surfaces.get(scene)
   if (known) return known
   const { positions: p, colours, indices, depth = 0, plain, frame } = scene
-  const code = (list: Uint8Array, i: number) => (list[i] << 16) | (list[i + 1] << 8) | list[i + 2]
   const wanted = shownBytes([drawingColours.walkway, drawingColours.rooms.other], dark)
-  const takes = new Set([code(wanted, 0), code(wanted, 3)])
+  const takes = new Set([codeAt(wanted, 0), codeAt(wanted, 3)])
   const corners: number[] = []
   const longest = LONGEST * frame.metre
   const cut = (a: readonly number[], b: readonly number[], c: readonly number[]) => {
@@ -103,7 +99,7 @@ function surfaceOf(scene: FloorScene, dark: boolean): Surface {
   const lift = OVER * frame.metre
   for (let i = depth; i < plain; i += 3) {
     const [a, b, c] = [3 * indices[i], 3 * indices[i + 1], 3 * indices[i + 2]]
-    if (!takes.has(code(colours, a))) continue
+    if (!takes.has(codeAt(colours, a))) continue
     const level = Math.max(p[a + 2], p[b + 2], p[c + 2]) - Math.min(p[a + 2], p[b + 2], p[c + 2])
     if (level > 0.02 * frame.metre) continue
     const area = (p[b] - p[a]) * (p[c + 1] - p[a + 1]) - (p[c] - p[a]) * (p[b + 1] - p[a + 1])

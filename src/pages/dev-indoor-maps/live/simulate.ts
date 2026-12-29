@@ -5,32 +5,19 @@
  * clock and no random numbers.
  */
 import type { CampusStats, StatPlace, StatPoint } from '../campusStatsTypes'
-import { type Storey } from '../mapFloors'
+import type { Storey } from '../mapFloors'
 import type { XY } from '../walking'
 import type { LiveBuilding } from './buildings'
+import { chance, type Minutes } from './day'
 import { during, emptied, near, unpowered, type Story } from './scenario'
 
-/** A steady number from 0 up to 1 for a name. */
-export function chance(...parts: (string | number)[]) {
-  let hash = 0x811c9dc5
-  for (const char of parts.join('|')) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193)
-  // Names that differ only at the end would otherwise be close together.
-  hash = Math.imul(hash ^ (hash >>> 15), 0x2c1b3c6d)
-  hash = Math.imul(hash ^ (hash >>> 12), 0x297a2d39)
-  return ((hash ^ (hash >>> 15)) >>> 0) / 2 ** 32
-}
 const pick = <T>(list: readonly T[], ...parts: (string | number)[]) => list[Math.floor(chance(...parts) * list.length)]
 /** So many of a list, spread through it by their names. */
 const some = <T>(list: readonly T[], count: number, key: (item: T) => string, salt: string) =>
   [...list].sort((a, b) => chance(salt, key(a)) - chance(salt, key(b))).slice(0, count)
 
-const idOf = ({ storey, key }: StatPlace) => storey + '/' + key
-
-/** Minutes after midnight. */
-export type Minutes = number
-export const DAY = { from: 7 * 60, to: 22 * 60 } as const
-export const clockText = (minutes: Minutes) =>
-  Math.floor(minutes / 60) + ':' + String(Math.floor(minutes % 60)).padStart(2, '0')
+/** One name for a room or a door in the whole campus: a key alone is only good on its floor. */
+export const idOf = ({ storey, key }: StatPlace) => storey + '/' + key
 
 // Doors
 
@@ -44,13 +31,13 @@ export interface LiveDoorPlace {
   at: XY
   outside: boolean
 }
-export interface DoorReading {
+interface DoorReading {
   status: DoorStatus
   lock: string
   battery?: number
   checked: number
 }
-const NIGHT = [7 * 60 + 15, 21 * 60] as const
+const OPEN = [7 * 60 + 15, 21 * 60] as const
 export function doorReading(
   { key, outside, at: point }: Pick<LiveDoorPlace, 'key' | 'outside' | 'at'>,
   at: Minutes,
@@ -63,7 +50,7 @@ export function doorReading(
   const roll = chance('door', key, turn)
   const [open, closed] = outside ? [0.35, 0.85] : [0.3, 0.72]
   let status: DoorStatus = roll < open ? 'open' : roll < closed ? 'closed' : 'locked'
-  if (at < NIGHT[0] || at >= NIGHT[1]) status = 'locked'
+  if (at < OPEN[0] || at >= OPEN[1]) status = 'locked'
   // An alarm shuts every door and unlocks it. Without power a lock that needs it lets go.
   else if (story.id === 'fire' && during(story, at)) status = outside ? 'open' : 'closed'
   else if (lock !== 'Key' && status === 'locked' && unpowered(story, at, { at: point })) status = 'closed'
@@ -385,6 +372,15 @@ export function sightOf(points: readonly (readonly number[])[]): Sight | undefin
   }
   return best
 }
+/** What a working camera sees of the plan: its middle in degrees clockwise from up the plan, its angle and metres. */
+export const viewOf = ({ sight, online }: Device, { reach }: Pick<LiveBuilding, 'reach'>) =>
+  sight && online
+    ? {
+        facing: (Math.atan2(sight.to[0] - sight.from[0], sight.from[1] - sight.to[1]) * 180) / Math.PI,
+        angle: FIELD_OF_VIEW,
+        reach: Math.min(13, reach / 2),
+      }
+    : undefined
 const cameras = new WeakMap<object, Map<Storey, { key: string; sight: Sight }[]>>()
 /** Places for cameras: hallways by the doors and lifts of a floor, none two in the same spot. */
 export function camerasOf(stats: CampusStats, storey: Storey) {
@@ -440,5 +436,3 @@ export function kitOf(stats: Pick<CampusStats, 'rooms' | 'targets'>, storey: Sto
     ...apart('standpipe', stairs.length ? stairs : lifts),
   ]
 }
-/** Which way a camera looks, in degrees clockwise from up the plan. */
-export const facingOf = ({ from, to }: Sight) => (Math.atan2(to[0] - from[0], from[1] - to[1]) * 180) / Math.PI

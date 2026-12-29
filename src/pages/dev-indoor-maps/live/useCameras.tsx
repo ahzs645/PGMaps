@@ -7,7 +7,7 @@ import { CameraWall } from './CameraWall'
 import { deviceColour, offline } from './liveColours'
 import type { LiveMark } from './livePaint'
 import { nothing, type LiveContext, type LiveMode } from './modes'
-import { devicesOf, facingOf, FIELD_OF_VIEW, witness } from './simulate'
+import { devicesOf, viewOf, witness } from './simulate'
 
 /** Made-up cameras in the hallways, with a picture of the floor's own drawing from each. */
 export function useCameras({ active, campus, stats, building, story, at, floor, view, lookAt }: LiveContext): LiveMode {
@@ -40,10 +40,7 @@ export function useCameras({ active, campus, stats, building, story, at, floor, 
           colour: camera.online ? deviceColour.camera : offline,
           chosen: camera === chosen,
           label: camera === chosen ? camera.name : undefined,
-          view:
-            camera.online && camera.sight
-              ? { facing: facingOf(camera.sight), angle: FIELD_OF_VIEW, reach: Math.min(13, building.reach / 2) }
-              : undefined,
+          view: viewOf(camera, building),
         }),
       ),
     }),

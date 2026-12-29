@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DAY, type Minutes } from './simulate'
+import { DAY, type Minutes } from './day'
 
 const STEP = 5
 /** The page's own time of day, five minutes at a time. It starts where the scenario does, whatever the real one is. */

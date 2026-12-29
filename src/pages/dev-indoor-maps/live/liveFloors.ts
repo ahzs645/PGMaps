@@ -20,7 +20,7 @@ interface Drawn {
   uploaded?: boolean
 }
 
-export interface LiveFloors extends CustomLayerInterface {
+interface LiveFloors extends CustomLayerInterface {
   setScene(scene: FloorScene): void
   /** Fills over the rooms, as `roomFill` makes them. */
   setFill(floor: Storey, fill: Float32Array | undefined): void
@@ -33,7 +33,7 @@ export interface LiveFloors extends CustomLayerInterface {
   moving(): boolean
 }
 
-export function liveFloors(id: string, { floors: floors, start, gap: gap }: LiveBuilding): LiveFloors {
+export function liveFloors(id: string, { floors, start, gap }: LiveBuilding): LiveFloors {
   let map: MapGL | undefined
   let gl: WebGL2RenderingContext | undefined
   const drawn = new Map<Storey, Drawn>()

@@ -1,24 +1,18 @@
 import type { Map as MapGL } from 'maplibre-gl'
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useReducedMotion } from '@pgmaps/geo-toolkit/ui/motion'
 import { Map, MapControls, useMap } from '@/components/ui/map'
-import { notAsked } from '@/lib/state/reads'
-import { useRead } from '@/lib/state/web/hooks'
-import type { readFacilityFloors } from '../visitorFloors'
 import { fitCampus, original } from '../alignment'
-import type { Campus, Floor } from '../campus'
-import type { FacilityLevel } from '../facilityRoutes'
+import type { Campus } from '../campus'
 import { campusFlight } from '../campusFlight'
 import type { StatPoint } from '../campusStatsTypes'
 import { pointOnFloor, type RoomTint } from '../campusStatsView'
 import { FitButton, FitSlot } from '../FitButton'
 import { drawOverlay, labelFades, surface } from '../floorOverlay'
 import {
-  facilityFloorScene,
-  mainFloorScene,
   storeyElevation,
   storeyName,
   venueFrame,
-  venueOf,
   type DoorDisplay,
   type FloorScene,
   type Frame,
@@ -26,7 +20,6 @@ import {
 } from '../mapFloors'
 import { drawingAppearance } from '../presentation'
 import { mapScale, type LabelRank, type RoomLabel } from '../roomLabels'
-import { floorAtom, interiorAtom } from '../state/web'
 import type { XY } from '../walking'
 import { middleOf, type LiveBuilding } from './buildings'
 import { heatFill, type HeatRamp, type HeatSample } from './heat'
@@ -34,13 +27,10 @@ import { frameLive, zoomFor, type LiveView } from './liveCamera'
 import { liveFloors } from './liveFloors'
 import { liveHit, paintLive, type LiveHits, type LivePicture } from './livePaint'
 import { plainRooms, roomFill } from './roomFill'
+import { useFloorScene, type ScenePlan } from './useFloorScene'
 
-type Drawing = Parameters<typeof mainFloorScene>[1]
-type Interiors = ReturnType<typeof readFacilityFloors>
-const later = notAsked<Drawing, Error>('indoor-maps:live-floor-idle')
 const doors: DoorDisplay = { showRooms: true, framePassages: true }
 const WASH = 'unbc-live-wash'
-const interiors = notAsked<Interiors, Error>('indoor-maps:live-interiors-idle')
 
 /** What a press on the live map was on. A room comes with the point pressed. */
 export type LivePress = { mark: string } | { door: string } | { floor: Storey } | { room?: string; point: StatPoint }
@@ -58,7 +48,7 @@ export interface LiveHeat {
   samples: ReadonlyMap<string, readonly HeatSample[]>
 }
 
-export interface LiveMapProps {
+interface LiveMapProps {
   campus: Campus
   building: LiveBuilding
   floor: Storey
@@ -108,33 +98,23 @@ export function LiveMap({ children, ...props }: LiveMapProps) {
   )
 }
 
-type Plan = [campus: Campus, frame: Frame, dark: boolean]
-function useScene(storey: Storey | undefined, wanted: boolean, ...[campus, frame, dark]: Plan) {
-  const main = !!storey && venueOf(storey) === 'main'
-  const own = useRead(wanted && main ? floorAtom(storey as Floor) : later)
-  const others = useRead(wanted && storey && !main ? interiorAtom : interiors)
-  const plan = main ? undefined : others.data?.buildings.flatMap((b) => b.floors).find(({ id }) => id === storey)
-  const drawing = own.data
-  const scene = useMemo(() => {
-    if (!storey) return undefined
-    if (plan) return plainRooms(facilityFloorScene(storey as FacilityLevel, plan, frame, dark, doors), dark)
-    return drawing && main
-      ? plainRooms(mainFloorScene(storey as Floor, drawing, campus.directory, frame, dark, doors), dark)
-      : undefined
-  }, [storey, main, plan, drawing, campus, frame, dark])
-  return { floor: storey, scene, error: main ? own.error : others.error }
+type Plan = Omit<ScenePlan, 'doors'>
+function usePlainScene(floor: Storey | undefined, wanted: boolean, plan: Plan) {
+  const { scene, error } = useFloorScene(floor, wanted, { ...plan, doors })
+  const { dark } = plan
+  return { floor, scene: useMemo(() => scene && plainRooms(scene, dark), [scene, dark]), error }
 }
 /** All the floors' drawings: the one on show first, and the others as soon as it is here. */
-function useScenes(floors: readonly Storey[], chosen: Storey, ...plan: Plan) {
+function useScenes(floors: readonly Storey[], chosen: Storey, plan: Plan) {
   const [rest, setRest] = useState(false)
   const wants = (floor: Storey | undefined) => rest || floor === chosen
   // No building has more than five.
   const all = [
-    useScene(floors[0], wants(floors[0]), ...plan),
-    useScene(floors[1], wants(floors[1]), ...plan),
-    useScene(floors[2], wants(floors[2]), ...plan),
-    useScene(floors[3], wants(floors[3]), ...plan),
-    useScene(floors[4], wants(floors[4]), ...plan),
+    usePlainScene(floors[0], wants(floors[0]), plan),
+    usePlainScene(floors[1], wants(floors[1]), plan),
+    usePlainScene(floors[2], wants(floors[2]), plan),
+    usePlainScene(floors[3], wants(floors[3]), plan),
+    usePlainScene(floors[4], wants(floors[4]), plan),
   ]
   const { scene, error } = all.find(({ floor }) => floor === chosen)!
   if (scene && !rest) setRest(true)
@@ -161,7 +141,7 @@ function Floors({
   frame,
 }: Omit<LiveMapProps, 'children'> & { frame: Frame }) {
   const { map, isLoaded } = useMap()
-  const { scenes, error, loading } = useScenes(building.floors, floor, campus, frame, dark)
+  const { scenes, error, loading } = useScenes(building.floors, floor, { campus, frame, dark })
   const [layer] = useState(() => liveFloors('unbc-live-floors', building))
   const [names] = useState(() => new globalThis.Map(building.floors.map((f) => [f as string, storeyName(f)])))
   const [flight] = useState(() => campusFlight())
@@ -169,6 +149,7 @@ function Floors({
   const hits = useRef<LiveHits>([])
   const repaint = useRef<() => void>(() => {})
   const apart = view === 'stacked'
+  const still = useReducedMotion()
   const report = useEffectEvent(() => onFloors?.(error ?? undefined, loading))
   useEffect(() => report(), [error, loading])
 
@@ -209,8 +190,8 @@ function Floors({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new list every time, of the same scenes
   }, [layer, tint, heat, dark, ...scenes])
   useEffect(() => {
-    layer.show(floor, apart, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  }, [layer, floor, apart])
+    layer.show(floor, apart, still)
+  }, [layer, floor, apart, still])
   useEffect(() => {
     if (!map || !isLoaded) return
     const wash = () => {

@@ -9,8 +9,8 @@ import { planRound } from './incident'
 import { priorityColour, priorityName, youColour } from './liveColours'
 import { LiveDetail } from './LiveDetail'
 import type { LiveMark } from './livePaint'
-import type { LiveContext, LiveMode } from './modes'
-import { nothing } from './modes'
+import { numberOf } from './liveRooms'
+import { nothing, type LiveContext, type LiveMode } from './modes'
 import { priorities, workOrders } from './simulate'
 
 const orders = [
@@ -117,7 +117,7 @@ export function useWork({ active, stats, building, story, lookAt }: LiveContext)
           />
           {round.missed.length > 0 && (
             <InlineAlert tone="warning">
-              No mapped walk reaches {round.missed.map(({ place }) => place.number ?? place.name).join(', ')}.
+              No mapped walk reaches {round.missed.map(({ place }) => numberOf(place)).join(', ')}.
             </InlineAlert>
           )}
         </SidebarSection>
@@ -134,7 +134,7 @@ export function useWork({ active, stats, building, story, lookAt }: LiveContext)
               </span>
             }
             title={item.what}
-            subtitle={`${item.place.number ?? item.place.name} · ${storeyName(item.place.storey)}`}
+            subtitle={`${numberOf(item.place)} · ${storeyName(item.place.storey)}`}
             trailing={metresText(walk.metres)}
             selected={item.id === chosen}
             onClick={() => {
