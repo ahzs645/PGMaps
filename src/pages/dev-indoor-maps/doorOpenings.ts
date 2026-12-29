@@ -8,6 +8,11 @@ import type { FloorDetails } from './roomAreas'
 
 /** One doorway, from one jamb to the other. */
 export type Opening = readonly [XZ, XZ]
+/** A doorway and the height of its sill, in metres above the floor drawing's zero. */
+export interface Doorway {
+  line: Opening
+  sill: number
+}
 
 /** The drawing's own colours for a doorway's plate and for an outside door. */
 const [SILL, LEAF] = [0x9ecbf1, 0x83b9eb]
@@ -15,10 +20,10 @@ const [SILL, LEAF] = [0x9ecbf1, 0x83b9eb]
 const [LEAST, MOST] = [0.5, 12]
 
 /** The visitor draws a doorway as a plate of two triangles, from one side of the wall to the other. */
-function plates(drawing: IndoorDrawing, deepThresholds: readonly number[] = []): Opening[] {
+function plates(drawing: IndoorDrawing, deepThresholds: readonly number[] = []): Doorway[] {
   const deep = new Set(deepThresholds)
   const { positions: p, colors, indices } = drawing
-  const found: Opening[] = []
+  const found: Doorway[] = []
   for (let i = 0; i + 5 < indices.length; i += 3) {
     const [a, b, c, again, d, last] = Array.from(indices.subarray(i, i + 6), (n) => n * 3)
     if (colourAt(colors, a) !== SILL) continue
@@ -28,7 +33,7 @@ function plates(drawing: IndoorDrawing, deepThresholds: readonly number[] = []):
     const through = length(b) < length(d) !== deep.has(i) ? b : d
     const along = through === b ? d : b
     const middle = (j: number, k: number): XZ => [(p[j] + p[k]) / 2, (p[j + 2] + p[k + 2]) / 2]
-    found.push([middle(a, through), middle(along, c)])
+    found.push({ line: [middle(a, through), middle(along, c)], sill: p[a + 1] })
     i += 3
   }
   return found
@@ -36,7 +41,7 @@ function plates(drawing: IndoorDrawing, deepThresholds: readonly number[] = []):
 const colourAt = (colors: ArrayLike<number>, i: number) => (colors[i] << 16) | (colors[i + 1] << 8) | colors[i + 2]
 
 /** Doors to the outside are solid leaves in a colour of their own. Those that touch are one doorway. */
-function leaves({ positions: p, colors, indices }: IndoorDrawing): Opening[] {
+function leaves({ positions: p, colors, indices }: IndoorDrawing): Doorway[] {
   const parent = new Map<string, string>()
   const root = (key: string): string => {
     let at = key
@@ -45,6 +50,7 @@ function leaves({ positions: p, colors, indices }: IndoorDrawing): Opening[] {
     return at
   }
   const corners = new Map<string, XZ>()
+  const feet = new Map<string, number>()
   for (let i = 0; i < indices.length; i += 3) {
     if (colourAt(colors, indices[i] * 3) !== LEAF) continue
     const keys = Array.from(indices.subarray(i, i + 3), (n) => {
@@ -52,17 +58,22 @@ function leaves({ positions: p, colors, indices }: IndoorDrawing): Opening[] {
       const key = at.map((v) => Math.round(v * 50)).join()
       if (!parent.has(key)) parent.set(key, key)
       corners.set(key, at)
+      feet.set(key, Math.min(feet.get(key) ?? Infinity, p[n * 3 + 1]))
       return key
     })
     for (const key of keys.slice(1)) parent.set(root(key), root(keys[0]))
   }
-  const groups = new Map<string, XZ[]>()
+  const groups = new Map<string, { points: XZ[]; sill: number }>()
   for (const [key, at] of corners) {
-    const list = groups.get(root(key))
-    if (list) list.push(at)
-    else groups.set(root(key), [at])
+    const group = groups.get(root(key)) ?? { points: [], sill: Infinity }
+    groups.set(root(key), group)
+    group.points.push(at)
+    group.sill = Math.min(group.sill, feet.get(key)!)
   }
-  return [...groups.values()].map(longest).filter((line) => line !== undefined)
+  return [...groups.values()].flatMap(({ points, sill }) => {
+    const line = longest(points)
+    return line ? [{ line, sill }] : []
+  })
 }
 /** The line down the middle of a long thin shape. */
 function longest(points: readonly XZ[]): Opening | undefined {
@@ -89,27 +100,34 @@ function longest(points: readonly XZ[]): Opening | undefined {
   return best && best.depth < 0.6 ? best.line : undefined
 }
 
-/** Every doorway drawn on one of the main building's floors. */
-export function mainOpenings(drawing: IndoorDrawing & { details?: FloorDetails }): Opening[] {
+/**
+ * Every doorway drawn on one of the main building's floors. The cutaway's heights are from Floor 1's slab, which is
+ * `slab` metres above this drawing's zero.
+ */
+export function mainDoorways(drawing: IndoorDrawing & { details?: FloorDetails }, slab = 0): Doorway[] {
   const { details } = drawing
-  const found = new Map<string, Opening>()
+  const found = new Map<string, Doorway>()
   const cutaway = details?.mesh
-  for (const line of [
+  const raised = (doorways: Doorway[]) => doorways.map(({ line, sill }) => ({ line, sill: sill + slab }))
+  for (const doorway of [
     ...plates(drawing, details?.deepThresholds),
-    ...(cutaway ? plates(cutaway) : []),
+    ...raised(cutaway ? plates(cutaway) : []),
     ...leaves(drawing),
-    ...(cutaway ? leaves(cutaway) : []),
+    ...raised(cutaway ? leaves(cutaway) : []),
   ]) {
+    const { line } = doorway
     const width = Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1])
     // A plate has an upper cap and a lower one.
     const key = line
       .map((end) => end.map((n) => n.toFixed(1)).join())
       .sort()
       .join()
-    if (width > LEAST && width < MOST && !found.has(key)) found.set(key, line)
+    if (width > LEAST && width < MOST && !found.has(key)) found.set(key, doorway)
   }
   return [...found.values()]
 }
+export const mainOpenings = (drawing: Parameters<typeof mainDoorways>[0]): Opening[] =>
+  mainDoorways(drawing).map(({ line }) => line)
 
 /** A plan's doors are upright panels, each of two triangles from jamb to jamb. */
 export const panelOpenings = (doors: readonly number[]): Opening[] =>

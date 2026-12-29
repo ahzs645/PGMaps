@@ -26,11 +26,16 @@ import { heatFill, type HeatRamp, type HeatSample } from './heat'
 import { frameLive, zoomFor, type LiveView } from './liveCamera'
 import { liveFloors } from './liveFloors'
 import { liveHit, paintLive, type LiveHits, type LivePicture } from './livePaint'
+import { doorPanels } from './doorPanels'
+import { floorsOnly } from './floorsOnly'
 import { plainRooms, roomFill } from './roomFill'
 import { useFloorScene, type ScenePlan } from './useFloorScene'
 
-const doors: DoorDisplay = { showRooms: true, framePassages: true }
+/** Without the drawing's own panels: a door that stands here has a state. */
+const doors: DoorDisplay = { showRooms: true, framePassages: false }
 const WASH = 'unbc-live-wash'
+/** Pixels to a metre from which floors that are apart have the names of their rooms. */
+const NAMES = 4
 
 /** What a press on the live map was on. A room comes with the point pressed. */
 export type LivePress = { mark: string } | { door: string } | { floor: Storey } | { room?: string; point: StatPoint }
@@ -102,7 +107,7 @@ type Plan = Omit<ScenePlan, 'doors'>
 function usePlainScene(floor: Storey | undefined, wanted: boolean, plan: Plan) {
   const { scene, error } = useFloorScene(floor, wanted, { ...plan, doors })
   const { dark } = plan
-  return { floor, scene: useMemo(() => scene && plainRooms(scene, dark), [scene, dark]), error }
+  return { floor, scene: useMemo(() => scene && plainRooms(floorsOnly(scene, dark), dark), [scene, dark]), error }
 }
 /** All the floors' drawings: the one on show first, and the others as soon as it is here. */
 function useScenes(floors: readonly Storey[], chosen: Storey, plan: Plan) {
@@ -182,13 +187,20 @@ function Floors({
       if (!scene) continue
       const samples = heat?.samples.get(scene.storey)
       const colours = tint?.get(scene.storey)
-      layer.setFill(
-        scene.storey,
-        samples ? heatFill(scene, samples, heat!.ramp, dark) : colours?.size ? roomFill(scene, colours) : undefined,
+      const rooms = samples
+        ? heatFill(scene, samples, heat!.ramp, dark)
+        : colours?.size
+          ? roomFill(scene, colours)
+          : undefined
+      const panels = doorPanels(
+        scene,
+        (picture.doors ?? []).filter(({ storey }) => storey === scene.storey),
       )
+      // Only a mode without colours in its rooms has doors.
+      layer.setFill(scene.storey, rooms ?? (panels.length ? panels : undefined))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new list every time, of the same scenes
-  }, [layer, tint, heat, dark, ...scenes])
+  }, [layer, tint, heat, dark, picture.doors, ...scenes])
   useEffect(() => {
     layer.show(floor, apart, still)
   }, [layer, floor, apart, still])
@@ -268,20 +280,27 @@ function Floors({
     const { clientWidth, clientHeight } = map!.getCanvas()
     return layer.project(id as Storey, at, clientWidth, clientHeight)
   }
+  /** A name is not read through the floor above it. */
+  const inSight = (id: string, at: readonly number[]) => {
+    const point = project(id, at)
+    return point && !layer.covered(id as Storey, ...point) ? point : null
+  }
   const quiet = useMemo(() => new Set<LabelRank>(view === 'flat' ? ['number', 'detail'] : []), [view])
   const drawNames = useEffectEvent((context: CanvasRenderingContext2D, width: number, height: number) => {
     const scale = mapScale(map!.getZoom(), map!.getCenter().lat)
-    const states = apart
-      ? []
-      : layer.visible().map(({ floor: id, scene }) => ({
-          scene,
-          layer: { project: (at: readonly number[]) => project(id, at), room: () => undefined },
-          scale,
-          dark,
-          labels,
-          named,
-          without: quiet,
-        }))
+    // From afar the floors of a stack are too small for names of rooms.
+    const states =
+      apart && scale < NAMES
+        ? []
+        : layer.visible().map(({ floor: id, scene }) => ({
+            scene,
+            layer: { project: (at: readonly number[]) => inSight(id, at), room: () => undefined },
+            scale,
+            dark,
+            labels,
+            named,
+            without: quiet,
+          }))
     if (drawOverlay(context, width, height, states, fades).fading) map!.triggerRepaint()
   })
   const drawLive = useEffectEvent((context: CanvasRenderingContext2D, width: number, height: number) => {

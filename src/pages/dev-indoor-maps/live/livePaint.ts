@@ -4,7 +4,7 @@
  */
 import type { ClosedArea } from '../campusRules'
 import { hatchLines } from '../closedAreaView'
-import type { Opening } from '../doorOpenings'
+import type { Doorway } from '../doorOpenings'
 import { storeyElevation, type FloorLine, type FloorScene } from '../mapFloors'
 import type { XY } from '../walking'
 import { livePath, type LiveIcon } from './liveIcons'
@@ -35,11 +35,13 @@ export interface LiveMark {
   /** On the way to another floor. */
   climb?: { storey: string; at: readonly number[]; share: number }
 }
-interface LiveDoor {
+export interface LiveDoor {
   id: string
   storey: string
   at: XY
-  opening?: Opening
+  /** The doorway as it is drawn, with its sill above the floor's zero. `doorPanels` stands the door in it. */
+  doorway?: Doorway
+  open?: boolean
   colour: string
   chosen?: boolean
 }
@@ -84,6 +86,10 @@ interface PaintView {
   height: number
 }
 const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif'
+
+/** Pixels to a metre from which a door is large enough to see without a dot on it. */
+const PANELS = 5
+const middleOf = ([a, b]: Doorway['line']): XY => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
 
 const sizeOf = ({ chosen, small }: LiveMark) => (chosen ? 30 : small ? 17 : 23)
 
@@ -135,7 +141,12 @@ export function paintLive(context: CanvasRenderingContext2D, view: PaintView, pi
 
   for (const { areas } of pictures)
     for (const { storey, ring, colour } of areas ?? []) {
-      const points = ring.map((p) => on(storey, p, 0.12))
+      // Level, at the height of the floor or the room top in its middle: Floor 1 has slabs a metre apart.
+      const scene = scenes.get(storey)
+      if (!scene) continue
+      const middle = [0, 1].map((k) => ring.reduce((sum, p) => sum + p[k], 0) / ring.length)
+      const up = view.heightAt(scene, middle) - storeyElevation(scene.storey) + 0.02
+      const points = ring.map((p) => on(storey, p, up))
       if (points.includes(null) || !points.length) continue
       trace([...points, points[0]])
       context.globalAlpha = 0.16
@@ -144,7 +155,7 @@ export function paintLive(context: CanvasRenderingContext2D, view: PaintView, pi
       context.globalAlpha = 1
       for (const line of hatchLines(ring as ClosedArea['ring'], 1.6))
         stroke(
-          line.map((p) => on(storey, p, 0.12)),
+          line.map((p) => on(storey, p, up)),
           1.5,
           colour,
         )
@@ -172,15 +183,13 @@ export function paintLive(context: CanvasRenderingContext2D, view: PaintView, pi
     }
 
   for (const { doors } of pictures)
-    for (const { id, storey, at, opening, colour, chosen } of doors ?? []) {
-      const p = on(storey, at, 0.15)
+    for (const { id, storey, at, doorway, colour, chosen } of doors ?? []) {
+      const p = doorway
+        ? on(storey, middleOf(doorway.line), doorway.sill + (scale > PANELS ? 0.3 : 0.05))
+        : on(storey, at)
       if (!p || !seen(p, 0)) continue
-      // A door is drawn along its own doorway once that is long enough to see.
-      if (opening && scale > 5) {
-        const leaf = opening.map((end) => on(storey, end, 0.15))
-        stroke(leaf, chosen ? 9 : 6, halo)
-        stroke(leaf, chosen ? 6 : 3.5, colour)
-      } else {
+      // Close up the door itself stands in the drawing.
+      if (!doorway || scale <= PANELS) {
         context.beginPath()
         context.arc(p[0], p[1], chosen ? 6 : scale > 3 ? 3.2 : 2.2, 0, 2 * Math.PI)
         context.fillStyle = colour
