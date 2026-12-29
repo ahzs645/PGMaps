@@ -44,17 +44,25 @@ const STEP = 0.8
 /** As far as the outside wall of a raised floor is from its line at most. */
 const BESIDE = 0.7
 
+/** The walls under it in metres, with the middle, the way and the length of each, worked out once for all the pieces. */
+const raised = raisedWalls.map((wall) => {
+  const [x, z, toX, toZ] = wall.map((v) => v / 1000)
+  const [u, v] = [toX - x, toZ - z]
+  return { x, z, u, v, run: Math.hypot(u, v), middle: [x + u / 2, z + v / 2] }
+})
+
 /** Whether a piece of the outline of Floor 1 is where that floor stands higher. */
 function isRaised(ax: number, az: number, bx: number, bz: number) {
   const [x, z] = [(ax + bx) / 2, (az + bz) / 2]
   const long = Math.hypot(bx - ax, bz - az)
-  return raisedWalls.some((wall) => {
-    const [cx, cz, dx, dz] = wall.map((v) => v / 1000)
-    const [u, v] = [dx - cx, dz - cz]
-    const run = Math.hypot(u, v)
+  return raised.some((wall) => {
+    const { u, v, run, middle } = wall
+    // Most walls are nowhere near. This is asked half a million times as the floor opens.
+    if (Math.abs(x - middle[0]) > Math.abs(u) / 2 + BESIDE || Math.abs(z - middle[1]) > Math.abs(v) / 2 + BESIDE)
+      return false
     if (Math.abs((bx - ax) * v - (bz - az) * u) > 0.2 * long * run) return false
-    const t = Math.max(0, Math.min(1, ((x - cx) * u + (z - cz) * v) / run ** 2))
-    return Math.hypot(x - cx - t * u, z - cz - t * v) < BESIDE
+    const t = Math.max(0, Math.min(1, ((x - wall.x) * u + (z - wall.z) * v) / run ** 2))
+    return Math.hypot(x - wall.x - t * u, z - wall.z - t * v) < BESIDE
   })
 }
 

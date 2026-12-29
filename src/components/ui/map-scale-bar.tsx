@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useMap } from '@pgmaps/geo-toolkit/map/map-context'
+import { mapSize } from '@pgmaps/geo-toolkit/map/map-size'
 import { cn } from '@/lib/utils'
 import {
   defaultScale,
@@ -69,7 +70,7 @@ export function MapScaleBar({
     if (!map || !isLoaded) return
     function measure() {
       if (!map) return
-      const sample = scaleSample(map.getContainer().clientHeight, map.getPitch(), maxWidth, hideAbovePitch)
+      const sample = scaleSample(mapSize(map).height, map.getPitch(), maxWidth, hideAbovePitch)
       if (!sample) {
         setMetric(null)
         return

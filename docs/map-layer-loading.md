@@ -1715,6 +1715,7 @@ toolkit (`docs/toolkit-extraction.md`):
 | Image layer that takes pixels and a credit                            | `layers/canvas.tsx`, `layers/image-pixels.ts`                                                                  | `@/components/ui/map-layers`         |
 | Generated hatch as tiles (worker, area mask, `pgmaps-hatch` protocol) | `layers/hatch.tsx`, `layers/hatch-tile-renderer.ts`, `layers/hatch-tiles.worker.ts`, `patterns/hatch-tiles.ts` | `@/components/ui/map-layers`         |
 | `map.transform` for deck.gl on MapLibre 6                             | `map-transform.ts`, called by `useDeckOverlay`                                                                 | `@/components/ui/map-deck`           |
+| The map's size and whether its ground changed, for code run each frame or `idle` | `map-size.ts`, `map-ground.ts`                                                                      | the toolkit's own paths              |
 
 A change to any of these goes to the `ahzs645/geo-toolkit` repository first, through its CI, and
 then the submodule pointer moves. The toolkit has no component tests, so the hand-off's is here
