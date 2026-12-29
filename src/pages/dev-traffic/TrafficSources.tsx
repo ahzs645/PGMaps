@@ -197,9 +197,9 @@ export function TrafficSources({ db }: { db: Database }) {
         </section>
         <p>
           Rush hour and speed and length profiles come from the permanent Hwy 97 counter. The intersection and truck
-          surveys are historical observations from separate dates. The Ministry archives include encrypted and irregular
-          files. Only verified periods are displayed. Walking counts describe crossings and cycling counts describe
-          movements. The same person can appear more than once.
+          surveys are historical observations from separate dates. The survey notes identify counts recovered from 41
+          encrypted workbooks and explain corrections to printed totals. Only verified periods are displayed. Walking
+          counts describe crossings and cycling counts describe movements. The same person can appear more than once.
         </p>
         <p>
           For road safety, each mapped report is associated with the closest of 13 road sections within 75 m. A match

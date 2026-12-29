@@ -207,6 +207,23 @@ describe('Observed traffic history and active travel', () => {
     expect(studies(db, true).some((s) => s.id === '78')).toBe(true)
     expect(byApproach(activeRows(db, 'walk', '50'), 0, 0).map((r) => r.count)).toEqual([3, 0, 7, 4])
   })
+  it('keeps the extra hour of vehicle counts in Houston separate from the walking survey', () => {
+    const rows = query<Turn>(db, "SELECT * FROM turns WHERE study='86'")
+    expect(intervals(rows, 15)).toHaveLength(36)
+    expect(intervals(rows, 60).find((r) => r.start === 840)?.vehicles).toBe(731)
+    expect(movements(rows, 900, 15)[1].turn_left).toBe(6)
+    expect(movements(rows, 900, 15)[3].through).toBe(64)
+    expect(activeStudies(db, 'walk').find((s) => s.id === '86')).toMatchObject({ count: 54, periods: 32 })
+    expect(observedWindows(activeRows(db, 'walk', '86'), 60).some((r) => r.start === 840)).toBe(false)
+  })
+  it('uses the original Burns Lake crossing times and omits the empty vehicle sheets', () => {
+    const rows = activeRows(db, 'walk', '131')
+    expect(activeStudies(db, 'walk').find((s) => s.id === '131')).toMatchObject({ count: 389, periods: 17 })
+    expect(byApproach(rows, 0, 0).map((r) => r.count)).toEqual([21, 218, 140, 10])
+    expect(observedWindows(rows, 60).find((r) => r.start === 870)?.count).toBe(157)
+    expect(studies(db).some((s) => s.id === '131')).toBe(false)
+    expect(studies(db, true).some((s) => s.id === '131')).toBe(false)
+  })
   it('does not join morning and afternoon, or infer a missing quarter-hour', () => {
     const rows = activeRows(db, 'walk', 'pg-106-2008-04-07')
     expect(observedWindows(rows, 60).map((o) => o.start)).not.toContain(900)
