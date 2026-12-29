@@ -57,8 +57,72 @@ export const WINTER_NIGHT: WinterPalette = {
   contour: '#8fabd6',
 }
 
+/**
+ * The same map with the snow gone (`docs/ski-hills.md`, Summer): grass where the snow was, in the same three lights as
+ * the painted trail map. The names of the colours stay, as each is still the same ground.
+ */
+export const SUMMER: WinterPalette = {
+  snow: '#e6eecb',
+  groomed: '#f3f7e2',
+  groomedEdge: '#a7b888',
+  forest: '#86ad78',
+  scrub: '#c8dba8',
+  open: '#e6eecb',
+  ice: '#f4f8fb',
+  water: '#8cc4de',
+  waterText: '#266482',
+  road: '#f0e8d8',
+  roadCase: '#b7a88b',
+  building: '#dcc0a9',
+  buildingEdge: '#a08067',
+  place: '#3d5340',
+  shadow: 'rgba(52, 88, 66, 0.7)',
+  steep: 'rgba(92, 110, 66, 0.14)',
+  highlight: '#fffce8',
+  contour: '#7a6a3c',
+}
+export const SUMMER_GOLDEN: WinterPalette = {
+  ...SUMMER,
+  snow: '#f7e6bb',
+  groomed: '#fdf4dc',
+  groomedEdge: '#c7ab72',
+  forest: '#aca465',
+  scrub: '#dfcf96',
+  open: '#f7e6bb',
+  ice: '#f8ecea',
+  water: '#a5bfd0',
+  waterText: '#40607c',
+  road: '#f1dfc2',
+  roadCase: '#bb9d74',
+  building: '#dbb698',
+  buildingEdge: '#a27c5c',
+  place: '#5d4d33',
+  shadow: 'rgba(104, 76, 120, 0.66)',
+  steep: 'rgba(140, 104, 104, 0.14)',
+  highlight: '#fff0c4',
+  contour: '#86683a',
+}
+
+/** What the picture of the trees is multiplied by in summer: the snow on their boughs comes out as sunlit green. */
+export const SUMMER_TREES = '#b4d992'
+
 /** What Field's picture of the trees is multiplied by at night, or their snow outshines the runs. */
 export const NIGHT_TREES = '#8297b4'
+
+export const SUMMER_NIGHT: WinterPalette = {
+  ...WINTER_NIGHT,
+  snow: '#304239',
+  groomed: '#c9d6cc',
+  groomedEdge: '#4b6155',
+  forest: '#14251e',
+  scrub: '#23352a',
+  open: '#304239',
+  place: '#a9bcb0',
+  steep: 'rgba(4, 12, 10, 0.2)',
+  highlight: 'rgba(166, 200, 186, 0.5)',
+  contour: '#93b29e',
+}
+export const SUMMER_NIGHT_TREES = '#627f68'
 
 const FOREST = ['wood', 'forest', 'nature_reserve', 'national_park', 'park', 'protected_area']
 const SCRUB = ['scrub', 'heath', 'wetland']

@@ -88,6 +88,35 @@ shading** (`pgmaps-ski-hills-relief`), which multiply the hill's own `shading`.
   `SkiForest.tsx` the woods and `SkiMapLayers.tsx` the groomed snow.
 - Under imagery there is no look to choose. The palettes are PGMaps' own, never a reference's.
 
+### Summer
+
+**Winter | Summer** in the sidebar (`season=summer`; winter without it) shows the same hill with the snow gone, on the ground map
+and the trail map. Walking and bike trails take the place of the ski runs. A summer hill is a `SkiHill` like any other
+(`summerHill`, `summer.ts`), so the list, search, details, table, profile, tours and both maps' layers are the winter ones.
+
+- **The trails** are OpenStreetMap's paths, footways, cycleways, bridleways and tracks on the hill and up to about 600 m past its
+  boundary, and any mountain coaster. `scripts/ski-hills/build_summer.py` keeps every named one and unnamed paths of 150 m or
+  more, and leaves out private ways, pavements, crossings and roads that are part of a ski run. Parts of one trail are joined,
+  the lower end first; a trail mapped as one way keeps its direction, and only it has arrows.
+- A rating is the trail's own mountain bike sign (`mtb:scale:imba`), which has the ski signs' shapes. A trail with none is
+  "Not rated", however steep. **Kind** says who a trail is for only as far as its tags do; otherwise it is only a trail. Nothing
+  says that a trail is open, dry or fit to use.
+- In the 29 December 2026 extract Revelstoke had 26 trails (17 named) and Otway 37. Hart and Troll had none, and the page says so.
+- **Lifts.** All of them are drawn, as they stand there all year. Which run in summer comes only from the resort's own page
+  (`summer` in `hills.json`, with the year, the source and the day it was read): at Revelstoke the gondola's two halves, for the
+  [2026 season](https://www.revelstokemountainresort.com/whats-happening/events/summer-opening-day). Only those move. For any
+  other lift the details say **Not known to run**.
+- **Looks.** Summer, Golden hour and Night (`SUMMER_LOOKS`), one for each light. The chosen look is one setting for both seasons:
+  Golden and Night stay chosen, and any other shows as Summer. The single trees are the winter ones multiplied by a green
+  (`SUMMER_TREES`), which turns the snow on their boughs into sunlit needles.
+- **The painted map** has summer pages in the same styles and lights, `<hill>-trail-map-summer….webp` with their own `.json`, made by
+  `build_trail_map.py --summer`. The view is chosen by the ski runs and the trails together. The ski runs stay open grass; above
+  the woods the ground turns to rock, and only the highest ground, far off, keeps its snow. The treeline is the hill's own where
+  its woods end on it, otherwise 1,750 m, a painter's figure and not a survey.
+- **Winter only:** the ride and route planner, the ski day, snow and weather, avalanche forecasts, falling snow, skiers, floodlights,
+  the closures report, sun hours, boundary signs and the poster. The address `show=ride` is always winter.
+- The switch keeps the camera and a chosen lift. The trail map holds the old picture until the new one is decoded.
+
 ### Snow and weather
 
 Open the cloud and sun button or visit `/dev/ski-hills?hill=troll&conditions=1`. The same controls work
@@ -373,6 +402,8 @@ python3 scripts/ski-hills/build_land.py otway
 uv run scripts/ski-hills/build_forest.py otway
 uv run scripts/ski-hills/build_horizon.py otway
 uv run scripts/ski-hills/build_trail_map.py otway
+python3 scripts/ski-hills/build_summer.py otway --refresh
+uv run scripts/ski-hills/build_trail_map.py otway --summer
 npm run ski:generate
 ```
 
@@ -456,6 +487,8 @@ uv run scripts/ski-hills/build_forest.py troll
 python3 scripts/ski-hills/build_land.py troll
 uv run scripts/ski-hills/build_horizon.py troll
 uv run scripts/ski-hills/build_trail_map.py troll
+python3 scripts/ski-hills/build_summer.py troll
+uv run scripts/ski-hills/build_trail_map.py troll --summer
 node scripts/ski-hills/field-map-images.mjs --write
 npm run ski:generate
 npm run ski:check
@@ -655,6 +688,7 @@ for choosing a launch hill, finding a run and managing saved hills.
 | Signs, difficulty badges, lift stations                   | Drawn on the map                                                                            | The same drawings, included as pictures                                                                    |
 | Moving lifts, riding up from a lift's details              | On both maps, with a switch; **Ride up** in a lift's details                                | Lines and stations only. A ride starts from a run; inside it any lift can be boarded                       |
 | Painted trail map, by day, sunset and night               | Trail map                                                                                   | In the hosted map                                                                                          |
+| Summer: walking and bike trails, green ground             | **Winter / Summer**, on both maps                                                           | In the hosted map                                                                                          |
 | Tours, falling snow, the map without its buttons          | On both maps                                                                                | In the hosted map                                                                                          |
 | Named peaks; a day's track replayed; saving a picture     | On both maps                                                                                | Named peaks in the hosted map only; no replay or picture                                                   |
 | Lights after dark and cabins in the ride                  | Ride settings                                                                               | The same lights, with the usual cabins. No choices                                                         |
@@ -973,7 +1007,7 @@ keys. The capture held no run, lift or boundary shapes.
 The day and night trail map, the moving lifts and the ride up from a lift's details were prompted by a capture of an
 Oberjoch ski map (Max Pfeiffer, munadi-ai.com), read on 28 December 2026. It has no licence to reuse either: behaviour only.
 So were the tours, the replayed day, the sunset pictures, falling snow, the names of peaks and places, the saved picture and
-the map without its buttons. It also names bus stops, which this page does not. The look of the lights after dark was matched
+the map without its buttons, and the summer map. It also names bus stops, which this page does not. The look of the lights after dark was matched
 by eye to its public page; the light itself is our own.
 
 ## Loading

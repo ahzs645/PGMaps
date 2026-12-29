@@ -223,7 +223,7 @@ export function SkiRelief({
         visible={winter}
         trees={trees}
         palette={look.palette}
-        dark={look.dark}
+        tint={look.trees}
       />
     </>
   )

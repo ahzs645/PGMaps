@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { cn } from '@/lib/utils'
-import { SKI_LOOKS, type LookId, type ReliefId, type SkiLook } from './looks'
+import { seasonLooks, type LookId, type ReliefId, type SkiLook } from './looks'
 import { LIFT_COLOR, RATINGS } from './skiHill'
 
 const RELIEFS = [
@@ -26,13 +26,15 @@ function LookPicture({ look: { palette, sky } }: { look: SkiLook }) {
   )
 }
 
-/** The winter map's colours and shading, inside the Layers panel: in its flow, as nothing there may open over it. */
+/** The map's colours and shading, inside the Layers panel: in its flow, as nothing there may open over it. */
 export function SkiLookOptions({
+  summer,
   look,
   onLook,
   relief,
   onRelief,
 }: {
+  summer: boolean
   look: LookId | null
   onLook: (look: LookId | null) => void
   relief: ReliefId
@@ -45,10 +47,10 @@ export function SkiLookOptions({
         <legend className="mb-1.5 font-semibold uppercase tracking-wide text-foreground">Map look</legend>
         <label className="mb-2 flex cursor-pointer items-center gap-2">
           <input type="radio" name={name} checked={look === null} onChange={() => onLook(null)} />
-          Follow theme · Winter or Night
+          Follow theme · {summer ? 'Summer' : 'Winter'} or Night
         </label>
         <div className="grid grid-cols-3 gap-1.5">
-          {SKI_LOOKS.map((option) => (
+          {seasonLooks(summer).map((option) => (
             <label
               key={option.id}
               className={cn(
