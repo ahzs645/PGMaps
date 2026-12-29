@@ -4819,6 +4819,45 @@ of the walks and the directions.
 **Ground the photos look over** shades it as one flat area, 14 m out from each photo (`photos/seenArea.ts`). It is off to start. It shows
 where no photo looks from near by. Walls are left aside, so a photo beside a building shades some of its inside as well.
 
+### Photos of one spot
+
+Click anything in a photo beside the model, in the model beside it, or in the first-person view with **Find photos**, and the
+sidebar lists every matched photo that shows that spot, the clearest first. A thing on the to-do list has **Find every photo that shows
+it**. The list can go by nearness or date, each small picture is cut out round the spot, and lines on the map go to where each
+photographer stood. The spot is in the address (`spot=lng,lat,height,floor` and the way its surface faces), so it can be shared.
+
+A photo counts only if nothing of the model stands between (`photos/sight.ts`, `photos/sightings.ts`). Each camera has a picture of how far it sees in the
+model, 128 pixels long, from `sight` in `walk/stage.ts`, with the lens off the middle where the photo's is. Glass and trees hide nothing. A rough camera may be 0.8 m out and a good one
+0.35 m, except when it looks at the surface from behind: then a wall 8 cm thick already hides it, or a poster would be found from
+the next room. Photos with only the phone's own place are left out: they are metres out, and may face another way.
+Each floor of the model has its own heights, so a spot is on one floor or outdoors, and only photos of the same one are asked.
+
+The list says how much a photo shows from the pixels a metre takes up there: under 60 is **From afar**, from 60 on **Its shape and
+parts**, from 200 on **Fine detail**. A slanted view counts for less.
+
+**Where to photograph next** does the opposite for one floor (`photos/gaps.ts`). From places 2.5 m apart along the halls it looks at the
+walls up to 10 m away, in patches of half a metre, and finds the patches that no matched photo shows at 60 pixels a metre or more. The
+twelve photos that would add the most are numbered on the map, and **Stand here** opens the first-person view there. Nobody is sent
+into a room, as it may be someone's. It is for indoors only: outdoors most photos had only the phone's place when it was made,
+so nearly all of campus would have counted as missing.
+
+### Many photos solved together
+
+A walk with GPS can be solved as one (tried on 29 December 2026 with 965 photos of a 15-minute walk outdoors at dusk). What worked, all
+with pycolmap (BSD) and the campus model, outside this repository:
+
+1. One global reconstruction. Its directions were good, but over the whole walk its places bent by tens of metres.
+2. The places solved again from those directions, with the phones' GPS as loose anchors, then adjusted together.
+3. Stretches of 36 photos, each fitted by itself to the walls and ground of the model. A camera is **proven** when two stretches
+   put it within half a metre of each other. The proven ones anchor the next round, and so on: 144, then 266, 324, 398, 488 and 540.
+
+What was not used in the fit agreed: the eye was 1.61 m over the model's ground (median), and 93% were between 1.0 and 2.1 m. The 21
+outside 0.9 to 2.4 m were left out, and the one of them that was looked at was wrong. The other photos looked at beside the model, nine of nine, lined
+up. All stay **rough** until a person has looked. Fitting photos to the solved courtyard alone did not work: both that were looked at were wrong.
+
+SPVLoc, InLoc and Semantic Rays were considered and not used: they place photos indoors, while nearly all that were left are outdoors, and
+SPVLoc's licence is for research only.
+
 ### How the information is stored
 
 The photos stay ordinary files in their owner's own folder, a Google Drive folder for instance. Beside them goes **one small
@@ -4932,7 +4971,14 @@ A script can make the list. Add its file like any other: `{"things": […]}`, a 
 ### On the map
 
 Blue photos were taken outdoors and orange ones indoors; grey ones have neither recorded. **Colours show** changes to how well
-each is placed. **All, Outdoors, Indoors** filters the map and the list together, and so do the search, the floor, the
+each is placed, or to how high it was taken (`photos/colourings.ts`): over the sea in bands of 4 m, or, outdoors, over the ground under the
+camera. The second says **Not measured** where the height was only taken to be a standing person's, from the phone's place or by hand.
+Indoors the height over the sea is that of the floor drawings, which stand 3 m apart, so on the upper floors it is up to 3 m low. An
+open photo has its height too.
+
+A click on a row of the legend hides those photos on the map and in the list, and another shows them again. **Indoors** and **Outdoors** stay
+hidden when the colours change; a band of heights is hidden only while its legend is there. **Show all** brings everything back.
+**All, Outdoors, Indoors** filters the map and the list together, and so do the search, the floor, the
 place and the collection.
 
 ### Find a photo's place

@@ -1,6 +1,6 @@
 /** One thing seen in photos: what it is, whether the map has it, where it is, and the photos that show it. */
 import { useId, type ReactNode } from 'react'
-import { ArrowLeft, MapPin, Spline } from 'lucide-react'
+import { ArrowLeft, Focus, MapPin, Spline } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FORM_INPUT_CLASS, FormField, SelectField } from '@/components/ui/form-field'
 import { KeyValueRows, SidebarSection } from '@/components/ui/map-panels'
@@ -20,6 +20,7 @@ export function ThingForm({
   onPicking,
   onChange,
   onPhoto,
+  onFind,
   onBack,
   children,
 }: {
@@ -31,6 +32,8 @@ export function ThingForm({
   onPicking: (picking?: Picking) => void
   onChange: (patch: Partial<Thing>) => void
   onPhoto: (id: string) => void
+  /** Looks through all the photos for the ones that show it. None while it has no place, or no floor is known. */
+  onFind?: () => void
   onBack: () => void
   /** What can be done with it: add it, or remove it. */
   children: ReactNode
@@ -159,7 +162,12 @@ export function ThingForm({
           />
         </SidebarSection>
       )}
-      <SidebarSection title={`Seen in · ${seen.length}`}>
+      <SidebarSection title={`Seen in · ${seen.length}`} className="space-y-2">
+        {onFind && (
+          <Button size="sm" variant="outline" onClick={onFind}>
+            <Focus /> Find every photo that shows it
+          </Button>
+        )}
         <ul className="grid grid-cols-3 gap-2">
           {seen.map(({ ref, photo }) => {
             const url = urls.get(ref)

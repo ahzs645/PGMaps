@@ -29,6 +29,7 @@ const toTop = (row: HTMLElement | null) => row?.scrollIntoView({ block: 'nearest
 
 export function PhotoDetails({
   photo,
+  over,
   url,
   busy,
   stepper,
@@ -56,6 +57,8 @@ export function PhotoDetails({
   onRemove,
 }: {
   photo: LibraryPhoto
+  /** Metres over the ground, where that was measured. */
+  over?: number
   url?: string
   busy: boolean
   /** The way to the photos before and after it. */
@@ -134,6 +137,14 @@ export function PhotoDetails({
                 }
               : null,
             phone?.error !== undefined ? { label: 'Phone’s place', value: `within about ${phone.error} m` } : null,
+            camera
+              ? {
+                  label: 'Height',
+                  value:
+                    `${over === undefined ? 'about ' : ''}${camera.altitudeMeters.toFixed(over === undefined ? 0 : 1)} m above sea level` +
+                    (over === undefined ? '' : `, ${over.toFixed(1)} m above the ground`),
+                }
+              : null,
             camera
               ? {
                   label: 'Lens',

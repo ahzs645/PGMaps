@@ -3,6 +3,7 @@
  * the sun's shadows round the viewer. It is loaded on demand, as it brings three.js.
  */
 import * as THREE from 'three'
+import type { LensShift } from '@/lib/photoMatching/photoPose'
 import type { ResolvedLight } from '@/lib/engines/conditions'
 import { GROUND_PERIOD, groundTile, type GroundKind } from '../groundTextures'
 import { patternShader } from '../materialPatterns'
@@ -640,13 +641,20 @@ export function createWalkStage(
     },
     /**
      * How far each pixel of a picture sees: metres straight from the eye, NaN for the sky, row by row from the top.
-     * The picture on the canvas stays as it is. `fov` is from top to bottom, and `roll` raises the right side.
+     * The picture on the canvas stays as it is. `fov` is from top to bottom, and `roll` raises the right side. The lens
+     * can look off the middle (`LensShift`).
      */
-    sight({ eye, bearing, pitch, roll }: Looking & { roll: number }, width: number, height: number, fov: number) {
+    sight(
+      { eye, bearing, pitch, roll, shiftX = 0, shiftY = 0 }: Looking & { roll: number } & LensShift,
+      width: number,
+      height: number,
+      fov: number,
+    ) {
       far ??= { plain: farness(), ground: farness(gone), target: new THREE.WebGLRenderTarget(1, 1) }
       far.target.setSize(width, height)
       setDown(eye)
       const eyes = new THREE.PerspectiveCamera(fov, width / height, 0.08, FARTHEST)
+      if (shiftX || shiftY) eyes.setViewOffset(width, height, -shiftX * width, -shiftY * width, width, height)
       const [turn, tilt] = [bearing, pitch].map((d) => (d * Math.PI) / 180)
       eyes.position.set(...eye)
       eyes.lookAt(
