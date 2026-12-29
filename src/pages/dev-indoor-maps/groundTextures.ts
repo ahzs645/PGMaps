@@ -208,6 +208,9 @@ const drawings = {
       .clouds(9, [0.04, 0.04, 0.04])
       .grain(0.08)
       .strew(5200, [0.02, 0.05], [0.015, 0.032], [[0.84, 0.86, 0.94], [1.02, 1, 0.97], [1.11, 1.13, 1.22], [0.93, 0.92, 0.94], [1.1, 1.06, 0.98]]), // prettier-ignore
+  /** Crushed pale stone, as round the table in the bus loop. */
+  chips: (roll) =>
+    new Sheet(fine, roll).clouds(9, [0.03, 0.03, 0.03]).grain(0.08).strew(5200, [0.02, 0.05], [0.015, 0.032], [[0.8, 0.81, 0.84], [1.12, 1.12, 1.12], [1.05, 1.06, 1.08], [0.92, 0.93, 0.95]]), // prettier-ignore
   grass: (roll) =>
     new Sheet(fine, roll)
       .clouds(7, [0.05, 0.03, 0.02])

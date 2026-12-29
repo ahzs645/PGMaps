@@ -81,15 +81,15 @@ it('says nothing about what they are', () => {
   for (const box of scenery.boxes) expect(Object.keys(box)).toEqual(['at', 'size', 'turn', 'colour', 'since'])
   expect(Object.keys(scenery)).toEqual([
     ...['format', 'polesSince', 'poles', 'boxes'],
-    ...['restSince', 'rails', 'stones', 'bollards', 'hedges', 'redSince', 'redPosts'],
+    ...['restSince', 'rails', 'stones', 'bollards', 'hedges', 'bushes', 'redSince', 'redPosts'],
   ])
 })
 
 it('leaves out in a past year what was not there yet', () => {
   const all = sceneryThings('simple')
-  const { poles, boxes, rails, stones, bollards, hedges, redPosts } = scenery
+  const { poles, boxes, rails, stones, bollards, hedges, bushes, redPosts } = scenery
   expect(all).toHaveLength(
-    [poles, boxes, rails, stones, bollards, hedges, redPosts, gardenThings('simple')].flat().length,
+    [poles, boxes, rails, stones, bollards, hedges, bushes, redPosts, gardenThings('simple')].flat().length,
   )
   // Only the log frame and the red posts came later.
   expect(sceneryThings('simple', 2024)).toHaveLength(all.length - 1 - redPosts.length)
