@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { CARRIER_IMAGES, carrierFeatures, clockSpeed, runningLifts } from './liftCarriers'
 import { drawing } from './mapSigns'
-import { LIFT_COLOR, type SkiHill } from './skiHill'
+import { LIFT_COLOR, movingLifts, type SkiHill } from './skiHill'
 import { width } from './trailPaint'
 import { useMovingMarks, type MovingMarks } from './useMovingMarks'
 
@@ -63,7 +63,7 @@ const IMAGES = { [CARRIER_IMAGES.gondola]: cabin, [CARRIER_IMAGES.chair]: chair,
 /** The chairs, cabins and bars going round on the hill's lifts. Mounted after `SkiMapLayers`, on either map. */
 export function SkiMovingLifts({ hill, onPicture }: { hill: SkiHill; onPicture: boolean }) {
   const marks = useMemo((): MovingMarks | null => {
-    const lifts = runningLifts(hill.lifts, onPicture)
+    const lifts = runningLifts(movingLifts(hill), onPicture)
     if (!lifts.length) return null
     return {
       id: 'ski-carriers',

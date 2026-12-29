@@ -1,6 +1,7 @@
 import type { StyleSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
-import { lookChanges, lookStyle, reliefShading, SKI_LOOKS, skiLook, skiRelief } from './looks'
+import { lookChanges, lookStyle, reliefShading, SKI_LOOKS, skiLook, skiRelief, SUMMER_LOOKS } from './looks'
+import { pictureLight } from './trailMap'
 import { WINTER, winterStyle } from './winterStyle'
 
 const base = {
@@ -40,14 +41,17 @@ describe('the map’s looks', () => {
     expect(reliefShading(0.24, skiRelief(null))).toBe(0.24)
     expect(reliefShading(0.9, 'strong')).toBe(1)
   })
-  it.each(SKI_LOOKS.map((look) => [look.label, look] as const))('%s can be read', (_, { palette }) => {
+  it.each([
+    ...SKI_LOOKS.map((look) => [look.label, look] as const),
+    ...SUMMER_LOOKS.map((look) => [`${look.label}, in summer,`, look] as const),
+  ])('%s can be read', (_, { palette }) => {
     expect(contrast(palette.place, palette.snow)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(palette.waterText, palette.snow)).toBeGreaterThanOrEqual(4)
     // The cut runs show as cuts: the woods and the snow are never close.
     expect(contrast(palette.forest, palette.snow)).toBeGreaterThan(1.3)
   })
   it('paints one look over another and back', () => {
-    for (const to of SKI_LOOKS) {
+    for (const to of [...SKI_LOOKS, ...SUMMER_LOOKS]) {
       const painted = structuredClone(lookStyle(base, SKI_LOOKS[0]))
       for (const { layer, property, value } of lookChanges(base, SKI_LOOKS[0], to)) {
         const paint = painted.layers.find(({ id }) => id === layer)!.paint as Record<string, unknown>
@@ -57,6 +61,16 @@ describe('the map’s looks', () => {
       expect(painted, to.label).toEqual(lookStyle(base, to))
       expect(lookChanges(base, to, to)).toEqual([])
     }
+  })
+  it('keeps the light over a change of season, and has one look for each light in summer', () => {
+    expect(SUMMER_LOOKS.map(pictureLight)).toEqual(['day', 'sunset', 'night'])
+    for (const { id } of SKI_LOOKS) {
+      expect(pictureLight(skiLook(id, true)), id).toBe(pictureLight(skiLook(id)))
+      expect(SUMMER_LOOKS).toContain(skiLook(id, true))
+    }
+    // The other season's own look is this one's first.
+    expect(skiLook('summer')).toBe(skiLook(null))
+    expect(skiLook(null, true).id).toBe('summer')
   })
   it('lights the road names on dark ground only', () => {
     const names = (id: string) => lookStyle(base, skiLook(id)).layers.at(-1)!.paint

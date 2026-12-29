@@ -1,5 +1,16 @@
 import type { LayerSpecification, SkySpecification, StyleSpecification } from 'maplibre-gl'
-import { WINTER, WINTER_NIGHT, winterStyle, type WinterPalette } from './winterStyle'
+import {
+  NIGHT_TREES,
+  SUMMER,
+  SUMMER_GOLDEN,
+  SUMMER_NIGHT,
+  SUMMER_NIGHT_TREES,
+  SUMMER_TREES,
+  WINTER,
+  WINTER_NIGHT,
+  winterStyle,
+  type WinterPalette,
+} from './winterStyle'
 
 /**
  * The looks a reader can choose for the winter map (`docs/ski-hills.md`, Map looks). A look colours the ground:
@@ -7,7 +18,7 @@ import { WINTER, WINTER_NIGHT, winterStyle, type WinterPalette } from './winterS
  * a colour there is a sign to be read. A look is chosen for every hill at once, never by a hill. DOM-free.
  */
 export const LOOK_IDS = ['winter', 'evergreen', 'golden', 'glacier', 'paper', 'night'] as const
-export type LookId = (typeof LOOK_IDS)[number]
+export type LookId = (typeof LOOK_IDS)[number] | 'summer'
 
 export interface SkiLook {
   id: LookId
@@ -16,6 +27,8 @@ export interface SkiLook {
   sky: SkySpecification
   /** Dark ground: names are lit, and the single trees are dimmed with it. */
   dark: boolean
+  /** What the picture of the single trees is multiplied by. */
+  trees?: string
 }
 
 const sky = (above: string, horizon: string, fog: string): SkySpecification => ({
@@ -116,7 +129,7 @@ const PAPER: WinterPalette = {
   contour: '#7d7f82',
 }
 
-const LOOKS: Record<LookId, SkiLook> = {
+const LOOKS: Record<(typeof LOOK_IDS)[number], SkiLook> = {
   winter: {
     id: 'winter',
     label: 'Winter',
@@ -158,12 +171,29 @@ const LOOKS: Record<LookId, SkiLook> = {
     palette: WINTER_NIGHT,
     sky: sky('#0d1526', '#2a3a58', '#2c3b56'),
     dark: true,
+    trees: NIGHT_TREES,
   },
 }
 export const SKI_LOOKS: readonly SkiLook[] = LOOK_IDS.map((id) => LOOKS[id])
 
-/** A stored look, or the first when it is missing or no longer offered. */
-export const skiLook = (id: string | null): SkiLook => SKI_LOOKS.find((look) => look.id === id) ?? LOOKS.winter
+/** Summer's looks, one for each light. Two keep a winter look's id, so evening and night stay chosen over the seasons. */
+export const SUMMER_LOOKS: readonly SkiLook[] = [
+  {
+    id: 'summer',
+    label: 'Summer',
+    palette: SUMMER,
+    sky: sky('#8fc4e8', '#eef6ee', '#f1f6e6'),
+    dark: false,
+    trees: SUMMER_TREES,
+  },
+  { ...LOOKS.golden, palette: SUMMER_GOLDEN, trees: SUMMER_TREES },
+  { ...LOOKS.night, palette: SUMMER_NIGHT, trees: SUMMER_NIGHT_TREES },
+]
+export const seasonLooks = (summer: boolean) => (summer ? SUMMER_LOOKS : SKI_LOOKS)
+
+/** A stored look, or the season's first when it is missing, no longer offered or the other season's. */
+export const skiLook = (id: string | null, summer = false): SkiLook =>
+  seasonLooks(summer).find((look) => look.id === id) ?? seasonLooks(summer)[0]
 
 /** How hard the slopes are shaded, times the hill's own `shading`. */
 export const RELIEF_IDS = ['soft', 'normal', 'strong'] as const

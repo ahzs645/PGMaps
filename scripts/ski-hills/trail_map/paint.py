@@ -1,4 +1,4 @@
-"""Paints a page: sky, snow, woods, roads and buildings, in one of the styles. Runs and lifts are drawn by the site."""
+"""Paints a page: sky, snow or grass, woods, roads and buildings, in one of the styles. Runs and lifts are drawn by the site."""
 
 import math
 
@@ -151,6 +151,113 @@ STYLES = {
 }
 
 
+# The same pages with the snow gone: grass on the slopes, bare rock above the woods (`rock`, `rocklit`) and snow left only
+# on the highest ground (`cap`). `grass` is what the ski runs are among the woods. Everything not named is the winter page's.
+SUMMER = {
+    "painted": dict(
+        lit="#dfe39a",
+        snow="#b3c873",
+        shade="#6f9a58",
+        deep="#3f6f52",
+        grass="#c3d67c",
+        floor="#4f7a4c",
+        rock="#8f9088",
+        rocklit="#d9d3c1",
+        cap="#f5f8fb",
+        far="#86a9b4",
+        farlit="#cfdcc4",
+        haze="#b4d0df",
+        sky=["#2c7cc6", "#8ac4ec", "#e2f0f4"],
+        foot="#cfdca6",
+        road="#d9cdb0",
+        roof=["#b5574a", "#8c4238"],
+        wall=["#c79f74", "#7f5c44"],
+        trees=[("#2a5c3c", "#5f9450", "#173c30"), ("#326544", "#74a55a", "#1c4434"), ("#235236", "#548a4a", "#14362c")],
+    ),
+    "simple": dict(
+        lit="#eef2d2",
+        snow="#e0eac0",
+        shade="#c2d6a4",
+        deep="#a6c191",
+        grass="#e6eec6",
+        floor="#b5cfa2",
+        rock="#c9c8bf",
+        rocklit="#ebe8de",
+        cap="#ffffff",
+        far="#c5d6d2",
+        farlit="#eef2e4",
+        haze="#dbe8ea",
+        sky=["#cbe3f3", "#dfeef6", "#f3f9f8"],
+        foot="#eef3dc",
+        road="#d3cab4",
+        roof=["#d59a8d", "#bd8276"],
+        wall=["#c9b59d", "#a08d79"],
+        trees=[("#7fac7c", "#97c08c", "#658f6a"), ("#8ab685", "#a3c995", "#6e9971")],
+    ),
+    "painted-night": dict(
+        lit="#4f6b66",
+        snow="#3a5550",
+        shade="#22393c",
+        deep="#12242c",
+        grass="#48645a",
+        floor="#152a2c",
+        rock="#3a465c",
+        rocklit="#66738c",
+        cap="#8d9fc2",
+        far="#263a55",
+        farlit="#475d78",
+        foot="#1a2c31",
+        road="#5a6268",
+        roof=["#5b4650", "#3f323d"],
+    ),
+    "simple-night": dict(
+        lit="#41584f",
+        snow="#374d47",
+        shade="#28393b",
+        deep="#1d2b31",
+        grass="#40574b",
+        floor="#20322f",
+        rock="#3d475a",
+        rocklit="#566074",
+        cap="#76859f",
+        foot="#1e2b30",
+        road="#626a70",
+        roof=["#6d5660", "#54434d"],
+    ),
+    "painted-sunset": dict(
+        lit="#f6d283",
+        snow="#cfb566",
+        shade="#8a8558",
+        deep="#565a56",
+        grass="#dcc06c",
+        floor="#5b6847",
+        rock="#96808a",
+        rocklit="#f0bf98",
+        cap="#ffe0c6",
+        foot="#e3cb95",
+        road="#dcbf9a",
+        roof=["#c0604a", "#8d4440"],
+        trees=[("#334f36", "#8b8a48", "#1e3830"), ("#3b5839", "#9b944e", "#233f34"), ("#2d4832", "#7e8044", "#1a322b")],
+    ),
+    "simple-sunset": dict(
+        lit="#faebc2",
+        snow="#ecdcac",
+        shade="#cdc29a",
+        deep="#afaa92",
+        grass="#f2e2b2",
+        floor="#bfbd94",
+        rock="#cbbcb8",
+        rocklit="#f3dccb",
+        cap="#fff2e6",
+        foot="#f7ebcf",
+        road="#dcc7ae",
+        roof=["#dba08c", "#c08577"],
+        trees=[("#96a57a", "#b5b985", "#7b8a6c"), ("#a1ae80", "#c0c18c", "#84926f")],
+    ),
+}
+SUMMER = {style: {**st, **SUMMER[style], "snowy": 0, "eave": 0.12} for style, st in STYLES.items()}
+
+
 def noise(shape, cell, rng):
     h, w = int(shape[0] / cell) + 3, int(shape[1] / cell) + 3
     a = Image.fromarray(rng.random((h, w)).astype(np.float32)).resize((int(w * cell), int(h * cell)), Image.BICUBIC)
@@ -286,7 +393,15 @@ class Ground:
         reach, cell = h.extent * 0.9, max(h.extent / 1200, 1.0)
         cuts, roads = Strokes(reach, cell), Strokes(reach, cell / 2)
         clear = max(26, 17 / p.k)
-        for r in h.whole["runs"]:
+        if h.summer:
+            for r in h.whole["runs"]:
+                for q in r["parts"]:
+                    cuts.line(h.local(q["line"]), clear * 0.45)
+            meadow = Strokes(reach, cell)
+            for r in h.whole["meadows"]:
+                for q in r["parts"]:
+                    meadow.line(h.local(q["line"]), clear * (0.55 if r["gladed"] else 1.2))
+        for r in h.whole.get("meadows", h.whole["runs"]):
             for q in r["parts"]:
                 cuts.line(h.local(q["line"]), clear * (0.55 if r["gladed"] else 1))
         for l in h.whole["lifts"]:
@@ -300,6 +415,9 @@ class Ground:
             cuts.shape(a.mean(0) + (a - a.mean(0)) * 1.8)
         g.cuts = cuts.raster(1.5)
         g.edge = lambda e, n: g.cuts.inside(e, n, 50)
+        if h.summer:
+            g.open = meadow.raster(3).at(g.e, g.n) * g.edge(g.e, g.n)
+            g.high = h.height(g.e, g.n) - h.treeline
         g.wood = h.woods(g.e, g.n, h.height(g.e, g.n)) * (1 - g.cuts.at(g.e, g.n) * g.edge(g.e, g.n))
         # The runs lit after dark, and the light that spills off them.
         lamps = Strokes(reach, cell)
@@ -385,7 +503,7 @@ def building(d, st, page, outline, high, dull):
     x, y, _ = v.project(a[:, 0], a[:, 1], np.full(len(a), z))
     X, Y = p.px(x) * p.SS, p.py(y) * p.SS
     up = np.clip(high * p.k * v.E * 0.8, 6, 20) * p.SS
-    snow = up * 0.4
+    snow = up * st.get("eave", 0.4)
     air = lambda q: tuple(int(c) for c in rgb(q) + (rgb(st["haze"]) - rgb(q)) * dull)
     lit, dark = [air(q) for q in st["wall"]]
     top, edge = [air(q) for q in st["roof"]]
@@ -409,7 +527,8 @@ def building(d, st, page, outline, high, dull):
 
 
 def paint(g, style):
-    st, p, v = STYLES[style], g.p, g.p.v
+    p, v, summer = g.p, g.p.v, g.p.h.summer
+    st = (SUMMER if summer else STYLES)[style]
     w, hh, SS = p.w, p.hh, p.SS
     rng = np.random.default_rng(7)
     color = lambda key: rgb(st[key])
@@ -423,6 +542,12 @@ def paint(g, style):
     img = mix(color("deep"), color("shade"), (lit * 3).clip(0, 1))
     img = mix(img, color("snow"), (lit * 2.6 - 0.75).clip(0, 1))
     img = mix(img, color("lit"), (lit * 3 - 2).clip(0, 1))
+    if summer:
+        img = mix(img, mix(color("grass") * 0.7, color("grass"), lit), (g.open * 0.75).clip(0, 1))
+        # Grass gives way to rock in patches rather than along one height, and the highest ground keeps its snow.
+        patch = (fbm((hh, w), 46, rng) - 0.5) * 420
+        img = mix(img, mix(color("rock") * 0.72, color("rocklit"), lit), ((g.high + patch) / 260).clip(0, 0.9))
+        img = mix(img, mix(color("cap") * 0.8, color("cap"), lit), ((g.high - 520 + patch * 1.3) / 160).clip(0, 0.92))
     img = mix(img, mix(color("floor") * 0.72, color("floor"), lit), (g.wood * 1.7 - 0.75).clip(0, 0.62))
     img = mix(img, color("road"), (g.road * 0.9).clip(0, 1))
     if "lamp" in st:

@@ -17,6 +17,7 @@ GAME = ROOT / "vendor/hart-ski-hill"
 DATA = ROOT / "src/pages/dev-ski-hills/data"
 CACHE = ROOT / "tmp/ski-hills/trail-map-tiles"
 MERC = 40_075_016.7
+TREELINE_M = 1750
 
 
 def mx(l):
@@ -90,10 +91,21 @@ def tile(z, x, y):
     return a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
 
 
+def in_summer(d):
+    """The hill with its summer trails for runs. The ski runs stay as `meadows`: clear of trees whatever the season."""
+    summer = json.loads((DATA / f"{d['id']}-summer.json").read_text())
+    d = {k: v for k, v in d.items() if k != "floodlights"}
+    return {**d, "osmDate": summer["osmDate"], "runs": summer["trails"], "areas": [], "meadows": d["runs"]}
+
+
 class Hill:
-    def __init__(h, name, only=None):
-        h.whole = d = json.loads((DATA / f"{name}.json").read_text())
+    def __init__(h, name, only=None, summer=False):
+        d = json.loads((DATA / f"{name}.json").read_text())
+        h.whole = d = in_summer(d) if summer else d
         h.id = name
+        h.summer = summer
+        if summer and not only:  # the whole hill's page shows the slopes as well as the trails
+            d = {**d, "runs": d["meadows"] + d["runs"]}
         if only:  # these runs alone choose the view
             d = {**d, "runs": [r for r in d["runs"] if r["id"] in only], "lifts": []}
         h.d = d
@@ -171,6 +183,9 @@ class Hill:
         ok = cnt > 200
         mid = (edge[1:] + edge[:-1]) / 2
         h.byheight = (mid[ok], (s_ / np.maximum(cnt, 1))[ok])
+        # Where the woods give out on this hill's own cover, going up; else about where they do in the central Interior.
+        thick = h.byheight[1] > 0.25
+        h.treeline = float(h.byheight[0][thick][-1]) if thick.any() and not thick[-1] else TREELINE_M
         return c
 
     def height(h, e, n):

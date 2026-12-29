@@ -5,7 +5,7 @@ import { fetchBytes } from '@/lib/fetchJson'
 import { coverPixels, readCoverBox, readForest, type Box } from './forest'
 import type { TreeSource } from './skiDestinations'
 import { treeLayer } from './treeLayer'
-import { NIGHT_TREES, type WinterPalette } from './winterStyle'
+import type { WinterPalette } from './winterStyle'
 
 const TREES = 'ski-trees'
 export const TREE_CREDIT = {
@@ -56,7 +56,7 @@ export function SkiForest({
   visible,
   trees,
   palette,
-  dark,
+  tint,
 }: {
   treeSource: TreeSource
   coverUrl: string
@@ -69,7 +69,8 @@ export function SkiForest({
   /** The single trees, over the cover. */
   trees: boolean
   palette: WinterPalette
-  dark: boolean
+  /** What the single trees are multiplied by. */
+  tint?: string
 }) {
   const { map, isLoaded } = useMap()
   const [woods, setWoods] = useState<Woods | null>(null)
@@ -91,14 +92,11 @@ export function SkiForest({
   const forest = useMemo(() => (woods && standing ? readForest(woods.trees.slice().buffer) : null), [woods, standing])
   useEffect(() => {
     if (!map || !isLoaded || !forest) return
-    map.addLayer(
-      treeLayer(TREES, forest, dark ? NIGHT_TREES : undefined),
-      map.getLayer(treesBeforeId) ? treesBeforeId : undefined,
-    )
+    map.addLayer(treeLayer(TREES, forest, tint), map.getLayer(treesBeforeId) ? treesBeforeId : undefined)
     return () => {
       if (map.getStyle() && map.getLayer(TREES)) map.removeLayer(TREES)
     }
-  }, [map, isLoaded, forest, dark, treesBeforeId])
+  }, [map, isLoaded, forest, tint, treesBeforeId])
 
   const corners = useMemo(() => {
     if (!woods) return null
