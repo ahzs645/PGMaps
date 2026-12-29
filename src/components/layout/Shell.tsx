@@ -13,6 +13,7 @@ interface ShellProps {
 
 export function Shell({ children }: ShellProps) {
   const corridor = useMatch('/dev/corridor')
+  const simulator = useMatch('/dev/michael-simulator')
   const [params] = useSearchParams()
   const inField = useMatch(SKI_PATH) && fieldMapHost(params)
   // One notification stack for the whole app, so notices from different pages stack instead of overlapping.
@@ -26,7 +27,7 @@ export function Shell({ children }: ShellProps) {
         >
           Skip to main content
         </a>
-        {!corridor && !inField && <Navbar />}
+        {!corridor && !simulator && !inField && <Navbar />}
         <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto focus:outline-none">
           {children}
         </main>

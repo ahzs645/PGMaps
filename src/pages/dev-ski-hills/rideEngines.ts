@@ -4,17 +4,15 @@
  * sidebar can name them.
  */
 
-import type { LiveEngineId } from '@/lib/engines/chooseEngine'
 import type { Conditions } from '@/lib/engines/conditions'
-import { LIVE_FRAMES, SCENE_MESHES } from '@/lib/engines/engineSession'
 
 export type RideProgress = { done: number; total: number }
 
-export const RIDE_ENGINES: readonly LiveEngineId[] = ['smartimposter']
-/** Frames in step, and the ride's own meshes moved by them. */
-export const RIDE_ENGINE_NEEDS: readonly string[] = [LIVE_FRAMES, SCENE_MESHES]
-/** The ride's own picture, as the road view names its own renderer. */
-export const RIDE_OWN_PICTURE = 'PGMaps'
+export {
+  MESH_ENGINES as RIDE_ENGINES,
+  MESH_REQUIREMENTS as RIDE_ENGINE_NEEDS,
+  OWN_RENDERER as RIDE_OWN_PICTURE,
+} from '@/lib/engines/meshPlayback'
 /** Where this browser keeps the person's choice. */
 export const RIDE_RENDERER_KEY = 'pgmaps-ski-ride-renderer'
 

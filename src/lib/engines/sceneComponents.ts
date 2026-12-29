@@ -1,4 +1,5 @@
 /** Additive v1 stand fields and capability-based compatibility. No DOM or network access. */
+import { packageSpeciesRecord, type PackageSpeciesId } from './packageSpecies'
 import type { ScenePackage } from './scenePackage'
 
 /** What `treeComponents` reads of a stem: the road view's `TreeInstance` (`src/pages/dev-forestry/forest.ts`) is one. */
@@ -100,7 +101,9 @@ function tableForEngine<T extends TreeTable>(table: T, capabilities: unknown): T
   const names: readonly string[] = !components
     ? LEGACY_PACKAGE_SPECIES
     : narrow
-      ? table.species.filter((name) => known!.includes(name))
+      ? // A small scene might contain only a newly added species, with
+        // none of its older equivalents. Resolve against the full palette.
+        known!
       : table.species
   const into: readonly string[] = fields ? table.fields : LEGACY_TREE_FIELDS
   const from = into.map((name) => table.fields.indexOf(name))
@@ -193,7 +196,10 @@ export function sceneForEngine(scene: ScenePackage, capabilities: unknown): Scen
       ? known
       : null
   const species = keep
-    ? Object.fromEntries(Object.entries(scene.species).filter(([name]) => keep.includes(name)))
+    ? {
+        ...packageSpeciesRecord(keep as readonly PackageSpeciesId[]),
+        ...Object.fromEntries(Object.entries(scene.species).filter(([name]) => keep.includes(name))),
+      }
     : scene.species
   const models =
     !scene.models || !keep

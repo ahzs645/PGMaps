@@ -390,6 +390,9 @@ src/pages/dev-forestry/summaryViewSwitch.ts
 src/pages/dev-forestry/terrainLines.ts
 src/pages/dev-forestry/treeFreeAreas.ts
 src/lib/trees/treeSprays.ts
+src/lib/trees/dryland.ts
+src/lib/trees/state/dryland.ts
+src/lib/trees/patches.ts
 src/pages/dev-forestry/via.ts
 src/pages/dev-forestry/viaDocument/*.ts
 src/pages/dev-forestry/viaReport/*.ts
@@ -987,3 +990,6 @@ src/lib/treeChange/mask.ts
 src/lib/treeChange/squares.ts
 src/lib/treeChange/vectorTile.ts
 src/lib/treeChange/wires.ts
+
+src/pages/dev-michael-simulator/core/*.ts
+src/pages/dev-michael-simulator/state/*.ts

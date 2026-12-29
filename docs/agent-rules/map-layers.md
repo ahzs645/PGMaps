@@ -4,6 +4,8 @@
 
 ## Map layer loading
 
+- Michael Simulator’s frame and trip maps use one local road source per map below the route. A change of frame, zoom or selected marker must reuse it. The clipped roads help identify scenery and stay out of route picking, travel estimates and camera fitting. Test the Tonopah view with `scripts/map-loading/setups/michael-frames.mjs`.
+
 - Traffic surveys share one point per location. Keep the source independent of the camera and time window. Changing a quarter-hour only changes the selected survey's figures. Test `/dev/traffic?view=active` with `scripts/map-loading/setups/traffic.mjs`.
 
 - The IEA explorer streams power lines as vector tiles. Leave the two fibre files and the hub file independent of the camera. Fetching them on each pan would reload the full networks and clear the map. Test with `scripts/map-loading/setups/iea-data-centres.mjs` after `npm run projects:iea`.

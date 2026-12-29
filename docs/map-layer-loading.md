@@ -195,6 +195,38 @@ Rules for a run:
 
 ## What was measured
 
+### Michael Simulator frame map, 29 December 2026
+
+The frame map and the route map share a static
+[OpenStreetMap road extract](../public/licenses/michael-roads/Field-references.md).
+MapLibre indexes the GeoJSON in its worker. The source stays independent of frame selection
+and playback. Major roads appear above zoom 7, dashed tracks above 9 and lighter roads
+and streets above 10. The local file contains 33,603 polylines in three classes and is
+791,586 bytes gzipped. The portable build embeds the same data.
+
+Run `scripts/map-loading/measure.mjs` with
+`--url 'http://127.0.0.1:42320/dev/michael-simulator?view=photos&t=1140'`,
+`--map '.mf-geo .maplibregl-map' --setup scripts/map-loading/setups/michael-frames.mjs`,
+`--layer roads-street --layer roads-track --layer roads-highway` and
+`--host roads.geojson --host openstreetmap.org --host geofabrik.de --host glyphs`.
+The setup uses public landmarks at Tonopah. It needs no footage or saved camera files.
+
+Software Chromium at 1400 × 900 started at zoom 14.5 in Tonopah. Before the roads
+were added it sampled 123, 24 and 35 frames of relief for the drag, zoom in and
+zoom out. The same gestures sampled 123, 21 and 34 frames of the isolated roads.
+Five more frames covered two changes of selection from the motel sign through
+the lobby to the cemetery. The map reused its road source. No frame lost the layer
+or went entirely blank, and the sampler recorded no tracked requests during these
+phases. Blank pixels between roads are expected. A second check from the default
+zoom of 12.8 also retained the road layers through all three gestures. These runs
+check continuity and requests only.
+
+A separate request trace recorded one local GeoJSON read on opening the map. Changing
+from the motel to the mill reused that source. Returning a 404 for the GeoJSON still
+left the relief, route and marker selection working. A standalone style check kept the
+same road source through seven changes of place and zoom with all external requests
+blocked.
+
 ### Traffic surveys, 28 December 2026
 
 At 122.77° W, 53.90° N and zoom 11.7, `setups/traffic.mjs` isolated the
@@ -1578,6 +1610,11 @@ Cancelling another 093B096 import left the four images and three numeric grids i
 ## Not built
 
 Known gaps, so nobody assumes they are covered.
+
+- Michael Simulator’s road extract covers just the trip corridor. Streets and tracks
+  can end at a clip boundary and quiet stretches can have no roads in view.
+  The map gives no directions or evidence of access. The continuity test covers an
+  area of Tonopah with known road detail.
 
 - Ski conditions use a hill's packaged terrain and a few weather samples. Turning or zooming the map
   cannot add forecast detail. The sun model ends at the edge of the terrain package.

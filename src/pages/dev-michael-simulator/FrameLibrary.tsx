@@ -1,0 +1,467 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useAtomValue } from '@effect/atom-react'
+import {
+  ArrowUpRight,
+  Navigation2,
+  ChevronLeft,
+  ChevronRight,
+  Clapperboard,
+  ImagePlus,
+  MapPin,
+  Pencil,
+  Plus,
+  ScanLine,
+  Video,
+} from 'lucide-react'
+import { PairMarks } from '@/components/photo-matching/PointPairs'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { CopyButton } from '@/components/ui/copy-button'
+import { MAX_POINT_PAIRS } from '@/lib/photoMatching/pointPairs'
+import { ConfirmRemoveButton } from '@/components/ui/confirm-remove'
+import { DialogShell } from '@/components/ui/dialog-shell'
+import { FORM_ROW_INPUT_CLASS, StyledSelect } from '@/components/ui/form-field'
+import { ZoomPan } from '@/components/ui/zoom-pan'
+import { failureText, settledSuccess } from '@/lib/state/results'
+import { useOwnedRun } from '@/lib/state/web/hooks'
+import { videoFrameAtom, keptCamerasAtom } from './state/frames'
+import type { Elevations } from './state/trip'
+import { clockText, replayAt } from './core/route'
+import { closestTime, frameTimes, matchTypes, references, type XY } from './core/observations'
+import { segmentMetres } from '@/lib/routeTools/geometry'
+import { frameTime } from './matching/camera'
+import { FrameClock } from './matching/FrameClock'
+import { FrameStrip } from './matching/FrameStrip'
+import { FrameFiles, MarkEditor, type Draft } from './matching/MarkEditor'
+import { Picture } from './matching/FrameView'
+import { PhotoMap } from './matching/PhotoMap'
+import { framePath, linksAt, pixelOf, type FrameLink } from './matching/links'
+import './matching/atlas.css'
+
+type Props = {
+  grid: Elevations | null
+  time: number
+  src: string
+  scale: number
+  sampleTimes?: number[]
+  links: readonly FrameLink[]
+  save: (items: readonly FrameLink[]) => void
+  onView: (time: number, key: string) => void
+  initialKey: string
+  onMatch: (time: number) => void
+  onSeek: (time: number) => void
+  openFile: () => void
+  onClose: () => void
+}
+const itemLabel = (t: number) =>
+  clockText(t) + (Number.isInteger(t) ? '' : '.' + String(Math.round(t * 1000) % 1000).padStart(3, '0'))
+const byTime = (a: number, b: number) => a - b
+
+export default function FrameLibrary({
+  time: opening,
+  src,
+  grid,
+  scale,
+  sampleTimes,
+  links,
+  save,
+  onView,
+  initialKey,
+  onMatch,
+  onSeek,
+  openFile,
+  onClose,
+}: Props) {
+  const linked = !!src && !sampleTimes
+  const saved = useAtomValue(keptCamerasAtom)
+  const [time, view] = useState(() => frameTime(opening, !!sampleTimes, sampleTimes))
+  const [choice, setChoice] = useState(initialKey)
+  const [focus, magnify] = useState(0)
+  const root = useRef<HTMLDivElement>(null)
+  const reveal = () => {
+    root.current?.scrollIntoView({ block: 'start' })
+  }
+  useEffect(() => onView(time, choice), [choice, onView, time])
+  const [draft, edit] = useState<Draft | null>(null)
+  const [frame, read] = useOwnedRun(videoFrameAtom)
+  const request = useMemo(() => ({ src, time: time * scale, width: 1280 }), [src, time, scale])
+  useEffect(() => {
+    if (src) read(request)
+  }, [src, request, read])
+  const loaded = settledSuccess(frame)
+  const pixels = loaded?.request === request ? loaded.pixels : null
+  const error = failureText(frame, 'Could not read the picture.')
+  const loc = replayAt(time)
+  const annotations = linksAt(links, time)
+  const times = useMemo(() => {
+    const times = sampleTimes ?? frameTimes
+    const extras = !sampleTimes
+      ? [opening, time, ...links.map((l) => l.time), ...saved.filter((c) => c.src === src).map((c) => c.time)]
+      : []
+    return [...new Set([...times, ...extras.map((t) => frameTime(t))])].sort(byTime)
+  }, [opening, src, time, links, saved, sampleTimes])
+  const options = useMemo(
+    () =>
+      times.map((t) => {
+        const found = references.filter((s) => s.time === t)
+        const personal = linksAt(links, t)
+        const titles = [...found.map((s) => s.title), ...personal.map((s) => s.title)]
+        const stop = replayAt(t).stop
+        const label = itemLabel(t) + ' · ' + (titles.join(' / ') || stop.name)
+        const searchText = [
+          label,
+          stop.name,
+          stop.kind,
+          ...found.flatMap((r) => [r.stop.name, r.stop.kind, r.map.label, r.place, r.group, matchTypes[r.kind]]),
+          ...personal.map((p) => p.use),
+        ].join(' ')
+        return { value: String(t), label, searchText }
+      }),
+    [links, times],
+  )
+  const selected = times.indexOf(time)
+  const go = useCallback(
+    (t: number, key = '') => {
+      root.current?.scrollIntoView({ block: 'start' })
+      magnify(0)
+      view(frameTime(t, !!sampleTimes, sampleTimes))
+      setChoice(key)
+      edit(null)
+    },
+    [sampleTimes],
+  )
+  const built = references.filter((ref) => ref.time === time)
+  const ref = built.find((ref) => ref.key === choice) ?? built[0]
+  const own = annotations.find((item) => item.id === choice) ?? (ref ? undefined : annotations[0])
+  const marks = [
+    ...built.map((r) => ({ id: r.key, point: r.point, title: r.title, x: r.x, y: r.y, on: true })),
+    ...annotations.map((r) => ({ ...r, on: r.use !== 'check' })),
+  ].map((mark, i) => ({ ...mark, n: i + 1, pixel: pixelOf(mark, 100, 100) }))
+  const shown = own?.id ?? ref?.key ?? ''
+  const select = (id: string) => {
+    setChoice(id)
+    magnify((value) => (id === shown && !value ? 1 : 0))
+  }
+  const point: XY = own?.point ?? ref?.point ?? [loc.lng, loc.lat]
+  const metres = segmentMetres(point, [loc.lng, loc.lat])
+  const gap =
+    metres >= 1000
+      ? (metres / 1000).toFixed(metres >= 10000 ? 0 : 1) + ' km'
+      : Math.max(1, Math.round(metres / 10)) * 10 + ' m'
+  const group = ref?.group
+  const related = own
+    ? links.filter((l) => l.title === own.title && l.time !== time)
+    : references.filter((s) => s.time !== time && (group ? s.group === group : s.id === ref?.id))
+  const put = useCallback((point: XY) => edit((prev) => prev && { ...prev, point }), [])
+  const nearest = !marks.length ? references.find((s) => s.time === closestTime(time)) : undefined
+  const here = own?.title ?? ref?.title ?? loc.stop.name
+  const pick = (e: MouseEvent<HTMLElement>) => {
+    if (!draft) return
+    const box = e.currentTarget.getBoundingClientRect()
+    const pixel: XY =
+      e.detail === 0
+        ? [50, 50]
+        : [(100 * (e.clientX - box.left)) / box.width, (100 * (e.clientY - box.top)) / box.height]
+    edit({ ...draft, pixel })
+  }
+  const start = (existing?: FrameLink) => {
+    reveal()
+    if (existing) edit({ ...existing, pixel: [existing.x, existing.y] })
+    else
+      edit({
+        id: 'mark-' + (crypto.randomUUID?.() ?? Math.random().toString(36).slice(2)),
+        time,
+        point: null,
+        title: '',
+        note: '',
+        use: 'area',
+        pixel: null,
+      })
+  }
+  const step = (t: number) => {
+    if (!draft && Number.isFinite(t)) go(t)
+  }
+  const num = marks.find((m) => m.id === draft?.id)?.n ?? marks.length + 1
+  const full = annotations.filter((m) => m.use !== 'area' && m.id !== draft?.id).length >= MAX_POINT_PAIRS
+  const fitTime = framePath(time, own ? undefined : ref?.key)
+  const share =
+    location.protocol === 'file:' || import.meta.env.VITE_MICHAEL_PORTABLE === 'true'
+      ? fitTime
+      : new URL(fitTime, location.href).href
+  const title = own ? 'Your mark' : (ref?.place ?? 'Replay estimate')
+  const keep = (link: FrameLink) => {
+    const exists = annotations.some((item) => item.id === link.id)
+    save(exists ? links.map((item) => (item.id === link.id ? link : item)) : [...links, link])
+    select(link.id)
+    edit(null)
+  }
+  return (
+    <DialogShell
+      title="Frame map"
+      theme="dark"
+      size="xl"
+      eyebrow="Michael Simulator"
+      className="mf-shell"
+      bodyClassName="mf-body"
+      onClose={onClose}
+    >
+      <div className="mf-root" ref={root}>
+        <div className="mf-top">
+          <div className="mf-select">
+            <Button
+              size="icon-sm"
+              variant="outline"
+              aria-label="Previous matched frame"
+              onClick={() => step(times[selected - 1])}
+              disabled={!!draft || selected <= 0}
+            >
+              <ChevronLeft />
+            </Button>
+            <StyledSelect
+              className={FORM_ROW_INPUT_CLASS + ' min-w-0 flex-1'}
+              value={String(time)}
+              onValueChange={(v) => step(Number(v))}
+              disabled={!!draft}
+              options={options}
+              searchable
+              aria-label="Choose a frame"
+              searchPlaceholder="Find a landmark, repair or camp"
+            />
+            <Button
+              size="icon-sm"
+              variant="outline"
+              aria-label="Next matched frame"
+              disabled={!!draft || selected >= times.length - 1}
+              onClick={() => step(times[selected + 1])}
+            >
+              <ChevronRight />
+            </Button>
+          </div>
+          <div className="mf-views">
+            {!draft && <FrameClock key={time} shown={itemLabel(time)} go={go} />}
+            <Button size="sm" variant="outline" disabled={!!draft} onClick={() => onSeek(time)}>
+              <Clapperboard />
+              Show in replay
+            </Button>
+            <Button size="sm" disabled={!!draft || !pixels || !grid} onClick={() => onMatch(time)}>
+              <ScanLine />
+              Match terrain
+            </Button>
+          </div>
+        </div>
+        <div className="mf-pair">
+          <section
+            className="mf-image"
+            aria-label="Reference frame"
+            style={pixels ? { aspectRatio: pixels.width + '/' + pixels.height } : undefined}
+          >
+            {pixels ? (
+              <ZoomPan label="frame" className="h-full w-full" wheel="modified" resetKey={time} doubleClick={!draft}>
+                <div className="mf-pixels relative h-full w-full">
+                  <Picture pixels={pixels} />
+                  {draft && (
+                    <button
+                      type="button"
+                      className="absolute inset-0 cursor-crosshair"
+                      aria-label="Mark a spot on the frame"
+                      onClick={pick}
+                    />
+                  )}
+                  <PairMarks
+                    size={{ width: 100, height: 100 }}
+                    marks={marks.filter((m) => m.id !== draft?.id)}
+                    onSelect={draft ? undefined : select}
+                    selectedId={shown}
+                  />
+                  {draft?.pixel && (
+                    <PairMarks
+                      size={pixels}
+                      marks={[
+                        {
+                          id: draft.id,
+                          pixel: [(draft.pixel[0] * pixels.width) / 100, (draft.pixel[1] * pixels.height) / 100],
+                          n: num,
+                          on: draft.use !== 'check',
+                        },
+                      ]}
+                      onMove={(_, pixel) =>
+                        edit({ ...draft, pixel: [(pixel[0] * 100) / pixels.width, (pixel[1] * 100) / pixels.height] })
+                      }
+                    />
+                  )}
+                </div>
+              </ZoomPan>
+            ) : !src ? (
+              <div className="mf-empty">
+                <ImagePlus />
+                <b>View the source frame</b>
+                <p>Link the 41-minute film or open the matched stills ZIP below. Files stay on this device.</p>
+                <Button size="sm" variant="outline" onClick={openFile}>
+                  <Video />
+                  Choose video
+                </Button>
+              </div>
+            ) : (
+              <div className="mf-empty" role="status">
+                {error || 'Opening frame…'}
+              </div>
+            )}
+            <span className="mf-badge">{itemLabel(time)}</span>
+          </section>
+          <PhotoMap
+            grid={grid}
+            focus={focus}
+            focusZoom={
+              own ? 13 : ref?.kind === 'site' ? 12.8 : ref?.kind === 'graphic' ? 9.4 : ref?.kind === 'town' ? 11.9 : 11
+            }
+            origin={point}
+            marks={marks}
+            time={time}
+            src={src}
+            selected={shown}
+            pending={draft?.point ?? null}
+            placing={!!draft}
+            put={put}
+            go={go}
+            select={select}
+          />
+        </div>
+        <div className="mf-info">
+          <span>
+            {linked ? 'Linked video' : src ? 'Matched stills' : 'Reference list'} · {selected + 1} / {times.length}
+          </span>
+          <span
+            className="mf-replay"
+            title="Estimated position on the replay. This is separate from a camera estimate."
+          >
+            <Navigation2 size={13} />
+            {!marks.length ? 'Replay position' : metres < 10 ? 'Replay at marker' : 'Replay ~' + gap + ' away'}
+          </span>
+          <span>
+            <MapPin size={13} />
+            {title} · {point[1].toFixed(3)}° N {Math.abs(point[0]).toFixed(3)}° W
+          </span>
+        </div>
+        {!draft && <FrameStrip times={times} time={time} go={go} src={src} scale={scale} links={links} />}
+        {draft ? (
+          <MarkEditor value={draft} set={edit} links={links} full={full} close={() => edit(null)} onSave={keep} />
+        ) : (
+          <div className="mf-review">
+            <section>
+              <div className="mf-kicker">
+                {own
+                  ? own.use === 'control'
+                    ? 'Fit point'
+                    : own.use === 'check'
+                      ? 'Check point'
+                      : 'Personal mark'
+                  : ref
+                    ? matchTypes[ref.kind]
+                    : 'Between references'}
+              </div>
+              <h3>{here}</h3>
+              <p>
+                {own
+                  ? own.note || 'A feature marked in this tab.'
+                  : (ref?.note ??
+                    'No recorded feature in this shot. The map shows the estimated route position. Choose a landmark or add your own mark.')}
+              </p>
+              <div className="mf-links">
+                {nearest && (
+                  <Button
+                    size="xs"
+                    touchSize="sm"
+                    variant="outline"
+                    title={nearest.title}
+                    onClick={() => go(nearest.time, nearest.key)}
+                  >
+                    Nearest match · {itemLabel(nearest.time)}
+                  </Button>
+                )}
+                {!own && ref && (
+                  <a href={ref.map.url} target="_blank" rel="noreferrer">
+                    Map reference · {ref.map.label} <ArrowUpRight size={13} className="inline-block" />
+                  </a>
+                )}
+                <CopyButton
+                  text={share}
+                  title="Copy the simulator link to this time. Personal marks stay in your file."
+                  className={buttonVariants({ size: 'xs', variant: 'ghost' })}
+                >
+                  Copy frame link
+                </CopyButton>
+              </div>
+              {related.length > 0 && (
+                <div className="mf-related">
+                  <span>{!own && group ? group : 'Also seen'}</span>
+                  {related
+                    .filter((r, i) => related.findIndex((a) => a.time === r.time) === i)
+                    .map((r) => (
+                      <Button
+                        size="xs"
+                        touchSize="sm"
+                        key={r.id + '-' + r.time}
+                        variant="outline"
+                        onClick={() => go(r.time, 'key' in r ? r.key : r.id)}
+                        title={r.title}
+                      >
+                        {itemLabel(r.time)}
+                      </Button>
+                    ))}
+                </div>
+              )}
+            </section>
+            <section className="mf-list">
+              <div className="mf-title">
+                <b>Seen here · {marks.length}</b>
+                <Button
+                  size="xs"
+                  touchSize="sm"
+                  variant="outline"
+                  disabled={!pixels || links.length >= 2000}
+                  onClick={() => start()}
+                >
+                  <Plus />
+                  Add mark
+                </Button>
+              </div>
+              {marks.map((m) => (
+                <div key={m.id} className="mf-mark">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="min-w-0 flex-1 justify-start"
+                    aria-pressed={m.id === shown}
+                    onClick={() => select(m.id)}
+                  >
+                    <b>{m.n}</b>
+                    <span className="truncate">{m.title}</span>
+                  </Button>
+                  {own?.id === m.id && (
+                    <>
+                      <Button size="icon-xs" variant="ghost" aria-label="Edit mark" onClick={() => start(own)}>
+                        <Pencil />
+                      </Button>
+                      <ConfirmRemoveButton
+                        label={'Remove ' + own.title}
+                        question="Remove this mark?"
+                        onConfirm={() => {
+                          save(links.filter((a) => a.id !== own.id))
+                          select('')
+                        }}
+                      />
+                    </>
+                  )}
+                </div>
+              ))}
+              <p>
+                Select a number to find its match. Select it again to zoom in. Pins mark subjects or nearby areas. The
+                camera can be elsewhere.
+              </p>
+            </section>
+          </div>
+        )}
+        {!draft && <FrameFiles links={links} save={save} openFile={openFile} linked={linked} />}
+      </div>
+    </DialogShell>
+  )
+}

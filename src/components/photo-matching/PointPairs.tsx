@@ -29,7 +29,8 @@ export function PointPairsTable({
   /** The point to look at first, where the screen measures that its own way. */
   worst?: string | null
   onSwitch: (id: string, on: boolean) => void
-  onRemove: (id: string) => void
+  /** Some comparisons leave pair creation and removal in their map editor. */
+  onRemove?: (id: string) => void
 }) {
   if (!rows.length)
     return (
@@ -47,7 +48,7 @@ export function PointPairsTable({
             <ColumnHeader label="Off" unit="px" />
             <ColumnHeader label="Off" unit="m" />
             <ColumnHeader label="Held out" unit="px" />
-            <ColumnHeader label="" />
+            {onRemove && <ColumnHeader label="" />}
           </tr>
         </thead>
         <tbody>
@@ -80,17 +81,19 @@ export function PointPairsTable({
               <td>{px(row.residualPx)}</td>
               <td>{metres(row.residualMeters)}</td>
               <td>{px(row.heldOutPx)}</td>
-              <td>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`Remove pair ${row.n}`}
-                  onClick={() => onRemove(row.id)}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </Button>
-              </td>
+              {onRemove && (
+                <td>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Remove pair ${row.n}`}
+                    onClick={() => onRemove(row.id)}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -108,6 +111,8 @@ export function PairMarks({
   pending = null,
   pendingLabel = '?',
   onMove,
+  onSelect,
+  selectedId,
   lineColour,
 }: {
   /** The photo's size: marks are in its pixels. */
@@ -118,6 +123,9 @@ export function PairMarks({
   pendingLabel?: string
   /** Takes a mark dragged to another spot. Without it the marks take no clicks. */
   onMove?: (id: string, pixel: Pixel) => void
+  /** Select an existing detail without starting a drag. */
+  onSelect?: (id: string) => void
+  selectedId?: string
   /** The joining lines' colour; the primary colour without one. */
   lineColour?: string
 }) {
@@ -191,6 +199,27 @@ export function PairMarks({
           style: { ...percent(held?.id === mark.id ? held.pixel : mark.pixel), scale: KEEP_SIZE },
           title: mark.on ? `Point ${mark.n}` : `Point ${mark.n}, a check point`,
         }
+        if (!onMove && onSelect)
+          return (
+            <button
+              key={mark.id}
+              type="button"
+              {...look}
+              className={cn(
+                look.className,
+                'pointer-events-auto cursor-pointer focus-visible:ring-2 focus-visible:ring-ring',
+              )}
+              aria-pressed={selectedId === mark.id}
+              aria-label={`Select point ${mark.n}`}
+              data-zoom-pan-ignore
+              onClick={(event) => {
+                event.stopPropagation()
+                onSelect(mark.id)
+              }}
+            >
+              {mark.n}
+            </button>
+          )
         if (!onMove)
           return (
             <span key={mark.id} {...look}>

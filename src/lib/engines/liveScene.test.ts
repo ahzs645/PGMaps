@@ -30,6 +30,21 @@ const camera = {
 }
 
 describe('frames of reference', () => {
+  it('orients a whole local frame without changing the sun or the height axis', () => {
+    const point: [number, number, number] = [300, 712, 268]
+    const east = { ...GAME, bearingDegrees: 90 }
+    const [e, n, u] = toPackage(east, point)
+    expect(e).toBeCloseTo(10, 9)
+    expect(n).toBeCloseTo(0, 9)
+    expect(u).toBe(712)
+    for (const bearingDegrees of [0, -15, 83.7, 291, 360, 445]) {
+      const frame = { ...GAME, bearingDegrees }
+      const back = fromPackage(frame, toPackage(frame, point))
+      back.forEach((v, i) => expect(v).toBeCloseTo(point[i], 9))
+    }
+    expect(() => frameMatrix({ ...GAME, bearingDegrees: NaN })).toThrow(/finite/)
+  })
+
   it('turns a local point into the package frame and back', () => {
     const local: [number, number, number] = [310.5, 712.25, 250]
     const pkg = toPackage(GAME, local)
