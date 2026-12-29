@@ -53,7 +53,7 @@ export interface WalkRoute {
 }
 
 export interface WalkAlert {
-  kind: 'fork' | 'halfway' | 'split' | 'turn-back'
+  kind: 'fork' | 'halfway' | 'split' | 'turn-back' | 'off-route'
   title: string
   body: string
 }

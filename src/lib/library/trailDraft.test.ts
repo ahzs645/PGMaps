@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LngLat } from '@/lib/routeTools/geometry'
-import { MAX_VERTICES } from '../model'
-import { isViewpoint } from '../trailItems'
+import { MAX_VERTICES } from './model'
+import { isViewpoint } from './trailItems'
 import { draftLength, draftTrail } from './trailDraft'
 
 describe('Trails on the Library map', () => {

@@ -4,6 +4,7 @@
  * a tag (`camp`, `access-route`, `closure`), so an item saved from the planner comes back as the
  * same kind; anything else gets the plan's general kind. Pure: no DOM, no storage.
  */
+import { restrictedReturn } from '@/lib/library/trailItems'
 import { itemLabel, type LibraryItem, type LibraryItemInput } from '@/lib/library/model'
 import {
   AREA_COLORS,
@@ -48,7 +49,12 @@ export function planFeatureItem({ type, feature }: PlanFeature): LibraryItemInpu
       geometry: { type: 'Point', coordinates: [feature.lng, feature.lat] },
     }
   if (type === 'route')
-    return { ...base, kind: 'route', geometry: { type: 'LineString', coordinates: feature.coordinates } }
+    return {
+      ...base,
+      trail: feature.oneWay ? { oneWay: feature.oneWay } : undefined,
+      kind: 'route',
+      geometry: { type: 'LineString', coordinates: feature.coordinates },
+    }
   return { ...base, kind: 'area', geometry: { type: 'Polygon', coordinates: feature.rings } }
 }
 
@@ -98,6 +104,7 @@ export function addItemsToPlan(
         skipped++
         continue
       }
+      have.add(key('waypoint', name, coordinates))
       next.waypoints.push({
         id: createWaypointId(),
         name,
@@ -112,11 +119,14 @@ export function addItemsToPlan(
         skipped++
         continue
       }
+      have.add(key('route', name, coordinates))
       next.routes.push({
         id: createWaypointId(),
         name,
         kind: tagged<RouteKind>(ROUTE_KINDS, item, 'route'),
         coordinates,
+        fullLine: true,
+        oneWay: restrictedReturn(item),
         ...notes,
       })
     } else if (g?.type === 'Polygon') {
@@ -125,6 +135,7 @@ export function addItemsToPlan(
         skipped++
         continue
       }
+      have.add(key('area', name, rings))
       next.areas.push({
         id: createWaypointId(),
         name,

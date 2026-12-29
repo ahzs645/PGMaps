@@ -392,3 +392,47 @@ it('keeps the air pressure at each fix and takes the climb from it', async () =>
   await clearRoute()
   expect(sqlite.prepare('SELECT count(*) AS n FROM fix_pressure').get()).toEqual({ n: 0 })
 })
+
+it('keeps a saved hike and off-route state through locked-screen batches, restart and resume', async () => {
+  const recorder = await import('../src/location/background')
+  const library = { id: 'hike-a', hash: 'original' }
+  await recorder.startRoute(false, {
+    activity: 'hike',
+    walk: {
+      kind: 'route',
+      name: 'Saved route',
+      path: [
+        [1, 52],
+        [1, 52.02],
+      ],
+      forks: [],
+      library,
+    },
+  })
+  expect(requested).toMatchObject({
+    showsBackgroundLocationIndicator: true,
+    pausesUpdatesAutomatically: false,
+    foregroundService: { killServiceOnDestroy: true },
+  })
+  await feed(1, 1)
+  await feed(71, 1.002)
+  expect(recorder.progress()?.navigation?.warning).toBe(false)
+  await feed(85, 1.0025)
+  expect(recorder.progress()?.navigation?.warning).toBe(true)
+  expect(phone.told.filter((s) => s.startsWith('Off route'))).toHaveLength(1)
+  vi.resetModules()
+  const again = await import('../src/location/background')
+  expect(again.progress()?.walk?.library).toEqual(library)
+  await feed(100, 1.003)
+  expect(phone.told.filter((s) => s.startsWith('Off route'))).toHaveLength(1)
+  await again.stopRoute()
+  await feed(120, 1.0035)
+  expect(again.progress()?.count).toBe(4)
+  await again.startRoute(true)
+  await feed(140, 1.001)
+  await feed(165, 1)
+  expect(again.progress()?.navigation?.warning).toBe(false)
+  expect((await again.finishRoute()).length).toBe(2)
+  await again.clearRoute()
+  expect(again.progress()).toBeNull()
+})
