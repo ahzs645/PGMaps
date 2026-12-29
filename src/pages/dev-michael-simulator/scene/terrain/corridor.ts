@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { seededRandom } from '@/lib/seededRandom'
+import { playaEdge, woodland } from '../../core/habitat'
 import { boulevard, center, forecourts, ground, isPaved, roadWidth, roughness } from '../../core/trail'
-import { clamp, mix, station } from '../../core/route'
-import { stops, type Landscape } from '../../core/trip'
+import { clamp, mix } from '../../core/route'
+import type { Landscape } from '../../core/trip'
 import type { Contacts, Stage } from '../land'
 import { Shapes } from '../shapes'
 import { field } from './field'
@@ -23,8 +24,7 @@ export { forecourts } from '../../core/trail'
 
 // Beyond the edge of the playa Ed hits loose sand. The surface changes
 // under both machines between the two stops, before the tow into Beatty.
-const edge = station[stops.findIndex((stop) => stop.id === 'playa')] + 34
-const saltEnd = (s: number) => clamp((s - edge + 18) / 30)
+const saltEnd = (s: number) => clamp((s - playaEdge + 18) / 30)
 
 // Reuse the row index for an exact height on the triangle under a plant or tyre.
 // Farther out the mesh covers several metres between samples. Calling the
@@ -74,6 +74,7 @@ export function corridor<Cover>(
   const salt = new T.Color(0xe7e1d6)
   const seam = new T.Color(0x988b80)
   const vergeGrass = new T.Color(0x726c46)
+  const duff = new T.Color(0x807969)
   const asphalt = new T.Color(land === 'vegas' ? 0x555458 : 0x888581)
   const paving = new T.Color(0xcac2b5)
   const green = new T.Color(0x60783e)
@@ -109,13 +110,15 @@ export function corridor<Cover>(
     const urban = city ? clamp((s - boulevard + 6) / 9) : 0
     const pave = pavement(s, d)
     const crust = land === 'salt' ? (1 - saltEnd(s + 5 * broad)) * (1 - pave) : 0
-    const stone = land === 'salt' ? clamp((s - edge - 65) / 45) : rock
+    const stone = land === 'salt' ? clamp((s - playaEdge - 65) / 45) : rock
     let cover = 0
     tint
       .copy(road)
       .lerp(track, groove * (0.7 + 0.13 * patch))
       .lerp(soil, verge)
     if (meadow) tint.lerp(vergeGrass, verge * clamp(0.16 + 0.34 * broad + 0.16 * patch))
+    const woods = woodland(land, s)
+    if (woods) tint.lerp(duff, woods * verge * clamp(0.72 + 0.31 * broad + 0.17 * patch))
     if (alpine) {
       const drift = land === 'summit' ? clamp((s - 143) / 113) * clamp((size + 53 - s) / 87) : clamp((164 - s) / 143)
       cover = clamp(drift * (1.16 - 0.53 * groove - 0.12 * verge + patch * 0.53 + broad * 0.29 + chip * 0.34))

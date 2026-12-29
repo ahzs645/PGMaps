@@ -3,7 +3,7 @@ import { seededRandom } from '@/lib/seededRandom'
 import { patchValue } from '@/lib/trees/patches'
 import { treeSet } from '@/lib/trees/treeRecord'
 import type { DrylandKey } from '@/lib/trees/dryland'
-import { stops } from './trip'
+import { indexOf, stops, type Landscape } from './trip'
 import { boulevard, center, ground, isPaved, roadWidth, forecourts } from './trail'
 import { clamp, mix, stageFrame, station, type Location } from './route'
 
@@ -35,17 +35,44 @@ export const natural: Habitat = {
 export type Instance = { p: [number, number, number]; size: number; yaw: number; rank?: number }
 export type Groups = Partial<Record<DrylandKey, Instance[]>>
 
+// Vegetation starts where Ed hits the sand beyond the salt crust.
+export const playaEdge = station[indexOf('playa')] + 34
+
+// Wooded slopes behind the tents at 04:19 continue past the loose wheel
+// at 04:34. The second clearing at 06:48 is up Buckeye Creek. Fade along
+// these approaches in driving metres, including the margins after a stop.
+const jump = station[indexOf('jump')]
+const wheel = station[indexOf('wheel')]
+const mud = station[indexOf('mud')]
+export function woodland(land: Landscape, s: number) {
+  if (land === 'basin') return clamp((s - jump) / 36)
+  if (land === 'canyon') return clamp((wheel + 59 - s) / 46)
+  if (land === 'mud') return clamp((s - mud + 32) / 60)
+  return 0
+}
+
 export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: number) => number) {
   const { land, chapter, size } = stage
   const sets: Groups = {}
   const paved = forecourts(stage)
   const reserves = stops.slice(stage.first, stage.last + 1).map((stop, j) => ({ stop, at: station[j + stage.first] }))
-  const clear = (s: number, d: number, high: boolean) => {
+  const camp = reserves.find(({ stop }) => stop.kind === 'camp')?.at
+  // The dry lake and the open benches at 24:30, 28:42 and 34:36 have
+  // low scrub beyond the clearing. Keep the ridge line above it exposed.
+  const open = land === 'salt' || land === 'beatty' || land === 'storm' || land === 'scrub'
+  const bench = (s: number) => (open && camp !== undefined ? clamp((106 - Math.abs(s - camp)) / 36) : 0)
+  const playa = (s: number) => land === 'salt' && s < playaEdge
+  const thicket = (s: number) =>
+    Math.max(woodland(land, s), camp === undefined || land === 'salt' ? 0 : clamp((50 - Math.abs(s - camp)) / 30))
+  const clear = (s: number, d: number, high: boolean, lowCover = false) => {
     if ((land === 'vegas' && s > boulevard - 28) || paved(s, d) > 0.15) return true
     if (chapter === 0 && s > -9 && s < 18 && (high || (d < 0 && s < 14 && d > -13))) return true
     if (land === 'pass' && Math.abs(s - 147) < 7 && d > 0 && d < 8) return true
     return reserves.some(({ stop, at }) => {
-      if (stop.kind === 'camp' && Math.abs(s - at - 2) < 8 && d > -13 && d < 7) return true
+      // Keep the tents, pegs and camera clear. Grass and brush can grow
+      // closer behind the tents than boulders or overhanging trees.
+      if (stop.kind === 'camp' && s > at - 6 && s < at + (lowCover ? 5 : 8) && d > -13 && d < 7) return true
+      if (stop.feature === 'pool' && lowCover) return s > at - 6 && s < at + 9 && d < 0 && d > -13
       return !!stop.feature && Math.abs(s - at - 7) < 13 && Math.abs(d) < 22 && (high || d > 5 || d < -5)
     })
   }
@@ -60,7 +87,6 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
   const sunny = chapter >= 9 && chapter < 16
   const high = ['summit', 'creek', 'pass'].includes(land)
   const scrub = land === 'canyon' || land === 'mud' || land === 'ghost'
-  const playa = (s: number) => land === 'salt' && s < 194
   const density = options.density === 'sparse' ? 0.49 : options.density === 'lush' ? 1.43 : 1
   const edge = roadWidth(land)
   const seed = 1304 + chapter * 319
@@ -83,17 +109,19 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
           const row = s + brush() * 3.79
           const off = edge + 0.62 + col * 3.7 + brush() * 3.2
           const band = 3.6 * (patchValue(side * off, -row, seed) - 0.5)
+          const cover = thicket(row)
           const chance =
-            (0.45 + band * 0.156 + (col < 3 ? 0.27 : 0)) * (land === 'dune' ? 0.46 : land === 'vegas' ? 0.39 : 1)
+            (0.45 + band * 0.156 + (col < 3 ? 0.27 : 0) + 0.19 * cover) *
+            (land === 'dune' ? 0.46 : land === 'vegas' ? 0.39 : 1)
           const rank = brush() / chance
           const take = rank < density
           const yaw = brush() * Math.PI * 2
-          const k = scale(0.42, high ? 1.18 : 1.12, brush())
+          const k = scale(0.42 + 0.32 * cover, high ? 1.18 : 1.12, brush())
           const id = local(brush(), row)
           const neighbor = brush()
-          if (!take || playa(row) || clear(row, side * off, k > 0.71)) continue
+          if (!take || playa(row) || clear(row, side * off, k > 0.71, true)) continue
           put(id, row, side * off, k, yaw, 0.022, rank)
-          if (neighbor < 0.29 && !playa(row - 1) && !clear(row - 1, side * (off + 0.73), false))
+          if (neighbor < 0.29 + 0.34 * cover && !playa(row - 1) && !clear(row - 1, side * (off + 0.73), false, true))
             put(id, row - 1, side * (off + 0.73), k * 0.71, yaw + 2, 0.022, rank)
         }
   if (options.groundCover) {
@@ -102,12 +130,12 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
       const s = rng() * (size + 78) - 36
       const d = (rng() < 0.5 ? -1 : 1) * (edge - 0.28 + scale(0, 16, rng()))
       const wet = land === 'river' || land === 'creek' || land === 'storm'
-      const k = scale(0.27, wet ? 1.14 : 0.91, rng()),
+      const k = scale(0.27 + 0.31 * thicket(s), wet ? 1.14 : 0.91, rng()),
         yaw = rng() * 6.28,
         pick = rng()
       const t = 0.53 + 0.23 * Math.sin(s * 0.31 + d * 0.6) + 0.14 * Math.sin(s * 0.14 - d * 0.713)
       const rank = rng() / t
-      if (rank > density || playa(s) || clear(s, d, false)) continue
+      if (rank > density || playa(s) || clear(s, d, false, true)) continue
       const key =
         sunny && pick < 0.016 && Math.abs(d) > 4
           ? 'agave'
@@ -123,23 +151,50 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
       put(key, s, d, k * (key === 'beavertail' ? 1.51 : key === 'agave' ? 0.68 : 1), yaw, 0.014, rank)
     }
   }
+  // The shelf at 04:19 has a broken band of sage and rabbitbrush
+  // immediately beyond the tent flies. Tall grasses line the far bank
+  // of the hot spring at 14:48. Keep these local patches off the track.
+  if (camp !== undefined && land !== 'salt') {
+    const rng = seededRandom(seed + 7)
+    const river = land === 'river'
+    const woods = woodland(land, camp)
+    // Stagger rows of shrubs and grass. Fill the drier sites more
+    // sparsely. A change of density only affects the rank threshold.
+    const rows = river ? 6 : woods ? 8 : 3
+    for (let i = 0; i < rows * 8; i++) {
+      const row = camp + (river ? 9.1 : 5.1) + (Math.floor(i / 8) + rng()) * (4 / rows)
+      const d = -edge - 1.25 - ((i % 8) + rng() * 0.8) * 1.22
+      const rank = rng() / (0.49 + patchValue(d, -row, seed, 4))
+      const yaw = rng() * Math.PI * 2
+      const size = scale(0.69 + 0.18 * woods, 1.24, rng())
+      const pick = rng()
+      if (rank > density || clear(row, d, true, true)) continue
+      if (!river && (i + Math.floor(i / 8)) % 2 === 0) {
+        if (options.shrubs) put(local(pick, row), row, d, size, yaw, 0.022, rank)
+      } else if (options.groundCover) {
+        put(river || pick < 0.55 ? 'rice' : 'grama', row, d, size * (river ? 2.1 : 1), yaw, 0.014, rank)
+      }
+    }
+  }
   if (options.trees) {
     const rng = seededRandom(seed + 2)
     for (let s = -51; s < size + 78; s += 4.9)
       for (const side of [-1, 1])
         for (let col = 0; col < 7; col++) {
           const row = s + 4.8 * rng()
-          const d = side * (6.37 + col * 9.8 + rng() * 6.8)
+          const woods = woodland(land, row)
+          const d = side * (6.37 + col * 9.8 + rng() * (6.8 - 2.7 * woods))
           const bank = land === 'river' || (land === 'creek' && row > 133)
           const ridge = high && (land !== 'pass' || row > 292)
+          const foothill = scrub || woods > 0
           const mixTree = rng()
           const id: DrylandKey =
             bank && side < 0
               ? 'cottonwood'
               : ridge && mixTree < 0.19
                 ? 'pine'
-                : ridge || scrub || bank
-                  ? mixTree < 0.6
+                : ridge || foothill || bank
+                  ? mixTree < 0.6 + 0.12 * woods
                     ? 'juniper'
                     : 'pinyon'
                   : mixTree < 0.73
@@ -149,19 +204,19 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
             ? 0.54
             : bank
               ? 0.26
-              : scrub
-                ? 0.185
+              : foothill
+                ? mix(scrub ? 0.185 : 0, 0.45 + 0.48 * patchValue(d, -row, seed + 2), woods)
                 : sunny && land !== 'dune'
-                  ? 0.083
+                  ? 0.083 * (1 - bench(row))
                   : land === 'dune'
                     ? 0.018
                     : 0
-          const k = scale(0.31, 0.87, rng()) * (id === 'cottonwood' || id === 'pine' ? 0.67 : 1)
+          const k = scale(0.31 + 0.24 * woods, 0.87, rng()) * (id === 'cottonwood' || id === 'pine' ? 0.67 : 1)
           const yaw = rng() * 6.28
           const rank = rng() / p
           if (!p || rank > density || playa(row) || clear(row, d, true) || (land === 'pass' && row < 300)) continue
           put(id, row, d, k, yaw, 0.08, rank)
-          if (options.regeneration && (ridge || bank || scrub) && mixTree > 0.55) {
+          if (options.regeneration && (ridge || bank || foothill) && mixTree > 0.55) {
             const ds = d + Math.sign(d) * 1.9
             if (!clear(row + 2, ds, true)) put(id, row + 2, ds, k * 0.43, yaw + 0.72, 0.05, rank)
           }
@@ -176,13 +231,13 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
         }
     }
   }
-  if (options.debris && (high || scrub || land === 'river')) {
+  if (options.debris && (high || scrub || land === 'river' || land === 'basin')) {
     const wood = seededRandom(seed + 4)
     for (let i = 0; i < (size + 50) * 0.74; i++) {
       const s = wood() * (size + 50) - 23
       const d = (wood() < 0.5 ? -1 : 1) * (edge + 0.59 + scale(0, 13, wood()))
       const type = wood()
-      if (clear(s, d, true) || (land === 'pass' && s < 238)) continue
+      if (clear(s, d, true) || (land === 'pass' && s < 238) || (land === 'basin' && !woodland(land, s))) continue
       const key =
         type < 0.14 && Math.abs(d) > 5
           ? 'log'
@@ -209,7 +264,14 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
     if (playa(s) || clear(s, d, true)) continue
     const small = Math.abs(d) < 6
     const stone = small ? (chapter % 2 ? 'ironstone' : 'scoria') : high || chapter < 7 ? 'granite' : 'sandstone'
-    put(stone, s, d, scale(0.18, small ? 0.87 : 1.23, rng()), rng() * 6.28, small ? 0.059 : 0.31)
+    put(
+      stone,
+      s,
+      d,
+      scale(0.18, small ? 0.87 : 1.23, rng()) * (1 - 0.64 * bench(s)),
+      rng() * 6.28,
+      small ? 0.059 : 0.31,
+    )
   }
   if (land !== 'dune' && land !== 'salt') {
     const bedrock = seededRandom(seed + 6)
@@ -246,7 +308,7 @@ export function habitat(stage: Stage, options: Habitat, height?: (x: number, s: 
           u < 0.5 ? 'limestone' : high ? 'granite' : 'sandstone',
           s,
           d,
-          scale(0.3, Math.min(Math.abs(d) / 6, high ? 4.27 : 2.7), bedrock()),
+          scale(0.3, Math.min(Math.abs(d) / 6, high ? 4.27 : 2.7), bedrock()) * (1 - 0.64 * bench(s)),
           yaw,
           0.36,
         )

@@ -14,9 +14,15 @@ The survey builds each drivable stage at the default **Natural** setting using t
 
 ## Results for the Natural setting
 
-The survey matched 78,362 scenery placements across both renderers including the stage margins. Of those, 2,507 travel through the live tree record. It checked 65,009 bases on the drivable corridor. All four counts for floating, fully buried, paved and in-lane objects were zero under the thresholds below.
+The survey matched 83,242 scenery placements across both renderers including the stage margins. Of those, 3,087 travel through the live tree record. It checked 67,574 bases on the drivable corridor. All four counts for floating, fully buried, paved and in-lane objects were zero under the thresholds below.
 
-Across 2,552 views, the seeded variants produced 2,073 matching pairs. The same positions with one model per species produced 13,931. A pair can appear in several views. These counts describe repeated geometry before occlusion.
+Across 2,552 views, the seeded variants produced 2,532 matching pairs. The same positions with one model per species produced 16,142. A pair can appear in several views. These counts describe repeated geometry before occlusion.
+
+## Checking the camps
+
+The first stage (`basin`) includes the wooded approach to [Canyon camp at 04:19](/dev/michael-simulator?t=259). It sends 152 distant trees through the shared record. The next stage (`canyon`) carries the woodland past the loose wheel. [Juniper camp at 06:48](/dev/michael-simulator?t=408) is on the `mud` stage. The species mix and patch boundaries are illustrative estimates based on the visible cover. See the [camp evidence](michael-simulator.md#how-to-read-the-camps) for location uncertainty.
+
+Run `npx vitest run src/pages/dev-michael-simulator/habitat.test.ts` to check clearance at all ten camps at the highest density. The tests also check the wooded approaches, grass beyond the hot spring, bare salt crust and open desert camps. The tests use a flat surface to isolate placement rules. The survey above checks terrain contact separately.
 
 ## Reading the report
 

@@ -41,26 +41,36 @@ describe('Roadside cover at the camps', () => {
 
   it('respects brush choice, density, regeneration and cover switches around the wooded shelf', () => {
     const { s, stage } = locate(indexOf('canyon'))
-    const sparse = habitat(stage, { ...natural, density: 'sparse', regeneration: false }, flat)
+    const sparse = habitat(stage, { ...natural, density: 'sparse' }, flat)
     const lush = habitat(stage, { ...natural, density: 'lush' }, flat)
     for (const key of ['juniper', 'pinyon', 'sage', 'rice'] as const) {
-      const plants = new Set(lush[key]!.map((plant) => JSON.stringify(plant)))
-      expect(plants.size).toBeGreaterThan(sparse[key]!.length)
-      expect(sparse[key]!.every((plant) => plants.has(JSON.stringify(plant)))).toBe(true)
+      expect(lush[key]!.length).toBeGreaterThan(sparse[key]!.length)
+      expect(lush[key]!.filter((plant) => plant.rank! < 0.49)).toEqual(sparse[key])
     }
+    const mature = habitat(stage, { ...natural, density: 'lush', regeneration: false }, flat)
+    expect(mature.pinyon!.length).toBeLessThan(lush.pinyon!.length)
     const selected = habitat(
       stage,
       { ...natural, trees: false, groundCover: false, brush: 'plume', debris: false },
       flat,
     )
-    expect(Object.keys(selected)).not.toContain('juniper')
-    expect(selected.pinyon ?? selected.rice ?? selected.grama ?? selected.twigs).toBeUndefined()
+    for (const key of ['juniper', 'pinyon', 'rice', 'grama', 'twigs', 'stump', 'log'] as const)
+      expect(selected[key]).toBeUndefined()
     expect(shrubs.filter((key) => selected[key])).toEqual(['plume'])
     expect(selected.plume!.some(({ p }) => -p[2] > s + 5 && -p[2] < s + 9 && p[0] < center(stage.land, -p[2]))).toBe(
       true,
     )
     const grasses = habitat(stage, { ...natural, shrubs: false }, flat)
     expect(shrubs.some((key) => grasses[key])).toBe(false)
+  })
+
+  it('keeps tall grass beyond the pool and out of the water at the Walker River', () => {
+    const { s, stage } = locate(indexOf('walker'))
+    const { rice } = habitat(stage, natural, flat)
+    const onBank = rice!.filter(({ p: [x, , z], size }) => size > 1.3 && x < center(stage.land, -z))
+    expect(onBank.length).toBeGreaterThan(0)
+    expect(onBank.every(({ p }) => -p[2] > s + 9)).toBe(true)
+    expect(habitat(stage, { ...natural, groundCover: false }, flat).rice).toBeUndefined()
   })
 
   it('leaves the lake surface bare and the open desert camps in low brush', () => {
