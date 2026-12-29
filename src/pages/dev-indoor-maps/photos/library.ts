@@ -100,6 +100,8 @@ type Word = (typeof WORDS)[number]
 export const placeOf = ({ camera, spot }: Pick<LibraryPhoto, 'camera' | 'spot'>) => camera ?? spot
 /** `how` for a camera that is only what the phone recorded: metres out, and often facing another way. */
 export const BY_PHONE = 'Recorded by the phone'
+/** `how` for a place that a person gave it. Its height is taken to be that of someone who stands there. */
+export const BY_HAND = 'Placed by hand'
 export type PhotoState = PhotoCheck | 'phone' | 'area' | 'none'
 export const stateOf = ({ camera, spot, check, how }: LibraryPhoto): PhotoState =>
   !camera ? (spot ? 'area' : 'none') : check && check !== 'rough' ? check : how === BY_PHONE ? 'phone' : 'rough'

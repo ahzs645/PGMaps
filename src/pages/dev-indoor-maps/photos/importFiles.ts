@@ -114,6 +114,8 @@ async function short(there: number, photos: readonly Source[]) {
 export interface Read {
   /** Photos that were not in the library, and things. */
   added: number
+  /** Records that were here and that a file knew more of. */
+  updated: number
   /** Photos whose picture came with these files. */
   pictured: number
   problems: string[]
@@ -144,7 +146,7 @@ export async function readIntoLibrary(
     signal: AbortSignal
   },
 ): Promise<Read> {
-  const read: Read = { added: 0, pictured: 0, problems: [] }
+  const read: Read = { added: 0, updated: 0, pictured: 0, problems: [] }
   const { problems } = read
   const newId = () => crypto.randomUUID()
   const all = await unpacked(files, problems)
@@ -162,7 +164,11 @@ export async function readIntoLibrary(
         // A list of things alone has no photos to read.
         if (!things.length) throw error
       }
+      const was = new Map(library().map((photo) => [photo.id, JSON.stringify(photo)]))
       const next = merged(library(), facts, newId)
+      read.updated += next.photos.filter(
+        (photo) => was.has(photo.id) && was.get(photo.id) !== JSON.stringify(photo),
+      ).length
       if (facts.length) put(next.photos)
       read.added += next.added + (things.length && putThings(things))
     } catch (error) {

@@ -2,7 +2,8 @@
 import { useMemo } from 'react'
 import { Images } from 'lucide-react'
 import { SelectField } from '@/components/ui/form-field'
-import { SearchInput, SidebarSection } from '@/components/ui/map-panels'
+import { LegendItem, SearchInput, SidebarSection } from '@/components/ui/map-panels'
+import { LegendList } from '@/components/ui/legend-list'
 import { ResultRow } from '@/components/ui/result-list'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TextButton } from '@/components/ui/text-button'
@@ -19,7 +20,7 @@ import {
   type PhotoFilter,
   type PhotoState,
 } from './library'
-import { colourings, type Colouring } from './PhotoLibraryMap'
+import { colouringNames, toggled, type Colouring, type Hidden, type PhotoColours } from './colourings'
 import { walkTime, type Walk } from './walks'
 
 const stateOrder = Object.keys(states) as PhotoState[]
@@ -35,9 +36,13 @@ export function PhotoFilters({
   walk,
   filter,
   colouring,
+  colours,
+  counted,
+  hidden,
   onWalk,
   onFilter,
   onColouring,
+  onHidden,
 }: {
   photos: readonly LibraryPhoto[]
   walks: readonly Walk[]
@@ -45,17 +50,23 @@ export function PhotoFilters({
   walk: string
   filter: PhotoFilter
   colouring: Colouring
+  colours: PhotoColours
+  /** The photos that the legend counts: all that pass the filter, hidden or not. */
+  counted: readonly LibraryPhoto[]
+  hidden: Hidden
   onWalk: (id: string) => void
   onFilter: (filter: PhotoFilter) => void
   onColouring: (colouring: Colouring) => void
+  onHidden: (hidden: Hidden) => void
 }) {
   const sets = useMemo(() => [...new Set(photos.flatMap(({ set }) => set ?? []))].sort(), [photos])
-  const colours: {
-    names: Record<string, string>
-    colours: Record<string, string>
-    of: (photo: LibraryPhoto) => string
-  } = colourings[colouring]
-  const inUse = useMemo(() => new Set(photos.map(colours.of)), [photos, colours])
+  const inUse = useMemo(() => {
+    const found = new Map<string, number>()
+    for (const photo of counted) found.set(colours.of(photo), (found.get(colours.of(photo)) ?? 0) + 1)
+    return found
+  }, [counted, colours])
+  const off = hidden[colouring] ?? []
+  const sidesOff = colouring === 'side' ? [] : (hidden.side ?? [])
   const counts = useMemo(() => {
     const counted = new Map<PhotoState, number>()
     for (const photo of photos) counted.set(stateOf(photo), (counted.get(stateOf(photo)) ?? 0) + 1)
@@ -114,26 +125,41 @@ export function PhotoFilters({
         value={colouring}
         onChange={(event) => onColouring(event.target.value as Colouring)}
       >
-        {Object.entries(colourings).map(([id, { label }]) => (
+        {Object.entries(colouringNames).map(([id, label]) => (
           <option key={id} value={id}>
             {label}
           </option>
         ))}
       </SelectField>
-      <ul aria-label="What the map shows" className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        {Object.entries(colours.names)
-          .filter(([value]) => inUse.has(value))
-          .map(([value, name]) => (
-            <li key={value} className="inline-flex items-center gap-1">
-              <Dot colour={colours.colours[value]} /> {name}
-            </li>
-          ))}
+      <div role="group" aria-label="What the map shows. Choose one to hide or show it" className="text-xs">
+        <LegendList order="given" className="space-y-0">
+          {Object.entries(colours.names)
+            .filter(([value]) => inUse.has(value) || off.includes(value))
+            .map(([value, name]) => (
+              <LegendItem
+                key={value}
+                color={colours.colours[value]}
+                label={name}
+                value={(inUse.get(value) ?? 0).toLocaleString()}
+                active={!off.includes(value)}
+                onClick={() => onHidden(toggled(hidden, colouring, value))}
+              />
+            ))}
+        </LegendList>
         {photos.some(({ pano }) => pano) && (
-          <li className="inline-flex items-center gap-1">
-            <Dot colour="currentColor" ring /> Panorama, 360°
-          </li>
+          <p className="flex items-center gap-1.5 px-1 py-0.5 text-muted-foreground">
+            <Dot colour="currentColor" ring /> A ring is a panorama, 360°
+          </p>
         )}
-      </ul>
+        {(off.length > 0 || sidesOff.length > 0) && (
+          <p className="flex flex-wrap gap-x-2 px-1 pt-1">
+            {sidesOff.length > 0 && (
+              <span>Hidden: {sidesOff.map((side) => sides[side as keyof typeof sides].toLowerCase()).join(', ')}</span>
+            )}
+            <TextButton onClick={() => onHidden({ ...hidden, side: [], [colouring]: [] })}>Show all</TextButton>
+          </p>
+        )}
+      </div>
       {walks.length > 1 && (
         <SelectField label="Walk" value={walk} onChange={(event) => onWalk(event.target.value)}>
           <option value="">All</option>
@@ -167,6 +193,8 @@ export function PhotoList({
   here,
   urls,
   colouring,
+  colours,
+  height,
   last,
   alike,
   onChoose,
@@ -177,6 +205,9 @@ export function PhotoList({
   here: boolean
   urls: ReadonlyMap<string, string>
   colouring: Colouring
+  colours: PhotoColours
+  /** How high it was taken, in words, for the colours of that. */
+  height: (photo: LibraryPhoto) => string | undefined
   /** The photo that was open, to come back to. */
   last: string
   /** Whether photos alike were found for one without a place. */
@@ -184,7 +215,6 @@ export function PhotoList({
   onChoose: (id: string) => void
   onShowAll: () => void
 }) {
-  const colours: { colours: Record<string, string>; of: (photo: LibraryPhoto) => string } = colourings[colouring]
   return (
     <SidebarSection title={`${here ? 'Taken here' : 'Photos'} · ${shown.length}`} icon={Images}>
       {here && <TextButton onClick={onShowAll}>Back to all photos</TextButton>}
@@ -213,6 +243,7 @@ export function PhotoList({
                     <Dot colour={colours.colours[colours.of(photo)]} ring={photo.pano} />
                     {photo.pano && '360° · '}
                     {colouring === 'side' && sides[sideOf(photo)] + ' · '}
+                    {height(photo) && height(photo) + ' · '}
                     {!photo.camera && alike(photo.id) ? 'Photos alike found' : states[stateOf(photo)]}
                   </span>
                 }

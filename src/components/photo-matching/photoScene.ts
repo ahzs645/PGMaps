@@ -27,6 +27,7 @@
 import type { ReactNode } from 'react'
 
 import type { PhotoPose } from '@/lib/photoMatching/photoPose'
+import type { FramePoint } from './photoTurn'
 
 export type CameraAngles = { bearing: number; pitch: number; roll: number }
 
@@ -47,6 +48,11 @@ export interface PhotoScene {
    * a phone a hand that scrolls or pinches would else change the photo's camera. A mouse is not asked.
    */
   askOnTouch?: boolean
+  /**
+   * Takes a click on either picture, as shares from its left and top, and which it was on. A drag still turns the
+   * camera, and a swiped picture has its divider under the pointer instead.
+   */
+  pick?: (at: FramePoint, on: 'photo' | 'model') => void
   /** Lines over the photo and the scene, in a box the size of the photo. They take no clicks. */
   guides?: ReactNode
   /** A CSS clip that leaves only part of the view: the building without its background. */

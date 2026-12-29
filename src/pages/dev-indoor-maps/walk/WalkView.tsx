@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Settings2 } from 'lucide-react'
+import { ArrowLeft, Images, Settings2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConditionsFields, useNow, useStoredConditions } from '@/components/ui/light-conditions'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -13,7 +13,10 @@ import { SelectField } from '@/components/ui/form-field'
 import { chooseEngine } from '@/lib/engines/chooseEngine'
 import { rendererInfo } from '@/lib/engines/catalogue'
 import { resolveLight, type ResolvedLight } from '@/lib/engines/conditions'
+import { server } from '../photos/photoServer'
+import { spotText } from '../photos/sight'
 import { readSpot, spotAddress, spots, type Spot } from './address'
+import { aimed, firstHit } from './aim'
 import { listen, STICK } from './controls'
 import {
   WALK_CONDITIONS,
@@ -51,6 +54,10 @@ interface Stage {
 type OwnStage = ReturnType<typeof createWalkStage>
 /** Where someone is on their way to on a floor: the other end of a door, a stair or a lift, or a spot. */
 type Going = { floor: Storey; way: IndoorWay; walked?: boolean } | { floor: Storey; spot: Spot }
+/** The lens, degrees from top to bottom, as each stage has it. */
+const lensOf = (box: HTMLElement) => (box.clientWidth < box.clientHeight ? 78 : 62)
+/** Pixels that a click may move. More is looking round. */
+const CLICK = 5
 /** A still picture is drawn again this often, milliseconds, for what an engine has loaded since. */
 const STILL = 500
 const PLACE = { lng: -122.814, lat: 53.8925 }
@@ -243,7 +250,7 @@ export default function WalkView() {
     settle()
     const watch = new ResizeObserver(fit)
     watch.observe(host)
-    const controls = listen(host, stick.current, knob.current, () => (host.clientWidth < host.clientHeight ? 78 : 62))
+    const controls = listen(host, stick.current, knob.current, () => lensOf(host))
     let frame = 0
     let last = performance.now()
     let shownAt = 0
@@ -329,6 +336,27 @@ export default function WalkView() {
     }
   }, [take])
 
+  /** The next click is for the photos of what is there. */
+  const [finding, setFinding] = useState(false)
+  const [missed, setMissed] = useState(false)
+  const pressed = useRef<[number, number]>(undefined)
+  function find(event: { clientX: number; clientY: number }) {
+    const host = box.current
+    const from = pressed.current
+    if (!finding || !world || !host || !walker.current || !from) return
+    if (Math.hypot(event.clientX - from[0], event.clientY - from[1]) > CLICK) return
+    const { left, top, width, height } = host.getBoundingClientRect()
+    const at = { x: (event.clientX - left) / width, y: (event.clientY - top) / height }
+    const view = looking(walker.current)
+    const { rooms } = here.current
+    const hit = firstHit((rooms ?? world).parts, view.eye, aimed(view, at, width / height, lensOf(host)))
+    if (!hit) return setMissed(true)
+    const [lng, lat] = placeOf(hit.at[0], hit.at[2])
+    setParams({
+      view: 'photos',
+      spot: spotText({ lng, lat, height: hit.at[1], floor: rooms?.floor, facing: hit.facing }),
+    })
+  }
   const go = useCallback(
     (id: string) => {
       const spot = spots.find((one) => one.id === id)
@@ -352,7 +380,11 @@ export default function WalkView() {
         ref={box}
         role="application"
         aria-label="Campus on foot. Drag to look round. Walk with W, A, S and D or the arrow keys."
-        className="absolute inset-0 touch-none select-none"
+        className={'absolute inset-0 touch-none select-none ' + (finding ? 'cursor-crosshair' : '')}
+        onPointerDown={(event) => {
+          pressed.current = [event.clientX, event.clientY]
+        }}
+        onPointerUp={find}
       />
       {(!drawnBy || trouble) && (
         <p role="status" className="absolute inset-x-0 top-1/2 text-center text-sm">
@@ -416,6 +448,18 @@ export default function WalkView() {
             />
           </PopoverContent>
         </Popover>
+        {server && (
+          <Button
+            variant={finding ? 'default' : 'secondary'}
+            aria-pressed={finding}
+            onClick={() => {
+              setFinding(!finding)
+              setMissed(false)
+            }}
+          >
+            <Images /> Find photos
+          </Button>
+        )}
       </div>
       {drawnBy && (
         <div
@@ -424,6 +468,12 @@ export default function WalkView() {
         >
           {shutOut ? (
             <p>{shutOut}</p>
+          ) : finding ? (
+            <p>
+              {missed
+                ? 'Nothing is there. Try a wall, a door or the ground.'
+                : `${touch ? 'Tap' : 'Click'} anything to see its photos`}
+            </p>
           ) : opening ? (
             <p>Opening {storeyName(going.floor)}…</p>
           ) : (
