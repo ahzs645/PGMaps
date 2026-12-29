@@ -3,7 +3,7 @@
  * change of model, size or orbit. A catalogue inspection is local to it.
  */
 import * as T from 'three'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ChevronLeft, ChevronRight, RotateCcw, RotateCw } from 'lucide-react'
 import { drylandKeys, drylandNames, type DrylandModel, type DrylandKey } from '@/lib/trees/dryland'
 import { drylandGeometry, drylandMaterial } from '@/lib/trees/drylandMeshes'
@@ -99,15 +99,22 @@ function Turntable({ model, variant, level }: { model: DrylandModel; variant: nu
   const [pitch, tilt] = useState(1.33)
   const [failed, fail] = useState(false)
   const { width, height } = useElementSize(canvas)
-  useEffect(() => {
+  const connect = useCallback((node: HTMLCanvasElement | null) => {
+    canvas.current = node
+    if (!node) return
     try {
-      app.current = studio(canvas.current!)
+      app.current = studio(node)
     } catch {
       fail(true)
+      return
     }
+    const lost = () => fail(true)
+    node.addEventListener('webglcontextlost', lost)
     return () => {
+      node.removeEventListener('webglcontextlost', lost)
       app.current?.dispose()
       app.current = null
+      canvas.current = null
     }
   }, [])
   useEffect(() => {
@@ -133,7 +140,7 @@ function Turntable({ model, variant, level }: { model: DrylandModel; variant: nu
       ) : (
         <>
           <canvas
-            ref={canvas}
+            ref={connect}
             className="block h-44 w-full cursor-grab touch-none active:cursor-grabbing"
             aria-label={model.name + ' · Drag to rotate'}
             onPointerDown={(e) => {

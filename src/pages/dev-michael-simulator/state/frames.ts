@@ -37,17 +37,22 @@ export const frameWorkerAtom = Atom.make<WorkerStarter>(noWorker('the film compa
   Atom.withLabel('michael:terrain-worker'),
 )
 
-export const videoFrameAtom = toolRuntime
-  .fn((request: FrameRead, get) => {
-    const { read } = get(frameReaderAtom)
-    return afterQuiet(
-      60,
-      Effect.tryPromise({ try: (signal) => read(request, signal), catch: readFailure }).pipe(
-        Effect.map((pixels) => ({ request, pixels })),
-      ),
-    )
-  })
-  .pipe(Atom.keepAlive, Atom.withLabel('michael:video-frame'))
+// A picture-in-picture preview and the full-size matching panel have
+// independent lifetimes when the player opens or closes a dialog.
+const frameRead = (label: string) =>
+  toolRuntime
+    .fn((request: FrameRead, get) => {
+      const { read } = get(frameReaderAtom)
+      return afterQuiet(
+        60,
+        Effect.tryPromise({ try: (signal) => read(request, signal), catch: readFailure }).pipe(
+          Effect.map((pixels) => ({ request, pixels })),
+        ),
+      )
+    })
+    .pipe(Atom.keepAlive, Atom.withLabel(label))
+export const videoFrameAtom = frameRead('michael:video-frame')
+export const replayFrameAtom = frameRead('michael:replay-still')
 
 export const loadedCamerasAtom = toolRuntime
   .fn(({ file, size }: { file: LocalFile; size: FrameSize }, get) => {

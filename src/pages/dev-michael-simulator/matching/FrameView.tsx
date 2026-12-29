@@ -6,7 +6,7 @@ import { PairMarks } from '@/components/photo-matching/PointPairs'
 import { CompareModes, CompareSettings, type SharedCompareMode } from '@/components/photo-matching/CompareControls'
 import { usePhotoComparison } from '@/components/photo-matching/PhotoComparison'
 import { PhotoLayersButton, photoLayerItem } from '@/components/photo-matching/PhotoLayers'
-import { PixelPicture } from '@/components/photo-matching/PhotoRow'
+import { Picture } from './Picture'
 import { PhotoStage } from '@/components/photo-matching/PhotoStage'
 import type { CameraAngles, PhotoScene } from '@/components/photo-matching/photoScene'
 import { LayerList } from '@/components/ui/layer-list'
@@ -14,14 +14,6 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 import { sameCamera } from './camera'
 import type { TerrainResponse } from './terrain'
-
-export const asImageData = (pixels: Pixels) =>
-  pixels instanceof ImageData ? pixels : new ImageData(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height)
-
-export function Picture({ pixels }: { pixels: Pixels }) {
-  const image = useMemo(() => asImageData(pixels), [pixels])
-  return <PixelPicture pixels={image} className="block object-contain" />
-}
 
 const layers = [
   {

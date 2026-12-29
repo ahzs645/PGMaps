@@ -1877,3 +1877,35 @@
     min-width: 8.45rem;
   }
 }
+
+/* A linked movie takes over the same space as this reference picture. */
+.ms-still-image {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16/9;
+  max-height: 52vh;
+  overflow: hidden;
+  font-size: 0.78rem;
+  color: var(--ms-light);
+}
+.ms-still-image canvas {
+  max-height: 52vh;
+}
+.ms-still .ms-stamp {
+  color: var(--ms-yellow);
+  font-weight: 650;
+  margin-right: auto;
+  font-size: 0.82rem;
+}
+@media (max-width: 850px), (max-height: 570px) {
+  .ms-still .ms-stamp {
+    padding-inline: 0.24rem;
+    font-size: 0.7rem;
+  }
+}
+@media (max-width: 680px) and (orientation: portrait) {
+  .michael .ms-still:not(.on-map):not(.is-large) {
+    max-width: min(45vw, 12rem);
+  }
+}

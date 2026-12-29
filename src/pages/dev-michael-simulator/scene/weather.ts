@@ -155,6 +155,9 @@ export function weather(scene: T.Scene) {
     particles[i + 1] = rng() * 14
     particles[i + 2] = rng() * 32 - 23
   }
+  const seeds = particles.slice()
+  let drift = 0,
+    fall = 0
   const buffer = new T.BufferGeometry()
   const flakes = new T.BufferAttribute(particles, 3)
   buffer.setAttribute('position', flakes)
@@ -169,6 +172,7 @@ export function weather(scene: T.Scene) {
   let snow = false
   let wet = false
   return {
+    lamp,
     apply(s: Sky, stage: Location['stage']) {
       const light = stageLight(s, stage)
       night = s === 'night'
@@ -229,7 +233,7 @@ export function weather(scene: T.Scene) {
       heading: number,
       fireAt: T.Vector3 | null,
       time: number,
-      dt: number,
+      driveStep: number | null,
     ) {
       sky.position.copy(camera.position)
       uniforms.t.value = time
@@ -244,9 +248,19 @@ export function weather(scene: T.Scene) {
       }
       if (!wet && !snow) return
       falling.position.set(x, y, -s)
+      // Drive advances only during precipitation. In replay each particle
+      // is evaluated from its seed and the film timestamp, even after a seek.
+      const wind = snow ? 2.2 : 1.8
+      const descent = snow ? 2 : 10
+      if (driveStep !== null) {
+        drift = (drift + driveStep * wind) % 24
+        fall = (fall + driveStep * descent) % 14
+      }
+      const dx = driveStep === null ? (time * wind) % 24 : drift
+      const dy = driveStep === null ? (time * descent) % 14 : fall
       for (let i = 0; i < particles.length; i += 3) {
-        particles[i] = ((particles[i] + 12 + dt * (snow ? 2.2 : 1.8)) % 24) - 12
-        particles[i + 1] = (particles[i + 1] + 14 - dt * (snow ? 2 : 10)) % 14
+        particles[i] = ((seeds[i] + 12 + dx) % 24) - 12
+        particles[i + 1] = (seeds[i + 1] + 14 - dy) % 14
       }
       flakes.needsUpdate = true
     },

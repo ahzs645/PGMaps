@@ -29,10 +29,13 @@ import { clockText, replayAt } from './core/route'
 import { closestTime, frameTimes, matchTypes, references, type XY } from './core/observations'
 import { segmentMetres } from '@/lib/routeTools/geometry'
 import { frameTime } from './matching/camera'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { byDistance, spotId, spotsFor } from './matching/spots'
+import { SpotStrip } from './matching/SpotStrip'
 import { FrameClock } from './matching/FrameClock'
 import { FrameStrip } from './matching/FrameStrip'
 import { FrameFiles, MarkEditor, type Draft } from './matching/MarkEditor'
-import { Picture } from './matching/FrameView'
+import { Picture } from './matching/Picture'
 import { PhotoMap } from './matching/PhotoMap'
 import { framePath, linksAt, pixelOf, type FrameLink } from './matching/links'
 import './matching/atlas.css'
@@ -75,6 +78,10 @@ export default function FrameLibrary({
   const saved = useAtomValue(keptCamerasAtom)
   const [time, view] = useState(() => frameTime(opening, !!sampleTimes, sampleTimes))
   const [choice, setChoice] = useState(initialKey)
+  const [mode, browse] = useState<'time' | 'place' | 'clue'>('time')
+  const [search, near] = useState<XY | null>(null)
+  const spots = useMemo(() => spotsFor(links, sampleTimes), [links, sampleTimes])
+  const clues = useMemo(() => spots.filter((s) => s.graphicOnly), [spots])
   const [focus, magnify] = useState(0)
   const root = useRef<HTMLDivElement>(null)
   const reveal = () => {
@@ -119,15 +126,24 @@ export default function FrameLibrary({
     [links, times],
   )
   const selected = times.indexOf(time)
-  const go = useCallback(
+  const show = useCallback(
     (t: number, key = '') => {
       root.current?.scrollIntoView({ block: 'start' })
       magnify(0)
-      view(frameTime(t, !!sampleTimes, sampleTimes))
-      setChoice(key)
+      const next = frameTime(t, !!sampleTimes, sampleTimes)
+      view(next)
+      setChoice(next === t ? key : '')
       edit(null)
     },
     [sampleTimes],
+  )
+  const go = useCallback(
+    (t: number, key = '') => {
+      browse('time')
+      near(null)
+      show(t, key)
+    },
+    [show],
   )
   const built = references.filter((ref) => ref.time === time)
   const ref = built.find((ref) => ref.key === choice) ?? built[0]
@@ -139,9 +155,26 @@ export default function FrameLibrary({
   const shown = own?.id ?? ref?.key ?? ''
   const select = (id: string) => {
     setChoice(id)
+    near(null)
+    if (mode === 'clue' && !clues.some((s) => s.hits.some((h) => h.key === id))) browse('place')
     magnify((value) => (id === shown && !value ? 1 : 0))
   }
   const point: XY = own?.point ?? ref?.point ?? [loc.lng, loc.lat]
+  const id = spotId(point)
+  const selectedPin = spots.find((s) => s.id === id)
+  const filter = mode === 'clue' && !clues.length ? 'place' : mode
+  const visible = filter === 'clue' ? clues : spots
+  const findHere = useCallback(
+    (clicked: XY, exact?: string) => {
+      const spot = exact ? visible.find((s) => s.id === exact) : byDistance(visible, clicked)[0]?.spot
+      if (!spot) return
+      const hit = spot.hits.reduce((a, b) => (Math.abs(b.time - time) < Math.abs(a.time - time) ? b : a))
+      near(clicked)
+      browse(filter === 'clue' ? 'clue' : 'place')
+      show(hit.time, hit.key)
+    },
+    [visible, show, time, filter],
+  )
   const metres = segmentMetres(point, [loc.lng, loc.lat])
   const gap =
     metres >= 1000
@@ -151,8 +184,16 @@ export default function FrameLibrary({
   const related = own
     ? links.filter((l) => l.title === own.title && l.time !== time)
     : references.filter((s) => s.time !== time && (group ? s.group === group : s.id === ref?.id))
+  const available = sampleTimes ? new Set(sampleTimes) : null
+  const otherFrames = related.filter((s) => !available || available.has(s.time))
   const put = useCallback((point: XY) => edit((prev) => prev && { ...prev, point }), [])
-  const nearest = !marks.length ? references.find((s) => s.time === closestTime(time)) : undefined
+  const nearestTime = !marks.length
+    ? closestTime(
+        time,
+        spots.flatMap((s) => s.hits.map((h) => h.time)),
+      )
+    : null
+  const nearest = spots.flatMap((s) => s.hits).find((h) => h.time === nearestTime)
   const here = own?.title ?? ref?.title ?? loc.stop.name
   const pick = (e: MouseEvent<HTMLElement>) => {
     if (!draft) return
@@ -321,7 +362,9 @@ export default function FrameLibrary({
             pending={draft?.point ?? null}
             placing={!!draft}
             put={put}
-            go={go}
+            spots={visible}
+            finding={filter !== 'time'}
+            find={findHere}
             select={select}
           />
         </div>
@@ -341,7 +384,68 @@ export default function FrameLibrary({
             {title} · {point[1].toFixed(3)}° N {Math.abs(point[0]).toFixed(3)}° W
           </span>
         </div>
-        {!draft && <FrameStrip times={times} time={time} go={go} src={src} scale={scale} links={links} />}
+        {!draft && (
+          <div className="mf-browser">
+            <div className="mf-browser-controls">
+              <SegmentedControl
+                label="Browse frames"
+                size="sm"
+                fullWidth={false}
+                value={filter}
+                options={[
+                  { value: 'time', label: 'Timeline' },
+                  { value: 'place', label: 'By place', disabled: !spots.length },
+                  {
+                    value: 'clue',
+                    label: 'Map or caption · ' + clues.length,
+                    disabled: !clues.length,
+                    title: 'Pins supported only by a graphic',
+                  },
+                ]}
+                onChange={(value) => {
+                  browse(value)
+                  near(null)
+                  if (value === 'time') return
+                  const places = value === 'clue' ? clues : spots
+                  const from = byDistance(places, point)[0]?.spot
+                  if (from && !from.hits.some((s) => s.key === shown)) {
+                    const hit = from.hits[0]
+                    show(hit.time, hit.key)
+                  }
+                }}
+              />
+              {filter === 'time' && selectedPin && selectedPin.hits.length > 1 && (
+                <Button
+                  size="xs"
+                  touchSize="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    near(null)
+                    browse('place')
+                  }}
+                >
+                  <MapPin />
+                  At this pin · {selectedPin.hits.length}
+                </Button>
+              )}
+            </div>
+            {filter === 'time' ? (
+              <FrameStrip times={times} time={time} go={go} src={src} scale={scale} links={links} />
+            ) : (
+              <SpotStrip
+                spots={visible}
+                active={id}
+                selected={shown}
+                origin={point}
+                search={search}
+                clues={filter === 'clue'}
+                src={src}
+                scale={scale}
+                go={show}
+              />
+            )}
+          </div>
+        )}
         {draft ? (
           <MarkEditor value={draft} set={edit} links={links} full={full} close={() => edit(null)} onSave={keep} />
         ) : (
@@ -390,10 +494,10 @@ export default function FrameLibrary({
                   Copy frame link
                 </CopyButton>
               </div>
-              {related.length > 0 && (
+              {otherFrames.length > 0 && (
                 <div className="mf-related">
                   <span>{!own && group ? group : 'Also seen'}</span>
-                  {related
+                  {otherFrames
                     .filter((r, i) => related.findIndex((a) => a.time === r.time) === i)
                     .map((r) => (
                       <Button

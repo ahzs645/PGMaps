@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 // Generate a valid photo in memory. These tests never need the source footage.
-async function chooseStills(page: Page) {
+async function chooseStills(page: Page, times = [1038, 1100]) {
   const data = await page.evaluate(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 640
@@ -38,12 +38,13 @@ async function chooseStills(page: Page) {
     return canvas.toDataURL('image/jpeg').split(',')[1]
   })
   const jpg = Buffer.from(data, 'base64')
-  const bytes = zipSync({ 'frames/1038.jpg': jpg, 'frames/1100.jpg': jpg }, { level: 0 })
+  const files = Object.fromEntries(times.map((t) => ['frames/' + t + '.jpg', jpg]))
+  const bytes = zipSync(files, { level: 0 })
   await page
     .getByLabel('Open matched stills')
     .setInputFiles({ name: 'frames.zip', mimeType: 'application/zip', buffer: Buffer.from(bytes) })
   await expect(page.locator('.mf-image canvas')).toBeVisible()
-  await expect(page.locator('.mf-strip canvas')).toHaveCount(2)
+  await expect(page.locator('.mf-strip canvas')).toHaveCount(times.length)
 }
 
 test('a frame link opens its specified subject, saves a holdout and restores it on the same still', async ({
@@ -135,4 +136,34 @@ test('on a phone, pitching a practice tent leaves the drive checkpoint unchanged
   await page.goto(url, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('.ms-gear')).toBeVisible({ timeout: 60000 })
   await expect(task).toBeHidden()
+})
+
+test('the same pin opens both visits and keeps the correct still beside a mobile replay', async ({ page }) => {
+  await page.goto(url + '?view=photos&t=2317&feature=ref-2317-luxor', { waitUntil: 'domcontentloaded' })
+  await expect(title(page)).toHaveText('Luxor pyramid', { timeout: 60000 })
+  await expect(button(page, 'Map or caption · 7')).toBeEnabled()
+  await chooseStills(page, [2317, 2400])
+  await expect(button(page, 'Map or caption · 0')).toBeDisabled()
+  await button(page, 'By place').click()
+  const crops = page.locator('.mf-spot-row button')
+  await expect(crops).toHaveCount(2)
+  await expect(crops.locator('canvas')).toHaveCount(2)
+  await expect(crops.first()).toContainText('38:37')
+  await expect(crops.last()).toContainText('40:00')
+  await crops.last().click()
+  await expect(title(page)).toHaveText('Luxor in the epilogue')
+  await button(page, 'Show in replay').click()
+  await expect(time(page)).toHaveValue('2400')
+  await page.setViewportSize({ width: 390, height: 844 })
+  const still = page.locator('.ms-still canvas')
+  await expect(still).toBeVisible()
+  await page.keyboard.press('m')
+  await expect(button(page, 'Show matched still')).toBeVisible()
+  await button(page, 'Show matched still').click()
+  await expect(still).toBeVisible()
+  await button(page, 'Hide matched still').click()
+  await button(page, 'Close route map').click()
+  await expect(still).toBeVisible()
+  await button(page, 'Open matched frame at 40:00').click()
+  await expect(title(page)).toHaveText('Luxor in the epilogue')
 })

@@ -76,6 +76,7 @@ export function rideEngine(plan: Plan, box: HTMLElement, drawn: () => void, fail
   let frame: LocalFrame = { axes: ['east', 'up', 'south'], origin: [0, 0, 0] }
   let matrix = frameMatrix(frame)
   const point = (v: T.Vector3) => toPackage(frame, v.toArray())
+  const beam = new T.Vector3()
   let last: Stage | undefined
   let lastTrees: LiveTrees | undefined
   let lastVisible: boolean | undefined
@@ -91,6 +92,7 @@ export function rideEngine(plan: Plan, box: HTMLElement, drawn: () => void, fail
       light: ResolvedLight,
       trees?: LiveTrees,
       canopyEV = 0,
+      lamp?: T.SpotLight,
     ) {
       const origin = { lng: stage.mid.lng, lat: stage.mid.lat }
       // The garage cuts away from the road without changing stage. Static
@@ -167,23 +169,21 @@ export function rideEngine(plan: Plan, box: HTMLElement, drawn: () => void, fail
         const obj = moving[i]
         if (showing(obj)) transformToPackage(matrix, obj.matrixWorld.elements, transforms, i * 16)
       }
-      const aim = (camera.bearingDegrees * Math.PI) / 180
-      const pitch = -Math.atan(0.21)
-      const lamps =
-        light.elevationDegrees < 5
-          ? new Float32Array([
-              ...camera.position,
-              Math.sin(aim) * Math.cos(pitch),
-              Math.cos(aim) * Math.cos(pitch),
-              Math.sin(pitch),
-              1,
-              0.8,
-              0.56,
-              1,
-              28,
-              50,
-            ])
-          : undefined
+      // The lamp belongs to the mower, even from a side or overhead view.
+      let lamps: Float32Array | undefined
+      if (lamp?.visible) {
+        const source = point(lamp.position)
+        const target = point(lamp.target.position)
+        beam.set(target[0] - source[0], target[1] - source[1], target[2] - source[2]).normalize()
+        lamps = Float32Array.of(
+          ...source,
+          ...beam.toArray(),
+          ...lamp.color.toArray(),
+          1,
+          lamp.distance,
+          T.MathUtils.radToDeg(lamp.angle),
+        )
+      }
       session.frame({ camera, transforms, near: 0.066, lamps })
     },
     dispose: () => session.dispose(),

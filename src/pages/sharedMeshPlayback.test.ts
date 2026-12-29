@@ -1,4 +1,4 @@
-import { Group, MeshStandardMaterial, Vector3 } from 'three'
+import { Group, MeshStandardMaterial, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { chooseEngine } from '@/lib/engines/chooseEngine'
 import { drawnTrees } from '@/lib/engines/drawnTrees'
@@ -16,8 +16,8 @@ import {
 } from './dev-forestry/externalRenderers'
 import { stages } from './dev-michael-simulator/core/route'
 import { rideEngine } from './dev-michael-simulator/scene/engine'
-import { Shapes } from './dev-michael-simulator/scene/shapes'
-import { stageLight } from './dev-michael-simulator/scene/weather'
+import { disposeScene, Shapes } from './dev-michael-simulator/scene/shapes'
+import { stageLight, weather } from './dev-michael-simulator/scene/weather'
 import { rideConditions, rideEnvironment } from './dev-ski-hills/engineRide'
 import { RIDE_ENGINES, RIDE_ENGINE_NEEDS, RIDE_OWN_PICTURE } from './dev-ski-hills/rideEngines'
 
@@ -117,23 +117,33 @@ describe('shared live playback', () => {
     }
   })
 
-  it('aims the night lamp down and ahead with a unit direction in the live scene', () => {
+  it('keeps the night lamp on the mower when the camera turns in the live scene', () => {
     const { drive, sent, answer } = openDrive()
-    const stage = { ...stages[0], bearing: 0 }
-    const eye = new Vector3(0, 2, -stage.size / 2)
-    const target = new Vector3(0, 1, eye.z - 3)
+    const stage = { ...stages[0], bearing: 90 }
+    const scene = new Scene()
+    const sun = weather(scene)
+    const camera = new PerspectiveCamera()
+    const station = stage.size / 2
+    const target = new Vector3(2, 1, -station)
+    const light = sun.apply('night', stage)
     try {
       answer({ type: 'pgmaps-engine-hello', accepts: [...RIDE_ENGINE_NEEDS, FRAME_LAMPS] })
-      drive.render(stage, new Group(), new Group(), eye, target, 48, stageLight('night', stage))
-      const lamps = sent.find((p) => p.type === 'pgmaps-frame')?.lamps as Float32Array
+      for (const side of [-6, 6]) {
+        camera.position.set(side, 5, -station + 1)
+        sun.update(camera, 2, 0, station, 0, null, 531, null)
+        drive.render(stage, new Group(), new Group(), camera.position, target, 48, light, undefined, 0, sun.lamp)
+      }
+      const [lamps, other] = sent.filter((p) => p.type === 'pgmaps-frame').map((p) => p.lamps as Float32Array)
+      expect(other).toEqual(lamps)
       expect(lamps).toHaveLength(LAMP_FIELDS)
-      expect(lamps.slice(0, 3)).toEqual(Float32Array.of(0, 0, 2))
+      expect(lamps.slice(0, 3)).toEqual(Float32Array.of(1, -2, 0.96))
       expect(Math.hypot(...lamps.slice(3, 6))).toBeCloseTo(1, 6)
-      expect(lamps[3]).toBeCloseTo(0)
-      expect(lamps[4]).toBeGreaterThan(0)
+      expect(lamps[3]).toBeGreaterThan(0)
+      expect(lamps[4]).toBeCloseTo(0)
       expect(lamps[5]).toBeLessThan(0)
     } finally {
       drive.dispose()
+      disposeScene(scene)
     }
   })
 

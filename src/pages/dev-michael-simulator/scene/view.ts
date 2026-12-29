@@ -17,7 +17,7 @@ import { afterRack, jobStep, position, type Run } from '../core/drive'
 import { center, ground } from '../core/trail'
 import { garageAction } from './garage'
 import { epilogueGarage } from './station'
-import { clamp, epilogue, mix, replayAt, station } from '../core/route'
+import { clamp, epilogue, mix, replayAt, station, type Location } from '../core/route'
 import { FIRST_STOP, TEAM_END, type Sky } from '../core/trip'
 import type { Elevations } from '../relief'
 import { disposeScene, group } from './shapes'
@@ -36,6 +36,19 @@ export type { Camera } from '../state/trip'
 export type RenderSettings = { habitat: Habitat; camera: Camera; orbit: number; pitch: number; reduceMotion: boolean }
 export type RenderState = { run: Run; replay: number | null; settings: RenderSettings }
 export type RendererStatus = { name: string; reason: string | null; failure?: boolean }
+
+// Reuse a dry shoulder for the outtake without assigning it a location.
+const sceneAt = (t: number) => approachShot(replayAt(t >= epilogue.outtake ? 1004.5 : t), t)
+
+// Bounce, field of view and dust follow the animated track even while
+// the map holds its last known position. Never count a cut as travel.
+export function replaySpeed(t: number, loc: Location = sceneAt(t)) {
+  const sample = 1 / 60
+  const previous = sceneAt(t - sample)
+  if (previous.index !== loc.index) return 0
+  const travelled = Math.abs(winchStation(loc, t, 0) - winchStation(previous, t - sample, 0))
+  return travelled >= 1 ? 0 : clamp(travelled / sample, 0, 10)
+}
 
 function dustCloud(parent: T.Scene) {
   const particles = new Float32Array(96 * 3)
@@ -133,7 +146,8 @@ export function createView(
   let lastCamera = ''
   let direction = 0
   let lastTime = -1
-  let time = 0
+  let driveTime = 0
+  let wasFilm = false
   const focus = new T.Vector3(),
     eye = new T.Vector3(),
     target = new T.Vector3()
@@ -182,9 +196,12 @@ export function createView(
       if (!renderer) {
         economy = softwareGraphics()
         renderer = new T.WebGLRenderer({ antialias: !economy, alpha: false, powerPreference: 'high-performance' })
-        if (economy && !lite) {
-          lite = lightMaterials(scene, contacts)
-          lite.apply(actors)
+        if (economy) {
+          if (!lite) {
+            lite = lightMaterials(scene, contacts)
+            lite.apply(actors)
+          }
+          // A worker can fail after the road we first drew has been disposed.
           if (stage) lite.apply(road)
         }
         renderer.shadowMap.enabled = !economy
@@ -234,21 +251,21 @@ export function createView(
   const anchor = new T.Vector3(),
     lead = new T.Vector3(),
     flameAt = new T.Vector3()
-  function update({ run: r, replay, settings }: RenderState, now: number) {
+  function update({ run: r, replay, settings }: RenderState, now: number, playing = false) {
     if (disposed || !box.clientWidth) return
-    // Reuse a dry shoulder for the outtake without assigning it a location.
     const outtake = replay !== null && replay >= epilogue.outtake
-    const loc = replay === null ? position(r) : approachShot(replayAt(outtake ? 1004.5 : replay), replay)
+    const loc = replay === null ? position(r) : sceneAt(replay)
     const angleCut = settings.camera === 'Chase' ? approachView(replay) : undefined
     const { s, index, stop } = loc
     const { land } = loc.stage
     const isFilm = replay !== null
     const changed = stage !== loc.stage || settings.habitat !== lastHabitat
-    const jump = changed || Math.abs(s - lastS) > 6
+    const jump = changed || Math.abs(s - lastS) > 6 || (wasFilm && !isFilm)
     const dt = lastTime < 0 ? 0 : clamp((now - lastTime) / 1000, 0, 0.1)
-    const filmSpeed = dt && !jump ? clamp(Math.abs(s - lastS) / dt, 0, 10) : 0
-    const speed = isFilm ? filmSpeed : r.speed
-    const inMotion = speed > 1
+    const speed = isFilm ? replaySpeed(replay, loc) : r.speed
+    // A linked video can repeat a timestamp over several browser frames.
+    // Keep the software renderer at one resolution until playback pauses.
+    const inMotion = speed > 1 && (!isFilm || playing)
     if (economy && inMotion !== moving) {
       moving = inMotion
       width = 0
@@ -256,7 +273,9 @@ export function createView(
     resize()
     lastTime = now
     lastS = s
-    time += settings.reduceMotion ? 0 : dt
+    wasFilm = isFilm
+    if (!isFilm && !settings.reduceMotion) driveTime += dt
+    const time = isFilm ? (settings.reduceMotion ? 0 : replay) : driveTime
     if (changed) {
       disposeScene(road)
       stage = loc.stage
@@ -499,9 +518,10 @@ export function createView(
       )
     }
     const targetHeading = red.root.rotation.y
-    direction = jump
-      ? targetHeading
-      : (smoothAngle((direction * 180) / Math.PI, (targetHeading * 180) / Math.PI, clamp(dt * 6)) * Math.PI) / 180
+    direction =
+      isFilm || jump
+        ? targetHeading
+        : (smoothAngle((direction * 180) / Math.PI, (targetHeading * 180) / Math.PI, clamp(dt * 6)) * Math.PI) / 180
     const portrait = width / height < 0.94
     let fov = portrait ? 63 : 48
     bay.visible = garage
@@ -760,11 +780,18 @@ export function createView(
       (cameo ?? '') +
       (work?.shot ?? '') +
       String(salute)
-    const immed = jump || lastCamera !== camKey || settings.reduceMotion || first
+    const immed = isFilm || jump || lastCamera !== camKey || settings.reduceMotion || first
     lastCamera = camKey
-    camera.position.lerp(eye, immed ? 1 : 1 - Math.exp(-dt * 9.3))
-    focus.lerp(target, immed ? 1 : 1 - Math.exp(-dt * 11))
-    camera.fov = mix(camera.fov, fov + (settings.reduceMotion ? 0 : speed * 0.32), immed ? 1 : clamp(dt * 8))
+    if (!settings.reduceMotion) fov += speed * 0.32
+    if (immed) {
+      camera.position.copy(eye)
+      focus.copy(target)
+      camera.fov = fov
+    } else {
+      camera.position.lerp(eye, 1 - Math.exp(-dt * 9.3))
+      focus.lerp(target, 1 - Math.exp(-dt * 11))
+      camera.fov = mix(camera.fov, fov, clamp(dt * 8))
+    }
     camera.updateProjectionMatrix()
     camera.lookAt(focus)
     actors.updateMatrixWorld(true)
@@ -776,7 +803,7 @@ export function createView(
       targetHeading,
       inCamp && camp.flames.visible ? camp.flames.getWorldPosition(flameAt) : null,
       time,
-      dt,
+      isFilm ? null : dt,
     )
     dust.update(x, y, s, sky === 'snow' || sky === 'rain' || settings.reduceMotion ? 0 : speed, time)
     if (engine) {
@@ -791,6 +818,7 @@ export function createView(
           light,
           trees,
           settings.habitat.canopyEV,
+          sun.lamp,
         )
       } catch (error) {
         own(error instanceof Error ? error.message : 'The scene could not be drawn.')

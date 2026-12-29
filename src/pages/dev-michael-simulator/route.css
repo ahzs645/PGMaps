@@ -486,3 +486,8 @@
     inset: auto calc(0.5rem + 8px) 22px;
   }
 }
+
+/* The table needs the entire width for its columns. This does not pause the film. */
+.ms-window:has(.ms-trip-table) .ms-clip.on-map {
+  display: none;
+}

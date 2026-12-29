@@ -46,6 +46,7 @@ export function TripScene({
     let width = 0,
       height = 0
     const failure = (error: unknown) => {
+      setDrawn(true)
       report({
         name: 'Route only',
         reason: error instanceof Error ? error.message : 'Unable to draw the 3D view.',
@@ -68,7 +69,7 @@ export function TripScene({
       if (now > awake && now - at < view.idleMs) return
       try {
         revision = driver.revision
-        view.update(driver.rendering, now)
+        view.update(driver.rendering, now, driver.animating)
         if (at < 0) setDrawn(true)
         at = now
       } catch (error) {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { MapMouseEvent } from 'maplibre-gl'
+import type { GeoJSONSource, MapMouseEvent } from 'maplibre-gl'
 import { Crosshair, Expand, MapPin } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Map, MapControls, MapMarker, MarkerContent, useMap, type MapRef } from '@/components/ui/map'
@@ -8,9 +8,10 @@ import { keptCamerasAtom } from '../state/frames'
 import { geometryBounds } from '@/lib/geo'
 import { replayAt } from '../core/route'
 import { towns } from '../chart'
-import { matchLabel, type XY } from '../core/observations'
+import { type XY } from '../core/observations'
 import { stops } from '../core/trip'
 import { routeStyle } from '../routeStyle'
+import { spotId, type Spot } from './spots'
 import { inGrid } from './links'
 import type { Elevations } from '../state/trip'
 
@@ -27,10 +28,11 @@ type Props = {
   placing: boolean
   focus: number
   select: (id: string) => void
-  go: (time: number, key?: string) => void
+  spots: readonly Spot[]
+  finding: boolean
+  find: (point: XY, exact?: string) => void
   put: (point: XY) => void
 }
-const withReferences = stops.map((stop) => ({ stop, ref: matchLabel(stop.at, stop.id) })).filter((p) => !!p.ref)
 function Features({
   origin,
   focusZoom,
@@ -38,7 +40,9 @@ function Features({
   selected,
   marks,
   select,
-  go,
+  spots,
+  finding,
+  find,
   put,
   time,
   src,
@@ -50,6 +54,22 @@ function Features({
   const pose = kept.find((p) => p.src === src && p.time === time)?.pose
   const [lng, lat] = origin
   const loc = replayAt(time)
+  const pins = useMemo(() => new globalThis.Map(spots.map((s) => [s.id, s])), [spots])
+  // Replace the story stops in this map with the actual subject points.
+  // A change of frame or heading leaves the source and road tiles alone.
+  useEffect(() => {
+    if (!map || !isLoaded) return
+    map.getSource<GeoJSONSource>('markers')?.setData({
+      type: 'FeatureCollection',
+      features: spots.map((s) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: s.point },
+        properties: {
+          kind: s.graphicOnly ? 'graphic' : s.hits.some((h) => h.kind === 'personal') ? 'personal' : 'subject',
+        },
+      })),
+    })
+  }, [map, isLoaded, spots])
   const mower: XY = [loc.lng, loc.lat]
   const coincident = marks.some((m) => m.point[0] === loc.lng && m.point[1] === loc.lat)
   const [zoom, setZoom] = useState(9)
@@ -81,19 +101,21 @@ function Features({
         return
       }
       const tile = map.project(e.lngLat)
-      const by = withReferences
-        .map((p) => ({ ...p, d: map.project(p.stop.point).dist(tile) }))
-        .filter((p) => p.d < 14)
-        .sort((a, b) => a.d - b.d || Math.abs(a.ref!.time - time) - Math.abs(b.ref!.time - time))
-      if (by[0]) {
-        const match = matchLabel(time, by[0].stop.id) ?? by[0].ref!
-        go(match.time, match.key)
+      let nearest: string | undefined
+      let gap = 14
+      for (const spot of spots) {
+        const d = map.project(spot.point).dist(tile)
+        if (d < gap) {
+          nearest = spot.id
+          gap = d
+        }
       }
+      if (finding || nearest) find([e.lngLat.lng, e.lngLat.lat], nearest)
     }
     const done = () => setZoom(map.getZoom())
     done()
     const canvas = map.getCanvas()
-    canvas.style.cursor = placing ? 'crosshair' : ''
+    canvas.style.cursor = placing || finding ? 'crosshair' : ''
     map.on('click', click)
     map.on('zoomend', done)
     return () => {
@@ -101,7 +123,7 @@ function Features({
       map.off('zoomend', done)
       canvas.style.cursor = ''
     }
-  }, [map, isLoaded, placing, go, put, time])
+  }, [map, isLoaded, placing, spots, finding, find, put])
   const centres = marks.filter(
     (m, i) =>
       !marks.some(
@@ -114,10 +136,12 @@ function Features({
   )
   return (
     <>
-      {withReferences.map(({ stop, ref }) => {
+      {stops.map((stop) => {
         const town = towns[stop.id]
+        const pin = pins.get(spotId(stop.point))
         if (
           !town ||
+          !pin ||
           Math.hypot(lng - stop.point[0], lat - stop.point[1]) < 0.49 * 2 ** (7 - zoom) ||
           (zoom < 7 && ['luning', 'minden', 'crystal', 'goldpoint', 'goldfield'].includes(stop.id))
         )
@@ -130,10 +154,7 @@ function Features({
             anchor="left"
             offset={[8, 0]}
             onClick={() => {
-              if (!placing) {
-                const match = matchLabel(time, stop.id) ?? ref!
-                go(match.time, match.key)
-              }
+              if (!placing) find(pin.point, pin.id)
             }}
           >
             <MarkerContent>
@@ -169,7 +190,9 @@ function Features({
               aria-pressed={selected === mark.id}
               onClick={(event) => {
                 event.stopPropagation()
-                select(mark.id)
+                if (finding && mark.id !== selected && pins.has(spotId(mark.point)))
+                  find(mark.point, spotId(mark.point))
+                else select(mark.id)
               }}
             >
               {mark.n}

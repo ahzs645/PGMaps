@@ -12,6 +12,12 @@ node --import tsx scripts/michael-simulator/survey.mjs > /tmp/michael-survey.jso
 
 The survey builds each drivable stage at the default **Natural** setting using the game's terrain, scenery and packed TreeGen meshes. It runs without a browser or network connection. The workshop has no driving distance. For each stage, `s` is metres along the simulated track and `x` is the local horizontal coordinate in metres. These are drawing coordinates.
 
+## Results for the Natural setting
+
+The survey matched 78,362 scenery placements across both renderers including the stage margins. Of those, 2,507 travel through the live tree record. It checked 65,009 bases on the drivable corridor. All four counts for floating, fully buried, paved and in-lane objects were zero under the thresholds below.
+
+Across 2,552 views, the seeded variants produced 2,073 matching pairs. The same positions with one model per species produced 13,931. A pair can appear in several views. These counts describe repeated geometry before occlusion.
+
 ## Reading the report
 
 Start with `totals`, then use `bySpecies` to see which plants account for the most repeated pairs. The stage `reports` identify where to look.

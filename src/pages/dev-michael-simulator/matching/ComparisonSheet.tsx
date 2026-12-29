@@ -3,7 +3,7 @@ import { worstCheckPoint, type PairResidualRow } from '@/lib/photoMatching/pairR
 import type { PointPairs } from '@/lib/photoMatching/pointPairs'
 import type { Pixels } from '@/lib/photoMatching/skylineFit'
 import { across, exactTime, frameLabel, sameCamera, type FrameCamera } from './camera'
-import { asImageData } from './FrameView'
+import { asImageData } from './Picture'
 import type { TerrainResponse } from './terrain'
 
 /** Created only when the reviewer chooses to save the comparison. */

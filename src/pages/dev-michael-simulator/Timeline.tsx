@@ -18,6 +18,8 @@ import {
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useClipSize } from './useClipSize'
+import { ReplayStill } from './ReplayStill'
 import { IconButton } from './Dashboard'
 import { hudAtom } from './state/trip'
 import { filmNote } from './core/film'
@@ -48,60 +50,61 @@ export function FilePicker({ driver, input }: Props & { input: RefObject<HTMLInp
 
 export function Clip({ driver, video }: Props & { video: RefObject<HTMLVideoElement | null> }) {
   const state = useAtomValue(hudAtom)
-  const [large, setLarge] = useState(false)
-  const [tucked, tuck] = useState('')
-  const small = !!state.mediaURL && state.mediaURL === tucked
+  const { small, large, show: reveal, hide, resize } = useClipSize(state.map, state.mediaURL)
   const [waiting, wait] = useState(false)
   const show = state.video && state.replay
   return (
-    <div
-      className={'ms-clip' + (large ? ' is-large' : '') + (state.map ? ' on-map' : '') + (small ? ' is-tucked' : '')}
-      hidden={!show}
-    >
-      <video
-        ref={video}
-        aria-label="Linked trip video"
-        playsInline
-        preload="auto"
-        onClick={driver.play}
-        onLoadStart={() => wait(true)}
-        onSeeking={() => wait(true)}
-        onSeeked={() => wait(false)}
-        onLoadedData={() => wait(false)}
-        onWaiting={() => wait(true)}
-        onPlaying={() => wait(false)}
-        onCanPlay={() => wait(false)}
-      />
-      {show && !small && waiting && (
-        <b role="status" className="ms-buffer">
-          Loading {clockText(state.time)}…
-        </b>
-      )}
-      <div>
-        {small ? (
-          <Button size="sm" touchSize="default" aria-label="Show linked video" variant="ghost" onClick={() => tuck('')}>
-            <PanelBottomOpen />
-            {clockText(state.time)}
-          </Button>
-        ) : (
-          <>
-            <span>{clockText(state.time)}</span>
-            <IconButton action={() => driver.frames(state.time, true)} title="Match frame to terrain">
-              <ScanLine />
-            </IconButton>
-            <IconButton action={() => tuck(state.mediaURL)} title="Hide video picture">
-              <PanelBottomClose />
-            </IconButton>
-            <IconButton action={() => setLarge(!large)} title={large ? 'Shrink video' : 'Enlarge video'}>
-              {large ? <Minimize2 /> : <Maximize2 />}
-            </IconButton>
-            <IconButton action={driver.detach} title="Unlink video">
-              <X />
-            </IconButton>
-          </>
+    <>
+      {state.replay && !state.video && <ReplayStill driver={driver} time={state.time} map={state.map} />}
+      <div
+        className={'ms-clip' + (large ? ' is-large' : '') + (state.map ? ' on-map' : '') + (small ? ' is-tucked' : '')}
+        hidden={!show}
+      >
+        <video
+          ref={video}
+          aria-label="Linked trip video"
+          playsInline
+          preload="auto"
+          onClick={driver.play}
+          onLoadStart={() => wait(true)}
+          onSeeking={() => wait(true)}
+          onSeeked={() => wait(false)}
+          onLoadedData={() => wait(false)}
+          onWaiting={() => wait(true)}
+          onPlaying={() => wait(false)}
+          onCanPlay={() => wait(false)}
+        />
+        {show && !small && waiting && (
+          <b role="status" className="ms-buffer">
+            Loading {clockText(state.time)}…
+          </b>
         )}
+        <div>
+          {small ? (
+            <Button size="sm" touchSize="default" aria-label="Show linked video" variant="ghost" onClick={reveal}>
+              <PanelBottomOpen />
+              {clockText(state.time)}
+            </Button>
+          ) : (
+            <>
+              <span>{clockText(state.time)}</span>
+              <IconButton action={() => driver.frames(state.time, true)} title="Match frame to terrain">
+                <ScanLine />
+              </IconButton>
+              <IconButton action={hide} title="Hide video picture">
+                <PanelBottomClose />
+              </IconButton>
+              <IconButton action={resize} title={large ? 'Shrink video' : 'Enlarge video'}>
+                {large ? <Minimize2 /> : <Maximize2 />}
+              </IconButton>
+              <IconButton action={driver.detach} title="Unlink video">
+                <X />
+              </IconButton>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   )
 }
 

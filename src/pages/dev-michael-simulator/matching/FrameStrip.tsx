@@ -8,7 +8,16 @@ import { keptCamerasAtom } from '../state/frames'
 import { clockText } from '../core/route'
 import { references } from '../core/observations'
 import type { FrameLink } from './links'
-import { Picture } from './FrameView'
+import { Picture } from './Picture'
+
+export function useStrip(times: number[], src: string, scale: number) {
+  const [list, read] = useOwnedRun(stripAtom)
+  const requests = useMemo(() => times.map((t) => ({ src, time: t * scale, width: 128 })), [times, src, scale])
+  useEffect(() => {
+    if (src) read(requests)
+  }, [requests, read, src])
+  return lastRead(list).data
+}
 
 export function FrameStrip({
   times,
@@ -25,20 +34,13 @@ export function FrameStrip({
   scale: number
   links: readonly FrameLink[]
 }) {
-  const [list, read] = useOwnedRun(stripAtom)
   const kept = useAtomValue(keptCamerasAtom)
   const index = times.indexOf(time)
   const first = Math.max(0, Math.min(index - 6, times.length - 14))
-  const requests = useMemo(
-    () => times.slice(first, first + 14).map((t) => ({ src, time: t * scale, width: 128 })),
-    [src, first, times, scale],
-  )
-  useEffect(() => {
-    if (src) read(requests)
-  }, [requests, read, src])
-  const { data } = lastRead(list)
-  const photos: RowPhoto[] = requests.map(({ time: actual }, i) => {
-    const t = times[first + i]
+  const windowTimes = useMemo(() => times.slice(first, first + 14), [times, first])
+  const data = useStrip(windowTimes, src, scale)
+  const photos: RowPhoto[] = windowTimes.map((t) => {
+    const actual = t * scale
     const pixels = data?.find((item) => item?.request.src === src && item.request.time === actual)?.pixels
     const ref = references.find((a) => a.time === t)
     const title = clockText(t) + ' · ' + (ref?.title ?? 'Trip frame')

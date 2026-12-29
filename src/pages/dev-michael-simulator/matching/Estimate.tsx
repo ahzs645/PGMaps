@@ -2,7 +2,7 @@ import { CandidateCard, NotSettled } from '@/components/photo-matching/Candidate
 import type { PhotoPose } from '@/lib/photoMatching/photoPose'
 import type { TerrainResponse } from './terrain'
 import { across, sameCamera } from './camera'
-import { Picture } from './FrameView'
+import { Picture } from './Picture'
 
 type Match = Extract<TerrainResponse, { kind: 'search' | 'landmarks' }> & { pose: PhotoPose }
 
