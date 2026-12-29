@@ -643,7 +643,7 @@ Field uses the same choices for the aggregate preview and the link back to the f
 
 | Mode        | Real                                                            | Made up                                               |
 | ----------- | --------------------------------------------------------------- | ----------------------------------------------------- |
-| Doors       | Every door on the walking network                               | Open, closed or locked, its lock and battery          |
+| Doors       | The walking network's doors that the drawings have a doorway for | Open, closed or locked, its lock and battery          |
 | Rooms       | The rooms; **Library, live** has the Library's own times        | The simulated day's bookings                          |
 | Offices     | The offices                                                     | A numbered person in each, and whether they are in    |
 | Building    | The rooms                                                       | Temperature, people, devices; by room or as a heatmap |
@@ -683,6 +683,11 @@ Rules for this page:
   it is one.
 - The heatmap (`live/heat.ts`) colours the drawing's own floor. Temperature is a weighted mean of the rooms near a
   place and people are a sum. Both pass through walls, so it is a picture and not a model of air or crowds.
+- A floor is drawn on its own. `live/floorsOnly.ts` leaves out what the campus map draws round it: lower roofs,
+  skylights, courtyard railings and outlines without a room. It goes by where the rooms, hallways, stairs and slabs
+  are, not by a list, so a rebuilt floor needs nothing here.
+- A door is a panel in its own doorway (`live/doorPanels.ts`), from its sill: Floor 1 has slabs a metre apart, so
+  never place anything at a height above the floor drawing's zero. An open door is a strip on the floor.
 - `live/buildings.ts` has each building's floors, extent, bearings and the space between floors that are apart. Each of
   those floors is one `floorMesh` at its own height.
 
