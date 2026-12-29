@@ -1,5 +1,6 @@
 /** One floor's drawing for `indoors.ts`: what it stands on, and its cut walls carried up to the ceiling. No DOM, no map. */
 import type { IndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
+import { pointInRing } from '@/lib/geo/pointInRing'
 import type { Campus } from '../campus'
 import { mainOpenings, panelOpenings } from '../doorOpenings'
 import { awayFrom, toHall, within } from '../hallFrames'
@@ -116,6 +117,18 @@ function findPlates({ positions, colors, indices, details }: MainDrawing, floor:
   return found
 }
 
+/** Where a hall has all the walls of a floor itself. */
+export function walledBy(floor: Storey) {
+  const own = halls.filter(({ ownWalls }) => ownWalls?.floors.includes(floor))
+  return (x: number, z: number) => own.some((hall) => pointInRing(...toHall(hall, x, z), hall.ownWalls!.outline))
+}
+
+/** Within a hall that says what it covers. */
+export function coveredBy(floor: Storey) {
+  const own = halls.filter(({ outline, floors }) => outline && floor in floors)
+  return (x: number, z: number) => own.some((hall) => pointInRing(...toHall(hall, x, z), hall.outline!))
+}
+
 export interface FloorInput {
   drawing: FloorDrawing
   floor: Storey
@@ -208,6 +221,8 @@ export function addFloor(
   const under = heightGrid()
   /** The steps of a lecture theatre, with rooms under them. */
   const seats = heightGrid()
+  const walled = walledBy(floor)
+  const covered = coveredBy(floor)
   const walls: Spot[][] = []
   const panes: [Spot, Spot, number][] = []
   const sides: [Spot, Spot, number][] = []
@@ -263,6 +278,8 @@ export function addFloor(
       continue
     // The floors under it are drawn themselves.
     if (names[kinds[a]] === 'lower-floor' && low < slabOf(floor) - 2) continue
+    // The sides of an opening between two floors, down to the lower one.
+    if (high - low > 2 && walled(cx, cz)) continue
     // The edges of the thin tops.
     if (!level && high - low < 0.035) continue
     const rest = LOCKERS.includes(key) ? LOCKER_REST : COUNTERS.includes(key) ? COUNTER_REST : 0
@@ -319,9 +336,10 @@ export function addFloor(
   const end: Tops = (x, z, foot) => {
     const lid = lids.length ? lidOver(lids, x, z) : undefined
     if (lid) return Math.min(top(x, z), (slabAt(x, z) || slabOf(floor)) + lid.height + LID)
-    // Inside it, not its own walls round the seats.
-    const over = Math.min(...beside.map(([dx, dz]) => seats.at(x + dx, z + dz) || -Infinity))
-    if (over > foot + 1) return Math.min(top(x, z), over - UNDER_SEATS)
+    // Inside it, not its own walls round the seats. A hall with an outline has those itself, so what reaches them ends too.
+    const none = covered(x, z) ? Infinity : -Infinity
+    const over = Math.min(...beside.map(([dx, dz]) => seats.at(x + dx, z + dz) || none))
+    if (over > foot + 1 && over < Infinity) return Math.min(top(x, z), over - UNDER_SEATS)
     for (const { hall, areas, height } of galleries)
       if (foot < height - UNDER_GALLERY && areas.some((area) => within(area, toHall(hall, x, z)))) return height - 0.05
     return top(x, z)
@@ -350,6 +368,7 @@ export function addFloor(
     const run = Math.hypot(b[0] - a[0], b[2] - a[2])
     if (run < 0.02) continue
     const [x, z] = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2]
+    if (walled(x, z)) continue
     // The way out of the wall, as all of the tops go round the same way.
     const [ox, oz] = [(a[2] - b[2]) / run, (b[0] - a[0]) / run]
     const off = [0.25, 0.5].map((by) => [x + ox * by, z + oz * by])
@@ -382,9 +401,10 @@ export function addFloor(
       head,
       q[1] + (s * dx * 0.09) / run,
     ]
-    // Over an outside door too there can be a window.
+    // Over an outside door too there can be a window. Under the seats of a theatre it ends with the walls beside it.
+    const until: Tops = (x, z) => end(x, z, slab)
     for (const s of [1, -1])
-      addWall(faces, corner(a, s), corner(b, s), head, end, 'plaster', {
+      addWall(faces, corner(a, s), corner(b, s), head, until, 'plaster', {
         windows,
         out: [(-s * dz) / run, (s * dx) / run],
       })

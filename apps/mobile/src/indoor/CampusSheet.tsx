@@ -14,6 +14,7 @@ import {
   buildingLooks,
   pathDetail,
   quickSearches,
+  seatedFloors,
   type BuildingLook,
   type QuickSearch,
 } from '@/pages/dev-indoor-maps/presentation'
@@ -116,6 +117,9 @@ export function CampusSheet({
           ? '?' + placeParams(place)
           : '')
   const look = choices?.look ?? 'simple'
+  // The seats are drawn with the real materials, on the floors that have them.
+  const seated = !c.drawing && look === 'real' && seatedFloors.has(c.level)
+  const seats = c.theatre === 'seats' || c.theatre === 'tablets'
   const labelsOff = choices?.labelsOff ?? []
   const chart = panel === 'steps' && trip?.slope ? slopeChart(trip.slope) : undefined
   const room = studyRooms.find(({ id }) => id === c.studyId)
@@ -594,7 +598,27 @@ export function CampusSheet({
             </BareRow>
           </FieldGroup.Section>
           <FieldGroup.Section title="Floor display">
-            {!c.drawing ? <Switch label="Show theatre steps" value={c.theatre} onValueChange={c.setTheatre} /> : null}
+            {!c.drawing ? (
+              <Switch
+                label="Show theatre steps"
+                value={c.theatre !== 'flat'}
+                onValueChange={(steps) => c.setTheatre(steps ? 'steps' : 'flat')}
+              />
+            ) : null}
+            {seated ? (
+              <Switch
+                label="Show theatre seats"
+                value={seats}
+                onValueChange={(on) => c.setTheatre(on ? 'seats' : 'steps')}
+              />
+            ) : null}
+            {seated && seats ? (
+              <Switch
+                label="Fold out the writing tablets"
+                value={c.theatre === 'tablets'}
+                onValueChange={(out) => c.setTheatre(out ? 'tablets' : 'seats')}
+              />
+            ) : null}
             {!c.drawing && look === 'simple' ? (
               <Switch label="Use WebGL for 3D floors" value={c.webMesh} onValueChange={c.setWebMesh} />
             ) : null}

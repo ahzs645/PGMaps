@@ -396,7 +396,7 @@ function Screen({
             enabled: webMesh,
             real,
             dark: shell.mapDark,
-            steps: c.theatre,
+            theatre: c.theatre,
             selected: trip ? undefined : (mark?.id ?? number),
             following: index,
             marks: webMesh ? marks.flatMap(({ id, level: on }) => (on === level ? [id] : [])).join(' ') : undefined,

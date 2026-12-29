@@ -23,6 +23,8 @@ const points: Record<string, readonly [number: string, floor: Floor]> = {
   'rm-1487816-00cb78511bfb': ['10-S103', '1'],
   // "Unnamed area", a second point in the hall that has the number.
   'rm-311-0850e3c8e4ce': ['07-203', '1'],
+  // 06-214, "Lobby": a stretch of the hall before the Canfor Theatre with no edge of its own to show.
+  'rm-694-2408fa58372a': ['06-213', '2'],
 }
 
 /** Passages and plant by the drawing's words for them. They have numbers on the plans, so only a number finds one. */
