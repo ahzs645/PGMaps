@@ -4805,6 +4805,37 @@ What was not used in the fit agreed: the eye was 1.61 m over the model's ground 
 outside 0.9 to 2.4 m were left out, and the one of them that was looked at was wrong. The other photos looked at beside the model, nine of nine, lined
 up. All stay **rough** until a person has looked. Fitting photos to the solved courtyard alone did not work: both that were looked at were wrong.
 
+**Placing one photo from others.** What the walk left over, and old photos with no location at all, were placed one at a time from
+pictures whose place is known (the same day, with ALIKED and LightGlue for the matches, DINOv2 to choose the pictures to try and
+PoseLib for the camera; their licences are BSD, Apache and MIT). Street View panoramas count, each cut into eight views.
+
+- Outdoors, a matched point is where the known picture's line of sight meets the campus model. Indoors the model has no rooms on the
+  upper floors, so a point is where the lines of two or more known pictures meet.
+- The campus has twin fronts. A photo can fit the wrong twin with hundreds of matches, 150 m away and facing the other way. What
+  catches it: the points must be **in sight** from the camera, not behind a wall, the eye must be at a person's height over the ground, and no
+  other place may fit nearly as well. Where a phone or a walk gives more, it is asked too: within 45 m of the phone's place, and no further from
+  the photo a second earlier than a person walks.
+- Tried on photos whose place is known, using only other days' pictures: outdoors 24 of 131 were accepted, 23 of them within 7.5 m. The
+  other was 101 m out and rested on one picture, so a photo without a phone's location now needs two. Indoors 11 of 71, all within 0.3 m.
+  Most photos are refused, not placed wrongly.
+- Every accepted one was looked at beside the model. A few in a hundred were wrong and were left out. Look before you add.
+- Match again with the newly accepted photos as references: on old photos the second round found about a third as many again.
+- A photo of a distant building fixes the camera's direction and distance well and its height badly: some came out 6 to 13 m up when they were taken from a
+  car. Hold the eye at a person's height and fit again. If the fit is hardly worse, the height was noise.
+- A sign that stands in several places is a twin too. The campus map board says "you are here", which tells which board it is.
+
+**A walk with gaps.** Most photos of a walk that match nothing were still taken between two that do. They were rebuilt in short pieces
+(COLMAP), and each piece was laid between the placed photos on either side, along the phone's own track. A piece counts only where it agrees with the plain
+guess between neighbours to 2.5 m and 18 degrees; otherwise the guess stands, and the photo says `Set between the photos taken just before and after it`.
+Its height is a standing person's, so the height colours show it as not measured.
+
+- Tried by hiding placed photos: one hidden came back within 0.1 m; forty in a row within 1.1 m for half of them, 2.1 m for 80% and 4.7 m for 95%.
+  The phone alone gives 2.7, 5 and 8 m.
+- At the end of a walk nothing holds the far side. Points matched by eye between photo and model moved photos there by 2.5 to 4.5 m.
+
+**Only the area.** Where a photo shows a known place but no camera fits, it has a `spot` and no camera: the garden's bridge, the entrance sign, a hall. A
+photo that shows no known place stays without one.
+
 SPVLoc, InLoc and Semantic Rays were considered and not used: they place photos indoors, while nearly all that were left are outdoors, and
 SPVLoc's licence is for research only.
 
