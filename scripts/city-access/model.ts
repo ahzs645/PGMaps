@@ -498,6 +498,7 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
       rules: {
         stepMetres: config.links.stepMetres,
         snapMetres: config.links.snapMetres,
+        meetMetres: config.links.meetMetres,
         kmh: config.cycle.kmh,
         climbSecondsPerMetre: config.cycle.climbSecondsPerMetre,
       },

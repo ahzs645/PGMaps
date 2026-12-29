@@ -3,7 +3,12 @@ import type { ScorePaletteKey } from './constants/paletteTypes'
 import type { BcEnviroScreenFormulaSettings } from './lib/bcEnviroScreenFormula'
 import type { ClimateHealthCategory, ClimateHealthRegion } from './constants/climateHealthMetrics'
 import type { WalkabilitySurfaceModel } from './lib/walkabilitySurface'
-import { AREA_MEASURE_DESCRIPTION, AREA_MEASURE_LABEL } from './constants/areaMeasureMetrics'
+import {
+  AREA_MEASURE_CATEGORY_LABELS,
+  AREA_MEASURE_DESCRIPTION,
+  AREA_MEASURE_LABEL,
+  type AreaMeasureCategory,
+} from './constants/areaMeasureMetrics'
 
 export type ScoreMetricCategory =
   | 'airQuality'
@@ -20,7 +25,7 @@ export type ScoreMetricCategory =
   | 'bcEnviroScreen'
   | 'climateHealth'
   | 'publishedIndex'
-  | 'areaMeasure'
+  | AreaMeasureCategory
   | 'custom'
 
 export type ScoreIndexModule =
@@ -584,6 +589,6 @@ export const METRIC_CATEGORY_LABELS: Record<ScoreMetricCategory, string> = {
   bcEnviroScreen: 'BC EnviroScreen',
   climateHealth: 'Climate & Health',
   publishedIndex: 'Published Indices',
-  areaMeasure: AREA_MEASURE_LABEL,
+  ...AREA_MEASURE_CATEGORY_LABELS,
   custom: 'Custom',
 }

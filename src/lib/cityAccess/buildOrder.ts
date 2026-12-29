@@ -28,13 +28,15 @@ const CLEARLY = 1.05
  * link is scored again, so two links serving the same ride are not both credited with it. `together`
  * are links that meet, in twos and threes: a group is chosen when it beats every link alone, which
  * finds links that are little use until all of them are there. Stops when nothing adds anything, or after `most`.
+ * `weights` make the people at some origins count for more in the score, and only there: the people and the
+ * share a step reports are still everyone.
  */
 export function buildOrder(
   graph: Arcs,
   origins: { node: number }[],
   rides: Ride[],
   links: Candidate[],
-  { together = [], most = Infinity }: { together?: number[][]; most?: number } = {},
+  { together = [], most = Infinity, weights }: { together?: number[][]; most?: number; weights?: number[] } = {},
 ) {
   const overlay: Overlay = new Map()
   const current = rides.map((ride) => ride.times.slice())
@@ -51,6 +53,13 @@ export function buildOrder(
       }),
     )
     return wanted ? within / wanted : 0
+  }
+
+  /** Score for one origin's ride getting shorter: the people, as much as they count, times the share it is shorter by. */
+  const shorter = (ride: Ride, origin: number, before: number, after: number) => {
+    const people = ride.people[origin] * (weights?.[origin] ?? 1)
+    if (!people || !ride.near[origin]) return 0
+    return Number.isFinite(before) ? (people * (before - after)) / before : people
   }
 
   // No street further away than the furthest ride that counts can be part of one, so the search stops there.
@@ -130,7 +139,7 @@ export function buildOrder(
   }
 
   const before = share()
-  const steps: Omit<BuildStep, 'held'>[] = []
+  const steps: BuildStep[] = []
   const left = new Set(links.keys())
   let km = 0
   const singles = links.map((_, link) => trial([link]))
@@ -167,13 +176,6 @@ export function buildOrder(
     groups = groups.filter((group) => group.links.every((link) => left.has(link)))
   }
   return { share: before, steps }
-}
-
-/** Score for one origin's ride getting shorter: the people times the share it is shorter by. */
-function shorter(ride: Ride, origin: number, before: number, after: number) {
-  const people = ride.people[origin]
-  if (!people || !ride.near[origin]) return 0
-  return Number.isFinite(before) ? (people * (before - after)) / before : people
 }
 
 function reversed({ nodes, start, to, cost }: Arcs) {

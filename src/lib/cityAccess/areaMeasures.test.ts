@@ -10,7 +10,7 @@ const city = read('prince-george') as CityAccess
 const file = cityAreaMeasures(city)
 
 describe('City access for the labs', () => {
-  it('is published in step with the city’s own file: run city-access:areas', () => {
+  it('is published in step with the city’s own file: run areas:build', () => {
     expect(read('prince-george-areas')).toEqual(file)
     expect(city.built.limitMinutes).toBe(LONGEST)
   })

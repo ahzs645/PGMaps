@@ -28,8 +28,9 @@ builder again after the timetable, census or proposed links change.
 comparison in the [labs](area-measures.md), by block or by dissemination area. Times and jobs come with and without cycling, on
 clear streets and after snow; the bus always counts. An area's figure is the average of its blocks, counting the people the
 service is for. Anywhere 90 minutes away or more counts as 90. The builder writes them to `<city>-areas.json`. After a change to
-the measures alone, `npm run city-access:areas` writes that file from the published one in a second. Bus riders are by
-route, not by area, so they stay on the page.
+the measures alone, `npm run areas:build -- cityAccess` writes that file from the published one in a second. The other pages'
+figures use the blocks and homes here, so run `npm run areas:build` after a rebuild. Bus riders are by route, not by
+area, so they stay on the page.
 
 ## Method
 
@@ -149,6 +150,17 @@ gives the least and the most beside the usual figure. A late or cancelled bus is
 plan's links built as the slider says. The page does the routing, on the calm network in `<city>-rides.json` (0.9 MB,
 read only then). Drawn along the plan's own links it gives their score to within 6%, most to 1%; the published
 network is rounded. It does not know whether a path could go there: a line over the river counts as a bridge.
+
+**An order by your own index.** Everyone counts the same in the usual order. An index made in the Index Lab can change
+that: **Order cycle links by this index** there [opens this page with it](area-measures.md#using-an-index-on-a-page). Each person
+then counts for their area's score out of 100, or for what it falls short of 100 when low scores are chosen, and nobody counts
+where the index has no score. The goal stays, so an index of deprivation with **Schools** favours pupils in deprived areas. The page works
+the whole order out again by the same rules, twos and threes included, in a second or two, and gives each link's usual
+place beside it. With everyone counting the same it gives the published first 10 and first 20 links for all four goals, with
+near-ties up to two places apart, since the network it reads is rounded. So a move of one or two places means little. The people and shares shown are still everyone's: the index changes only the order and the benefit. Such
+an order has no test runs, so nothing in it is called firm. A link drawn by hand is scored by the index too.
+
+An index already uses some of the same facts as the order. One made of minutes to a clinic, say, counts distance twice.
 
 ## What Prince George shows
 
