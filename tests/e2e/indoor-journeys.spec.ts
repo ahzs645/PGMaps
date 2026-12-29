@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { devices, expect, type Page } from '@playwright/test'
-import { landingPoint, test } from './indoor-browser'
+import { blockRuleScripts, landingPoint, test } from './indoor-browser'
 import { visitorQueries } from '../../src/pages/dev-indoor-maps/visitorQueries.testing'
 
 const campus = resolve(process.env.OPENINDOORMAPS_DIR || '../openindoormaps', 'build/campus/campus.js')
@@ -405,6 +405,13 @@ test('a changed lift invalidates a stale step and a report only changes this tri
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('Lift 10 West')
   await expect(dialog).not.toContainText(/10-2014|10-3012/)
+  const enable = await blockRuleScripts(page)
+  await button(page, 'Avoid Lift 10 West this trip').click()
+  await expect(dialog).toContainText('Cannot check indoor closures', { timeout: 25000 })
+  await expect(dialog).toContainText('Your route is unchanged')
+  await expect(button(page, 'Use this route')).toHaveCount(0)
+  await expect(page).toHaveURL(link)
+  await enable()
   await button(page, 'Avoid Lift 10 West this trip').click()
   await expect(dialog.getByText(/127.5 m/)).toBeVisible({ timeout: 25000 })
   await expect(page).toHaveURL(link)

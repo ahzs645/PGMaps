@@ -1,4 +1,4 @@
-import type { Place } from './campus'
+import { AccessCheckError, type Place } from './campus'
 import { indoors } from './campusJourney'
 import { planTrip, type PlannedTrip, type TripRequest } from './planTrip'
 import { tripGuide } from './tripGuide'
@@ -100,9 +100,10 @@ export async function alongWalk(
       const last = await planTrip({ ...input, from: room }, signal)
       if (!safe(last) || !last.steps.length) continue
       if (!best || first.metres + last.metres < best.metres) best = join(first, last, room, direct)
-    } catch {
-      // An unreachable room cannot be offered. Cancellation also stops the next candidate.
+    } catch (error) {
+      // A room may be unreachable. Cancellation or a failed access check ends the search.
       signal.throwIfAborted()
+      if (error instanceof AccessCheckError) throw error
     }
   }
   signal.throwIfAborted()

@@ -3,6 +3,7 @@
  * calls it with the rules it ships with, and an editor can call it with a draft of them to try a walk. No DOM.
  */
 import { insideMetres, isInside } from './areaShape'
+import { AccessCheckError } from './campus'
 import { campusJourney, indoors, outdoorPoint, OUTDOORS_OPEN, type Journey, type Request } from './campusJourney'
 import {
   areasAt,
@@ -40,7 +41,7 @@ export interface TripRequest extends Request {
   rules?: CampusRules
   /** When it is walked. Now, when left out. */
   at?: Date
-  /** The packaged route worker. Without it no rule about the indoors can be kept, and the notices say so. */
+  /** The packaged route worker. Active indoor restrictions require a checked walk. */
   worker?: RouteWorker
   /** Keep the way through the network of every indoor leg, to tell what a trip goes by. */
   trace?: boolean
@@ -262,12 +263,13 @@ export async function planTrip(request: TripRequest, signal: AbortSignal): Promi
   const trip = await plan('shut')
     .catch((error: unknown) => {
       signal.throwIfAborted()
-      if (!limits.anyShut) throw error
+      if (error instanceof AccessCheckError || !limits.anyShut) throw error
       shut = true
       return plan('last')
     })
     .catch(async (error: unknown) => {
       signal.throwIfAborted()
+      if (error instanceof AccessCheckError) throw error
       const shutFor = (rule: DoorRule) => {
         const state = doorState(rule, at)
         return !state.open && state.why === 'closed'
@@ -336,11 +338,18 @@ export async function planTrip(request: TripRequest, signal: AbortSignal): Promi
   }
   for (const area of met)
     notices.push({ tone: 'info', text: 'This trip goes through an area to avoid. ' + areaText(area, at) })
-  if (
-    !worker &&
-    (rules.doors.some(doorTag) || outages.length || areasAt(rules, at).some((area) => area.floor !== 'outdoors'))
-  )
-    notices.push({ tone: 'info', text: 'Door hours and closed areas could not be checked for this trip.' })
+  // Even two outdoor stops may connect only through a hallway. A purely outdoor walk
+  // remains usable without the indoor worker.
+  if (!worker && (ends.length || trip.steps.some((step) => step.indoor))) {
+    const doors = rules.doors.filter(doorTag)
+    if (
+      outages.length ||
+      doors.some((door) => !doorState(door, at).open) ||
+      areasAt(rules, at).some((area) => area.floor !== 'outdoors')
+    )
+      throw new AccessCheckError()
+    if (doors.length) notices.push({ tone: 'info', text: 'Door hours could not be checked for this trip.' })
+  }
 
   const planned = { ...trip, walked: trip.floors.stretches, notices }
   if (!stepMap) return { ...planned, floors: pairedLandings(planned.steps, intoCars(planned.floors)) }

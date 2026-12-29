@@ -1,4 +1,4 @@
-import { test as base, expect, type Locator } from '@playwright/test'
+import { test as base, expect, type Locator, type Page } from '@playwright/test'
 import { drawingColours, drawnColour } from '../../src/pages/dev-indoor-maps/presentation'
 
 /** The indoor suites need WebGL, including direct runs with a system Chromium executable. */
@@ -17,6 +17,24 @@ export const test = base.extend({
     await provide({ ...launchOptions, executablePath: process.env.PGMAPS_PLAYWRIGHT_EXECUTABLE_PATH, args: [...args] })
   },
 })
+
+/** Keep the packaged visitor running but make the next copy of its routing rules unavailable. */
+export async function blockRuleScripts(page: Page) {
+  const restore = await page.evaluateHandle(() => {
+    const make = URL.createObjectURL
+    URL.createObjectURL = (part) => {
+      if (part instanceof Blob && part.type === 'text/javascript') throw Error('Cannot start the rules worker')
+      return make.call(URL, part)
+    }
+    return () => {
+      URL.createObjectURL = make
+    }
+  })
+  return async () => {
+    await restore.evaluate((enable) => enable())
+    await restore.dispose()
+  }
+}
 
 /** Find the actual painted floor switch. Web cards and the Field host share a floor renderer. */
 export async function landingPoint(overlay: Locator, dark: boolean, withCards = false) {

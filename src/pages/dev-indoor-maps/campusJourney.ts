@@ -31,7 +31,16 @@ import { draftKey, readLocalDraft } from '../dev-georeference/drafts'
 import { groundDistance, type FittedTransformation } from '../dev-georeference/transforms'
 import { sortNotes } from './tripNotes'
 import { distanceText, type Walking, type XY, type Stop } from './walking'
-import type { Campus, Floor, Place, Profile, StepGuide, Trip, Visitor } from './campus'
+import {
+  AccessCheckError,
+  type Campus,
+  type Floor,
+  type Place,
+  type Profile,
+  type StepGuide,
+  type Trip,
+  type Visitor,
+} from './campus'
 
 export type CampusMapData = Campus & { network: Walking }
 export type Destination = Place | Stop
@@ -253,8 +262,10 @@ async function resolveHallway(side: Side, view: Request['view'], fit: FittedTran
   let leg: Trip
   try {
     leg = await view.directions(...ends, 'walk', signal)
-  } catch {
+  } catch (error) {
     signal.throwIfAborted()
+    // A closed corridor rules out one entrance. A failed check cannot verify any of them.
+    if (error instanceof AccessCheckError) throw error
     return false
   }
   signal.throwIfAborted()
@@ -536,6 +547,7 @@ async function campusBase(req: Request, signal: AbortSignal): Promise<Journey> {
   if (indoors(from) && indoors(to) && !outside) {
     const trip = await view.directions(from.key, to.key, profile, signal).catch(async (error: unknown) => {
       signal.throwIfAborted()
+      if (error instanceof AccessCheckError) throw error
       // A section with a door of its own meets the rest of campus only outside. Say so once such a walk is
       // really found, and only to someone who has not asked to avoid steps: nothing outdoors is checked for
       // those. Any other refused room has no door to try, so it is refused at once.

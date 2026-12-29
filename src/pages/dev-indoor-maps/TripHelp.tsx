@@ -79,6 +79,7 @@ export function TripHelp({
     }
   }
   const proposed = trip && preview && !result.waiting && !problem ? describeWalk(trip, slower) : undefined
+  const canCheck = !result.waiting && !proposed
   return (
     <DialogShell
       size="md"
@@ -92,7 +93,7 @@ export function TripHelp({
               Check nearby washrooms on the floors of this route, then continue to {ask.to.name}. Both walks use your
               route settings.
             </p>
-            {!preview && (
+            {canCheck && (
               <Button
                 className="h-auto w-full whitespace-normal py-2"
                 variant="outline"
@@ -157,7 +158,7 @@ export function TripHelp({
             <p className="text-xs text-muted-foreground">
               Share the note with the map team if you choose. Nothing is sent automatically.
             </p>
-            {blocked && !preview && (
+            {blocked && canCheck && (
               <Button
                 variant="outline"
                 className="h-auto w-full whitespace-normal py-2"

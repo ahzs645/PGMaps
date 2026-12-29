@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, type Page } from '@playwright/test'
-import { landingPoint, test } from './indoor-browser'
+import { blockRuleScripts, landingPoint, test } from './indoor-browser'
 
 const folder = process.env.PGMAPS_INDOOR_FIELD || ''
 test.skip(!folder, 'Use indoor:check:web -- --field with a local Expo export')
@@ -206,6 +206,12 @@ test('the exported Field map opens a clinic trip, previews a blocked lift and re
   await send({ mesh: { enabled: false, dark: true, steps: false, following: 2 } })
   expect(await receive('rendered')).toMatchObject({ payload: null })
   await expect(surfaces.first()).toBeHidden()
+  const enable = await blockRuleScripts(page)
+  await send({}, { type: 'check', input: lift.route, slower: false, change: { lift: 'Lift 10 West' } })
+  const rejected = await receive('checked')
+  expect(rejected).toMatchObject({ error: expect.stringContaining('Cannot check indoor closures') })
+  expect(rejected).not.toHaveProperty('preview')
+  await enable()
   await send({}, { type: 'check', input: lift.route, slower: false, change: { lift: 'Lift 10 West' } })
   expect(await receive('checked')).toMatchObject({
     preview: {

@@ -113,14 +113,6 @@ async function detour(request: TripRequest, trip: PlannedTrip, signal: AbortSign
 /** Shared visitor planner. Freeze the departure time and all access rules for both runs. */
 export async function visitorTrip(input: VisitRequest, signal: AbortSignal): Promise<VisitorTrip> {
   const request = { ...input, at: input.at ?? new Date() }
-  if (
-    !request.worker &&
-    request.rules &&
-    outagesAt(request.rules, request.at).length &&
-    (indoors(request.from) || indoors(request.to))
-  ) {
-    throw Error('Cannot check the lift and stair restrictions. Try again before setting out.')
-  }
   const standard = await planTrip({ ...request, shelter: false }, signal)
   signal.throwIfAborted()
   const departure = request.at.getTime()

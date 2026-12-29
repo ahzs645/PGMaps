@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { withClosures } from './closureLink'
 import { shippedRules } from './shippedRules'
-import { campus, room, view, worker } from './visitorNetwork.testing'
+import { campus, failedWorker, room, view, worker } from './visitorNetwork.testing'
 import { visitorTrip } from './visitorTrip'
 import type { TripRequest } from './planTrip'
 
@@ -63,6 +63,15 @@ it('explains a link restriction only when it changed this walk', async () => {
   expect(detour.detour).toContain('80.9 m')
   expect((await go({ ...shut, rules: shippedRules })).detour).toBeUndefined()
   await expect(go({ ...shut, worker: undefined })).rejects.toThrow('Cannot check')
+})
+it('will not send a visitor through a closed lift if the rules worker fails to start', async () => {
+  for (const local of [false, true]) {
+    const rules = withClosures(shippedRules, [local ? { lift: 'Lift 10 West', local: true } : { lift: 'Lift 10 West' }])
+    await expect(go({ ...shut, rules, worker: failedWorker })).rejects.toThrow('Cannot check indoor closures')
+    await expect(go({ rules, worker: failedWorker })).rejects.toThrow('Cannot check indoor closures')
+  }
+  const ordinary = await go({ ...shut, worker: failedWorker, rules: shippedRules })
+  expect(ordinary.metres).toBeCloseTo(46.6, 1)
 })
 it('describes a personal lift exclusion as a choice and leaves campus rules unchanged', async () => {
   const usual = await go({ ...shut, rules: shippedRules })

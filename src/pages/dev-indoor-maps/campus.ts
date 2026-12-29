@@ -44,6 +44,13 @@ export type Trip = {
   show: (index?: number, guide?: StepGuide) => void
 }
 
+/** The package can still return its original walk when the local access check failed. Never use it then. */
+export class AccessCheckError extends Error {
+  constructor() {
+    super('Cannot check indoor closures for this walk. Try again before setting out.')
+  }
+}
+
 export interface Visitor {
   setFloor(floor: Floor): void
   focus(key: string): void

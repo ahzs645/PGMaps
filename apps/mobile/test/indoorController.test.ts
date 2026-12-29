@@ -122,6 +122,32 @@ it('ignores an old sign reply, confirms a new starting point and plans the retur
   expect(current().to).toEqual(sign)
 })
 
+it('keeps the current step when a lift check fails and accepts only a successful retry', async () => {
+  act(() => current().route(input))
+  await complete()
+  act(() => current().show(2))
+  act(() => current().open('report'))
+  const change = { lift: 'Lift 10 West' }
+  act(() => current().check(change))
+  const id = current().command!.id
+  await reply({ type: 'checked', id, error: 'Cannot check indoor closures for this walk.' })
+  act(() => current().confirmCheck())
+  expect(current().trip?.distance).toBe('46.6 m')
+  expect(current().index).toBe(2)
+  expect(current().preview).toBeUndefined()
+  expect(current().restrictions).toBeUndefined()
+  expect(current().checking).toBe(false)
+  expect(current().error).toContain('Cannot check')
+  act(() => current().check(change))
+  await reply(await preview())
+  expect(current().error).toBe('')
+  expect(current().preview?.summary).toContain('127.5 m')
+  expect(current().trip?.distance).toBe('46.6 m')
+  act(() => current().confirmCheck())
+  await complete()
+  expect(current().trip?.distance).toBe('127.5 m')
+})
+
 it('checks a detour before accepting it, preserves it on the way back and clears it on end', async () => {
   act(() => current().route(input))
   await complete()

@@ -782,6 +782,9 @@ function TripHelp({ c }: { c: CampusController }) {
       {panel === 'stop' ? (
         <FieldGroup.Section>
           <Text>{'Continue to ' + c.to?.name + ' after the stop. Both walks use your route settings.'}</Text>
+          {c.error && !checking && !preview ? (
+            <ListItem onPress={() => c.check({ washroom: true })}>Check washrooms</ListItem>
+          ) : null}
         </FieldGroup.Section>
       ) : panel === 'sign' ? (
         <FieldGroup.Section title={'Keep walking to ' + c.to?.name}>
