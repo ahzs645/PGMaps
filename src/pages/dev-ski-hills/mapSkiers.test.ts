@@ -4,7 +4,6 @@ import { groundMetres, type GroundPoint } from '@/lib/geo/terrainFraming'
 import { SKIER_IMAGES, skiedRuns, skierFeatures, skiersSpeed } from './mapSkiers'
 import type { RunReport } from './runReport'
 import type { SkiHill } from './skiHill'
-import { hillOnPicture, type TrailMap } from './trailMap'
 
 const data = 'src/pages/dev-ski-hills/data/'
 const read = <T>(file: string) => JSON.parse(readFileSync(data + file, 'utf8')) as T
@@ -15,7 +14,7 @@ const page = (scale: number) => (place: readonly number[]) => ({ x: place[0] * s
 const near = page(400_000)
 
 describe('the skiers on the map', () => {
-  const runs = skiedRuns(hart, null, false)
+  const runs = skiedRuns(hart, null)
 
   it('go down the hill, whichever way a run was mapped', () => {
     const turned = {
@@ -26,12 +25,12 @@ describe('the skiers on the map', () => {
       })),
     }
     for (const hill of [hart, turned]) {
-      const skied = skiedRuns(hill, null, false)
+      const skied = skiedRuns(hill, null)
       expect(skied.length).toBeGreaterThan(5)
       for (const { line } of skied) expect(line[0][2]).toBeGreaterThanOrEqual(line[line.length - 1][2])
     }
     // Across country a trail has its own direction and no downhill.
-    const trails = skiedRuns(otway, null, false)
+    const trails = skiedRuns(otway, null)
     expect(trails.some(({ line }) => line[0][2] < line[line.length - 1][2])).toBe(true)
   })
 
@@ -39,8 +38,8 @@ describe('the skiers on the map', () => {
     const [closed] = hart.runs
     const row = { name: closed.name!, state: 'closed', section: null, lowM: null, highM: null } as const
     const report: RunReport = { source: '', reported: '2026-12-16T02:23', read: '2026-12-16', runs: [row] }
-    expect(skiedRuns({ ...hart, runs: [closed] }, null, false).length).toBeGreaterThan(0)
-    expect(skiedRuns({ ...hart, runs: [closed] }, report, false)).toEqual([])
+    expect(skiedRuns({ ...hart, runs: [closed] }, null).length).toBeGreaterThan(0)
+    expect(skiedRuns({ ...hart, runs: [closed] }, report)).toEqual([])
   })
 
   it('are where the clock says, and move at the pace of skiers', () => {
@@ -66,13 +65,5 @@ describe('the skiers on the map', () => {
     const [close, far] = [at(400_000), at(60_000)]
     expect(far.length).toBeLessThan(close.length / 2)
     for (const place of far) expect(close).toContain(place)
-  })
-
-  it('keep to the runs drawn on the trail map', () => {
-    const map = read<TrailMap>('hart-trail-map.json')
-    const drawn = skiedRuns(hillOnPicture(hart, map.pictures[0]), null, true)
-    expect(drawn.length).toBeGreaterThan(5)
-    const total = (list: typeof runs) => list.reduce((sum, { lengthM }) => sum + lengthM, 0)
-    expect(total(drawn) / total(runs)).toBeCloseTo(1, 0)
   })
 })

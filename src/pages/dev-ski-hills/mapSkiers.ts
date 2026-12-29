@@ -1,5 +1,5 @@
 /**
- * Skiers coming down a hill's runs, for both its maps (`docs/ski-hills.md`, Other skiers). They are made up, for the life
+ * Skiers coming down a hill's runs, for its map in 3D (`docs/ski-hills.md`, Other skiers). They are made up, for the life
  * of it: nobody was counted, and one on a run does not say that it is open. DOM-free.
  */
 import { groundMetres, type GroundPoint } from '@/lib/geo/terrainFraming'
@@ -33,20 +33,19 @@ export interface SkiedRun {
 const metresOf = (line: readonly GroundPoint[]) =>
   line.reduce((sum, point, i) => (i ? sum + groundMetres(line[i - 1], point) : 0), 0)
 
-/** Nobody is on what the resort's `report` says is closed. `even`: the lines are a picture's, whose points are at even steps along the ground (`hillOnPicture`). */
-export function skiedRuns(hill: Pick<SkiHill, 'runs' | 'nordic'>, report: RunReport | null, even: boolean): SkiedRun[] {
+/** Nobody is on what the resort's `report` says is closed. */
+export function skiedRuns(hill: Pick<SkiHill, 'runs' | 'nordic'>, report: RunReport | null): SkiedRun[] {
   return hill.runs.flatMap((run) => {
-    const points = run.parts.reduce((sum, { line }) => sum + line.length, 0)
     return runPieces(run, report).flatMap(({ line, rating, state }) => {
       if (line.length < 2 || state === 'closed') return []
       // Down the hill, whichever way it was mapped; a trail across country keeps its own direction.
       const down = hill.nordic || line[0][2] >= line[line.length - 1][2] ? line : [...line].reverse()
-      const lengthM = even ? (run.lengthM * line.length) / points : metresOf(line)
+      const lengthM = metresOf(line)
       if (!(lengthM > 60)) return []
       return [
         {
           line: down,
-          at: even ? down.map((_, i) => i / (down.length - 1)) : shares(down),
+          at: shares(down),
           lengthM,
           speed: hill.nordic ? NORDIC_MPS : SPEED[rating ?? 'intermediate'],
         },
