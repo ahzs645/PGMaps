@@ -182,6 +182,31 @@ describe('the ground round the buildings', () => {
     for (const [x, z] of places) expect(drawn(frames.main.at(x, z)) - grid.floor1).toBeLessThan(-0.25)
   })
 
+  it('has no lump of earth at the corner of the stone wall by the west doors of 08', () => {
+    // The survey climbs to the roof there. The walk to the doors is 0.6 m under Floor 1.
+    for (const [x, z] of [
+      [34.5, -44.5],
+      [35, -44],
+      [35.5, -44],
+      [35.5, -43.5],
+      [36, -43.5],
+    ])
+      expect(Math.abs(drawn(frames.main.at(x, z)) - grid.floor1 + 0.6), `${x}, ${z}`).toBeLessThan(0.35)
+  })
+
+  it('keeps the lawn flat by the door of McCaffray Hall at the bike shelter', () => {
+    const lawn = drawn(frames.main.at(46.5, 181.5))
+    for (const [x, z] of [
+      [46.5, 178],
+      [47, 179],
+      [47, 180],
+      [48, 181],
+    ])
+      expect(Math.abs(drawn(frames.main.at(x, z)) - lawn), `${x}, ${z}`).toBeLessThan(0.25)
+    const door = onGround.leaves.find(({ whole }) => whole)!
+    expect(Math.abs(grid.floor1 + door.floor + door.lift - lawn)).toBeLessThan(0.15)
+  })
+
   it('covers no flight of steps', () => {
     const covered = stairs.filter(({ foot, head, steps, landing, low: own }) => {
       // One with a height of its own is below.

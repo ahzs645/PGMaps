@@ -1414,7 +1414,8 @@ the map's ground follow it. If the file does not load, the plain ground is drawn
 - 5 cm under the terraces, the steps and the windows;
 - over the foot of the outside walls;
 - under a walk or a roof, the height of the open ground in front, and the same in the loading bay (`yard` in
-  `loading-bay.json`);
+  `loading-bay.json`). That ground is cleared straight out from each wall, so the wedge at an outer corner, up to the paving beside
+  it (`WEDGE`), is cleared too: the roof's edge in the smooth survey stood there as a lump of earth, by the west doors of 08;
 - from there a slope of 1:4 up or 1:2.5 down until it meets the survey. Beside a real bank that is steeper, as west of 10, it climbs with it.
 
 The model's other ground-floor doors (the dark green ones) get the same level pad, but not those that open on a
@@ -1440,7 +1441,9 @@ too low there, which left the porch standing on a plinth above the steps.
 west side about 0.6 m under it. The walk is right, so the closed buildings' doors are drawn on it: `door-heights.json`
 has how far each is moved (`lift` in `exteriorDoors.ts`), and the model's own dark green doors that reach down to the ground
 (`groundDoors.ts`). A door moves by at most 0.8 m, but for two that are level with the ground in street photos: 09-260 is
-2.5 m under the model's sill and 10-B500 1.5 m. A door on a terrace of the model stays with the terrace. The floors, the routes and the step-free answers keep
+2.5 m under the model's sill and 10-B500 1.5 m. A third is a green door of the model itself, at the corner of McCaffray Hall by the bike
+shelter (`LOWER_LEAF`): two photos have it on the flat lawn, 1.07 m under the model's sill, where the ground used to rise to it as a
+mound. Its head comes down as well (`whole` in `door-heights.json`); the others keep theirs in line with the glass beside it. A door on a terrace of the model stays with the terrace. The floors, the routes and the step-free answers keep
 the drawing's heights. 06-215 and 09-270 are also moved along their wall, by 1.7 m and 0.9 m, to where street photos show them.
 
 The closed buildings' windows, decks and roofs are drawn over the ground, because the map's ground can run through them. Their walls and
@@ -1700,7 +1703,9 @@ The door of the link (08-260) and the one at the landing (04-260) get their heig
   lights, the concrete landing, the block terrace to the north and the boulders and gravel to the south. Sizes come from the
   user's photos of December 2026, fitted together as one measured set; the ridge and eaves keep the height of LiDAR 2024, so the
   photos' 11.08 m is 11.2 m. The hall is 0.4 m wider on each side than before and has blue-grey ribbed metal, not block. Five windows
-  under its south eaves are measured. Assumed: the north side as its mirror, two older windows further east, the west edge of
+  under its south eaves are measured. An open floor shows this group (`whole`) but not the hall's walls, so the windows under the eaves, their
+  sills and posts are in `07-winter-garden` with those walls: on Floor 2 they hung in the air beside the stairs. Put a window in the group of
+  its wall. Assumed: the north side as its mirror, two older windows further east, the west edge of
   the landing (under snow), the last leg of the terrace and where each boulder lies. The survey's ground is up to 0.3 m over the
   terrace's foot and hides part of its wall.
 - **The two stair pavilions and the mound** are in `07-winter-garden` (`student-services.json`). Each pavilion has two glass doors at
@@ -1844,6 +1849,12 @@ Cameras were solved from corners of the building first, then the shape's own num
   column repeated, and none of the names on the glass is copied.
 - **Winter Garden pavilions**: thin wires hold the small roofs from the corner post; the roof stands about 0.25 m past the glass. The south
   pavilion is the mirror of the north one.
+- **Fuel pump by the Power Plant** (`power-plant-pump` in `outside/north-east.json`): three dark ribbed screens in a row between black posts 3.1 m
+  apart, 2.4 m high, a side screen at their east end, and in front of the middle one a pump 2 m high and 0.8 m wide with a post on each side. It is a fuel pump, with
+  a hose and nozzle on each side, not a car charger; the charger of Lot B is another thing, 180 m away. Four photos place it to about 0.3 m
+  from the edges of Buildings 02 and 20, and their ground agrees with the survey to 5 cm. Assumed: how deep the pump is
+  (0.5 m) and how its hoses hang. The side screen's length (5.2 m) is good to 0.8 m. What the grey pedestal west of the screens is for is not known.
+  The pipes and tank behind the screens and the fire extinguishers are not modelled.
 - **Reflections**: nothing seen in or through glass places a camera or a part here. The end glass of the walk was measured again from its posts, boards
   and roof edge, and the crossed ties on the pavilions' lower glass were taken out, since they pass behind the mullion.
 
