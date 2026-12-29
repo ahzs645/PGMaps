@@ -159,7 +159,7 @@ export type RideNetwork = {
     near: string
   }[]
   goals: { id: string; services: string[]; quintiles?: number[] }[]
-  rules: { stepMetres: number; snapMetres: number; kmh: number; climbSecondsPerMetre: number }
+  rules: { stepMetres: number; snapMetres: number; meetMetres: number; kmh: number; climbSecondsPerMetre: number }
 }
 
 export type ProposedLink = {
@@ -179,8 +179,8 @@ export type BuildStep = {
   people: number
   /** Share of the goal's trips, one for each person and place, that are a calm ride within the standard. */
   share: number
-  /** Share of the test runs in which this link is among the first ones built. */
-  held: number
+  /** Share of the test runs in which this link is among the first ones built. Absent where none were made. */
+  held?: number
   /** The links it was chosen together with, each being worth less alone. */
   with?: number[]
 }

@@ -58,6 +58,7 @@ export interface LibraryItem extends LibraryRecordBase {
   /** `#rrggbb`, or none for the kind's own colour. */
   colour?: string
   source?: LibrarySource
+  trail?: TrailData
   folderId: string | null
   /** `contentHash(item)`: what a share is matched on (src/lib/library/hash.ts). */
   contentHash: string
@@ -68,10 +69,25 @@ export interface LibraryItem extends LibraryRecordBase {
   originHash?: string
   /** The journal: when the person was here, newest first (docs/library-and-sharing.md, **Journal**). */
   visits?: LibraryVisit[]
+  stages?: StageStop[]
+  relief?: string
+  topo?: string
 }
 
 /** One time the person was at a place, in their own words. Kept on this device: no share or export has it. */
+export interface Completion {
+  metres: number
+  seconds: number
+  climb?: number
+}
+function readCompletion(value: unknown): Completion | undefined {
+  const c = asRecord(value)
+  const valid = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 1e8
+  if (c && valid(c.metres) && valid(c.seconds))
+    return { metres: c.metres, seconds: c.seconds, ...(valid(c.climb) ? { climb: c.climb } : {}) }
+}
 export interface LibraryVisit {
+  completion?: Completion
   at: string
   note: string
 }
@@ -276,6 +292,7 @@ export interface LibraryItemInput {
   geometry: unknown
   colour?: string
   source?: LibrarySource
+  trail?: TrailData
 }
 
 /** The content of an item without its local bookkeeping, cleaned; `null` when it cannot be one. */
@@ -287,6 +304,75 @@ export interface LibraryContent {
   geometry: LibraryGeometry | null
   colour?: string
   source?: LibrarySource
+  trail?: TrailData
+}
+
+export type TrailStop = [type: string, name: string, km: number | null, point: [number, number]]
+export type TrailData = {
+  oneWay?: string
+  ref?: string
+  area?: string
+  stops?: TrailStop[]
+  terrain?: { metres: number; gain: number; loss: number; profile: number[]; credit: string }
+}
+export type StageStop = { km: number; name: string; kind: 'camp' | 'water' }
+export function readStages(value: unknown): StageStop[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .slice(0, 100)
+    .flatMap((v): StageStop[] => {
+      const s = asRecord(v)
+      return s && (s.kind === 'water' || s.kind === 'camp') && typeof s.km === 'number' && s.km >= 0 && s.km < 100000
+        ? [{ kind: s.kind, km: s.km, name: cleanText(s.name, 100) || s.kind }]
+        : []
+    })
+    .sort((a, b) => a.km - b.km)
+}
+
+/** A route may be exported without some or all of its waypoints. */
+export function exportedTrail(item: LibraryContent, items: readonly LibraryContent[]) {
+  const data = item.trail
+  if (!data?.stops) return data
+  const keys = new Set(
+    items.flatMap((p) => (p.geometry?.type === 'Point' ? [JSON.stringify([p.title, p.geometry.coordinates])] : [])),
+  )
+  return { ...data, stops: data.stops.filter(([, name, , point]) => keys.has(JSON.stringify([name, point]))) }
+}
+
+export function readTrail(value: unknown): TrailData | undefined {
+  const r = asRecord(value)
+  if (!r) return
+  const data: TrailData = {}
+  const oneWay = cleanText(r.oneWay, 180)
+  if (oneWay) data.oneWay = oneWay
+  if (typeof r.ref === 'string' && /^[a-z0-9-]{1,180}\/[\w.-]{1,250}$/.test(r.ref)) data.ref = r.ref
+  if (r.area) data.area = cleanText(r.area, 120)
+  if (Array.isArray(r.stops))
+    data.stops = r.stops.slice(0, 100).flatMap((s): TrailStop[] => {
+      if (!Array.isArray(s)) return []
+      const [type, name, km, pt] = s
+      const p = position(pt, false)
+      return p && (km === null || (typeof km === 'number' && km >= 0 && km <= 100000))
+        ? [[cleanText(type, 40), cleanText(name, MAX_TITLE_LENGTH), km, [p[0], p[1]]]]
+        : []
+    })
+  const t = asRecord(r.terrain)
+  if (t) {
+    const { metres, gain, loss, profile } = t
+    const ok = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 1e7
+    if (
+      ok(metres) &&
+      metres > 0 &&
+      ok(gain) &&
+      ok(loss) &&
+      Array.isArray(profile) &&
+      profile.length >= 2 &&
+      profile.length <= 512 &&
+      profile.every((z) => typeof z === 'number' && Math.abs(z) < 12000)
+    )
+      data.terrain = { metres, gain, loss, profile, credit: cleanText(t.credit, 500) }
+  }
+  return Object.keys(data).length ? data : undefined
 }
 
 export function normaliseContent(value: unknown, maxVertices = MAX_VERTICES): LibraryContent | null {
@@ -296,6 +382,7 @@ export function normaliseContent(value: unknown, maxVertices = MAX_VERTICES): Li
   const geometry = normaliseGeometry(kind, record.geometry, maxVertices)
   if (geometry === undefined) return null
   const source = cleanSource(record.source)
+  const trail = kind === 'route' ? readTrail(record.trail) : undefined
   return {
     kind,
     title: cleanText(record.title, MAX_TITLE_LENGTH),
@@ -304,6 +391,7 @@ export function normaliseContent(value: unknown, maxVertices = MAX_VERTICES): Li
     geometry,
     ...(validColour(record.colour) ? { colour: record.colour.toLowerCase() } : {}),
     ...(source ? { source } : {}),
+    ...(trail ? { trail } : {}),
   }
 }
 
@@ -329,8 +417,14 @@ export function readVisits(value: unknown): LibraryVisit[] {
   const visits = new Map<string, LibraryVisit>()
   for (const entry of Array.isArray(value) ? value : []) {
     const visit = asRecord(entry)
-    if (visit && validTime(visit.at) && !visits.has(visit.at))
-      visits.set(visit.at, { at: visit.at, note: cleanText(visit.note, MAX_NOTES_LENGTH, true) })
+    if (visit && validTime(visit.at) && !visits.has(visit.at)) {
+      const completion = readCompletion(visit.completion)
+      visits.set(visit.at, {
+        at: visit.at,
+        note: cleanText(visit.note, MAX_NOTES_LENGTH, true),
+        ...(completion ? { completion } : {}),
+      })
+    }
   }
   return [...visits.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, MAX_VISITS)
 }
@@ -345,6 +439,7 @@ export function readItem(value: unknown, hash: (content: LibraryContent) => stri
   if (!record || !base || !content) return null
   const originHash = typeof record.originHash === 'string' && /^[0-9a-f]{16}$/.test(record.originHash)
   const visits = readVisits(record.visits)
+  const stages = readStages(record.stages)
   return {
     ...base,
     ...content,
@@ -352,6 +447,11 @@ export function readItem(value: unknown, hash: (content: LibraryContent) => stri
     contentHash: hash(content),
     ...(originHash ? { originHash: record.originHash as string } : {}),
     ...(visits.length ? { visits } : {}),
+    ...(stages.length ? { stages } : {}),
+    ...(typeof record.topo === 'string' && record.topo.length > 0 && record.topo.length <= 1200000
+      ? { topo: record.topo }
+      : {}),
+    ...(typeof record.relief === 'string' && record.relief.length < 64000 ? { relief: record.relief } : {}),
   }
 }
 

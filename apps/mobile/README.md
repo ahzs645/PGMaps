@@ -139,6 +139,14 @@ For manual lines and polygons, enable snapping from the ruler and use **Edit** t
 
 ### Library
 
+In **Field → Notes → Trails**, choose **Discover BC hikes** to search the bundled Hiker Atlas guide. You can paste a BC Hiker Atlas link in the guide search. Check the trailhead and route variant. Choose **Show on map** to preview. **Save hike** keeps the route and optionally the places in a list. To take an area to the website, use **Save all**, then share the list file. Map tiles need a separate download. Check access and current conditions before leaving.
+
+Use **Near me** for local trailhead search, **Search this map** after moving the map and **Compare hike** for up to three routes. Open the saved hike for daylight and weather checks, terrain, day plans, navigation and history. In **Terrain map**, save the overview and choose **Save detailed topo offline** for shaded relief and labelled contours along covered trails. Open the map in airplane mode before leaving. Check source notices and restrictions before travelling.
+
+In **Follow & record**, choose **Record in background** before locking the phone. Allow background location and enable notifications for off-route alerts. This uses Field’s existing tracker, so you can follow one route at a time. Pause during a break and resume to start another leg. Save the completion and track on the phone when finished. Force-closing Field, battery restrictions or loss of GPS can interrupt tracking. Reopen Field to recover recorded fixes. For foreground recording, keep the hike screen open until saved.
+
+Use **Create manually** or **Edit a copy**. Select a path, loop, out and back, or viewpoint. Enter a name and optional notes. Use **Draw on map** and then **Use line**, place a viewpoint on the map, use a GPS fix, or type latitude then longitude in decimal degrees. Enter a point number to move an existing point. A loop closes when saved. For an out-and-back, draw only the outward leg. **Edit a copy** starts with the whole existing line and leaves the original in place. Verify the line before exporting. [More about Trails and GPX](../../docs/library-and-sharing.md#trails-and-gpx).
+
 **Field → Notes → Trails** shows saved routes and recordings. Paste a direct HTTPS address ending in `.gpx` or a [Hiking Prince George trail page](https://hiking.princegeorge.tech/garvins-canyon-bc/) with an embedded Waymark track. Choose **Open link** to preview. For a private Google Drive file, save the `.pgmaps.json` list or GPX to Files and choose **Open GPX or shared list…**. On iOS you can also use **Share → PGMaps Field** on a GPX in Files. Choose **Save to library** to keep a copy. A GPX and a shared list of the same walk can create different items, so choose one format.
 
 Filter by **Loop**, **Out and back**, **Point to point** or **Viewpoints**. The app estimates the trail type from the path. Correcting the label keeps its geometry and length. Open a trail to see nearby places, show it on the main map or save street tiles along the route for offline use. While within 100 m of the line, choose **Save viewpoint here** to save a GPS point locally. You can also mark an existing library waypoint as a viewpoint.
@@ -1198,25 +1206,44 @@ offices, services, people, lockers and the Library's study rooms, and **Offices 
 by kind (`src/indoor/offices.ts`, over the web page's own directory). The card of a chosen place names who
 is there; tap it for their website, UNBC profile or booking page. **Directions**
 accepts a starting point and destination, plans with the web page's rules (added links, door hours, closed
-entrances, plain steps) and says any notice above the steps. A place with only a map location, such as
-a bank of lockers, is reached by the hallway in front of it. `pgmaps-field://indoor?…` takes the web page's
-own `room`, `floor`, `from`, `to`, `profile`, `at` and `instruction`, and the web page's **Open in PGMaps Field** writes it. **Start** follows the trip
+entrances, plain steps) and says any notice above the steps. A bank of lockers can have a mapped approach in the hallway.
+A room with no known approach, such as 04-313, stays in **Find** with a map-only explanation in
+**Directions**. `pgmaps-field://indoor?…` takes the web page's
+place, sign or trip. The web page's **Open in PGMaps Field** carries the chosen route, departure, lift
+or entrance exclusions, washroom stop and instruction. Field plans again with the local campus data.
+If a bookmarked instruction has changed, it opens the overview. **Start** follows the trip
 as the web page does (`docs/indoor-maps.md`, Following a trip): from above with the way ahead up the
 screen, and in 3D only where a lift or stair changes floor. `TripCards.tsx` draws the card with the
 next move, which takes the place of the title row, and the card with the progress line and the
-previous and next buttons (`StepButtons`). `useFollowing` moves the floor drawing once the cards are
+previous and next buttons (`StepButtons`). The floor picker has its own row. Above 120% system
+text size, **I’m lost**, **Repeat** and **Report** stack below the arrows. A new instruction or
+**Repeat** scrolls the cue back into view. `useFollowing` moves the floor drawing once the cards are
 laid out, and `CampusLayers` the outdoor map. **Map information** has Make default, campus sources,
 access notes and visitor licences. **Basemap credits** opens the native attribution dialog for the
 active basemap. **Steps** lists the instructions, access notes and a share action that opens the
-equivalent trip on the web. These are route previews.
-Follow posted restrictions and check access on site.
+equivalent trip on the web. **Slower walking pace** changes the time estimate for this session. It stays
+out of the link. These are route previews. Follow posted restrictions and check access on site.
+
+On a walk, use **I’m lost** to enter a room sign. Check the replacement walk before accepting it.
+You can also preview a detour around a blocked door or lift, compare a shorter outdoor leg and add
+a washroom stop where available. **Report** prepares a note for you to review and share. It does
+not send a location or open a ticket. At the end, **Return to start** plans a new route.
+See [Check an indoor journey](../../docs/indoor-journeys.md) for the web and Field checks.
+After an Expo export, [run the embedded map offline](../../docs/indoor-journeys.md#check-the-map-shipped-in-field)
+with `npm run indoor:check:web -- --field` from the repository root. Add `--project=webkit` for the iOS export.
 
 The map has the web page's marks: defibrillators, first aid, pay stations, parking lots and the rest
-(`src/indoor/marks.ts`). They show from the web's own distances, and none covers another: safety comes first.
+(`src/indoor/marks.ts`). Both clients use the same zoom levels and give a selected place priority,
+followed by safety points, services and other features.
 **Map information → Safety points and reserved parking** adds muster points, help phones, naloxone kits and
 reserved parking, which search finds at any time. **Find a place** also opens two lists. **Library study rooms**
 has each room's free times, read from the library every five minutes while they are on show, and colours the rooms
-by them. **Walking distances** has the closest washroom, way out, lift and stairs to a room, with directions, and colours the
+by them. Choose the visit length and arrival delay to see rooms free for the whole interval.
+**Share** sends only the two time choices. The web map checks the latest openings when the link opens.
+A booking still requires the library's own site. **Building simulation** shows aggregate readings
+from the same scenarios as the browser. No people or devices are tracked.
+
+**Walking distances** has the closest washroom, way out, lift and stairs to a room, with directions, and colours the
 rooms by the walk to a washroom or a way out. A button above **Directions** goes back to the usual colours.
 **Leaving** under **Directions** plans for another day and time; it shows only while a door or an area goes by the
 clock, or when a link carries a time. The editors for places, paths and rooms stay on the web: they write to the

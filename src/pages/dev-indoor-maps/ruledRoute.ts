@@ -15,7 +15,7 @@ import {
   type OutOfService,
   type Problem,
 } from './campusRules'
-import type { Place, Profile, Trip, Visitor } from './campus'
+import { AccessCheckError, type Place, type Profile, type Trip, type Visitor } from './campus'
 import { hallParts } from './hallSpots'
 import { liftCars } from './liftCars'
 import { floorOf, lineOf, patchWorker, planOf, type GraphEdge, type RouteGraph } from './routeGraph'
@@ -46,7 +46,6 @@ export type ShutDoors = 'shut' | 'last'
 
 /** Longer than any walk on campus, so that one shut door is worse than any way round. */
 export const LAST_RESORT = 100_000
-const UNCHECKED = 'Door hours and closed areas could not be checked for this trip.'
 /** A metre inside an area to avoid counts as this many. */
 export const AVOID = 5
 /** The drawing's ends of a link and the network's points must agree this well. */
@@ -276,8 +275,8 @@ export function ruledDirections(
       ])
       signal.throwIfAborted()
       const trip = 'trip' in own ? own.trip : undefined
-      // Without a copy to ask, the visitor's own trip is still a good one, but nobody has checked it.
-      if (!answer && trip) return ruled.limits ? { ...trip, warnings: [...trip.warnings, UNCHECKED] } : trip
+      // A working packaged route knows nothing about a local outage, locked door or closed area.
+      if (!answer && ruled.limits) throw new AccessCheckError()
       if (!answer || 'error' in answer) {
         if (trip && !ruled.limits) return trip
         throw 'error' in own ? own.error : Error('There is no way open between these two places.')

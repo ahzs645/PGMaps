@@ -17,31 +17,11 @@ import type { Curb, Piece, SidewalkCity, Survey, Walk } from '../../src/lib/side
 import { accepted, type Visit } from '../../src/lib/visits/visits'
 import { metresBetween, metresToLine, PointIndex } from '../../src/lib/cityAccess/geo'
 import { readFeatures, readJson, root } from '../city-access/inputs'
-import { readGround, utm, type Projection } from './ground'
+import { areaFiles } from '../area-measures/files'
+import { readGround, utm } from './ground'
+import { lines, mainStreets, stations, type Config } from './streets'
 
 type LonLat = [number, number]
-type Config = {
-  id: string
-  name: string
-  release: string
-  bbox: [number, number, number, number]
-  utm: number
-  sidewalks: string
-  walkways: string
-  roads: string
-  roadClasses: number[]
-  crossings: string
-  stops: string
-  openStreetMap: string
-  people: string
-  visits: string
-  /** A survey on foot, where the city has one. */
-  survey?: string
-  surfaces: Record<string, string>
-  /** People within 400 m for a street without a sidewalk to count. */
-  lived: number
-  labels: { sidewalks: string; crossings: string; census: string }
-}
 type Osm = {
   elements: {
     type: string
@@ -55,35 +35,6 @@ type Osm = {
 
 const out = join(root, 'public/data/sidewalks')
 const round = (value: number, digits = 0) => Math.round(value * 10 ** digits) / 10 ** digits
-const lines = ({ geometry }: GeoJSON.Feature): LonLat[][] => {
-  const parts =
-    geometry.type === 'LineString'
-      ? [geometry.coordinates]
-      : geometry.type === 'MultiLineString'
-        ? geometry.coordinates
-        : []
-  return parts.map((line) => line.map(([lon, lat]) => [lon, lat] as LonLat)).filter((line) => line.length > 1)
-}
-
-/** A line's points every metre in UTM, and the unit vector across it at each. */
-function stations(line: LonLat[], { forward }: Projection) {
-  const points = line.map((point) => forward(point) as LonLat)
-  const at: { x: number; y: number; across: LonLat }[] = []
-  let next = 0
-  for (let i = 1; i < points.length; i++) {
-    const [dx, dy] = [points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]]
-    const length = Math.hypot(dx, dy)
-    for (; next < length; next++)
-      at.push({
-        x: points[i - 1][0] + (dx * next) / length,
-        y: points[i - 1][1] + (dy * next) / length,
-        across: [-dy / length, dx / length],
-      })
-    next -= length
-  }
-  return at
-}
-
 /** A line with only the points it needs to stay within half a metre. */
 const drawn = (line: LonLat[]) =>
   simplify(lineString(line), { tolerance: 0.000005, highQuality: true }).geometry.coordinates.map(
@@ -177,49 +128,28 @@ async function buildCity(config: Config) {
     }
   }
 
-  // A main street has a sidewalk where one of the listed ones runs within 25 m of its middle.
-  const listed = new PointIndex(
-    sources.flatMap(({ kind, feature }) =>
-      kind === 'sidewalk'
-        ? lines(feature).flatMap((line) =>
-            stations(line, projection)
-              .filter((_, i) => i % 5 === 0)
-              .map(({ x, y }) => projection.inverse([x, y]) as LonLat),
-          )
-        : [],
-    ),
-  )
-  let streetMetres = 0
+  const streets = mainStreets(config, blocks, projection)
   const gaps: (SidewalkCity['streets']['gaps'][number] & { line: LonLat[] })[] = []
-  for (const road of readFeatures(config.roads)) {
-    if (!config.roadClasses.includes(road.properties?.RoadClass) || road.properties?.LifeCycleStatus !== 'ACT') continue
-    for (const line of lines(road)) {
-      // Country roads are left out: a place counts where enough people live within 400 m.
-      const at = stations(line, projection)
-        .filter((_, i) => i % 10 === 0)
-        .map(({ x, y }) => projection.inverse([x, y]) as LonLat)
-        .filter((point) => peopleNear(point) >= config.lived)
-      streetMetres += at.length * 10
-      let run: LonLat[] = []
-      const end = () => {
-        if (run.length > 1)
-          gaps.push({
-            name: String(road.properties?.FullName).trim(),
-            metres: (run.length - 1) * 10,
-            people: peopleNear(run[run.length >> 1]),
-            center: run[run.length >> 1].map((value) => round(value, 5)) as LonLat,
-            line: run,
-          })
-        run = []
-      }
-      for (const point of at)
-        if (listed.within(point, 25).length) end()
-        else {
-          if (run.length && metresBetween(run.at(-1)!, point) > 15) end()
-          run.push(point)
-        }
-      end()
+  for (const { name, points } of streets) {
+    let run: LonLat[] = []
+    const end = () => {
+      if (run.length > 1)
+        gaps.push({
+          name,
+          metres: (run.length - 1) * 10,
+          people: peopleNear(run[run.length >> 1]),
+          center: run[run.length >> 1].map((value) => round(value, 5)) as LonLat,
+          line: run,
+        })
+      run = []
     }
+    for (const { point, sidewalk } of points)
+      if (sidewalk) end()
+      else {
+        if (run.length && metresBetween(run.at(-1)!, point) > 15) end()
+        run.push(point)
+      }
+    end()
   }
 
   // The piece within 10 m: on the path the survey named where it can be, or else the nearest.
@@ -278,7 +208,10 @@ async function buildCity(config: Config) {
         const point = line[line.length >> 1]?.map((value) => round(value, 5)) as LonLat | undefined
         return point ? [{ point, handrail: tags!.handrail === 'yes' }] : []
       }),
-    streets: { km: round(streetMetres / 1000, 1), gaps: gaps.map(({ line: _, ...gap }) => gap) },
+    streets: {
+      km: round(streets.reduce((sum, { points }) => sum + points.length, 0) / 100, 1),
+      gaps: gaps.map(({ line: _, ...gap }) => gap),
+    },
   }
   mkdirSync(out, { recursive: true })
   const collection = (features: LonLat[][]) =>
@@ -294,6 +227,7 @@ async function buildCity(config: Config) {
   writeFileSync(join(out, `${config.id}.json`), `${JSON.stringify(city)}\n`)
   writeFileSync(join(out, `${config.id}-pieces.geojson`), collection(shapes))
   writeFileSync(join(out, `${config.id}-gaps.geojson`), collection(gaps.map(({ line }) => drawn(line))))
+  areaFiles.sidewalks(config.id)
   for (const traveller of TRAVELLERS) console.log(`  ${traveller.label}`, metresByVerdict(pieces, walks, traveller))
   console.log(`  ${pieces.length} pieces, ${gaps.length} gaps, ${round((Date.now() - started) / 1000)} s`)
 }

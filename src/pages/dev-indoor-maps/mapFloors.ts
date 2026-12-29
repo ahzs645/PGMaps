@@ -23,13 +23,11 @@ import { drawingColours, drawnRgb } from './presentation'
 import { roomLabel, type RoomLabel } from './roomLabels'
 import { roomArea, mainAreaSteps, type FloorDetails, type RoomAreas } from './roomAreas'
 import { stepFrontSteps } from './stepFronts'
+import raisedWalls from './raised-walls.json'
 import type { XY } from './walking'
 
-/** A floor of the main building, or a level of the Sport Centre or the Forestry Laboratory. */
-export type Storey = Floor | FacilityLevel
-/** The developer drawing is never a visitor stop or part of a route. */
-export type DisplayStorey = Storey | '5'
-export type Venue = 'main' | Facility
+import type { DisplayStorey, Storey, Venue } from './indoorLevels'
+export type { DisplayStorey, FloorLine, Storey, Venue } from './indoorLevels'
 export const venues: readonly Venue[] = ['main', '14', '11']
 export const venueNames: Record<Venue, string> = {
   main: 'Main building',
@@ -248,6 +246,11 @@ export function terrainOffset(venue: Venue, centreElevation: number) {
   return venue === 'main' ? -ground.floor1 : -storeyElevation(venue === '14' ? '14-2' : '11-1')
 }
 
+/** A camera aimed at a raised floor needs the same datum as its labels, even before terrain loads. */
+export function storeyRise(storey: DisplayStorey, ground: number) {
+  return storeyElevation(storey) + terrainOffset(venueOf(storey), ground) - ground
+}
+
 /** Keep the shell rigid. The three doors with an indoor edge tie the same model zero to
  * different parts of the slope. The Agora area stop is a storey off and has no door edge. */
 export function shellGround(drawing: Outline, frame: Frame, elevation: (point: XY) => number | null) {
@@ -357,6 +360,13 @@ export function* exteriorWallSteps(
     point(b)
     point(c)
   }
+  // Under the raised part of Floor 1, the strip from there down to the cut: what stands in its rooms showed through it.
+  if (storey === '1')
+    for (const wall of raisedWalls) {
+      const [ax, az, bx, bz] = wall.map((v) => v / 1000)
+      const [low, high] = [base - 0.02, base + RAISED_FLOOR - 0.01]
+      vertices.push(ax, az, low, bx, bz, low, bx, bz, high, ax, az, low, bx, bz, high, ax, az, high)
+    }
   // The shell follows the outside of the cladding. At an angle, the
   // gap to the inside face of the cut wall can reveal a strip of railing
   // below the slab. Continue the wall down through the slab thickness.
@@ -873,9 +883,3 @@ export function facilityFloorScene<L extends FacilityLevel | '5'>(
 }
 /** How high a visitor building's walls are drawn, as the main building's drawing cuts its own. */
 const WALL = 0.6
-
-/** Part of a trip on one floor: longitude, latitude and metres above the floor drawing's zero. */
-export interface FloorLine {
-  storey: Storey
-  points: [number, number, number][]
-}

@@ -143,6 +143,7 @@ const spaRoutes = [
   'dev/michael-simulator',
   'dev/cambio',
   'dev/water-temperature',
+  'dev/voyage',
   'dev/weather',
   'dev/bcer',
   'dev/drillholes',

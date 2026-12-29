@@ -1,8 +1,18 @@
 import { expect, it } from 'vitest'
-import { clearBoxes, labelSpot, labelSpots, nameSides, onScreen, spreadNumbers, type Point } from './campusLabels'
+import {
+  buildingLabel,
+  clearBoxes,
+  labelSpot,
+  labelSpots,
+  nameSides,
+  onScreen,
+  placeNumbers,
+  spreadNumbers,
+  type Point,
+} from './campusLabels'
 
 const stop = { x: 200, y: 200 }
-const touching = (a: Point, b: Point) => Math.abs(a.x - b.x) < 27 && Math.abs(a.y - b.y) < 22
+const touching = (a: Point, b: Point) => Math.abs(a.x - b.x) < 27 && Math.abs(a.y - b.y) < 24
 // The campus on a phone, 03 to 10.
 const phone = [
   [217, 402],
@@ -109,4 +119,19 @@ it('leaves out what would cover something that matters more', () => {
   expect(clearBoxes([box(0, 0), box(20, 10), box(24, 0), box(40, 0, 60)])).toEqual([true, false, true, false])
   // One that is left out takes no room from the next.
   expect(clearBoxes([box(0, 0), box(20, 0), box(30, 0)])).toEqual([true, false, true])
+})
+
+it.each([undefined, { x: 36, y: 28 }])('keeps the library note clear of tap targets at size %j', (size) => {
+  const notes = new Map([['05', 'No matching times']])
+  const building = (id: string, x: number) => ({ id, at: { x, y: 100 } })
+  const near = [building('05', 24), building('07', 90), building('10', 255)]
+  const [library, covered, clear] = placeNumbers(near, { notes, size, width: 350 })
+  expect(library?.side).toBe('right')
+  expect(covered).toBeNull()
+  expect(clear).toBeTruthy()
+  expect(buildingLabel('05', notes.get('05'))).toBe('Enter building 05 No matching times Weller Library')
+  // The number comes back both at a closer zoom and on leaving the study layer.
+  expect(placeNumbers([near[0], building('07', 225)], { notes, size, width: 350 })[1]).toBeTruthy()
+  expect(placeNumbers(near, { size, width: 350 })[1]).toBeTruthy()
+  expect(buildingLabel('14', undefined, 'Explore Building 14')).toBe('Explore Building 14 Northern Sport Centre')
 })

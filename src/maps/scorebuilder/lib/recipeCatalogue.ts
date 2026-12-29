@@ -2,8 +2,9 @@ import type { ProjectLabRecipe } from '@/lib/projectTypes'
 import { getStudyAreaLevelLabel } from '@/lib/studyArea/options'
 import { regions, type AreaLevel } from '@/lib/mapApps/boundaries'
 import { SCORE_BUILDER_EXAMPLES } from '../constants/examples'
-import type { ScoreDataSource } from '../types'
-import { AREA_MEASURE_LABEL } from '../constants/areaMeasureMetrics'
+import { getScoreDataSourcesForWeights } from '../constants/presets'
+import { METRIC_CATEGORY_LABELS, type ScoreDataSource, type ScoreMetricWeightMap } from '../types'
+import { AREA_MEASURE_LABEL, AREA_MEASURE_METRICS } from '../constants/areaMeasureMetrics'
 import { recipeSlug } from './recipeSlug'
 
 export function getDataSourceLabel(source: ScoreDataSource): string {
@@ -24,6 +25,20 @@ export function getDataSourceLabel(source: ScoreDataSource): string {
   if (source === 'healthyPlanPg') return 'HealthyPlan PG'
   return source
 }
+
+/** The sources a recipe reads. Figures from PGMaps' own pages go by the page, which readers know. */
+export const sourceLabelsForWeights = (weights: ScoreMetricWeightMap): string[] =>
+  getScoreDataSourcesForWeights(weights).flatMap((source) =>
+    source === 'areaMeasure'
+      ? [
+          ...new Set(
+            AREA_MEASURE_METRICS.filter((metric) => weights[metric.key]).map(
+              (metric) => METRIC_CATEGORY_LABELS[metric.category],
+            ),
+          ),
+        ]
+      : [getDataSourceLabel(source)],
+  )
 
 export function recipeBoundaryLabel(level: string): string {
   return Object.prototype.hasOwnProperty.call(regions, level)

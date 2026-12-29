@@ -48,6 +48,30 @@ describe('The inside in real materials', () => {
     for (const { source } of Object.values(data.materials)) expect(source.length).toBeGreaterThan(5)
   })
 
+  // The washrooms behind the Canfor Theatre had holes in their walls, and so had rooms on every floor.
+  it.each(['1', '2', '3', '4'] as const)(
+    'has the walls of Floor %s down to the floor of the rooms',
+    (floor) => {
+      const scene = load(floor)
+      // The corners stay in their order, so the drawing's own colours tell the sides of its walls from the rest.
+      const thin = ({ positions, indices, depth = 0 }: ReturnType<typeof load>) => {
+        let count = 0
+        for (let i = depth; i < indices.length; i += 3) {
+          const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]]
+          if (![0, 1].every((k) => scene.colours[3 * a + k] === 0xa3) || scene.colours[3 * a + 2] !== 0xa0) continue
+          const heights = [a, b, c].map((v) => positions[3 * v + 2] / frame.metre)
+          const run = Math.max(...heights) - Math.min(...heights)
+          if (run > 0.004 && run < 0.015) count++
+        }
+        return count
+      }
+      expect(thin(scene)).toBeGreaterThan(2000)
+      // One triangle on Floor 2 has no room beside it.
+      expect(thin(dressFloor(scene, false))).toBeLessThan(2)
+    },
+    30_000,
+  )
+
   it('keeps the colours of what it does not know, such as lockers, in the legend', () => {
     expect(materialOf(0xff8c1a)).toBeUndefined()
     expect(legendColour('#ff8c1a', false)).toBe('#ff8c1a')

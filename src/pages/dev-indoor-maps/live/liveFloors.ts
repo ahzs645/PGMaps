@@ -6,6 +6,7 @@
 import type { CustomLayerInterface, Map as MapGL } from 'maplibre-gl'
 import { floorFade } from '../floorLayer'
 import { floorMesh } from '../floorMesh'
+import { isOver } from './floorsOnly'
 import { storeyElevation, type FloorScene, type Storey } from '../mapFloors'
 import type { LiveBuilding } from './buildings'
 
@@ -29,6 +30,8 @@ interface LiveFloors extends CustomLayerInterface {
   visible(): { floor: Storey; scene: FloorScene }[]
   project(floor: Storey, at: readonly number[], width: number, height: number): Point | null
   room(floor: Storey, x: number, y: number): string | undefined
+  /** Whether a floor above this one is in front of a point of the canvas, while they are apart. */
+  covered(floor: Storey, x: number, y: number): boolean
   /** Whether a floor or a camera move of its own is still under way. */
   moving(): boolean
 }
@@ -93,7 +96,7 @@ export function liveFloors(id: string, { floors, start, gap }: LiveBuilding): Li
           projection,
           lift(floor),
           fade.opacity(),
-          false,
+          'flat',
           map.getPitch() > 0,
           fill,
         )
@@ -135,6 +138,14 @@ export function liveFloors(id: string, { floors, start, gap }: LiveBuilding): Li
         .map(({ floor, scene }) => ({ floor, scene })),
     project: (floor, at, width, height) => drawn.get(floor)?.mesh.project(at, width, height) ?? null,
     room: (floor, x, y) => drawn.get(floor)?.mesh.room(x, y),
+    covered(floor, x, y) {
+      if (!apart) return false
+      return floors.slice(floors.indexOf(floor) + 1).some((higher) => {
+        const over = drawn.get(higher)
+        const at = over?.mesh.under(x, y, storeyElevation(higher) * over.scene.frame.metre)
+        return !!at && isOver(over!.scene, at[0], at[1])
+      })
+    },
     moving,
   }
 }

@@ -11,7 +11,8 @@ import placement from './floor-placement.json'
 import { deckWalk, walkStrip } from './deckWalk'
 import { destinations } from './facilityRoutes'
 import { indoorPaths } from './indoorPaths'
-import { exteriorWalls, floorPaint, storeyElevation, venueFrame, venueOf, type Storey } from './mapFloors'
+import raisedWalls from './raised-walls.json'
+import { exteriorWalls, floorPaint, RAISED_FLOOR, storeyElevation, venueFrame, venueOf, type Storey } from './mapFloors'
 import { readDetails } from './roomAreas'
 import {
   FLOOR_AGREES,
@@ -648,7 +649,13 @@ describe('walls below the floor cut', () => {
       expect(p.length, level).toBeGreaterThan(0)
       let max = -Infinity
       for (let i = 0; i < p.length; i += 3) max = Math.max(max, p[i + 1])
-      expect(max + grid.floor1).toBeLessThan(storeyElevation(level))
+      // Under the raised part of Floor 1 they go on up to it, but nowhere else.
+      expect(max + grid.floor1).toBeLessThan(level === '1' ? grid.floor1 + RAISED_FLOOR : storeyElevation(level))
+      if (level === '1') {
+        let over = 0
+        for (let i = 0; i < p.length; i += 3) over += Number(p[i + 1] + grid.floor1 >= storeyElevation(level))
+        expect(over).toBe(raisedWalls.length * 6)
+      }
       const upright = (i: number, j: number) => p[i] === p[j] && p[i + 2] === p[j + 2]
       for (let i = 0; i < p.length; i += 9)
         if (!upright(i, i + 3) && !upright(i, i + 6) && !upright(i + 3, i + 6))

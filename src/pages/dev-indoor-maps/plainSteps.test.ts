@@ -123,6 +123,29 @@ describe('plain steps', () => {
     ])
   })
 
+  it('keeps a known crossing number in a turn on the indoor side of the door', () => {
+    const line: Spot[] = [
+      [0, 0],
+      [0, -20],
+    ]
+    const map = hallways([line]).open([
+      [-1.5, 1],
+      [1.5, 1],
+      [1.5, -21],
+      [-1.5, -21],
+    ])
+    const steps = [step('Head straight', line[0], line[1])]
+    const turn = (door?: string) =>
+      words(
+        plainSteps(steps, map, undefined, {
+          before: { by: 'door', heading: 0, door },
+          after: { by: 'door', heading: 90, door: '08-156' },
+        }),
+      )[0]
+    expect(turn('10-1300')).toBe('Turn left after door 10-1300, then follow the hallway to door 08-156')
+    expect(turn()).toBe('Turn left after the door, then follow the hallway to door 08-156')
+  })
+
   it('passes lifts and stairs on word for word and turns out of a lift by the way its doors open', () => {
     const line: Spot[] = [
       [0, 0],

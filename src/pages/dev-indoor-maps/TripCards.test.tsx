@@ -16,7 +16,7 @@ afterEach(() => {
 function open(index: number, phone = true) {
   const [show, overview, finish] = [vi.fn(), vi.fn(), vi.fn()]
   act(() => {
-    view = create(<TripCards {...{ guide, index, phone, show, overview, finish }} />)
+    view = create(<TripCards {...{ guide, index, phone, show, overview, finish }} previewFloor={vi.fn()} />)
   })
   const words = (label: string) =>
     view!.root.findAll((node) => node.type === 'button' && node.props['aria-label'] === label)

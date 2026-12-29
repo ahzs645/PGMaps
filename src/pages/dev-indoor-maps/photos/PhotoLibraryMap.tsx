@@ -22,46 +22,16 @@ import { CampusRoads } from '../CampusRoads'
 import { siteToMap } from '../campusSite'
 import { campusSiteAtom } from '../state/web'
 import { useDark } from '../useDark'
-import {
-  levelName,
-  placeOf,
-  sideOf,
-  sides,
-  stateOf,
-  states,
-  type LibraryPhoto,
-  type PhotoSide,
-  type PhotoState,
-} from './library'
+import { levelName, placeOf, stateOf, states, type LibraryPhoto } from './library'
+import { stateColours, type PhotoColours } from './colourings'
 import type { Picking } from './ThingForm'
 import { kinds, pointOf, stateColours as thingColours, thingName, thingStates, type LngLat, type Thing } from './things'
+import type { MapShot } from './PhotoGaps'
 import { seenArea } from './seenArea'
+import type { AskedSpot, Sighting } from './sight'
 import { metresPerPixel, standsOf, waysOf, type Stand } from './stands'
 import { whereOf, type Place, type Walk } from './walks'
 
-const stateColours: Record<PhotoState, string> = {
-  checked: '#15803d',
-  good: '#2563eb',
-  rough: '#d97706',
-  phone: '#9333ea',
-  area: '#6b7280',
-  none: '#9ca3af',
-}
-const sideColours: Record<PhotoSide, string> = { outdoors: '#2563eb', indoors: '#d97706', unknown: '#6b7280' }
-/** What the colours on the map and the list can tell: each value's name and colour, and a photo's own value. */
-export const colourings = {
-  side: { label: 'Indoors or outdoors', names: sides, colours: sideColours, of: sideOf },
-  state: { label: 'How well it is placed', names: states, colours: stateColours, of: stateOf },
-} satisfies Record<
-  string,
-  {
-    label: string
-    names: Record<string, string>
-    colours: Record<string, string>
-    of: (photo: LibraryPhoto) => string
-  }
->
-export type Colouring = keyof typeof colourings
 /** The ground that the photos look over. */
 const SEEN = '#0891b2'
 /** How far the chosen photo's wedge reaches, metres. */
@@ -70,6 +40,12 @@ const CHOSEN = 45
 const ALL_ROUND = 14
 /** Pixels from the side of the map within which the chosen photo is brought in. */
 const EDGE = 50
+/** A spot in a hall is in hundreds of photos: the lines of the clearest say enough. */
+const MOST_LINES = 60
+const SPOT = '#d946ef'
+/** A photo to take, and how far before it is shaded, metres. */
+const TO_TAKE = '#0f766e'
+const TAKE_REACH = 8
 const ZOOM = 16.2
 const CENTRE: [number, number] = [-122.8138, 53.8925]
 
@@ -221,6 +197,11 @@ export function PhotoLibraryMap({
   colouring,
   showSeen,
   chosen,
+  spot,
+  shots,
+  shot,
+  onShot,
+  sightings,
   here,
   half,
   thing,
@@ -238,10 +219,17 @@ export function PhotoLibraryMap({
   things: readonly Thing[]
   /** Each photo's small picture. */
   urls: ReadonlyMap<string, string>
-  colouring: Colouring
+  colouring: PhotoColours
   /** Whether to shade the ground that the photos look over. */
   showSeen: boolean
   chosen?: LibraryPhoto
+  /** A spot of the model, and the photos that show it: a line goes from each to it. */
+  spot?: AskedSpot
+  /** Photos that are to be taken, by number, and the one that is looked at. */
+  shots: readonly MapShot[]
+  shot?: number
+  onShot: (index: number) => void
+  sightings?: readonly Sighting[]
   /** A photo of the stand whose photos are listed. */
   here?: string
   /** On a phone, the sheet stands over the lower half of the map. */
@@ -267,7 +255,7 @@ export function PhotoLibraryMap({
   const [base, setBase] = useState<ImageryBasemap>('map')
   const [turning, setTurning] = useState<number | null>(null)
   const [held, setHeld] = useState<{ lng: number; lat: number }>()
-  const { of, colours } = colourings[colouring]
+  const { of, colours } = colouring
   const [zoom, setZoom] = useState(ZOOM)
   const others = useMemo(() => photos.filter(({ id }) => id !== chosen?.id), [photos, chosen?.id])
   const pixel = metresPerPixel(zoom, CENTRE[1])
@@ -307,6 +295,38 @@ export function PhotoLibraryMap({
       ),
     [walks],
   )
+  const sightLines = useMemo(
+    () =>
+      collection(
+        !spot || !sightings
+          ? []
+          : sightings.slice(0, MOST_LINES).flatMap(({ photo }): GeoJSON.Feature<GeoJSON.LineString>[] => {
+              const at = placeOf(photo)
+              if (!at) return []
+              const coordinates = [
+                [at.lng, at.lat],
+                [spot.lng, spot.lat],
+              ]
+              return [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } }]
+            }),
+      ),
+    [spot, sightings],
+  )
+  const toTake = useMemo(
+    () =>
+      collection(
+        shots.map(({ lng, lat, bearing }): GeoJSON.Feature<GeoJSON.Polygon> => {
+          const arc = [-26, -13, 0, 13, 26].map((turn) => across({ lng, lat }, bearing + turn, TAKE_REACH))
+          return {
+            type: 'Feature',
+            properties: {},
+            geometry: { type: 'Polygon', coordinates: [[[lng, lat], ...arc, [lng, lat]]] },
+          }
+        }),
+      ),
+    [shots],
+  )
+  const toShow = shot === undefined ? undefined : shots[shot]
   const open = thing?.id
   const { pins, lines } = useMemo(() => {
     const others = things.filter(({ id }) => id !== open)
@@ -379,6 +399,7 @@ export function PhotoLibraryMap({
         width={1.25}
         opacity={0.6}
       />
+      <MapLineLayer data={sightLines} layerOrder={59} interactive={false} color={SPOT} width={1.25} opacity={0.55} />
       <ZoomStep onStep={setZoom} />
       <MapFillLayer
         data={noses}
@@ -413,7 +434,12 @@ export function PhotoLibraryMap({
           const stand = standById.get(String(properties.id))
           if (!stand) return null
           const [photo, ...more] = stand.photos
-          const about = [photo.pano && '360°', photo.level && levelName(photo.level), states[stateOf(photo)]]
+          const about = [
+            photo.pano && '360°',
+            photo.level && levelName(photo.level),
+            photo.camera && `${Math.round(photo.camera.altitudeMeters)} m`,
+            states[stateOf(photo)],
+          ]
           const card = mapTooltipHtml({
             title: more.length ? `${stand.photos.length} photos from here` : (photo.title ?? photo.name),
             lines: [about.filter(Boolean).join(' · ')],
@@ -489,6 +515,40 @@ export function PhotoLibraryMap({
           onFinish={() => canFinishSketch('line', line) && onLine(line, true)}
         />
       )}
+      <MapFillLayer
+        data={toTake}
+        layerOrder={62}
+        interactive={false}
+        fillColor={TO_TAKE}
+        fillOpacity={0.3}
+        lineColor={TO_TAKE}
+        lineWidth={1}
+      />
+      {shots.map(({ lng, lat, bearing }, i) => (
+        <MapMarker key={`${lng} ${lat} ${bearing}`} longitude={lng} latitude={lat} onClick={() => onShot(i)}>
+          <MarkerContent>
+            <button
+              type="button"
+              aria-label={`Photo ${i + 1} to take`}
+              aria-pressed={i === shot}
+              className="grid size-6 place-items-center rounded-full border-2 border-white bg-teal-700 text-xs font-semibold text-white shadow-md aria-pressed:bg-teal-950 aria-pressed:ring-2 aria-pressed:ring-teal-700"
+            >
+              {i + 1}
+            </button>
+          </MarkerContent>
+        </MapMarker>
+      ))}
+      {spot && (
+        <MapMarker longitude={spot.lng} latitude={spot.lat}>
+          <MarkerContent>
+            <span
+              role="img"
+              aria-label="The spot whose photos are listed"
+              className="block size-5 rounded-full border-4 border-fuchsia-500 bg-white shadow-md ring-2 ring-white"
+            />
+          </MarkerContent>
+        </MapMarker>
+      )}
       {chosen && place && (
         <MapMarker
           key={chosen.id}
@@ -538,10 +598,16 @@ export function PhotoLibraryMap({
         </>
       )}
       <Follow
-        id={thing ? 'thing ' + thing.id : chosen?.id}
-        place={thing ? pointOf(thing) : place}
+        id={
+          thing
+            ? 'thing ' + thing.id
+            : spot
+              ? `spot ${spot.lng} ${spot.lat}`
+              : (chosen?.id ?? (toShow && `shot ${shot} ${toShow.lng}`))
+        }
+        place={thing ? pointOf(thing) : (spot ?? place ?? toShow)}
         // A bench is put within a metre or two, so nearer than a photo.
-        zoom={thing ? 19 : 17}
+        zoom={thing || spot || toShow ? 19 : 17}
         half={half}
       />
     </Map>

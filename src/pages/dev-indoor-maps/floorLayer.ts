@@ -3,6 +3,7 @@ import { exteriorWalls, terrainOffset, venueOf, type DisplayFloor } from './mapF
 import type { Outline } from './campus'
 import { behindBuildings } from './behindBuildings'
 import { floorMesh, type FloorProjection } from './floorMesh'
+import type { Theatre } from './hallFrames'
 import type { FloorSurround } from './floorSurround'
 
 const FADE = 220
@@ -104,7 +105,7 @@ export function floorReplaced(
 }
 
 export interface FloorLayer extends CustomLayerInterface, FloorProjection {
-  setSteps: (shown: boolean) => void
+  setTheatre: (theatre: Theatre) => void
   setShown: (shown: boolean) => void
   /** How solid it is once it is there, from 0 to 1. `opacity` does not count it. */
   setStrength: (strength: number) => void
@@ -119,7 +120,8 @@ export interface FloorLayer extends CustomLayerInterface, FloorProjection {
  * some floors and the map's own surface would otherwise cover them, so the floor starts from a clear
  * depth buffer. In a tilted view the perimeter below the cut still hides lower flights. `standing`
  * gives what stands outdoors beside the rooms, which the floor would otherwise paint over, `whole`
- * the buildings without this floor, and `around` the ground beside it.
+ * the buildings without this floor, `around` the ground beside it, and `hides` what is on the map and in front of some of
+ * `standing`.
  */
 export function floorLayer(
   id: string,
@@ -128,12 +130,13 @@ export function floorLayer(
   standing?: () => Float32Array | undefined,
   whole?: () => Float32Array | undefined,
   around?: () => FloorSurround | undefined,
+  hides?: () => Float32Array | undefined,
   walls = exteriorWalls(shell, scene.frame, scene.storey, scene),
 ): FloorLayer {
   const venue = venueOf(scene.storey)
   let map: MapGL | undefined
   const fade = floorFade()
-  let steps = false
+  let theatre: Theatre = 'flat'
   let strength = 1
   const focus = (map: MapGL) => {
     const { lng, lat } = map.getCenter()
@@ -166,12 +169,13 @@ export function floorLayer(
         projection,
         terrainOffset(venue, map.getCenterElevation()),
         alpha,
-        steps,
+        theatre,
         map.getPitch() > 0,
         standing?.(),
         scene.look?.halls && focus(map),
         whole?.(),
         around?.(),
+        hides?.(),
       )
       dropTileSides(map)
     },
@@ -187,8 +191,8 @@ export function floorLayer(
       return at && behind([...at, height]) ? undefined : id
     },
     behind,
-    setSteps(shown) {
-      steps = shown
+    setTheatre(next) {
+      theatre = next
       map?.triggerRepaint()
     },
     setShown(shown) {

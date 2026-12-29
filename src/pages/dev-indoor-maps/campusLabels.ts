@@ -5,7 +5,7 @@
 export type Point = { x: number; y: number }
 
 /** A building number's size with the space kept round it. PGMaps Field's are larger, for a finger. */
-const NUMBER = { x: 29, y: 24 }
+const NUMBER = { x: 29, y: 26 }
 /** How far a number may stand from its building. */
 const REACH = 14
 
@@ -72,8 +72,8 @@ export interface LabelBox extends Point {
 }
 
 /** Which of these there is room for. Each keeps clear of those before it, so the first matter most. */
-export function clearBoxes(boxes: readonly LabelBox[]): boolean[] {
-  const kept: LabelBox[] = []
+export function clearBoxes(boxes: readonly LabelBox[], reserved: readonly LabelBox[] = []): boolean[] {
+  const kept = [...reserved]
   return boxes.map((box) => {
     const covered = kept.some(
       (k) => Math.abs(k.x - box.x) < (k.width + box.width) / 2 && Math.abs(k.y - box.y) < (k.height + box.height) / 2,
@@ -187,4 +187,58 @@ export function nameSides(
     taken.push(box)
   }
   return sides
+}
+
+/** A building number, the side for its name and any offset, in screen pixels. */
+export type PlacedNumber = { x: number; y: number; side?: NameSide } | null
+
+/** Give a live availability note priority on both maps. An obscured button would still receive focus. */
+export function placeNumbers(
+  buildings: readonly { id: string; at: Point }[],
+  {
+    notes,
+    size = NUMBER,
+    ...layout
+  }: Parameters<typeof nameSides>[1] & {
+    size?: Point
+    notes?: ReadonlyMap<string, string>
+  },
+): PlacedNumber[] {
+  const spots = spreadNumbers(
+    buildings.map(({ at }) => at),
+    size,
+  )
+  const labels = buildings.map(({ id, at }, i) => {
+    const note = notes?.get(id)
+    return note
+      ? { at: spots[i] ?? at, name: note, always: true }
+      : { at: spots[i], name: notes ? undefined : buildingNames[id] }
+  })
+  const sides = nameSides(labels, layout)
+  const reserved = labels.flatMap(({ at, name, always }, i) => {
+    if (!always || !at || !name) return []
+    const direction = sides[i] === 'right' ? 1 : -1
+    const width = nameWidth(name)
+    return [
+      { ...at, width: size.x, height: size.y },
+      { x: at.x + (direction * (size.x + width)) / 2, y: at.y, width, height: NAME_HEIGHT },
+    ]
+  })
+  return labels.map(({ at, always }, i) => {
+    if (!at) return null
+    if (
+      !always &&
+      reserved.some(
+        (box) =>
+          Math.abs(at.x - box.x) < (size.x + box.width) / 2 && Math.abs(at.y - box.y) < (size.y + box.height) / 2,
+      )
+    )
+      return null
+    return { x: Math.round(at.x - buildings[i].at.x), y: Math.round(at.y - buildings[i].at.y), side: sides[i] }
+  })
+}
+
+/** Voice commands can use the visible number and availability text as one phrase. */
+export function buildingLabel(id: string, note?: string, action = 'Enter building ' + id) {
+  return [action, note, buildingNames[id]].filter(Boolean).join(' ')
 }

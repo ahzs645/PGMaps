@@ -227,6 +227,10 @@ left the relief, route and marker selection working. A standalone style check ke
 same road source through seven changes of place and zoom with all external requests
 blocked.
 
+### Design Lab hillshade, 29 December 2026
+
+Use `--setup scripts/map-loading/setups/design-lab.mjs --layer lab-shading --host elevation-tiles-prod --host cartocdn.com` on `/dev/design`. In software Chromium at 1400 × 900, the original editor sampled 130 drag, 26 zoom-in and 38 zoom-out frames. The MapLibre 6 build sampled 126, 27 and 40. Both kept the layer and its source on every frame, with no fully blank gesture frame. The first run made 91 elevation and 5 CARTO requests and the second made 115 and 6. These counts include startup. The runs used a built preview and a development server respectively, so they do not isolate the cost of the renderer change.
+
 ### Traffic surveys, 28 December 2026
 
 At 122.77° W, 53.90° N and zoom 11.7, `setups/traffic.mjs` isolated the
@@ -757,6 +761,21 @@ on the way to Floors 2, 3, 1 and 2, and now changes none. The main zooms drew
 The isolated check and the Sport Centre's kept their layers on every frame,
 with no fully empty gesture frame and no request during a gesture.
 
+To check the two lift landings, start on
+`/dev/indoor-maps/?from=10-2014&to=10-3012&instruction=2` with
+`--setup scripts/map-loading/setups/indoor-transfer.mjs --journey none --layer-prefix unbc-floor-main- --host 127.0.0.1 --host https://`.
+Step into Lift 10 West, go back, repeat the transfer and step out.
+In software Chromium the four actions sampled 16 / 12 / 14 / 8 frames
+on `3da1cce3e` and 14 / 12 / 15 / 8 with the landing controls and raised-floor camera.
+Each run loaded the Floor 3 drawing and details once on the first crossing,
+with three map tiles and one favicon. Only the favicon was requested on
+each following action. Neither run had a missing layer or a fully empty
+gesture frame. The campus zooms sampled 11 / 8 / 8 / 8 frames both times
+with no request. The simulated building's five changes of floor, stacking,
+mode and view sampled 5 / 5 / 4 / 2 / 5 both times, with only the favicon
+on each action. These are visibility checks. Use a device for frame timing.
+See the [visitor checks](indoor-journeys.md) for switching landings manually.
+
 ### Northern Sport Centre
 
 For Building 14 on the UNBC map use the same zooms with
@@ -860,6 +879,21 @@ The collection overview provided the baseline for the shared point and line laye
 
 Each full run recorded one request to `basemaps.cartocdn.com`. The baseline recorded five to `tiles.basemaps.cartocdn.com` and the glass route recorded four. Both used Chromium software rendering. The mid-drag capture showed the numbered stops aligned with the dashed line. The routes ship with the page. Playback moves a marker without fetching intermediate locations.
 
+### Voyage replay
+
+Pause the ship at 12.5 seconds to see both the travelled and remaining route. The local Scheldt image supplies the shoreline. The first version drew a new line up to the vessel as the video played. The current version loads the segments once and filters by time. The map leaves wheel scrolling to the page, so the setup uses the two zoom buttons.
+
+```sh
+node scripts/map-loading/measure.mjs --url http://127.0.0.1:42320/dev/voyage --layer banks --host scheldt.webp --setup scripts/map-loading/setups/voyage.mjs --label voyage --journey drag --no-isolate
+```
+
+| Version | Drag frames | Zoom in frames | Zoom out frames | Missing layer frames | Shoreline requests during gestures |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original replay | 69 | 7 | 6 | 0 | 0 |
+| Filtered segments | 69 | 5 | 6 | 0 | 0 |
+
+These are presence checks in software-rendered Chromium. The [replay tests](../tests/e2e/voyage.spec.ts) separately check that a click on the route seeks the video, moves the vessel and updates the clearance graph.
+
 ### PG Data transit
 
 `scripts/map-loading/setups/pgdata-transit.mjs` zooms from 11.75 to 15.3 at Downtown, pans
@@ -947,6 +981,28 @@ New layer, so no before run. No frame missed the layer and none was empty.
 
 The kind and filter changes went through the hand-off and added 8 Mapterhorn requests (slope), the
 rest from the worker's DEM cache. A 512 px tile takes 3–13 ms, shade with its sun-side padding 18–32 ms.
+
+#### The sun's slider, 29 December 2026
+
+A trace of the time slider dragged on `/dev/ski-hills` showed the last move at 1.06 s and its shading at
+2.57 s. The network was not the cause. Of 32 tiles drawn, 18 were for times already passed; 42 elevation reads
+were cancelled with their picture and asked for again by the next; and the whole padded picture was coloured to
+keep its middle. Now the worker takes one tile's arithmetic at a time and skips a tile that was let go
+(`createTileTurns`), an elevation read lingers 300 ms after its last reader so the next picture joins it, the
+padding is read by the shadow step alone, and 80 unpacked elevation tiles are kept, not 40: a tilted view with a
+low sun needs about 70, and with 40 each step pushed out what the next one needed.
+
+| Thirteen quarter hours, a step a frame | Before | After |
+| --- | --- | --- |
+| Last step to its picture, the page as it opens (tilted; 4 drags) | 420–790 ms | 103–119 ms |
+| Elevation requests a drag, the same page | 173–202, 113–140 of them cancelled | 0 |
+| Last step to its picture, `terrain-analysis.mjs` (flat camera, `shade-drag`) | 203 ms | 102 ms |
+| Frames without the layer, any phase of `terrain-analysis.mjs` | 0 | 0 |
+
+A 512 px tile, the elevation already unpacked: shade 19.0 → 8.7 ms, elevation band 4.3 → 2.2, flat 7.9 → 5.8,
+aspect 14.1 → 12.2, custom 11.0 → 9.2, slope 9.3 → 8.8. The pictures are the same: 104 tiles on real ground (every
+kind but relief, eight sun times, 512 and 256 px) were compared byte for byte. Measured on a Mac with Chrome on
+its GPU; not on a phone.
 
 ### Relief lens, 22 December 2026
 
@@ -1615,6 +1671,8 @@ Known gaps, so nobody assumes they are covered.
   can end at a clip boundary and quiet stretches can have no roads in view.
   The map gives no directions or evidence of access. The continuity test covers an
   area of Tonopah with known road detail.
+
+- Design Lab uses the map renderer's native elevation tiles. During a fast zoom out, the isolated hillshade test saw up to 83% additional uncovered pixels until the next tiles arrived. Unshaded areas also show the background. The measurement checks layer presence and does not establish complete coverage or GPU performance.
 
 - Ski conditions use a hill's packaged terrain and a few weather samples. Turning or zooming the map
   cannot add forecast detail. The sun model ends at the edge of the terrain package.

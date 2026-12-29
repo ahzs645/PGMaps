@@ -7,6 +7,9 @@ The page is one map. It opens on the campus over the street map; zooming in show
 the rooms. Direct links can also open `?view=3d`, `?view=plan` (Floor 1) or a saved
 instruction. Outdoor connections are walking previews.
 
+See [Check an indoor journey](indoor-journeys.md) for visitor scenarios, shared web and Field behavior,
+reference checks and the separate fictional clinic rehearsal.
+
 ## Sport Centre and Forestry Lab visitor floors
 
 Open [Northern Sport Centre](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=nsc)
@@ -633,12 +636,14 @@ draft as `rules`. `campusRules.ts` checks each file and says what is wrong with 
 live feeds. The ideas come from captures of an indoor-map vendor's public showcase. No code, icons, media or venue data
 from them is here, and none may be added.
 
-The address keeps the choices: `mode` (`rooms`, `offices`, `building`, `cameras`, `people`, `safety`, `work`, `feed`;
-doors without one), `building` (`sport`, `lab`), `scenario`, `look` (`flat`, `stacked`) and `floor`.
+The address keeps `mode` (`rooms`, `offices`, `building`, `cameras`, `people`, `safety`, `work`, `feed`, or doors by
+default), `building` (`sport`, `lab`), `scenario`, `look` (`flat`, `stacked`) and `floor`. Seeking or pausing also
+keeps a `minute` from 420 through 1320 in five-minute increments. Changing scenario restores its start time.
+Field uses the same choices for the aggregate preview and the link back to the full simulation.
 
 | Mode        | Real                                                            | Made up                                               |
 | ----------- | --------------------------------------------------------------- | ----------------------------------------------------- |
-| Doors       | Every door on the walking network                               | Open, closed or locked, its lock and battery          |
+| Doors       | The walking network's doors that the drawings have a doorway for | Open, closed or locked, its lock and battery          |
 | Rooms       | The rooms; **Library, live** has the Library's own times        | The simulated day's bookings                          |
 | Offices     | The offices                                                     | A numbered person in each, and whether they are in    |
 | Building    | The rooms                                                       | Temperature, people, devices; by room or as a heatmap |
@@ -678,6 +683,11 @@ Rules for this page:
   it is one.
 - The heatmap (`live/heat.ts`) colours the drawing's own floor. Temperature is a weighted mean of the rooms near a
   place and people are a sum. Both pass through walls, so it is a picture and not a model of air or crowds.
+- A floor is drawn on its own. `live/floorsOnly.ts` leaves out what the campus map draws round it: lower roofs,
+  skylights, courtyard railings and outlines without a room. It goes by where the rooms, hallways, stairs and slabs
+  are, not by a list, so a rebuilt floor needs nothing here.
+- A door is a panel in its own doorway (`live/doorPanels.ts`), from its sill: Floor 1 has slabs a metre apart, so
+  never place anything at a height above the floor drawing's zero. An open door is a strip on the floor.
 - `live/buildings.ts` has each building's floors, extent, bearings and the space between floors that are apart. Each of
   those floors is one `floorMesh` at its own height.
 
@@ -978,6 +988,28 @@ it, and now goes round its west end (`wallEnd` in `lowerFloors.ts`).
 
 **Shut doors.** `"door": true` on a part of `indoor-halls.json` draws a door shut, and the walk lets one go through it. The
 doors of the Canfor Theatre have it.
+
+**The Canfor Theatre (06-213).** Its rows were flat arcs of the drawing. Five halls of `indoor-halls.json` make it a room:
+the walls round the stage (`canfor-theatre`), the wall behind the back row (`back-`), the aisles with their half steps and
+railings (`steps-`), the roof (`roof-`, `walkOnly`, as it would hide the floor on the map) and the seats (`seats-`, with
+`tablets-` and `desks-` for the writing tablets folded away and folded out). `shows` says with which of `Theatre` each is
+there: `flat`, `steps`, `seats` or `tablets`. The map starts flat; the switches are **Show theatre steps**, **Show theatre
+seats** and **Fold out the writing tablets**, and the last two need Real materials. The walk has the last two under
+**View**, and starts with the seats.
+
+- An `arc` is a block between two arcs round the hall's origin, and a part with `seat` stands on every seat of the hall's
+  `seats`. The rows are 1.15 m deep and 0.41 m high, from the plan of the building.
+- `ownWalls`, `hollow` and `outline` take away what the drawing and the closed building have in its place.
+- Floors 2 and 3 both have the whole room, so the walk changes between them on the stage and behind the back row
+  (`theatre` in `walk/indoorWays.ts`).
+- There are 312 seats, counted from a photograph for the middle block and by their width for the others. UNBC says up to 350.
+  The colours are those of the newest photograph; the older ones have teal seats.
+- No photograph shows the wall west of the projection room, the floor behind the back row, or a tablet folded out. The webs
+  and purlins of the roof, the places of the lamps and the height of the ways out at the back are assumed (`"sure": "low"`).
+
+**Walls behind rooms.** The visitor draws a room as a block as high as its walls, and only the last centimetre of a wall
+that such a block touches. Real materials lower the blocks to the floor, so `dressFloor` carries those sides down with
+them (`feet`). Without that, one wall side in ten had holes.
 
 Three rules in the walk come from the same comparison. A wall ends under the steps of a lecture theatre and not between its seats. A
 wall goes up to the roof when the edge of a hall's floor lies on it. And `"paint": true` on a `face` in `indoor-halls.json` keeps a
@@ -1416,6 +1448,18 @@ Run it twice if a door moved. After changing `campus-roads.json`, run `prepare-p
 GRADE=write npx vitest run src/pages/dev-indoor-maps/groundGrade.test.ts --update
 ```
 
+**Under an open floor.** That ground reaches up to the terraces, which is up to 4 m over Floor 1, so with Floor 1 open it stood as green
+mounds behind the walls. `campus-floor-ground.bin` holds the highest the ground may be while Floor 1 is open
+(`floorGroundBuild.ts`): 0.4 m under the floor, and as high as outside within a metre of the open air, so that nothing changes
+there. Ramps count as floor too, and a hole in the floor smaller than 40 m² takes the lowest floor beside it: the ground stood
+through the ramps of Buildings 08 and 09 when only level slabs did. The tiles have another address while it is open
+(`unbc-ground://open`), and lamps, signs and trees keep the ground of the closed campus. A test checks every room, level floor
+and ramp of Floor 1. Write it again after `campus-grade.bin` or Floor 1 change:
+
+```bash
+GRADE=write npx vitest run src/pages/dev-indoor-maps/floorGround.test.ts
+```
+
 #### Doors on the closed buildings
 
 The closed buildings have a door at each of the 29 entrances that directions use. `exteriorDoors.ts` finds the
@@ -1821,7 +1865,14 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   something is hidden.
 - **Curbs** (`curbPieces.ts`, `curbGround.ts`, `useCurbs.ts`) come from `campus-curbs.json`. Each is the line where its face
   meets the road, with the same points as the edge of the asphalt in `campus-roads.json`, and the curb is always on the right.
-  A test checks this: when an edge of the asphalt changes, the curb must change with it. The lines are from the aerial photo
+  A test checks this: when an edge of the asphalt changes, the curb must change with it.
+  The **bus loop** was drawn again in December 2026, from the aerial photo and street photos of July 2024. The photo was
+  first moved onto the curbs that are sure (0.20 m east, 0.19 m north), then the inside curb was read off it and one curve laid through that, whose bend
+  changes evenly, half within 6 cm. The old line stepped up to 0.77 m into the island on the west, where there is no step. Its points are 0.7 m apart, and the
+  rest of the loop has one more between every two, so that it is round from close by.
+  The path from the curb to the table is as wide to the left of its middle as to the right: 3.4 m at the walk, 3.0 m at its
+  shoulders and 0.8 m at the curb. The crushed stone lies on it and in two strips, between the concrete under the flagpoles. The ground under
+  the 0.77 m that turned from road to lawn was not measured again (`prepare-paving.py` needs the survey's files). The lines are from the aerial photo
   of 2026, checked with lidar and street photos: half are within 6 cm of the lidar and 90 % within 17 cm. Edges in deep shade
   beside buildings and under trees are less sure.
   In December 2026 each curb was fitted again as straight runs and arcs that go over into one another without a kink, within
@@ -1887,6 +1938,8 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   The same file has `rails` (posts and two pipes that follow the ground), `stones` (longitude, latitude, metres across and
   high), `bollards` (longitude, latitude, height) and `hedges` (an outline and a height). They show from the year in
   `restSince`. The rails, stones and hedges were placed by the lidar survey of 2024, the bollards by a photograph.
+  `bushes` (longitude, latitude, metres across and high) are the roses on the bus loop's island. Their places are from four
+  street photos of July 2024, solved together on the flagpoles and lamps, and good to about half a metre. Their sizes are by eye.
   `redPosts` (longitude, latitude, height, width of the black foot) are the three red marker posts at Neyoh's crosswalk, from
   `redSince`. They may be there for the winter only.
 - **Fences** (`fencePieces.ts`) come from the areas in `closed-areas.json` that have a `fence`: a `kind` (`mesh`, `rails` or
@@ -2040,6 +2093,7 @@ Only the solid parts of the far side, such as the ground storey's wood panels, c
 | Hall                                                                                                                | From                                                                                                                                                                                                                                                                                                                                                                                                              | Guesses                                                                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Canfor Winter Garden (07-216)                                                                                       | One photograph with a camera good to about 5 cm, for the columns, struts, galleries, beams, windows and stair. The outlines are the floor drawing's; the roof's slope is the prepared exterior's Two more photographs, for the board ceiling, fans, bar counter, stair railings and the glass over the east end                                                                                                   | Thickness of the upper posts, the number of bars and rafters, tile size. The strut ends at the roof are read to about 0.5 m. The lamps by the skylight, and which beams carry the fans                                                      |
+| Canfor Theatre (06-213; `canfor-theatre` and the halls named after it)                                              | Three photographs: one from the stage with its camera worked out from the rows of the plan, one from the back row good to about 0.3 m, and an older one of the seats. The rows, walls and doors are the building plan's                                                                                                                                                                                           | The roof's webs and purlins, the lamps, the tablets folded out, and the wall west of the projection room are assumed                                                                                                                        |
 | Building 03 atrium                                                                                                  | Five photographs good to a few tenths of a metre, for the columns, their bases, beams, wood panels, footbridges, end wall, banners, skylight and colours. The storeys are `wall-storeys.json`'s                                                                                                                                                                                                                   | Distance between the trusses, heights of the wood and glass bands on the upper fronts, rods of the banners                                                                                                                                  |
 | Building 09 Student Commons                                                                                         | One photograph with a camera good to about 0.1 m, for the struts, seats, concrete wall, timber wall, windows, railing and glass end. The roof is the measured one                                                                                                                                                                                                                                                 | Thickness of the posts, the last third of the windows in the timber wall, the high windows of the south side, how far the carpet goes                                                                                                       |
 | Building 07, Floor 1 (`courtyard-hall-07`, `courtyard-walk-07`)                                                     | Photographs joined into a picture of the floor, good to about 0.3 m: slate bands, stone piers up to the ceiling, round columns                                                                                                                                                                                                                                                                                    | Piers at the east end and the first three by the courtyard are placed from the older drawing; slate by the theatre door and the shop to about 1 m                                                                                           |
@@ -2103,7 +2157,10 @@ Places where photographs and the indoor drawings differ, not corrected here:
 
 Not drawn, because no photograph lets us measure them: the inside of the Agora, the lounge 07-178, the library atrium,
 and furniture. The Winter Garden, Student Street and the hallways 07-203 have their ceilings, which show only from below.
-The other halls leave theirs out.
+The other halls leave theirs out. The map draws a hall only when something of it is within 1.7 m of the floor (`stands` in
+`hallMesh.ts`). A ceiling, or a wall over an opening, hangs from walls that the map cuts, so it would float over the rooms.
+What comes with a theatre's steps (`shows`) stands on those, however high.
+The walk has them. A test lists them.
 
 `room-names.json` calls 07-141 "Student Services Street", from the letters over its south counter. "Student Street"
 still finds it.
@@ -2115,7 +2172,8 @@ building's outline (`ends`), because the outline is larger than the building the
 
 **Places nobody looks for.** The packaged directory also lists the ends of the ramps, passages and plant.
 `hiddenPlaces.ts` is the one list of them. Its `points` are no place at all: no search, tap, label or count has them,
-and an old link opens the listed place beside them. Its `byNumber` words (corridor, vestibule, "Comm", "Mech"...) are
+and an old link opens the listed place beside them. The lobby 06-214
+is one of them, because it has no edge of its own to show. Its `byNumber` words (corridor, vestibule, "Comm", "Mech"...) are
 found only by the room's number. `between` keeps stretches of outdoor path, such as "south approach", out of the
 search until the whole name is typed. Directions still use all of them. `hiddenPlaces.test.ts` reads the whole
 directory and fails when a new place has a name that is no room number, or a word such as "landing" or "node".
@@ -2133,7 +2191,10 @@ Buildings 05, 09 and 10 open.
 
 - `buildingParts.ts` has the parts: each one's floors, and its area on the plan. The first area that holds a place wins.
   When a building gets a storey, or a storey gets its first room, change the part there. A test fails for a room whose
-  part does not have its floor.
+  part does not have its floor. `06-north` is the end of Building 06 over the stair and lift that come up from Floor 1:
+  while it was part of `06`, it stood whole over them and the stair went through its wall.
+- The graphics card has 32 numbers for the parts and the sides between them. Sides that open and close on the same floors
+  share one. A test fails when there are too many, as the 33rd would open and close with the first.
 - `inParts` gives every triangle of the closed exterior its part once, when the model is made. A roof over two parts is
   cut at the border, and gets a side down from it for when only one of the two is standing. The exterior layer then
   picks the parts by number on the graphics card (`groups` in `sceneLayers.ts` and `coloredVertexLayer.ts`). Nothing is
@@ -2149,11 +2210,38 @@ Buildings 05, 09 and 10 open.
   what you see beside the rooms. From outside, half a metre out, they only hold their depth, so the ground hides the rooms behind it and the
   floor no longer slides over the grass as the map turns. It also closes the shafts and wells that a floor's drawing
   leaves open, where the grass showed inside the building. The lines and gaps are in `floor-outlines.json`, made from the
-  rooms and slabs of each floor less the parts that stand whole. Make it again when a floor's outline changes. Its
+  rooms and slabs of each floor less the parts that stand whole. Make it again when a floor's outline changes.
+  Beside 08 and 10, whose Floor 1 is a metre higher, the sides are measured from that floor (`up`). Its
   `wells` are dug places beside a floor, where the ground's height is taken from past them.
+- Seen from the side, there was also grass under what stands higher than the floor beside it, like a ramp or the Floor 1
+  of 08. So the `gaps` of Floor 1 run on under those, and up to 0.9 m under the lower floor. They lie 0.35 m under the
+  floor beside them, whose height over the storey's lowest slab is the seventh number, in decimetres. Any lower and they
+  show past the walls outside. `floorGround.test.ts` names the cells that nothing closes.
+- What stands outdoors is drawn once more over the floor, which knows nothing of the hill or the roof in front of it. So
+  the wall that holds up a hill showed through the hill, and the dock's steps through its canopy. `hides` in `floorMesh.ts`
+  is what is on the map already, for its depth only: the ground round the pieces that go down into it (`dugIn` in
+  `outdoorPieces.ts`, `groundOver.ts`), and the roofs, decks and walls below the cut of the buildings that are open
+  (`shellUnder`). `groundOver.test.ts` fails for a piece more than 0.6 m in the ground that is not in `dugIn`.
+- `exteriorWalls` has the strips of `raised-walls.json` on Floor 1. Without them, what stands in the rooms of 08 and 10
+  showed through the outside glass.
+- The seats on a terrace of the buildings are left out while Floor 1 or the basement is open, as the terrace is gone.
 - `behindBuildings.ts` leaves out the names, lifts and marks of an open floor that are behind a standing building, and
   a click on that building does not reach the room behind it.
 - On the basement, the upper walks and the outdoor paths on them stay on show (`pathsShown`).
+
+#### Faces in one place
+
+Two faces of different materials in one plane flicker as the camera moves, because the graphics card finds neither nearer.
+`facesTogether.test.ts` looks for them on the outside of the main buildings, 11, 14 and the site's buildings, and keeps those that a camera
+can see: less than 3 mm apart and at least 0.03 m² in common. The ones known are in `faces-together.json`. A new one fails the test. To put one right,
+move or cut one of the two faces. Then write the list again, which should only get shorter:
+
+```bash
+FACES=write npx vitest run src/pages/dev-indoor-maps/facesTogether.test.ts
+```
+
+It looks at shapes, not at pictures: it does not see a texture that changes with the zoom, an open floor's own drawing, or
+ground that comes through a wall (the test of `campus-floor-ground.bin` looks for that under Floor 1).
 
 #### Exterior and cutaway geometry
 
@@ -3854,6 +3942,11 @@ its lines in `sources.json` and `sizes.json`, and its `logo` in `organizations.j
 are free, colours them on the floors and opens each one's details. Zoomed out, Building 05 says how many are
 free. A room's card in the search shows the same. Bookings are made on the library's own site.
 
+Choose how long you need the room and how long you will take to get there. A single opening must
+cover the whole visit. `?view=study&studyFor=30&arriveIn=10` asks for 30 minutes starting 10 minutes
+after the link opens. The map and Field both refresh the times. The link keeps the request, with
+no seat preferences, visitor details or reservation. A route or room link takes precedence.
+
 `study-rooms.json` keeps what changes rarely: names, room numbers, seats, equipment, access and
 directions. It comes from the library's public LibCal pages. The photos stay on the library's site.
 
@@ -4090,11 +4183,11 @@ only run along a curb: they close a stall for the count and are not drawn as pai
     At the west crossing the joints were traced on the photo of 2023 (`joint` in `campus-paving.json`): the sidewalk, the half
     round of concrete and the fan beside it. The two paths that start there are asphalt from the edge of the concrete.
   - `campus-paving.json` says what the paving is made of: pavers and their direction, border bands, old concrete, slab joints,
-    wheel tracks, patches and cracks. `shapes` holds facts about whole shapes, by name. Only Real materials loads it.
+    wheel tracks, patches and crushed stone (`chips`). `shapes` holds facts about whole shapes, by name. Only Real materials loads it.
   - Its kind `centre` is the yellow line along the middle of Campus Ring Road, from zoom 16.5. It was traced on the aerial
     photo and breaks where trees, shade or a crossing hide the paint.
-  - Cracks are traced from the 2026 aerial photo, compared with 2023 and picked by eye. They are not complete. Where none was
-    seen, none is drawn.
+  - Cracks are not drawn. They were traced from the 2026 aerial photo until December 2026, but on the map they read as faults in
+    the drawing, as did the patches inside them.
   - The aerial and the map differ by about 0.65 m east and 0.7 m north (0.8 and 1.0 m round the Agora court). The paving is
     moved to fit the map.
   - Under the two entrance roofs of the Sport Centre the court is taken to run on to the walls. No picture shows that ground.
@@ -4361,6 +4454,9 @@ run `VITE_CAMPUS_ACCESS_REMINDER=true npm run build:campus` in OpenIndoorMaps.
 Route-specific warnings continue to appear in either mode.
 
 ## Try the map
+
+Run `npm run indoor:check` for the indoor suites and `npm run indoor:check:web` for the
+[desktop and phone journeys](indoor-journeys.md#run-the-checks) using the pinned public visitor.
 
 - Zoom in on a building until its rooms show, then change the floor from the menu.
 - Choose **Bookstore** under the search field, then switch between **3D** and **Plan**.
@@ -4673,6 +4769,60 @@ of the walks and the directions.
 **Ground the photos look over** shades it as one flat area, 14 m out from each photo (`photos/seenArea.ts`). It is off to start. It shows
 where no photo looks from near by. Walls are left aside, so a photo beside a building shades some of its inside as well.
 
+### Photos of one spot
+
+Click anything in a photo beside the model, in the model beside it, or in the first-person view with **Find photos**, and the
+sidebar lists every matched photo that shows that spot, the clearest first. A thing on the to-do list has **Find every photo that shows
+it**. The list can go by nearness or date, each small picture is cut out round the spot, and lines on the map go to where each
+photographer stood. The spot is in the address (`spot=lng,lat,height,floor` and the way its surface faces), so it can be shared.
+
+A photo counts only if nothing of the model stands between (`photos/sight.ts`, `photos/sightings.ts`). Each camera has a picture of how far it sees in the
+model, 128 pixels long, from `sight` in `walk/stage.ts`. Glass and trees hide nothing. A rough camera may be 0.8 m out and a good one
+0.35 m, except when it looks at the surface from behind: then a wall 8 cm thick already hides it, or a poster would be found from
+the next room. Photos with only the phone's own place are left out: they are metres out, and may face another way.
+Each floor of the model has its own heights, so a spot is on one floor or outdoors, and only photos of the same one are asked.
+
+The list says how much a photo shows from the pixels a metre takes up there: under 60 is **From afar**, from 60 on **Its shape and
+parts**, from 200 on **Fine detail**. A slanted view counts for less.
+
+**Where to photograph next** does the opposite for one floor (`photos/gaps.ts`). From places 2.5 m apart along the halls it looks at the
+walls up to 10 m away, in patches of half a metre, and finds the patches that no matched photo shows at 60 pixels a metre or more. The
+twelve photos that would add the most are numbered on the map, and **Stand here** opens the first-person view there. Nobody is sent
+into a room, as it may be someone's. It is for indoors only: outdoors most photos had only the phone's place when it was made,
+so nearly all of campus would have counted as missing.
+
+### Many photos solved together
+
+A walk with GPS can be solved as one (tried on 29 December 2026 with 965 photos of a 15-minute walk outdoors at dusk). What worked, all
+with pycolmap (BSD) and the campus model, outside this repository:
+
+1. One global reconstruction. Its directions were good, but over the whole walk its places bent by tens of metres.
+2. The places solved again from those directions, with the phones' GPS as loose anchors, then adjusted together.
+3. Stretches of 36 photos, each fitted by itself to the walls and ground of the model. A camera is **proven** when two stretches
+   put it within half a metre of each other. The proven ones anchor the next round, and so on: 144, then 266, 324, 398, 488 and 540.
+
+What was not used in the fit agreed: the eye was 1.61 m over the model's ground (median), and 93% were between 1.0 and 2.1 m. The 21
+outside 0.9 to 2.4 m were left out, and the one of them that was looked at was wrong. The other photos looked at beside the model, nine of nine, lined
+up. All stay **rough** until a person has looked. Fitting photos to the solved courtyard alone did not work: both that were looked at were wrong.
+
+**Placing one photo from others.** What the walk left over, and old photos with no location at all, were placed one at a time from
+pictures whose place is known (the same day, with ALIKED and LightGlue for the matches, DINOv2 to choose the pictures to try and
+PoseLib for the camera; their licences are BSD, Apache and MIT). Street View panoramas count, each cut into eight views.
+
+- Outdoors, a matched point is where the known picture's line of sight meets the campus model. Indoors the model has no rooms on the
+  upper floors, so a point is where the lines of two or more known pictures meet.
+- The campus has twin fronts. A photo can fit the wrong twin with hundreds of matches, 150 m away and facing the other way. What
+  catches it: the points must be **in sight** from the camera, not behind a wall, the eye must be at a person's height over the ground, and no
+  other place may fit nearly as well. Where a phone or a walk gives more, it is asked too: within 45 m of the phone's place, and no further from
+  the photo a second earlier than a person walks.
+- Tried on photos whose place is known, using only other days' pictures: outdoors 24 of 131 were accepted, 23 of them within 7.5 m. The
+  other was 101 m out and rested on one picture, so a photo without a phone's location now needs two. Indoors 11 of 71, all within 0.3 m.
+  Most photos are refused, not placed wrongly.
+- Every accepted one was looked at beside the model. A few in a hundred were wrong and were left out. Look before you add.
+
+SPVLoc, InLoc and Semantic Rays were considered and not used: they place photos indoors, while nearly all that were left are outdoors, and
+SPVLoc's licence is for research only.
+
 ### How the information is stored
 
 The photos stay ordinary files in their owner's own folder, a Google Drive folder for instance. Beside them goes **one small
@@ -4779,7 +4929,14 @@ A script can make the list. Add its file like any other: `{"things": […]}`, a 
 ### On the map
 
 Blue photos were taken outdoors and orange ones indoors; grey ones have neither recorded. **Colours show** changes to how well
-each is placed. **All, Outdoors, Indoors** filters the map and the list together, and so do the search, the floor, the
+each is placed, or to how high it was taken (`photos/colourings.ts`): over the sea in bands of 4 m, or, outdoors, over the ground under the
+camera. The second says **Not measured** where the height was only taken to be a standing person's, from the phone's place or by hand.
+Indoors the height over the sea is that of the floor drawings, which stand 3 m apart, so on the upper floors it is up to 3 m low. An
+open photo has its height too.
+
+A click on a row of the legend hides those photos on the map and in the list, and another shows them again. **Indoors** and **Outdoors** stay
+hidden when the colours change; a band of heights is hidden only while its legend is there. **Show all** brings everything back.
+**All, Outdoors, Indoors** filters the map and the list together, and so do the search, the floor, the
 place and the collection.
 
 ### Find a photo's place

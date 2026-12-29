@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Accessibility, CalendarCheck, Info, MapPin, Plug, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
@@ -11,18 +11,19 @@ import { bookingPage, type StudyRoom } from './libraryFeed'
 import seats from './room-seats.json'
 import { roomTimesUrl } from './state/library'
 import {
-  campusClock,
   dayText,
   freeDays,
   freeOn,
-  groupRooms,
+  studyArrival,
+  studyLengths,
+  lengthLabel,
+  arrivalLabel,
   studyRoom,
-  studyRooms,
   timeText,
   type RoomState,
   type RoomStatus,
 } from './studyRooms'
-import { useRoomTimes } from './useLibrary'
+import { useRoomTimes, type useStudyPanel } from './useLibrary'
 
 const seatText = (count: number) => count + (count === 1 ? ' seat' : ' seats')
 
@@ -60,7 +61,7 @@ function Listed({ title, lines }: { title: string; lines: readonly string[] }) {
 
 /** Everything the library says about one room, and its free times day by day. */
 function RoomDialog({ room, onClose, onShow }: { room: StudyRoom; onClose: () => void; onShow?: () => void }) {
-  const { data, now, status } = useRoomTimes()
+  const { times: data, now, status } = useRoomTimes()
   const [chosen, setChosen] = useState<string>()
   const [noPhoto, setNoPhoto] = useState(false)
   const days = data ? freeDays(data, now) : []
@@ -152,7 +153,7 @@ function RoomDialog({ room, onClose, onShow }: { room: StudyRoom; onClose: () =>
 }
 
 function LiveLine({ room }: { room: StudyRoom }) {
-  const { data, status } = useRoomTimes()
+  const { times: data, status } = useRoomTimes()
   return data ? <StatusLine status={status(room.id)} /> : null
 }
 
@@ -182,64 +183,103 @@ export function RoomExtras({ number }: { number: string }) {
   )
 }
 
-type Need = 'group' | 'accessible'
+type Need = 'large' | 'accessible'
 const needs: { value: Need; label: string }[] = [
-  { value: 'group', label: '4 or more seats' },
+  { value: 'large', label: '4 or more seats' },
   { value: 'accessible', label: 'Accessible seat' },
 ]
 
 /** The library's study rooms by when they are free, and the library's hours. */
-export function StudyRoomsPanel({ back, onShow }: { back: ReactNode; onShow: (number: string) => void }) {
-  const { data, error, retry, now, open, opens } = useRoomTimes()
-  const [needed, setNeeded] = useState<Need[]>([])
+export function StudyRoomsPanel({
+  study,
+  back,
+  onShow,
+}: {
+  study: ReturnType<typeof useStudyPanel>
+  back: ReactNode
+  onShow: (number: string) => void
+}) {
+  const {
+    times: data,
+    error,
+    retry,
+    stale,
+    options,
+    change,
+    visit: { groups, title, details },
+  } = study
+  const { duration, after } = options
+  const needed = needs.filter(({ value }) => options[value]).map(({ value }) => value)
   const [shown, setShown] = useState<StudyRoom>()
-  const groups = useMemo(() => {
-    const rooms = studyRooms.filter(
-      (room) => (!needed.includes('group') || room.seats >= 4) && (!needed.includes('accessible') || room.accessible),
-    )
-    return groupRooms(rooms, data, now)
-  }, [needed, data, now])
-  const free = groups.find(({ state }) => state === 'free')?.rooms.length ?? 0
   return (
     <>
       <SidebarSection title="Library study rooms" icon={CalendarCheck} actions={back} className="space-y-3">
         {data && (
           <div role="status">
-            <p className="text-base font-semibold">
-              {free
-                ? free + (free === 1 ? ' room' : ' rooms') + ' free now'
-                : open === false
-                  ? 'The library is closed'
-                  : 'No room is free right now'}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {!free && open === false && opens ? `Opens ${opens}. ` : ''}
-              Live from the library, checked at {timeText(campusClock(new Date(data.read)))}
-            </p>
+            <p className="text-base font-semibold">{title}</p>
+            <p className="text-xs text-muted-foreground">{details}</p>
           </div>
         )}
-        {!data && (error || !roomTimesUrl) && (
-          <InlineAlert tone="warning" title="Live times are not available">
+        {!data && (error || stale || !roomTimesUrl) && (
+          <InlineAlert
+            tone="warning"
+            title={
+              stale
+                ? 'Availability unknown. The last check is incomplete or out of date.'
+                : 'Live times are not available'
+            }
+          >
             <ExternalLink href={bookingPage()}>See free times at the library</ExternalLink>
-            {error && (
+            {(error || stale) && (
               <Button size="xs" variant="outline" className="mt-2 flex" onClick={retry}>
                 Try again
               </Button>
             )}
           </InlineAlert>
         )}
-        {!data && !error && roomTimesUrl && (
+        {!data && !stale && !error && roomTimesUrl && (
           <p role="status" className="text-sm text-muted-foreground">
             Checking which rooms are free…
+          </p>
+        )}
+        {data && (
+          <div className="grid grid-cols-2 gap-2">
+            <SelectField
+              label="Room needed for"
+              value={String(duration)}
+              onChange={(e) => change({ duration: Number(e.target.value) })}
+            >
+              {studyLengths.map((length) => (
+                <option key={length} value={length}>
+                  {lengthLabel(length)}
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              label="Arriving"
+              disabled={!duration}
+              value={String(after)}
+              onChange={(e) => change({ after: Number(e.target.value) })}
+            >
+              {studyArrival.map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {arrivalLabel(minutes)}
+                </option>
+              ))}
+            </SelectField>
+          </div>
+        )}
+        {!!duration && data && (
+          <p className="text-xs text-muted-foreground">
+            Allow time to walk there.{' '}
+            <ExternalLink href={bookingPage()}>Confirm hours and book at the library</ExternalLink>
           </p>
         )}
         <FilterChipGroup
           items={needs}
           selectedValues={needed}
           showDot={false}
-          onToggle={(value) =>
-            setNeeded(needed.includes(value) ? needed.filter((other) => other !== value) : [...needed, value])
-          }
+          onToggle={(value) => change({ [value]: !options[value] })}
         />
         {groups.map(({ title, state, rooms }) => (
           <section key={title} aria-label={title || 'Study rooms'}>
@@ -280,7 +320,7 @@ export function StudyRoomsPanel({ back, onShow }: { back: ReactNode; onShow: (nu
             </ul>
           </section>
         ))}
-        {!groups.some(({ rooms }) => rooms.length) && (
+        {!duration && !groups.some(({ rooms }) => rooms.length) && (
           <p className="text-sm text-muted-foreground">No study room has all of these.</p>
         )}
         {shown && (

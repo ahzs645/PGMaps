@@ -124,6 +124,29 @@ export function clearOfHalls(faces: Face[], roofs: ReturnType<typeof hallRoofs>,
       }
     })
   })
+  for (const hall of halls) {
+    const shift = hall.floors[floor]
+    if (shift === undefined) continue
+    for (const { outline, from, to } of hall.hollow ?? []) {
+      const round = outline.map(([t, u]) => fromHall(hall, t, u))
+      const [xs, zs] = [round.map(([x]) => x), round.map(([, z]) => z)]
+      const middle = [xs, zs].map((all) => all.reduce((sum, v) => sum + v, 0) / all.length)
+      clears.push({
+        box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), from + shift, to + shift],
+        planes: [
+          ...round.map(([x, z], i) => {
+            const [u, w] = round[(i + 1) % round.length]
+            const far = ([px, pz]: readonly number[]) =>
+              ((u - x) * (pz - z) - (w - z) * (px - x)) / Math.hypot(u - x, w - z)
+            const side = Math.sign(far(middle))
+            return (p: Point) => side * far([p[0], p[2]])
+          }),
+          (p: Point) => p[1] - from - shift,
+          (p: Point) => to + shift - p[1],
+        ],
+      })
+    }
+  }
   return faces.flatMap((face) => {
     const [mx, mz] = [0, 2].map((k) => face.shape.reduce((sum, p) => sum + p[k], 0) / face.shape.length)
     if (face.way && open.some(({ hall, area }) => within(area, toHall(hall, mx, mz)))) return []

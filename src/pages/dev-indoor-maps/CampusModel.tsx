@@ -10,7 +10,8 @@ import { runCooperatively, runToCompletion } from '../dev-forestry-roads/coopera
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import { campusShells, closedDoors, closedWith, type Materials } from './closedBuildings'
 import { BURIED } from './courtyard'
-import { basementSlab, inParts, standingWhole, type PartedShell } from './buildingParts'
+import { basementSlab, inParts, shellUnder, standingWhole, type PartedShell } from './buildingParts'
+import { onDeck } from './benches'
 import { standingPlaces, standingVertices } from './outdoorPieces'
 import type { CampusHistory, CampusThen } from './campusHistory'
 import type { CampusSite } from './campusSite'
@@ -42,7 +43,7 @@ import { deckLayers, doorStrip, walkLayer, type DeckWalk, type DoorWalk } from '
 import { emptyShell, withOutside } from './outside'
 import { outsideOf } from './outsideGroups'
 import { buildingLookAtom, useBuildingMaterials, useMaterialsComing } from './state/buildingLook'
-import { CAMPUS_DEM } from './groundGrade'
+import { CAMPUS_DEM, openGround, standingHeight } from './groundGrade'
 import type { CampusMark } from './campusMarks'
 import { CURBS_FROM, useCurbs } from './useCurbs'
 import type { Walking, XY } from './walking'
@@ -50,8 +51,14 @@ import type { Walking, XY } from './walking'
 /**
  * Keep Mapterhorn terrain for placement even when drawings hide its relief shading.
  * Shadows from the smoothed ground can resemble walls through a cutaway.
+ * `open` is whether Floor 1 is, whose rooms are lower than the ground under the closed buildings.
  */
-export function CampusGround({ shaded, dark }: { shaded: boolean; dark: boolean }) {
+export function CampusGround({ shaded, dark, open }: { shaded: boolean; dark: boolean; open: boolean }) {
+  const { map, isLoaded } = useMap()
+  useEffect(() => {
+    // After the ground's own effects, which start it closed again for another style or for the dark.
+    if (map && isLoaded) openGround(map, open)
+  }, [map, isLoaded, dark, open])
   return (
     <MapTerrain
       id="unbc-ground"
@@ -121,7 +128,7 @@ function useShellGround(frame: Frame) {
     if (!map || !isLoaded || sample?.frame === frame) return
     const read = () => {
       if (map.isMoving() || !map.getTerrain()) return
-      const ground = shellGround(campusShells.main, frame, (at) => map.queryTerrainElevation(at))
+      const ground = shellGround(campusShells.main, frame, (at) => standingHeight(map, at) ?? null)
       if (ground) {
         map.off('idle', read)
         setSample({ frame, ground })
@@ -227,7 +234,7 @@ function useCourtyard(frame: Frame, dark: boolean, onStanding: OnStanding, left?
     let heights: number[] = []
     const update = () => {
       // Until the terrain there arrives, the survey's height.
-      const next = standingPlaces.map((at, i) => map.queryTerrainElevation(at) || heights[i] || standingGrounds[i])
+      const next = standingPlaces.map((at, i) => standingHeight(map, at) || heights[i] || standingGrounds[i])
       const slack = groundSlack(map.getZoom(), map.getCenter().lat)
       if (next.every((h, i) => Math.abs(h - heights[i]) < slack)) return
       heights = next
@@ -275,7 +282,7 @@ function useThings(
       const next: (number | undefined)[] = []
       for (const [i, at] of places.entries()) {
         if (i % 64 === 0) yield
-        const height = map!.queryTerrainElevation(at) || known.current.get(keys[i])
+        const height = standingHeight(map!, at) || known.current.get(keys[i])
         if (height !== undefined) known.current.set(keys[i], height)
         next.push(done ? height : likelyGround(height, beside[i]))
       }
@@ -417,7 +424,7 @@ function useExterior(
         mesh.frame,
         mesh.walk.upperWalk,
         mesh.base,
-        (at) => map.queryTerrainElevation(at),
+        (at) => standingHeight(map, at) ?? null,
         mesh.walk.dark,
         () => {
           if (!walkShown?.current) return 0
@@ -465,6 +472,7 @@ function Model({
   outdoorPaths,
   walks,
   entrances,
+  open = false,
   onStanding,
   onWhole,
   strength = 1,
@@ -480,6 +488,8 @@ function Model({
   fit: FittedTransformation
   dark: boolean
   floors: ReadonlyRef<FloorPicker>
+  /** Whether Floor 1 is open, which takes the terraces off. */
+  open?: boolean
   onStanding: OnStanding
   /** Hears of the buildings that stay whole while a floor is open. */
   onWhole: OnWhole
@@ -575,8 +585,16 @@ function Model({
       known.set(storey, found)
       return found
     }
-    onWhole({ joined })
-    return () => onWhole({ joined: undefined })
+    const roofs = new Map<string, Float32Array>()
+    const under = (storey: DisplayStorey) => {
+      const found =
+        roofs.get(storey) ??
+        shellUnder({ ...parts, vertices }, storey, exteriorCut(storey, base)! * frame.metre, 0.05 * frame.metre)
+      roofs.set(storey, found)
+      return found
+    }
+    onWhole({ joined, under })
+    return () => onWhole({ joined: undefined, under: undefined })
   }, [main, frame, onWhole])
   const walkShown = useRef(outdoorPaths)
   const solid = useRef(strength)
@@ -584,7 +602,9 @@ function Model({
   useExterior('unbc-building-187629', '11', lab, floors, undefined, solid, !left?.has('11'))
   useExterior('unbc-sport-roof', '14', centre, floors, undefined, solid, !left?.has('14'))
   useOthers(frame, dark, solid, onWhole, materials, left, pieces)
-  useCourtyard(frame, dark, onStanding, pieces)
+  // The benches on a terrace go with it.
+  const outdoors = useMemo(() => (open ? new Set([...(pieces ?? none), ...onDeck]) : pieces), [open, pieces])
+  useCourtyard(frame, dark, onStanding, outdoors)
   useThings(SIGNS_AND_FENCES, frame, dark, things, onStanding)
   useThings(TREES, frame, dark, trees)
   useThings(CURBS, frame, dark, useCurbs(curbsAt, look, dark, bumps, curbGround), undefined, CURBS_FROM)
@@ -612,11 +632,11 @@ function Model({
       const deck = deckElevation(ground?.base)
       const next = walks.map(({ path, storey, onDeck, rise = 0, sill, ramp }) => {
         if (ramp) {
-          const foot = map.queryTerrainElevation(ramp.approach.start) || deck - ramp.approach.rise
+          const foot = standingHeight(map, ramp.approach.start) || deck - ramp.approach.rise
           return foot + (deck + 0.01 - foot) * ramp.fraction
         }
         if (onDeck) return deck + rise + 0.01
-        return z ? map.queryTerrainElevation(path[0]) || sill : -terrainOffset(venueOf(storey), 0)
+        return z ? standingHeight(map, path[0]) || sill : -terrainOffset(venueOf(storey), 0)
       })
       if (next.every((h, i) => h === heights[i])) return
       heights = next

@@ -5,13 +5,16 @@ import {
   Animated,
   BackHandler,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
+  type ScrollViewInstance,
 } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Button, Host, RNHostView, Row, Spacer } from '@expo/ui'
+import { Button, Host, RNHostView } from '@expo/ui'
+import { guideColumn } from '@/pages/dev-indoor-maps/stepCamera'
 import { placeDescription } from '@/pages/dev-indoor-maps/modelNumbers'
 import { accessNote } from '@/pages/dev-indoor-maps/facilityRoutes'
 import {
@@ -26,7 +29,6 @@ import { markGroups, markKinds, noDirections, plainMarks, type LabelGroup } from
 import { legendColour } from '@/pages/dev-indoor-maps/indoorPalette'
 import { statTargets } from '@/pages/dev-indoor-maps/campusStatsTypes'
 import { profileName } from '@/pages/dev-indoor-maps/campusStatsView'
-import { studyMap } from '@/pages/dev-indoor-maps/studyMap'
 import { facilityLegend } from '@/pages/dev-indoor-maps/facilityPalette'
 import { useMapTheme } from '../components/theme'
 import {
@@ -53,7 +55,7 @@ import type { CampusChoices } from './catalogue'
 import { CampusSheet, detail, studyOf } from './CampusSheet'
 import { useStudyTimes, type StudyTimes } from './useStudyTimes'
 import { loadVisitor, loadDetails, loadGround, loadSteps } from './archive'
-import { ManeuverCard, TripCard } from './TripCards'
+import { ManeuverCard, TripActions, TripCard } from './TripCards'
 import { useCampus, useFollowing, type CampusController } from './useCampus'
 import {
   buildingOf,
@@ -111,10 +113,21 @@ export function IndoorMap(props: Props) {
   return <Screen key={attempt} {...props} retry={() => retry((a) => a + 1)} />
 }
 
-function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, ...shell }: Props & { retry(): void }) {
+function Screen({
+  close,
+  info,
+  publish,
+  retry,
+  map,
+  campusView,
+  scaleBar,
+  link,
+  choices,
+  ...shell
+}: Props & { retry(): void }) {
   const c = useCampus(link, shell.mapDark)
   const theme = useMapTheme()
-  const { height, width } = useWindowDimensions()
+  const { height, width, fontScale } = useWindowDimensions()
   const small = height < 520 && width > height
   const { mode, data, level, trip, index, to } = c
   const campus = mode === 'campus'
@@ -122,7 +135,7 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
   const integrated = campus || !c.drawing
   const floor = !campus ? c.native : undefined
   const handle = useRef<FloorHandle | null>(null)
-  const real = shell.choices?.look === 'real'
+  const real = choices?.look === 'real'
   // The materials are the web page's own drawing, from above too. The native floor waits under it.
   const webMesh = !campus && !c.drawing && (real || (mode === '3d' && c.webMesh))
   const covered = webMesh && c.rendered === level && !!floor
@@ -132,14 +145,15 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
     return followFloorCamera(map.current, campusView.watch, (frame) => handle.current?.camera?.(frame))
   }, [cameraActive, map, campusView, width, height])
   const { mark, tinted } = c
-  const { labelsOff: left } = shell.choices ?? {}
+  const left = choices?.labelsOff
   const labelsOff = useMemo(() => new Set(left), [left])
   const studying = c.panel === 'study' || c.panel === 'room' || tinted === 'study'
-  const study = useStudyTimes(shell.active && (studying || !!c.here?.rows.some((row) => row.booking)))
-  const studied = useMemo(
-    () => (tinted === 'study' ? studyMap(study.times, study.now, shell.mapDark) : undefined),
-    [tinted, study.times, study.now, shell.mapDark],
+  const study = useStudyTimes(
+    shell.active && (studying || !!c.here?.rows.some((row) => row.booking)),
+    shell.mapDark,
+    link?.query,
   )
+  const studied = tinted === 'study' ? study.map : undefined
   /** Room fills that take the place of the colours of what the rooms are for. */
   const fills = useMemo(() => {
     const own = studied ? studied.tint.get(level) : undefined
@@ -214,6 +228,32 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
   const [footer, setFooter] = useState(above + 76)
   const [header, setHeader] = useState(insets.top + 100)
   const sideWidth = shell.sideWidth
+  const roomHeight = height - insets.top - mapHeader.top - above
+  const column = following ? guideColumn(width - sideWidth - insets.left - insets.right, height) : 0
+  // In landscape the two cards share one scroller. A new instruction starts with its cue.
+  const guidePane = useRef<ScrollViewInstance>(null)
+  function revealCue() {
+    guidePane.current?.scrollTo({ y: 0, animated: false })
+  }
+  useLayoutEffect(revealCue, [index])
+  const compact = following && (roomHeight < 570 || fontScale > 1.2)
+  // Reserve the fit buttons and, on tall screens, the place row. Bound both cards so text can scroll
+  // inside them without hiding the opposite card or the map between them.
+  const toolsHeight = mapControlSize + 12 + (compact ? 0 : mapControlSize + mapHeader.gap)
+  const cardSpace = Math.max(0, roomHeight - toolsHeight - Math.min(140, roomHeight * 0.2))
+  // A comparison, an outage and a threshold can all be present in the same overview.
+  const overviewSpace = Math.max(
+    2 * mapControlSize,
+    height - header - above - mapControlSize - 12 - Math.min(100, height * 0.12),
+  )
+  const drawingLeft = column ? sideWidth + insets.left + column : 0
+  const cards = useMemo(
+    () =>
+      column
+        ? { top: insets.top + mapHeader.top, bottom: above, left: drawingLeft - insets.right }
+        : { top: header, bottom: footer },
+    [column, insets.top, above, drawingLeft, insets.right, header, footer],
+  )
   const padding = useMemo(
     () => ({
       top: Math.min(header + 24, height * 0.35),
@@ -223,7 +263,7 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
     }),
     [header, footer, height, insets.left, insets.right, sideWidth],
   )
-  useFollowing(c, { top: header, bottom: footer }, reduced)
+  useFollowing(c, cards, reduced)
   const enter = useLiveAction(c.enter)
   const room = useLiveAction((number: string) => {
     if (trip || c.routing || c.loading) return
@@ -237,13 +277,8 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
   const pickMark = useLiveAction((id: string) => c.chooseMark(id))
   const hit = useLiveAction(async (target: FloorHit) => {
     if ('mark' in target) pickMark(target.mark.id)
-    else if ('go' in target) {
-      if (!trip) c.changeLevel(target.go)
-      else {
-        const step = trip.steps.findIndex((step) => step.level === target.go)
-        if (step >= 0) c.show(step)
-      }
-    } else if ('room' in target && target.storey === level) room(target.room)
+    else if ('go' in target) c.showFloor(target.go)
+    else if ('room' in target && target.storey === level) room(target.room)
   })
   const path = useLiveAction((edge: string, point: XY) => {
     if (campus && !trip && !c.routing) c.send({ type: 'path', edge, point })
@@ -268,6 +303,7 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
       real,
       paths,
       labelsOff,
+      buildingNotes: studied?.notes,
       grades,
       trip,
       index,
@@ -289,7 +325,7 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
       visible: integrated,
       footer,
       padding,
-      cards: following ? { top: header, bottom: footer } : undefined,
+      cards: following ? cards : undefined,
     })
   }, [
     publish,
@@ -298,13 +334,14 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
     real,
     paths,
     labelsOff,
+    studied?.notes,
     grades,
     trip,
     index,
     reset,
     reframe,
     following,
-    header,
+    cards,
     target,
     enter,
     path,
@@ -328,6 +365,17 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
     fills,
   ])
   useLayoutEffect(() => () => publish(undefined), [publish])
+  const cue = following ? (
+    <ManeuverCard
+      trip={trip}
+      index={index}
+      level={c.level}
+      compact={compact}
+      previewFloor={c.previewFloor}
+      overview={() => c.show()}
+    />
+  ) : null
+  const actions = <Footer c={c} study={study} compact={compact} revealCue={revealCue} />
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {/* Only the separate visitor needs paper. The shared mesh sits on
@@ -335,6 +383,7 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
       <Animated.View
         style={[
           StyleSheet.absoluteFill,
+          !integrated && !!drawingLeft && { left: drawingLeft, right: insets.right },
           { backgroundColor: integrated ? 'transparent' : drawing.surface, opacity: webMesh ? 1 : opacity },
         ]}
         pointerEvents={hidden ? 'none' : 'auto'}
@@ -347,7 +396,7 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
             enabled: webMesh,
             real,
             dark: shell.mapDark,
-            steps: c.theatre,
+            theatre: c.theatre,
             selected: trip ? undefined : (mark?.id ?? number),
             following: index,
             marks: webMesh ? marks.flatMap(({ id, level: on }) => (on === level ? [id] : [])).join(' ') : undefined,
@@ -380,7 +429,11 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
       {integrated ? scaleBar : null}
       {c.drawing && c.facility ? (
         <Animated.View
-          style={[StyleSheet.absoluteFill, { backgroundColor: drawing.surface, opacity: facilityOpacity }]}
+          style={[
+            StyleSheet.absoluteFill,
+            !!drawingLeft && { left: drawingLeft, right: insets.right },
+            { backgroundColor: drawing.surface, opacity: facilityOpacity },
+          ]}
           pointerEvents={campus ? 'none' : 'auto'}
           accessibilityElementsHidden={campus}
           importantForAccessibility={campus ? 'no-hide-descendants' : 'auto'}
@@ -394,7 +447,7 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
             ready={c.ready}
             room={!trip && to && 'id' in to ? to.id : undefined}
             section={trip?.steps[index ?? 0]?.facility}
-            cards={following ? { top: Math.round(header), bottom: Math.round(footer) } : undefined}
+            cards={following ? { top: Math.round(cards.top), bottom: Math.round(cards.bottom) } : undefined}
             dom={{ style: { flex: 1 }, scrollEnabled: false, unstable_useExpoModulesBridge: false }}
           />
         </Animated.View>
@@ -413,48 +466,73 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
           </Glass>
         </View>
       ) : null}
-      <SafeAreaView
-        edges={['top', 'left', 'right']}
-        pointerEvents="box-none"
-        style={[ui.top, { left: shell.sideWidth }]}
-        onLayout={(e) => setHeader(e.nativeEvent.layout.height)}
-      >
-        {following ? (
-          <View style={small && ui.half}>
-            <ManeuverCard trip={trip} index={index} overview={() => c.show()} />
-          </View>
-        ) : (
-          <View style={mapHeader.row} pointerEvents="box-none">
-            <RoundButton symbol="cancel" label="Close indoor map" onPress={close} />
-            <View style={{ flex: 1 }}>{small ? <Place c={c} /> : <TitleMenu c={c} {...shell} />}</View>
-            {data && !c.failure ? (
-              <RoundButton symbol="search" label="Find a place" onPress={() => c.open('search')} />
-            ) : null}
-            {small && data && !c.failure ? info.button(() => c.open('about')) : null}
-          </View>
-        )}
-        {!small || following ? (
-          <View style={mapHeader.row} pointerEvents="box-none">
-            <View style={{ flex: 1 }}>
-              <Place c={c} />
+      {column ? (
+        // One bounded column keeps both cards reachable even with large text or a long instruction.
+        <ScrollView
+          ref={guidePane}
+          testID="indoor-guide-column"
+          style={[
+            ui.column,
+            { width: column, left: sideWidth + insets.left, top: cards.top, bottom: above },
+            sheetOpen && ui.hidden,
+          ]}
+          contentContainerStyle={ui.columnContents}
+          pointerEvents={sheetOpen ? 'none' : 'auto'}
+          accessibilityElementsHidden={sheetOpen}
+          importantForAccessibility={sheetOpen ? 'no-hide-descendants' : 'auto'}
+        >
+          {cue}
+          {actions}
+        </ScrollView>
+      ) : (
+        <SafeAreaView
+          edges={['top', 'left', 'right']}
+          pointerEvents="box-none"
+          style={[ui.top, { left: shell.sideWidth }]}
+          onLayout={(e) => setHeader(e.nativeEvent.layout.height)}
+        >
+          {following ? (
+            <ScrollView
+              ref={guidePane}
+              key={index}
+              style={{ flexGrow: 0, maxHeight: cardSpace * 0.45 }}
+              bounces={false}
+            >
+              {cue}
+            </ScrollView>
+          ) : (
+            <View style={mapHeader.row} pointerEvents="box-none">
+              <RoundButton symbol="cancel" label="Close indoor map" onPress={close} />
+              <View style={{ flex: 1 }}>{small ? <Place c={c} /> : <TitleMenu c={c} {...shell} />}</View>
+              {data && !c.failure ? (
+                <RoundButton symbol="search" label="Find a place" onPress={() => c.open('search')} />
+              ) : null}
+              {small && data && !c.failure ? info.button(() => c.open('about')) : null}
             </View>
-            {data && !c.failure ? info.button(() => c.open('about')) : null}
-          </View>
-        ) : null}
-        {legend.length && !c.failure ? (
-          <CompactLegend
-            testID="indoor-legend"
-            label="Legend"
-            maxHeight={Math.max(64, height - header - footer - 24)}
-            entries={legend.map((entry) => ({
-              label: entry.label,
-              color: entry.colour,
-              symbol: entry.symbol === 'dash' ? undefined : entry.symbol,
-              dashed: entry.symbol === 'dash',
-            }))}
-          />
-        ) : null}
-      </SafeAreaView>
+          )}
+          {!small && !compact ? (
+            <View style={mapHeader.row} pointerEvents="box-none">
+              <View style={{ flex: 1 }}>
+                <Place c={c} />
+              </View>
+              {data && !c.failure ? info.button(() => c.open('about')) : null}
+            </View>
+          ) : null}
+          {legend.length && !c.failure ? (
+            <CompactLegend
+              testID="indoor-legend"
+              label="Legend"
+              maxHeight={Math.max(64, height - header - footer - 24)}
+              entries={legend.map((entry) => ({
+                label: entry.label,
+                color: entry.colour,
+                symbol: entry.symbol === 'dash' ? undefined : entry.symbol,
+                dashed: entry.symbol === 'dash',
+              }))}
+            />
+          ) : null}
+        </SafeAreaView>
+      )}
       {data && !c.failure ? (
         <SafeAreaView
           edges={['left', 'right']}
@@ -463,8 +541,10 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
           accessibilityElementsHidden={sheetOpen}
           importantForAccessibility={sheetOpen ? 'no-hide-descendants' : 'auto'}
         >
-          <View style={[ui.fit, small && ui.across]} pointerEvents="box-none">
+          <View style={[ui.fit, (small || !!trip) && ui.across]} pointerEvents="box-none">
             <RoundButton label={campus ? 'Fit campus' : 'Fit floor'} symbol="area" onPress={c.fit} />
+            {/* The credits stay within reach where the cards leave no room for the place's own row. */}
+            {column || compact ? info.button(() => c.open('about')) : null}
             {campus && shell.fix ? (
               <RoundButton
                 symbol="centre"
@@ -473,13 +553,25 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
               />
             ) : null}
           </View>
-          <View
-            onLayout={(e) => setFooter(above + e.nativeEvent.layout.height)}
-            style={[ui.group, small && following && ui.half]}
-            pointerEvents="box-none"
-          >
-            <Footer c={c} study={study} />
-          </View>
+          {!column &&
+            (trip ? (
+              <ScrollView
+                key={following ? 'step' : 'overview'}
+                style={{ flexGrow: 0, maxHeight: following ? cardSpace * 0.55 : overviewSpace }}
+                bounces={false}
+                onLayout={(e) => setFooter(above + e.nativeEvent.layout.height)}
+              >
+                {actions}
+              </ScrollView>
+            ) : (
+              <View
+                onLayout={(e) => setFooter(above + e.nativeEvent.layout.height)}
+                style={ui.group}
+                pointerEvents="box-none"
+              >
+                {actions}
+              </View>
+            ))}
         </SafeAreaView>
       ) : null}
       <CampusSheet
@@ -488,7 +580,7 @@ function Screen({ close, info, publish, retry, map, campusView, scaleBar, link, 
         showAttribution={info.showAttribution}
         home={shell.home}
         makeDefault={shell.makeDefault}
-        choices={shell.choices}
+        choices={choices}
         choose={shell.choose}
       />
     </View>
@@ -527,7 +619,7 @@ function TitleMenu({ c, home, makeDefault }: { c: CampusController } & Pick<Indo
 /** Where the map is, as on the web page: the floor, with the outdoors in its list, and the angle. */
 function Place({ c }: { c: CampusController }) {
   const theme = useMapTheme()
-  const { mode, level, trip } = c
+  const { mode, level } = c
   const campus = mode === 'campus'
   const locked = !c.data || c.routing
   const name = campus ? 'Campus' : levelTitle(level)
@@ -547,7 +639,7 @@ function Place({ c }: { c: CampusController }) {
                 id: floor.level,
                 label: levelTitle(floor.level),
                 selected: floor.selected,
-                onPress: () => (trip ? c.show(floor.step) : c.changeLevel(floor.level)),
+                onPress: () => c.showFloor(floor.level, floor.step),
               })),
             })),
             {
@@ -597,16 +689,30 @@ function Place({ c }: { c: CampusController }) {
   )
 }
 
-function Footer({ c, study }: { c: CampusController; study: StudyTimes }) {
+function Footer({
+  c,
+  study,
+  compact,
+  revealCue,
+}: {
+  c: CampusController
+  study: StudyTimes
+  compact: boolean
+  revealCue(): void
+}) {
   const { trip, index, level, to, mode, mark, goal, tinted } = c
   const theme = useMapTheme()
   if (trip && index !== undefined)
     return (
       <TripCard
+        compact={compact}
         trip={trip}
         index={index}
-        name={to?.name}
+        name={trip.service?.destination ?? to?.name}
+        revealCue={revealCue}
         steps={() => c.open('steps')}
+        help={c.open}
+        returnTrip={c.returnTrip}
         previous={() => c.show(index - 1)}
         next={() => (index === trip.steps.length - 1 ? c.end() : c.show(index + 1))}
       />
@@ -620,11 +726,23 @@ function Footer({ c, study }: { c: CampusController; study: StudyTimes }) {
     <Glass style={ui.card}>
       <View accessible accessibilityLiveRegion="polite">
         <Text style={{ color: theme.secondaryLabel, fontSize: 13 }}>
-          {trip.guide[0].left.minutes + ' min · ' + trip.distance + ' · ' + trip.steps.length + ' steps'}
+          {trip.guide[0].left.time + ' · ' + trip.distance + ' · ' + trip.steps.length + ' steps'}
         </Text>
         <Text style={{ color: theme.label, fontSize: 17, fontWeight: '600' }} numberOfLines={3}>
-          {c.from?.name + ' → ' + to?.name}
+          {c.from?.name + ' → ' + (trip.service?.destination ?? to?.name)}
         </Text>
+        {trip.detour ? <Text style={{ color: theme.label }}>{trip.detour}</Text> : null}
+        {trip.alternative && trip.overview ? (
+          <Text style={{ color: theme.secondaryLabel }}>
+            {trip.alternative.current.outside +
+              ' · ' +
+              trip.alternative.current.via +
+              '\nAlternative via ' +
+              trip.alternative.via +
+              '\n' +
+              trip.alternative.detail}
+          </Text>
+        ) : null}
         {trip.notices.map((notice) => (
           <Text key={notice} style={{ color: theme.label }}>
             {notice}
@@ -636,15 +754,16 @@ function Footer({ c, study }: { c: CampusController; study: StudyTimes }) {
           </Text>
         ) : null}
       </View>
-      <Host matchContents={{ vertical: true }}>
-        <Row alignment="center">
-          <Button label="Steps" variant="text" onPress={() => c.open('steps')} />
-          <Spacer flexible />
-          <Button label="Start" variant="filled" onPress={() => c.show(0)} />
-          <Spacer flexible />
-          <Button label="End" variant="text" onPress={c.end} />
-        </Row>
-      </Host>
+      {trip.alternative ? (
+        <Host matchContents={{ vertical: true }}>
+          <Button label={trip.alternative.label} variant="text" onPress={c.switchWalk} />
+        </Host>
+      ) : null}
+      <TripActions>
+        <Button label="Steps" variant="text" onPress={() => c.open('steps')} />
+        <Button label="Start" variant="filled" onPress={() => c.show(0)} />
+        <Button label="End" variant="text" onPress={c.end} />
+      </TripActions>
     </Glass>
   ) : (
     <View pointerEvents="box-none" style={ui.group}>
@@ -655,7 +774,7 @@ function Footer({ c, study }: { c: CampusController; study: StudyTimes }) {
           words={
             tinted === 'study'
               ? study.times
-                ? (studyMap(study.times, study.now, false).notes.get('05') ?? '')
+                ? study.visit.note
                 : study.failed
                   ? 'Live times are not available'
                   : 'Asking the library…'
@@ -769,8 +888,8 @@ const ui = StyleSheet.create({
   },
   name: { fontSize: 16, fontWeight: '600' },
   group: { gap: 8 },
-  /** On its side the phone has width to spare and no height. */
-  half: { width: '50%' },
+  column: { position: 'absolute' },
+  columnContents: { flexGrow: 1, justifyContent: 'space-between', gap: 8, paddingHorizontal: 8 },
   selected: { paddingLeft: 16, paddingRight: 5, paddingVertical: 5, borderRadius: 28 },
   card: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 24, gap: 8 },
   row: mapHeader.row,

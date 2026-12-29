@@ -4,9 +4,12 @@ import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { fitCampus, original } from '../alignment'
+import { isInside } from '../areaShape'
 import type { Campus } from '../campus'
 import { campusStats, type StatsPacket } from '../campusStats'
-import { floorColours, mainFloorScene, venueFrame, venueOf } from '../mapFloors'
+import { mainDoorways, type Doorway } from '../doorOpenings'
+import type { DoorSpot } from '../doorPlaces'
+import { fallbackGround, floorColours, mainFloorScene, storeyElevation, venueFrame, venueOf } from '../mapFloors'
 import { drawingColours } from '../presentation'
 import { readDetails } from '../roomAreas'
 import { meets, passes, planRound, waysOut, withoutIncident, type Incident } from './incident'
@@ -16,8 +19,11 @@ import { feedOf } from './feed'
 import { heatColour, heatField, heatFill } from './heat'
 import { frameLive, liveViews, zoomFor } from './liveCamera'
 import { liveHit } from './livePaint'
+import { doorPanels } from './doorPanels'
+import { doorsOf } from './doorsOf'
+import { floorsOnly, isOver } from './floorsOnly'
 import { fillsOf, pressedOn } from './liveRooms'
-import { plainRooms, roomFill } from './roomFill'
+import { codeAt, plainRooms, roomFill } from './roomFill'
 import { chance, DAY } from './day'
 import {
   bookableRooms,
@@ -40,7 +46,8 @@ import {
   workOrders,
 } from './simulate'
 import type { XY } from '../walking'
-import { during, near, storyOf, type ScenarioId } from './scenario'
+import { during, near, scenarios, storyOf, type ScenarioId } from './scenario'
+import { liveModes, liveQuery, liveSelection, simulatedPreview } from './preview'
 import { roundOf, trackOf, trailOf, visitedBy, whereAt } from './tracks'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url))
@@ -50,6 +57,58 @@ const main = stats.rooms.filter(({ storey }) => venueOf(storey) === 'main')
 const [campus, sport, lab] = buildings
 const story = (id: ScenarioId, building = campus) => storyOf(stats, building, id)
 const normal = story('normal')
+
+describe('Live view shared with Field', () => {
+  it('round trips every building, room view and scenario, clearing dependent choices only', () => {
+    for (const building of buildings)
+      for (const scenario of scenarios)
+        for (const mode of liveModes) {
+          const params = liveQuery('floor=4&minute=425&look=stacked&from=P01', {
+            building: building.id,
+            scenario: scenario.id,
+            mode: mode.id,
+          })
+          expect(liveSelection(new URLSearchParams(params))).toEqual({
+            building,
+            scenario,
+            floor: building.start,
+            mode: mode.id,
+            view: 'stacked',
+            at: scenario.at,
+          })
+          expect(params).not.toContain('from=')
+          expect(liveQuery(params)).toBe(params)
+        }
+    expect(liveQuery('building=sport&floor=14-3&minute=440', { mode: 'feed' })).toContain(
+      'floor=14-3&scenario=normal&look=3d&mode=feed&minute=440',
+    )
+    for (const minute of ['12', '421', '1325', 'later', '-600'])
+      expect(liveQuery('building=main&floor=14-2&look=x&mode=1&scenario=unknown&minute=' + minute)).toBe(liveQuery(''))
+  })
+  it('returns only aggregate readings and counts the same rooms in a stack and its individual floors', () => {
+    for (const building of buildings)
+      for (const scenario of scenarios) {
+        const query = liveQuery('', { building: building.id, scenario: scenario.id })
+        const sum = simulatedPreview(stats, liveQuery(query, { look: 'stacked' }))
+        const parts = building.floors.map((floor) => simulatedPreview(stats, liveQuery(query, { floor })))
+        expect(Object.keys(sum).sort()).toEqual([
+          'average',
+          'bookable',
+          'busy',
+          'devices',
+          'inUse',
+          'offline',
+          'people',
+        ])
+        for (const key of ['bookable', 'busy', 'inUse', 'people', 'devices', 'offline'] as const)
+          expect(parts.reduce((n, part) => n + part[key], 0)).toBe(sum[key])
+        if (scenario.id === 'busy') expect(sum.inUse).toBe(sum.bookable)
+        if (scenario.id === 'fire') expect(sum.people).toBe(0)
+      }
+    expect(simulatedPreview(stats, 'look=stacked&minute=615')).toMatchObject({ bookable: 104, inUse: 79 })
+    expect(simulatedPreview(stats, 'scenario=power&look=stacked').offline).toBeGreaterThan(0)
+  })
+})
 
 describe('Made-up readings', () => {
   it('are the same every time and spread over their range', () => {
@@ -278,7 +337,7 @@ describe('The map', () => {
       directory,
       frame,
       false,
-      { showRooms: true, framePassages: true },
+      { showRooms: true, framePassages: false },
     )
     const areaOf = (fill: Float32Array) => {
       let sum = 0
@@ -335,6 +394,120 @@ describe('The map', () => {
     // The campus map keeps its own drawing.
     expect(uses(scene.colours)).toBe(before)
   }, 30000)
+})
+
+describe('A floor on its own', () => {
+  const frame = venueFrame('main', fitCampus(original))
+  const tiles = unzipSync(read('../../../../scripts/indoor-maps/visitor.zip'), {
+    filter: ({ name }) => /^assets\/[1234]-.*\.bin$/.test(name),
+  })
+  const floorOf = (floor: '1' | '2' | '3' | '4') => {
+    const tile = Object.entries(tiles).find(([name]) => name.startsWith(`assets/${floor}-`))![1]
+    const digest = createHash('sha256').update(tile).digest('hex')
+    const details = readDetails(read(`../floor-details-${floor}.bin`), digest, [])
+    return { ...decodeOpenIndoorDrawing(gunzipSync(tile)), details }
+  }
+  const directory: Campus['directory'] = { count: 0, get: () => undefined, search: () => [], pick: () => undefined }
+  const sceneOf = (floor: '1' | '2' | '3' | '4', drawing: ReturnType<typeof floorOf>) =>
+    mainFloorScene(floor, drawing, directory, frame, false, { showRooms: true, framePassages: false })
+
+  /** Corners of stairs on the Library's part of a floor. */
+  function stairsOfLibrary({ positions, colours, indices, depth = 0, plain }: ReturnType<typeof sceneOf>) {
+    const ring = (
+      [
+        [28, -44],
+        [82, -44],
+        [82, 27],
+        [28, 27],
+      ] as XY[]
+    ).map(([x, z]) => frame.put(x, z, 0))
+    let count = 0
+    for (const i of indices.subarray(depth, plain)) {
+      const stair = codeAt(colours, 3 * i) === parseInt(drawingColours.stairs.slice(1), 16)
+      if (stair && isInside([positions[3 * i], positions[3 * i + 1]], ring)) count++
+    }
+    expect(count).toBeGreaterThan(0)
+    return count
+  }
+
+  it('has its rooms and not the roofs, skylights and railings beside it', () => {
+    for (const floor of ['2', '3', '4'] as const) {
+      const whole = sceneOf(floor, floorOf(floor))
+      const own = floorsOnly(whole, false)
+      const drawnAt = (scene: typeof whole, [x, z]: XY) => {
+        const [px, py] = frame.put(x, z, 0)
+        let near = 0
+        for (let i = scene.depth ?? 0; i < scene.plain; i++) {
+          const v = 3 * scene.indices[i]
+          if (Math.hypot(scene.positions[v] - px, scene.positions[v + 1] - py) < 3 * frame.metre) near++
+        }
+        return near
+      }
+      // The glass roof over the walk to the Library, and a skylight by the Winter Garden.
+      for (const place of [
+        [17, 20],
+        [18.6, 92.2],
+      ] as XY[]) {
+        expect(drawnAt(whole, place), floor).toBeGreaterThan(0)
+        expect(drawnAt(own, place), floor).toBe(0)
+      }
+      // The stair up through the void of the Library is a part of its floor.
+      if (floor === '3') expect(stairsOfLibrary(own)).toBe(stairsOfLibrary(whole))
+      const lost = own.labels.filter(({ at }) => !isOver(own, at[0], at[1])).map(({ id }) => id)
+      expect(lost, floor).toEqual([])
+      expect(own.common % 3 || own.plain % 3 || own.indices.length % 3).toBe(0)
+      expect(own.indices.length / whole.indices.length).toBeGreaterThan(0.85)
+      // At night its hallways have other colours and it is the same floor.
+      const night = floorsOnly({ ...whole, colours: floorColours(whole.colours, true) }, true)
+      expect(night.indices).toEqual(own.indices)
+    }
+  }, 60000)
+
+  it('stands its doors on the floor that is there, not on the floor drawing\u2019s zero', () => {
+    const drawing = floorOf('1')
+    const scene = sceneOf('1', drawing)
+    const doorways = mainDoorways(drawing, fallbackGround.base - storeyElevation('1'))
+    // Most of Floor 1 is a metre above its drawing's zero.
+    expect(doorways.filter(({ sill }) => Math.abs(sill - 1) < 0.1).length / doorways.length).toBeGreaterThan(0.5)
+    const doorway = doorways.find(({ sill }) => Math.abs(sill - 1) < 0.1)!
+    const heights = (open: boolean) => {
+      const panel = doorPanels(scene, [{ id: 'a', storey: '1', at: [0, 0], doorway, open, colour: '#ff0000' }])
+      const up = Array.from({ length: panel.length / 6 }, (_, i) => panel[6 * i + 2] / frame.metre)
+      return [Math.min(...up), Math.max(...up)].map((v) => v - storeyElevation('1') - doorway.sill)
+    }
+    expect(heights(false)[0]).toBeCloseTo(0, 2)
+    expect(heights(false)[1]).toBeGreaterThan(0.6)
+    expect(heights(true)[1]).toBeLessThan(0.1)
+  }, 30000)
+
+  it('has one door in a doorway and none where the drawing has no doorway', () => {
+    const doorway: Doorway = {
+      line: [
+        [0, 0],
+        [1, 0],
+      ],
+      sill: 1,
+    }
+    const spot = (key: string, kind: DoorSpot['kind'], at: XY, floor: DoorSpot['floor'] = '1'): DoorSpot => ({
+      key,
+      kind,
+      at,
+      floor,
+      label: key,
+      name: key,
+      place: { room: key },
+    })
+    const spots = [
+      spot('entrance', 'entrance', [40, 0]),
+      spot('inside', 'inside', [0.5, 0.2]),
+      spot('its room', 'room', [0.5, 0.5]),
+      spot('a bay in the open', 'room', [20, 0]),
+      spot('on a floor not read', 'inside', [0.5, 0.2], '2'),
+    ]
+    const doors = doorsOf(spots, new Map([['1', [doorway]]]))
+    expect(doors.map(({ key }) => key)).toEqual(['entrance', 'inside'])
+    expect(doors[1].doorway).toBe(doorway)
+  })
 })
 
 describe('Scenarios', () => {

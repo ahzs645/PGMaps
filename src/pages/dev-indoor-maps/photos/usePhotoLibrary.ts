@@ -209,6 +209,8 @@ export function usePhotoLibrary(ground?: GroundHeight) {
       const all = [...read.problems]
       if (control.signal.aborted)
         all.unshift('Stopped. Add the same files again to go on: those already here are skipped.')
+      else if (!all.length && read.updated)
+        all.push(read.updated === 1 ? 'Updated one photo.' : `Updated ${read.updated} photos.`)
       else if (!all.length && !read.added && !read.pictured) all.push('Nothing new in these files.')
       setNotes(all)
     } catch (error) {

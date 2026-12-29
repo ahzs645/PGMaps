@@ -44,4 +44,8 @@ it.each(['hart', 'revelstoke'])('keys only the mapped difficulties, areas and ro
   expect(labels).not.toContain('Lamp post')
   expect(skiLegend(hill, false, true)[1].entries.some((e) => e.label === 'Lamp post')).toBe(!!hill.floodlights)
   expect(skiLegend(hill, true)[1].entries.filter((e) => e.label === 'Planned route')).toHaveLength(1)
+  expect(labels.some((label) => label.startsWith('Closed'))).toBe(false)
+  expect(skiLegend(hill, false, false, '16 Dec 2026')[1].entries).toContainEqual(
+    expect.objectContaining({ label: 'Closed on 16 Dec 2026', symbol: 'no-go' }),
+  )
 })

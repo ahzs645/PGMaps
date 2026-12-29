@@ -71,7 +71,7 @@ export function useSurvey(
         : d,
     )
   }, [recording, fix])
-  function start(kind: Kind) {
+  function start(kind: Kind, points: Survey['points'] = []) {
     stop(false)
     select(undefined)
     policy.current = fixPolicy(state?.activity?.fixPolicy)
@@ -79,7 +79,7 @@ export function useSurvey(
       id: randomUUID(),
       kind,
       at: new Date().toISOString(),
-      points: [],
+      points,
       ...(kind === 'track' ? { activity: state?.activity?.activity ?? 'hike' } : {}),
     })
   }

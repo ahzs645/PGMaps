@@ -1,3 +1,4 @@
+import { readableTextColor } from '@pgmaps/geo-toolkit/scales/color'
 import { markColour, markKinds, type CampusMark, type MarkKind } from './campusMarks'
 import { isInside } from './areaShape'
 import type { ClosedArea } from './campusRules'
@@ -318,7 +319,8 @@ function drawFloor(
     context.lineWidth = 1.5
     context.strokeStyle = '#ffffff'
     context.stroke()
-    context.fillStyle = '#ffffff'
+    // The dark floor filter turns the lift's navy chip pale blue.
+    context.fillStyle = readableTextColor(fill)
     context.fillText(text, at[0], at[1] + 0.5)
     taken.push(box)
     if (hit) hits.push({ box, hit, drawn: true })

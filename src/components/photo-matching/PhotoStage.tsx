@@ -3,7 +3,7 @@
  * zoom, one linked pointer and whatever lines the place draws. Visual quality and the campus both show it; what differs
  * comes in through `PhotoScene`. Controls are `CompareControls.tsx`, so each screen puts them where they move nothing.
  */
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Move3d } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -21,6 +21,8 @@ import { draggedCamera, dragPreview, type FramePoint } from './photoTurn'
 export const KEEP_SIZE = 'calc(1 / var(--zoom-pan-scale, 1))'
 /** Between the two pictures set side by side, pixels. */
 const GAP_PX = 8
+/** How far a hand may slip in a click, pixels. */
+const STILL_PX = 5
 
 const TURNS: readonly CompareMode[] = ['blend', 'view', 'photo', 'side']
 
@@ -53,11 +55,16 @@ export function PhotoStage({
   // Where the pointer is over either picture set side by side, as a share of the picture: marked on both.
   const [cursor, setCursor] = useState<FramePoint | null>(null)
   const { zoomView, setZoomView, zoomed, photoStyle } = comparison
-  const { view, guides, clip } = scene
+  const { view, guides, clip, pick } = scene
   const turns = TURNS.includes(mode) && !zoomed
   const touch = useMediaQuery('(pointer: coarse)')
   const [armed, setArmed] = useState(false)
   const turning = usePictureTurn(scene, turns, armed)
+  // A swiped picture's clicks set its divider.
+  const picks = (which: 'photo' | 'model') =>
+    pick && mode !== 'swipe'
+      ? { onPointerDownCapture: turning.pressed, onClick: turning.clicked((at) => pick(at, which)) }
+      : undefined
   const turnButton = touch && scene.askOnTouch && turns && scene.camera && scene.turn && (
     <Button
       type="button"
@@ -113,6 +120,7 @@ export function PhotoStage({
                 onPointerMove={follow}
                 onPointerLeave={() => setCursor(null)}
                 data-testid={testId && `${testId}-${which}`}
+                {...picks(which)}
               >
                 {/* Either picture is what is dragged. The photo stays, and what is drawn over it goes along. */}
                 {which === 'photo' ? (
@@ -159,7 +167,11 @@ export function PhotoStage({
         onViewChange={setZoomView}
         controls={zoomButtons}
       >
-        <div className="relative shrink-0 overflow-hidden rounded-sm bg-muted" style={fitBox(space, shape)}>
+        <div
+          className="relative shrink-0 overflow-hidden rounded-sm bg-muted"
+          style={fitBox(space, shape)}
+          {...picks(mode === 'view' ? 'model' : 'photo')}
+        >
           <div className={turning.className} {...turning.bindings}>
             <div
               className={cn('absolute inset-0', mode === 'swipe' && view && !zoomed && 'cursor-ew-resize touch-none')}
@@ -194,6 +206,7 @@ export function PhotoStage({
 function usePictureTurn({ camera, turn, live, askOnTouch }: PhotoScene, enabled: boolean, armed: boolean) {
   const grab = useRef<{ from: FramePoint; camera: NonNullable<PhotoScene['camera']>; roll: boolean } | null>(null)
   const [moved, setMoved] = useState<string | null>(null)
+  const press = useRef<FramePoint>(undefined)
   const on = enabled && !!camera && !!turn
   const at = (event: PointerEvent<HTMLDivElement>, size: { width: number; height: number }) => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -209,6 +222,17 @@ function usePictureTurn({ camera, turn, live, askOnTouch }: PhotoScene, enabled:
   return {
     className: cn('absolute inset-0', on && 'cursor-grab touch-none active:cursor-grabbing'),
     style: moved ? { transform: moved } : undefined,
+    pressed: (event: PointerEvent<HTMLDivElement>) => {
+      press.current = { x: event.clientX, y: event.clientY }
+    },
+    /** A press that stayed where it was, as shares of the picture. One that moved turned or slid it. */
+    clicked: (tell: (at: FramePoint) => void) => (event: MouseEvent<HTMLDivElement>) => {
+      const from = press.current
+      if (!from || Math.hypot(event.clientX - from.x, event.clientY - from.y) > STILL_PX) return
+      const rect = event.currentTarget.getBoundingClientRect()
+      const at = { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height }
+      if (at.x >= 0 && at.x < 1 && at.y >= 0 && at.y < 1) tell(at)
+    },
     bindings: {
       onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
         // A second finger makes it a pinch, which zooms and does not turn.

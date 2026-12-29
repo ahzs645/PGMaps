@@ -5,7 +5,7 @@ import grid from './campus-ground.json'
 import { groundReader } from './campusGround'
 import { beside, besideWell, edgePoints, evened, floorSurround } from './floorSurround'
 import outlines from './floor-outlines.json'
-import { storeyElevation, venueFrame } from './mapFloors'
+import { RAISED_FLOOR, storeyElevation, venueFrame } from './mapFloors'
 
 const frame = venueFrame('main', fitCampus(original))
 const survey = groundReader(grid, new Uint8Array(readFileSync(new URL('./campus-ground.bin', import.meta.url))))
@@ -31,7 +31,7 @@ describe('the ground beside an open floor', () => {
       (piece) => piece.map((point) => survey(frame.at(...beside(point))) ?? 0) as [number, number],
     )
     const { vertices, sides } = floorSurround(frame, '1', false, pieces, ground)
-    const high = ground.filter((pair) => Math.max(...pair) > level + 0.25)
+    const high = ground.filter((pair, i) => Math.max(...pair) > level + (pieces[i][0].up ?? 0) + 0.25)
     // The north and west of the campus stand a storey over Floor 1.
     expect(high.length).toBeGreaterThan(200)
     expect(sides).toBe(high.length * 6)
@@ -95,6 +95,28 @@ describe('the ground beside an open floor', () => {
     expect(even[7]).toEqual([764, 764])
   })
 
+  it('ends both sides at the lower ground at a corner by a retaining wall', () => {
+    const point = (x: number, z: number, out: readonly [number, number]) => ({ x, z, out })
+    const pieces = [
+      [point(0, 0, [0, 1]), point(1, 0, [0, 1])],
+      [point(1, 0, [1, 0]), point(1, -1, [1, 0])],
+    ] as const
+    expect(
+      evened(pieces, [
+        [761, 761],
+        [765, 765],
+      ]),
+    ).toEqual([
+      [761, 761],
+      [761, 765],
+    ])
+    const [[, before], [after]] = evened(pieces, [
+      [761, 761],
+      [761.3, 761.3],
+    ])
+    expect(before).toBe(after)
+  })
+
   it('goes on past a well dug beside the floor', () => {
     const pieces = Array.from({ length: 9 }, (_, i) => [i, i + 1].map((x) => ({ x, z: 0, out: [0, -1] as const }))).map(
       ([a, b]) => [a, b] as const,
@@ -111,12 +133,28 @@ describe('the ground beside an open floor', () => {
     expect(edgePoints('2').some(([a]) => besideWell('2', a))).toBe(false)
   })
 
+  it('measures the sides of the raised part of Floor 1 from its own height', () => {
+    const raised = edgePoints('1').filter(([a]) => a.up)
+    const long = raised.reduce((sum, [a, b]) => sum + Math.hypot(b.x - a.x, b.z - a.z), 0)
+    // Round 08 and 10.
+    expect(long).toBeGreaterThan(300)
+    expect(raised.every(([a, b]) => a.up === RAISED_FLOOR && b.up === RAISED_FLOOR)).toBe(true)
+    expect(edgePoints('2').some(([a]) => a.up)).toBe(false)
+    const [piece] = raised
+    const level = storeyElevation('1') + RAISED_FLOOR
+    const sides = (height: number) => floorSurround(frame, '1', false, [piece], [[height, height]]).sides
+    expect(sides(level + 0.1)).toBe(0)
+    expect(sides(level + 1)).toBe(6)
+  })
+
   it('closes the gaps under the floor', () => {
     for (const storey of floors) {
       const { vertices, sides } = floorSurround(frame, storey, false, [], [])
       expect(sides).toBe(0)
       expect(vertices.length).toBe(outlines[storey].gaps.length * 18)
-      expect(vertices[2] / frame.metre).toBeCloseTo(storeyElevation(storey) - 0.35, 1)
+      outlines[storey].gaps.forEach(([, , , , , , up = 0], i) =>
+        expect(vertices[18 * i + 2] / frame.metre).toBeCloseTo(storeyElevation(storey) + up / 10 - 0.35, 1),
+      )
     }
   })
 })

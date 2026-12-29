@@ -44,6 +44,13 @@ function ask(source: string, input: object): Answer {
 
 export const graph = readGraph(text)
 export const worker: RouteWorker = { url: '', text, graph, run: async (source, input) => ask(source, input) }
+/** The original visitor still answers, but starting a copy with the local rules failed. */
+export const failedWorker: RouteWorker = {
+  ...worker,
+  run: async () => {
+    throw Error('Worker failed')
+  },
+}
 const places = graph.places
   .filter((p) => p.d.length)
   .map(({ key, n }): Place => {

@@ -9,6 +9,7 @@ import {
   shellGround,
   shellVertices,
   storeyElevation,
+  storeyRise,
   storeyName,
   storeysOf,
   terrainOffset,
@@ -137,6 +138,14 @@ describe('floors on the map', () => {
     expect(terrainOffset('11', 0)).toBe(-storeyElevation('11-1'))
     expect(terrainOffset('14', 0)).toBe(-storeyElevation('14-2'))
     for (const centre of [757, 761, 770]) expect(terrainOffset('main', centre)).toBe(0)
+  })
+
+  it('keeps the camera aimed at the drawn landing before and after elevation arrives', () => {
+    expect(storeyRise('3', 0)).toBeCloseTo(storeyElevation('3') - campusGround.floor1)
+    expect(storeyRise('3', 761.2)).toBeCloseTo(storeyElevation('3') - 761.2)
+    expect(storeyRise('B', 0)).toBeLessThan(0)
+    expect(storeyRise('11-1', 0)).toBe(0)
+    expect(storeyRise('14-2', 0)).toBe(0)
   })
 
   it('puts the main building where the City alignment does, to the centimetre', () => {

@@ -12,6 +12,7 @@ import {
 import { dressFloor } from '@/pages/dev-indoor-maps/indoorMaterials'
 import { floorColours, storeyElevation, type FloorScene, type Storey } from '@/pages/dev-indoor-maps/mapFloors'
 import { drawingColours, drawnColour } from '@/pages/dev-indoor-maps/presentation'
+import type { Theatre } from '@/pages/dev-indoor-maps/hallFrames'
 import { mapScale, ranksWithout } from '@/pages/dev-indoor-maps/roomLabels'
 import type { JourneyFloors } from '@/pages/dev-indoor-maps/tripShape'
 import type { XY } from './model'
@@ -22,7 +23,8 @@ export type MeshOptions = {
   /** The floors in what they are made of, in place of the plan's own colours. */
   real?: boolean
   dark: boolean
-  steps: boolean
+  /** What the lecture theatres show. */
+  theatre: Theatre
   /** A room's number or a mark's id. */
   selected?: string
   following?: number
@@ -42,7 +44,7 @@ export function floorCanvas(
   ready: (storey?: Storey) => void,
   pick: (hit: FloorHit) => void,
 ) {
-  let options: MeshOptions = { enabled: false, dark: false, steps: false }
+  let options: MeshOptions = { enabled: false, dark: false, theatre: 'flat' }
   let camera: FloorCamera | null = null
   let scene: FloorScene | undefined
   let floors: JourneyFloors | undefined
@@ -107,7 +109,7 @@ export function floorCanvas(
       gl ??= canvas.getContext('webgl2', { alpha: true, antialias: true, depth: true }) ?? undefined
       context ??= overlay.getContext('2d') ?? undefined
       if (!gl || !context || gl.isContextLost()) throw Error('Detailed floor graphics unavailable.')
-      const { dark, steps, selected, following } = options
+      const { dark, theatre, selected, following } = options
       const real = !!options.real
       const first = !uploaded || uploaded.from !== scene || uploaded.dark !== dark || uploaded.real !== real
       if (first) {
@@ -129,7 +131,7 @@ export function floorCanvas(
         floorMatrix(camera, width, height),
         -storeyElevation(scene.storey),
         1,
-        steps,
+        theatre,
         camera.pitch > 0,
         undefined,
         // The tall halls rise as the map's middle comes to them.

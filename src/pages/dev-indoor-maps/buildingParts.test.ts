@@ -40,11 +40,22 @@ describe('the parts of the buildings', () => {
   })
 
   it('leaves the rest standing, on the lowest floors too', () => {
-    expect(whole('B')).toEqual(['08-10', '04-08', '07-agora', '07-dining', '06', '08', '04', '03', '07'])
+    expect(whole('B')).toEqual(['08-10', '04-08', '07-agora', '07-dining', '06-north', '06', '08', '04', '03', '07'])
     expect(whole('1')).toEqual(['06'])
     expect(whole('2')).toEqual(['07-dining'])
     expect(whole('3')).toEqual(['08-10', '07-agora', '07-dining', '05-low', '09', '07'])
-    expect(whole('4')).toEqual(['08-10', '04-08', '07-agora', '07-dining', '05-low', '05-east', '06', '09', '07'])
+    expect(whole('4')).toEqual([
+      '08-10',
+      '04-08',
+      '07-agora',
+      '07-dining',
+      '05-low',
+      '05-east',
+      '06-north',
+      '06',
+      '09',
+      '07',
+    ])
   })
 
   it('has all the areas convex', () => {
@@ -72,6 +83,7 @@ describe('the closed buildings by parts', () => {
     expect(surface(parts.vertices, (i) => parts.groups[i] < parts.ends)).toBeCloseTo(before, -1)
     // Few triangles reach from one building into the next.
     expect(parts.vertices.length / vertices.length).toBeLessThan(1.1)
+    // One bit each: the 33rd would open and close with the first.
     expect(Math.max(...new Set(parts.groups))).toBeLessThan(32)
   })
 
