@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { stakeOrder } from '../../core/fieldwork'
 import { indexOf, type StopId } from '../../core/trip'
 import { campSetup } from '../camp'
+import { kneelAtCamp, michaelStyle } from '../rider'
 import { disposeScene, group } from '../shapes'
+import { mower, placeMower } from '../vehicle'
 import { equipment } from './gear'
 import { gear } from './gear.generated'
 
@@ -88,6 +90,30 @@ describe('Campsite', () => {
       update('spam', 4, stakeOrder(indexOf('spam')), time < 396, 0, time, true)
       expect(flames.visible).toBe(time < 396)
       expect(object('Fried slices').visible).toBe(time < 396)
+    }
+    disposeScene(root)
+  })
+
+  it('follows the active outfit when seeking between the solo and snow camps', () => {
+    const root = new T.Group()
+    const red = mower(root, false)
+    const site = campSetup(root, red.root)
+    const lamp = site.camp.getObjectByName('Headlamp')!
+    site.camp.position.set(-3.61, 0, -10)
+    for (const time of [1422, 642, 1422]) {
+      const solo = time === 1422
+      const id = solo ? 'rice' : 'frozen'
+      const index = indexOf(id)
+      const outfit = michaelStyle(index, time)
+      placeMower(red, solo ? 'beatty' : 'summit', 10, 0, 0, 0, outfit, false)
+      kneelAtCamp(red.parts, site.camp, 4, time)
+      site.update(id, 4, stakeOrder(index), false, time, time, true)
+      root.updateMatrixWorld(true)
+      expect(lamp.visible).toBe(true)
+      const head = red.parts[outfit].head
+      expect(lamp.getWorldPosition(new T.Vector3()).distanceTo(head.getWorldPosition(new T.Vector3()))).toBeLessThan(
+        1e-6,
+      )
     }
     disposeScene(root)
   })

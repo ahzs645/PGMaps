@@ -92,6 +92,28 @@ describe('replay drawing', () => {
     }
   })
 
+  it('aims the software headlight at the mower target on bends and switches it off in daylight', () => {
+    vi.mocked(detail.softwareGraphics).mockReturnValue(true)
+    const view = createView(box, null, null, 'own', vi.fn())
+    const run = freshRun()
+    try {
+      // Opposite bends on the summit and along the river, then back to daylight.
+      for (const replay of [606, 846, 159]) {
+        view.update({ run, settings, replay }, replay * 1000)
+        const lamp = scene.children.find((n) => n instanceof T.SpotLight)!
+        const road = scene.getObjectByName('Road')!.children[0] as T.Mesh<T.BufferGeometry, T.ShaderMaterial>
+        const { uniforms } = road.material
+        if (replay === 159) expect(uniforms.lamp.value.y).toBeLessThan(-500)
+        else {
+          expect(uniforms.lamp.value).toEqual(lamp.position)
+          expect(uniforms.lampDirection.value).toEqual(lamp.target.position.clone().sub(lamp.position).normalize())
+        }
+      }
+    } finally {
+      view.dispose()
+    }
+  })
+
   it('converts the current road when the live renderer fails after a stage change', () => {
     vi.mocked(detail.softwareGraphics).mockReturnValue(true)
     vi.mocked(rideEngine).mockReturnValue({ render: vi.fn(), dispose: vi.fn() })

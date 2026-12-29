@@ -18,7 +18,7 @@ const vertex = `
   varying vec3 tint;
   varying float haze;
   varying vec3 pos;
-  uniform vec3 ambientSky,ambientSoil,sun,sunlight,lamp,fire;
+  uniform vec3 ambientSky,ambientSoil,sun,sunlight,lamp,lampDirection,fire;
   uniform float fog;
   void main(){
     #ifdef ROAD
@@ -48,8 +48,8 @@ const vertex = `
       tint=color*c;
     #endif
     if(lamp.y>-500.){
-      vec3 dp=lamp-pos;
-      float beam=smoothstep(.72,.92,dot(normalize(dp),normalize(vec3(0.,.27,1.))));
+      vec3 dp=pos-lamp;
+      float beam=smoothstep(.72,.92,dot(normalize(dp),lampDirection));
       tint+=color*vec3(1.,.85,.58)*beam*(fog>.008?10.:34.)/(6.+dot(dp,dp));
     }
     if(fire.y>-500.){
@@ -110,6 +110,7 @@ export function lightMaterials(scene: T.Scene, points: Contacts) {
     sunlight: { value: new T.Color() },
     sun: { value: new T.Vector3() },
     lamp: { value: new T.Vector3() },
+    lampDirection: { value: new T.Vector3() },
     fire: { value: new T.Vector3() },
     fog: { value: 0 },
     mist: { value: new T.Color() },
@@ -170,8 +171,10 @@ export function lightMaterials(scene: T.Scene, points: Contacts) {
       shadows?.cast(uniforms.sun.value, sun.intensity / 3.2)
       uniforms.mist.value.copy(fog.color)
       uniforms.fog.value = fog.density
-      if (lamp.visible) uniforms.lamp.value.copy(lamp.position)
-      else uniforms.lamp.value.set(0, -1e3, 0)
+      if (lamp.visible) {
+        uniforms.lamp.value.copy(lamp.position)
+        uniforms.lampDirection.value.subVectors(lamp.target.position, lamp.position).normalize()
+      } else uniforms.lamp.value.set(0, -1e3, 0)
       if (fire.visible) uniforms.fire.value.copy(fire.position)
       else uniforms.fire.value.set(0, -1e3, 0)
     },

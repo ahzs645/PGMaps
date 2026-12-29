@@ -103,7 +103,11 @@ function firewood() {
 // The snow-camp close-up shows Michael cooking by headlamp. Keep the
 // accessory in camp so it disappears with the scene on resuming the ride.
 export function headlamp(camp: T.Group, material: T.Material, glow: T.Material, mower?: T.Group) {
-  const head = mower?.getObjectByName('first')?.getObjectByName('Head')
+  // Each outfit owns a separate skeleton. Hidden heads keep their last pose.
+  const riders = mower?.children.flatMap((rider) => {
+    const head = rider.getObjectByName('Head')
+    return head ? [{ rider, head }] : []
+  })
   const strap = new Shapes()
   strap.ring(black, [0, 0.081, 0.008], 0.133, 0.012, [halfPi, 0, 0], [1, 1, 1.42])
   strap.soft(black, [0, 0.076, -0.138], [0.111, 0.069, 0.055], 0.015)
@@ -114,6 +118,7 @@ export function headlamp(camp: T.Group, material: T.Material, glow: T.Material, 
   lens.oval(0xfffce8, [0, 0.07, -0.181], [0.031, 0.031, 0.012])
   lens.mesh('Lens', lamp, glow).castShadow = false
   return (id: StopId, dark: boolean) => {
+    const head = riders?.find(({ rider }) => rider.visible)?.head
     lamp.visible = dark && (id === 'frozen' || id === 'rice') && !!head
     if (lamp.visible && head) {
       camp.updateWorldMatrix(true, false)
