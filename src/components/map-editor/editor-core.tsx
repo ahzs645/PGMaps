@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react'
 import { Camera } from 'lucide-react'
 import type { MapMouseEvent } from 'maplibre-gl'
 import { useMap } from '@/components/ui/map-context'
-import { cn } from '@/lib/utils'
 import { MarkerGlyph } from './iconify'
 import { MarkerTypes } from './catalog'
 import type { LngLat, MarkerStyle } from './document'
@@ -58,12 +57,10 @@ const pointPaths: Record<string, string> = {
 export function EditorMarkerView({
   style: m,
   label = '',
-  selected = false,
   small = false,
 }: {
   style: MarkerStyle
   label?: string
-  selected?: boolean
   small?: boolean
 }) {
   const { type: t, color1: fill, color2: ink, border } = m
@@ -83,7 +80,7 @@ export function EditorMarkerView({
   const badge = t === 'badge'
   return (
     <div
-      className={cn('lab-marker', selected && 'is-picked')}
+      className="lab-marker"
       data-marker={t}
       style={{
         color: ink,
@@ -176,7 +173,7 @@ export function EditorMarkerView({
       )}
       {label && !badge && (
         <span
-          className="absolute left-1/2 top-full mt-1 max-w-44 -translate-x-1/2 truncate rounded bg-white/95 px-1.5 py-0.5 text-xs font-semibold"
+          className="lab-marker-label absolute left-1/2 top-full mt-1 max-w-44 -translate-x-1/2 truncate rounded bg-white/95 px-1.5 py-0.5 text-xs font-semibold"
           style={{ color: m.labelColor }}
         >
           {label}

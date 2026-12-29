@@ -165,9 +165,9 @@ export function Overlay({ ed }: { ed: MapEditorController }) {
   }, [map, v.focus])
   if (!map) return null
   const project = (pt: LngLat) => map.project(pt)
-  const active = (key: string) =>
-    ed.selection.includes(key) ||
-    (!ed.selection.length && v.showStory && meta.template !== 'classic' && ed.article?.links.includes(key))
+  // A section can highlight several places without selecting them for editing.
+  const linked = (key: string) =>
+    !ed.selection.length && v.showStory && meta.template !== 'classic' && ed.article?.links.includes(key)
   const handles = editable && selected && 'points' in selected ? selected : null
   const frame = v.focus ? areaOutline({ type: 'rectangle', points: v.focus }) : null
   const sketch = drawing === 'areas' || drawing === 'paths' || drawing === 'focus'
@@ -194,14 +194,12 @@ export function Overlay({ ed }: { ed: MapEditorController }) {
               <g
                 key={a.id}
                 data-area={a.type}
+                data-highlight={ed.selection.includes(a.id) || linked(a.id)}
                 pointerEvents={drawing ? 'none' : 'visiblePainted'}
                 className="cursor-pointer"
                 onClick={(e) => ed.select(a, e.shiftKey)}
               >
                 <Area a={a} d={d} />
-                {active(a.id) && (
-                  <path d={d} fill="none" stroke="#2386f4" strokeWidth={a.width + 3} strokeOpacity=".48" />
-                )}
               </g>
             )
           })}
@@ -210,9 +208,9 @@ export function Overlay({ ed }: { ed: MapEditorController }) {
             <g
               key={p.id}
               data-path={p.type}
+              data-highlight={ed.selection.includes(p.id) || linked(p.id)}
               pointerEvents={drawing ? 'none' : 'visiblePainted'}
               className="cursor-pointer"
-              style={active(p.id) ? { filter: 'drop-shadow(0 0 3px #3086ff)' } : undefined}
               onClick={(e) => ed.select(p, e.shiftKey)}
             >
               <Path p={p} pts={p.points.map(project)} />
@@ -272,12 +270,16 @@ export function Overlay({ ed }: { ed: MapEditorController }) {
             onDragEnd={({ lng, lat }) => ed.update(m, { lngLat: [lng, lat] })}
           >
             <MarkerContent>
-              <button type="button" aria-label={'Select ' + nameOf(m)} className="block text-left">
-                <EditorMarkerView
-                  style={{ ...m, imageUrl: assetURL(s, m.imageUrl) }}
-                  label={m.label}
-                  selected={active(m.id)}
-                />
+              <button
+                type="button"
+                aria-label={'Select ' + nameOf(m)}
+                aria-pressed={ed.selection.includes(m.id)}
+                data-highlight={linked(m.id)}
+                data-anchor={anchored(m.type) ? 'bottom' : 'center'}
+                className="lab-marker-button relative block text-left"
+              >
+                <EditorMarkerView style={{ ...m, imageUrl: assetURL(s, m.imageUrl) }} label={m.label} />
+                {ed.selection.includes(m.id) && <span aria-hidden className="lab-anchor lab-no-export" />}
               </button>
             </MarkerContent>
           </MapMarker>
@@ -306,10 +308,7 @@ export function Overlay({ ed }: { ed: MapEditorController }) {
                 }}
               >
                 <MarkerContent>
-                  <span
-                    className="block size-3.5 cursor-grab rounded-full border-2 border-white bg-blue-600 shadow"
-                    title={'Vertex ' + (i + 1)}
-                  />
+                  <span className="lab-anchor lab-no-export block cursor-grab" title={'Vertex ' + (i + 1)} />
                 </MarkerContent>
               </MapMarker>
             )),
