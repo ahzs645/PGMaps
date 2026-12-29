@@ -346,8 +346,7 @@ browser for each hill (`pgmaps-ski-hills-map-options-<hill>`): a hill's band mea
   _Elevation band (e.g. treeline)_, the custom filter named by its own values (_Steep N–E slopes_), _Low-angle
   terrain_ and _Sun and shade_ (now, or a time of day; the ground's shadows only). It lies over the glades and the
   groomed snow and under the slow zones, trees, lines and names (`SKI_TERRAIN_BELOW`), and is only mounted while a
-  kind is chosen. Its key is in the legend with what it is not: not an avalanche forecast, and no substitute for
-  avalanche training.
+  kind is chosen. Its key is in the legend, without a note under it (the owner's choice, 29 December 2026).
 - **The elevation band** starts at the hill's own (`terrainBand` in `hills.ts`): Revelstoke about the alpine, 1,900
   to 2,350 m; Hart, 50 m high and far below any treeline, its whole height (700 to 775 m). Both are approximate,
   read from the hill's heights, not surveyed. The legend names the band while it is the hill's.

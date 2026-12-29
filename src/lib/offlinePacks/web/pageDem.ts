@@ -10,10 +10,8 @@ import { demForPage, packDem, type DemSource } from '../webPacks'
 /** The pack's elevation tiles as a map DEM (z ≤ 12, 256-pixel Terrarium PNGs). */
 export const PACK_DEM: DemSource = packDem(TERRAIN_ATTRIBUTION)
 
+/** Whether this page's code loaded with the browser offline. */
 const openedOffline = typeof navigator !== 'undefined' && navigator.onLine === false
-
-/** True when this page's code loaded with the browser offline. */
-export const pageOpenedOffline = () => openedOffline
 
 /** `own` while online; `PACK_DEM` when the page opened offline. */
 export function pageDem<T extends DemSource>(own: T): T | DemSource {
