@@ -36,7 +36,7 @@ const heights = (faces: Face[]) => faces.flatMap(({ corners }) => corners.map((c
 
 it('shows on the map only the halls that stand on their floor, and not the ceilings of cut rooms', () => {
   const hanging = halls
-    .filter((one) => !one.walkOnly)
+    .filter((one) => !one.walkOnly && !one.shows)
     .flatMap((one) =>
       Object.entries(one.floors)
         .filter(([floor]) => /^[1-5]$/.test(floor) && !one.parts.some(({ shape }) => shape === 'raise'))

@@ -2159,6 +2159,7 @@ Not drawn, because no photograph lets us measure them: the inside of the Agora, 
 and furniture. The Winter Garden, Student Street and the hallways 07-203 have their ceilings, which show only from below.
 The other halls leave theirs out. The map draws a hall only when something of it is within 1.7 m of the floor (`stands` in
 `hallMesh.ts`). A ceiling, or a wall over an opening, hangs from walls that the map cuts, so it would float over the rooms.
+What comes with a theatre's steps (`shows`) stands on those, however high.
 The walk has them. A test lists them.
 
 `room-names.json` calls 07-141 "Student Services Street", from the letters over its south counter. "Student Street"

@@ -84,8 +84,8 @@ export function* hallMeshSteps(
       if (part.shape === 'raise' && (!part.floors || part.floors.includes(floor)))
         for (const face of raisedWalls(part.area, part.to, yield* uprights(hall)))
           faces.push({ ...face, material: part.material })
-    // The walk through the rooms has the walls that it hangs from.
-    if (!stands(faces, base - ground.floor1 - shift)) continue
+    // The walk through the rooms has the walls that it hangs from. What comes with a theatre's steps stands on those.
+    if (!hall.shows && !stands(faces, base - ground.floor1 - shift)) continue
     // Glass last, over what is behind it.
     faces.sort((a, b) => Number(a.cover < 1) - Number(b.cover < 1))
     pieces.push({ hall, shift, faces })
