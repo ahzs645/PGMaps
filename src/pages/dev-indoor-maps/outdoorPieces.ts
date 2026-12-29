@@ -9,6 +9,7 @@ import { bridges } from './bridgeDecks'
 import campusGround from './campus-ground.json'
 import { ball, courtyardPieces, courtyardPlaces, LAMP_HEIGHT, lampPosts, lantern } from './courtyard'
 import { arbour, bridge, rotaryPavilion, sculpture } from './gardenPieces'
+import type { Dug } from './groundOver'
 import { hillWall, type HillWall } from './hillWall'
 import type { Frame } from './mapFloors'
 import pieces from './outdoor-pieces.json'
@@ -135,6 +136,26 @@ const along = ({ foot, head, steps }: Flight & { steps?: number }): XY[] =>
     return [foot[0] + (head[0] - foot[0]) * t, foot[1] + (head[1] - foot[1]) * t]
   })
 const flights = [...stairs, ...ramps]
+
+/** Metres past the ends of a piece from where one still looks at it through the ground. */
+const PAST = 8
+/**
+ * The ground round the pieces that go down into it on one side, by more than half a metre: an open floor draws them over
+ * the map and has to know what of them the ground hides. A test finds one that is missing.
+ */
+export const dugIn: readonly Dug[] = [
+  ...flights
+    .filter(({ id }) => ['neyoh-passage', 'building-20-corner', 'building-03-dock-ramp'].includes(id))
+    .map(({ foot, head }) => [foot, head]),
+  ...bridges.filter(({ id }) => ['barber-bridge', 'waterfall-bridge'].includes(id)).map(({ from, to }) => [from, to]),
+  ...walls.map(({ at, toward, tops }): [XY, XY] => {
+    const [east, north] = placed(toward)(tops.at(-1)![0], 0, 0)
+    return [at, [at[0] + east / (METRE_LAT * Math.cos((at[1] * Math.PI) / 180)), at[1] + north / METRE_LAT]]
+  }),
+].map(([from, to]) => ({
+  at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2],
+  reach: Math.hypot(...eastNorth(from, to)) / 2 + PAST,
+}))
 
 /** Where each lamp shines from: its post, the place over the ground of the glass itself, and how high that is. */
 export const lampGlasses: readonly { post: XY; at: XY; up: number }[] = [

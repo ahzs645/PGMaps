@@ -127,14 +127,24 @@ function pickAccent(hexes: string[], background: string): string {
  * brand colour.
  */
 export function deriveThemeColors(colors: string[]): ThemeColors {
-  const hex = colors.map(toHex6)
-  const long = hex.length >= 7
+  const hex = colors.map((value) => {
+    const alpha = value.match(/rgba\([^)]*,\s*([0-9.]+)\s*\)/i)?.[1]
+    const suffix =
+      alpha && Number(alpha) < 1
+        ? Math.round(Number(alpha) * 255)
+            .toString(16)
+            .padStart(2, '0')
+        : value.startsWith('#')
+          ? value.slice(7)
+          : ''
+    return toHex6(value) + suffix
+  })
 
   const backgroundColor = hex[0]
   const waterColor = hex[1] ?? hex[0]
-  const roadColor = (long ? hex[3] : hex[2]) ?? hex[0]
-  const landcoverColor = (long ? (hex[5] ?? hex[4]) : hex[3]) ?? waterColor
-  const primaryColor = pickAccent(hex, backgroundColor)
+  const roadColor = hex[2] ?? hex[0]
+  const landcoverColor = hex[3] ?? waterColor
+  const primaryColor = pickAccent(hex.map(toHex6), backgroundColor)
 
   return {
     backgroundColor,

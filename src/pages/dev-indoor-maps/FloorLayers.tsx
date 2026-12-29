@@ -28,6 +28,8 @@ import type { FacilityLevel } from './facilityRoutes'
 import { floorLayer, floorReplaced, type FloorLayer } from './floorLayer'
 import type { Theatre } from './hallFrames'
 import { beside, besideWell, edgePoints, evened, floorSurround, type FloorSurround } from './floorSurround'
+import { groundOver, groundPlaces } from './groundOver'
+import { dugIn } from './outdoorPieces'
 import { tapsAt, type Tap } from './editorMapView'
 import { campusShells } from './closedBuildings'
 import { markPath } from './campusMarkIcons'
@@ -536,6 +538,8 @@ export interface WholeBuildings {
   joined?: (storey: DisplayStorey) => Float32Array
   /** The ones that stand apart, which have no floors here. */
   apart?: Float32Array
+  /** The roofs and decks under a floor, of the buildings that it opens. */
+  under?: (storey: DisplayStorey) => Float32Array
 }
 
 /** Both together. They change with the look, the year and the doors, so rarely. */
@@ -550,6 +554,37 @@ function wholeOn(whole: ReadonlyRef<WholeBuildings>, storey: DisplayStorey) {
     all = new Float32Array(parts.reduce((sum, { length }) => sum + length, 0))
     parts.reduce((at, part) => (all!.set(part, at), at + part.length), 0)
     return all
+  }
+}
+
+/** What is on the map and hides some of what stands outdoors: the roofs under a floor, and the ground there. */
+function hidesOn(map: MapGL, whole: ReadonlyRef<WholeBuildings>, { storey, frame }: DisplayFloor) {
+  const places = groundPlaces(dugIn)
+  let heights: number[] = []
+  let ground = new Float32Array()
+  let from: { under?: WholeBuildings['under']; ground?: Float32Array } = {}
+  let all: Float32Array | undefined
+  const update = () => {
+    const next = places.map((at, i) => map.queryTerrainElevation(at) || (heights[i] ?? 0))
+    if (next.every((h, i) => Math.abs(h - heights[i]) < 0.05)) return
+    heights = next
+    ground = groundOver(frame, dugIn, places, next)
+    map.triggerRepaint()
+  }
+  update()
+  map.on('idle', update)
+  return {
+    current() {
+      const { under } = whole.current ?? {}
+      if (from.ground === ground && from.under === under) return all
+      from = { under, ground }
+      const roofs = under?.(storey) ?? new Float32Array()
+      all = new Float32Array(roofs.length + ground.length)
+      all.set(roofs)
+      all.set(ground, roofs.length)
+      return all
+    },
+    stop: () => void map.off('idle', update),
   }
 }
 
@@ -618,6 +653,11 @@ function useVenueLayer(
     if (!map || !isLoaded || !scene) return
     const drawn = held.current
     const ground = whole && groundBesideFloor(map, scene, dark)
+    const hides = whole && hidesOn(map, whole, scene)
+    const stop = () => {
+      ground?.stop()
+      hides?.stop()
+    }
     const layer = floorLayer(
       `unbc-floor-${venue}-${count.current++}`,
       scene,
@@ -625,12 +665,13 @@ function useVenueLayer(
       () => standing?.current ?? undefined,
       whole && wholeOn(whole, scene.storey),
       ground?.current,
+      hides?.current,
       walls,
     )
     const current = { scene, layer, previous: drawn.get(venue)?.layer }
     map.addLayer(layer)
     drawn.set(venue, current)
-    if (!current.previous) return ground?.stop
+    if (!current.previous) return stop
     // Only a change of drawing retires a layer. Zooming back out keeps the buffers ready.
     const retire = () => {
       map.off('render', clear)
@@ -643,7 +684,7 @@ function useVenueLayer(
     }
     map.on('render', clear)
     return () => {
-      ground?.stop()
+      stop()
       retire()
     }
   }, [map, isLoaded, scene, venue, held, standing, whole, dark, walls])

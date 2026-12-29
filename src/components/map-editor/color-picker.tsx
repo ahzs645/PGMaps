@@ -23,16 +23,23 @@ export function MapColorPicker({
   placement = 'bottom',
   className,
 }: MapColorPickerProps) {
+  const alpha = value.slice(7)
+  const changeColor = (color: string) => onChange(color.slice(0, 7) + alpha)
   return (
     <ColorField
       label={title ?? 'Color'}
-      value={value}
+      value={value.slice(0, 7)}
       resettable={false}
-      presets={swatches}
+      presets={swatches.map((color) => color.slice(0, 7))}
       presetDisplay="picker"
       side={placement}
-      onChange={(color) => color && onChange(color)}
-      onPreview={onChange}
+      opacity={alpha ? parseInt(alpha, 16) / 255 : 1}
+      onOpacityChange={(amount) => {
+        const byte = Math.round(amount * 255)
+        onChange(value.slice(0, 7) + (byte === 255 ? '' : byte.toString(16).padStart(2, '0')))
+      }}
+      onChange={(color) => color && changeColor(color)}
+      onPreview={changeColor}
       swatchClassName="size-7 rounded-full border-0 ring-1 ring-border transition-transform hover:scale-110"
       className={className}
     />

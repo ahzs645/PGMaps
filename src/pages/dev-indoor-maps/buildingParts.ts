@@ -112,9 +112,9 @@ export const buildingParts: readonly BuildingPart[] = [
     ],
   },
   {
-    // It stands on the upper ground, with the link to the Agora over the edge of Floor 1.
-    id: '06',
-    floors: ['2', '3'],
+    // The north end of 06, over the stair and the lift that go up to it from Floor 1 of 07.
+    id: '06-north',
+    floors: ['1', '2', '3'],
     areas: [
       [
         [3.2, 97.9],
@@ -123,6 +123,13 @@ export const buildingParts: readonly BuildingPart[] = [
         [9.6, 109],
         [1, 103.8],
       ],
+    ],
+  },
+  {
+    // It stands on the upper ground, beside the edge of Floor 1.
+    id: '06',
+    floors: ['2', '3'],
+    areas: [
       [
         [-95, 104],
         [1, 103.8],
@@ -300,6 +307,8 @@ const OVER = 0.02
 /** Flatter than this, a face is a roof, and what it covers is closed where it is cut. */
 const ROOF = 0.3
 
+const STOREYS: readonly Floor[] = ['B', '1', '2', '3', '4']
+
 type Corner = number[]
 /** Cuts a flat shape by a plane, whose distances from its corners are given. */
 function cutBy(shape: Corner[], off: (p: Corner) => number): [Corner[], Corner[]] {
@@ -346,12 +355,13 @@ export function inParts(
   const owner = new Uint8Array(count)
   /** What takes the place of a triangle that is cut. */
   const cut = new Map<number, { shape: Corner[]; part: number }[]>()
-  const pairs: [number, number][] = []
+  /** The floors that one of two parts has and the other not. Pairs with the same ones share a group: there are 32. */
+  const between: string[] = []
   const sides: { corners: Corner[]; pair: number }[] = []
   const pairOf = (a: number, b: number) => {
-    const [low, high] = a < b ? [a, b] : [b, a]
-    const found = pairs.findIndex(([p, q]) => p === low && q === high)
-    return found < 0 ? pairs.push([low, high]) - 1 : found
+    const own = STOREYS.filter((floor) => standsWhole(a, floor) !== standsWhole(b, floor)).join()
+    const found = between.indexOf(own)
+    return found < 0 ? between.push(own) - 1 : found
   }
   const px = [0, 0, 0]
   const pz = [0, 0, 0]
@@ -429,7 +439,8 @@ export function inParts(
             if (Math.abs(a * from[9] + b * from[10] + c) > 1e-6 || Math.abs(a * to[9] + b * to[10] + c) > 1e-6) return
             if (Math.hypot(to[9] - from[9], to[10] - from[10]) < 0.05) return
             const beside = partAt((from[9] + to[9]) / 2 - 0.05 * a, (from[10] + to[10]) / 2 - 0.05 * b)
-            if (beside !== part) sides.push({ corners: [from, to], pair: pairOf(part, beside) })
+            if (STOREYS.some((floor) => standsWhole(beside, floor) !== standsWhole(part, floor)))
+              sides.push({ corners: [from, to], pair: pairOf(part, beside) })
           })
       }
       left = next
@@ -495,8 +506,8 @@ export function inParts(
       buildingParts.forEach((_, part) => {
         if (standsWhole(part, storey)) bits |= 1 << part
       })
-      pairs.forEach(([a, b], k) => {
-        if (standsWhole(a, storey) !== standsWhole(b, storey)) bits |= 1 << (buildingParts.length + k)
+      between.forEach((own, k) => {
+        if (own.split(',').includes(storey === '5' ? '4' : storey)) bits |= 1 << (buildingParts.length + k)
       })
       return bits >>> 0
     },
@@ -515,6 +526,29 @@ export function basementSlab(frame: Frame, dark: boolean, height: number) {
     }
   })
   return out
+}
+
+/**
+ * The roofs, decks and walls under the cut of a floor, of the parts that it opens. They are on the map already, and hide
+ * what stands below or behind them, like the steps under the canopy of the loading bay on Floor 2.
+ */
+export function shellUnder(
+  { vertices, groups, whole }: Pick<PartedShell, 'vertices' | 'groups' | 'whole'>,
+  storey: DisplayStorey,
+  /** The cut, and how far down to move them all, both in the vertices' own height. */
+  to: number,
+  under: number,
+) {
+  const bits = whole(storey)
+  const out: number[] = []
+  for (let i = 0; i < groups.length; i += 3) {
+    if ((bits >>> groups[i]) & 1) continue
+    const [ax, ay, az, , , , bx, by, bz, , , , cx, cy, cz] = vertices.subarray(6 * i, 6 * i + 18)
+    if (Math.min(az, bz, cz) >= to) continue
+    const low = (height: number) => Math.min(height, to) - under
+    out.push(ax, ay, low(az), 0, 0, 0, bx, by, low(bz), 0, 0, 0, cx, cy, low(cz), 0, 0, 0)
+  }
+  return Float32Array.from(out)
 }
 
 /** What of the closed exterior stands over the cut on a floor, for the floor to stay behind it. */
