@@ -1460,6 +1460,11 @@ and ramp of Floor 1. Write it again after `campus-grade.bin` or Floor 1 change:
 GRADE=write npx vitest run src/pages/dev-indoor-maps/floorGround.test.ts
 ```
 
+The change of address waits for the end of a zoom or a pan (`openGround` in `groundGrade.ts`), because every tile in view is then
+worked out and uploaded again. If the floor closes again within the same move, nothing changes. The tiles are worked out in a
+worker (`groundTiles.ts`, `groundTiles.worker.ts`), or on the page where a worker has no canvas or stops. The worker sends
+the page `campus-floor-ground.bin` before the first tile that needs it, because `standingHeight` can't wait for it.
+
 #### Doors on the closed buildings
 
 The closed buildings have a door at each of the 29 entrances that directions use. `exteriorDoors.ts` finds the

@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useAtom, useAtomSet } from '@effect/atom-react'
+import { mapSize } from '@pgmaps/geo-toolkit/map/map-size'
 import { Check, DoorOpen, Move, Plus, Undo2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useMap } from '@/components/ui/map'
@@ -276,7 +277,7 @@ export default function AccessEditLayers({
     const context = canvas.current?.getContext('2d')
     if (!map || !context || !canvas.current) return
     const under = map.getCanvas()
-    const { clientWidth: width, clientHeight: height } = under
+    const { width, height } = mapSize(map)
     if (canvas.current.width !== under.width || canvas.current.height !== under.height) {
       canvas.current.width = under.width
       canvas.current.height = under.height
