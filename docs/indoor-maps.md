@@ -1424,8 +1424,10 @@ GRADE=write npx vitest run src/pages/dev-indoor-maps/groundGrade.test.ts --updat
 **Under an open floor.** That ground reaches up to the terraces, which is up to 4 m over Floor 1, so with Floor 1 open it stood as green
 mounds behind the walls. `campus-floor-ground.bin` holds the highest the ground may be while Floor 1 is open
 (`floorGroundBuild.ts`): 0.4 m under the floor, and as high as outside within a metre of the open air, so that nothing changes
-there. The tiles have another address while it is open (`unbc-ground://open`), and lamps, signs and trees keep the ground of the
-closed campus. A test checks every room of Floor 1. Write it again after `campus-grade.bin`, Floor 1 or the buildings that it leaves standing change:
+there. Ramps count as floor too, and a hole in the floor smaller than 40 m² takes the lowest floor beside it: the ground stood
+through the ramps of Buildings 08 and 09 when only level slabs did. The tiles have another address while it is open
+(`unbc-ground://open`), and lamps, signs and trees keep the ground of the closed campus. A test checks every room, level floor
+and ramp of Floor 1. Write it again after `campus-grade.bin` or Floor 1 change:
 
 ```bash
 GRADE=write npx vitest run src/pages/dev-indoor-maps/floorGround.test.ts
@@ -2127,7 +2129,9 @@ Places where photographs and the indoor drawings differ, not corrected here:
 
 Not drawn, because no photograph lets us measure them: the inside of the Agora, the lounge 07-178, the library atrium,
 and furniture. The Winter Garden, Student Street and the hallways 07-203 have their ceilings, which show only from below.
-The other halls leave theirs out.
+The other halls leave theirs out. The map draws a hall only when something of it is within 1.7 m of the floor (`stands` in
+`hallMesh.ts`). A ceiling, or a wall over an opening, hangs from walls that the map cuts, so it would float over the rooms.
+The walk has them. A test lists them.
 
 `room-names.json` calls 07-141 "Student Services Street", from the letters over its south counter. "Student Street"
 still finds it.
@@ -2157,7 +2161,10 @@ Buildings 05, 09 and 10 open.
 
 - `buildingParts.ts` has the parts: each one's floors, and its area on the plan. The first area that holds a place wins.
   When a building gets a storey, or a storey gets its first room, change the part there. A test fails for a room whose
-  part does not have its floor.
+  part does not have its floor. `06-north` is the end of Building 06 over the stair and lift that come up from Floor 1:
+  while it was part of `06`, it stood whole over them and the stair went through its wall.
+- The graphics card has 32 numbers for the parts and the sides between them. Sides that open and close on the same floors
+  share one. A test fails when there are too many, as the 33rd would open and close with the first.
 - `inParts` gives every triangle of the closed exterior its part once, when the model is made. A roof over two parts is
   cut at the border, and gets a side down from it for when only one of the two is standing. The exterior layer then
   picks the parts by number on the graphics card (`groups` in `sceneLayers.ts` and `coloredVertexLayer.ts`). Nothing is
@@ -2173,8 +2180,21 @@ Buildings 05, 09 and 10 open.
   what you see beside the rooms. From outside, half a metre out, they only hold their depth, so the ground hides the rooms behind it and the
   floor no longer slides over the grass as the map turns. It also closes the shafts and wells that a floor's drawing
   leaves open, where the grass showed inside the building. The lines and gaps are in `floor-outlines.json`, made from the
-  rooms and slabs of each floor less the parts that stand whole. Make it again when a floor's outline changes. Its
+  rooms and slabs of each floor less the parts that stand whole. Make it again when a floor's outline changes.
+  Beside 08 and 10, whose Floor 1 is a metre higher, the sides are measured from that floor (`up`). Its
   `wells` are dug places beside a floor, where the ground's height is taken from past them.
+- Seen from the side, there was also grass under what stands higher than the floor beside it, like a ramp or the Floor 1
+  of 08. So the `gaps` of Floor 1 run on under those, and up to 0.9 m under the lower floor. They lie 0.35 m under the
+  floor beside them, whose height over the storey's lowest slab is the seventh number, in decimetres. Any lower and they
+  show past the walls outside. `floorGround.test.ts` names the cells that nothing closes.
+- What stands outdoors is drawn once more over the floor, which knows nothing of the hill or the roof in front of it. So
+  the wall that holds up a hill showed through the hill, and the dock's steps through its canopy. `hides` in `floorMesh.ts`
+  is what is on the map already, for its depth only: the ground round the pieces that go down into it (`dugIn` in
+  `outdoorPieces.ts`, `groundOver.ts`), and the roofs, decks and walls below the cut of the buildings that are open
+  (`shellUnder`). `groundOver.test.ts` fails for a piece more than 0.6 m in the ground that is not in `dugIn`.
+- `exteriorWalls` has the strips of `raised-walls.json` on Floor 1. Without them, what stands in the rooms of 08 and 10
+  showed through the outside glass.
+- The seats on a terrace of the buildings are left out while Floor 1 or the basement is open, as the terrace is gone.
 - `behindBuildings.ts` leaves out the names, lifts and marks of an open floor that are behind a standing building, and
   a click on that building does not reach the room behind it.
 - On the basement, the upper walks and the outdoor paths on them stay on show (`pathsShown`).

@@ -5,14 +5,15 @@ import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync, unzipSync } from 'fflate'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { fitCampus, original } from './alignment'
-import { partAt, standsWhole } from './buildingParts'
 import type { Campus } from './campus'
 import grid from './campus-ground.json'
 import { groundReader } from './campusGround'
-import { floorGround } from './floorGroundBuild'
+import outlines from './floor-outlines.json'
+import { floorGround, slope } from './floorGroundBuild'
 import { withOutsideNow } from './floorOutside'
 import { gradedHeight, gradeGrid, limitAt, readGrade, readLimit } from './groundLimits'
-import { packed, surveyed } from './groundGradeBuild'
+import { fill, packed, surveyed } from './groundGradeBuild'
+import { lngLat } from './mercator'
 import { mainFloorScene, venueFrame } from './mapFloors'
 import { modelRooms } from './modelNumbers'
 import { outsideOf } from './outsideGroups'
@@ -47,24 +48,15 @@ function floor1() {
     outsideOf('main'),
     'real',
   )
-  /** The flat faces of the parts that stay whole. */
-  const standing: [number, number][][] = []
-  const { positions: p, indices } = exterior
-  for (let i = 0; i < indices.length; i += 3) {
-    const k = [0, 1, 2].map((c) => 3 * indices[i + c])
-    const ups = k.map((v) => p[v + 1])
-    if (Math.max(...ups) - Math.min(...ups) > 0.01) continue
-    const [x, z] = [0, 2].map((axis) => k.reduce((sum, v) => sum + p[v + axis], 0) / 3)
-    if (standsWhole(partAt(x, z), '1')) standing.push(k.map((v) => [p[v], p[v + 2]]))
-  }
-  return { scene: mainFloorScene('1', drawing, directory, frame, false, undefined, 'plan', own), standing }
+  return mainFloorScene('1', drawing, directory, frame, false, undefined, 'plan', own)
 }
 
 let caps: Uint16Array
-/** Run with `GRADE=write` after `campus-grade.bin`, Floor 1 or the buildings that it leaves standing change. */
+let scene: ReturnType<typeof floor1>
+/** Run with `GRADE=write` after `campus-grade.bin` or Floor 1 change. */
 beforeAll(() => {
-  const { scene, standing } = floor1()
-  caps = floorGround(scene, grid.floor1, standing, frame, grade, heights)
+  scene = floor1()
+  caps = floorGround(scene, grid.floor1, grade, heights)
   if (process.env.GRADE === 'write') writeFileSync(url('campus-floor-ground.bin'), gzipSync(packed(caps), { level: 9 }))
 }, 60_000)
 
@@ -98,6 +90,86 @@ describe('the ground under an open Floor 1', () => {
     }
     expect(wrong).toEqual([])
     expect(raised).toBeGreaterThan(100)
+  })
+
+  /** Each level floor and ramp of Floor 1, its corners in cells and in metres over the floor. */
+  const surfaces = () => {
+    const { positions, indices, frame } = scene
+    const out: (readonly [number, number, number])[][] = []
+    for (let i = 0; i < indices.length; i += 3) {
+      const corners = [0, 1, 2].map((k) => {
+        const v = 3 * indices[i + k]
+        const place = cells(lngLat([positions[v] + frame.origin[0], positions[v + 1] + frame.origin[1]]))
+        return [...place, positions[v + 2] / frame.metre - grid.floor1] as const
+      })
+      const [low, high] = [Math.min, Math.max].map((take) => take(...corners.map(([, , h]) => h)))
+      if (low > -1.6 && high < 1.35 && slope(corners) <= 0.2) out.push(corners)
+    }
+    return out
+  }
+  const size = gradeGrid.columns * gradeGrid.rows
+  const around = (cell: number, reach: number) =>
+    Array.from({ length: (2 * reach + 1) ** 2 }, (_, i) => {
+      const side = 2 * reach + 1
+      return cell + (Math.floor(i / side) - reach) * columns + (i % side) - reach
+    })
+  const metres = (cell: number) => `${cell % columns},${Math.floor(cell / columns)}`
+
+  it('is under every ramp and level floor, but for the rim', () => {
+    const lowest = new Float32Array(size).fill(Infinity)
+    for (const corners of surfaces()) fill(corners, (cell, h) => (lowest[cell] = Math.min(lowest[cell], h)))
+    const wrong: string[] = []
+    lowest.forEach((height, cell) => {
+      if (height === Infinity || !(caps[cell] / 100 + gradeGrid.base - grid.floor1 > height - 0.1)) return
+      if (around(cell, 3).every((other) => lowest[other] < Infinity)) wrong.push(metres(cell))
+    })
+    expect(wrong).toEqual([])
+  })
+
+  it('is out of sight under what stands higher, like a ramp with open sides, and in every hole', () => {
+    const NONE = 0
+    const [LOW, HIGH, CLOSED, SUNK] = [1, 2, 4, 8]
+    const seen = new Uint8Array(size)
+    for (const corners of surfaces()) {
+      const high = Math.max(...corners.map(([, , h]) => h))
+      const own = high < -0.6 ? SUNK | LOW : high < 0.05 ? LOW : HIGH
+      fill(corners, (cell) => (seen[cell] |= own))
+    }
+    for (const gap of outlines['1'].gaps) {
+      const corners = [0, 2, 4].map((i) => [...cells(frame.at(gap[i] / 10, gap[i + 1] / 10)), 0] as const)
+      fill(corners, (cell) => (seen[cell] |= CLOSED))
+    }
+    // The edges run between the cells, so a cell counts when all round it are the same.
+    const under: string[] = []
+    seen.forEach((own, cell) => {
+      if (own !== HIGH || around(cell, 1).some((other) => seen[other] !== HIGH)) return
+      if (around(cell, 6).some((other) => seen[other] & LOW)) under.push(metres(cell))
+    })
+    expect(under).toEqual([])
+    // One that lies higher than the lowest slab, as the seventh number has it, must not lie over that slab.
+    const over: string[] = []
+    for (const gap of outlines['1'].gaps) {
+      const corners = [0, 2, 4].map((i) => [...cells(frame.at(gap[i] / 10, gap[i + 1] / 10)), 0] as const)
+      if (gap[6])
+        fill(corners, (cell) => void (around(cell, 1).every((c) => seen[c] & SUNK) && over.push(metres(cell))))
+    }
+    expect(over).toEqual([])
+
+    const done = new Uint8Array(size)
+    const holes: string[] = []
+    seen.forEach((own, first) => {
+      if (own !== NONE || done[first]) return
+      const hole = [first]
+      done[first] = 1
+      for (const cell of hole)
+        for (const next of [cell - 1, cell + 1, cell - columns, cell + columns])
+          if (seen[next] === NONE && !done[next]) {
+            done[next] = 1
+            hole.push(next)
+          }
+      if (hole.length > 4 && hole.length < 160) holes.push(`${metres(first)} ${hole.length}`)
+    })
+    expect(holes).toEqual([])
   })
 
   it('is as before outside the walls', () => {

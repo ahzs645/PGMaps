@@ -23,6 +23,7 @@ import { drawingColours, drawnRgb } from './presentation'
 import { roomLabel, type RoomLabel } from './roomLabels'
 import { roomArea, mainAreaSteps, type FloorDetails, type RoomAreas } from './roomAreas'
 import { stepFrontSteps } from './stepFronts'
+import raisedWalls from './raised-walls.json'
 import type { XY } from './walking'
 
 /** A floor of the main building, or a level of the Sport Centre or the Forestry Laboratory. */
@@ -357,6 +358,13 @@ export function* exteriorWallSteps(
     point(b)
     point(c)
   }
+  // Under the raised part of Floor 1, the strip from there down to the cut: what stands in its rooms showed through it.
+  if (storey === '1')
+    for (const wall of raisedWalls) {
+      const [ax, az, bx, bz] = wall.map((v) => v / 1000)
+      const [low, high] = [base - 0.02, base + RAISED_FLOOR - 0.01]
+      vertices.push(ax, az, low, bx, bz, low, bx, bz, high, ax, az, low, bx, bz, high, ax, az, high)
+    }
   // The shell follows the outside of the cladding. At an angle, the
   // gap to the inside face of the cut wall can reveal a strip of railing
   // below the slab. Continue the wall down through the slab thickness.

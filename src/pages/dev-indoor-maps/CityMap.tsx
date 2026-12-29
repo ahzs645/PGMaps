@@ -770,6 +770,7 @@ export default function CityMap({
     !outline &&
     !past &&
     (seen.inside || (!!trip && !overview) || !!step || !!stats?.tint)
+  const floor1Open = inside && !planEditor && (storeys.main === '1' || storeys.main === 'B')
   const outside = useMemo(
     () =>
       overview && outdoorRoute(overview, inside ? storeys : undefined, activeStep, inside ? (covered ?? null) : null),
@@ -979,11 +980,7 @@ export default function CityMap({
         >
           {/* Keep relief shading in Paths and slopes. Toggling it on indoor
             zooms also reloads elevation tiles at every floor transition. */}
-          <CampusGround
-            shaded={base === 'map' && !!planner}
-            dark={dark}
-            open={inside && !planEditor && (storeys.main === '1' || storeys.main === 'B')}
-          />
+          <CampusGround shaded={base === 'map' && !!planner} dark={dark} open={floor1Open} />
           <SatelliteImagery visible={base === 'satellite'} />
           {/* Before the views that frame a route, whose own camera move then has the last word. */}
           <CampusTilt flat={flat || outline || !!planEditor} flight={flight} />
@@ -1012,6 +1009,7 @@ export default function CityMap({
               fit={fit}
               floors={floors}
               onStanding={standing.keep}
+              open={floor1Open}
               onWhole={keepWhole}
               dark={dark && base === 'map'}
               upperWalk={data.upperWalk ?? editedDeck}

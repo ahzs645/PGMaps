@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { awayFrom, beam, fromHall, hallFaces, limb, raisedWalls, toHall, type Face, type Hall } from './hallFrames'
-import { eyeOf, hallRise, planOf } from './hallMesh'
+import { eyeOf, hallRise, planOf, stands } from './hallMesh'
 import { halls } from './indoorMaterials'
 import { palette } from './indoorPalette'
-import type { Frame } from './mapFloors'
+import { storeyElevation, type Frame } from './mapFloors'
 
 const hall = (parts: Hall['parts'], more: Partial<Hall> = {}): Hall => ({
   id: 'test',
@@ -19,6 +19,33 @@ const hall = (parts: Hall['parts'], more: Partial<Hall> = {}): Hall => ({
 })
 const known = { what: 'A part', material: 'glulam', source: 'A test', sure: 'high' } as const
 const heights = (faces: Face[]) => faces.flatMap(({ corners }) => corners.map((c) => c[2]))
+
+it('shows on the map only the halls that stand on their floor, and not the ceilings of cut rooms', () => {
+  const hanging = halls.flatMap((one) =>
+    Object.entries(one.floors)
+      .filter(([floor]) => /^[1-5]$/.test(floor) && !one.parts.some(({ shape }) => shape === 'raise'))
+      .filter(([floor, shift]) => {
+        const faces = hallFaces(one, floor)
+        return faces.length && !stands(faces, storeyElevation(floor as '1') - storeyElevation('1') - shift)
+      })
+      .map(([floor]) => `${one.id} ${floor}`),
+  )
+  expect(hanging).toMatchInlineSnapshot(`
+    [
+      "ceiling-walk-07 1",
+      "ceiling-hall-07 1",
+      "recess-07-cashier 1",
+      "ceiling-hall-07-east 1",
+      "ceiling-hall-07-west 1",
+      "ceiling-walk-07-south 1",
+      "ceiling-lounge-07 1",
+      "ceiling-corridor-07 1",
+      "ceiling-hall-07-band 1",
+      "ceiling-06-2 2",
+      "ceiling-06-3 3",
+    ]
+  `)
+})
 
 describe('The parts of a hall', () => {
   it('make a beam of six faces that look outwards', () => {

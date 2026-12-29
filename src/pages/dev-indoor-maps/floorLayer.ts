@@ -119,7 +119,8 @@ export interface FloorLayer extends CustomLayerInterface, FloorProjection {
  * some floors and the map's own surface would otherwise cover them, so the floor starts from a clear
  * depth buffer. In a tilted view the perimeter below the cut still hides lower flights. `standing`
  * gives what stands outdoors beside the rooms, which the floor would otherwise paint over, `whole`
- * the buildings without this floor, and `around` the ground beside it.
+ * the buildings without this floor, `around` the ground beside it, and `hides` what is on the map and in front of some of
+ * `standing`.
  */
 export function floorLayer(
   id: string,
@@ -128,6 +129,7 @@ export function floorLayer(
   standing?: () => Float32Array | undefined,
   whole?: () => Float32Array | undefined,
   around?: () => FloorSurround | undefined,
+  hides?: () => Float32Array | undefined,
   walls = exteriorWalls(shell, scene.frame, scene.storey, scene),
 ): FloorLayer {
   const venue = venueOf(scene.storey)
@@ -172,6 +174,7 @@ export function floorLayer(
         scene.look?.halls && focus(map),
         whole?.(),
         around?.(),
+        hides?.(),
       )
       dropTileSides(map)
     },
