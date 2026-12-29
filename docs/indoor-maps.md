@@ -1421,6 +1421,16 @@ Run it twice if a door moved. After changing `campus-roads.json`, run `prepare-p
 GRADE=write npx vitest run src/pages/dev-indoor-maps/groundGrade.test.ts --update
 ```
 
+**Under an open floor.** That ground reaches up to the terraces, which is up to 4 m over Floor 1, so with Floor 1 open it stood as green
+mounds behind the walls. `campus-floor-ground.bin` holds the highest the ground may be while Floor 1 is open
+(`floorGroundBuild.ts`): 0.4 m under the floor, and as high as outside within a metre of the open air, so that nothing changes
+there. The tiles have another address while it is open (`unbc-ground://open`), and lamps, signs and trees keep the ground of the
+closed campus. A test checks every room of Floor 1. Write it again after `campus-grade.bin`, Floor 1 or the buildings that it leaves standing change:
+
+```bash
+GRADE=write npx vitest run src/pages/dev-indoor-maps/floorGround.test.ts
+```
+
 #### Doors on the closed buildings
 
 The closed buildings have a door at each of the 29 entrances that directions use. `exteriorDoors.ts` finds the
@@ -1826,7 +1836,14 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   something is hidden.
 - **Curbs** (`curbPieces.ts`, `curbGround.ts`, `useCurbs.ts`) come from `campus-curbs.json`. Each is the line where its face
   meets the road, with the same points as the edge of the asphalt in `campus-roads.json`, and the curb is always on the right.
-  A test checks this: when an edge of the asphalt changes, the curb must change with it. The lines are from the aerial photo
+  A test checks this: when an edge of the asphalt changes, the curb must change with it.
+  The **bus loop** was drawn again in December 2026, from the aerial photo and street photos of July 2024. The photo was
+  first moved onto the curbs that are sure (0.20 m east, 0.19 m north), then the inside curb was read off it and one curve laid through that, whose bend
+  changes evenly, half within 6 cm. The old line stepped up to 0.77 m into the island on the west, where there is no step. Its points are 0.7 m apart, and the
+  rest of the loop has one more between every two, so that it is round from close by.
+  The path from the curb to the table is as wide to the left of its middle as to the right: 3.4 m at the walk, 3.0 m at its
+  shoulders and 0.8 m at the curb. The crushed stone lies on it and in two strips, between the concrete under the flagpoles. The ground under
+  the 0.77 m that turned from road to lawn was not measured again (`prepare-paving.py` needs the survey's files). The lines are from the aerial photo
   of 2026, checked with lidar and street photos: half are within 6 cm of the lidar and 90 % within 17 cm. Edges in deep shade
   beside buildings and under trees are less sure.
   In December 2026 each curb was fitted again as straight runs and arcs that go over into one another without a kink, within
@@ -1892,6 +1909,8 @@ idle, a height more than 3 m from the survey's under the closest light is not be
   The same file has `rails` (posts and two pipes that follow the ground), `stones` (longitude, latitude, metres across and
   high), `bollards` (longitude, latitude, height) and `hedges` (an outline and a height). They show from the year in
   `restSince`. The rails, stones and hedges were placed by the lidar survey of 2024, the bollards by a photograph.
+  `bushes` (longitude, latitude, metres across and high) are the roses on the bus loop's island. Their places are from four
+  street photos of July 2024, solved together on the flagpoles and lamps, and good to about half a metre. Their sizes are by eye.
   `redPosts` (longitude, latitude, height, width of the black foot) are the three red marker posts at Neyoh's crosswalk, from
   `redSince`. They may be there for the winter only.
 - **Fences** (`fencePieces.ts`) come from the areas in `closed-areas.json` that have a `fence`: a `kind` (`mesh`, `rails` or
@@ -2159,6 +2178,20 @@ Buildings 05, 09 and 10 open.
 - `behindBuildings.ts` leaves out the names, lifts and marks of an open floor that are behind a standing building, and
   a click on that building does not reach the room behind it.
 - On the basement, the upper walks and the outdoor paths on them stay on show (`pathsShown`).
+
+#### Faces in one place
+
+Two faces of different materials in one plane flicker as the camera moves, because the graphics card finds neither nearer.
+`facesTogether.test.ts` looks for them on the outside of the main buildings, 11, 14 and the site's buildings, and keeps those that a camera
+can see: less than 3 mm apart and at least 0.03 m² in common. The ones known are in `faces-together.json`. A new one fails the test. To put one right,
+move or cut one of the two faces. Then write the list again, which should only get shorter:
+
+```bash
+FACES=write npx vitest run src/pages/dev-indoor-maps/facesTogether.test.ts
+```
+
+It looks at shapes, not at pictures: it does not see a texture that changes with the zoom, an open floor's own drawing, or
+ground that comes through a wall (the test of `campus-floor-ground.bin` looks for that under Floor 1).
 
 #### Exterior and cutaway geometry
 
@@ -4095,11 +4128,11 @@ only run along a curb: they close a stall for the count and are not drawn as pai
     At the west crossing the joints were traced on the photo of 2023 (`joint` in `campus-paving.json`): the sidewalk, the half
     round of concrete and the fan beside it. The two paths that start there are asphalt from the edge of the concrete.
   - `campus-paving.json` says what the paving is made of: pavers and their direction, border bands, old concrete, slab joints,
-    wheel tracks, patches and cracks. `shapes` holds facts about whole shapes, by name. Only Real materials loads it.
+    wheel tracks, patches and crushed stone (`chips`). `shapes` holds facts about whole shapes, by name. Only Real materials loads it.
   - Its kind `centre` is the yellow line along the middle of Campus Ring Road, from zoom 16.5. It was traced on the aerial
     photo and breaks where trees, shade or a crossing hide the paint.
-  - Cracks are traced from the 2026 aerial photo, compared with 2023 and picked by eye. They are not complete. Where none was
-    seen, none is drawn.
+  - Cracks are not drawn. They were traced from the 2026 aerial photo until December 2026, but on the map they read as faults in
+    the drawing, as did the patches inside them.
   - The aerial and the map differ by about 0.65 m east and 0.7 m north (0.8 and 1.0 m round the Agora court). The paving is
     moved to fit the map.
   - Under the two entrance roofs of the Sport Centre the court is taken to run on to the walls. No picture shows that ground.

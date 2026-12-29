@@ -1,3 +1,5 @@
+import { followFix, startWalk as startNavigation, type Walk } from '@/lib/routeTools/hikeNavigation'
+import { cumulativeMetres } from '@/lib/routeTools/geometry'
 import { splitLeg, trackSummary, type TrackSample as Sample, type RecordingSpan } from '@/lib/fieldNotes/track'
 import { isRecordingActivity, type RecordingActivity } from '@/lib/activity/activities'
 import { fixPolicy, type FixAccuracyLevel, type FixPolicyId } from '@/lib/activity/fixPolicy'
@@ -71,14 +73,17 @@ function options() {
   }
 }
 /** What the phone buzzes for on this recording, and the planned way it follows, if any. */
+/** A saved trail association lives only in this device's recording journal. */
+export type RecordedRoute = WalkRoute & { library?: { id: string; hash: string } }
+type JournalProgress = WalkProgress & { navigation?: Walk }
 export type WalkChoice = { alerts?: WalkAlertSettings; units?: DistanceUnits }
 function walk() {
   const row = database().getFirstSync<{ route: string | null; choice: string; progress: string }>('SELECT * FROM walk')
   if (!row) return
   return {
-    route: row.route ? (JSON.parse(row.route) as WalkRoute) : undefined,
+    route: row.route ? (JSON.parse(row.route) as RecordedRoute) : undefined,
     choice: JSON.parse(row.choice) as WalkChoice,
-    progress: JSON.parse(row.progress) as WalkProgress,
+    progress: JSON.parse(row.progress) as JournalProgress,
   }
 }
 /** Recording time up to `t`, pauses left out. */
@@ -102,17 +107,35 @@ async function keepTurnBack() {
   if (delay === null || !alerts?.turnBack) await cancelTurnBack()
   else await scheduleTurnBack(alerts.turnBack, delay)
 }
-async function follow(fixes: { t: number; lon: number; lat: number }[], since: number, activity?: RecordingActivity) {
+async function follow(
+  fixes: { t: number; lon: number; lat: number; accuracy: number }[],
+  since: number,
+  activity?: RecordingActivity,
+) {
   const now = walk()
   if (!now || !fixes.length) return
   let { progress } = now
   const { alerts: settings, units } = now.choice
-  const heard = fixes.flatMap(({ t, lon, lat }) => {
+  const path = now.route?.library ? now.route.path : undefined
+  const line = path ? { points: path, distances: cumulativeMetres(path) } : undefined
+  let navigation = progress.navigation
+  const before = navigation?.warning
+  const heard = fixes.flatMap(({ t, lon, lat, accuracy }) => {
+    if (line) {
+      const prior = navigation ?? startNavigation()
+      // Match accepted fixes in timestamp order, including a delayed background batch.
+      navigation = followFix(line, prior, { point: [lon, lat], at: t, accuracy }, false, t)
+    }
     const fix = { point: [lon, lat] as [number, number], t, activeMs: activeMs(t), since }
     const step = stepWalk(progress, fix, { route: now.route, settings, units, activity })
     progress = step.progress
     return step.alerts
   })
+  if (navigation) {
+    progress.navigation = navigation
+    if (navigation.warning && !before && navigation.fix && Math.abs(Date.now() - navigation.fix.at) <= 45000)
+      heard.push({ kind: 'off-route', title: 'Off route', body: 'Stop and check your position and the trail signs.' })
+  }
   // Kept before anything is said, so an app restarted in between does not say it twice.
   database().runSync('UPDATE walk SET progress=?', JSON.stringify(progress))
   await giveAlerts(heard)
@@ -152,7 +175,8 @@ export function progress() {
   const rows = heights ?? raw
   const recorded = spans()
   const { activity, policy } = options()
-  const planned = walk()?.route
+  const saved = walk()
+  const planned = saved?.route
   const { legs, ...stats } = trackSummary(rows, recorded, Date.now())
   return {
     ...current,
@@ -161,7 +185,12 @@ export function progress() {
     activity,
     policy,
     /** The planned loop or route being followed. */
-    walk: planned && { kind: planned.kind, name: planned.name },
+    walk: planned && {
+      kind: planned.kind,
+      name: planned.name,
+      ...(planned.library ? { library: planned.library } : {}),
+    },
+    navigation: saved?.progress.navigation,
     samples: rows,
     /** The heights are the barometer's, set by the GPS. */
     barometric: !!heights,
@@ -243,7 +272,7 @@ Tasks.defineTask<{ locations: Location.LocationObject[] }>(name, async ({ data, 
         db.runSync('INSERT OR REPLACE INTO fix_pressure VALUES(?,?)', t, pressure)
       last = { t, lon, lat, accuracy: accuracy!, altitude }
       count++
-      if (written.changes) heard.push({ t, lon, lat })
+      if (written.changes) heard.push({ t, lon, lat, accuracy: accuracy! })
     }
     await quietly(() => follow(heard, since, activity))
     if (count >= recordingLimit) {
@@ -266,7 +295,7 @@ function accuracyOf(level: FixAccuracyLevel) {
   return { balanced: Balanced, high: High, highest: Highest, navigation: BestForNavigation }[level]
 }
 
-export type RecordingChoice = { activity?: RecordingActivity; policy?: FixPolicyId; walk?: WalkRoute } & WalkChoice
+export type RecordingChoice = { activity?: RecordingActivity; policy?: FixPolicyId; walk?: RecordedRoute } & WalkChoice
 
 /** Starts a recording, or resumes the paused one; a recording keeps the activity and fix policy it started with. */
 export async function startRoute(resume = false, choice: RecordingChoice = {}) {
@@ -312,7 +341,10 @@ export async function startRoute(resume = false, choice: RecordingChoice = {}) {
       pausesUpdatesAutomatically: false,
       foregroundService: {
         notificationTitle: 'PGMaps Field is recording',
-        notificationBody: 'Open Measurements to stop and save the route.',
+        notificationBody:
+          choice.walk?.library || previous?.walk?.library
+            ? 'Open Trails or Measurements to stop and save.'
+            : 'Open Measurements to stop and save the route.',
         killServiceOnDestroy: true,
       },
     })

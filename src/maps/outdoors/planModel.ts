@@ -57,6 +57,9 @@ export interface PlanWaypoint {
 }
 
 export interface PlanRoute {
+  /** Library routes already respect the portable 5,000-point item limit. */
+  fullLine?: true
+  oneWay?: string
   id: string
   name: string
   kind: RouteKind
@@ -207,7 +210,7 @@ function normalizeLinePoints(value: unknown, max: number): Array<[number, number
 function normalizeRoute(value: unknown): PlanRoute | null {
   const record = asRecord(value)
   if (!record) return null
-  const coordinates = normalizeLinePoints(record.coordinates, MAX_VERTICES_PER_LINE)
+  const coordinates = normalizeLinePoints(record.coordinates, record.fullLine === true ? 5000 : MAX_VERTICES_PER_LINE)
   if (coordinates.length < 2) return null
   const kind = ROUTE_KINDS.includes(record.kind as RouteKind) ? (record.kind as RouteKind) : 'route'
   const notes = normalizeText(record.notes, MAX_NOTES_LENGTH)
@@ -216,6 +219,8 @@ function normalizeRoute(value: unknown): PlanRoute | null {
     name: normalizeText(record.name, MAX_NAME_LENGTH),
     kind,
     coordinates,
+    ...(record.fullLine === true ? { fullLine: true as const } : {}),
+    ...(record.oneWay ? { oneWay: normalizeText(record.oneWay, 180) } : {}),
     ...(notes ? { notes } : {}),
   }
 }

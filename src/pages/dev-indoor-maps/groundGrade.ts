@@ -5,12 +5,16 @@
  * leaves others hanging. `campus-grade.bin` (`groundGradeBuild.ts`) holds, for each half metre round the
  * buildings, how low and how high the ground may be. Each tile is drawn within those as it loads, so all that
  * reads the map's ground stands on the same surface. Slopes and climbs still come from the survey (`campusGround.ts`).
+ *
+ * Under the buildings the ground goes up to the terraces. With Floor 1 open that stood up behind its walls as a bank of
+ * grass, so then `campus-floor-ground.bin` (`floorGroundBuild.ts`) keeps it below the floor.
  */
 import * as maplibregl from 'maplibre-gl'
 import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import { runCooperatively, runToCompletion, yieldToHost } from '../dev-forestry-roads/cooperative'
+import floorUrl from './campus-floor-ground.bin?url'
 import gradeUrl from './campus-grade.bin?url'
-import { gradedHeight, gradeGrid, readGrade, type Grade } from './groundLimits'
+import { gradedHeight, gradeGrid, limitAt, readGrade, readLimit, type Grade } from './groundLimits'
 
 const TILE = MAPTERHORN_DEM.tileSize
 const SOURCE_ZOOM = MAPTERHORN_DEM.maxZoom
@@ -82,7 +86,10 @@ function* gradeTileSteps(
   z: number,
   x: number,
   y: number,
+  /** The highest it may be under Floor 1, while that is open. */
+  floor?: Uint16Array,
 ): Generator<void, void> {
+  const { west, north, step } = gradeGrid
   const across = Array.from({ length: size }, (_, i) => longitude(x + (i + 0.5) / size, z))
   for (let r = 0; r < size; r++) {
     if (r % 16 === 0) yield
@@ -90,6 +97,9 @@ function* gradeTileSteps(
     for (let c = 0; c < size; c++) {
       const i = r * size + c
       heights[i] = gradedHeight(grade, across[c], lat, heights[i])
+      if (!floor) continue
+      const most = limitAt(floor, (across[c] - west) / step[0] - 0.5, (north - lat) / step[1] - 0.5)
+      if (heights[i] > most) heights[i] = most
     }
   }
 }
@@ -127,6 +137,12 @@ function once<T>(most: number, ask: (key: string) => Promise<T>) {
 }
 
 const readLimits = once(1, async (url) => readGrade(new Uint8Array(await (await fetched(url)).arrayBuffer())))
+/** Kept for `standingHeight`, which can't wait. */
+let floorLimit: Uint16Array | undefined
+const readFloor = once(1, async (url) => {
+  floorLimit = readLimit(new Uint8Array(await (await fetched(url)).arrayBuffer()))
+  return floorLimit
+})
 const readTile = once(8, async (url) => {
   const image = await createImageBitmap(await (await fetched(url)).blob(), {
     colorSpaceConversion: 'none',
@@ -143,7 +159,7 @@ const readTile = once(8, async (url) => {
   return heights
 })
 
-async function groundTile(z: number, x: number, y: number) {
+async function groundTile(z: number, x: number, y: number, open: boolean) {
   const dz = Math.max(0, z - SOURCE_ZOOM)
   const url = MAPTERHORN_DEM.tiles[0]
     .replace('{z}', `${z - dz}`)
@@ -152,19 +168,58 @@ async function groundTile(z: number, x: number, y: number) {
   const near = nearCampus(z, x, y)
   if (!dz && !near) return (await fetched(url)).arrayBuffer()
   // Without the limits the ground is still the ground.
-  const [source, limits] = await Promise.all([readTile(url), near ? readLimits(gradeUrl).catch(() => null) : null])
+  const [source, limits, floor] = await Promise.all([
+    readTile(url),
+    near ? readLimits(gradeUrl).catch(() => null) : null,
+    near && open ? readFloor(floorUrl).catch(() => undefined) : undefined,
+  ])
   const heights = dz ? enlarged(source, TILE, dz, x, y) : source.slice()
   // Several tiles come at once as the map moves, so none keeps it waiting for long.
-  if (limits) await runCooperatively(gradeTileSteps(limits, heights, TILE, z, x, y))
+  if (limits) await runCooperatively(gradeTileSteps(limits, heights, TILE, z, x, y, floor))
   await yieldToHost()
   return picture(heights)
 }
 
 const PROTOCOL = 'unbc-ground'
+const OPEN = 'open'
 maplibregl.addProtocol(PROTOCOL, (async ({ url }: { url: string }) => {
-  const [z, x, y] = url.slice(PROTOCOL.length + 3).split('/')
-  return { data: await groundTile(Number(z), Number(x), Number(y)) }
+  const [state, z, x, y] = url.slice(PROTOCOL.length + 3).split('/')
+  return { data: await groundTile(Number(z), Number(x), Number(y), state === OPEN) }
 }) as unknown as Parameters<typeof maplibregl.addProtocol>[1])
 
+const tilesOf = (open: boolean) => [`${PROTOCOL}://${open ? OPEN : 'closed'}/{z}/{x}/{y}`]
 /** Mapterhorn's ground with the campus shaped to its buildings. */
-export const CAMPUS_DEM = { ...MAPTERHORN_DEM, tiles: [`${PROTOCOL}://{z}/{x}/{y}`], maxZoom: MAX_ZOOM }
+export const CAMPUS_DEM = { ...MAPTERHORN_DEM, tiles: tilesOf(false), maxZoom: MAX_ZOOM }
+
+type GroundSource = maplibregl.RasterDEMTileSource
+const groundOf = (map: Pick<maplibregl.Map, 'getTerrain' | 'getSource'>) => {
+  const id = map.getTerrain()?.source
+  const source = id && map.getSource<GroundSource>(id)
+  return source && source.tiles?.[0]?.startsWith(PROTOCOL) ? source : undefined
+}
+
+/**
+ * Takes the ground out from under Floor 1, or puts it back. The tiles on the map stay until their new ones are there.
+ * The ground under the middle of the map can fall by a storey, and the camera stands on it, so it keeps its height
+ * until the next move, whose end finds the ground again without anything on the screen moving.
+ */
+export function openGround(map: maplibregl.Map, open: boolean) {
+  const source = groundOf(map)
+  const tiles = tilesOf(open)
+  if (!source || source.tiles[0] === tiles[0]) return
+  if (map.getCenterClampedToGround()) {
+    map.setCenterClampedToGround(false)
+    map.once('movestart', () => map.setCenterClampedToGround(true))
+  }
+  source.setTiles(tiles)
+}
+
+/** The closed campus's ground at a place, for what stands on it. Nothing where an open floor has taken it away. */
+export function standingHeight(map: maplibregl.Map, at: readonly [lng: number, lat: number]) {
+  if (floorLimit && groundOf(map)?.tiles[0] === tilesOf(true)[0]) {
+    const { west, north, step } = gradeGrid
+    if (!Number.isNaN(limitAt(floorLimit, (at[0] - west) / step[0] - 0.5, (north - at[1]) / step[1] - 0.5)))
+      return undefined
+  }
+  return map.queryTerrainElevation([at[0], at[1]]) ?? undefined
+}

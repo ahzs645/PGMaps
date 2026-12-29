@@ -1,4 +1,5 @@
 import { LegendSections } from '@/components/ui/legend-sections'
+import type { LegendEntry } from '@/lib/mapApps/legend'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react'
 import { readShareLink, SHARE_FRAGMENT } from '@/lib/share/envelope'
 import { readSkiRoute, type SharedSkiRoute } from '@/lib/share/skiRoute'
@@ -16,7 +17,6 @@ import { MapControls } from '@/components/ui/map-controls'
 import {
   FilterChipGroup,
   InlineAlert,
-  LegendItem,
   MapLegendPanel,
   MapSidebarShell,
   SearchInput,
@@ -1366,17 +1366,12 @@ function SkiHillMap({
           ].join(', '),
     table: bare ? undefined : table,
   } satisfies Partial<ComponentProps<typeof MapSectionLayout>>
-  const ratingSwatch = ({ label }: { label: string }) => {
+  const ratingSwatch = ({ label, symbol }: LegendEntry) => {
+    if (symbol === 'no-go') return <RatingBadge rating="intermediate" closed />
     const rating = RATINGS.find((r) => r.label === label)
     return rating ? <RatingBadge rating={rating.id} /> : undefined
   }
-  const closedKey = report && (
-    <LegendItem
-      color={RATINGS[1].color}
-      swatch={<RatingBadge rating="intermediate" closed />}
-      label={`Closed on ${reportDate(report)}`}
-    />
-  )
+  const closedOn = report ? reportDate(report) : undefined
 
   if (onTrailMap)
     return (
@@ -1462,9 +1457,13 @@ function SkiHillMap({
                     // Closed until asked for: the foot of the picture under it is the base, where the lifts start.
                     defaultCollapsed
                     className="md:max-h-[calc(100%-13rem)]"
+                    contentClassName="space-y-2"
                   >
-                    <LegendSections sections={skiLegend(shown, !!route, floodlights)} swatch={ratingSwatch} />
-                    {closedKey}
+                    <LegendSections
+                      sections={skiLegend(shown, !!route, floodlights, closedOn)}
+                      swatch={ratingSwatch}
+                      alignLabels
+                    />
                   </MapLegendPanel>
                 )
               }
@@ -1665,9 +1664,13 @@ function SkiHillMap({
               defaultCollapsed="mobile"
               // Clear of the map's own buttons above it, however short the window.
               className="md:max-h-[calc(100%-22.75rem)]"
+              contentClassName="space-y-2"
             >
-              <LegendSections sections={skiLegend(hill, !!route, floodlights)} swatch={ratingSwatch} />
-              {closedKey}
+              <LegendSections
+                sections={skiLegend(hill, !!route, floodlights, closedOn)}
+                swatch={ratingSwatch}
+                alignLabels
+              />
               {terrainKind && (
                 <SkiTerrainLegend
                   options={mapOptions}

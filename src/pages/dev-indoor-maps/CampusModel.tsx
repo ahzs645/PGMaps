@@ -42,7 +42,7 @@ import { deckLayers, doorStrip, walkLayer, type DeckWalk, type DoorWalk } from '
 import { emptyShell, withOutside } from './outside'
 import { outsideOf } from './outsideGroups'
 import { buildingLookAtom, useBuildingMaterials, useMaterialsComing } from './state/buildingLook'
-import { CAMPUS_DEM } from './groundGrade'
+import { CAMPUS_DEM, openGround, standingHeight } from './groundGrade'
 import type { CampusMark } from './campusMarks'
 import { CURBS_FROM, useCurbs } from './useCurbs'
 import type { Walking, XY } from './walking'
@@ -50,8 +50,14 @@ import type { Walking, XY } from './walking'
 /**
  * Keep Mapterhorn terrain for placement even when drawings hide its relief shading.
  * Shadows from the smoothed ground can resemble walls through a cutaway.
+ * `open` is whether Floor 1 is, whose rooms are lower than the ground under the closed buildings.
  */
-export function CampusGround({ shaded, dark }: { shaded: boolean; dark: boolean }) {
+export function CampusGround({ shaded, dark, open }: { shaded: boolean; dark: boolean; open: boolean }) {
+  const { map, isLoaded } = useMap()
+  useEffect(() => {
+    // After the ground's own effects, which start it closed again for another style or for the dark.
+    if (map && isLoaded) openGround(map, open)
+  }, [map, isLoaded, dark, open])
   return (
     <MapTerrain
       id="unbc-ground"
@@ -121,7 +127,7 @@ function useShellGround(frame: Frame) {
     if (!map || !isLoaded || sample?.frame === frame) return
     const read = () => {
       if (map.isMoving() || !map.getTerrain()) return
-      const ground = shellGround(campusShells.main, frame, (at) => map.queryTerrainElevation(at))
+      const ground = shellGround(campusShells.main, frame, (at) => standingHeight(map, at) ?? null)
       if (ground) {
         map.off('idle', read)
         setSample({ frame, ground })
@@ -227,7 +233,7 @@ function useCourtyard(frame: Frame, dark: boolean, onStanding: OnStanding, left?
     let heights: number[] = []
     const update = () => {
       // Until the terrain there arrives, the survey's height.
-      const next = standingPlaces.map((at, i) => map.queryTerrainElevation(at) || heights[i] || standingGrounds[i])
+      const next = standingPlaces.map((at, i) => standingHeight(map, at) || heights[i] || standingGrounds[i])
       const slack = groundSlack(map.getZoom(), map.getCenter().lat)
       if (next.every((h, i) => Math.abs(h - heights[i]) < slack)) return
       heights = next
@@ -275,7 +281,7 @@ function useThings(
       const next: (number | undefined)[] = []
       for (const [i, at] of places.entries()) {
         if (i % 64 === 0) yield
-        const height = map!.queryTerrainElevation(at) || known.current.get(keys[i])
+        const height = standingHeight(map!, at) || known.current.get(keys[i])
         if (height !== undefined) known.current.set(keys[i], height)
         next.push(done ? height : likelyGround(height, beside[i]))
       }
@@ -417,7 +423,7 @@ function useExterior(
         mesh.frame,
         mesh.walk.upperWalk,
         mesh.base,
-        (at) => map.queryTerrainElevation(at),
+        (at) => standingHeight(map, at) ?? null,
         mesh.walk.dark,
         () => {
           if (!walkShown?.current) return 0
@@ -612,11 +618,11 @@ function Model({
       const deck = deckElevation(ground?.base)
       const next = walks.map(({ path, storey, onDeck, rise = 0, sill, ramp }) => {
         if (ramp) {
-          const foot = map.queryTerrainElevation(ramp.approach.start) || deck - ramp.approach.rise
+          const foot = standingHeight(map, ramp.approach.start) || deck - ramp.approach.rise
           return foot + (deck + 0.01 - foot) * ramp.fraction
         }
         if (onDeck) return deck + rise + 0.01
-        return z ? map.queryTerrainElevation(path[0]) || sill : -terrainOffset(venueOf(storey), 0)
+        return z ? standingHeight(map, path[0]) || sill : -terrainOffset(venueOf(storey), 0)
       })
       if (next.every((h, i) => h === heights[i])) return
       heights = next
