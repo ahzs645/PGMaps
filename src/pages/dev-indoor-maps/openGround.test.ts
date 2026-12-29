@@ -6,9 +6,15 @@ vi.mock('maplibre-gl', () => ({ addProtocol: () => {} }))
 const CLOSED = 'unbc-ground://closed/{z}/{x}/{y}'
 const OPEN = 'unbc-ground://open/{z}/{x}/{y}'
 
-function fakeMap(moving: boolean) {
+function fakeMap(moving: boolean, { height = 765, listed = true } = {}) {
   const heard = new Map<string, Set<() => void>>()
-  const source = { tiles: [CLOSED], setTiles: (tiles: string[]) => void (source.tiles = tiles) }
+  const options = { tiles: [CLOSED] }
+  const source = {
+    // MapLibre has these only once the source has loaded.
+    tiles: listed ? [CLOSED] : undefined,
+    serialize: () => options,
+    setTiles: (tiles: string[]) => void (source.tiles = options.tiles = tiles),
+  }
   let clamped = true
   return {
     source,
@@ -20,6 +26,7 @@ function fakeMap(moving: boolean) {
     getTerrain: () => ({ source: 'ground' }),
     getSource: () => source,
     getCenterClampedToGround: () => clamped,
+    getCenterElevation: () => height,
     setCenterClampedToGround: (next: boolean) => void (clamped = next),
     once: (name: string, listener: () => void) => heard.set(name, (heard.get(name) ?? new Set()).add(listener)),
     off: (name: string, listener: () => void) => heard.get(name)?.delete(listener),
@@ -36,7 +43,7 @@ const swap = (map: ReturnType<typeof fakeMap>, open: boolean) =>
 it('takes the ground away at once on a map that stands still, and the camera keeps its height', () => {
   const map = fakeMap(false)
   swap(map, true)
-  expect([map.source.tiles[0], map.clamped()]).toEqual([OPEN, false])
+  expect([map.source.serialize().tiles[0], map.clamped()]).toEqual([OPEN, false])
   map.fire('movestart')
   expect(map.clamped()).toBe(true)
 })
@@ -44,10 +51,10 @@ it('takes the ground away at once on a map that stands still, and the camera kee
 it('waits for the end of a move', () => {
   const map = fakeMap(true)
   swap(map, true)
-  expect([map.source.tiles[0], map.clamped()]).toEqual([CLOSED, true])
+  expect([map.source.serialize().tiles[0], map.clamped()]).toEqual([CLOSED, true])
   map.moving = false
   map.fire('moveend')
-  expect([map.source.tiles[0], map.clamped()]).toEqual([OPEN, false])
+  expect([map.source.serialize().tiles[0], map.clamped()]).toEqual([OPEN, false])
 })
 
 it('changes nothing where the floor opens and closes within one move', () => {
@@ -56,5 +63,17 @@ it('changes nothing where the floor opens and closes within one move', () => {
   forget?.()
   swap(map, false)
   map.fire('moveend')
-  expect([map.source.tiles[0], map.clamped()]).toEqual([CLOSED, true])
+  expect([map.source.serialize().tiles[0], map.clamped()]).toEqual([CLOSED, true])
+})
+
+it('lets the camera find the ground where the floor opens before any is there', () => {
+  const map = fakeMap(false, { height: 0 })
+  swap(map, true)
+  expect([map.source.serialize().tiles[0], map.clamped()]).toEqual([OPEN, true])
+})
+
+it('takes the ground away from a source that has not loaded yet', () => {
+  const map = fakeMap(false, { height: 0, listed: false })
+  swap(map, true)
+  expect(map.source.tiles?.[0]).toBe(OPEN)
 })

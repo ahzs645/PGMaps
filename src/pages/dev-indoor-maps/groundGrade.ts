@@ -87,10 +87,12 @@ const tilesOf = (open: boolean) => [`${PROTOCOL}://${open ? OPEN : 'closed'}/{z}
 export const CAMPUS_DEM = { ...MAPTERHORN_DEM, tiles: tilesOf(false), maxZoom: MAX_ZOOM }
 
 type GroundSource = maplibregl.RasterDEMTileSource
+/** MapLibre sets `tiles` a moment after it adds the source, but a link can open Floor 1 at once. */
+const addressOf = (source: GroundSource) => source.tiles?.[0] ?? source.serialize().tiles?.[0]
 const groundOf = (map: Pick<maplibregl.Map, 'getTerrain' | 'getSource'>) => {
   const id = map.getTerrain()?.source
   const source = id && map.getSource<GroundSource>(id)
-  return source && source.tiles?.[0]?.startsWith(PROTOCOL) ? source : undefined
+  return source && addressOf(source)?.startsWith(PROTOCOL) ? source : undefined
 }
 
 /**
@@ -99,7 +101,8 @@ const groundOf = (map: Pick<maplibregl.Map, 'getTerrain' | 'getSource'>) => {
  * held a zoom up just as the floor opened. In the 3D views tried, none of the old ground showed through the floor.
  *
  * The ground under the middle of the map can fall by a storey, and the camera stands on it, so it keeps its height
- * until the next move, whose end finds the ground again without anything on the screen moving.
+ * until the next move, whose end finds the ground again without anything on the screen moving. Before the first ground
+ * is there the camera is at 0 m, which is no height to keep: held there, it stayed 765 m under the campus.
  */
 export function openGround(map: maplibregl.Map, open: boolean) {
   if (!map.isMoving()) return swapGround(map, open)
@@ -111,8 +114,8 @@ export function openGround(map: maplibregl.Map, open: boolean) {
 function swapGround(map: maplibregl.Map, open: boolean) {
   const source = groundOf(map)
   const tiles = tilesOf(open)
-  if (!source || source.tiles[0] === tiles[0]) return
-  if (map.getCenterClampedToGround()) {
+  if (!source || addressOf(source) === tiles[0]) return
+  if (map.getCenterClampedToGround() && map.getCenterElevation()) {
     map.setCenterClampedToGround(false)
     map.once('movestart', () => map.setCenterClampedToGround(true))
   }
@@ -121,7 +124,8 @@ function swapGround(map: maplibregl.Map, open: boolean) {
 
 /** The closed campus's ground at a place, for what stands on it. Nothing where an open floor has taken it away. */
 export function standingHeight(map: maplibregl.Map, at: readonly [lng: number, lat: number]) {
-  if (floorLimit && groundOf(map)?.tiles[0] === tilesOf(true)[0]) {
+  const source = floorLimit && groundOf(map)
+  if (floorLimit && source && addressOf(source) === tilesOf(true)[0]) {
     const { west, north, step } = gradeGrid
     if (!Number.isNaN(limitAt(floorLimit, (at[0] - west) / step[0] - 0.5, (north - at[1]) / step[1] - 0.5)))
       return undefined
