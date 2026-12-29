@@ -20,6 +20,8 @@ interface Common {
   floors?: string[]
   /** For glass: how much of what is behind it is covered, from 0 to 1. */
   clear?: number
+  /** A door that is drawn shut: in the walk through the rooms one goes through it. */
+  door?: boolean
   /** The way into the hall, for what stands at one end of it. */
   inward?: number[]
   source: string
@@ -71,6 +73,11 @@ export interface Hall {
    * closed building has no wall over it.
    */
   gallery?: { height: number; areas: number[][]; open: number[] }
+  /**
+   * For the walk through the rooms: from and to along, across and up, where the closed building shows nothing. It has an
+   * outside door there, in what is now the middle of the rooms.
+   */
+  clears?: number[][]
   /** Steps of the drawing that stand higher: within `area`, what the drawing has at the first height is at the second. */
   steps?: { area: number[]; heights: number[][] }[]
   parts: HallPart[]
@@ -93,6 +100,7 @@ export interface Face {
   inward: XY
   /** 1 for what is solid. */
   cover: number
+  door?: boolean
 }
 
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -212,7 +220,8 @@ export function hallFaces(hall: Hall, floor: string): Face[] {
             const upright: XY = oneSided && Math.abs(face.normal[2]) < 0.5 ? [face.normal[0], face.normal[1]] : [0, 0]
             // A floor to walk on in the middle of the hall never goes.
             const inward: XY = part.inward ? (part.inward as XY) : part.mirror ? [0, -side] : upright
-            out.push({ ...face, material: part.material, oneSided, inward, cover: part.clear ?? 1 })
+            const { material, clear: cover = 1, door } = part
+            out.push({ ...face, material, oneSided, inward, cover, ...(door && { door }) })
           }
         }
         switch (part.shape) {

@@ -159,8 +159,10 @@ export const lowerHalls: Hall[] = [
       corner: [48.15, 13.43, 'end'],
       '09-112': [47.9, 13.32, 'corner', 'Door'],
       '09-105': [50.5, 13.43, 'corner', 'East lobby'],
-      alcove: [50.5, 11.55, '09-105'],
-      '09-107': [48.41, 10.65, 'alcove', 'Door'],
+      // Round the west end of the lobby's south wall.
+      wallEnd: [48.35, 11.99, 'corner'],
+      alcove: [50.5, 11.55, 'wallEnd'],
+      '09-107': [48.41, 10.65, 'wallEnd', 'Door'],
       door: [52.83, 11.55, 'alcove'],
       '09-106': [52.83, 10.55, 'door', 'Door'],
     },

@@ -14,7 +14,7 @@ export const isGlass = (material: string) => /glass|pane$|window$|curtain|skylig
 const isBar = (material: string) => /frame|rail|trim|silver-metal|glulam/.test(material)
 /** A bar is slender. What is wider and higher than this is a sheet behind the panes, and has holes for them as a wall has. */
 const SHEET = 1
-const isSheet = ({ from, to, low, high }: Face) => to - from > SHEET && high - low > SHEET
+export const isSheet = ({ from, to, low, high, sheet }: Face) => sheet || (to - from > SHEET && high - low > SHEET)
 /** Rooms' own walls and slabs that show in the closed exterior. The floors have better ones. */
 const isInside = (material: string) => material === 'plaster'
 
@@ -37,6 +37,8 @@ export interface Face {
   drop: number
   /** The front or side of a step over a room, which shows from under it: no wall. */
   step?: boolean
+  /** What is left of a sheet that a hall cut (`clears`), however small. */
+  sheet?: boolean
 }
 
 export function shellFaces(closed: ClosedFaces, floor: Storey): Face[] {
@@ -264,10 +266,13 @@ export function addShell(
   const low = slab - (floor === '1' ? 1 : 0) + 0.1
   const most = slab + 5
   const open = openWalls(shell, low, most)
-  shell.forEach(({ material, way, high, low: under, step }, i) => {
+  shell.forEach((face, i) => {
+    const { material, way, high, low: under, step } = face
     const glass = isGlass(material)
     const part = glass ? 'outside-glass' : 'outside'
-    if (!way || glass || step || isBar(material) || high < low || under > most) {
+    // As large as a wall, it is one: between two rooms nobody sees it.
+    const sheet = isBar(material) && isSheet(face)
+    if (!way || glass || step || (isBar(material) && !sheet) || high < low || under > most) {
       for (const shape of open[i]) faces.put(part, shape, material || 'plaster')
       return
     }
@@ -305,6 +310,7 @@ export function addShell(
           continue
         }
         paint(piece)
+        if (sheet) continue
         const lining = inner.map(([x, y, z]): Spot => [x - way[1] * 0.03 * now.by, y, z + way[0] * 0.03 * now.by])
         if (lining.length > 2) faces.put('walls', lining, 'plaster')
       }

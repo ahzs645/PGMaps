@@ -99,7 +99,8 @@ export function collector(venue: Venue, zero: number, dark: boolean) {
       }
     }
   }
-  const parts = (clear: Record<string, number>): Part[] =>
+  /** `passed` are the ones that one walks through. */
+  const parts = (clear: Record<string, number>, passed: readonly string[] = []): Part[] =>
     [...lists].map(([id, { at, tint, face }]) => ({
       id,
       positions: at.all(),
@@ -107,6 +108,7 @@ export function collector(venue: Venue, zero: number, dark: boolean) {
       lit: true,
       surface: { values: face.all(), table: indoorTable },
       ...(clear[id] && { clear: clear[id] }),
+      ...(passed.includes(id) && { passed: true as const }),
     }))
   return { put, parts }
 }

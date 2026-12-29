@@ -73,6 +73,8 @@ const isRoom = (name: string, key: number) => /^(carpet|vinyl|sealed|ceramic)/.t
 
 /** How far inside the glass of an outside window a drawing has the wall that the window is in, at most. */
 const INSIDE = 0.45
+/** The side of a post that a drawing has within a window: how deep at most, and how far off the glass. */
+const [MULLION, ASIDE] = [0.35, 0.25]
 /** How close to its own line a painted wall stands. */
 const PAINT = 0.06
 
@@ -437,11 +439,18 @@ function addWall(faces: Collector, a: Spot, b: Spot, low: number, top: Tops, mat
 /** A window as the wall from `a` to `b` has it: metres along that and heights, and how far off the wall its glass is. */
 type Hole = Pick<Window, 'from' | 'to' | 'low' | 'high'> & { deep: number }
 function holesIn(a: Spot, b: Spot, run: number, low: number, high: number, windows: Openings['windows']): Hole[] {
-  if (run < 0.05) return []
   const way = [(b[0] - a[0]) / run, (b[2] - a[2]) / run]
   const holes = [...windows([a, b])].flatMap((pane): Hole[] => {
     const deep = apart(pane, [a, b])
-    if (Math.abs(deep) > INSIDE || !parallel(pane.way, way, pane.loose ? 0.985 : undefined)) return []
+    // The window has posts of its own.
+    if (pane.loose && run < MULLION && Math.abs(deep) < ASIDE && (run < 0.05 || !parallel(pane.way, way, 0.985))) {
+      const at = ((a[0] + b[0]) * pane.way[0] + (a[2] + b[2]) * pane.way[1]) / 2
+      const inside = at > pane.from + 0.04 && at < pane.to - 0.04
+      return inside
+        ? [{ from: 0, to: run, low: Math.max(low, pane.low), high: Math.min(high, pane.high), deep: 0 }]
+        : []
+    }
+    if (run < 0.05 || Math.abs(deep) > INSIDE || !parallel(pane.way, way, pane.loose ? 0.985 : undefined)) return []
     const same = Math.sign(pane.way[0] * way[0] + pane.way[1] * way[1])
     const start = a[0] * pane.way[0] + a[2] * pane.way[1]
     const ends = [pane.from, pane.to].map((at) => (at - start) * same)
