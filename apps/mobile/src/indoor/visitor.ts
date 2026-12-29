@@ -1,9 +1,7 @@
 import { strFromU8, unzipSync } from 'fflate'
 import { fromByteArray, toByteArray } from 'base64-js'
-import { runIndoorWorker } from '@pgmaps/geo-toolkit/indoor'
 import type { Campus } from '@/pages/dev-indoor-maps/campus'
-import { readGraph } from '@/pages/dev-indoor-maps/routeGraph'
-import type { RouteWorker } from '@/pages/dev-indoor-maps/ruledRoute'
+import { visitorWorker } from '@/pages/dev-indoor-maps/visitorWorker'
 
 // The public module resolves two workers and six drawings against import.meta.url.
 // Give each an absolute URL owned by this document, including on a file: origin.
@@ -78,22 +76,5 @@ export async function openVisitor(data: string, signal: AbortSignal) {
   })
   const campus = target.campus
   if (campus?.version !== 2 || campus.manifest.id !== 'unbc') throw Error('Unsupported campus viewer.')
-  return { campus, notices, drawings, worker: routeWorker ? packagedWorker(routeWorker, routeText) : undefined }
-}
-
-/** The package's own route worker, which the web page also asks through a copy that has the campus rules in it. */
-function packagedWorker(url: string, text: string): RouteWorker {
-  return {
-    url,
-    text,
-    graph: readGraph(text),
-    async run(copy, input, signal) {
-      const script = URL.createObjectURL(new Blob([copy], { type: 'text/javascript' }))
-      try {
-        return await runIndoorWorker(() => new Worker(script, { type: 'module' }), input, signal)
-      } finally {
-        URL.revokeObjectURL(script)
-      }
-    },
-  }
+  return { campus, notices, drawings, worker: routeWorker ? visitorWorker(routeWorker, routeText) : undefined }
 }

@@ -54,10 +54,10 @@ import { withRoomNames } from '../roomNames'
 import type { Campus, Floor } from '../campus'
 import { otherWay, type PlannedTrip } from '../planTrip'
 import { visitorTrip, type VisitRequest } from '../visitorTrip'
-import { readGraph } from '../routeGraph'
+import { visitorWorker } from '../visitorWorker'
 import type { RouteWorker } from '../ruledRoute'
 import { shippedRules } from '../shippedRules'
-import { decodeOpenIndoorDrawing, runIndoorWorker } from '@pgmaps/geo-toolkit/indoor'
+import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
 import { inflated } from '@/lib/fetchJson'
 import { sha256Hex } from '@/lib/sha256'
@@ -293,19 +293,7 @@ export const routeWorkerAtom = toolRuntime
         try: async (signal): Promise<RouteWorker> => {
           if (!url) throw Error('The visitor has no route worker.')
           const text = new TextDecoder().decode(await files.bytes(url, signal))
-          return {
-            url,
-            text,
-            graph: readGraph(text),
-            async run(copy, input, stop) {
-              const script = URL.createObjectURL(new Blob([copy], { type: 'text/javascript' }))
-              try {
-                return await runIndoorWorker(() => new Worker(script, { type: 'module' }), input, stop)
-              } finally {
-                URL.revokeObjectURL(script)
-              }
-            },
-          }
+          return visitorWorker(url, text)
         },
         catch: failed,
       })

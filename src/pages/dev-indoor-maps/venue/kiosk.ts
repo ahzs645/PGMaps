@@ -6,7 +6,6 @@
  * `scripts/indoor-maps/pack-venue.mjs` bundles this file with the data it needs into the venue package, and adds
  * `drawRoute` to the visitor there. No DOM besides the worker it starts.
  */
-import { runIndoorWorker } from '@pgmaps/geo-toolkit/indoor'
 import type { Campus, Floor, StepGuide, Visitor } from '../campus'
 import { usesOutdoorPaths, type CampusMapData } from '../campusJourney'
 import { checkRules, outagesAt } from '../campusRules'
@@ -14,7 +13,7 @@ import { withLowerFloors } from '../lowerFloors'
 import type { FloorLine, Storey } from '../mapFloors'
 import { instructionRef } from '../instructionLink'
 import { planTrip } from '../planTrip'
-import { feetOf, planOf, readGraph } from '../routeGraph'
+import { feetOf, planOf } from '../routeGraph'
 import { destination, routeParams } from '../routeLink'
 import { withRoomNames } from '../roomNames'
 import type { RouteWorker } from '../ruledRoute'
@@ -26,6 +25,7 @@ import type { Walking } from '../walking'
 
 export { comingDates, dateText, spansText, todayHours, weekRows } from '../hoursText'
 export { isOpen, nextChange, writeCampusTime } from '../openHours'
+export { visitorWorker as kioskWorker } from '../visitorWorker'
 
 export const SITE = 'https://pgmaps.ahmadjalil.com/dev/indoor-maps/'
 
@@ -216,18 +216,4 @@ export type KioskVenue = ReturnType<typeof kioskVenue>
 export const kioskCampus = (campus: Campus, network: Walking): CampusMapData => ({
   ...withRoomNames(withLowerFloors(campus)),
   network,
-})
-/** The packaged route worker, by its address and its text. */
-export const kioskWorker = (url: string, text: string): RouteWorker => ({
-  url,
-  text,
-  graph: readGraph(text),
-  async run(copy, input, signal) {
-    const script = URL.createObjectURL(new Blob([copy], { type: 'text/javascript' }))
-    try {
-      return await runIndoorWorker(() => new Worker(script, { type: 'module' }), input, signal)
-    } finally {
-      URL.revokeObjectURL(script)
-    }
-  },
 })
