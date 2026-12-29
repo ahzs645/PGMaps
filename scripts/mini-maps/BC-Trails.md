@@ -11,6 +11,30 @@ The Offline Maps builder uses a stable ID per edition. The parking release is re
 
 **Keep the local edition private.** It includes Trailforks data and provincial records flagged for review. Use only the open edition when evaluating public distribution. Keep the source credits with the map and check the supplied terms before publishing. The script never uploads either file.
 
+## BC hike guide
+
+**Library → Trails → Discover BC hikes** on the website and **Field → Notes → Trails** on a phone share `src/lib/library/bc-hikes.zip`. Vite loads the guide on demand. Expo packages the same asset for Field. Its index and per-area JSON members are internal application data. Use GPX or a PGMaps list to transfer saved hikes. Mini maps have their own file format and builder.
+
+The 19 November 2026 [Hiker Atlas](https://www.hikeratlas.com/hikes/canada/british-columbia) snapshot contains 2,960 itineraries in 434 BC areas. This includes 2,415 day hikes, 175 short walks, 22 multi-day trips, 103 approaches to camp and 245 trips from camp. The builder skips 13 point-only stops and 48 repeated route keys within an area. It keeps different routes to the same destination. It reads public route data only. User tracks, photos and reviews stay on the originating service.
+
+The index and regions files in [the North America release](https://public.hikeratlas.com/routes/north-america/index.json) must match the numbered bundle. Put `index.json`, [regions.json](https://public.hikeratlas.com/routes/north-america/regions.json) and the file named by `index.json` under `bundle` (here `44610726446.bin`) together. Run from the repository root with Python, Shapely 2.1, pyproj, NumPy and rasterio. Use the release date for the snapshot. Add `--fetch-dem` on the first run to allow downloading missing Copernicus tiles.
+
+```sh
+python3 scripts/mini-maps/hiker_atlas.py /path/to/release src/lib/library/bc-hikes.zip \
+  --date 2026-11-19 --dem-cache /path/to/dem
+python3 scripts/mini-maps/hike_relief.py src/lib/library/bc-hikes.zip src/lib/library/bc-relief.zip \
+  --dem-cache /path/to/dem
+python3 scripts/mini-maps/hike_topo.py src/lib/library/bc-hikes.zip src/lib/library \
+  --dem-cache /path/to/dem
+npx vitest run src/lib/library/hikes.test.ts src/lib/library/hikeTrip.test.ts
+```
+
+Both terrain builders need tiles around the route too. Use the same `--fetch-dem` option for missing tiles. The relief builder stores a north-up 65 by 65 grid per itinerary as signed differences in metres. The topo builder divides Copernicus GLO-30 elevations into shared 64 by 64 blocks along the routes. The four `bc-topo-*.zip` archives contain 8,480 blocks for this snapshot. The app reads adjacent blocks to draw shaded relief and contour labels locally. Refresh the guide, relief and topo archives together. The tests check block coverage against the guide. The guide build flags trips sharing the uphill Grind and stops for review if it finds a substantial reverse overlap.
+
+Distances, ascent, descent and available technical grades come from the release. Short lines reported as zero kilometres use BC Albers length. Profiles sample the Copernicus GLO-30 terrain model independently, so the chart and reported climb can differ. The travel estimate uses the PGMaps hiking rate. Check the counts, sample routes and credit notices when updating.
+
+Data from Hiker Atlas and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the ODbL for OSM data. The archive includes the full Copernicus WorldDEM-30 terrain notice. Keep the notices with the data. Review [Hiker Atlas terms](https://www.hikeratlas.com/terms), redistribution permission for the compiled guide and ODbL obligations before a public release. The project code licence does not cover external datasets.
+
 ## Build on macOS
 
 Run from the folder containing `build_bc_trails.py` (`scripts/mini-maps` in PGMaps). Use Python 3.11 and Tippecanoe with PMTiles support. The sample builds used Tippecanoe 2.79.0. Install missing tools with Homebrew if needed.

@@ -10,6 +10,8 @@ import {
   LIBRARY_KINDS,
   MAX_LIST_ITEMS,
   asRecord,
+  exportedTrail,
+  readTrail,
   itemLabel,
   type LibraryItem,
   type LibraryItemInput,
@@ -51,10 +53,15 @@ function featureItems(feature: unknown, source: LibrarySource | undefined): Libr
     title,
     notes,
     tags: tagsOf(properties.tags),
+    trail: readTrail(properties.trail),
     ...((text(properties.colour) ?? text(properties.color))
       ? { colour: text(properties.colour) ?? text(properties.color) }
       : {}),
-    ...(source ? { source } : {}),
+    ...(text(properties.attribution)
+      ? { source: { ...source, attribution: text(properties.attribution) } }
+      : source
+        ? { source }
+        : {}),
   }
   const parts = (type: string, coordinates: unknown): Array<{ type: string; coordinates: unknown }> =>
     Array.isArray(coordinates) ? coordinates.map((c) => ({ type, coordinates: c })) : []
@@ -140,11 +147,23 @@ export function itemFromFieldNote(note: FieldNote, options: { pointKind?: Librar
 export function itemsFromGpx(gpx: string, at: string, source?: LibrarySource): ReadItems {
   let i = 0
   const viewpoints = new Set<FieldNote>()
+  const trails = new Map<FieldNote, LibraryItem['trail']>()
+  const credits = new Map<FieldNote, string>()
   const notes = readGpx(
     gpx,
     () => String(i++),
     at,
     (note, element) => {
+      const src = element.getElementsByTagNameNS(element.namespaceURI, 'src').item(0)
+      if (src?.parentNode === element && src.textContent?.trim()) credits.set(note, src.textContent.trim())
+      const ext = element.getElementsByTagNameNS('https://pgmaps.ca/trail/1', 'trail').item(0)
+      if (ext?.parentNode?.parentNode === element && ext.textContent && ext.textContent.length < 64000) {
+        try {
+          trails.set(note, readTrail(JSON.parse(ext.textContent)))
+        } catch {
+          /* Keep a valid GPX line even when an extension is damaged. */
+        }
+      }
       if (note.kind !== 'point') return
       const type = element.getElementsByTagNameNS(element.namespaceURI, 'type').item(0)
       if (
@@ -155,7 +174,12 @@ export function itemsFromGpx(gpx: string, at: string, source?: LibrarySource): R
     },
   )
   const items = notes.slice(0, MAX_LIST_ITEMS).map((note) => {
-    const item = itemFromFieldNote(note, { pointKind: 'waypoint', source })
+    const attribution = credits.get(note)
+    const item: LibraryItemInput = itemFromFieldNote(note, {
+      pointKind: 'waypoint',
+      source: attribution ? { ...source, attribution } : source,
+    })
+    if (trails.has(note)) item.trail = trails.get(note)
     return viewpoints.has(note) ? { ...item, tags: ['viewpoint'] } : item
   })
   return { items, skipped: Math.max(0, notes.length - MAX_LIST_ITEMS) }
@@ -217,6 +241,7 @@ export function itemsToGeoJson(items: readonly LibraryItem[], name?: string) {
         geometry: item.geometry!,
         properties: {
           name: itemLabel(item),
+          ...(item.trail ? { trail: exportedTrail(item, items) } : {}),
           kind: item.kind,
           ...(item.notes ? { notes: item.notes } : {}),
           ...(item.tags.length ? { tags: item.tags } : {}),
@@ -237,7 +262,12 @@ export function itemsToGpx(items: readonly LibraryItem[], name?: string): string
     `<name>${escapeXml(itemLabel(item))}</name>` +
     (item.notes ? `<desc>${escapeXml(item.notes)}</desc>` : '') +
     (item.source?.attribution ? `<src>${escapeXml(item.source.attribution)}</src>` : '') +
-    `<type>${item.kind === 'waypoint' && item.tags.includes('viewpoint') ? 'viewpoint' : item.kind}</type>`
+    `<type>${item.kind === 'waypoint' && item.tags.includes('viewpoint') ? 'viewpoint' : item.kind}</type>` +
+    (item.trail
+      ? '<extensions><pg:trail xmlns:pg="https://pgmaps.ca/trail/1">' +
+        escapeXml(JSON.stringify(exportedTrail(item, items))) +
+        '</pg:trail></extensions>'
+      : '')
   const parts: string[] = []
   for (const item of items) {
     const g = item.geometry

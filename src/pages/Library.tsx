@@ -115,7 +115,10 @@ export default function Library() {
   )
   const shownItems = shown.items.length || !shared ? shown.items : previewItems
 
-  const tools = useTrailWorkspace(shownItems, fit)
+  const tools = useTrailWorkspace(shownItems, fit, async () => {
+    const b = mapRef.current?.getBounds()
+    return b ? [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] : undefined
+  })
   const pointCount = tools.sketch.state.points.length
   const sources = useMemo(
     () =>
@@ -177,8 +180,8 @@ export default function Library() {
     <MapSectionLayout
       sidebar={sidebar}
       table={table}
-      mobileSnapKey={tools.active ? 'drawing' : 'viewing'}
-      mobileSnapTo={tools.active ? 'half' : undefined}
+      mobileSnapKey={tools.active ? 'drawing' : tools.expanded ? 'guide' : 'viewing'}
+      mobileSnapTo={tools.active ? 'half' : tools.expanded ? 'full' : undefined}
       desktopSidebarWidth={380}
       mobileInitialSheetState="half"
       mobilePeekTitle={tools.active ? tools.name.trim() || tools.kind : shown.label || 'Library'}

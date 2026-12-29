@@ -46,7 +46,7 @@ export interface MapSketchController {
   canUndo: boolean
   canRedo: boolean
   setCursor: (point: LngLat | null) => void
-  start: (shape: SketchShape) => void
+  start: (shape: SketchShape, points?: LngLat[]) => void
   add: (point: LngLat) => void
   finish: () => void
   undo: () => void
@@ -69,9 +69,9 @@ export function useMapSketch(initialShape?: SketchShape): MapSketchController {
     () => sketchStats(state.shape, state.points, state.mode === 'complete', state.mode === 'drawing' ? cursor : null),
     [cursor, state],
   )
-  const start = useCallback((shape: SketchShape) => {
+  const start = useCallback((shape: SketchShape, points?: LngLat[]) => {
     setCursor(null)
-    dispatch({ type: 'start', shape })
+    dispatch({ type: 'start', shape, points })
   }, [])
   const add = useCallback((point: LngLat) => dispatch({ type: 'add', point }), [])
   const finish = useCallback(() => {
@@ -127,6 +127,8 @@ export interface MapSketchLayersProps {
   color?: string
   /** A circle's outline; `/dev/interact` draws its own on phones. */
   circleOutline?: boolean
+  /** Keep the full line, labelling a sample of very large imports. */
+  labelLimit?: number
   /** Prefix of the vertex markers' test ids. */
   testId?: string
 }
@@ -143,6 +145,7 @@ export function MapSketchLayers({
   capture = true,
   color = SKETCH_COLOR,
   circleOutline = true,
+  labelLimit,
   testId = 'map-sketch',
 }: MapSketchLayersProps) {
   const features = useMemo(() => sketchFeatures(shape, mode, points, cursor), [cursor, mode, points, shape])
@@ -200,6 +203,8 @@ export function MapSketchLayers({
         visible={shape === 'circle' && features.circle.features.length > 0}
       />
       {(shape === 'circle' ? points.slice(0, 1) : points).map((point, index) => {
+        // Long imported tracks still draw every segment. Bound DOM markers on the trail editor.
+        if (labelLimit && index !== points.length - 1 && index % Math.ceil(points.length / labelLimit)) return null
         const closes = shape === 'polygon' && index === 0 && canFinish
         return (
           // Vertices are drawn only: a click on one reaches the map, which closes on the first.
@@ -264,8 +269,12 @@ export function MapSketchDraft({
   onFinish,
   color,
   testId,
+  labelLimit,
   onRemoveLast,
-}: Pick<MapSketchLayersProps, 'shape' | 'points' | 'onAdd' | 'onFinish' | 'onRemoveLast' | 'color' | 'testId'>) {
+}: Pick<
+  MapSketchLayersProps,
+  'labelLimit' | 'shape' | 'points' | 'onAdd' | 'onFinish' | 'onRemoveLast' | 'color' | 'testId'
+>) {
   const [cursor, setCursor] = useState<LngLat | null>(null)
   return (
     <MapSketchLayers
@@ -278,6 +287,7 @@ export function MapSketchDraft({
       onFinish={onFinish}
       onRemoveLast={onRemoveLast}
       color={color}
+      labelLimit={labelLimit}
       testId={testId}
     />
   )
