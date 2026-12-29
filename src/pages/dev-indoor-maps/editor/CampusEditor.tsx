@@ -71,6 +71,7 @@ type Props = {
   /** Stands in for the office editor: what a visitor sees, or a person's own entry. */
   visitor?: ReactNode
   walk: ReactNode
+  checkWalks: ComponentProps<typeof AccessEditor>['checkWalks']
   /** Opens a person's entry, with their room on the map. */
   onPerson: (slug: string) => void
   /** Brings a place on a floor into view, in the drawing's own metres. */
@@ -98,6 +99,7 @@ function Editor({
   floorOpen,
   visitor,
   walk,
+  checkWalks,
   onPerson,
   onLook,
   onFloor,
@@ -410,7 +412,7 @@ function Editor({
         doors: editor('doors'),
         offices: step === 'offices' && (visitor || <OrganizationEditor {...offices} file={groups} />),
         places: step === 'places' && <PlacesEditor {...places} file={marks} onMap={workspace.clearView} />,
-        access: step === 'access' && <AccessEditor file={access} onMap={workspace.clearView} />,
+        access: step === 'access' && <AccessEditor file={access} checkWalks={checkWalks} onMap={workspace.clearView} />,
         plan: step === 'plan' && <PlanEditor file={plan} onMap={workspace.clearView} />,
         logos: step === 'logos' && <LogosEditor file={logos} />,
         walk: step === 'walk' && walk,

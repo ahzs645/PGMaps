@@ -3,14 +3,18 @@ import { ListHeader, ResultRow } from '@/components/ui/result-list'
 import { InlineAlert, SidebarSection } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { storeyName, type Storey } from '../mapFloors'
+import { ExternalLink } from '@/components/ui/text-button'
+import { bookingPage } from '../libraryFeed'
+import { roomTimesUrl } from '../state/library'
 import { studyRooms } from '../studyRooms'
-import { useRoomTimes, useStudyMap } from '../useLibrary'
+import { useStudyPanel } from '../useLibrary'
 import { roomColour, roomName } from './liveColours'
 import { LiveDetail } from './LiveDetail'
 import { fillsOf, numberOf, outlineOf, pressedOn } from './liveRooms'
 import { nothing, type LiveContext, type LiveMode } from './modes'
 import { clockText } from './day'
-import { bookableRooms, bookingsOf, idOf, roomReading, roomStates, type RoomReading, type RoomUse } from './simulate'
+import { bookingList } from './preview'
+import { idOf, roomReading, roomStates, type RoomReading, type RoomUse } from './simulate'
 import { StateTiles } from './StateTiles'
 
 const sources = [
@@ -46,13 +50,14 @@ export function useRooms({
   // Only the main building has the Library.
   const main = building.venue === 'main'
   const live = active && main && source === 'library'
-  const library = useStudyMap(live, dark)
+  const study = useStudyPanel(live, dark)
+  const library = study.map
   const all = useMemo(
     () =>
-      bookableRooms(stats, building).map((room) => ({
+      Array.from(bookingList(stats, building, story), ([room, bookings]) => ({
         room,
         id: idOf(room),
-        bookings: bookingsOf(room, story.id === 'busy'),
+        bookings,
       })),
     [stats, building, story],
   )
@@ -132,7 +137,7 @@ export function useRooms({
           )}
         </SidebarSection>
         {live ? (
-          <LibraryRooms floor={floor} apart={apart} lookAt={lookAt} stats={stats} />
+          <LibraryRooms study={study} floor={floor} apart={apart} lookAt={lookAt} stats={stats} />
         ) : (
           <>
             <ListHeader count={here.length} noun={['room', 'rooms']} />
@@ -161,20 +166,26 @@ export function useRooms({
 
 /** The Library's real study rooms, with the free times its own booking page lists. */
 function LibraryRooms({
+  study,
   floor,
   apart,
   stats,
   lookAt,
-}: { floor: Storey; apart: boolean } & Pick<LiveContext, 'stats' | 'lookAt'>) {
-  const { data, error, status } = useRoomTimes()
+}: { study: ReturnType<typeof useStudyPanel>; floor: Storey; apart: boolean } & Pick<LiveContext, 'stats' | 'lookAt'>) {
+  const { times: data, error, stale, status } = study
   const placed = studyRooms.map((room) => ({ room, place: stats.rooms.find(({ number }) => number === room.room) }))
   const here = placed.filter(({ place }) => apart || place?.storey === floor)
   return (
     <>
-      {error && !data && (
+      {!data && (error || stale || !roomTimesUrl) && (
         <SidebarSection>
-          <InlineAlert tone="warning" title="No live times right now">
-            {error}
+          <InlineAlert
+            tone="warning"
+            title={
+              stale ? 'Availability unknown. The last check is incomplete or out of date.' : 'No live times right now'
+            }
+          >
+            <ExternalLink href={bookingPage()}>See free times at the library</ExternalLink>
           </InlineAlert>
         </SidebarSection>
       )}

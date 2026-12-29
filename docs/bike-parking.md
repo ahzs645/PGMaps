@@ -38,6 +38,12 @@ electric bikes and people living on campus, whom the census blocks here do not s
 - The building outlines are from 2014, so newer ones are missing.
 - A point is a corner or building to look near, not an exact spot.
 
+## In the labs
+
+The [labs](area-measures.md) have the minutes by calm cycling to the first sites suggested at each centre, and to the nearest
+of them all, by census block and dissemination area. Anywhere 90 minutes away or more counts as 90. None of the sites is built, so
+it is the ride there would be, not parking there is.
+
 ## Rebuilding
 
 ```bash

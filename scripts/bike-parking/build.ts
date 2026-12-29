@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import centroid from '@turf/centroid'
 import { polygon } from '@turf/helpers'
+import { areaFiles } from '../area-measures/files'
 import type { Feature, LineString, Point, Polygon } from 'geojson'
 import { chooseSites, coverage, type Doors } from '../../src/lib/bikeParking/sites'
 import type { BikeParking, Centre, Stage } from '../../src/lib/bikeParking/types'
@@ -239,6 +240,7 @@ async function buildCity(config: Config) {
   const out = join(root, 'public/data/bike-parking')
   mkdirSync(out, { recursive: true })
   writeFileSync(join(out, `${config.id}.json`), `${JSON.stringify(parking)}\n`)
+  areaFiles.bikeParking(config.id)
 }
 
 for (const id of process.argv.slice(2))

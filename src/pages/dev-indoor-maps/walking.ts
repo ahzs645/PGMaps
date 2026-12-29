@@ -2,7 +2,8 @@ import type { ApproachPacket } from './entrances'
 import { curveSection, pathCurves, revisePaths, stepsAt, type CampusPaths } from './campusPaths'
 import { applyEdits, type PathEdits } from './pathEdits'
 import { createOutdoorRouter } from '@pgmaps/geo-toolkit/indoor'
-export type XY = [number, number]
+import type { XY } from './indoorLevels'
+export type { XY } from './indoorLevels'
 type Original = { sourceId: string; name: string; originalName: string; coordinates: [number, number, number][] }
 type Edge = {
   id: string
@@ -38,7 +39,7 @@ export type TrailPacket = {
   review: Decision[]
   projection: { x_m_per_degree: number; y_m_per_degree: number }
 }
-export const distanceText = (m: number) => (m >= 1000 ? (m / 1000).toFixed(2) + ' km' : m.toFixed(1) + ' m')
+export { distanceText } from '../../lib/routeTools/indoorTiming'
 
 export type Stop = {
   id: string

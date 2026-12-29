@@ -9,7 +9,8 @@ export interface Outline {
   indices: Uint32Array
   labels: [string, number, number, number][]
 }
-export type Floor = 'B' | '1' | '2' | '3' | '4'
+import type { Floor } from './indoorLevels'
+export type { Floor } from './indoorLevels'
 export type Profile = 'walk' | 'nosteps' | 'strict'
 export type Status = 'outline' | 'loading' | 'ready' | 'failed' | 'unavailable'
 export type Place = {
@@ -41,6 +42,13 @@ export type Trip = {
   extra?: number
   /** With a guide the camera travels to the step, turned so the way ahead is up the screen. */
   show: (index?: number, guide?: StepGuide) => void
+}
+
+/** The package can still return its original walk when the local access check failed. Never use it then. */
+export class AccessCheckError extends Error {
+  constructor() {
+    super('Cannot check indoor closures for this walk. Try again before setting out.')
+  }
 }
 
 export interface Visitor {

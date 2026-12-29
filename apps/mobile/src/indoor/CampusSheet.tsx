@@ -3,12 +3,16 @@ import { useRef, useState } from 'react'
 import { Alert, Share } from 'react-native'
 import type { SymbolViewProps } from 'expo-symbols'
 import { facilityName, accessNote } from '@/pages/dev-indoor-maps/facilityRoutes'
+import { timeBreakdown } from '@/lib/routeTools/indoorTiming'
+import { instructionRow } from '@/pages/dev-indoor-maps/guideStep'
+import { offerStop, avoidLabel, issueTypes, obstacle, reviewNote, type Issue } from '@/pages/dev-indoor-maps/routeHelp'
 import { placeDescription } from '@/pages/dev-indoor-maps/modelNumbers'
 import { floorName } from '@/pages/dev-indoor-maps/campus'
 import { labelGroups, type LabelGroup } from '@/pages/dev-indoor-maps/campusMarks'
 import { placeParams } from '@/pages/dev-indoor-maps/offices'
 import {
   buildingLooks,
+  pathDetail,
   quickSearches,
   seatedFloors,
   type BuildingLook,
@@ -33,17 +37,17 @@ import {
   type OfficeRow,
   type Profile,
 } from './model'
-import { LeavingSection, StudyPanel, StudyRoomPanel, visit, WalksPanel } from './CampusPanels'
+import { LeavingSection, SimulationPanel, StudyPanel, StudyRoomPanel, visit, WalksPanel } from './CampusPanels'
 import { MARK_ICONS } from './MarkLayer'
 import type { CampusChoices } from './catalogue'
 import type { CampusController } from './useCampus'
 import type { StudyTimes } from './useStudyTimes'
-import { studyRooms } from '@/pages/dev-indoor-maps/studyRooms.ts'
+import { studyParams, studyRooms } from '@/pages/dev-indoor-maps/studyRooms.ts'
 import { RowContent } from '../components/native/RowContent'
 
 export function detail(place: Destination) {
   const level = levelOf(place)
-  if (!level) return 'Campus path'
+  if (!level) return pathDetail(destinationId(place))
   if ('key' in place) return [floorName(place.floor), placeDescription(place)].filter(Boolean).join(' · ')
   return facilityName(level.startsWith('14') ? '14' : '11') + ' · ' + levelTitle(level)
 }
@@ -66,10 +70,14 @@ const titles = {
   directions: 'Directions',
   entrances: 'Entrances',
   steps: 'Route steps',
+  sign: 'Find my way from a sign',
+  report: 'Report a problem',
+  stop: 'Washroom on the way',
   about: 'Map information',
   offices: 'Offices and services',
   here: 'At this place',
   study: 'Library study rooms',
+  live: 'Building simulation',
   room: 'Study room',
   walks: 'Walking distances',
 }
@@ -101,7 +109,13 @@ export function CampusSheet({
   const place = c.location ?? (to && levelOf(to) ? to : undefined)
   const link =
     withBase('/dev/indoor-maps/') +
-    (trip ? instructionLink(trip, c.index) : panel === 'here' && place ? '?' + placeParams(place) : '')
+    (panel === 'study'
+      ? '?' + studyParams('', study.options)
+      : trip
+        ? instructionLink(trip, c.index)
+        : panel === 'here' && place
+          ? '?' + placeParams(place)
+          : '')
   const look = choices?.look ?? 'simple'
   // The seats are drawn with the real materials, on the floors that have them.
   const seated = !c.drawing && look === 'real' && seatedFloors.has(c.level)
@@ -114,6 +128,14 @@ export function CampusSheet({
     const row = data?.offices.flatMap(({ rows }) => rows).find((other) => studyOf(other) === id)
     if (row) c.chooseOffice(row)
   }
+  const officeResults =
+    finding && c.offices.length ? (
+      <FieldGroup.Section title="Offices and people">
+        {c.offices.map((row) => (
+          <Office key={row.key} row={row} onPress={rowAction(row, c)} />
+        ))}
+      </FieldGroup.Section>
+    ) : null
   const share = () => void Share.share({ message: link }).catch((e) => Alert.alert('Unable to share', String(e)))
   return (
     <Sheet
@@ -133,12 +155,16 @@ export function CampusSheet({
             ? { label: 'Directions', onPress: () => c.open('directions') }
             : panel === 'room'
               ? { label: 'All rooms', onPress: () => c.open('study') }
-              : panel === 'steps' || panel === 'about' || (panel === 'here' && place)
+              : panel === 'steps' || panel === 'about' || panel === 'study' || (panel === 'here' && place)
                 ? { label: 'Share', onPress: share }
                 : undefined
       }
     >
-      {finding ? (
+      {panel === 'live' ? (
+        <SimulationPanel c={c} />
+      ) : panel === 'sign' || panel === 'report' || panel === 'stop' ? (
+        <TripHelp key={panel} c={c} />
+      ) : finding ? (
         <>
           <FieldGroup.Section>
             <BareRow>
@@ -195,15 +221,17 @@ export function CampusSheet({
               >
                 Walking distances
               </ListItem>
+              <ListItem
+                testID="indoor-live"
+                leading={<RowIcon name={{ ios: 'building.2', android: 'apartment' }} />}
+                trailing={<RowIcon name={ROW_ICONS.forward} tone="muted" />}
+                onPress={() => c.simulate()}
+              >
+                Live building view (simulated)
+              </ListItem>
             </FieldGroup.Section>
           ) : null}
-          {c.offices.length ? (
-            <FieldGroup.Section title="Offices and people">
-              {c.offices.map((row) => (
-                <Office key={row.key} row={row} onPress={rowAction(row, c)} />
-              ))}
-            </FieldGroup.Section>
-          ) : null}
+          {!c.roomFirst && officeResults}
           {c.marks.length ? (
             <FieldGroup.Section title="Marked on the map">
               {c.marks.map((mark) => (
@@ -250,10 +278,24 @@ export function CampusSheet({
               {!c.results ? (
                 <Text>Searching…</Text>
               ) : !c.results.length && !c.locations.length ? (
-                <Text>No matches. Try a room number, an office or a building name.</Text>
+                c.suggestion ? (
+                  <ListItem
+                    testID="indoor-suggestion"
+                    onPress={() => {
+                      if (!c.suggestion) return
+                      c.field.set(c.suggestion)
+                      c.search(c.suggestion)
+                    }}
+                  >
+                    {'Did you mean ' + c.suggestion + '?'}
+                  </ListItem>
+                ) : (
+                  <Text>{c.mapOnly ?? 'No matches. Try a room number, an office or a building name.'}</Text>
+                )
               ) : null}
             </FieldGroup.Section>
           )}
+          {c.roomFirst && officeResults}
         </>
       ) : panel === 'offices' ? (
         data?.offices.map(({ title, rows }) => (
@@ -394,6 +436,16 @@ export function CampusSheet({
               </ListItem>
             ) : null}
             {c.error ? <Text>{c.error}</Text> : null}
+            {c.contact ? (
+              <ListItem trailing={<RowIcon name={ROW_ICONS.online} />} onPress={() => visit(c.contact!.url)}>
+                {'Contact ' + c.contact.name}
+              </ListItem>
+            ) : null}
+            {c.restrictions && !routing ? (
+              <ListItem supportingText={<Supporting>{c.restrictions}</Supporting>} onPress={c.clearRestrictions}>
+                Clear trip exclusions
+              </ListItem>
+            ) : null}
           </FieldGroup.Section>
           {data?.timed || c.leaving ? <LeavingSection c={c} /> : null}
           <SlopeControl c={c} />
@@ -428,11 +480,68 @@ export function CampusSheet({
         <>
           <FieldGroup.Section>
             <ListItem
-              supportingText={<Supporting>{trip.distance + ' · ' + trip.steps.length + ' steps'}</Supporting>}
+              supportingText={
+                <Supporting>
+                  {trip.guide[0].left.time + ' · ' + trip.distance + ' · ' + trip.steps.length + ' steps'}
+                </Supporting>
+              }
               onPress={() => c.show()}
             >
               Route overview
             </ListItem>
+            <Switch label="Slower walking pace" value={c.slower} onValueChange={c.setSlower} />
+            <Text>{timeBreakdown(trip.guide[0].left, c.slower)}</Text>
+            {trip.service ? (
+              <ListItem
+                supportingText={<Supporting>{trip.service.details}</Supporting>}
+                trailing={<RowIcon name={ROW_ICONS.online} />}
+                onPress={() => visit(trip.service!.url)}
+              >
+                {trip.service.name}
+              </ListItem>
+            ) : null}
+            {trip.stop ? (
+              <ListItem supportingText={<Supporting>{trip.stop.label}</Supporting>} onPress={c.removeStop}>
+                Remove stop
+              </ListItem>
+            ) : offerStop(from, to, outside, c.index) ? (
+              <ListItem
+                testID="indoor-stop"
+                onPress={() => {
+                  c.open('stop')
+                  c.check({ washroom: true })
+                }}
+              >
+                Washroom on the way
+              </ListItem>
+            ) : null}
+            {trip.detour ? <Text>{trip.detour}</Text> : null}
+            {c.restrictions ? (
+              <ListItem supportingText={<Supporting>{c.restrictions}</Supporting>} onPress={c.clearRestrictions}>
+                Clear trip exclusions
+              </ListItem>
+            ) : null}
+            <ListItem testID="indoor-return-start" onPress={c.returnTrip}>
+              Return to start
+            </ListItem>
+            {trip.alternative ? (
+              <>
+                <Text>
+                  {[
+                    trip.alternative.current.label,
+                    trip.alternative.current.outside,
+                    trip.alternative.current.via,
+                  ].join(' · ')}
+                </Text>
+                <ListItem
+                  testID="indoor-compare"
+                  supportingText={<Supporting>{trip.alternative.detail + ' · ' + trip.alternative.via}</Supporting>}
+                  onPress={c.switchWalk}
+                >
+                  {trip.alternative.label}
+                </ListItem>
+              </>
+            ) : null}
             <ListItem onPress={() => c.open('directions')}>Edit directions</ListItem>
             {trip.notices.map((notice) => (
               <Text key={notice}>{notice}</Text>
@@ -447,17 +556,20 @@ export function CampusSheet({
             </FieldGroup.Section>
           ) : null}
           <FieldGroup.Section title="Instructions">
-            {trip.steps.map((step, i) => (
-              <ListItem
-                key={i}
-                testID={'indoor-step-' + i}
-                onPress={() => c.show(i)}
-                trailing={i === c.index ? <RowIcon name={ROW_ICONS.selected} /> : undefined}
-                supportingText={<Supporting>{step.level ? levelTitle(step.level) : 'Campus'}</Supporting>}
-              >
-                {i + 1 + '. ' + step.message}
-              </ListItem>
-            ))}
+            {trip.guide.map((step, i) => {
+              const { title, detail } = instructionRow(step)
+              return (
+                <ListItem
+                  key={i}
+                  testID={'indoor-step-' + i}
+                  onPress={() => c.show(i)}
+                  trailing={i === c.index ? <RowIcon name={ROW_ICONS.selected} /> : undefined}
+                  supportingText={detail ? <Supporting>{detail}</Supporting> : undefined}
+                >
+                  {i + 1 + '. ' + title}
+                </ListItem>
+              )
+            })}
           </FieldGroup.Section>
           <FieldGroup.Section>
             <ListItem onPress={c.end}>End directions</ListItem>
@@ -673,6 +785,83 @@ function AccessNotes({ warnings }: { warnings: string[] }) {
           ))}
         </RowContent>
       ) : null}
+    </>
+  )
+}
+
+function TripHelp({ c }: { c: CampusController }) {
+  const [issue, setIssue] = useState<Issue>('Hard to find')
+  const { trip, index, panel, preview, checking, routing } = c
+  const step = trip?.guide[index ?? 0]
+  if (!step)
+    return (
+      <FieldGroup.Section>
+        <Text>Checking this walk…</Text>
+      </FieldGroup.Section>
+    )
+  const blocked = obstacle(step)
+  const note = reviewNote(step, issue)
+  return (
+    <>
+      {panel === 'stop' ? (
+        <FieldGroup.Section>
+          <Text>{'Continue to ' + c.to?.name + ' after the stop. Both walks use your route settings.'}</Text>
+          {c.error && !checking && !preview ? (
+            <ListItem onPress={() => c.check({ washroom: true })}>Check washrooms</ListItem>
+          ) : null}
+        </FieldGroup.Section>
+      ) : panel === 'sign' ? (
+        <FieldGroup.Section title={'Keep walking to ' + c.to?.name}>
+          <BareRow>
+            <FilterSearch
+              regular
+              autoFocus
+              testID="indoor-sign"
+              prompt="Sign number or PGMaps QR link"
+              value={c.field}
+              onChange={c.editSign}
+              hasText={!!c.query}
+            />
+          </BareRow>
+          <ListItem testID="indoor-check" onPress={!checking && c.query.trim() ? () => c.check(c.query) : undefined}>
+            Check sign
+          </ListItem>
+        </FieldGroup.Section>
+      ) : (
+        <FieldGroup.Section title={step.title}>
+          <Picker accessibilityLabel="What happened?" selectedValue={issue} onValueChange={setIssue}>
+            {issueTypes.map((name) => (
+              <Picker.Item key={name} label={name} value={name} />
+            ))}
+          </Picker>
+          <Text>{note}</Text>
+          <ListItem
+            testID="indoor-review"
+            onPress={() => void Share.share({ message: note }).catch((e) => Alert.alert('Unable to share', String(e)))}
+          >
+            Share review note
+          </ListItem>
+          {blocked && !preview && !checking ? (
+            <ListItem onPress={() => c.check(blocked)}>{avoidLabel(blocked)}</ListItem>
+          ) : null}
+        </FieldGroup.Section>
+      )}
+      <FieldGroup.Section>
+        {checking || routing ? <Text>Checking the remaining walk…</Text> : null}
+        {c.error ? <Text>{'Your route is unchanged. ' + c.error}</Text> : null}
+        {preview ? (
+          <>
+            <Text>{preview.label + '\n' + preview.summary}</Text>
+            {preview.warnings.map((message) => (
+              <Text key={message}>{message}</Text>
+            ))}
+            <ListItem testID="indoor-confirm" onPress={c.confirmCheck}>
+              {panel === 'stop' ? 'Add this stop' : preview.avoid ? 'Use this route' : 'Start from this sign'}
+            </ListItem>
+          </>
+        ) : null}
+        <ListItem onPress={c.closePanel}>Keep current route</ListItem>
+      </FieldGroup.Section>
     </>
   )
 }

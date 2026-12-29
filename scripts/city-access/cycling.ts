@@ -2,6 +2,7 @@ import type { LineString } from 'geojson'
 import type { Candidate } from '../../src/lib/cityAccess/buildOrder'
 import { addCrossings, signalWait } from '../../src/lib/cityAccess/crossings'
 import { joinLink, linkCandidate, type Joined, type Junctions } from '../../src/lib/cityAccess/joinLink'
+import { linkGroups } from '../../src/lib/cityAccess/linkGroups'
 import { groupArcs, type Arc } from '../../src/lib/cityAccess/network'
 import type { LonLat, ProposedLink, Season } from '../../src/lib/cityAccess/types'
 import { along, metresToLine, PointIndex } from '../../src/lib/cityAccess/geo'
@@ -186,28 +187,13 @@ export function readLinks(config: CityConfig, cycling: Cycling, areaOf: (point: 
   const loose = links.filter(({ chain }) => chain.length < 2).length
   if (loose) console.log(`  ${loose} links touch no street and add nothing`)
 
-  const meet = (a: LonLat[], b: LonLat[]) =>
-    [a[0], a.at(-1)!].some((end) => metresToLine(end, b) <= meetMetres) ||
-    [b[0], b.at(-1)!].some((end) => metresToLine(end, a) <= meetMetres)
-  const pairs = links.flatMap((a, i) =>
-    links.slice(i + 1).flatMap((b, j): [number, number][] => (meet(a.line, b.line) ? [[i, i + 1 + j]] : [])),
-  )
-
-  /** Three in a row: one link and two that each meet it. */
-  const meets = links.map((): number[] => [])
-  for (const [a, b] of pairs) {
-    meets[a].push(b)
-    meets[b].push(a)
-  }
-  const threes = new Map<string, number[]>()
-  meets.forEach((near, middle) =>
-    near.forEach((a, i) =>
-      near.slice(i + 1).forEach((b) => {
-        const three = [a, middle, b].sort((x, y) => x - y)
-        threes.set(three.join(), three)
-      }),
-    ),
-  )
   const candidates = (riding: Riding): Candidate[] => links.map((link) => linkCandidate(link, junctions, riding))
-  return { links, together: [...pairs, ...threes.values()], candidates }
+  return {
+    links,
+    together: linkGroups(
+      links.map(({ line }) => line),
+      meetMetres,
+    ),
+    candidates,
+  }
 }

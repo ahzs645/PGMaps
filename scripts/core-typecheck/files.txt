@@ -806,9 +806,19 @@ src/pages/dev-indoor-maps/groundLook.ts
 src/lib/geo/areaLookup.ts
 src/pages/dev-indoor-maps/campusGround.ts
 src/pages/dev-indoor-maps/campusLabels.ts
+src/pages/dev-indoor-maps/markLayout.ts
 src/pages/dev-indoor-maps/campusPhoto.ts
 src/pages/dev-indoor-maps/roomLabels.ts
 src/pages/dev-indoor-maps/stepCamera.ts
+src/pages/dev-indoor-maps/instructionLink.ts
+src/pages/dev-indoor-maps/indoorLevels.ts
+src/pages/dev-indoor-maps/guideStep.ts
+src/pages/dev-indoor-maps/routeHelp.ts
+src/pages/dev-indoor-maps/visitChange.ts
+src/pages/dev-indoor-maps/studyRooms.ts
+src/pages/dev-indoor-maps/studyMap.ts
+src/pages/dev-indoor-maps/live/preview.ts
+packages/map-apps/src/indoorLinkValues.ts
 
 # Live scenes on another engine (docs/engine-live-scenes.md)
 src/lib/engines/catalogue.ts
@@ -971,13 +981,21 @@ src/lib/cityAccess/jobs.ts
 src/lib/cityAccess/buses.ts
 src/lib/cityAccess/areaMeasureSet.ts
 src/lib/cityAccess/areaMeasures.ts
+src/lib/cityAccess/linkGroups.ts
+src/lib/cityAccess/indexWeights.ts
 src/lib/areaMeasures/areaMeasures.ts
 src/lib/areaMeasures/sets.ts
+src/lib/areaMeasures/nearHome.ts
+src/lib/areaMeasures/areaScores.ts
 src/lib/bikeParking/sites.ts
 src/lib/bikeParking/types.ts
+src/lib/bikeParking/areaMeasureSet.ts
+src/lib/bikeParking/areaMeasures.ts
 src/lib/sidewalks/types.ts
 src/lib/sidewalks/grade.ts
 src/lib/sidewalks/travellers.ts
+src/lib/sidewalks/areaMeasureSet.ts
+src/lib/sidewalks/areaMeasures.ts
 src/lib/visits/visits.ts
 src/lib/treeChange/detect.ts
 src/lib/treeChange/match.ts
@@ -985,5 +1003,7 @@ src/lib/treeChange/numbers.ts
 src/lib/treeChange/types.ts
 src/lib/treeChange/mask.ts
 src/lib/treeChange/squares.ts
+src/lib/treeChange/areaMeasureSet.ts
+src/lib/treeChange/areaMeasures.ts
 src/lib/treeChange/vectorTile.ts
 src/lib/treeChange/wires.ts

@@ -45,5 +45,5 @@ export function useCampusRules({
     () => shutPlaces(rules, at, { spots: places?.spots ?? entrances, climbs: places?.climbs }),
     [rules, at, places, entrances],
   )
-  return { rules, timed, areas, fences, shut }
+  return { rules, campusRules: own, timed, areas, fences, shut }
 }

@@ -10,7 +10,8 @@ import { heatStops, peopleSteps, stepColour, temperatureSteps } from './liveColo
 import { LiveDetail } from './LiveDetail'
 import { fillsOf, numberOf, outlineOf, pressedOn } from './liveRooms'
 import { nothing, type LiveContext, type LiveMode } from './modes'
-import { bookableRooms, bookingsOf, idOf, roomReading, roomsIn, temperatureOf } from './simulate'
+import { bookingList, buildingReadings, buildingTotals } from './preview'
+import { idOf } from './simulate'
 
 const drawings = [
   { value: 'rooms', label: 'By room' },
@@ -79,19 +80,8 @@ export function useReadings(
   const [chosen, setChosen] = useState<StatPlace>()
   const { title, steps, valueOf, text, ramp, note, noun, listed } = measures[measure]
   const apart = view === 'stacked'
-  const booked = useMemo(
-    () => new Map(bookableRooms(stats, building).map((r) => [r, bookingsOf(r, story.id === 'busy')])),
-    [stats, building, story],
-  )
-  const rows = useMemo(
-    () =>
-      roomsIn(stats, building).map((room): Row => {
-        const bookings = booked.get(room)
-        const people = bookings && (roomReading(bookings, at, story).now?.people ?? 0)
-        return { room, people, degrees: temperatureOf(room, at, people, story) }
-      }),
-    [stats, building, booked, at, story],
-  )
+  const booked = useMemo(() => bookingList(stats, building, story), [stats, building, story])
+  const rows = useMemo(() => buildingReadings(stats, building, story, at, booked), [stats, building, booked, at, story])
   const read = useMemo(
     () =>
       rows.flatMap((row) => {
@@ -118,7 +108,7 @@ export function useReadings(
   )
   const here = rows.filter(({ room }) => apart || room.storey === floor)
   const list = listed(here)
-  const mean = here.reduce((sum, { degrees }) => sum + degrees, 0) / (here.length || 1)
+  const totals = buildingTotals(here)
   return {
     picture: active ? picture : nothing,
     tint,
@@ -167,12 +157,12 @@ export function useReadings(
                 ? [
                     {
                       label: 'People',
-                      value: here.reduce((sum, r) => sum + (r.people ?? 0), 0).toLocaleString('en-CA'),
+                      value: totals.people.toLocaleString('en-CA'),
                     },
-                    { label: 'Rooms in use', value: here.filter((r) => r.people).length },
+                    { label: 'Rooms in use', value: totals.inUse },
                   ]
                 : [
-                    { label: 'Average', value: text(mean) },
+                    { label: 'Average', value: totals.average },
                     { label: 'Too warm or cold', value: list.length, tone: list.length ? 'warning' : 'default' },
                   ]
             }

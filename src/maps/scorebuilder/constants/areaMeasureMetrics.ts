@@ -7,9 +7,17 @@ import type { ScoreMetricDefinition, ScoreMetricKey } from '../types'
  * so a page joins the labs by adding its set there and nothing here. See docs/area-measures.md.
  */
 
-/** The source goes by the pages it holds, which readers know. */
-export const AREA_MEASURE_LABEL = AREA_MEASURE_SETS.map((set) => set.label).join(', ')
-export const AREA_MEASURE_DESCRIPTION = `Figures PGMaps works out by census area: ${AREA_MEASURE_LABEL}`
+/** They switch on and off as one source, and each page has a heading of its own in the lists of metrics. */
+export const AREA_MEASURE_LABEL = 'PGMaps pages'
+export const AREA_MEASURE_DESCRIPTION = `Figures PGMaps works out by census area: ${AREA_MEASURE_SETS.map((set) => set.label).join(', ')}`
+
+export type AreaMeasureCategory = `areaMeasure.${string}`
+const categoryOf = (setId: string): AreaMeasureCategory => `areaMeasure.${setId}`
+export const isAreaMeasureCategory = (category: string): category is AreaMeasureCategory =>
+  category.startsWith('areaMeasure.')
+export const AREA_MEASURE_CATEGORY_LABELS: Record<AreaMeasureCategory, string> = Object.fromEntries(
+  AREA_MEASURE_SETS.map((set) => [categoryOf(set.id), set.label]),
+)
 
 export const AREA_MEASURE_METRICS: ScoreMetricDefinition[] = AREA_MEASURE_SETS.flatMap((set) =>
   set.measures.map((measure) => ({
@@ -19,7 +27,7 @@ export const AREA_MEASURE_METRICS: ScoreMetricDefinition[] = AREA_MEASURE_SETS.f
     description: measure.description,
     format: measure.format,
     ...(measure.cap !== undefined && { cap: measure.cap }),
-    category: 'areaMeasure',
+    category: categoryOf(set.id),
     direction: measure.direction,
     component: 'serviceAccess',
     dataSourceLabel: set.source,

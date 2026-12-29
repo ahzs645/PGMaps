@@ -3,7 +3,7 @@ import { Atom } from 'effect/reactivity'
 import { Fetch, type FetchFn } from '@/lib/state/services'
 import { notAsked } from '@/lib/state/reads'
 import { toolRuntime } from '@/lib/state/runtime'
-import { hoursUrl, readLibraryHours, type RoomTimes } from '../libraryFeed'
+import { hoursUrl, readLibraryHours, type PlaceHours, type RoomTimes } from '../libraryFeed'
 
 const failed = (error: unknown) => (error instanceof Error ? error : new Error('The library could not be reached.'))
 /**
@@ -49,3 +49,4 @@ export const roomTimesAtom = toolRuntime
 
 /** In its place while nothing shows the times, so the page does not ask for them. */
 export const roomTimesIdle = notAsked<RoomTimes | undefined, Error>('indoor-maps:room-times-idle')
+export const libraryHoursIdle = notAsked<PlaceHours[], Error>('indoor-maps:library-hours-idle')

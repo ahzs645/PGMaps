@@ -1,3 +1,4 @@
+import { isAreaMeasureCategory } from './areaMeasureMetrics'
 import { METRIC_CATEGORY_LABELS } from '../types'
 import type {
   ScoreDataSource,
@@ -24,6 +25,8 @@ import { ZERO_WEIGHTS } from './weights'
 import { createBcEnviroScreenWeights } from './bcEnviroScreenMetrics'
 
 const cityAccess = (measure: string) => areaMeasureMetricKey('cityAccess', measure)
+const sidewalks = (measure: string) => areaMeasureMetricKey('sidewalks', measure)
+const treeChange = (measure: string) => areaMeasureMetricKey('treeChange', measure)
 
 export const SCORE_PRESETS: ScorePreset[] = [
   {
@@ -799,6 +802,35 @@ export const SCORE_PRESETS: ScorePreset[] = [
     methodSettings: PERCENTILE_METHOD,
   },
   {
+    key: 'hardOnWheels',
+    label: 'Hard to get about in a wheelchair',
+    description:
+      'Steep or narrow sidewalks near home, and main streets with none, for someone in a manual wheelchair. Curbs, cracks and snow are not counted.',
+    boundarySources: ['census'],
+    recommendedBoundarySource: 'census',
+    recommendedBoundaryLevel: 'da',
+    weights: {
+      ...ZERO_WEIGHTS,
+      [sidewalks('wheelchair.hard')]: 50,
+      [sidewalks('noSidewalk')]: 50,
+    },
+    methodSettings: PERCENTILE_METHOD,
+  },
+  {
+    key: 'fewTreesAndLosing',
+    label: 'Few trees, and losing them',
+    description: 'Areas with little tree canopy near home in 2024 that also lost more of it since 2019.',
+    boundarySources: ['census'],
+    recommendedBoundarySource: 'census',
+    recommendedBoundaryLevel: 'da',
+    weights: {
+      ...ZERO_WEIGHTS,
+      [treeChange('canopy')]: -50,
+      [treeChange('change')]: -50,
+    },
+    methodSettings: PERCENTILE_METHOD,
+  },
+  {
     key: 'communityResilienceProxy',
     label: 'Community Resilience Proxy',
     description: 'Higher scores combine monitoring, parks, services, housing mix, and lower safety/food pressure.',
@@ -1017,7 +1049,7 @@ function metricCategoryToDataSource(category: string): ScoreDataSource | null {
   if (category === 'bcEnviroScreen') return 'bcEnviroScreen'
   if (category === 'climateHealth') return 'climateHealth'
   if (category === 'publishedIndex') return 'publishedIndex'
-  if (category === 'areaMeasure') return 'areaMeasure'
+  if (isAreaMeasureCategory(category)) return 'areaMeasure'
   return null
 }
 

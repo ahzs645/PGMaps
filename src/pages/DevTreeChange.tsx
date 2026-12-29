@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Download, Trees } from 'lucide-react'
+import { CompareInLab } from '@/components/area-measures/CompareInLab'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { DataRelease } from '@/components/map/DataRelease'
 import { NumberKinds } from '@/components/map/NumberKinds'
@@ -21,6 +22,7 @@ import { downloadText } from '@/lib/download'
 import { saveForm, templates } from '@/lib/fieldNotes/forms'
 import { formatNumber } from '@/lib/format'
 import { DRAWN, type Fate } from '@/lib/treeChange/match'
+import { TREE_MEASURES } from '@/lib/treeChange/areaMeasureSet'
 import type { TreeCity, TreePoint } from '@/lib/treeChange/types'
 import { FATE_LOOK, heightText, shareText, treeName, type Shading } from './dev-tree-change/look'
 import { TreeMap, type Focus } from './dev-tree-change/TreeMap'
@@ -138,6 +140,7 @@ function TreePage({ city }: { city: TreeCity }) {
               ))}
             </SelectField>
             <SegmentedControl label="Shade by" value={shading} options={SHADINGS} onChange={setShading} />
+            <CompareInLab set={TREE_MEASURES} measure={shading === 'cover' ? 'canopy' : 'change'} />
           </SidebarSection>
           {tree && <TreeDetails tree={tree} city={city} onClose={() => setTree(null)} />}
           <SidebarSection title="Under trees" subtitle={`Share of ${formatNumber(Math.round(canopy.looked))} ha`}>

@@ -33,6 +33,10 @@ export const buildingLooks = [
   { value: 'real', label: 'Real materials' },
 ] as const satisfies readonly { value: BuildingLook; label: string }[]
 
+export const sportRoom = '14-200'
+/** Keep the sign code visible on a path, including the trail into the sport centre. */
+export const pathDetail = (id: string) => (id === sportRoom ? 'Entrance · Trail L02' : 'Campus path · ' + id)
+
 /** What people most often look for, each a search that has results in the directory. */
 export const quickSearches = [
   { label: 'Library', query: 'library' },
