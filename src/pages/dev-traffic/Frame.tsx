@@ -127,7 +127,7 @@ export function StudySelect({ items, study, choose }: { items: Study[]; study: S
 export function StudySource({ db, study }: Pick<AnalysisProps, 'db'> & { study: Study }) {
   const note = query<{ detail: string }>(
     db,
-    "SELECT detail FROM survey_imports WHERE survey=? AND status='turns' AND detail LIKE '%encrypted%'",
+    "SELECT detail FROM survey_imports WHERE survey=? AND detail LIKE 'Counts from a supplied readable copy%'",
     [study.id],
   )[0]?.detail
   return (
