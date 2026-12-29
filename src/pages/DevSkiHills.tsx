@@ -480,7 +480,6 @@ function SkiHillMap({
   const [trees, setTrees] = useState(() => readSwitch(TREES_KEY, SKI_DEFAULTS.trees))
   const [movingLifts, setMovingLifts] = useState(() => readSwitch(MOVING_KEY, SKI_DEFAULTS.movingLifts))
   const [skiersChosen, setSkiers] = useState(() => readSwitch(SKIERS_KEY, SKI_DEFAULTS.skiers))
-  const skiers = skiersChosen && !summer
   const [places, setPlaces] = useState(() => readSwitch(PLACES_KEY, SKI_DEFAULTS.places))
   const [floodlights, setFloodlights] = useState(() => readSwitch(FLOODLIGHTS_KEY, SKI_DEFAULTS.floodlights))
   const [snowfallChosen, setSnowfall] = useState(() => readSwitch(SNOWFALL_KEY, SKI_DEFAULTS.snowfall))
@@ -670,6 +669,9 @@ function SkiHillMap({
     setSharperTrees(on)
     writeSwitch(SHARPER_KEY, on)
   }, [])
+  const onTrailMap = show === 'trail' && !plan.picking
+  // Only where the hill stands up in 3D: the owner wants none on a flat map.
+  const skiersFit = !summer && !flat && !onTrailMap
   // On both maps' Layers panels; a Nordic hill has no lifts.
   const mapSwitches = [
     ...(movingLiftsOf(hill).length
@@ -688,20 +690,20 @@ function SkiHillMap({
           },
         ]
       : []),
-    ...(summer
-      ? []
-      : [
+    ...(skiersFit
+      ? [
           {
             id: 'skiers',
             label: 'Skiers',
             description: 'For show: made up, not who is there',
-            checked: skiers,
+            checked: skiersChosen,
             onCheckedChange: (on: boolean) => {
               setSkiers(on)
               writeSwitch(SKIERS_KEY, on)
             },
           },
-        ]),
+        ]
+      : []),
     ...(hill.places?.length
       ? [
           {
@@ -1285,7 +1287,6 @@ function SkiHillMap({
     )
 
   // A point is picked on the ground, so the ground map stands in while one is.
-  const onTrailMap = show === 'trail' && !plan.picking
   const trailButton = (
     <MapControlButton
       label="Trail map"
@@ -1397,7 +1398,6 @@ function SkiHillMap({
               style={picture}
               light={pictureLight(look)}
               movingLifts={movingLifts}
-              skiers={skiers}
               places={places}
               floodlights={floodlights}
               snowfall={snowfall}
@@ -1618,9 +1618,9 @@ function SkiHillMap({
           {places && <SkiPlaces hill={hill} onPicture={false} dark={look.dark || basemap === 'satellite'} />}
           {floodlights && <SkiFloodlights hill={hill} dark={look.dark || basemap === 'satellite'} />}
           {snowfall && <SkiSnowfall />}
-          {skiers && (
+          {skiersFit && skiersChosen && (
             <Suspense fallback={null}>
-              <SkiMapSkiers hill={hill} report={report} onPicture={false} />
+              <SkiMapSkiers hill={hill} report={report} />
             </Suspense>
           )}
           {movingLifts && movingLiftsOf(hill).length > 0 && (
