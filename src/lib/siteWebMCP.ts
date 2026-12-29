@@ -23,6 +23,14 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     tags: ['air quality', 'aqhi', 'pm2.5', 'ozone', 'no2', 'so2', 'smoke', 'forecast', 'stations'],
   },
   {
+    id: 'voyage',
+    title: 'Voyage replay',
+    description: 'Replay the Scheldt approach to Kallo Lock with a bow camera, 3D riverbed and under-keel clearance.',
+    path: '/dev/voyage',
+    stage: 'lab',
+    tags: ['ship', 'vessel', 'river', 'bathymetry', 'draught', 'Antwerp'],
+  },
+  {
     id: 'government-map-catalog',
     title: 'Government map catalog',
     description: 'B.C. air-monitoring source maps, data-stream proposals, access findings and native recreation plans.',

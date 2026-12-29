@@ -10,7 +10,8 @@ import { runCooperatively, runToCompletion } from '../dev-forestry-roads/coopera
 import type { FittedTransformation } from '../dev-georeference/transforms'
 import { campusShells, closedDoors, closedWith, type Materials } from './closedBuildings'
 import { BURIED } from './courtyard'
-import { basementSlab, inParts, standingWhole, type PartedShell } from './buildingParts'
+import { basementSlab, inParts, shellUnder, standingWhole, type PartedShell } from './buildingParts'
+import { onDeck } from './benches'
 import { standingPlaces, standingVertices } from './outdoorPieces'
 import type { CampusHistory, CampusThen } from './campusHistory'
 import type { CampusSite } from './campusSite'
@@ -471,6 +472,7 @@ function Model({
   outdoorPaths,
   walks,
   entrances,
+  open = false,
   onStanding,
   onWhole,
   strength = 1,
@@ -486,6 +488,8 @@ function Model({
   fit: FittedTransformation
   dark: boolean
   floors: ReadonlyRef<FloorPicker>
+  /** Whether Floor 1 is open, which takes the terraces off. */
+  open?: boolean
   onStanding: OnStanding
   /** Hears of the buildings that stay whole while a floor is open. */
   onWhole: OnWhole
@@ -581,8 +585,16 @@ function Model({
       known.set(storey, found)
       return found
     }
-    onWhole({ joined })
-    return () => onWhole({ joined: undefined })
+    const roofs = new Map<string, Float32Array>()
+    const under = (storey: DisplayStorey) => {
+      const found =
+        roofs.get(storey) ??
+        shellUnder({ ...parts, vertices }, storey, exteriorCut(storey, base)! * frame.metre, 0.05 * frame.metre)
+      roofs.set(storey, found)
+      return found
+    }
+    onWhole({ joined, under })
+    return () => onWhole({ joined: undefined, under: undefined })
   }, [main, frame, onWhole])
   const walkShown = useRef(outdoorPaths)
   const solid = useRef(strength)
@@ -590,7 +602,9 @@ function Model({
   useExterior('unbc-building-187629', '11', lab, floors, undefined, solid, !left?.has('11'))
   useExterior('unbc-sport-roof', '14', centre, floors, undefined, solid, !left?.has('14'))
   useOthers(frame, dark, solid, onWhole, materials, left, pieces)
-  useCourtyard(frame, dark, onStanding, pieces)
+  // The benches on a terrace go with it.
+  const outdoors = useMemo(() => (open ? new Set([...(pieces ?? none), ...onDeck]) : pieces), [open, pieces])
+  useCourtyard(frame, dark, onStanding, outdoors)
   useThings(SIGNS_AND_FENCES, frame, dark, things, onStanding)
   useThings(TREES, frame, dark, trees)
   useThings(CURBS, frame, dark, useCurbs(curbsAt, look, dark, bumps, curbGround), undefined, CURBS_FROM)

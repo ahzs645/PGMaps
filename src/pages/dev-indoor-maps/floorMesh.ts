@@ -91,6 +91,7 @@ export function floorMesh(
         standing?: Uploaded
         whole?: Uploaded
         around?: Uploaded
+        hides?: Uploaded
         halls?: ReturnType<NonNullable<FloorLook['halls']>['upload']>
         buffers: WebGLBuffer[]
         precisionStep: number
@@ -113,7 +114,7 @@ export function floorMesh(
   let corners = cover(positions)
   const distance = (p: readonly number[]) => matrix[3] * p[0] + matrix[7] * p[1] + matrix[11] * p[2] + matrix[15]
   /** Interleaved position and colour, uploaded again only when it is a different array. */
-  function outdoors(gl: WebGL2RenderingContext, kind: 'standing' | 'whole' | 'around', from?: Float32Array) {
+  function outdoors(gl: WebGL2RenderingContext, kind: 'standing' | 'whole' | 'around' | 'hides', from?: Float32Array) {
     if (!gpu || gpu[kind]?.from === from) return
     const last = gpu[kind]
     if (last) {
@@ -219,11 +220,14 @@ export function floorMesh(
       whole?: Float32Array,
       /** The ground beside the floor, and what closes its gaps. */
       around?: FloorSurround,
+      /** The ground and the roofs below the floor, which are on the map already and hide some of `standing`. */
+      hides?: Float32Array,
     ) {
       if (!gpu) return
       outdoors(gl, 'standing', standing)
       outdoors(gl, 'whole', whole)
       outdoors(gl, 'around', around?.vertices)
+      outdoors(gl, 'hides', hides)
       const [x, y] = frame.origin
       const z = offset * frame.metre
       for (let i = 0; i < 12; i++) matrix[i] = projection[i]
@@ -300,18 +304,34 @@ export function floorMesh(
       draw(depth, common)
       if (theatre !== 'flat' && indices.length > plain) draw(plain, indices.length)
       else draw(common, plain)
+      gl.bindVertexArray(null)
+      // Before the ground, which is higher than the halls of some floors.
+      gpu.halls?.draw(gl, { matrix, depth: planes, alpha, focus, theatre })
       if (gpu.standing) {
+        gl.useProgram(gpu.program)
+        if (alpha < 1) gl.enable(gl.BLEND)
+        else gl.disable(gl.BLEND)
+        if (gpu.hides) {
+          gl.bindVertexArray(gpu.hides.vao)
+          // A little further off, for what is on a wall.
+          gl.enable(gl.POLYGON_OFFSET_FILL)
+          gl.polygonOffset(1, 4)
+          gl.colorMask(false, false, false, false)
+          gl.drawArrays(gl.TRIANGLES, 0, gpu.hides.from.length / 6)
+          gl.colorMask(true, true, true, true)
+          gl.disable(gl.POLYGON_OFFSET_FILL)
+        }
         gl.bindVertexArray(gpu.standing.vao)
         gl.drawArrays(gl.TRIANGLES, 0, gpu.standing.from.length / 6)
+        gl.bindVertexArray(null)
       }
-      gl.bindVertexArray(null)
-      gpu.halls?.draw(gl, { matrix, depth: planes, alpha, focus, theatre })
     },
     dispose(gl: WebGL2RenderingContext) {
       if (!gpu) return
       outdoors(gl, 'standing')
       outdoors(gl, 'whole')
       outdoors(gl, 'around')
+      outdoors(gl, 'hides')
       gpu.halls?.dispose(gl)
       for (const buffer of gpu.buffers) gl.deleteBuffer(buffer)
       gl.deleteVertexArray(gpu.vao)

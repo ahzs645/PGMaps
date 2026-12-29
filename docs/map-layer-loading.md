@@ -847,6 +847,21 @@ The collection overview provided the baseline for the shared point and line laye
 
 Each full run recorded one request to `basemaps.cartocdn.com`. The baseline recorded five to `tiles.basemaps.cartocdn.com` and the glass route recorded four. Both used Chromium software rendering. The mid-drag capture showed the numbered stops aligned with the dashed line. The routes ship with the page. Playback moves a marker without fetching intermediate locations.
 
+### Voyage replay
+
+Pause the ship at 12.5 seconds to see both the travelled and remaining route. The local Scheldt image supplies the shoreline. The first version drew a new line up to the vessel as the video played. The current version loads the segments once and filters by time. The map leaves wheel scrolling to the page, so the setup uses the two zoom buttons.
+
+```sh
+node scripts/map-loading/measure.mjs --url http://127.0.0.1:42320/dev/voyage --layer banks --host scheldt.webp --setup scripts/map-loading/setups/voyage.mjs --label voyage --journey drag --no-isolate
+```
+
+| Version | Drag frames | Zoom in frames | Zoom out frames | Missing layer frames | Shoreline requests during gestures |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original replay | 69 | 7 | 6 | 0 | 0 |
+| Filtered segments | 69 | 5 | 6 | 0 | 0 |
+
+These are presence checks in software-rendered Chromium. The [replay tests](../tests/e2e/voyage.spec.ts) separately check that a click on the route seeks the video, moves the vessel and updates the clearance graph.
+
 ### PG Data transit
 
 `scripts/map-loading/setups/pgdata-transit.mjs` zooms from 11.75 to 15.3 at Downtown, pans

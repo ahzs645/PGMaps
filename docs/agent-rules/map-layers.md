@@ -64,6 +64,7 @@
 - A forecast field or model is offered only where GeoMet's capabilities list the layer; never fill a missing model or field from a neighbour. The checked names live in `src/lib/weather/forecastLayers.test.ts` (`docs/weather-forecast-layers.md`).
 
 - For route replay, keep the GeoJSON sources stable and move the marker in `MapRoutePlayback`. A number over a circle must let the map receive the click. Apply `pointer-events-none` to the outer `MapMarker` because its MapLibre wrapper can intercept clicks even when its child ignores them. The Trace browser test clicks a numbered stop to check this.
+- On [Voyage replay](../map-layer-loading.md#voyage-replay), the video clock moves the vessel. Keep the travelled segments in the `voyage-progress` source and change the line filter when the clock crosses a tenth of a second. Rebuilding the source on each video frame makes the renderer tile the same track repeatedly.
 
 - Trace uses `WorkspacePointMap` for collection stops, vehicle routes and the GeoSampa atlas. Keep the GeoToolkit map mounted when changing a filter or searching the atlas. A query-dependent React key resets the presenter's camera on every keystroke. The fixed map sheets used by the earlier standalone demo could not follow the shared basemap, scale or layer controls. Check with `scripts/map-loading/setups/trace.mjs`.
 
