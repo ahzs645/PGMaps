@@ -1,0 +1,113 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { readMarks } from '../campusMarks'
+import { readCampusSite } from '../campusSite'
+import {
+  atNamed,
+  buildingAt,
+  comparable,
+  draftOf,
+  findPlaces,
+  handPatch,
+  movedTo,
+  nextOf,
+  waiting,
+} from './handPlacing'
+import { BY_HAND, libraryFile, readLibraryFile, stateOf, type LibraryPhoto } from './library'
+
+const json = (name: string) => JSON.parse(readFileSync(new URL('../' + name, import.meta.url), 'utf8'))
+const site = readCampusSite(json('campus-site.json'))
+const marks = readMarks(json('campus-marks.json'))
+const old = (id: string, more: Partial<LibraryPhoto> = {}): LibraryPhoto => ({ id, name: id + '.webp', ...more })
+const at = { lng: -122.8138, lat: 53.8925 }
+const camera = { ...at, altitudeMeters: 770, bearing: 40, pitch: 5, roll: 1, hfov: 60 }
+const [agora] = findPlaces({ site, marks }, 'agora')
+const [garden] = findPlaces({ site, marks }, 'garden')
+
+describe('the photos that wait', () => {
+  const photos = [old('a'), old('b', { spot: at }), old('c', { camera }), old('d', { cannotPlace: true })]
+  it('asks about those with no place, and about those with an area only when that is wanted', () => {
+    expect(waiting(photos).map(({ id }) => id)).toEqual(['a'])
+    expect(waiting(photos, true).map(({ id }) => id)).toEqual(['a', 'b'])
+  })
+  it('goes on to the next, and round to the first', () => {
+    const queue = [old('a'), old('b'), old('c')]
+    expect(['a', 'b', 'c', 'gone'].map((id) => nextOf(queue, id))).toEqual(['b', 'c', 'a', 'a'])
+    expect(nextOf([old('a')], 'a')).toBeUndefined()
+    expect(nextOf([], 'a')).toBeUndefined()
+  })
+})
+
+describe('places by name', () => {
+  it('finds a building by its name and number, inside its own walls', () => {
+    expect(agora).toMatchObject({ name: 'Agora', level: 'indoors', building: '07' })
+    for (const query of ['7', '07', 'building 7']) expect(findPlaces({ site }, query)[0]?.name, query).toBe('Agora')
+    for (const { id } of site.buildings) {
+      const [found] = findPlaces({ site }, 'building ' + id)
+      expect(buildingAt(site, found.at), id).toBe(id)
+    }
+  })
+  it('names a building once, though it has a mark too', () => {
+    const names = findPlaces({ site, marks }, 'power plant').map(({ name }) => name)
+    expect(names.filter((name) => name === 'Power Plant')).toHaveLength(1)
+  })
+  it('finds what is marked outdoors', () => {
+    expect(garden.level).toBe('outdoors')
+    expect(findPlaces({ site, marks }, 'x')).toEqual([])
+  })
+})
+
+describe('the dot', () => {
+  it('is indoors in a building and outdoors beside it', () => {
+    const inside = movedTo(draftOf(old('a')), agora.at, site)
+    expect(inside).toMatchObject({ level: 'indoors', building: '07' })
+    expect(movedTo(inside, { lng: -122.82, lat: 53.89 }, site)).toMatchObject({
+      level: 'outdoors',
+      building: undefined,
+    })
+  })
+  it('keeps the floor it was given while it stays in buildings that have it', () => {
+    const upstairs = atNamed(draftOf(old('a')), { ...agora, level: '2' })
+    expect(movedTo(upstairs, agora.at, site).level).toBe('2')
+    const [sport] = findPlaces({ site }, 'sport centre')
+    expect(movedTo(upstairs, sport.at, site)).toMatchObject({ level: 'indoors', building: '14' })
+    // On a roof or a balcony, a person knows better.
+    expect(movedTo({ ...upstairs, level: 'outdoors', levelSaid: true }, agora.at, site).level).toBe('outdoors')
+  })
+})
+
+describe('what is kept', () => {
+  it('is an area where the way it looks is not known', () => {
+    const photo = old('a', { cannotPlace: true, camera, check: 'rough' })
+    const kept = { ...photo, ...handPatch(photo, { id: 'a', at, level: '1', building: '07', title: '  Stairs ' }) }
+    expect(stateOf(kept)).toBe('area')
+    expect(kept).toMatchObject({ spot: at, building: '7', title: 'Stairs', how: BY_HAND })
+    expect(kept.camera).toBeUndefined()
+    expect(kept.cannotPlace).toBeUndefined()
+  })
+  it('is a rough camera at a standing height where it is', () => {
+    const kept = handPatch(old('a', { spot: at }), { id: 'a', at, level: 'outdoors', bearing: 90 }, () => 765)
+    expect(kept).toMatchObject({ check: 'rough', camera: { ...at, bearing: 90, altitudeMeters: 766.6, hfov: 65 } })
+    expect(kept?.spot).toBeUndefined()
+  })
+  it('is nothing without a place, and only the words where the place did not change', () => {
+    expect(handPatch(old('a'), { id: 'a', title: 'A hall' })).toBeUndefined()
+    const matched = old('a', { camera, level: '1' })
+    expect(handPatch(matched, { ...draftOf(matched), title: 'A hall' })).toEqual({ title: 'A hall' })
+  })
+  it('goes through the file, with those that cannot be placed', () => {
+    const [back] = readLibraryFile(libraryFile([old('a', { cannotPlace: true })], 'now'))
+    expect(back.cannotPlace).toBe(true)
+  })
+})
+
+it('compares again what a person placed, not what a match did', () => {
+  const photos = [
+    old('area', { spot: at, how: BY_HAND }),
+    old('hand', { camera, how: BY_HAND }),
+    old('matched', { camera, how: 'Worked out from photos alike' }),
+    old('round', { spot: at, pano: true }),
+    old('unseen', { spot: at }),
+  ]
+  expect(comparable(photos, (id) => id !== 'unseen').map(({ id }) => id)).toEqual(['area', 'hand'])
+})
