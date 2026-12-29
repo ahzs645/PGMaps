@@ -17,10 +17,13 @@ import {
   HEALTHYPLAN_PAIRWISE_METHOD,
   BC_ENVIRO_SCREEN_METHOD,
 } from './methodSettings'
+import { areaMeasureMetricKey } from '@/lib/areaMeasures/areaMeasures'
 import { METRIC_PARTS } from './metricParts'
 import { SCORE_METRICS } from './metrics'
 import { ZERO_WEIGHTS } from './weights'
 import { createBcEnviroScreenWeights } from './bcEnviroScreenMetrics'
+
+const cityAccess = (measure: string) => areaMeasureMetricKey('cityAccess', measure)
 
 export const SCORE_PRESETS: ScorePreset[] = [
   {
@@ -765,6 +768,37 @@ export const SCORE_PRESETS: ScorePreset[] = [
     methodSettings: HEALTHYPLAN_PAIRWISE_METHOD('cimdEconomicDependency', 'parkWalk10Access'),
   },
   {
+    key: 'deprivedFarFromJobs',
+    label: 'Deprived and far from jobs',
+    description:
+      'Areas in the more deprived half that are also in the half with the fewest jobs within 45 minutes, walking or by bus.',
+    boundarySources: ['census'],
+    recommendedBoundarySource: 'census',
+    recommendedBoundaryLevel: 'da',
+    weights: {
+      ...ZERO_WEIGHTS,
+      cimdComposite: 50,
+      [cityAccess('jobs45.noCycling')]: 50,
+    },
+    methodSettings: HEALTHYPLAN_PAIRWISE_METHOD('cimdComposite', cityAccess('jobs45.noCycling')),
+  },
+  {
+    key: 'farFromCareAfterSnow',
+    label: 'Far from care after snow',
+    description:
+      'Minutes to a family doctor’s clinic, a clinic open to anyone and a pharmacy, walking or by bus with only main streets ploughed.',
+    boundarySources: ['census'],
+    recommendedBoundarySource: 'census',
+    recommendedBoundaryLevel: 'da',
+    weights: {
+      ...ZERO_WEIGHTS,
+      [cityAccess('gp.snowNoCycling')]: 40,
+      [cityAccess('care.snowNoCycling')]: 30,
+      [cityAccess('pharmacy.snowNoCycling')]: 30,
+    },
+    methodSettings: PERCENTILE_METHOD,
+  },
+  {
     key: 'communityResilienceProxy',
     label: 'Community Resilience Proxy',
     description: 'Higher scores combine monitoring, parks, services, housing mix, and lower safety/food pressure.',
@@ -965,6 +999,7 @@ const SCORE_DATA_SOURCE_ORDER: ScoreDataSource[] = [
   'bcEnviroScreen',
   'climateHealth',
   'publishedIndex',
+  'areaMeasure',
 ]
 
 function metricCategoryToDataSource(category: string): ScoreDataSource | null {
@@ -982,6 +1017,7 @@ function metricCategoryToDataSource(category: string): ScoreDataSource | null {
   if (category === 'bcEnviroScreen') return 'bcEnviroScreen'
   if (category === 'climateHealth') return 'climateHealth'
   if (category === 'publishedIndex') return 'publishedIndex'
+  if (category === 'areaMeasure') return 'areaMeasure'
   return null
 }
 

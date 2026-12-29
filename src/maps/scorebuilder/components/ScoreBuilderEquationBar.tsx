@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, Info, Plus, X } from 'lucide-react'
 import { CalculationFormula } from '@/components/ui/calculation-results'
-import type { BoundarySource } from '@/maps/airquality'
+import type { BoundarySource, RegionLevel } from '@/maps/airquality'
 import type {
   ScoreDataSource,
   ScoredBoundaryRegion,
@@ -35,6 +35,7 @@ interface ScoreBuilderEquationBarProps {
   model: EquationModel
   weights: ScoreMetricWeightMap
   boundarySource: BoundarySource
+  selectedRegionLevel: RegionLevel
   equationPreview: string
   methodSettings: ScoreMethodSettings
   onMethodSettingsChange: (settings: ScoreMethodSettings) => void
@@ -61,6 +62,7 @@ export function ScoreBuilderEquationBar({
   model,
   weights,
   boundarySource,
+  selectedRegionLevel,
   equationPreview,
   methodSettings,
   onMethodSettingsChange,
@@ -80,8 +82,8 @@ export function ScoreBuilderEquationBar({
   const terms = useMemo(() => equationTerms(model), [model])
   const groups = useMemo(() => equationGroups(model), [model])
   const unavailableTerms = useMemo(
-    () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource),
-    [boundarySource, enabledDataSources, metrics, weights],
+    () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource, selectedRegionLevel),
+    [boundarySource, enabledDataSources, metrics, selectedRegionLevel, weights],
   )
   const openGroup = groups.find((group) => group.key === openGroupKey) ?? null
   const editedGroup = editing && 'group' in editing && editing.group === openGroup?.key ? openGroup : null
@@ -211,6 +213,7 @@ export function ScoreBuilderEquationBar({
         weights={weights}
         metrics={metrics}
         boundarySource={boundarySource}
+        regionLevel={selectedRegionLevel}
         description="Choose one metric to add to the equation."
         onPick={(metric) => {
           onAddMetric(metric, getDefaultMetricWeight(metric))

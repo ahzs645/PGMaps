@@ -627,6 +627,62 @@ The map draws an area with slanted lines only while it applies. Tap it for the r
 `planTrip.ts` is the one way to ask for a trip under all four files. An editor can pass it an unsaved
 draft as `rules`. `campusRules.ts` checks each file and says what is wrong with each item.
 
+## Live building view (simulated)
+
+`/dev/indoor-maps/live` shows the main building, the Northern Sport Centre and the Forestry Lab as they would look with
+live feeds. The ideas come from captures of an indoor-map vendor's public showcase. No code, icons, media or venue data
+from them is here, and none may be added.
+
+The address keeps the choices: `mode` (`rooms`, `offices`, `building`, `cameras`, `people`, `safety`, `work`, `feed`;
+doors without one), `building` (`sport`, `lab`), `scenario`, `look` (`flat`, `stacked`) and `floor`.
+
+| Mode        | Real                                                            | Made up                                               |
+| ----------- | --------------------------------------------------------------- | ----------------------------------------------------- |
+| Doors       | Every door on the walking network                               | Open, closed or locked, its lock and battery          |
+| Rooms       | The rooms; **Library, live** has the Library's own times        | The simulated day's bookings                          |
+| Offices     | The offices                                                     | A numbered person in each, and whether they are in    |
+| Building    | The rooms                                                       | Temperature, people, devices; by room or as a heatmap |
+| Cameras     | The hallways, walls and doors in the picture                    | The cameras, the people, the light                    |
+| People      | The walks                                                       | Five staff and their rounds                           |
+| Safety      | Ways out, the detour, the recorded AED, naloxone and exit marks | The incident, who comes, extinguishers and standpipes |
+| Work orders | The walks between stops                                         | The jobs                                              |
+| Live feed   | The places                                                      | Every message                                         |
+
+A scenario (`live/scenario.ts`) is a made-up day with a time and, for most, a place. The doors, rooms, offices,
+devices, cameras and feed all read the same one, so they agree about what happened.
+
+| `scenario` | What happens                                                     |
+| ---------- | ---------------------------------------------------------------- |
+| (none)     | An ordinary day                                                  |
+| `busy`     | Every room that can be booked is taken all day                   |
+| `fire`     | Smoke at 13:10; everyone is out until 13:50                      |
+| `power`    | Devices near one place are without power from 11:00 to 12:30     |
+| `cold`     | A heating pump stops at 7:05; the rooms near it cool until 17:00 |
+| `forced`   | One outside door opens at 21:32 while the rest are locked        |
+
+Rules for this page:
+
+- Every made-up value comes from `chance` in `live/day.ts`, by a place's own key, the time and the scenario, and
+  each legend title says **(simulated)**. Keep that wording. Put a real feed beside it as a choice, as the Library's
+  times are, never mixed into it.
+- People in offices are **Person 012**, never a name, and the panel says that they are not whoever has the office. Do
+  not join this mode to the staff directory.
+- Extinguishers and standpipes are not recorded on this map. Keep the words that say that the ones here are made up and
+  that the real ones are elsewhere: someone could look for one in a fire.
+- A camera picture is the floor drawing seen from a hallway (`live/cameraPicture.ts`), with taller walls, a ceiling and
+  walking figures. Keep **SIMULATED** in the picture itself, since a picture can be saved without its page.
+- A way out is a door on the walking network, not a fire exit. Keep `exitNote` and the warning on a way that rides a lift.
+- A detour is measured, not drawn: `withoutIncident` copies the network without what passes the incident, and the
+  campus statistics' own engine runs on the copy.
+- `plainRooms` takes the room-use colours out of the drawing, so that no colour on the map is read as a state unless
+  it is one.
+- The heatmap (`live/heat.ts`) colours the drawing's own floor. Temperature is a weighted mean of the rooms near a
+  place and people are a sum. Both pass through walls, so it is a picture and not a model of air or crowds.
+- `live/buildings.ts` has each building's floors, extent, bearings and the space between floors that are apart. Each of
+  those floors is one `floorMesh` at its own height.
+
+Check a change to how floors come and go with `scripts/map-loading/setups/indoor-live.mjs`; its header has the command.
+
 ## Ground and slopes
 
 The campus map stands on 3D ground, and walking paths are coloured by how
@@ -740,6 +796,8 @@ rebuild. Run it alone, without the Revit file, after changing a label:
 python3 scripts/indoor-maps/wall_posts.py          # about a minute
 python3 scripts/indoor-maps/wall_posts.py --check  # counts only
 ```
+
+On a Mac it fails with numpy 2. Use shapely 2.1 with numpy 1.26.
 
 The visitor also leaves some columns out and shows only a hole or a disc of
 floor. The script carries the wall across those places, and across short
@@ -884,6 +942,46 @@ stair towers and glazed middle of 10, the round stairs of 04 and 08, and all of 
 
 The indoor walking paths come from another project and may not match the drawing. A
 wall that would cross one is left out, as between 06-244 and 06-246. The drawing itself is not in this repository.
+
+#### Windows and openings between rooms
+
+The visitor's drawings have no windows in the walls between rooms: there the wall is solid, or there is
+no wall at all. `room-windows.json` has them, in metres on the plan (`x` east, `z` south) and above the floor. The walk
+builds each window whole (`walk/roomWindows.ts`). The map and PGMaps Field show it as a strip of glass on top of the cut wall:
+`inner_windows.py` draws the strips and `wall_posts.py` calls it, so run that script after changing a window. A window that
+starts more than 0.6 m up is over the cut and is not on the map. The same work added the walls that were missing to
+`plan-fixes.json`.
+
+- `floors` lists the windows of each floor: both ends, a style, and how far from the first end each post stands. The
+  places are the building plan's, except about 20 that were measured in photographs.
+- `styles` says how a window looks: `low`, `high`, its frame, the heights of its `rails`, and its `panels` (solid
+  boards). A style without a `frame` is an opening with no glass, such as the café's front. `glazed` is an opening whose glass is
+  in `indoor-halls.json`, such as the south end of the Student Street; the map shows that as a window too.
+- `lids` has what the visitor draws as walls but which ends lower: the two curved rooms by the atrium on Floor 2, with a ceiling of
+  their own, and three tables by the study bay on Floor 1 (`table`). A table is drawn whole from its triangles, in place of the
+  visitor's pieces.
+
+**Heights.** The plan has none. `timber` and `pale`, the styles of nearly all windows, go from 0.1 to 2.1 m with a rail at 0.9 m:
+that is assumed from the few that photographs show. So are the ceiling of the curved rooms (3.0 m), the
+tables (0.95 m), and a post in the middle of a window wider than 1.9 m. The other styles were measured in photographs.
+
+**How the wall opens.** A window cuts every wall within 0.45 m that runs up to 10 degrees off it, because some walls are
+drawn twice, a few degrees apart (`loose` in `walk/indoorShell.ts`). An outside window cuts only walls parallel to it. A window
+also cuts the thin posts that a drawing has in its line, because it has posts of its own.
+
+**Not drawn:** windows of the plan on outside walls (those are in `plan-windows.json`). The folding screen (-56, 120) and the
+sliding door (-23, 130) of Building 06 have their places from the plan. Their heights are assumed, and the door is drawn half open,
+as on the plan.
+
+The wall south of the Basement's east lobby in 09 has no opening. The walking path to 09-106 and 09-107 went through
+it, and now goes round its west end (`wallEnd` in `lowerFloors.ts`).
+
+**Shut doors.** `"door": true` on a part of `indoor-halls.json` draws a door shut, and the walk lets one go through it. The
+doors of the Canfor Theatre have it.
+
+Three rules in the walk come from the same comparison. A wall ends under the steps of a lecture theatre and not between its seats. A
+wall goes up to the roof when the edge of a hall's floor lies on it. And `"paint": true` on a `face` in `indoor-halls.json` keeps a
+painted wall's colour up to the ceiling.
 
 #### Outside walls under the ground
 
@@ -1944,7 +2042,7 @@ Only the solid parts of the far side, such as the ground storey's wood panels, c
 | Canfor Winter Garden (07-216)                                                                                       | One photograph with a camera good to about 5 cm, for the columns, struts, galleries, beams, windows and stair. The outlines are the floor drawing's; the roof's slope is the prepared exterior's Two more photographs, for the board ceiling, fans, bar counter, stair railings and the glass over the east end                                                                                                   | Thickness of the upper posts, the number of bars and rafters, tile size. The strut ends at the roof are read to about 0.5 m. The lamps by the skylight, and which beams carry the fans                                                      |
 | Building 03 atrium                                                                                                  | Five photographs good to a few tenths of a metre, for the columns, their bases, beams, wood panels, footbridges, end wall, banners, skylight and colours. The storeys are `wall-storeys.json`'s                                                                                                                                                                                                                   | Distance between the trusses, heights of the wood and glass bands on the upper fronts, rods of the banners                                                                                                                                  |
 | Building 09 Student Commons                                                                                         | One photograph with a camera good to about 0.1 m, for the struts, seats, concrete wall, timber wall, windows, railing and glass end. The roof is the measured one                                                                                                                                                                                                                                                 | Thickness of the posts, the last third of the windows in the timber wall, the high windows of the south side, how far the carpet goes                                                                                                       |
-| Building 07, Floor 1 (`courtyard-hall-07`, `courtyard-walk-07`)                                                     | Photographs joined into a picture of the floor, good to about 0.3 m: slate bands, stone piers, round columns                                                                                                                                                                                                                                                                                                      | Piers at the east end and the first three by the courtyard are placed from the older drawing; slate by the theatre door and the shop to about 1 m                                                                                           |
+| Building 07, Floor 1 (`courtyard-hall-07`, `courtyard-walk-07`)                                                     | Photographs joined into a picture of the floor, good to about 0.3 m: slate bands, stone piers up to the ceiling, round columns                                                                                                                                                                                                                                                                                    | Piers at the east end and the first three by the courtyard are placed from the older drawing; slate by the theatre door and the shop to about 1 m                                                                                           |
 | 07-217 (`lounge-07-217`)                                                                                            | Photographs of the room: patterned carpet and three piers                                                                                                                                                                                                                                                                                                                                                         | None                                                                                                                                                                                                                                        |
 | Building 06, Floors 2 and 3 (`hallways-06`)                                                                         | Photographs laid on the drawing: carpets, linoleum of the lobbies, blue wall                                                                                                                                                                                                                                                                                                                                      | The border and far end of the lobby by the outer doors; the strip where the carpets of Floor 3 meet                                                                                                                                         |
 | Building 10 atrium                                                                                                  | Seven photographs, for the columns, beams, braces, gallery railings, all four sides, lift towers, coffee shop, lamps and the animals                                                                                                                                                                                                                                                                              | Braces by the south glass. The moose calf and the tops of the upper frames are read to about 0.3 m                                                                                                                                          |
@@ -1953,6 +2051,7 @@ Only the solid parts of the far side, such as the ground storey's wood panels, c
 | Student Street (07-141)                                                                                             | Six photographs with cameras fitted to the drawing, for the stone piers, arches, high windows, struts, board roof, skylight strip, fronts, band wall, lamps and slate bands                                                                                                                                                                                                                                       | The west side stands 0.36 m further west than the photographs say, on the drawing's own piers. The shape of the plywood between the skylights, the number and spacing of the cloths, two posts of the west fronts, both ends to about 0.8 m |
 | Ceilings of the Building 07 hallways (07-203)                                                                       | 60 photographs of December 2026 with solved cameras, laid flat on the ceiling: the edges, wide and thin joints and round lamps                                                                                                                                                                                                                                                                                    | Height 3.3 m. The strips run parallel to the walls, and the photos lean up to 0.2 m to either side of them. Two stretches that no photo looks up at follow the piers                                                                        |
 | Their ends, and the lounge by 7-239 (`ceiling-hall-07-east`, `-west`, `ceiling-walk-07-south`, `ceiling-lounge-07`) | The same photographs: the bend, the wing to the courtyard, the slanted joint, the lamps and the lounge's height                                                                                                                                                                                                                                                                                                   | The wing past 4 m from its bend, to 1 m along it. The west end, past the Cashier, to 1 or 2 m                                                                                                                                               |
+| The recess beside the Cashier (`recess-07-cashier`)                                                                 | Photos 271 and 272: a wall over it from 2.35 m, and a flat underside. The places are the building plan's                                                                                                                                                                                                                                                                                                          | How the underside goes back to the door                                                                                                                                                                                                     |
 | Building 07, from the lounge to the lift (`ceiling-corridor-07`)                                                    | 27 of the same photographs, laid flat on the ceiling: white tiles at 3.2 m, their edges and eight strip lights                                                                                                                                                                                                                                                                                                    |
 | Building 06, Floors 2 and 3, and over the stair 07-236 (`ceiling-06-2`, `ceiling-06-3`)                             | The same photographs, laid flat on the ceilings: heights to 5 cm, each wood panel, the lamps, beams and trim to 0.15 m. Between the two doors of Floor 2's hallway the order of the panels is a guess. On Floor 3 the panels lie on a grid of 0.61 m that meets the plan at the end window, the corner by the lift and the doors; one more light in photos 134 to 147 is a reflection in the glass over the doors |
 | The bench under the lounge windows, Building 07 (`window-bench-07`)                                                 | Photographs 4, 48 and 337 to 339 of December 2026 for its height, the plan of the building for its place; its depth is good to 0.1 m                                                                                                                                                                                                                                                                              |
@@ -3531,7 +3630,9 @@ the foot of that stair. The drawings' flights rise 3 m, and the floors are
 4.2 m and more apart: `flightShift` draws each flight, its railing and its
 landing out to reach from floor to floor. A hall with a `gallery` in
 `indoor-halls.json`, the Winter Garden, ends the walls under its galleries
-and landings there. Known fault: indoor walls show from the courtyard through a gap between
+and landings there. `clears` gives boxes (from and to along, across and up) in
+which the closed building shows nothing: it has an outside door and its canopy
+in the recess beside the Cashier, in the middle of the rooms. Known fault: indoor walls show from the courtyard through a gap between
 the low roof near the Winter Garden and the terrace over it.
 
 The outside doors of the walk are `floorDoors`: they stand on their floor,
@@ -4750,6 +4851,32 @@ check a few that came out well, and compare again to go further along a walk.
 Tried on 30 of the 119 photos whose cameras were solved together, with their cameras taken away: 16 got one, 9 of 12
 outdoors and 7 of 18 indoors. All 16 were within 0.9 m and 2 degrees (middle values: 0.2 m outdoors and 0.1 m indoors), where the phone
 was 4 and 18 m out. It takes about 6 seconds a photo.
+
+### From photos to a better model
+
+How the walk was compared with some 600 indoor photos in December 2026, and brought closer to the building. For the next time:
+
+1. **Place the photos.** One at a time on the page, or a whole walk
+   [on the cluster](photo-library-server.md#matching-many-photos-at-once-on-the-cluster).
+2. **Compare.** Open a _good_ or _checked_ photo **Beside the model**, and note what differs. Look for the same thing in several photos: one
+   photo that differs may have a wrong camera, and several that agree show a fault in the model.
+3. **Put it on the to-do list**, one thing for each fault, with its photos and what was measured
+   ([Things seen in photos](#things-seen-in-photos)). A script can send a file of them.
+4. **Measure it.** Take places from the building plan and heights from the photos. Say in this document which figures are assumed.
+5. **Change the data**, from the table below. Then look at it from the photo's own camera again.
+6. **Release it.** `npm run check:all`, `main`, and a look at the live page.
+7. **Only then mark it _on the map_**, with a note of what was done and what is still not known. A thing that is half done stays _to fix_.
+
+| What differs                                          | Where it is changed                                         |
+| ----------------------------------------------------- | ----------------------------------------------------------- |
+| Ceilings, fronts, columns, arches and doors of a hall | `indoor-halls.json`                                         |
+| A window or an opening between rooms                  | `room-windows.json`, then `wall_posts.py`                   |
+| A wall that is missing, extra or in the wrong place   | `scripts/indoor-maps/plan-fixes.json`, then `wall_posts.py` |
+| A piece of the closed building that hangs in a room   | `clears` on the hall, in `indoor-halls.json`                |
+
+**Changing the list by script.** The photo library keeps only one earlier copy a day, so save its records first. Send only the things that
+changed, each whole and with a new `changed`, as `{"things": […]}` to `/photo-library/<project>/records`. Then read them back, and
+see that the other things and the photos are as they were. Never keep the server's address, or its records, in this repository.
 
 ### Keep it
 

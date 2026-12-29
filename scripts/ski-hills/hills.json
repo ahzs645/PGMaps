@@ -12,6 +12,13 @@
     },
     "boundarySign": "not-patrolled",
     "treesShown": "about one in six of them",
+    "nightSkiing": null,
+    "summer": {
+      "year": 2026,
+      "lifts": ["lift-revelation-gondola-lower", "lift-revelation-gondola-upper"],
+      "source": "https://www.revelstokemountainresort.com/whats-happening/events/summer-opening-day",
+      "read": "2026-12-28"
+    },
     "sampleRun": "007",
     "build": {
       "box": [50.93, -118.2, 51.02, -118.05],
@@ -42,6 +49,12 @@
     },
     "boundarySign": "plain",
     "treesShown": null,
+    "nightSkiing": {
+      "hours": "weekdays to 9 pm from 4 January 2027",
+      "source": "https://www.hartskihill.com/hours.html",
+      "read": "2026-12-28"
+    },
+    "summer": null,
     "sampleRun": "terrain-park",
     "build": {
       "box": [53.97, -122.8, 54.03, -122.64],
@@ -66,6 +79,8 @@
     },
     "boundarySign": "plain",
     "treesShown": "about two in five of them",
+    "nightSkiing": null,
+    "summer": null,
     "sampleRun": "trolls-face",
     "build": {
       "forest": {

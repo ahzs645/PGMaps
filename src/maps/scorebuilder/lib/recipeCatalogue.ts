@@ -3,11 +3,13 @@ import { getStudyAreaLevelLabel } from '@/lib/studyArea/options'
 import { regions, type AreaLevel } from '@/lib/mapApps/boundaries'
 import { SCORE_BUILDER_EXAMPLES } from '../constants/examples'
 import type { ScoreDataSource } from '../types'
+import { AREA_MEASURE_LABEL } from '../constants/areaMeasureMetrics'
 import { recipeSlug } from './recipeSlug'
 
 export function getDataSourceLabel(source: ScoreDataSource): string {
   if (source === 'climateHealth') return 'Climate & Health'
   if (source === 'publishedIndex') return 'Published'
+  if (source === 'areaMeasure') return AREA_MEASURE_LABEL
   if (source === 'bcEnviroScreen') return 'BC EnviroScreen'
   if (source === 'deprivation') return 'Deprivation'
   if (source === 'airQuality') return 'Air'

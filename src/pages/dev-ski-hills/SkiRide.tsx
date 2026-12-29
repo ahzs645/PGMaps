@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { SlidersHorizontal, Volume2, VolumeX, Wind } from 'lucide-react'
 import { rideAlongRoute } from '@hart-ski-hill'
 import { RideView } from '@hart-ski-hill/ride'
@@ -14,6 +14,7 @@ import type { Conditions } from '@/lib/engines/conditions'
 import { engineRideRenderer, rideConditions, type EngineRideStatus } from './engineRide'
 import { inertProps } from '@/lib/inertProps'
 import { RideLoading } from './RideLoading'
+import { rideDress, type DressChoice, type NightSkiing } from './rideDress'
 import { RIDE_OWN_PICTURE } from './rideEngines'
 import type { RoutePlan } from './routePlan'
 import { rideStart, type WinterHill } from './joinWinterHill'
@@ -103,6 +104,8 @@ export function SkiRide({
   plan,
   engines,
   conditions,
+  dress: dressChoice,
+  nightSkiing,
   settings,
   onRenderer,
   onClose,
@@ -119,6 +122,9 @@ export function SkiRide({
   engines: EnginePlan
   /** The light and weather, applied to whichever picture draws, without starting the ride again. */
   conditions: Conditions
+  /** The cabins and the lit runs, changed as the ride goes on; `nightSkiing` is what is known of the hill's own. */
+  dress: DressChoice
+  nightSkiing: NightSkiing | null
   /** The page's own ride settings (what draws it, the light and weather), offered over the ride in a popover. */
   settings: ReactNode
   /** What drew the ride, for the page's own control: why it fell back to its own picture, or null. */
@@ -142,8 +148,11 @@ export function SkiRide({
   })
   // The conditions a ride starts under: the latest, without starting it again when they change.
   const startConditions = useRef(conditions)
+  const dress = useMemo(() => rideDress(dressChoice, nightSkiing, winter.hill), [dressChoice, nightSkiing, winter.hill])
+  const startDress = useRef(dress)
   useEffect(() => {
     startConditions.current = conditions
+    startDress.current = dress
   })
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<EngineRideStatus | { phase: 'own' } | null>(null)
@@ -196,7 +205,11 @@ export function SkiRide({
               }
             },
           },
-          { renderer, conditions: rideConditions(startConditions.current, place, new Date()) },
+          {
+            renderer,
+            conditions: rideConditions(startConditions.current, place, new Date()),
+            dress: startDress.current,
+          },
         )
         // Restore mute before start can play sound. Activating draws synchronously on resize.
         if (startMuted.current) view.command('sound')
@@ -227,6 +240,10 @@ export function SkiRide({
   useEffect(() => {
     ride.current?.setConditions(rideConditions(conditions, place, now))
   }, [conditions, place, now])
+
+  useEffect(() => {
+    ride.current?.setDress(dress)
+  }, [dress])
 
   const starting = status?.phase === 'starting' ? status : null
   const loading = !error && (!status || !!starting)

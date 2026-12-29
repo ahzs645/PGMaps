@@ -719,6 +719,7 @@ src/maps/scorebuilder/lib/indexCatalogue.ts
 src/maps/scorebuilder/lib/indexMonitors.ts
 src/maps/scorebuilder/lib/metricOptions.ts
 src/maps/scorebuilder/lib/publishedIndices.ts
+src/maps/scorebuilder/lib/areaMeasureRows.ts
 src/maps/scorebuilder/lib/scoredRows.ts
 src/maps/scorebuilder/lib/scoreTrials.ts
 src/maps/scorebuilder/lib/unmeasured.ts
@@ -933,6 +934,8 @@ src/lib/trees/atlasMips.ts
 src/pages/dev-forestry/treeGenPreview.ts
 src/lib/engines/drawnTrees.ts
 src/pages/dev-ski-hills/treeSets.ts
+src/pages/dev-ski-hills/skiDay.ts
+src/pages/dev-ski-hills/tours.ts
 src/pages/dev-forestry/treeSets.ts
 src/lib/forestry/crownRecords.ts
 
@@ -966,6 +969,10 @@ src/lib/cityAccess/drawnLink.ts
 src/lib/cityAccess/ranges.ts
 src/lib/cityAccess/jobs.ts
 src/lib/cityAccess/buses.ts
+src/lib/cityAccess/areaMeasureSet.ts
+src/lib/cityAccess/areaMeasures.ts
+src/lib/areaMeasures/areaMeasures.ts
+src/lib/areaMeasures/sets.ts
 src/lib/bikeParking/sites.ts
 src/lib/bikeParking/types.ts
 src/lib/sidewalks/types.ts

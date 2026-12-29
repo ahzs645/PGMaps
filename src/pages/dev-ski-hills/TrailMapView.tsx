@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react'
 import { LngLat, type Map as MapLibreMap, type StyleSpecification } from 'maplibre-gl'
 import { useTerrainFraming, type FramingSubject } from '@/components/map/useTerrainFraming'
 import { Map as MapView, MapLayersControl, useMap } from '@/components/ui/map'
@@ -9,12 +9,17 @@ import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { useFetchData } from '@/hooks/useFetchData'
+import { cn } from '@/lib/utils'
 import type { GroundPoint, ScreenInsets } from '@/lib/geo/terrainFraming'
 import { MAPTERHORN_DEM } from '@/lib/geo/mapterhorn'
 import { PosterSave } from './poster/PosterSave'
 import { usePoster, type PosterSource } from './poster/usePoster'
 import { TREE_CREDIT } from './SkiForest'
 import { SkiMapLayers } from './SkiMapLayers'
+import { BARE_MAP } from './bareMap'
+import { SkiFloodlights } from './SkiFloodlights'
+import { SkiPlaces } from './SkiPlaces'
+import { SkiSnowfall } from './SkiSnowfall'
 import { trailPictureUrl } from './hills'
 import { skiLook } from './looks'
 import type { DrawnRoute } from './routePlan'
@@ -40,6 +45,7 @@ import {
   legendHill,
   looking,
   pageBands,
+  paintingFor,
   pictureCorners,
   pictureFor,
   pictureMiddle,
@@ -51,10 +57,14 @@ import {
   WAYS,
   wholePicture,
   withinPicture,
+  type PictureLight,
+  type PicturePainting,
   type PictureStyle,
   type TrailMap,
   type TrailPicture,
 } from './trailMap'
+
+const SkiMovingLifts = lazy(() => import('./SkiMovingLifts').then((m) => ({ default: m.SkiMovingLifts })))
 
 const MOST_ZOOM = 16.5
 /** For the groomed snow, which the picture has painted already. */
@@ -64,16 +74,29 @@ const NOTHING: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features
 const OSM_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 const GLYPHS = 'https://tiles.basemaps.cartocdn.com/fonts/{fontstack}/{range}.pbf'
 
-/** A decoded picture, held until the next one has arrived: the lines never lie over another picture's ground. */
-function usePicture(picture: TrailPicture | null, style: PictureStyle) {
-  const [shown, setShown] = useState<{ picture: TrailPicture; style: PictureStyle; image: HTMLImageElement } | null>(
-    null,
-  )
+/** What a picture is of: the hill as it is in one season, with that season's pictures. */
+interface Subject {
+  map: TrailMap
+  hill: SkiHill
+  items: readonly SkiItem[]
+}
+
+/**
+ * A decoded picture and what it is of, held until the next one has arrived: the lines never lie over another picture's
+ * ground, and a change of season does not blank the page.
+ */
+function usePicture(picture: TrailPicture | null, style: PicturePainting, of: Subject | null) {
+  const [shown, setShown] = useState<{
+    picture: TrailPicture
+    style: PicturePainting
+    image: HTMLImageElement
+    of: Subject
+  } | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [tries, setTries] = useState(0)
   const url = picture && trailPictureUrl(picture.images[style])
   useEffect(() => {
-    if (!picture || !url) return
+    if (!picture || !url || !of) return
     let gone = false
     const image = new Image()
     image.src = url
@@ -81,7 +104,7 @@ function usePicture(picture: TrailPicture | null, style: PictureStyle) {
       () => {
         if (gone) return
         setFailed(null)
-        setShown({ picture, style, image })
+        setShown({ picture, style, image, of })
       },
       () => {
         if (!gone) setFailed(url)
@@ -90,7 +113,7 @@ function usePicture(picture: TrailPicture | null, style: PictureStyle) {
     return () => {
       gone = true
     }
-  }, [picture, style, url, tries])
+  }, [picture, style, of, url, tries])
   return {
     shown,
     failed: failed !== null && failed === url,
@@ -161,20 +184,32 @@ function PosterMarks({
   )
 }
 
-const RATING_COLOR = [
+/** A hidden stretch's dots have no white edge as a run has, so on dark ground a black run's are drawn light. */
+const hiddenColor = (dark: boolean) => [
   'match',
   ['get', 'rating'],
-  ...(['easy', 'intermediate', 'advanced', 'expert'] as const).flatMap((id) => [id, ratingColor(id)]),
+  ...(['easy', 'intermediate', 'advanced', 'expert'] as const).flatMap((id) => [
+    id,
+    dark && (id === 'advanced' || id === 'expert') ? '#e3e9f4' : ratingColor(id),
+  ]),
   'lift',
   LIFT_COLOR,
   UNRATED_COLOR,
 ]
+const HIDDEN_BY_DAY = hiddenColor(false)
+const HIDDEN_AT_NIGHT = hiddenColor(true)
 
 /** One picture and everything on it. Mounted anew for each picture, so the camera starts from that picture's own view. */
 function Picture({
   picture,
   image,
   colors,
+  night,
+  movingLifts,
+  places,
+  floodlights,
+  whole,
+  over,
   hill,
   items,
   selected,
@@ -188,6 +223,16 @@ function Picture({
   picture: TrailPicture
   image: HTMLImageElement | ImageBitmap[]
   colors: { sky: string; foot: string }
+  /** Painted after dark. */
+  night: boolean
+  movingLifts: boolean
+  /** The names of peaks and towns. */
+  places: boolean
+  floodlights: boolean
+  /** The whole picture is what is being shown, as at a tour's start. */
+  whole: boolean
+  /** More to draw on the picture, given what puts a place on the ground onto it. */
+  over: (place: ReturnType<typeof placesOnPicture>) => ReactNode
   hill: SkiHill
   items: readonly SkiItem[]
   selected: SkiItem | null
@@ -263,10 +308,11 @@ function Picture({
     // The page is flat: a run's own heights would only move the camera.
     const flat = (points: readonly GroundPoint[]) => points.map(([x, y]): GroundPoint => [x, y, 0])
     const view = { bearing: 0, pitch: 0, maxZoom: 15.5 }
+    if (whole) return { ...home, key: 'whole' }
     if (chosen) return { key: chosen.id, points: flat(chosen.points), ...view }
     const line = drawnRoute?.line ?? []
     return line.length > 1 && !selected ? { key: `route:${line[0]}:${line.length}`, points: flat(line), ...view } : null
-  }, [chosen, selected, drawnRoute])
+  }, [chosen, selected, drawnRoute, whole, home])
   useTerrainFraming({ home, subject, flat: true, exaggeration: 1, margin })
 
   return (
@@ -286,7 +332,7 @@ function Picture({
       />
       <MapLineLayer
         data={poster ? NOTHING : hidden}
-        color={RATING_COLOR}
+        color={night ? HIDDEN_AT_NIGHT : HIDDEN_BY_DAY}
         width={2.4}
         opacity={0.55}
         dashArray={[0.1, 2.2]}
@@ -311,18 +357,28 @@ function Picture({
           onSelect={layers.onSelect}
         />
       ) : (
-        <SkiMapLayers
-          {...layers}
-          hill={onPicture}
-          items={placed}
-          selected={chosen}
-          winter={false}
-          palette={PALETTE}
-          cursor={mark}
-          route={drawnRoute}
-          onPick={null}
-        />
+        <>
+          <SkiMapLayers
+            {...layers}
+            hill={onPicture}
+            items={placed}
+            selected={chosen}
+            winter={false}
+            palette={PALETTE}
+            cursor={mark}
+            route={drawnRoute}
+            onPick={null}
+          />
+          {places && <SkiPlaces hill={onPicture} onPicture dark={night} />}
+          {floodlights && <SkiFloodlights hill={onPicture} dark={night} />}
+          {movingLifts && (
+            <Suspense fallback={null}>
+              <SkiMovingLifts hill={onPicture} onPicture />
+            </Suspense>
+          )}
+        </>
       )}
+      {over(place)}
     </>
   )
 }
@@ -332,8 +388,20 @@ const PICTURE_NAMES: Record<TrailPicture['id'], string> = {
   closer: 'Closer look',
   poster: 'Poster',
 }
+/** A poster is painted in the browser, so it has no files. */
+const NO_IMAGES: TrailPicture['images'] = {
+  painted: '',
+  simple: '',
+  'painted-sunset': '',
+  'simple-sunset': '',
+  'painted-night': '',
+  'simple-night': '',
+}
 /** What the page goes on in round a poster. */
 const POSTER_PAGE = { sky: '#2f78bd', foot: '#f3f6f9' }
+
+const paintedLight = (style: PicturePainting): PictureLight =>
+  style.endsWith('-night') ? 'night' : style.endsWith('-sunset') ? 'sunset' : 'day'
 
 /** Only ever seen from in front: a trail map has one way up. */
 function keepUpright(map: MapLibreMap) {
@@ -351,8 +419,13 @@ export function TrailMapView({
   items,
   selected,
   style,
+  light,
+  snowfall,
+  bare,
+  barOpen,
   glyphs = GLYPHS,
   controls,
+  overlays,
   options,
   legend,
   deferResize,
@@ -362,18 +435,27 @@ export function TrailMapView({
   onPoster,
   children,
   ...rest
-}: Omit<ComponentProps<typeof Picture>, 'picture' | 'image' | 'colors'> & {
+}: Omit<ComponentProps<typeof Picture>, 'picture' | 'image' | 'colors' | 'night'> & {
   url: string
   style: PictureStyle
+  /** The light the hill is painted in, as the look has it. The poster is a sheet to print, always by day. */
+  light: PictureLight
+  snowfall: boolean
+  /** Only the picture: no buttons and no legend. */
+  bare: boolean
+  /** A tour or a replay has its bar along the foot. */
+  barOpen: boolean
   posterSource: PosterSource
   /** Whether the poster is asked for; the address holds it. */
   posterOpen: boolean
-  onPoster: (open: boolean) => void
+  /** Left out in summer: a poster is painted with snow on the ground. */
+  onPoster?: (open: boolean) => void
   /** The street map's font server, which the page has already read. */
   glyphs?: StyleSpecification['glyphs']
   /** The way back to the ground map. */
   controls: ReactNode
-  /** The Layers panel's choices. */
+  /** The Layers panel's switches and choices. */
+  overlays: ComponentProps<typeof MapLayersControl>['overlays']
   options: ReactNode
   /** Given the way the picture looks and what of the hill is on it. */
   legend: (facing: string, shown: SkiHill) => ReactNode
@@ -388,18 +470,30 @@ export function TrailMapView({
   const wanted = map && (open.item === id ? open.id : pictureFor(map, id, open.id))
   if (wanted && (open.item !== id || open.id !== wanted)) setOpen({ id: wanted, item: id })
   const picture = map?.pictures.find((each) => each.id === wanted) ?? null
-  const baked = usePicture(posterOpen ? null : picture, style)
+  const of = useMemo(() => map && { map, hill, items }, [map, hill, items])
+  const baked = usePicture(posterOpen ? null : picture, paintingFor(style, light), of)
   const { failed, retry: again } = baked
   const [way, setWay] = useState('best')
   // Sharp enough to print and to read when enlarged; a phone has neither the memory nor the screen for it.
   const poster = usePoster(posterSource, posterOpen, way === 'best' ? null : Number(way), isMobile ? 1 : 1.5)
   const posterPicture = useMemo<TrailPicture | null>(
-    () => poster.poster && { ...poster.poster.picture, id: 'poster', images: { painted: '', simple: '' } },
+    () => poster.poster && { ...poster.poster.picture, id: 'poster', images: NO_IMAGES },
     [poster.poster],
   )
   const shown = posterOpen
-    ? posterPicture && poster.poster && { picture: posterPicture, image: poster.poster.images, colors: POSTER_PAGE }
-    : map && baked.shown && { ...baked.shown, colors: map.colors[baked.shown.style] }
+    ? posterPicture &&
+      poster.poster && {
+        picture: posterPicture,
+        image: poster.poster.images,
+        colors: POSTER_PAGE,
+        light: 'day' as PictureLight,
+        of: { hill, items },
+      }
+    : baked.shown && {
+        ...baked.shown,
+        colors: baked.shown.of.map.colors[baked.shown.style],
+        light: paintedLight(baked.shown.style),
+      }
   const [firstGlyphs] = useState(glyphs)
   const styles = useMemo(() => {
     const blank: StyleSpecification = { version: 8, glyphs: firstGlyphs, sources: {}, layers: [] }
@@ -419,8 +513,15 @@ export function TrailMapView({
     )
   const lost = shown && (!posterOpen || poster.ready) && selected && !pictureShows(shown.picture, selected)
   return (
-    <div className="h-full" data-testid="ski-trail-map" data-picture={shown?.picture.id}>
+    <div
+      className="h-full"
+      data-testid="ski-trail-map"
+      data-picture={shown?.picture.id}
+      data-light={shown?.light}
+      data-season={shown?.of.hill.season ?? 'winter'}
+    >
       <MapView
+        className={bare ? BARE_MAP : undefined}
         styles={styles}
         theme="light"
         center={[0, 0]}
@@ -436,37 +537,40 @@ export function TrailMapView({
         essentials={false}
         loading={!shown && !posterOpen}
         controls={
-          <MapControls position="top-right" showZoom={!isMobile}>
-            {controls}
-            <MapLayersControl>{options}</MapLayersControl>
-          </MapControls>
+          bare ? null : (
+            <MapControls position="top-right" showZoom={!isMobile}>
+              {controls}
+              <MapLayersControl overlays={overlays}>{options}</MapLayersControl>
+            </MapControls>
+          )
         }
       >
         {shown && (
           <Picture
-            key={`${shown.picture.id}:${shown.picture.bearing}`}
+            key={`${shown.of.hill.season ?? 'winter'}:${shown.picture.id}:${shown.picture.bearing}`}
             picture={shown.picture}
             image={shown.image}
             colors={shown.colors}
-            hill={hill}
-            items={items}
+            night={shown.light === 'night'}
+            hill={shown.of.hill}
+            items={shown.of.items}
             selected={selected}
             isMobile={isMobile}
             {...rest}
           />
         )}
-        {map && (
+        {map && !bare && (onPoster || map.pictures.length > 1) && (
           <div className="absolute left-3 top-[calc(var(--map-mobile-toolbar-height,0px)_+_3.75rem)] z-10 max-w-[calc(100%-5rem)] space-y-1.5 md:left-auto md:right-14 md:top-2">
             <div className="w-72 max-w-full rounded-md bg-background shadow-sm">
               <SegmentedControl
                 label="Picture"
                 options={[
                   ...map.pictures.map(({ id: each }) => ({ value: each, label: PICTURE_NAMES[each] })),
-                  { value: 'poster' as const, label: PICTURE_NAMES.poster },
+                  ...(onPoster ? [{ value: 'poster' as const, label: PICTURE_NAMES.poster }] : []),
                 ]}
                 value={posterOpen ? 'poster' : (wanted ?? 'hill')}
                 onChange={(next) => {
-                  onPoster(next === 'poster')
+                  onPoster?.(next === 'poster')
                   if (next !== 'poster') setOpen({ id: next, item: id })
                 }}
               />
@@ -488,7 +592,7 @@ export function TrailMapView({
             )}
           </div>
         )}
-        {posterOpen && poster.ready && !!poster.poster?.unnamed.length && !selected && (
+        {posterOpen && poster.ready && !!poster.poster?.unnamed.length && !selected && !bare && !barOpen && (
           <p className="absolute bottom-10 left-1/2 z-10 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-md bg-background px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
             No room to name {poster.poster.unnamed.join(', ')}. Press a run for its name.
           </p>
@@ -511,12 +615,19 @@ export function TrailMapView({
         {lost && (
           <p
             role="status"
-            className="absolute bottom-10 left-1/2 z-10 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-md border border-border bg-background px-3 py-1.5 text-sm shadow-sm"
+            className={cn(
+              'absolute left-1/2 z-10 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-md border border-border bg-background px-3 py-1.5 text-sm shadow-sm',
+              barOpen ? 'top-28 md:top-14' : 'bottom-10',
+            )}
           >
             {selected.title} is out of sight in this picture
           </p>
         )}
-        {shown && !posterOpen && legend(looking(shown.picture.bearing), legendHill(hill, shown.picture))}
+        {snowfall && !posterOpen && <SkiSnowfall />}
+        {shown &&
+          !posterOpen &&
+          !bare &&
+          legend(looking(shown.picture.bearing), legendHill(shown.of.hill, shown.picture))}
         {children}
       </MapView>
     </div>

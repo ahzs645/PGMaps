@@ -47,6 +47,7 @@ export const ALL_DATA_SOURCES: ScoreDataSource[] = [
   'bcEnviroScreen',
   'climateHealth',
   'publishedIndex',
+  'areaMeasure',
 ]
 
 const HEALTH_BOUNDARY_LEVEL_VALUES = new Set<BoundaryLevel>(HEALTH_BOUNDARY_LEVEL_OPTIONS.map((option) => option.value))

@@ -1,7 +1,7 @@
 import { FigureMenu } from '@/components/FigureMenu'
 import { profilePlotFigure } from '@/lib/plotExport'
 import { useMemo, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
+import { CableCar, ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
 import { TrailProfile } from '@/components/map/TrailProfile'
 import { Button } from '@/components/ui/button'
 import { KeyValueRows } from '@/components/ui/map-panels'
@@ -15,10 +15,12 @@ import { reportDate, reportedState, runClosed, type RunReport } from './runRepor
 import {
   areaHectares,
   AREA_LABELS,
+  byRange,
   itemProfile,
   connections,
   hardestRating,
   liftLabel,
+  lineNoun,
   mostlyInside,
   skiHillPlace,
   steepestPart,
@@ -26,6 +28,7 @@ import {
   ratingLabel,
   ringHectares,
   rise,
+  trailKind,
   type SkiHill,
   metres,
   type SkiItem,
@@ -71,6 +74,16 @@ function Links({
   )
 }
 
+/** Whether a lift runs in summer, only as far as the resort's own page says. */
+function SummerLift({ hill: { summerLifts }, open }: { hill: SkiHill; open: boolean }) {
+  if (!summerLifts || !open) return 'Not known to run'
+  return (
+    <a href={summerLifts.source} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+      Open in {summerLifts.year}, by the resort’s page
+    </a>
+  )
+}
+
 /** What is known about the chosen run, lift, area or hill. The phone's card and the sidebar show the same. */
 export function SkiItemDetail({
   item,
@@ -102,9 +115,9 @@ export function SkiItemDetail({
   if (item.type === 'run') {
     const { run } = item
     const steep = run.steepestGrade != null && profile ? steepestPart(profile.line) : null
-    stats = hill.nordic
+    stats = byRange(hill)
       ? [
-          { label: 'Section length', value: metres(run.lengthM) },
+          { label: hill.season ? 'Length' : 'Section length', value: metres(run.lengthM) },
           { label: 'Elevation range', value: rise(run.topM - run.bottomM) },
         ]
       : [
@@ -119,6 +132,8 @@ export function SkiItemDetail({
         ]
     rows = [
       ...(report ? [{ label: `Resort report, ${reportDate(report)}`, value: reportedState(run, report) }] : []),
+      ...(hill.season ? [{ label: 'Kind', value: trailKind(run.use) }] : []),
+      ...(run.oneWay ? [{ label: 'Direction', value: 'One way, as mapped' }] : []),
       { label: 'Elevation', value: heights(run.bottomM, run.topM) },
       ...(steep && profile
         ? [
@@ -144,8 +159,22 @@ export function SkiItemDetail({
       ...(run.gladed ? [{ label: 'Trees', value: 'Gladed' }] : []),
       ...(run.groomed === false ? [{ label: 'Grooming', value: 'Not groomed' }] : []),
       ...(run.groomed ? [{ label: 'Grooming', value: 'Groomed' }] : []),
+      ...(run.parts.some((part) => part.lit)
+        ? [
+            {
+              label: 'Lighting',
+              value: run.parts.every((part) => part.lit) ? 'Lit after dark' : 'Partly lit after dark',
+            },
+          ]
+        : []),
     ]
-    links = <Links label="Lifts that reach it" items={connections(item, hill, byId)} onSelect={onSelect} />
+    links = (
+      <Links
+        label={hill.season ? 'Lifts with their top beside it' : 'Lifts that reach it'}
+        items={connections(item, hill, byId)}
+        onSelect={onSelect}
+      />
+    )
   } else if (item.type === 'lift') {
     const { lift } = item
     stats = [
@@ -158,11 +187,17 @@ export function SkiItemDetail({
         ? [{ label: 'Ride', value: `About ${formatNumber(Math.round(lift.rideMinutes))} min` }]
         : []),
       ...(lift.perHour ? [{ label: 'Capacity', value: `${formatNumber(lift.perHour)} people an hour` }] : []),
-      ...(!lift.runs.length ? [{ label: 'Descent', value: 'No runs mapped from the top' }] : []),
+      ...(hill.season ? [{ label: 'In summer', value: <SummerLift hill={hill} open={!!lift.summer} /> }] : []),
+      ...(!lift.runs.length && !hill.season ? [{ label: 'Descent', value: 'No runs mapped from the top' }] : []),
       { label: 'Elevation', value: heights(lift.bottomM, lift.topM) },
     ]
     links = (
-      <Links label="Runs from the top" items={connections(item, hill, byId)} report={report} onSelect={onSelect} />
+      <Links
+        label={hill.season ? 'Trails beside the top' : 'Runs from the top'}
+        items={connections(item, hill, byId)}
+        report={report}
+        onSelect={onSelect}
+      />
     )
   } else {
     const { low, high } = extent(item.points)
@@ -182,8 +217,11 @@ export function SkiItemDetail({
           ]
         : [
             { label: 'Edge elevation', value: heights(low, high) },
-            { label: hill.nordic ? 'Trail sections' : 'Runs', value: formatNumber(hill.runs.length) },
-            ...(hill.nordic ? [] : [{ label: 'Lifts', value: formatNumber(hill.lifts.length) }]),
+            {
+              label: `${lineNoun(hill)[0].toUpperCase()}${lineNoun(hill).slice(1)}s`,
+              value: formatNumber(hill.runs.length),
+            },
+            ...(!hill.lifts.length ? [] : [{ label: 'Lifts', value: formatNumber(hill.lifts.length) }]),
           ]
   }
 
@@ -210,13 +248,19 @@ export function SkiItemDetail({
           </FigureMenu>
         </>
       )}
-      {profile && <SunToday url={horizonUrl} id={item.id} hill={place} />}
+      {profile && !hill.season && <SunToday url={horizonUrl} id={item.id} hill={place} />}
       <KeyValueRows rows={rows} />
       {links}
       {item.type === 'run' && onRide && (
         <Button size="sm" onClick={onRide}>
           <Snowflake className="size-4" aria-hidden="true" />
           Ride this run
+        </Button>
+      )}
+      {item.type === 'lift' && onRide && (
+        <Button size="sm" onClick={onRide}>
+          <CableCar className="size-4" aria-hidden="true" />
+          Ride up
         </Button>
       )}
     </div>

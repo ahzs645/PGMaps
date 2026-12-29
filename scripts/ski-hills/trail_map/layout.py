@@ -61,8 +61,8 @@ def tidy(ok, x, y):
 class Page:
     """One picture's layout. `only` chooses the view by those runs alone, for a closer second picture."""
 
-    def __init__(p, name, only=None, width=2400, most=1130):
-        h = p.h = Hill(name, only)
+    def __init__(p, name, only=None, width=2400, most=1130, summer=False):
+        h = p.h = Hill(name, only, summer)
         v = p.v = choose(h)
         p.closer = only is not None
         p.W = width
@@ -161,8 +161,28 @@ class Page:
             out["boundary"] = p.line(hill["boundary"])[0]
         return out, seen_of
 
+    def spot(p, at, aside=60, above=40, below=30):
+        """Where a place on the ground falls on the page, in tenths of a pixel, or None out of sight or by its edges."""
+        a = p.h.local([at])
+        a[:, 2] = p.h.height(a[:, 0], a[:, 1])
+        x, y, under, ok = [q[0] for q in p.place(a)]
+        if (ok or under < GRAZE_PX) and aside < x < p.W - aside and above < y < p.H - below:
+            return [round(float(x) * 10), round(float(y) * 10)]
+        return None
+
+    def places(p):
+        """Where the named peaks and places in sight stand on the page."""
+        found = {place["id"]: p.spot(place["at"]) for place in p.h.whole.get("places", [])}
+        return {key: at for key, at in found.items() if at}
+
+    def floodlights(p):
+        """Where each lamp post stands on the page, in the order of the hill's file: None for one out of sight."""
+        return [p.spot(post["at"], 0, 0, 0) for post in p.h.whole.get("floodlights", {}).get("posts", [])]
+
     def unclear(p):
         """Runs this page does not show: those mostly hidden, and those that cannot be told apart where four or more meet."""
+        if not p.h.whole["runs"]:
+            return []
         ids, world, page, ok = [], [], [], []
         for r in p.h.whole["runs"]:
             for q in r["parts"]:

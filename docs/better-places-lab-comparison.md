@@ -17,7 +17,7 @@ all rights reserved: ideas and published formulas only.
 | **ALTO**                    | Where is every tree, and is the canopy changing?         | [Tree change](tree-change.md), the whole city    | Single trees in deep woods       |
 | **KYTE**                    | Can people correct the tree map?                         | A tree visit form in Field, with a review page   | Anyone using it yet              |
 | **MATE**                    | Is this sidewalk usable in a wheelchair or with a stroller? | [Sidewalks](sidewalks.md)                     | Curbs and poles since 2017       |
-| **PULSE**                   | How is the city moving now?                              | Scheduled buses                                  | Any counter in Prince George     |
+| **PULSE**                   | How is the city moving now?                              | Scheduled buses, and surveys by the hour         | A counter that stays in place    |
 | **STAND**                   | Where should secure bike parking go?                     | [Bike parking](bike-parking.md), four centres    | Any count of cyclists            |
 | **SHADE**, **ALTO Effects** | Shaded routes; heat and runoff (both due 2027)           | Heat and shade layers, calm routes with grades   | Nothing to compare yet           |
 
@@ -122,8 +122,9 @@ _Theirs._ Counters, timetables and live vehicles in one view. Every figure is la
 Estimated, Live, Scheduled or Assumed. A zero from a counter is treated as missing, a sudden lasting
 change as a new series, and estimates are tested against simply repeating last week.
 
-_Ours._ Not possible yet: no cycling or walking counts were found for Prince George, only the places
-where traffic is counted. Bus riders are: City access shows [2019 boardings by route](city-access.md#method), the newest
+_Ours._ No permanent counter for walking or cycling was found in Prince George. The
+[traffic explorer](traffic-data.md) has surveys of a few hours at single intersections, for walking and cycling, and
+traffic by hour. Bus riders are published by route: City access shows [2019 boardings by route](city-access.md#method), the newest
 published. BC Transit [told council in May 2025](https://www.myprincegeorgenow.com/228040/news/city-council-gives-first-three-readings-for-transit-annual-operating-agreement/)
 that riders were rising and still below that. The labels are used: the four tools here say what is Recorded, Measured, Estimated or
 Assumed.
@@ -136,7 +137,8 @@ start, two when those are busy, others later.
 _Ours._ [Bike parking](bike-parking.md) stages sites in the same way for downtown, UNBC, CNC and the hospital. Theirs
 could not be read in detail, so how sites are chosen is our own: by the businesses or buildings within a walk.
 
-_Missing._ Any number of cyclists. Nobody has counted bikes there.
+_Missing._ How many ride there. The four bike surveys in the [traffic data](traffic-data.md) counted 104 bikes in all, too few
+to choose sites by.
 
 ## What they do that every tool of ours could
 

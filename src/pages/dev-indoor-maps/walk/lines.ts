@@ -196,7 +196,7 @@ export function indoorLines(parts: readonly Part[]): CampusLines {
   const walls: Place[][] = []
   const stairs = new Map<string, Place[]>()
   for (const { id, positions: p } of parts) {
-    if (id === 'walls' || id === 'halls') {
+    if (id === 'walls' || id === 'halls' || id === 'doors') {
       const lines = creases(p, WALL_LINE)
       for (let i = 0; i < lines.length; i += 6)
         walls.push([lines.slice(i, i + 3), lines.slice(i + 3, i + 6)].map((end) => [...end] as Place))

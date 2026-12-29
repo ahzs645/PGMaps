@@ -14,7 +14,7 @@ export const isGlass = (material: string) => /glass|pane$|window$|curtain|skylig
 const isBar = (material: string) => /frame|rail|trim|silver-metal|glulam/.test(material)
 /** A bar is slender. What is wider and higher than this is a sheet behind the panes, and has holes for them as a wall has. */
 const SHEET = 1
-const isSheet = ({ from, to, low, high }: Face) => to - from > SHEET && high - low > SHEET
+export const isSheet = ({ from, to, low, high, sheet }: Face) => sheet || (to - from > SHEET && high - low > SHEET)
 /** Rooms' own walls and slabs that show in the closed exterior. The floors have better ones. */
 const isInside = (material: string) => material === 'plaster'
 
@@ -37,6 +37,8 @@ export interface Face {
   drop: number
   /** The front or side of a step over a room, which shows from under it: no wall. */
   step?: boolean
+  /** What is left of a sheet that a hall cut (`clears`), however small. */
+  sheet?: boolean
 }
 
 export function shellFaces(closed: ClosedFaces, floor: Storey): Face[] {
@@ -120,8 +122,13 @@ export function without(shape: Point[], planes: ((p: Point) => number)[]) {
 const [BETWEEN, BAND] = [0.25, 0.4]
 /** Panes this close to one plane are of one window, metres. */
 const PLANE = 0.06
-export type Window = Pick<Face, 'off' | 'from' | 'to' | 'low' | 'high'> & { way: [number, number] }
-export const parallel = (a: readonly number[], b: readonly number[]) => Math.abs(a[0] * b[0] + a[1] * b[1]) > 0.9995
+export type Window = Pick<Face, 'off' | 'from' | 'to' | 'low' | 'high'> & {
+  way: [number, number]
+  /** It also cuts a wall that stands up to 10 degrees off it. */
+  loose?: boolean
+}
+export const parallel = (a: readonly number[], b: readonly number[], least = 0.9995) =>
+  Math.abs(a[0] * b[0] + a[1] * b[1]) > least
 /** How far a window's glass is from a wall beside it. Not from their distances to the middle of the campus: a tenth of a degree is much there. */
 export function apart({ way, off, from, to }: Window, wall: readonly (readonly [number, number, number])[]) {
   const middle = (from + to) / 2
@@ -259,10 +266,13 @@ export function addShell(
   const low = slab - (floor === '1' ? 1 : 0) + 0.1
   const most = slab + 5
   const open = openWalls(shell, low, most)
-  shell.forEach(({ material, way, high, low: under, step }, i) => {
+  shell.forEach((face, i) => {
+    const { material, way, high, low: under, step } = face
     const glass = isGlass(material)
     const part = glass ? 'outside-glass' : 'outside'
-    if (!way || glass || step || isBar(material) || high < low || under > most) {
+    // As large as a wall, it is one: between two rooms nobody sees it.
+    const sheet = isBar(material) && isSheet(face)
+    if (!way || glass || step || (isBar(material) && !sheet) || high < low || under > most) {
       for (const shape of open[i]) faces.put(part, shape, material || 'plaster')
       return
     }
@@ -300,6 +310,7 @@ export function addShell(
           continue
         }
         paint(piece)
+        if (sheet) continue
         const lining = inner.map(([x, y, z]): Spot => [x - way[1] * 0.03 * now.by, y, z + way[0] * 0.03 * now.by])
         if (lining.length > 2) faces.put('walls', lining, 'plaster')
       }

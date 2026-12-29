@@ -290,6 +290,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     bcEnviroScreenRowsByLhaCode: datasets.bcEnviroScreen.rowsByLhaCode,
     climateHealthRowsByDauid: datasets.climateHealthRowsByDauid,
     publishedIndexRowsByCode: datasets.publishedIndexRowsByCode,
+    areaMeasureRowsByCode: datasets.areaMeasureRowsByCode,
     leaveOutUnmeasured: !isIndexLab,
   })
 
@@ -1012,6 +1013,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
                     onEnableDataSource={sb.enableDataSource}
                     methodSettings={state.methodSettings}
                     boundarySource={state.boundarySource}
+                    selectedRegionLevel={sb.selectedRegionLevel}
                     equationPreview={results.equationPreview}
                     onWeightChange={sb.handleWeightChange}
                     onAddMetric={sb.handleAddMetric}

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { MapPinned } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { DataRelease } from '@/components/map/DataRelease'
 import { NumberKinds } from '@/components/map/NumberKinds'
@@ -14,6 +15,8 @@ import { MapSketch, useMapSketch } from '@/components/ui/map-sketch'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useFetchData } from '@/hooks/useFetchData'
 import { useUrlState, type UrlCodec } from '@/hooks/useUrlState'
+import { compareInLabHref } from '@/lib/areaMeasures/areaMeasures'
+import { CITY_ACCESS_MEASURES, cityMeasureKey } from '@/lib/cityAccess/areaMeasureSet'
 import { tripsThen } from '@/lib/cityAccess/buses'
 import { jobsReached } from '@/lib/cityAccess/jobs'
 import type { Modes } from '@/lib/cityAccess/measures'
@@ -225,6 +228,7 @@ function CityPage({ city }: { city: CityAccess }) {
   const panelProps = { city, need, modes, season }
   const jobProps = { city, modes, season, limit }
   const subtitle = `${city.name} · without a car`
+  const labMeasure = cityMeasureKey(toJobs ? { jobsWithin: limit } : need.id, modes, season)
   return (
     <MapSectionLayout
       table={table}
@@ -279,6 +283,16 @@ function CityPage({ city }: { city: CityAccess }) {
                   {season === 'winter' &&
                     'After snow, the main streets are ploughed and the side streets and paths are not.'}
                 </p>
+                {labMeasure && (
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    <Link
+                      to={compareInLabHref(CITY_ACCESS_MEASURES, labMeasure)}
+                      className="underline underline-offset-2 hover:text-foreground"
+                    >
+                      Compare this with deprivation and other data
+                    </Link>
+                  </p>
+                )}
               </>
             )}
           </SidebarSection>

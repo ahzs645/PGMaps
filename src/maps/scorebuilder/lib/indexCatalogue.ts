@@ -145,6 +145,7 @@ const RECIPE_ROWS: readonly RecipeRow[] = [
   ),
   row('equity', 'adapted', 'healthyPlanCimdCanopy', 'high deprivation and little tree canopy'),
   row('equity', 'adapted', 'healthyPlanEconomicParks', 'high economic dependency and poor park access'),
+  row('equity', 'adapted', 'deprivedFarFromJobs', 'high deprivation and few jobs in reach'),
   row('equity', 'local', 'investmentPriority', 'more burden, more need and less capacity'),
   row('equity', 'local', 'industrialBurdenProxy', 'more local burden'),
 
@@ -180,6 +181,7 @@ const RECIPE_ROWS: readonly RecipeRow[] = [
   row('access', 'local', 'parkAccessEquity', 'less park access, in denser and more deprived areas', {
     summary: 'Park reach on foot and by transit, weighted towards denser and more deprived areas.',
   }),
+  row('access', 'local', 'farFromCareAfterSnow', 'further from doctors and a pharmacy after snow'),
   row('access', 'local', 'parkAccessDa', 'better park access: the gaps score lowest'),
   row(
     'access',

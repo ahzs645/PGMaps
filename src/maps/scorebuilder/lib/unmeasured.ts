@@ -7,7 +7,7 @@ import type { RegionMetricRow } from './scoring'
  * score, and one without a restaurant that failed has a score of 0. Counts and densities are not
  * here, because no parks in an area is a real zero.
  */
-const DIVISORS: Readonly<Partial<Record<ScoreMetricKey, keyof RegionDataCounts>>> = {
+const DIVISORS: Readonly<Partial<Record<ScoreMetricKey, Exclude<keyof RegionDataCounts, 'areaMeasures'>>>> = {
   activeShare: 'statusKnownCount',
   foodRiskScore: 'restaurantRatedCount',
   criticalViolationRate: 'inspectionCount',

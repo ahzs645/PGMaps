@@ -26,6 +26,7 @@ export function metricToDataSource(category: string): ScoreDataSource | null {
   if (category === 'bcEnviroScreen') return 'bcEnviroScreen'
   if (category === 'climateHealth') return 'climateHealth'
   if (category === 'publishedIndex') return 'publishedIndex'
+  if (category === 'areaMeasure') return 'areaMeasure'
   if (category === 'custom') return null
   return null
 }
@@ -179,6 +180,8 @@ export function metricHasCoverage(metric: ScoreMetricKey, counts: RegionDataCoun
   if (source === 'bcEnviroScreen') return counts.bcEnviroScreenJoinedCount > 0
   if (source === 'climateHealth') return counts.climateHealthJoinedCount > 0
   if (source === 'publishedIndex') return counts.publishedIndexJoinedCount > 0
+  // Each on its own: a region can have one page's figures and not another's.
+  if (source === 'areaMeasure') return counts.areaMeasures?.[metric] != null
   return true
 }
 
@@ -208,12 +211,13 @@ function formatDensityNumber(value: number): string {
 
 /** Pass the active definition for a user recipe. Its key is intentionally absent from the built-in registry. */
 export function formatMetricValue(
-  input: ScoreMetricKey | Pick<ScoreMetricDefinition, 'key' | 'format'>,
+  input: ScoreMetricKey | Pick<ScoreMetricDefinition, 'key' | 'format' | 'cap'>,
   value: number,
   compact = false,
 ): string {
   const metric = typeof input === 'string' ? input : input.key
-  const format = typeof input === 'string' ? getMetricFormat(metric) : input.format
+  const { format = 'count', cap }: Partial<ScoreMetricDefinition> =
+    typeof input === 'string' ? (SCORE_METRICS.find((entry) => entry.key === input) ?? {}) : input
 
   if (!Number.isFinite(value)) return 'No data'
   if (metric === 'foodRiskScore') {
@@ -236,6 +240,8 @@ export function formatMetricValue(
   if (format === 'ratio' || format === 'percent') return `${(value * 100).toFixed(1)}%`
   if (format === 'rawPercent') return `${value.toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: 2 })}%`
   if (format === 'currency') return compact ? formatCompactCurrency(value) : formatCurrency(value)
+  if (format === 'minutes')
+    return `${value.toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: 0 })}${cap !== undefined && value >= cap ? '+' : ''} min`
   if (format === 'years') return `${value.toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: 1 })} yrs`
   if (Number.isInteger(value)) return value.toLocaleString(DEFAULT_LOCALE)
   return value.toLocaleString(DEFAULT_LOCALE, { maximumFractionDigits: 2 })

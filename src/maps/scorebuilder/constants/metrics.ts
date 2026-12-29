@@ -14,6 +14,7 @@ import type {
 import { BC_ENVIRO_SCREEN_METRICS } from './bcEnviroScreenMetrics'
 import { CLIMATE_HEALTH_METRICS } from './climateHealthMetrics'
 import { PUBLISHED_INDEX_METRICS } from './publishedIndexMetrics'
+import { AREA_MEASURE_METRICS } from './areaMeasureMetrics'
 
 type ScoreMetricBaseDefinition = Omit<
   ScoreMetricDefinition,
@@ -1272,6 +1273,7 @@ export const SCORE_METRICS: ScoreMetricDefinition[] = [
   ...BC_ENVIRO_SCREEN_METRICS,
   ...CLIMATE_HEALTH_METRICS,
   ...PUBLISHED_INDEX_METRICS,
+  ...AREA_MEASURE_METRICS,
 ]
 
 const RECIPE_CREATED_METRIC_KEYS = new Set<ScoreMetricKey>([

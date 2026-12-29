@@ -77,7 +77,7 @@ export const furthestKey = (profile: StatProfile, { building, storey }: Within =
   [profile, building ?? '', storey ?? ''].join('/')
 
 export const packDeltas = (values: readonly number[]) => values.map((v, i) => v - (i ? values[i - 1] : 0))
-const unpackDeltas = (values: readonly number[]) => {
+export const unpackDeltas = (values: readonly number[]) => {
   let sum = 0
   return values.map((v) => (sum += v))
 }
@@ -830,6 +830,15 @@ export function campusStats(data: StatsPacket): CampusStats & { findFurthest(): 
         if (arrival && arrival.length < (best?.arrival.length ?? Infinity)) best = { target, arrival }
       }
       return best && { ...walked(reached!, best.arrival), place: best.target.place }
+    },
+    walk(from, to, profile) {
+      const place = listed.find(
+        ({ row, place }) =>
+          row[0] === to.key && place.storey === to.storey && place.at[0] === to.at[0] && place.at[1] === to.at[1],
+      )
+      const reached = place && originOf(from, profile)
+      const arrival = reached && arrive(reached.sure, place, profile)
+      return arrival && walked(reached, arrival)
     },
     field,
     group(kind, profile, by) {

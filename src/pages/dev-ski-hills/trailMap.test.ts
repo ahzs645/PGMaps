@@ -2,11 +2,15 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { hillItems, type SkiHill } from './skiHill'
 import { skiMaps } from './skiDestinations'
+import { summerHill, type SummerFile } from './summer'
 import {
   hiddenLines,
   hillOnPicture,
   itemsOnPicture,
   looking,
+  paintingFor,
+  PICTURE_LIGHTS,
+  PICTURE_STYLES,
   pictureCorners,
   pictureFor,
   pictureMiddle,
@@ -21,12 +25,18 @@ import {
 
 const data = 'src/pages/dev-ski-hills/data/'
 const read = <T>(file: string) => JSON.parse(readFileSync(data + file, 'utf8')) as T
-const hills = Object.values(skiMaps).map(({ id, name }) => ({
-  id,
-  name,
-  hill: read<SkiHill>(id + '.json'),
-  map: read<TrailMap>(id + '-trail-map.json'),
-}))
+const hills = Object.values(skiMaps).flatMap(({ id, name, summer }) => {
+  const hill = read<SkiHill>(id + '.json')
+  return [
+    { id, name, hill, map: read<TrailMap>(id + '-trail-map.json') },
+    {
+      id,
+      name: `${name} in summer`,
+      hill: summerHill(hill, read<SummerFile>(id + '-summer.json'), summer),
+      map: read<TrailMap>(id + '-trail-map-summer.json'),
+    },
+  ]
+})
 
 describe.each(hills)('the trail map of $name', ({ id, name, hill, map }) => {
   const [whole] = map.pictures
@@ -38,7 +48,12 @@ describe.each(hills)('the trail map of $name', ({ id, name, hill, map }) => {
     for (const run of hill.runs) expect(whole.runs[run.id].parts).toHaveLength(run.parts.length)
     expect(Object.keys(whole.lifts)).toEqual(hill.lifts.map((lift) => lift.id))
     expect(!whole.boundary).toBe(!!hill.approximateExtent)
+    const paintings = PICTURE_STYLES.flatMap(({ value }) =>
+      PICTURE_LIGHTS.map((light) => paintingFor(value, light)),
+    ).sort()
+    expect(Object.keys(map.colors).sort()).toEqual(paintings)
     for (const picture of map.pictures) {
+      expect(Object.keys(picture.images).sort()).toEqual(paintings)
       for (const run of Object.keys(picture.runs)) expect(hill.runs.some((each) => each.id === run)).toBe(true)
       for (const file of Object.values(picture.images)) expect(existsSync(data + file), file).toBe(true)
     }
@@ -71,21 +86,36 @@ describe.each(hills)('the trail map of $name', ({ id, name, hill, map }) => {
     }
   })
 
-  it('puts a place on a run or lift on its line in the picture, and a planned route with it', () => {
-    const place = placesOnPicture(hill, whole)
-    const run = hill.runs.find((each) => each.parts[0].line.length > 6)!
-    const line = run.parts[0].line
-    const [[west]] = pictureCorners(whole)
-    const px = (at: readonly number[]) => [((at[0] - west) / 0.05) * whole.w * 10]
-    const xy = whole.runs[run.id].parts[0].xy
-    expect(px(place(line[0], run.id)!)[0]).toBeCloseTo(xy[0], 0)
-    expect(px(place(line[line.length - 1], run.id)!)[0]).toBeCloseTo(xy[xy.length - 2], 0)
-    expect(place([line[0][0] + 0.2, line[0][1]])).toBeNull()
-    const route = routeOnPicture({ line, start: [line[0][0], line[0][1]], finish: null }, place)!
-    expect(route.line).toHaveLength(line.length)
-    expect(route.line.map((p) => p[2])).toEqual(line.map((p) => p[2]))
-    expect(route.finish).toBeNull()
+  it('stands every lamp post in sight on the page, in the order of the hill’s file', () => {
+    for (const picture of map.pictures) {
+      const posts = hill.floodlights?.posts ?? []
+      expect(picture.floodlights?.length ?? 0).toBe(posts.length)
+      const [[west, north], , [east, south]] = pictureCorners(picture)
+      const shown = hillOnPicture(hill, picture).floodlights?.posts ?? []
+      expect(shown.length).toBeGreaterThanOrEqual(posts.length * 0.9)
+      for (const { at } of shown) expect(at[0] > west && at[0] < east && at[1] > south && at[1] < north).toBe(true)
+    }
   })
+
+  // Two hills have no summer trail to put one on.
+  it.runIf(hill.runs.length)(
+    'puts a place on a run or lift on its line in the picture, and a planned route with it',
+    () => {
+      const place = placesOnPicture(hill, whole)
+      const run = hill.runs.find((each) => each.parts[0].line.length > 6)!
+      const line = run.parts[0].line
+      const [[west]] = pictureCorners(whole)
+      const px = (at: readonly number[]) => [((at[0] - west) / 0.05) * whole.w * 10]
+      const xy = whole.runs[run.id].parts[0].xy
+      expect(px(place(line[0], run.id)!)[0]).toBeCloseTo(xy[0], 0)
+      expect(px(place(line[line.length - 1], run.id)!)[0]).toBeCloseTo(xy[xy.length - 2], 0)
+      expect(place([line[0][0] + 0.2, line[0][1]])).toBeNull()
+      const route = routeOnPicture({ line, start: [line[0][0], line[0][1]], finish: null }, place)!
+      expect(route.line).toHaveLength(line.length)
+      expect(route.line.map((p) => p[2])).toEqual(line.map((p) => p[2]))
+      expect(route.finish).toBeNull()
+    },
+  )
 })
 
 const picture: TrailPicture = {
@@ -93,7 +123,14 @@ const picture: TrailPicture = {
   w: 1000,
   h: 500,
   bearing: 175,
-  images: { painted: '', simple: '' },
+  images: {
+    painted: '',
+    simple: '',
+    'painted-sunset': '',
+    'simple-sunset': '',
+    'painted-night': '',
+    'simple-night': '',
+  },
   runs: { a: { parts: [{ xy: [1000, 1000, 2000, 2000, 3000, 3000, 4000, 4000, 5000, 4000], off: [2, 4] }] } },
   lifts: {},
   areas: {},

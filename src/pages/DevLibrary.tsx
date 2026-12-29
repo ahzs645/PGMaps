@@ -1,4 +1,4 @@
-import { INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
+import { INDOOR_LIVE_PATH, INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
 import sentinelStudy from './dev-sentinel-lab/study.json'
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
@@ -12,6 +12,7 @@ import {
   UtilityPole,
   Recycle,
   Beaker,
+  CarFront,
   Building2,
   Satellite,
   CloudRain,
@@ -77,6 +78,7 @@ const devEntries: DevEntry[] = [
       { label: 'Enhanced Forestry Lab', href: INDOOR_PATH + '?view=efl' },
       { label: 'Outdoor paths', href: INDOOR_PATH + '?view=trails' },
       { label: 'Walking distances', href: INDOOR_STATS_PATH },
+      { label: 'Live building view (simulated)', href: INDOOR_LIVE_PATH },
     ],
   },
   {
@@ -394,6 +396,15 @@ const devEntries: DevEntry[] = [
     icon: MapPinned,
     color: 'bg-teal-600',
     label: '/dev/boundaries/bcer',
+  },
+  {
+    title: 'Traffic explorer',
+    description:
+      'Explore B.C. traffic history and survey counts for driving, walking and cycling. Compare rush hour and road safety in Prince George.',
+    href: '/dev/traffic',
+    icon: CarFront,
+    color: 'bg-indigo-700',
+    label: '/dev/traffic',
   },
   {
     title: 'Transit Travel Times',

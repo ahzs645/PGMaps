@@ -6,6 +6,7 @@ import {
   areaHectares,
   boundarySigns,
   evenProfile,
+  floodlightSpacing,
   hardestRating,
   hillItems,
   hillView,
@@ -230,4 +231,14 @@ describe('winterStyle', () => {
     expect(reliefPlace(winterStyle(base).layers.map((layer) => layer.id))).toBe('water')
     expect(reliefPlace(['background'])).toBeUndefined()
   })
+})
+
+it('measures how far apart a hill’s lamp posts stand', () => {
+  const at = (...places: [number, number][]) =>
+    ({ floodlights: { date: '2026-05-05', credit: '', posts: places.map((place) => ({ at: place })) } }) as SkiHill
+  expect(floodlightSpacing(at([0, 0], [1, 0], [3, 0], [6, 0]))).toBeCloseTo(2)
+  // At 60° north a degree of latitude is drawn twice as long as one of longitude.
+  expect(floodlightSpacing(at([0, 60], [0, 61]))).toBeCloseTo(2)
+  expect(floodlightSpacing(at([0, 0]))).toBe(0)
+  expect(floodlightSpacing({} as SkiHill)).toBe(0)
 })

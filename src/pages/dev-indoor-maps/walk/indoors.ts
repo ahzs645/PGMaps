@@ -3,7 +3,7 @@
  * Heights are those of the floor's drawing (`storeys.ts`). No DOM and no map.
  */
 import type { ClosedFaces } from '../closedBuildings'
-import { fromHall, hallFaces } from '../hallFrames'
+import { fromHall, hallFaces, type Hall } from '../hallFrames'
 import { halls } from '../indoorMaterials'
 import type { WallDoor } from '../exteriorDoors'
 import { venueOf, type Storey } from '../mapFloors'
@@ -13,6 +13,7 @@ import { addFloor, around, plates, type Drawings } from './indoorFloor'
 import { clearOfFlights, clearOfHalls, hallCeilings, hallRoofs, roofsOver } from './indoorRoofs'
 import { addShell, isGlass, shellFaces, yardOf } from './indoorShell'
 import type { Part } from './part'
+import type { RoomWindows } from './roomWindows'
 import { clearOfRound, notRound, roundCeiling } from './roundRoom'
 import { CELL, flightShift, heightGrid, SLAB, slabOf, storeysWith, zeroOf, type HeightGrid } from './storeys'
 import { isLevel, STOREY } from './venueFloor'
@@ -30,6 +31,8 @@ export interface IndoorInput {
   /** The doors in the outside walls (`floorDoors`): the drawings' walls behind them get their openings. */
   doors?: readonly WallDoor[]
   dark?: boolean
+  /** `room-windows.json`: the windows and openings between the rooms. */
+  inner?: RoomWindows
 }
 
 /** How far round an open hall the floors over it are drawn, in cells of `heightGrid`. */
@@ -38,13 +41,15 @@ const ROUND = 14
 const NARROW = 4
 /** What a room under a roof has over it where the roof is not known. */
 const USUAL = 3
+/** A roof hangs at least this high over the storey under it. */
+const LOWEST = 1.5
 
 /**
  * The parts: `floor`, `walls`, `ceiling`, `halls`, `glass`, and the closed buildings as `outside` and `outside-glass`.
  * Those two, with `yard` and `yard-glass` for what stands beside the rooms at its real height, are in place of the
  * outdoors' own `building-main`, which has no openings.
  */
-export function indoorParts({ floor, drawings, closed, doors = [], dark = false }: IndoorInput): Part[] {
+export function indoorParts({ floor, drawings, closed, doors = [], dark = false, inner }: IndoorInput): Part[] {
   /** The other two buildings are small, and nearly all of theirs is open to a hall: their levels are drawn whole. */
   const small = isLevel(floor)
   const { faces, line } = doorways(collector(venueOf(floor), zeroOf(floor), dark), doors, floor)
@@ -73,7 +78,7 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false 
   const { shell: beside, yard } = yardOf(closed ? shellFaces(closed, floor) : [], rooms)
   for (const { shape, material } of yard)
     faces.put(isGlass(material) ? 'yard-glass' : 'yard', shape, material || 'plaster')
-  const cleared = clearOfFlights(clearOfHalls(beside, own), stack[start].slabs)
+  const cleared = clearOfFlights(clearOfHalls(beside, own, floor), stack[start].slabs)
   const outside = round.length ? clearOfRound(cleared) : cleared
   /** Their closed models have level plates under each storey, and over the greenhouse's glass roof. */
   const plate = ({ way, material, shape: [a, b, c], high, low }: (typeof outside)[number]) =>
@@ -91,7 +96,8 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false 
         ),
       ))
   const shell = small ? outside.filter((face) => !plate(face)) : outside
-  const { roofs, ceilings } = roofsOver(round.length ? notRound(shell) : shell, stack[start].slabs)
+  const roofed = round.length ? notRound(shell) : shell
+  const { roofs, uppers, ceilings } = roofsOver(roofed, stack[start].slabs, slabOf(floor) + LOWEST)
   const high = heightGrid()
   for (const shape of [...own.map((roof) => roof.shape), ...round])
     for (let k = 2; k < shape.length; k++) high.add([shape[0], shape[k - 1], shape[k]], 'high')
@@ -108,6 +114,9 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false 
       for (const [dx, dz] of around) best = Math.max(best, (over?.slabs.at(x + dx, z + dz) || -Infinity) - thick)
       if (best > -Infinity) return best
       for (const [dx, dz] of around) best = Math.max(best, roofs.at(x + dx, z + dz) || -Infinity)
+      // By an open hall that is the edge of the storey's own slab, with the real roof over it.
+      if (level === start && best < slabOf(name) + LOWEST)
+        for (const [dx, dz] of around) best = Math.max(best, uppers.at(x + dx, z + dz) || -Infinity)
       if (best === -Infinity)
         best = (over ? slabOf(over.name) + over.shift(x, z) : slabOf(name) + shift(x, z) + USUAL) - thick
       // A plain ceiling never hangs under one that was measured.
@@ -135,7 +144,20 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false 
       !!closed && (mask || small ? stack.every((storey) => !storey.slabs.has(x, z)) : !slabs.has(x, z))
     const seen = level > start ? 'below' : 'above'
     const top = wallTop(level)
-    const under = addFloor(faces, { drawing, floor: name, dark, top, slabs, shift, bare, outdoors, shell, mask, seen })
+    const under = addFloor(faces, {
+      drawing,
+      floor: name,
+      dark,
+      top,
+      slabs,
+      shift,
+      bare,
+      outdoors,
+      shell,
+      mask,
+      seen,
+      inner,
+    })
     if (!over) return under
     const shown = ([x, , z]: Spot) => !mask || mask.has(x, z)
     const lower = ([x, y, z]: Spot): Spot => [x, y - thick, z]
@@ -226,7 +248,7 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false 
   addHalls(faces, floor)
   addVestibules(faces, floor)
   line()
-  return faces.parts({ glass: 0.75, 'outside-glass': 0.75, 'yard-glass': 0.75 })
+  return faces.parts({ glass: 0.75, 'outside-glass': 0.75, 'yard-glass': 0.75 }, ['doors'])
 }
 
 /** Ways in whose vestibule no floor drawing has: the middle of the door, the way out of it, how deep and how wide. */
@@ -272,8 +294,8 @@ function addVestibules(faces: Collector, floor: Storey) {
 
 /** The tall halls as they are measured. What the map thins out to look past is solid here, but for the glass. */
 function addHalls(faces: Collector, floor: Storey) {
-  for (const { shape, material, up, grain } of hallShapes(floor))
-    faces.put(isGlass(material) ? 'glass' : 'halls', shape, material, up > -0.5, grain)
+  for (const { shape, material, up, grain, door } of hallShapes(floor))
+    faces.put(door ? 'doors' : isGlass(material) ? 'glass' : 'halls', shape, material, up > -0.5, grain)
 }
 /** Where they have floors, ramps and steps of their own. */
 function hallFloors(floor: Storey) {
@@ -282,6 +304,11 @@ function hallFloors(floor: Storey) {
     if (up > 0.5 && !over) for (let k = 2; k < shape.length; k++) laid.add([shape[0], shape[k - 1], shape[k]], 'high')
   return laid
 }
+/** The walls themselves have the paint here (`addFloor`). */
+const unpainted = (hall: Hall): Hall => ({
+  ...hall,
+  parts: hall.parts.filter((part) => !(part.shape === 'face' && part.paint)),
+})
 function* hallShapes(floor: Storey) {
   for (const hall of halls) {
     // The Sport Centre's hall shows from all of its levels.
@@ -294,7 +321,7 @@ function* hallShapes(floor: Storey) {
         : floor
     if (!own || hall.floors[own] === undefined) continue
     const shift = hall.floors[own] - (isLevel(floor) ? zeroOf(floor) - zeroOf('1') : 0)
-    for (const { corners, place, material, normal } of hallFaces(hall, own)) {
+    for (const { corners, place, material, normal, door } of hallFaces(unpainted(hall), own)) {
       // Over the drawing's own floor.
       const lift = Math.abs(normal[2]) > 0.99 ? 0.012 : 0
       const shape = corners.map(([t, u, h]): Spot => {
@@ -303,7 +330,7 @@ function* hallShapes(floor: Storey) {
       })
       // A floor's joints go on into those of the floor round it.
       const grain = lift ? undefined : place
-      yield { shape, material, up: normal[2], grain, over }
+      yield { shape, material, up: normal[2], grain, over, door }
     }
   }
 }
