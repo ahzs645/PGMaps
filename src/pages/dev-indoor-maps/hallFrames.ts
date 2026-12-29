@@ -56,6 +56,8 @@ export interface Hall {
   middle: number[]
   /** For each floor that shows it, how far the hall moves so that it stands on that floor's drawing. */
   floors: Record<string, number>
+  /** For the walk through the rooms: a floor under those, from which it is seen up an open stair. */
+  under?: string
   /** Materials of the drawing that this hall has its own of. */
   swaps?: { area: number[]; materials: Record<string, string> }[]
   /**
