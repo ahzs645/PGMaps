@@ -205,6 +205,7 @@ export function PhotoLibraryMap({
   sightings,
   here,
   half,
+  hint,
   thing,
   picking,
   locked,
@@ -235,6 +236,8 @@ export function PhotoLibraryMap({
   here?: string
   /** On a phone, the sheet stands over the lower half of the map. */
   half: boolean
+  /** A photo that is pointed at in the strip of those around the chosen one. */
+  hint?: LibraryPhoto
   /** The thing that is open, which may be on no list yet. */
   thing?: Thing
   /** What the next click on the map is for. */
@@ -353,6 +356,7 @@ export function PhotoLibraryMap({
   const own = chosen?.camera
   const camera = useMemo(() => own && { ...own, ...held, bearing: turning ?? own.bearing }, [own, held, turning])
   const place = chosen && (held ?? placeOf(chosen))
+  const hinted = hint && placeOf(hint)
   const pano = !!chosen?.pano
   const reach = pano ? ALL_ROUND : CHOSEN
   const seen = useMemo(() => {
@@ -547,6 +551,17 @@ export function PhotoLibraryMap({
               role="img"
               aria-label="The spot whose photos are listed"
               className="block size-5 rounded-full border-4 border-fuchsia-500 bg-white shadow-md ring-2 ring-white"
+            />
+          </MarkerContent>
+        </MapMarker>
+      )}
+      {hinted && (
+        <MapMarker key={`hint ${hint!.id}`} longitude={hinted.lng} latitude={hinted.lat}>
+          <MarkerContent>
+            <span
+              role="img"
+              aria-label="Where the photo that is pointed at was taken"
+              className="pointer-events-none block size-7 rounded-full border-4 border-sky-500 shadow-[0_0_0_1.5px_white,inset_0_0_0_1.5px_white]"
             />
           </MarkerContent>
         </MapMarker>

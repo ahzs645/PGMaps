@@ -13,13 +13,16 @@ import { FileButton } from '@/components/ui/file-button'
 import { FileDropTarget } from '@/components/ui/file-drop-target'
 import { InlineAlert, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { TextButton } from '@/components/ui/text-button'
 import { ToggleRow } from '@/components/ui/toggle-row'
 import { useRead } from '@/lib/state/web/hooks'
 import { photoModel } from '../campusPhotoScene'
 import { picturePixels } from '../campusPhotoFile'
 import type { Storey } from '../mapFloors'
 import { groundAtom } from '../state/web'
+import { areaOf, arrivalFix } from './arrivals'
 import { cameraFromAlike, findAlike, type Alike } from './alike'
+import { photosAround, type Around } from './around'
 import { LIBRARY_FILES } from './importFiles'
 import { JoinServer } from './JoinServer'
 import {
@@ -37,6 +40,8 @@ import {
   type LibraryPhoto,
   type PhotoCamera,
 } from './library'
+import { FixList, type FixesShown } from './FixList'
+import { photosToFix } from './fixes'
 import { photoFile } from './libraryStore'
 import { server } from './photoServer'
 import type { BesidePlace } from './BesideModel'
@@ -53,6 +58,8 @@ import { ServerViews } from './ServerViews'
 import { ThingForm, type Picking } from './ThingForm'
 import { ahead, filteredThings, isToDo, pointOf, thingsBy, toDo, type Thing, type ThingKind } from './things'
 import { ToDoList } from './ToDoList'
+import type { Marking } from './useBesideNotes'
+import { useCorrection, type Correction } from './useCorrection'
 import { usePhotoLibrary } from './usePhotoLibrary'
 import { floorHint, walksOf } from './walks'
 
@@ -60,6 +67,9 @@ import { floorHint, walksOf } from './walks'
 const PhotoModel = lazy(() => import('./PhotoModel'))
 
 const FROM_ALIKE = 'Worked out from photos alike'
+const FROM_BESIDE = 'From a photo taken beside it'
+/** Changes of cameras that can be taken back. */
+const MOST_BACK = 30
 /** Degrees across, for a photo whose lens is not known. */
 const LENS = 65
 /** Photos sent to the matching page together: a strip a person can still look over. */
@@ -121,6 +131,7 @@ export default function PhotoLibrary() {
   const chosen = photos.find(({ id }) => id === params.get('photo'))
   const thing = draft ?? things.find(({ id }) => id === params.get('thing'))
   const onList = params.get('list') === 'todo'
+  const onFixes = params.get('list') === 'fixes'
   const beside = !!chosen && params.has('beside') && (params.get('beside') === 'window' ? 'window' : 'pane')
   /** The way out of the surface that was clicked, which the address does not have. */
   const [clicked, setClicked] = useState<AskedSpot>()
@@ -142,12 +153,45 @@ export default function PhotoLibrary() {
   const [shot, setShot] = useState<number>()
   const shots = useMemo(() => (gaps && 'shots' in gaps ? gaps.shots : NONE), [gaps])
   /** Only while the list that they are on is open. */
-  const onGaps = !!gapsOn && !spot && !thing && !chosen && !onList && !here
+  const onGaps = !!gapsOn && !spot && !thing && !chosen && !onList && !onFixes && !here
   const walks = useMemo(() => walksOf(photos), [photos])
   const onWalk = walks.find(({ id }) => id === walk)
   const passed = useMemo(() => filtered(onWalk?.photos ?? photos, filter), [photos, onWalk, filter])
   const shown = useMemo(() => unhidden(passed, hidden, colouring, colours), [passed, hidden, colouring, colours])
-  const listed = useMemo(() => (here ? shown.filter(({ id }) => here.includes(id)) : shown), [shown, here])
+  const [fixesShown, setFixesShown] = useState<FixesShown>('left')
+  const toFix = useMemo(() => photosToFix(photos, fixesShown), [photos, fixesShown])
+  const listed = useMemo(
+    () => (onFixes ? toFix : here ? shown.filter(({ id }) => here.includes(id)) : shown),
+    [shown, here, onFixes, toFix],
+  )
+  const written = useCorrection(chosen, library.change)
+  const correction: Correction = {
+    ...written,
+    change(patch) {
+      written.change(patch)
+      // Whoever says that a camera that was put right is right has checked its place.
+      if (patch.state === 'done' && written.fix?.state === 'look' && written.fix.about === 'camera' && chosen)
+        library.change(chosen.id, { check: 'checked' })
+    },
+  }
+  const [marking, setMarking] = useState<Marking>({ open: false })
+  const around = useMemo(() => (beside && chosen ? photosAround(chosen, photos) : []), [beside, chosen, photos])
+  /** The photo that is pointed at in the strip of those around the open one. */
+  const [hint, setHint] = useState<string>()
+  /** Each camera as it was before it was moved here, the last one last. */
+  const [moves, setMoves] = useState<readonly Pick<LibraryPhoto, 'id' | 'camera' | 'how' | 'check' | 'points'>[]>([])
+  const move = (photo: LibraryPhoto, patch: Partial<LibraryPhoto>) => {
+    const { id, camera, how, check, points } = photo
+    setMoves((was) => [...was.slice(1 - MOST_BACK), { id, camera, how, check, points }])
+    library.change(id, { check: 'rough', points: undefined, ...patch })
+  }
+  const back = moves.findLast(({ id }) => id === chosen?.id)
+  const takeBack = () => {
+    if (!back) return
+    const { id, ...was } = back
+    setMoves(moves.filter((one) => one !== back))
+    library.change(id, was)
+  }
   const shownThings = useMemo(() => filteredThings(things, onList ? thingFilter : toDo), [things, onList, thingFilter])
 
   // Back on the list, what was open is in view again.
@@ -159,6 +203,9 @@ export default function PhotoLibrary() {
     setPicking(undefined)
     setDraft(undefined)
     setTrouble('')
+    setHint(undefined)
+    // The bar stays from photo to photo. The note that was open is of the one before.
+    if (next.photo && next.photo !== chosen?.id) setMarking(({ open }) => ({ open }))
     setParams(
       () => {
         const now = new URLSearchParams(window.location.search)
@@ -244,13 +291,23 @@ export default function PhotoLibrary() {
     setPicking(undefined)
     const altitudeMeters = eyeHeight(photo.level, ground?.([lng, lat]))
     const { camera } = photo
-    library.change(photo.id, {
+    move(photo, {
       camera: camera
         ? { ...camera, lng, lat, ...(photo.how === BY_HAND && { altitudeMeters }) }
         : { lng, lat, altitudeMeters, bearing: 0, pitch: 0, roll: 0, hfov: LENS },
       how: BY_HAND,
-      check: 'rough',
-      points: undefined,
+    })
+  }
+  /** Where a photo beside it stands, looking the same way, through its own lens. */
+  function stand(photo: LibraryPhoto, { photo: other }: Around) {
+    const { camera, level } = other
+    if (!camera) return
+    const { lng, lat, altitudeMeters, bearing, pitch, roll } = camera
+    const hfov = photo.camera?.hfov ?? photo.phone?.hfov ?? camera.hfov
+    move(photo, {
+      camera: { lng, lat, altitudeMeters, bearing, pitch, roll, hfov },
+      level: photo.level ?? level,
+      how: FROM_BESIDE,
     })
   }
 
@@ -267,7 +324,10 @@ export default function PhotoLibrary() {
   )
   /** The next to match on the model. Its outside is what is searched, so photos from indoors are left out. */
   const next = lost.filter((photo) => stateOf(photo) === 'phone' && sideOf(photo) !== 'indoors').slice(0, TOGETHER)
-  async function look(asked: readonly LibraryPhoto[]) {
+  /** `came` are photos just added: each is put on the list of corrections, with what was found of it. */
+  async function look(asked: readonly LibraryPhoto[], came = false) {
+    let placed = 0
+    let left = 0
     const control = new AbortController()
     search.current = control
     setTrouble('')
@@ -277,11 +337,22 @@ export default function PhotoLibrary() {
         asked.map((photo) => ({ photo, picture: pictures.get(photo.id)! })),
         among,
         {
+          first: came || asked.length > 1,
           async found(id, alike, camera) {
             setFound((was) => new Map(was).set(id, alike))
             if (camera) solved.current.set(id, camera.camera)
-            const photo = asked.length > 1 && asked.find((one) => one.id === id)
-            if (photo && alike.length) await settle(photo, alike, camera)
+            const photo = asked.find((one) => one.id === id)
+            if (!photo || (asked.length < 2 && !came)) return
+            const from = alike.length ? await settle(photo, alike, camera) : undefined
+            if (!came) return
+            const area = from ? undefined : areaOf(photo, alike)
+            library.change(id, {
+              ...area,
+              fix: arrivalFix({ ...photo, ...area }, { from, alike: alike[0]?.photo }, new Date().toISOString()),
+            })
+            if (from) placed++
+            else left++
+            setArrived({ placed, left })
           },
           progress: setLooking,
           signal: control.signal,
@@ -313,7 +384,7 @@ export default function PhotoLibrary() {
     photo: LibraryPhoto,
     alike: readonly Alike[],
     known?: { camera: PhotoCamera; from: LibraryPhoto },
-  ) {
+  ): Promise<LibraryPhoto | undefined> {
     const sound = alike.find((one) => isTrusted(one.photo))
     const onModel = known || !sound ? null : await solve(photo, sound)
     const camera = known?.camera ?? (onModel?.agrees ? onModel.camera : undefined)
@@ -326,6 +397,25 @@ export default function PhotoLibrary() {
       check: 'rough',
       points: undefined,
     })
+    return from
+  }
+  /** Photos that were just added, looked up among those with a place as soon as their pictures are here. */
+  const [came, setCame] = useState<readonly string[]>()
+  const [arrived, setArrived] = useState<{ placed: number; left: number }>()
+  const lookUp = useEffectEvent((ids: readonly string[]) => {
+    const asked = photos.filter(
+      (photo) => ids.includes(photo.id) && !isMatched(photo) && !photo.pano && !photo.fix && pictures.has(photo.id),
+    )
+    if (asked.length && among.length) void look(asked, true)
+  })
+  useEffect(() => {
+    if (came) lookUp(came)
+  }, [came])
+  async function addPhotos(files: File[]) {
+    search.current?.abort()
+    setArrived(undefined)
+    const ids = await library.add(files)
+    if (ids.length) setCame(ids)
   }
   async function take(photo: LibraryPhoto, alike: Alike) {
     const other = alike.photo
@@ -334,13 +424,11 @@ export default function PhotoLibrary() {
     setTrouble('')
     try {
       const camera = solved.current.get(photo.id) ?? (await solve(photo, alike))?.camera
-      library.change(photo.id, {
+      move(photo, {
         camera: camera ?? other.camera,
         level: photo.level ?? other.level,
         building: photo.building ?? other.building,
         how: camera ? FROM_ALIKE : 'Beside a photo alike',
-        check: 'rough',
-        points: undefined,
       })
     } finally {
       setTrying(undefined)
@@ -363,7 +451,7 @@ export default function PhotoLibrary() {
       label="Add photos or a library file"
       accept={LIBRARY_FILES}
       disabled={!library.ready || busy || terrain.loading}
-      onFiles={(files) => void library.add(files)}
+      onFiles={(files) => void addPhotos(files)}
     >
       <Plus /> Add photos
     </FileButton>
@@ -452,6 +540,24 @@ export default function PhotoLibrary() {
           )}
         </div>
         {status}
+        {looking !== undefined && came && !reading && (
+          <div className="flex items-center justify-between gap-2">
+            <p role="status" className="text-xs">
+              Looking for where the new photos were taken… {Math.round(looking * 100)}%
+            </p>
+            <Button size="xs" variant="outline" onClick={() => search.current?.abort()}>
+              Stop
+            </Button>
+          </div>
+        )}
+        {arrived && (
+          <p role="status" className="text-xs">
+            {arrived.placed} placed by themselves, {arrived.left} still to place.{' '}
+            <TextButton onClick={() => open({ list: 'fixes' }, ['photo', 'thing', 'beside', 'spot'])}>
+              Look them over
+            </TextButton>
+          </p>
+        )}
         <JoinServer disabled={busy} />
         <ServerViews />
       </SidebarSection>
@@ -466,12 +572,13 @@ export default function PhotoLibrary() {
       {(!!photos.length || !!things.length) && (
         <SidebarSection className="space-y-2">
           <SegmentedControl
-            label="Show the photos or the to-do list"
-            value={onList ? 'todo' : 'photos'}
-            onChange={(value) => (value === 'todo' ? open({ list: 'todo' }) : open({}, ['list']))}
+            label="Show the photos, the to-do list or the corrections"
+            value={onList ? 'todo' : onFixes ? 'fixes' : 'photos'}
+            onChange={(value) => (value === 'photos' ? open({}, ['list']) : open({ list: value }))}
             options={[
               { value: 'photos', label: `Photos (${photos.length})` },
               { value: 'todo', label: `To do (${things.filter(isToDo).length})` },
+              { value: 'fixes', label: `Corrections (${photosToFix(photos).length})` },
             ]}
           />
           {!!things.length && (
@@ -506,7 +613,18 @@ export default function PhotoLibrary() {
           onRemoveAll={() => library.removeThings(things.map(({ id }) => id))}
         />
       )}
-      {!onList && !!photos.length && (
+      {onFixes && (
+        <FixList
+          photos={photos}
+          shown={toFix}
+          state={fixesShown}
+          urls={urls}
+          last={last}
+          onState={setFixesShown}
+          onChoose={(id) => open({ photo: id, beside: 'pane' })}
+        />
+      )}
+      {!onList && !onFixes && !!photos.length && (
         <>
           <PhotoFilters
             photos={photos}
@@ -618,13 +736,7 @@ export default function PhotoLibrary() {
     else open({}, ['beside'])
   }
   const turn = (angles: { bearing: number; pitch?: number; roll?: number }) =>
-    chosen?.camera &&
-    library.change(chosen.id, {
-      camera: { ...chosen.camera, ...angles },
-      how: BY_HAND,
-      check: 'rough',
-      points: undefined,
-    })
+    chosen?.camera && move(chosen, { camera: { ...chosen.camera, ...angles }, how: BY_HAND })
   const locked = busy || chosen?.check === 'checked'
   const sheet: { to: MobileSheetState; key: string } | undefined = onSpotList
     ? { to: beside ? 'collapsed' : 'half', key: 'spot ' + spotAsked }
@@ -638,240 +750,272 @@ export default function PhotoLibrary() {
             ? { to: 'half', key: chosen.id }
             : here && { to: 'half', key: here.join() }
   return (
-    <MapSectionLayout
-      desktopSidebarWidth={340}
-      sidebar={
-        <MapSidebarShell
-          title="Campus photo map"
-          icon={Images}
-          className={MAP_SIDEBAR_CLASS}
-          subtitle="UNBC · Where each photo was taken"
-          back={
-            <Button variant="ghost" size="icon-xs" touchSize="default" asChild>
-              <Link to="?" aria-label="Back to campus map">
-                <ArrowLeft />
-              </Link>
-            </Button>
-          }
-        >
-          {onSpotList && spot ? (
-            <SpotPhotos
-              key={spotAsked}
-              spot={spot}
-              found={seenIn}
-              thing={sought}
-              things={sought ? [] : thingsBy(spot, things)}
-              urls={urls}
-              open={chosen}
-              backTo={sought ? 'Back' : chosen ? 'About the photo' : 'All photos'}
-              onBack={() => open({}, sought ? ['spot', 'photo', 'beside'] : ['spot'])}
-              onChoose={(id) => {
-                setAbout(false)
-                open({ photo: id, ...(!beside && { beside: 'pane' }) })
-              }}
-              onAbout={() => setAbout(true)}
-              onThing={(id) => open({ thing: id }, ['spot', 'beside'])}
-              onMissing={() => {
-                // The map is needed for it, which the large window covers.
-                if (beside === 'window') besideIn('pane')
-                missing(chosen, spot)
-              }}
-              onAddToThing={(ids) => sought && library.putThing({ ...sought, photos: [...sought.photos, ...ids] })}
-            />
-          ) : thing && !(chosen && about) ? (
-            <ThingForm
-              key={thing.id}
-              thing={thing}
-              photos={photos}
-              urls={urls}
-              picking={picking}
-              onPicking={setPicking}
-              onChange={changeThing}
-              onPhoto={(id) => open({ photo: id }, ['thing', 'spot'])}
-              onFind={
-                !draft && pointOf(thing) && thing.level && thing.level !== 'indoors' ? () => ask('thing') : undefined
-              }
-              onBack={() => open({}, ['thing'])}
-            >
-              {draft ? (
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      library.putThing(draft)
-                      setLastKind(draft.kind)
-                      open({})
-                    }}
-                  >
-                    <Plus /> Add to the to-do list
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => open({})}>
-                    Cancel
-                  </Button>
-                </div>
-              ) : (
-                <ConfirmRemoveButton
-                  label="Remove this from the to-do list"
-                  question="Remove this from the list?"
-                  detail="Its photos stay."
-                  onConfirm={() => {
-                    open({}, ['thing'])
-                    library.removeThings([thing.id])
-                  }}
-                >
-                  Remove
-                </ConfirmRemoveButton>
-              )}
-            </ThingForm>
-          ) : chosen ? (
-            <>
-              {trouble && <InlineAlert tone="warning">{trouble}</InlineAlert>}
-              <PhotoDetails
-                key={chosen.id}
-                photo={chosen}
-                over={overGround(chosen, ground)}
-                url={urls.get(chosen.id)}
-                busy={busy}
-                stepper={stepper}
-                hint={floorHint(chosen, photos)}
-                things={things}
-                beside={beside}
-                placing={picking?.what === 'photo'}
-                alike={found.get(chosen.id)}
-                looking={looking}
-                placed={among.filter(({ photo }) => photo !== chosen).length}
-                trying={trying}
-                backTo={spot ? 'Photos of this spot' : here ? 'Photos from here' : 'All photos'}
-                onBack={() => (spot ? setAbout(false) : choose())}
-                onChange={(patch) => library.change(chosen.id, patch)}
-                onChecked={() => {
-                  library.change(chosen.id, { check: tickedCheck(chosen, ticked.current.get(chosen.id)) })
-                  if (chosen.check !== 'checked') ticked.current.set(chosen.id, chosen)
-                }}
-                onPlacing={(on) => setPicking(on ? { what: 'photo' } : undefined)}
-                onBeside={besideIn}
-                onMissing={() => missing(chosen)}
-                onThing={(id) => open({ thing: id })}
-                onThingChange={library.putThing}
-                onLook={() => void look([chosen])}
-                onStop={() => search.current?.abort()}
-                onUse={(alike) => void take(chosen, alike)}
-                onOpen={() => void openFile(chosen.id)}
-                onRemove={() => {
-                  choose()
-                  library.remove([chosen.id])
-                }}
-              />
-            </>
-          ) : (
-            list
-          )}
-        </MapSidebarShell>
-      }
-      mobilePeekTitle={chosen ? (chosen.title ?? chosen.name) : 'Campus photo map'}
-      mobilePeekSubtitle={
-        picking
-          ? picking.what === 'photo'
-            ? 'Tap the map where it was taken'
-            : 'Tap the map where it is'
-          : chosen
-            ? `${at + 1} of ${steps.length} photos`
-            : photos.length
-              ? `${listed.length} photos${here ? ' from here' : ''}`
-              : 'Add your photos'
-      }
-      mobileInitialSheetState={photos.length ? 'collapsed' : 'half'}
-      // On a phone a photo, the photos of a dot and the form come up when they are asked for. The model has the screen to
-      // itself, and so has the map while a place is picked on it.
-      mobileSnapTo={sheet?.to}
-      mobileSnapKey={sheet?.key ?? 'photos'}
-      onMobileSheetStateChange={setSheetState}
+    // The whole page, as a photo dropped beside the target would take the page's place in the browser.
+    <FileDropTarget
+      className="h-full"
+      label="Drop photos, folders or a library file"
+      hint="Each new photo is looked up among those that have a place"
+      disabled={busy || !library.ready || terrain.loading}
+      onPickedFiles={(files) => void addPhotos(files.map(({ file }) => file))}
+      onError={() => setTrouble('The files could not be read. Try “Add photos”.')}
     >
-      {/* The map is always the second of the two, so opening the model does not make it again. */}
-      <div className="absolute inset-0 flex flex-col">
-        {(beside || spot || (onGaps && !shots.length)) && (
-          <Suspense
-            fallback={
-              beside && (
-                <p role="status" className="p-4 text-sm">
-                  Opening the model…
-                </p>
-              )
+      <MapSectionLayout
+        desktopSidebarWidth={340}
+        sidebar={
+          <MapSidebarShell
+            title="Campus photo map"
+            icon={Images}
+            className={MAP_SIDEBAR_CLASS}
+            subtitle="UNBC · Where each photo was taken"
+            back={
+              <Button variant="ghost" size="icon-xs" touchSize="default" asChild>
+                <Link to="?" aria-label="Back to campus map">
+                  <ArrowLeft />
+                </Link>
+              </Button>
             }
           >
-            <PhotoModel
-              photos={photos}
-              spot={spot}
-              ground={ground}
-              onFound={setSeenIn}
-              onSpot={ask}
-              gapsOn={onGaps && !shots.length ? gapsOn : undefined}
-              onGaps={setGaps}
-              beside={
-                beside
-                  ? {
-                      // On a phone there is no room for it beside the form and the map that is clicked for it.
-                      className: thing && !spot ? 'h-3/5 max-md:hidden' : 'h-3/5 max-md:h-2/3',
-                      photo: chosen,
-                      url: urls.get(chosen.id),
-                      locked,
-                      place: beside,
-                      steps: stepper,
-                      shows: showsSpot,
-                      onEnlarge: () => besideIn('window'),
-                      onTurn: turn,
-                      onAdd: () => {
-                        // It is put on the map, which the window would cover.
-                        if (beside === 'window') besideIn('pane')
-                        missing(chosen)
-                      },
-                      onClose: () => besideIn(beside === 'window' && overPane ? 'pane' : undefined),
-                    }
-                  : undefined
+            {onSpotList && spot ? (
+              <SpotPhotos
+                key={spotAsked}
+                spot={spot}
+                found={seenIn}
+                thing={sought}
+                things={sought ? [] : thingsBy(spot, things)}
+                urls={urls}
+                open={chosen}
+                backTo={sought ? 'Back' : chosen ? 'About the photo' : 'All photos'}
+                onBack={() => open({}, sought ? ['spot', 'photo', 'beside'] : ['spot'])}
+                onChoose={(id) => {
+                  setAbout(false)
+                  open({ photo: id, ...(!beside && { beside: 'pane' }) })
+                }}
+                onAbout={() => setAbout(true)}
+                onThing={(id) => open({ thing: id }, ['spot', 'beside'])}
+                onMissing={() => {
+                  // The map is needed for it, which the large window covers.
+                  if (beside === 'window') besideIn('pane')
+                  missing(chosen, spot)
+                }}
+                onAddToThing={(ids) => sought && library.putThing({ ...sought, photos: [...sought.photos, ...ids] })}
+              />
+            ) : thing && !(chosen && about) ? (
+              <ThingForm
+                key={thing.id}
+                thing={thing}
+                photos={photos}
+                urls={urls}
+                picking={picking}
+                onPicking={setPicking}
+                onChange={changeThing}
+                onPhoto={(id) => open({ photo: id }, ['thing', 'spot'])}
+                onFind={
+                  !draft && pointOf(thing) && thing.level && thing.level !== 'indoors' ? () => ask('thing') : undefined
+                }
+                onBack={() => open({}, ['thing'])}
+              >
+                {draft ? (
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        library.putThing(draft)
+                        setLastKind(draft.kind)
+                        open({})
+                      }}
+                    >
+                      <Plus /> Add to the to-do list
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => open({})}>
+                      Cancel
+                    </Button>
+                  </div>
+                ) : (
+                  <ConfirmRemoveButton
+                    label="Remove this from the to-do list"
+                    question="Remove this from the list?"
+                    detail="Its photos stay."
+                    onConfirm={() => {
+                      open({}, ['thing'])
+                      library.removeThings([thing.id])
+                    }}
+                  >
+                    Remove
+                  </ConfirmRemoveButton>
+                )}
+              </ThingForm>
+            ) : chosen ? (
+              <>
+                {trouble && <InlineAlert tone="warning">{trouble}</InlineAlert>}
+                <PhotoDetails
+                  key={chosen.id}
+                  photo={chosen}
+                  over={overGround(chosen, ground)}
+                  url={urls.get(chosen.id)}
+                  busy={busy}
+                  stepper={stepper}
+                  hint={floorHint(chosen, photos)}
+                  things={things}
+                  correction={correction}
+                  onDraw={
+                    urls.has(chosen.id) && !marking.open
+                      ? () => {
+                          if (!beside) besideIn('pane')
+                          setMarking({ open: true })
+                        }
+                      : undefined
+                  }
+                  onNote={(note) => {
+                    if (!beside) besideIn('pane')
+                    setMarking({ ...marking, note })
+                  }}
+                  writing={marking.open && beside === 'pane'}
+                  beside={beside}
+                  placing={picking?.what === 'photo'}
+                  alike={found.get(chosen.id)}
+                  looking={looking}
+                  placed={among.filter(({ photo }) => photo !== chosen).length}
+                  trying={trying}
+                  backTo={spot ? 'Photos of this spot' : here ? 'Photos from here' : 'All photos'}
+                  onBack={() => (spot ? setAbout(false) : choose())}
+                  onChange={(patch) => library.change(chosen.id, patch)}
+                  onChecked={() => {
+                    library.change(chosen.id, { check: tickedCheck(chosen, ticked.current.get(chosen.id)) })
+                    if (chosen.check === 'checked') return
+                    ticked.current.set(chosen.id, chosen)
+                    if (correction.fix?.about === 'camera' && correction.fix.state !== 'done')
+                      written.change({ state: 'done' })
+                  }}
+                  onPlacing={(on) => setPicking(on ? { what: 'photo' } : undefined)}
+                  onBeside={besideIn}
+                  onMissing={() => missing(chosen)}
+                  onThing={(id) => open({ thing: id })}
+                  onThingChange={library.putThing}
+                  onLook={() => void look([chosen])}
+                  onStop={() => search.current?.abort()}
+                  onUse={(alike) => void take(chosen, alike)}
+                  onOpen={() => void openFile(chosen.id)}
+                  onRemove={() => {
+                    choose()
+                    library.remove([chosen.id])
+                  }}
+                />
+              </>
+            ) : (
+              list
+            )}
+          </MapSidebarShell>
+        }
+        mobilePeekTitle={chosen ? (chosen.title ?? chosen.name) : 'Campus photo map'}
+        mobilePeekSubtitle={
+          picking
+            ? picking.what === 'photo'
+              ? 'Tap the map where it was taken'
+              : 'Tap the map where it is'
+            : chosen
+              ? `${at + 1} of ${steps.length} photos`
+              : photos.length
+                ? `${listed.length} photos${here ? ' from here' : ''}`
+                : 'Add your photos'
+        }
+        mobileInitialSheetState={photos.length ? 'collapsed' : 'half'}
+        // On a phone a photo, the photos of a dot and the form come up when they are asked for. The model has the screen to
+        // itself, and so has the map while a place is picked on it.
+        mobileSnapTo={sheet?.to}
+        mobileSnapKey={sheet?.key ?? 'photos'}
+        onMobileSheetStateChange={setSheetState}
+      >
+        {/* The map is always the second of the two, so opening the model does not make it again. */}
+        <div className="absolute inset-0 flex flex-col">
+          {(beside || spot || (onGaps && !shots.length)) && (
+            <Suspense
+              fallback={
+                beside && (
+                  <p role="status" className="p-4 text-sm">
+                    Opening the model…
+                  </p>
+                )
               }
+            >
+              <PhotoModel
+                photos={photos}
+                spot={spot}
+                ground={ground}
+                onFound={setSeenIn}
+                onSpot={ask}
+                gapsOn={onGaps && !shots.length ? gapsOn : undefined}
+                onGaps={setGaps}
+                beside={
+                  beside
+                    ? {
+                        // On a phone there is no room for it beside the form and the map that is clicked for it.
+                        className: thing && !spot ? 'h-3/5 max-md:hidden' : 'h-3/5 max-md:h-2/3',
+                        photo: chosen,
+                        url: urls.get(chosen.id),
+                        locked,
+                        place: beside,
+                        steps: stepper,
+                        shows: showsSpot,
+                        onEnlarge: () => besideIn('window'),
+                        onTurn: turn,
+                        correction,
+                        marking,
+                        onMarking: setMarking,
+                        around,
+                        urls,
+                        onOpen: choose,
+                        onStand: (one) => stand(chosen, one),
+                        onHint: setHint,
+                        onUndo: back && takeBack,
+                        onAdd: () => {
+                          // It is put on the map, which the window would cover.
+                          if (beside === 'window') besideIn('pane')
+                          missing(chosen)
+                        },
+                        onClose: () => besideIn(beside === 'window' && overPane ? 'pane' : undefined),
+                      }
+                    : undefined
+                }
+              />
+            </Suspense>
+          )}
+          <div className="relative min-h-0 flex-1">
+            <PhotoLibraryMap
+              photos={onFixes ? toFix : shown}
+              walks={onWalk ? [onWalk] : walks}
+              things={showThings ? shownThings : []}
+              urls={urls}
+              colouring={colours}
+              showSeen={showSeen}
+              chosen={chosen}
+              spot={spot}
+              sightings={spot ? seenIn.sightings : undefined}
+              thing={spot ? undefined : thing}
+              shots={onGaps ? shots : NONE}
+              shot={shot}
+              onShot={setShot}
+              picking={picking}
+              locked={locked}
+              here={here?.[0]}
+              half={sheetState === 'half'}
+              hint={beside ? photos.find(({ id }) => id === hint) : undefined}
+              onChoose={(ids) => {
+                setHere(ids.length > 1 ? ids : undefined)
+                choose(ids.length > 1 ? undefined : ids[0])
+              }}
+              onChooseThing={(id) => open({ thing: id })}
+              onPlace={(to) => chosen && place(chosen, to)}
+              onPlaceThing={placeThing}
+              onLine={(points, done) => {
+                if (!done) return setPicking({ what: 'line', points })
+                changeThing({ line: points, at: undefined })
+                setPicking(undefined)
+              }}
+              onTurn={(bearing) => turn({ bearing })}
             />
-          </Suspense>
-        )}
-        <FileDropTarget
-          className="relative min-h-0 flex-1"
-          label="Drop photos or a library file"
-          disabled={busy || !library.ready}
-          onFiles={(files) => void library.add(files)}
-        >
-          <PhotoLibraryMap
-            photos={shown}
-            walks={onWalk ? [onWalk] : walks}
-            things={showThings ? shownThings : []}
-            urls={urls}
-            colouring={colours}
-            showSeen={showSeen}
-            chosen={chosen}
-            spot={spot}
-            sightings={spot ? seenIn.sightings : undefined}
-            thing={spot ? undefined : thing}
-            shots={onGaps ? shots : NONE}
-            shot={shot}
-            onShot={setShot}
-            picking={picking}
-            locked={locked}
-            here={here?.[0]}
-            half={sheetState === 'half'}
-            onChoose={(ids) => {
-              setHere(ids.length > 1 ? ids : undefined)
-              choose(ids.length > 1 ? undefined : ids[0])
-            }}
-            onChooseThing={(id) => open({ thing: id })}
-            onPlace={(to) => chosen && place(chosen, to)}
-            onPlaceThing={placeThing}
-            onLine={(points, done) => {
-              if (!done) return setPicking({ what: 'line', points })
-              changeThing({ line: points, at: undefined })
-              setPicking(undefined)
-            }}
-            onTurn={(bearing) => turn({ bearing })}
-          />
-        </FileDropTarget>
-      </div>
-    </MapSectionLayout>
+          </div>
+        </div>
+      </MapSectionLayout>
+    </FileDropTarget>
   )
 }

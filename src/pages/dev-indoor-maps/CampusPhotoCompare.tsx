@@ -32,6 +32,8 @@ import { venueOf, type Storey } from './mapFloors'
 import { levelName } from './photos/library'
 import { horizonAtom, horizonCheckAtom, horizonCheckIdle, horizonIdle } from './state/web'
 import { ModelView, type RealisticModel } from './walk/ModelPicture'
+import { ModelViewOptions } from './walk/ModelViewOptions'
+import type { ModelSettingsInUse } from './walk/useModelSettings'
 
 function PhotoImage({ photo, alt }: { photo: Photo; alt: string }) {
   const attach = useCallback(
@@ -80,6 +82,7 @@ export function CampusPhotoCompare({
   look,
   onLook,
   realistic,
+  view,
   floor,
   onFloor,
   adjust,
@@ -92,6 +95,8 @@ export function CampusPhotoCompare({
   look: ModelLook
   onLook: (look: ModelLook) => void
   realistic: RealisticModel
+  /** Its light, and what draws it. */
+  view: ModelSettingsInUse
   /** Where it was taken: the model's rooms are drawn a floor at a time. */
   floor?: Storey
   onFloor: (floor?: Storey) => void
@@ -137,10 +142,13 @@ export function CampusPhotoCompare({
 
   // The terrain and edge checks draw lines over the photo alone; the terrain's may bring the building back.
   const stage: CompareMode = masked ? 'blend' : terrain || mode === 'edges' ? 'photo' : mode === 'model' ? 'view' : mode
+  const time = photo.exif.takenExactly ?? photo.exif.takenAt ?? undefined
+  const { lightFor } = view
+  const sunlight = useMemo(() => lightFor(time), [lightFor, time])
   const scene: PhotoScene = {
     // The plain one is there at once, and stays until the other is built.
     view: !pose ? null : real?.picture ? (
-      <ModelView picture={real.picture} pose={pose} indoors={real.indoors} />
+      <ModelView picture={real.picture} engine={real.engine} pose={pose} indoors={real.indoors} light={sunlight} />
     ) : (
       <Projection pose={pose} model={model} status={setEngine} />
     ),
@@ -224,6 +232,7 @@ export function CampusPhotoCompare({
               </SelectContent>
             </Select>
           )}
+          {real && <ModelViewOptions model={view} time={time} indoors={!!floor} trouble={real.engineTrouble} />}
           {real?.note && <span role="status">{real.note}</span>}
           {mode === 'edges' &&
             (result ? (

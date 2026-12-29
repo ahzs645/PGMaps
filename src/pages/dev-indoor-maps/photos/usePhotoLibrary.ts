@@ -171,8 +171,9 @@ export function usePhotoLibrary(ground?: GroundHeight) {
     }
   }, [loadPhotosList, loadThingsList, show])
 
-  async function add(files: File[]) {
-    if (!ready || reading || !files.length) return
+  /** Tells the photos whose picture came with the files. */
+  async function add(files: File[]): Promise<string[]> {
+    if (!ready || reading || !files.length) return []
     const control = new AbortController()
     stop.current = control
     setNotes([])
@@ -211,10 +212,12 @@ export function usePhotoLibrary(ground?: GroundHeight) {
         all.unshift('Stopped. Add the same files again to go on: those already here are skipped.')
       else if (!all.length && read.updated)
         all.push(read.updated === 1 ? 'Updated one photo.' : `Updated ${read.updated} photos.`)
-      else if (!all.length && !read.added && !read.pictured) all.push('Nothing new in these files.')
+      else if (!all.length && !read.added && !read.pictured.length) all.push('Nothing new in these files.')
       setNotes(all)
+      return read.pictured
     } catch (error) {
       setNotes([error instanceof Error ? error.message : NOT_KEPT])
+      return []
     } finally {
       window.clearInterval(timer)
       showFresh()

@@ -69,7 +69,7 @@ export default function EditorLayersMenu({
       variant="outline"
       buttonClassName={cn('h-auto', className)}
     >
-      <div className="space-y-3 p-1" data-testid="editor-layers">
+      <div className="space-y-3 p-3" data-testid="editor-layers">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">Layers</h2>
           <span className="flex items-center">
