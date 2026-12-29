@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Build the ski hill files /dev/ski-hills reads: runs, lifts, areas and the boundary.
 
-    python3 scripts/ski-hills/build_hills.py [hill ...] [--refresh]
+    python3 scripts/ski-hills/build_hills.py [hill ...] [--refresh] [--places-only | --lights-only]
 
 Shapes, names and ratings come from OpenStreetMap (ODbL) through Overpass; heights come from the
 Mapterhorn terrain tiles the page itself draws, so a run's figures agree with the ground under it.
-Needs Pillow and NumPy. Downloads are kept in tmp/ski-hills; --refresh asks Overpass again.
+Needs Pillow and NumPy. Downloads are kept in tmp/ski-hills; --refresh asks Overpass again, and
+--places-only renews the named peaks and places of a hill's file and leaves its runs as they are;
+--lights-only does the same for its lamp posts, which are read by hand from an air photo (floodlights.json).
 Register ride packages in hills.json, cross-country trail maps in nordic.json.
 """
 
@@ -36,6 +38,7 @@ USER_AGENT = "ski-hill-map-builder/1.0"
 # the full-length slow zones marked on the 2026/27 resort map (docs/ski-hills.md).
 REGISTRY = json.loads(Path(__file__).with_name("hills.json").read_text())
 NORDIC = json.loads(Path(__file__).with_name("nordic.json").read_text())
+FLOODLIGHTS = json.loads(Path(__file__).with_name("floodlights.json").read_text())
 
 
 def settings(entry):
@@ -77,6 +80,7 @@ STEEP_WINDOW_M = 100  # "steepest 100 m"
 PART_GAP_M = 80  # parts of one run whose ends are this near are drawn as joined
 LIFT_TOP_REACH_M = 250  # a run starting this near a lift's top is one the lift serves
 STATION_REACH_M = 8  # a station building holds a lift's end, or stands this near it
+PLACES_REACH_M = 6000  # named peaks and places are kept this far past the boundary
 # m/s: a fixed chair runs at 2.3 to 2.6, a detachable chair or a gondola at 4.5 to 6, and a belt at a walk.
 ROPE_SPEEDS = (1.5, 6.5)
 BELT_SPEEDS = (0.4, 1.3)
@@ -110,6 +114,72 @@ def overpass(hill_id, refresh):
         json.loads(body)
         path.write_bytes(body)
     return json.loads(path.read_bytes())
+
+
+def places_near(hill_id, boundary, refresh):
+    """The named peaks and the places people live or call by name, on the hill and round it."""
+    path = CACHE / f"{hill_id}-places-osm.json"
+    if refresh or not path.exists():
+        CACHE.mkdir(parents=True, exist_ok=True)
+        lngs, lats = [p[0] for p in boundary], [p[1] for p in boundary]
+        up = math.degrees(PLACES_REACH_M / EARTH)
+        out = up / math.cos(math.radians(lats[0]))
+        box = f"{min(lats) - up:.5f},{min(lngs) - out:.5f},{max(lats) + up:.5f},{max(lngs) + out:.5f}"
+        query = (
+            f'[out:json][timeout:60];(node["natural"~"^(peak|volcano)$"]["name"]({box});'
+            f'node["place"~"^(city|town|village|hamlet|suburb|locality)$"]["name"]({box}););out;'
+        )
+        body = get(OVERPASS, urllib.parse.urlencode({"data": query}).encode())
+        json.loads(body)
+        path.write_bytes(body)
+    places = []
+    for node in json.loads(path.read_bytes())["elements"]:
+        tags, lng, lat = node["tags"], node["lon"], node["lat"]
+        surveyed = re.fullmatch(r"(\d+(?:\.\d+)?)(?: ?m)?", tags.get("ele", ""))
+        kind = "peak" if "natural" in tags else "locality" if tags["place"] == "locality" else "town"
+        places.append(
+            {
+                "id": f"node-{node['id']}",
+                "name": tags["name"].strip(),
+                "kind": kind,
+                # Only a height the map gives: the ground model rounds a summit off.
+                "elevationM": whole(float(surveyed[1])) if surveyed and kind == "peak" else None,
+                "at": [round(lng, 6), round(lat, 6)],
+            }
+        )
+    return sorted(places, key=lambda place: (place["kind"], place["name"], place["id"]))
+
+
+def floodlights_of(hill_id):
+    """The lamp posts read off an air photo, or nothing for a hill nobody has read one for."""
+    posts = FLOODLIGHTS.get(hill_id)
+    if not posts:
+        return {}
+    photo = {key: FLOODLIGHTS["photo"][key] for key in ("date", "credit")}
+    listed = [{"at": at} for at in posts["clear"]] + [{"at": at, "probable": True} for at in posts["probable"]]
+    return {"floodlights": {**photo, "posts": listed}}
+
+
+def renew(hill_id, change):
+    """Changes one part of a hill's file and leaves its runs and lifts as they are."""
+    path = OUT / f"{hill_id}.json"
+    hill = json.loads(path.read_text())
+    change(hill)
+    path.write_text(json.dumps(hill, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+
+def renew_places(hill_id, refresh):
+    renew(hill_id, lambda hill: hill.update(places=places_near(hill_id, hill["boundary"], refresh)))
+    print(f"{hill_id}: places")
+
+
+def renew_lights(hill_id, _refresh):
+    def change(hill):
+        hill.pop("floodlights", None)
+        hill.update(floodlights_of(hill_id))
+
+    renew(hill_id, change)
+    print(f"{hill_id}: {sum(len(v) for v in FLOODLIGHTS.get(hill_id, {}).values())} lamp posts")
 
 
 class Terrain:
@@ -405,6 +475,8 @@ def build(hill_id, refresh):
                 "way": way["id"],
                 "rating": RATINGS.get(way["tags"].get("piste:difficulty")),
                 "line": sampled(points, terrain) if nordic else downhill(sampled(points, terrain)),
+                # Only where OpenStreetMap says so: a part that is not marked is not known to be dark.
+                **({"lit": True} if way["tags"].get("lit") == "yes" else {}),
             }
             for way, _, _, points in ways
         ]
@@ -465,6 +537,8 @@ def build(hill_id, refresh):
         "runs": runs,
         "lifts": lifts,
         "areas": areas,
+        "places": places_near(hill_id, boundary, refresh),
+        **floodlights_of(hill_id),
     }
     if nordic:
         result["nordic"] = weather_ground(boundary, terrain)
@@ -481,5 +555,6 @@ def build(hill_id, refresh):
 
 if __name__ == "__main__":
     wanted = [a for a in sys.argv[1:] if not a.startswith("--")] or list(HILLS)
+    work = renew_places if "--places-only" in sys.argv else renew_lights if "--lights-only" in sys.argv else build
     for item in wanted:
-        build(item, "--refresh" in sys.argv)
+        work(item, "--refresh" in sys.argv)

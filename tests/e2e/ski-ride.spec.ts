@@ -44,3 +44,13 @@ test('the ride speaker follows the shortcut and pause menu and remembers mute', 
   await unmute.click()
   await expect(mute).toBeEnabled()
 })
+
+test('a lift can be ridden up from its details on the map', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pgmaps-ski-ride-renderer', 'own'))
+  await page.goto('/dev/ski-hills/?hill=hart&show=trail&item=lift-101303269')
+  await page.getByRole('button', { name: 'Ride up', exact: true }).click()
+  await expect(page).toHaveURL(/show=ride/)
+  await expect(page).toHaveURL(/item=lift-101303269/)
+  // Waiting for a bar, or towed by one: either way the ride's lift button offers the way off, not on.
+  await expect(page.getByText(/Step out|Get off the lift/).first()).toBeVisible({ timeout: 45_000 })
+})

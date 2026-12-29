@@ -28,7 +28,13 @@ export interface SkiRun {
   /** The longest way down when the run has several parts; otherwise its one part. */
   profile: GroundPoint[] | null
   /** OpenStreetMap cuts a run where its rating changes, so each part keeps its own. */
-  parts: Array<{ way: number; rating: Rating | null; line: GroundPoint[] }>
+  parts: Array<{
+    way: number
+    rating: Rating | null
+    line: GroundPoint[]
+    /** Marked in OpenStreetMap as lit after dark. One without it is not known to be dark. */
+    lit?: boolean
+  }>
 }
 
 export interface SkiLift {
@@ -60,6 +66,30 @@ export interface SkiArea {
   polygons: GroundPoint[][][]
 }
 
+/** A named peak or place on the hill or round it, from OpenStreetMap. */
+export interface SkiPlace {
+  id: string
+  name: string
+  kind: 'peak' | 'town' | 'locality'
+  /** A peak's height where the map gives one. */
+  elevationM: number | null
+  at: [number, number]
+}
+
+/** A lamp post somebody read off an air photo by hand (`scripts/ski-hills/floodlights.json`). */
+export interface LampPost {
+  at: [number, number]
+  /** What stands there looks like a light and may not be one. */
+  probable?: boolean
+}
+
+export interface HillFloodlights {
+  /** The day the photo was taken. */
+  date: string
+  credit: string
+  posts: LampPost[]
+}
+
 export interface SkiHill {
   id: string
   /** Cross-country trail sections retain OSM direction. Terrain is sampled at cell centres. */
@@ -83,6 +113,9 @@ export interface SkiHill {
   runs: SkiRun[]
   lifts: SkiLift[]
   areas: SkiArea[]
+  places?: SkiPlace[]
+  /** Left out for a hill whose photo nobody has read, which is not known to have none. */
+  floodlights?: HillFloodlights
 }
 
 /** Canadian signs: green circle, blue square, black diamond, two black diamonds. */
@@ -97,6 +130,7 @@ export const LIFT_COLOR = '#d81e28'
 export const BOUNDARY_COLOR = '#e8850c'
 export const SLOW_COLOR = '#f2dc3c'
 export const ROUTE_COLOR = '#7c3aed'
+export const LAMP_COLOR = '#ffcf4a'
 /** The native trail map and the 3D scene reveal the same names at the same scales. */
 export const LABEL_ZOOM = 12.7
 export const NUMBER_ZOOM = 15
@@ -118,7 +152,7 @@ export const AREA_LABELS: Record<AreaKind, string> = { glade: 'Gladed area', par
 const boundaryLabel = (hill: SkiHill) => (hill.approximateExtent ? 'Approximate model extent' : 'Ski area boundary')
 
 /** Use each part of a run, including changes in difficulty along the way. */
-export function skiLegend(hill: SkiHill, route: boolean): LegendSection[] {
+export function skiLegend(hill: SkiHill, route: boolean, floodlights = false): LegendSection[] {
   const ratings = new Set(hill.runs.flatMap((run) => run.parts.map((part) => part.rating)))
   const runs: LegendEntry[] = RATINGS.filter(({ id }) => ratings.has(id)).map(({ label, color, id }) => ({
     label,
@@ -132,6 +166,7 @@ export function skiLegend(hill: SkiHill, route: boolean): LegendSection[] {
     features.push({ label: AREA_LABELS[kind], color: AREA_COLORS[kind], symbol: 'area' })
   }
   if (hill.runs.some((run) => run.slow)) features.push({ label: 'Slow zone', color: SLOW_COLOR, symbol: 'area' })
+  if (floodlights && hill.floodlights) features.push({ label: 'Lamp post', color: LAMP_COLOR, symbol: 'point' })
   if (route) features.push({ label: 'Planned route', color: ROUTE_COLOR, symbol: 'line' })
   if (hill.boundary.length)
     features.push({ label: boundaryLabel(hill), color: BOUNDARY_COLOR, symbol: 'line', dashed: true })
@@ -554,4 +589,51 @@ export const rise = (value: number) => `${formatNumber(Math.round(value))}\u00a0
 export function skiHillPlace(hill: SkiHill) {
   const mean = (axis: 0 | 1) => hill.boundary.reduce((sum, point) => sum + point[axis], 0) / hill.boundary.length
   return { lng: mean(0), lat: mean(1) }
+}
+
+/** The names for the map. The ground map's own basemap has the towns, so there only the peaks are added. */
+export function placeFeatures(hill: SkiHill, onPicture: boolean): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: (hill.places ?? [])
+      .filter(({ kind }) => onPicture || kind === 'peak')
+      .map(({ id, name, kind, elevationM, at }) => ({
+        type: 'Feature',
+        properties: { id, kind, label: elevationM === null ? name : `${name}\n${rise(elevationM)}` },
+        geometry: { type: 'Point', coordinates: at },
+      })),
+  }
+}
+
+/** The lamp posts for the map. */
+export function floodlightFeatures(hill: SkiHill): GeoJSON.FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: (hill.floodlights?.posts ?? []).map(({ at, probable }) => ({
+      type: 'Feature',
+      properties: { probable: !!probable },
+      geometry: { type: 'Point', coordinates: at },
+    })),
+  }
+}
+
+/** Where a hill's lamp posts are from, in a sentence. */
+export function floodlightsSource({ date, posts }: HillFloodlights): string {
+  const probable = posts.filter((post) => post.probable).length
+  const day = new Intl.DateTimeFormat('en-CA', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(date))
+  return `${posts.length} lamp posts, read off the city's air photo of ${day}${probable ? `; ${probable} of them only probably lights` : ''}.`
+}
+
+/** How far apart a hill's lamp posts stand, as the middle one of the ways to the next, in degrees of longitude. */
+export function floodlightSpacing(hill: SkiHill): number {
+  const posts = hill.floodlights?.posts ?? []
+  // A degree north is drawn longer than a degree east by this much, the same all over one hill.
+  const north = posts.length ? 1 / Math.cos((posts[0].at[1] * Math.PI) / 180) : 1
+  const places = posts.map(({ at: [lng, lat] }) => [lng, lat * north])
+  const ways = places
+    .map(([x, y], i) =>
+      places.reduce((near, [a, b], j) => (i === j ? near : Math.min(near, Math.hypot(a - x, b - y))), Infinity),
+    )
+    .sort((a, b) => a - b)
+  return Number.isFinite(ways[0]) ? ways[ways.length >> 1] : 0
 }
