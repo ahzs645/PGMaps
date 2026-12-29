@@ -20,6 +20,7 @@ import {
 import { businessCode, calendarDate } from './bcAccessSearch'
 import { existingRoadQueryBounds, type RoadQueryBounds } from './existingRoads'
 import { importContextGeoJson } from './project'
+import { object } from '@/lib/jsonGuards'
 
 export const BC_PLANNED_BLOCK_ROAD_BUFFER_M = 1000
 export const BC_PLANNED_BLOCK_MAX_ROADS = 250
@@ -91,11 +92,6 @@ function cutblockKey(value: unknown): string {
   )
     throw Error('The cutblock key must be a positive integer.')
   return String(Number(value))
-}
-
-function object(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(`${label} must be an object.`)
-  return value as Record<string, unknown>
 }
 
 function area(value: unknown, label: string): number | undefined {

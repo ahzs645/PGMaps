@@ -1,30 +1,16 @@
 import { LIMITS, checkAborted, type ImportedLayer, type ImportFile, type ImportSession, emptySession } from './types'
 import { vectorData } from './vector'
 import { rasterData } from './raster'
+import { sha256Hex } from '@/lib/sha256'
+import { toBase64, fromBase64 } from '@/lib/bytes'
 const decoder = new TextDecoder('utf-8', { fatal: true })
-export async function sha256(bytes: ArrayBuffer) {
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('')
-}
-export function base64(bytes: ArrayBuffer) {
-  let result = ''
-  const data = new Uint8Array(bytes)
-  for (let i = 0; i < data.length; i += 32768) result += String.fromCharCode(...data.subarray(i, i + 32768))
-  return btoa(result)
-}
 export function decode64(value: unknown) {
   if (typeof value !== 'string' || value.length > LIMITS.file * 1.4) throw Error('Invalid or oversized project payload')
-  let binary: string
   try {
-    binary = atob(value)
+    return fromBase64(value).buffer
   } catch {
     throw Error('Project contains invalid base64 bytes')
   }
-  // A preallocated loop; Uint8Array.from(string, mapper) iterates code points and froze the tab for seconds.
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-  return bytes.buffer
 }
 export async function unpack(bytes: ArrayBuffer, name: string, signal?: AbortSignal) {
   checkAborted(signal)
@@ -62,7 +48,7 @@ export async function fileLayer(file: ImportFile, crs = 'auto', signal?: AbortSi
   const original = await file.arrayBuffer(),
     name = file.name.replace(/\.gz$/i, '').toLowerCase()
   checkAborted(signal)
-  const hash = await sha256(original)
+  const hash = await sha256Hex(original)
   checkAborted(signal)
   const common = {
     id: crypto.randomUUID(),
@@ -125,7 +111,7 @@ export function exportProject(session: ImportSession) {
       crs: l.source.crs,
       sha256: l.source.sha256,
       bytes: l.source.bytes,
-      data: base64(l.original),
+      data: toBase64(l.original),
       visible: l.visible,
       opacity: l.opacity,
     })),
@@ -200,7 +186,7 @@ export async function restoreProject(file: ImportFile, signal?: AbortSignal): Pr
     checkAborted(signal)
     const bytes = decode64(layer.data)
     checkAborted(signal)
-    if (bytes.byteLength !== layer.bytes || (await sha256(bytes)) !== layer.sha256)
+    if (bytes.byteLength !== layer.bytes || (await sha256Hex(bytes)) !== layer.sha256)
       throw Error('Project layer checksum mismatch: ' + layer.name)
     const restored = await fileLayer(
       {

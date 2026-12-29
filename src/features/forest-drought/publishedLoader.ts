@@ -5,16 +5,10 @@
  */
 import { withBase } from '@/lib/dataUrl'
 import { PUBLISHED_SOURCE, parsePublishedCsv, type PublishedDataset } from './published'
+import { sha256Hex } from '@/lib/sha256'
 
 // The source revision is in the URL so an older cached CSV cannot shadow a newly pinned one.
 export const publishedCsvUrl = () => `${withBase(PUBLISHED_SOURCE.csvPath)}?v=${PUBLISHED_SOURCE.sha256}`
-
-export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
-  if (!globalThis.crypto?.subtle)
-    throw new Error('Checking the published data requires a secure browser context. Use HTTPS or localhost.')
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
-  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('')
-}
 
 /** The verified, parsed table, or an error that says why the ratings are withheld. */
 export async function loadPublishedDataset(signal?: AbortSignal): Promise<PublishedDataset> {

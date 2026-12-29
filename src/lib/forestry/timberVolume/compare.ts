@@ -8,6 +8,7 @@
 import type { Shape } from '@/lib/geo/albersOverlay'
 import { crsProjection, type RasterWindow } from '@/lib/rasterSources/window'
 import { cellsInside } from './rasterArea'
+import { pointInPolygons } from '@/lib/geo/pointInRing'
 
 export interface CommonFootprint {
   ha: number
@@ -20,15 +21,7 @@ const rings = (s: Shape): Ring[][] => (s.type === 'Polygon' ? [s.coordinates] : 
 
 /** Even–odd point in polygon over a shape's parts and holes. */
 export function contains(shape: Shape, x: number, y: number) {
-  let inside = false
-  for (const polygon of rings(shape))
-    for (const ring of polygon)
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, yi] = ring[i],
-          [xj, yj] = ring[j]
-        if (yi > y !== yj > y && x < xi + ((y - yi) * (xj - xi)) / (yj - yi)) inside = !inside
-      }
-  return inside
+  return pointInPolygons(x, y, rings(shape))
 }
 
 export function box(shape: Shape): [number, number, number, number] {

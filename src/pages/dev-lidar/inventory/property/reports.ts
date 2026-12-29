@@ -11,6 +11,7 @@ import { beyondMassFit, calculator, massModel, sumMass, type Mass } from './biom
 import type { profile } from './terrain'
 
 import { availableSearch, searches, type Candidate, type Search } from './recovery'
+import { csvValue } from '@/lib/csv'
 export function reviewRow(p: Candidate, method: Search): Row {
   const [lon, lat] = albersToLngLat(...p.xy)
   return {
@@ -252,15 +253,9 @@ export function standRows(data: Inventory): Row[] {
 }
 const csv = (rows: Row[]) => {
   const headers = Object.keys(rows[0] ?? {})
-  const field = (v: Row[string]) =>
-    typeof v === 'number'
-      ? String(v)
-      : '"' +
-        String(v ?? '')
-          .replace(/^[\s]*[=+@-]/, "'$&")
-          .replace(/"/g, '""') +
-        '"'
-  return [headers.map(field).join(','), ...rows.map((r) => headers.map((h) => field(r[h])).join(','))].join('\r\n')
+  return [headers.map(csvValue).join(','), ...rows.map((r) => headers.map((h) => csvValue(r[h])).join(','))].join(
+    '\r\n',
+  )
 }
 export function geo(shape: Shape, properties: Record<string, string | number | boolean | null>) {
   return {

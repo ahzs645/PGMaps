@@ -6,7 +6,6 @@ import {
   FIELD_CHECK_LIMITS,
   fieldChecklistProgress,
   layoutStageOf,
-  localIsoDate,
   parseFieldChecklist,
   parseLayoutStage,
   stampText,
@@ -145,9 +144,5 @@ describe('crew checklist', () => {
     expect(stampText({ by: 'J. Smith', on: '2026-11-10' })).toBe('J. Smith, 2026-11-10')
     expect(stampText({ by: '', on: '2026-11-10' })).toBe('2026-11-10')
     expect(stampText(null)).toBe('')
-  })
-
-  it('dates in local time', () => {
-    expect(localIsoDate(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05')
   })
 })

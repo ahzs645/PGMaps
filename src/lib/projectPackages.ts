@@ -7,6 +7,7 @@ import type {
   ProjectPortalMapDef,
   ProjectLabRecipe,
   ProjectExplorerCategoryDef,
+  ExplorerLineOverlay,
   ProjectExplorerSummaryItemDef,
   ProjectExplorerFeatureDef,
   ProjectMapExplorerWorkspaceDef,
@@ -61,6 +62,7 @@ import type { ScoreBuilderShareState } from '@/maps/scorebuilder/lib/shareState'
 import { encodeWalkabilitySurfaceTuning, walkabilitySurfaceTuningFor } from '@/maps/scorebuilder/lib/walkabilitySurface'
 import type { ScoreMetricWeightMap } from '@/maps/scorebuilder/types'
 import { withBase } from './dataUrl'
+import { localDayOf } from '@/lib/localDay'
 
 const MANIFEST_URL = '/data/projects/index.json'
 const LOCAL_STORAGE_KEY = 'pgmaps.projects.local'
@@ -464,6 +466,51 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
+function isExplorerUrl(value: unknown): value is string {
+  return typeof value === 'string' && (value.startsWith('/data/') || isHttpsUrl(value))
+}
+
+function normalizeExplorerLines(value: unknown): ExplorerLineOverlay[] {
+  if (!Array.isArray(value)) return []
+  const layers: ExplorerLineOverlay[] = []
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') return []
+    const id = asString(entry.id)
+    const label = asString(entry.label).trim()
+    const color = asString(entry.color)
+    const credit = asString(entry.credit).trim()
+    if (
+      !/^[a-z0-9-]+$/.test(id) ||
+      layers.some((layer) => layer.id === id) ||
+      !label ||
+      !credit ||
+      !/^#[0-9a-f]{6}$/i.test(color) ||
+      (entry.visible !== undefined && typeof entry.visible !== 'boolean')
+    )
+      return []
+    const common = { id, label, color, credit, visible: entry.visible !== false }
+    if (entry.format === 'geojson' && isExplorerUrl(entry.data)) {
+      layers.push({ ...common, format: 'geojson', data: entry.data })
+    } else if (
+      entry.format === 'vector' &&
+      isHttpsUrl(entry.tiles) &&
+      ['{z}', '{x}', '{y}'].every((token) => entry.tiles.includes(token)) &&
+      asString(entry.sourceLayer).trim() &&
+      asString(entry.minimum?.field).trim() &&
+      isFiniteNumber(entry.minimum?.value)
+    ) {
+      layers.push({
+        ...common,
+        format: 'vector',
+        tiles: entry.tiles,
+        sourceLayer: entry.sourceLayer,
+        minimum: { field: entry.minimum.field, value: entry.minimum.value },
+      })
+    } else return []
+  }
+  return layers
+}
+
 function normalizeExplorerFeature(value: unknown): ProjectExplorerFeatureDef | null {
   if (typeof value !== 'object' || value === null) return null
   const candidate = value as Record<string, unknown>
@@ -473,9 +520,9 @@ function normalizeExplorerFeature(value: unknown): ProjectExplorerFeatureDef | n
       const items = asArray(candidate.items, (item): item is ProjectExplorerSummaryItemDef => {
         const entry = item as Record<string, unknown>
         return (
-          ['records', 'locations', 'year-range'].includes(asString(entry.metric)) &&
+          ['records', 'locations', 'year-range', 'groups'].includes(asString(entry.metric)) &&
           typeof entry.label === 'string' &&
-          ['book-open', 'map-pin', 'calendar'].includes(asString(entry.icon))
+          ['book-open', 'map-pin', 'calendar', 'globe'].includes(asString(entry.icon))
         )
       })
       return items.length > 0 ? { type: 'summary-stats', items } : null
@@ -490,6 +537,17 @@ function normalizeExplorerFeature(value: unknown): ProjectExplorerFeatureDef | n
       }
     case 'category-filter':
       return { type: 'category-filter', title: asString(candidate.title, 'Categories') }
+    case 'line-overlays': {
+      const layers = normalizeExplorerLines(candidate.layers)
+      return layers.length ? { type: 'line-overlays', title: asString(candidate.title, 'Networks'), layers } : null
+    }
+    case 'point-table':
+      return {
+        type: 'point-table',
+        title: asString(candidate.title, 'Locations'),
+        groupLabel: asString(candidate.groupLabel, 'Group'),
+        limit: isFiniteNumber(candidate.limit) ? Math.min(100, Math.max(1, Math.floor(candidate.limit))) : 20,
+      }
     case 'aggregate-boundary':
       if (!isProjectDataUrl(candidate.data) || !asString(candidate.featureId).trim()) return null
       return {
@@ -558,8 +616,23 @@ function normalizeExplorerData(value: unknown): ProjectMapExplorerWorkspaceDef['
     if (!(typeof url === 'string' && url.startsWith('/data/')) && !isHttpsUrl(url)) return undefined
     return { adapter: data.adapter, url, categories, aggregateLocationIds }
   }
-  if (data.adapter !== 'research-records-v1' || !isHttpsUrl(data.baseUrl)) return undefined
   const files = data.files as Record<string, unknown> | undefined
+  if (data.adapter === 'iea-hubs-v1') {
+    if (
+      !isExplorerUrl(data.baseUrl) ||
+      typeof files?.records !== 'string' ||
+      !/^[\w-]+\.json(\.gz)?$/.test(files.records)
+    )
+      return undefined
+    return {
+      adapter: data.adapter,
+      baseUrl: data.baseUrl.endsWith('/') ? data.baseUrl : data.baseUrl + '/',
+      files: { records: files.records },
+      categories,
+      aggregateLocationIds,
+    }
+  }
+  if (data.adapter !== 'research-records-v1' || !isHttpsUrl(data.baseUrl)) return undefined
   return {
     adapter: data.adapter,
     baseUrl: data.baseUrl.endsWith('/') ? data.baseUrl : `${data.baseUrl}/`,
@@ -1105,7 +1178,7 @@ export function buildProjectPackageFromShareState(
     kind: 'index-preset',
     theme: 'slate',
     owner: 'Local export',
-    updated: new Date().toISOString().slice(0, 10),
+    updated: localDayOf(),
     region: 'Prince George',
     status: 'Draft',
     summary: description || 'Custom index exported from the PGMaps Index Lab.',

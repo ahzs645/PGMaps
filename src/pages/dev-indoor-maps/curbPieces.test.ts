@@ -13,7 +13,7 @@ import {
   type CampusCurbs,
   type Curb,
 } from './curbPieces'
-import { curbGround } from './curbGround'
+import { GUTTER, curbGround } from './curbGround'
 import type { Piece, Vector, XY } from './solids'
 
 const { curbs } = raw as unknown as CampusCurbs
@@ -147,11 +147,29 @@ describe('a curb', () => {
 describe('the ground at a curb', () => {
   it('is a sloped piece behind each dip, on the high side, with joints that fan out', () => {
     const { features } = curbGround([made([at(0, 0), at(9, 0)], { dips: [[2, 3, 5, 6, 0.02, 1.5]], gutter: 0.3 })])
-    const [gutter, ramp, joint] = features.map(({ geometry }) => geometry.coordinates as unknown as XY[][])
-    expect(gutter).toHaveLength(1)
+    const [, , ramp, joint] = features.map(({ geometry }) => geometry.coordinates as unknown as XY[][])
     const round = (ring: XY[]) => ring.map((p) => metres(p).map((n) => Math.round(n * 10) / 10 + 0))
     expect(round((ramp as unknown as XY[][][])[0][0])).toEqual([[2, 0], [3, 0], [5, 0], [6, 0], [5, 1.5], [3, 1.5], [2, 0]]) // prettier-ignore
     expect(joint.map(round)).toEqual([[[2, 0], [3, 1.5], [5, 1.5], [6, 0]], [[3, 0], [3, 1.5]], [[5, 0], [5, 1.5]]]) // prettier-ignore
+  })
+
+  it('has a gutter that goes on from curb to curb and narrows to nothing at its ends', () => {
+    const [a, b] = [made([at(0, 0), at(5, 0)], { gutter: 0.3 }), made([at(5, 0), at(9, 0)], { gutter: 0.3 })]
+    const [gutter, seam] = curbGround([b, a, made([at(20, 0), at(29, 0)])]).features
+    const strips = (gutter.geometry.coordinates as unknown as XY[][][]).map(([ring]) => ring.map((p) => metres(p)))
+    expect(strips).toHaveLength(1)
+    // How wide it is, at its ends and in the middle, also over the joint.
+    const [line] = (seam.geometry.coordinates as unknown as XY[][]).map((all) => all.map((p) => metres(p)))
+    const wide = (x: number) => Math.min(...line.filter((p) => Math.abs(p[0] - x) < 0.01).map((p) => p[1]))
+    expect([0, 1.2, 5, 9].map(wide).map((y) => Math.abs(Math.round(y * 100) / 100))).toEqual([0, GUTTER, GUTTER, 0])
+    // On the road, which is on the other side than the curb's top.
+    for (const [, y] of strips[0]) expect(y).toBeLessThan(0.001)
+  })
+
+  it('has a gutter all the way round an island', () => {
+    const ring = [at(0, 0), at(6, 0), at(6, 6), at(0, 6), at(0, 0)]
+    const [gutter] = curbGround([made(ring, { gutter: 0.3 })]).features
+    expect((gutter.geometry.coordinates as unknown as XY[][][])[0]).toHaveLength(2)
   })
 })
 
@@ -192,6 +210,26 @@ describe('campus-curbs.json', () => {
           for (const ring of part) for (const p of ring) edge.add(String(p))
     const all = curbs.filter(({ kind }) => kind === 'raised').flatMap(({ line }) => line.slice(1, -1))
     expect(all.filter((p) => edge.has(String(p))).length / all.length).toBeGreaterThan(0.97)
+  })
+
+  it('runs straight or in even curves, with nothing that wobbles', () => {
+    const wobbles = curbs
+      .filter(({ kind }) => kind === 'raised')
+      .flatMap(({ id, line }) => {
+        const all = line.map((p) => metres(p))
+        const turns = all.slice(1, -1).map(([x, y], i) => {
+          const [a, b] = [all[i], all[i + 2]]
+          const turn = Math.atan2(b[1] - y, b[0] - x) - Math.atan2(y - a[1], x - a[0])
+          return Math.atan2(Math.sin(turn), Math.cos(turn))
+        })
+        // There and back within two steps, by more than the measuring and the rounding make.
+        return turns.slice(1).flatMap((turn, i) => {
+          const step = Math.hypot(all[i + 2][0] - all[i + 1][0], all[i + 2][1] - all[i + 1][1])
+          const [less, more] = [Math.abs(turns[i]), Math.abs(turn)].sort((a, b) => a - b)
+          return turn * turns[i] < 0 && less > 0.12 && more < 0.6 && step < 2 ? [id] : []
+        })
+      })
+    expect(wobbles).toEqual([])
   })
 
   it('stays small, as a file and as shapes', () => {

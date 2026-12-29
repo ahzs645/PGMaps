@@ -20,6 +20,7 @@ import { GEM15_MAX_CELLS, gem15CellsFor } from './gem15Dem'
 import { HRDEM_SEARCH_URL } from './hrdem'
 import { roadProjection } from './terrain'
 import type { Coordinate } from './types'
+import { pointInRings } from '@/lib/geo/pointInRing'
 
 /** NRCan's collection of 1 m HRDEM by LiDAR project, each with its coverage outline. */
 export const HRDEM_PROJECT_COLLECTION = 'hrdem-lidar'
@@ -50,14 +51,7 @@ type Polygon = number[][][]
 
 /** Even-odd test of a point against one polygon's rings (holes included). */
 function inPolygon([x, y]: Coordinate, polygon: Polygon): boolean {
-  let inside = false
-  for (const ring of polygon)
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [xi, yi] = ring[i],
-        [xj, yj] = ring[j]
-      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-    }
-  return inside
+  return pointInRings(x, y, polygon)
 }
 
 /** Share of `points` inside any of `polygons`. */

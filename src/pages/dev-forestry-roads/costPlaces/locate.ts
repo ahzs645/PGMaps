@@ -7,6 +7,7 @@
 import type { Coordinate } from '../types'
 import type { CostPack, CostRegion } from './packs'
 import type { CostPlace } from './places'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 type Ring = Coordinate[]
 type Polygon = Ring[]
@@ -53,13 +54,7 @@ export function prepareBoundaries(pack: CostPack, features: readonly BoundaryFea
 }
 
 function inRing([x, y]: Coordinate, ring: Ring): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]
-    const [xj, yj] = ring[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
+  return pointInRing(x, y, ring)
 }
 
 function inPolygon(point: Coordinate, polygon: Polygon): boolean {

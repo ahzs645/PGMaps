@@ -10,6 +10,7 @@
  */
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { z } from 'zod'
+import { sha256Hex } from '@/lib/sha256'
 
 export const MAP_PACKAGE_TYPE = 'pgmaps-map-package'
 export const MAP_PACKAGE_VERSION = 1
@@ -30,11 +31,6 @@ export interface MapPackageFiles {
   html: Uint8Array
 }
 
-const checksum = async (bytes: Uint8Array) =>
-  [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))]
-    .map((n) => n.toString(16).padStart(2, '0'))
-    .join('')
-
 export async function writeMapPackage(
   { name, description, credits }: Pick<MapPackage, 'name' | 'description' | 'credits'>,
   html: Uint8Array,
@@ -46,7 +42,7 @@ export async function writeMapPackage(
     name,
     description,
     credits,
-    sha256: await checksum(html),
+    sha256: await sha256Hex(html),
   })
   const readme = [
     `${info.name}: a PGMaps map package.`,
@@ -100,7 +96,7 @@ export async function readMapPackage(bytes: Uint8Array): Promise<MapPackageFiles
     const issue = result.error.issues[0]
     throw new Error(`The map package is not valid at ${issue.path.join('.') || 'its top level'}: ${issue.message}`)
   }
-  if ((await checksum(html)) !== result.data.sha256)
+  if ((await sha256Hex(html)) !== result.data.sha256)
     throw new Error('map.html is not the map the package was made with.')
   return { info: result.data, html }
 }

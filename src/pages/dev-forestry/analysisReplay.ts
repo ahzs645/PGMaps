@@ -14,6 +14,7 @@ import type { CanopyStand } from './canopy'
 import type { AnalysisInput, AnalysisResult } from './types'
 import type { PolygonGeometry } from './visibility'
 import { compareReplayFigures, runCalcVersion } from './replayComparison'
+import { sha256Hex } from '@/lib/sha256'
 
 export type RunInputs = {
   input: AnalysisInput
@@ -42,7 +43,7 @@ export async function retainRun(data: RunInputs, tiles: Map<string, Uint8Array>,
   if (Object.values(entries).reduce((n, b) => n + b.length, 0) > maxBytes)
     throw Error('Retained inputs exceed 200 MB. Reduce the study extent.')
   const checksums: Record<string, string> = {}
-  for (const [name, bytes] of Object.entries(entries)) checksums[name] = await digest(bytes)
+  for (const [name, bytes] of Object.entries(entries)) checksums[name] = await sha256Hex(bytes)
   entries['manifest.json'] = json({
     format,
     ref,
@@ -91,11 +92,6 @@ export async function loadRetainedTerrain(
   await Promise.all(Array.from({ length: Math.min(4, coords.length) }, read))
   return { grid, missingTileCount: coords.length - tiles.size }
 }
-async function digest(bytes: Uint8Array) {
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource)), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('')
-}
 export async function replayRun(file: Blob) {
   if (file.size > maxBytes) throw Error('Run input archive exceeds 200 MB.')
   let total = 0
@@ -125,7 +121,7 @@ export async function replayRun(file: Blob) {
   const files = Object.keys(entries).filter((k) => k !== 'manifest.json')
   if (files.length !== Object.keys(manifest.checksums).length) throw Error('Run inputs are incomplete.')
   for (const k of files)
-    if ((await digest(entries[k])) !== manifest.checksums[k]) throw Error('Input checksum mismatch: ' + k)
+    if ((await sha256Hex(entries[k])) !== manifest.checksums[k]) throw Error('Input checksum mismatch: ' + k)
   const d: RunInputs = JSON.parse(strFromU8(entries['inputs.json']))
   const local = d.input.localRasters?.find((r) => r.kind === 'terrain')
   const range = d.range

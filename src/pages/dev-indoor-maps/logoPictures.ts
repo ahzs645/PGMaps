@@ -1,4 +1,5 @@
 import { cropSvg, pictureProblem, roundBox, svgBox, symbolIn, type Box, type Picture } from './logoSizes'
+import { toBase64 } from '@/lib/bytes'
 
 // What the logo editor does with pictures in the browser. `logoSizes.ts` has the rules.
 
@@ -62,10 +63,7 @@ async function pack(canvas: HTMLCanvasElement): Promise<Picture> {
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.92))
   // A browser that cannot write WebP gives a PNG.
   if (!blob) throw Error('This browser could not save the picture.')
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  let text = ''
-  for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192))
-  return { type: blob.type === 'image/webp' ? 'webp' : 'png', data: btoa(text) }
+  return { type: blob.type === 'image/webp' ? 'webp' : 'png', data: toBase64(await blob.arrayBuffer()) }
 }
 /** The longest side of a small size, sharp on a dense screen. */
 const SMALL = 256

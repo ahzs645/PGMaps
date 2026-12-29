@@ -1,9 +1,6 @@
 /**
  * Small guards for parsing untrusted JSON (served configuration, browser storage) in the house
  * style: each check names the field it rejects and throws a readable Error. No DOM access.
- *
- * `src/pages/dev-forestry-roads/project.ts` and `vehicleLibrary.ts` keep their own copies of the
- * same shape; they predate this module.
  */
 export type JsonObject = Record<string, unknown>
 

@@ -11,6 +11,7 @@ import {
   WATER_NOTICE_KINDS,
   type WaterNoticeKind,
 } from '@/maps/pgdata/water/noticeKinds'
+import { misplacedFacility } from '@/maps/pgdata/water/areas'
 import { NOTICE_WEIGHT } from '@/maps/pgdata/water/density'
 import { withFacilityNotices } from '@/maps/pgdata/water/facilityNotices'
 import {
@@ -51,6 +52,7 @@ async function readFacilities(r: Json) {
     city: f.community,
     unique: counts.get(nameKey(f.name, f.community)) === 1,
     type: f.type || 'Unknown',
+    ...(misplacedFacility(f.source) ? { misplaced: true } : {}),
   })
   return { facilities, site }
 }

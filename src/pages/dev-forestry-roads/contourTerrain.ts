@@ -15,6 +15,7 @@ import {
 } from './terrain'
 import type { Bounds } from '@/lib/forestry/terrain/terrain'
 import type { TerrainMetadata, TerrainSource } from './types'
+import { sha256Hex } from '@/lib/sha256'
 
 /** A contour surface refined between its contours from a hillshade sheet (`hillshadeRefine.ts`). */
 export interface ContourRelief {
@@ -231,9 +232,7 @@ export async function fillBeyondContours(
     ...new TextEncoder().encode(header),
     ...new Uint8Array(Float64Array.from(values, (v) => (v === null ? NaN : v)).buffer),
   ])
-  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) =>
-    b.toString(16).padStart(2, '0'),
-  ).join('')
+  const sha256 = await sha256Hex(bytes)
   // "Contours · file", or "Contours + hillshade · file" for a surface refined from a hillshade.
   const share = `${Math.round(filledShare * 100)}%`
   const raster = validateRoadRaster({

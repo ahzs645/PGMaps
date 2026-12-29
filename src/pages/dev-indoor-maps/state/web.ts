@@ -12,7 +12,7 @@ import fifthUrl from '../fifth-plans.bin?url'
 import stairsUrl from '../fifth-stairs.bin?url'
 import { registerFifth, type FifthPlan } from '../fifthFloor'
 import cellsUrl from '../facility-cells.json?url'
-import { readDetails } from '../roomAreas'
+import { detailsOf } from '../roomAreas'
 import marksUrl from '../campus-marks.json?url'
 import siteUrl from '../campus-site.json?url'
 import { readCampusSite } from '../campusSite'
@@ -58,6 +58,9 @@ import type { RouteWorker } from '../ruledRoute'
 import { shippedRules } from '../shippedRules'
 import { decodeOpenIndoorDrawing, runIndoorWorker } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
+import { inflated } from '@/lib/fetchJson'
+import { sha256Hex } from '@/lib/sha256'
+import { yieldToHost } from '../../dev-forestry-roads/cooperative'
 
 const failed = (error: unknown) => (error instanceof Error ? error : new Error('Unable to open the campus map.'))
 
@@ -214,6 +217,12 @@ export const detailUrls = import.meta.glob<string>('../floor-details-*.bin', {
   import: 'default',
 })
 
+/** Out of its gzip off the page's own thread, where the browser can. */
+const unzipped = async (bytes: Uint8Array) => {
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes
+  return typeof DecompressionStream === 'undefined' ? gunzipSync(bytes) : inflated(bytes)
+}
+
 /** One floor of the main building, as drawn by the visitor. */
 export const floorAtom = Atom.family((floor: Floor) =>
   toolRuntime
@@ -230,15 +239,18 @@ export const floorAtom = Atom.family((floor: Floor) =>
               files.bytes(url, signal),
               files.bytes(detailUrls['../floor-details-' + floor + '.bin'], signal),
             ])
-            const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))
-            if (Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('') !== expected)
-              throw Error('This floor does not match the visitor.')
-            const details = readDetails(
-              extra,
+            const hash = await sha256Hex(bytes)
+            if (hash !== expected) throw Error('This floor does not match the visitor.')
+            // Each with a pause after it: together they held a phone up for a third of a second.
+            const [own, more] = await Promise.all([unzipped(bytes), unzipped(extra)])
+            const drawing = decodeOpenIndoorDrawing(own)
+            await yieldToHost()
+            const details = detailsOf(
+              more,
               expected,
               modelRooms.filter((room) => room.floor === floor),
             )
-            const drawing = decodeOpenIndoorDrawing(bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes)
+            await yieldToHost()
             return { ...drawing, details }
           },
           catch: failed,

@@ -14,6 +14,7 @@ import { ReportFigureFiles } from '@/components/ReportFigureFiles'
 import { figureArtwork, printPages, type FigurePage } from '@/lib/reportFigure'
 import { planningFigure } from './planningFigure'
 import { reportFormats, type ReportFormat } from './formats'
+import { localDayOf } from '@/lib/localDay'
 
 type Props = {
   datasets: readonly ReportDataset[]
@@ -76,10 +77,7 @@ function FileActions({
       if (img) images.push(img)
     }
     const [chart, ...continuation] = images
-    const file = await buildReportFile(
-      { result, title, context, day: new Date().toISOString().slice(0, 10), chart, continuation },
-      format,
-    )
+    const file = await buildReportFile({ result, title, context, day: localDayOf(), chart, continuation }, format)
     return new Blob([typeof file === 'string' ? file : new Uint8Array(file)], { type: type.mime })
   }
   function save() {

@@ -9,6 +9,7 @@ import { patternShader } from '../materialPatterns'
 import { groundColour } from './outdoors'
 import type { Footprint } from './footprint'
 import { lampsBeside, lampsBurn, lampStrength, LAMP_COLOUR, LAMP_FIELDS, LAMP_REACH, LOW_LAMP } from './lamps'
+import { dropAt, type OutdoorsDrop } from './outdoorsDrop'
 import type { Solid } from './solid'
 import type { Looking } from './walker'
 import { drawnAs } from './trees'
@@ -108,21 +109,21 @@ function groundMaterial(kind: string, gone: Gone) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, gone)
     shader.vertexShader =
-      'varying vec3 vSpot, vFace;\n' +
+      'varying vec2 vPlace; varying vec3 vSpot, vFace;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        vSpot=position*${(1 / GROUND_PERIOD).toFixed(6)}; vFace=normal;`,
+        vPlace=position.xz; vSpot=position*${(1 / GROUND_PERIOD).toFixed(6)}; vFace=normal;`,
       )
     shader.fragmentShader =
-      `varying vec3 vSpot, vFace; uniform sampler2D goneAt; uniform vec4 goneBox; uniform float goneOn;
+      `varying vec2 vPlace; varying vec3 vSpot, vFace; uniform sampler2D goneAt; uniform vec4 goneBox; uniform float goneOn;
       float spot(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
       float drift(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(spot(i),spot(i+vec2(1,0)),f.x),mix(spot(i+vec2(0,1)),spot(i+1.),f.x),f.y); }\n` +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         // A steep bank has the picture from the side, or it would be drawn out down the slope.
-        `vec2 there=(vSpot.xz*${GROUND_PERIOD.toFixed(1)}-goneBox.xy)/goneBox.zw;
+        `vec2 there=(vPlace-goneBox.xy)/goneBox.zw;
         if(goneOn>.5&&all(greaterThan(there,vec2(0.)))&&all(lessThan(there,vec2(1.)))&&texture2D(goneAt,there).r>.5) discard;
         vec4 side=texture2D(map,abs(vFace.x)>abs(vFace.z)?vSpot.zy:vSpot.xy);
         diffuseColor*=mix(side,texture2D(map,vMapUv),smoothstep(.6,.8,abs(normalize(vFace).y)));
@@ -251,6 +252,31 @@ function treeShape(broad: boolean) {
   return geometry
 }
 
+/** Metres: as far as `sight` tells, which is past the far side of the campus. */
+const FARTHEST = 2600
+
+/** Paints how far each point is from the eye, in three bytes. Nothing is painted where there is only sky. */
+function farness(gone?: Gone) {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    blending: THREE.NoBlending,
+    uniforms: { ...gone },
+    vertexShader: `varying vec3 at, spot;
+      void main(){ spot=position; vec4 seen=modelViewMatrix*vec4(position,1.); at=seen.xyz; gl_Position=projectionMatrix*seen; }`,
+    fragmentShader: `varying vec3 at, spot; ${gone ? 'uniform sampler2D goneAt; uniform vec4 goneBox; uniform float goneOn;' : ''}
+      void main(){
+        ${
+          gone
+            ? `vec2 there=(spot.xz-goneBox.xy)/goneBox.zw;
+        if(goneOn>.5&&all(greaterThan(there,vec2(0.)))&&all(lessThan(there,vec2(1.)))&&texture2D(goneAt,there).r>.5) discard;`
+            : ''
+        }
+        float far=clamp(length(at)/${FARTHEST.toFixed(1)},0.,.9999999)*255.;
+        float a=floor(far), b=floor((far-a)*256.), c=floor(((far-a)*256.-b)*256.);
+        gl_FragColor=vec4(vec3(a,b,c)/255.,1.); }`,
+  })
+}
+
 /** Street lights that light what is round them at once. The others only glow. */
 const LIT = 10
 
@@ -345,8 +371,11 @@ export function createWalkStage(
     goneOn: { value: 0 },
   }
   /** What is outdoors stays; what is indoors changes with the floor. */
-  const [outside, inside] = [new THREE.Group(), new THREE.Group()]
-  scene.add(outside, inside)
+  // What a floor's building has standing on the ground goes up and down with the outdoors.
+  const [outside, inside, yard] = [new THREE.Group(), new THREE.Group(), new THREE.Group()]
+  scene.add(outside, inside, yard)
+  /** What hides what is behind it, for `sight`. A tree does not: the drawn ones are not where each branch is. */
+  const hides: { mesh: THREE.Mesh; group: THREE.Group; ground: boolean }[] = []
   /** The buildings as they are from outside: closed, so nothing for someone in them. */
   const shut: THREE.Mesh[] = []
   const add = (solid: Solid, group: THREE.Group, keep: Keep) => {
@@ -374,6 +403,8 @@ export function createWalkStage(
       geometry.setIndex(new THREE.BufferAttribute(index, 1))
       geometry.boundingSphere = ball(positions, index)
       const mesh = new THREE.Mesh(geometry, material)
+      // Glass hides nothing.
+      if (!clear) hides.push({ mesh, group, ground: !!pictured })
       mesh.matrixAutoUpdate = false
       mesh.castShadow = !ground && !clear
       mesh.receiveShadow = true
@@ -431,17 +462,25 @@ export function createWalkStage(
 
   const toSun = new THREE.Vector3(0, 1, 0)
   let shadedAt: THREE.Vector3 | undefined
-  let rooms: { parts: readonly Solid[]; hides: string; drop: number; covered: Footprint } | undefined
+  let shadedFor = 0
+  let rooms: { parts: readonly Solid[]; hides: string; drop: OutdoorsDrop; covered: Footprint } | undefined
+  let far: { plain: THREE.Material; ground: THREE.Material; target: THREE.WebGLRenderTarget } | undefined
   let used: { dispose: () => void }[] = []
+  /** Puts the outdoors at the height it has for a viewer on this floor, and tells that height. */
+  const setDown = (eye: Looking['eye']) =>
+    (outside.position.y = yard.position.y = rooms ? -dropAt(rooms.drop, eye[0], eye[2]) : 0)
   return {
     /** The floor that the viewer is on, or nothing for the outdoors. */
     show(next: typeof rooms) {
       if (next === rooms) return
       rooms = next
       inside.clear()
+      yard.clear()
+      hides.splice(0, hides.length, ...hides.filter(({ group }) => group === outside))
       for (const one of used) one.dispose()
       used = []
-      for (const solid of next?.parts ?? []) add(solid, inside, (one) => (used.push(one), one))
+      for (const solid of next?.parts ?? [])
+        add(solid, solid.id.startsWith('yard') ? yard : inside, (one) => (used.push(one), one))
       gone.goneOn.value = next ? 1 : 0
       lamps.intensity = next ? Math.PI * 0.4 : 0
       if (next) {
@@ -453,7 +492,7 @@ export function createWalkStage(
         gone.goneAt.value = picture
         gone.goneBox.value.set(...corner, across * cell, down * cell)
       }
-      outside.position.y = -(next?.drop ?? 0)
+      if (!next) outside.position.y = yard.position.y = 0
       for (const mesh of shut) mesh.visible = mesh.name !== next?.hides
       burn()
       shadedAt = undefined
@@ -493,6 +532,14 @@ export function createWalkStage(
       shadedAt = undefined
     },
     draw({ eye, bearing, pitch }: Looking) {
+      if (rooms) {
+        const height = setDown(eye)
+        // Its shadows go along, by steps that are not seen.
+        if (Math.abs(height - shadedFor) > 0.04) {
+          shadedAt = undefined
+          shadedFor = height
+        }
+      }
       lens.position.set(...eye)
       const [turn, tilt] = [bearing, pitch].map((d) => (d * Math.PI) / 180)
       lens.lookAt(
@@ -528,7 +575,66 @@ export function createWalkStage(
       }
       renderer.render(scene, lens)
     },
+    /**
+     * How far each pixel of a picture sees: metres straight from the eye, NaN for the sky, row by row from the top.
+     * The picture on the canvas stays as it is. `fov` is from top to bottom, and `roll` raises the right side.
+     */
+    sight({ eye, bearing, pitch, roll }: Looking & { roll: number }, width: number, height: number, fov: number) {
+      far ??= { plain: farness(), ground: farness(gone), target: new THREE.WebGLRenderTarget(1, 1) }
+      far.target.setSize(width, height)
+      setDown(eye)
+      const eyes = new THREE.PerspectiveCamera(fov, width / height, 0.08, FARTHEST)
+      const [turn, tilt] = [bearing, pitch].map((d) => (d * Math.PI) / 180)
+      eyes.position.set(...eye)
+      eyes.lookAt(
+        eye[0] + Math.sin(turn) * Math.cos(tilt),
+        eye[1] + Math.sin(tilt),
+        eye[2] - Math.cos(turn) * Math.cos(tilt),
+      )
+      eyes.rotateZ((roll * Math.PI) / 180)
+      const own = hides.map(({ mesh, ground }) => {
+        const { material } = mesh
+        mesh.material = ground ? far!.ground : far!.plain
+        return material
+      })
+      const only = new Set<THREE.Object3D>(hides.map(({ mesh }) => mesh))
+      const groups: THREE.Object3D[] = [outside, inside, yard]
+      const put = [scene, ...groups].flatMap(({ children }) =>
+        children.filter((one) => one.visible && !groups.includes(one) && !only.has(one)),
+      )
+      const { fog } = scene
+      for (const one of put) one.visible = false
+      scene.fog = null
+      const clear = renderer.getClearAlpha()
+      const shadows = renderer.shadowMap.needsUpdate
+      renderer.shadowMap.needsUpdate = false
+      const bytes = new Uint8Array(4 * width * height)
+      try {
+        renderer.setRenderTarget(far.target)
+        renderer.setClearAlpha(0)
+        renderer.clear()
+        renderer.render(scene, eyes)
+        renderer.readRenderTargetPixels(far.target, 0, 0, width, height, bytes)
+      } finally {
+        renderer.setRenderTarget(null)
+        renderer.setClearAlpha(clear)
+        renderer.shadowMap.needsUpdate = shadows
+        scene.fog = fog
+        for (const one of put) one.visible = true
+        hides.forEach(({ mesh }, i) => (mesh.material = own[i]))
+      }
+      const distance = new Float32Array(width * height)
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          const at = 4 * ((height - 1 - y) * width + x)
+          distance[y * width + x] = bytes[at + 3]
+            ? ((bytes[at] + (bytes[at + 1] + bytes[at + 2] / 256) / 256) / 255) * FARTHEST
+            : NaN
+        }
+      return distance
+    },
     dispose() {
+      if (far) for (const one of [far.plain, far.ground, far.target]) one.dispose()
       for (const one of [...kept, ...used]) one.dispose()
       sun.shadow.dispose()
       renderer.dispose()

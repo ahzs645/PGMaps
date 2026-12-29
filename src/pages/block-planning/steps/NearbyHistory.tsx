@@ -15,6 +15,7 @@ import {
 } from '../nearbyHistory'
 import { nearbyReadAtom, type NearbyReadState } from '../state/baseline'
 import type { StepProps } from './types'
+import { localDayOf } from '@/lib/localDay'
 
 const idle: NearbyReadState = { status: 'idle' }
 type Props = Pick<StepProps, 'plan' | 'edit' | 'selectedBlock' | 'shown'>
@@ -49,7 +50,7 @@ function Preview({ plan, edit, selectedBlock, shown, target }: Props & { target:
       preview.record.sources !== mode ||
       preview.record.marginMetres !== margin)
   const limit = preview && plan.baseline.length + preview.rows.length > 50_000
-  const readOn = new Date().toISOString().slice(0, 10)
+  const readOn = localDayOf()
   const through = Math.min(target.first, Number(readOn.slice(0, 4)))
   return (
     <div className="space-y-2 text-xs" role="region" aria-label="Preview local disturbances">

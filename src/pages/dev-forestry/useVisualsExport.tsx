@@ -173,6 +173,7 @@ import {
   type VisualsExport,
   VISUALS_EXPORTS,
 } from './visualsExports'
+import { localDayOf } from '@/lib/localDay'
 
 export type ViewImage = NoteImage & {
   savedAt: number
@@ -1844,7 +1845,7 @@ export function useVisualsExport(input: {
       import('@/branding/raster'),
       import('./viaReportWord'),
     ])
-    const day = `${new Date().toISOString().slice(0, 10)}T00:00:00Z`
+    const day = `${localDayOf()}T00:00:00Z`
     // The brand chosen for reports: its colours over the file's theme, its table design over the tables and, with
     // its fonts on, its faces embedded.
     const [{ exportLook }, { wordFonts }] = await Promise.all([

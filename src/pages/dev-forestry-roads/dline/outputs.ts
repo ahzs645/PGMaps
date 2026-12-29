@@ -19,6 +19,7 @@ import {
 import { bearingDeg, dLineFrame } from './frame'
 import { matchingRiggingSet, riggingSetProvenance, type RiggingSet } from './riggingSets'
 import { dLineSupports, SHOWN_LAYOUT_TEXT, supportStakeout, type DLineSupportSet, type StakeoutRow } from './supports'
+import { escapeHtml } from '@/lib/escapeHtml'
 
 export interface DLineExtras {
   /** The supports of the layout the chart shows: the edited one while an edit is open, else the found one. */
@@ -178,8 +179,6 @@ export function dLineCsvValues(
   return out
 }
 
-const html = (value: string) =>
-  value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 const fmt = (value: number | null | undefined, digits = 2) =>
   value === null || value === undefined || !Number.isFinite(value) ? 'Unknown' : value.toFixed(digits)
 const dash = (value: number | null | undefined, digits = 1) =>
@@ -199,8 +198,8 @@ export function dLineExtrasHtml(extras: DLineExtras | undefined): string {
   const parts: string[] = []
   if (extras.riggingSet !== null)
     parts.push(
-      `<h2>Rigging set</h2><p>${html(extras.riggingSet)} (the project&rsquo;s own set; not a rating).</p>` +
-        (extras.riggingSetProvenance ? `<p>${html(extras.riggingSetProvenance)}</p>` : ''),
+      `<h2>Rigging set</h2><p>${escapeHtml(extras.riggingSet)} (the project&rsquo;s own set; not a rating).</p>` +
+        (extras.riggingSetProvenance ? `<p>${escapeHtml(extras.riggingSetProvenance)}</p>` : ''),
     )
   const s = extras.supports
   if (s) {
@@ -217,7 +216,7 @@ export function dLineExtrasHtml(extras: DLineExtras | undefined): string {
         `<table><thead><tr><th>Support</th><th>Station from yarder (m)</th><th>Ground (m)</th><th>Height (m)</th><th>Saddle elevation (m)</th><th>Break empty / loaded (°)</th><th>Max force (kN)</th></tr></thead><tbody>${s.rows
           .map(
             (r) =>
-              `<tr><td>${html(`${r.label} · ${r.name}${named(r)}${r.fixed ? ' (fixed)' : ''}`)}</td><td>${fmt(r.stationM, 1)}</td><td>${fmt(r.groundM)}</td><td>${fmt(r.heightM, 1)}</td><td>${fmt(r.saddleM)}</td><td>${r.emptyBreakDeg === null ? '–' : `${dash(r.emptyBreakDeg)} / ${dash(r.loadedBreakDeg)}`}</td><td>${dash(r.maxForceKN)}</td></tr>`,
+              `<tr><td>${escapeHtml(`${r.label} · ${r.name}${named(r)}${r.fixed ? ' (fixed)' : ''}`)}</td><td>${fmt(r.stationM, 1)}</td><td>${fmt(r.groundM)}</td><td>${fmt(r.heightM, 1)}</td><td>${fmt(r.saddleM)}</td><td>${r.emptyBreakDeg === null ? '–' : `${dash(r.emptyBreakDeg)} / ${dash(r.loadedBreakDeg)}`}</td><td>${dash(r.maxForceKN)}</td></tr>`,
           )
           .join('')}</tbody></table>`,
     )
@@ -229,7 +228,7 @@ export function dLineExtrasHtml(extras: DLineExtras | undefined): string {
         `<table><thead><tr><th>Point</th><th>Support</th><th>Station (m)</th><th>Offset (m)</th><th>Easting</th><th>Northing</th><th>Longitude</th><th>Latitude</th><th>Ground (m)</th><th>Height (m)</th><th>Saddle (m)</th></tr></thead><tbody>${rows
           .map(
             (r) =>
-              `<tr><td>${r.point}</td><td>${html(`${r.label} · ${r.name}${named(r)}`)}</td><td>${fmt(r.stationM, 1)}</td><td>${fmt(r.offsetM, 1)}</td><td>${fmt(r.easting, 2)}</td><td>${fmt(r.northing, 2)}</td><td>${fmt(r.longitude, 7)}</td><td>${fmt(r.latitude, 7)}</td><td>${fmt(r.groundM)}</td><td>${fmt(r.heightM, 1)}</td><td>${fmt(r.saddleM)}</td></tr>`,
+              `<tr><td>${r.point}</td><td>${escapeHtml(`${r.label} · ${r.name}${named(r)}`)}</td><td>${fmt(r.stationM, 1)}</td><td>${fmt(r.offsetM, 1)}</td><td>${fmt(r.easting, 2)}</td><td>${fmt(r.northing, 2)}</td><td>${fmt(r.longitude, 7)}</td><td>${fmt(r.latitude, 7)}</td><td>${fmt(r.groundM)}</td><td>${fmt(r.heightM, 1)}</td><td>${fmt(r.saddleM)}</td></tr>`,
           )
           .join('')}</tbody></table>`,
     )

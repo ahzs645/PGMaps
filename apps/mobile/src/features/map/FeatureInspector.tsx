@@ -119,7 +119,10 @@ export function FeatureInspector({
           open={w.openOnline}
         />
       ) : null}
-      {w.app.id === 'water' ? <WaterDetails place={detail} offline={!!w.offline} /> : null}
+      {/* A shaded area holds many facilities, and has no records of its own. */}
+      {w.app.id === 'water' && !w.boundary.reference.counted?.areas.includes(detail) ? (
+        <WaterDetails place={detail} offline={!!w.offline} />
+      ) : null}
       {detail.facts?.well && !w.offline ? (
         <WellRecord key={detail.facts.well.waNum} waNum={detail.facts.well.waNum} />
       ) : null}

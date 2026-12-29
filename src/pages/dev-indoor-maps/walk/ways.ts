@@ -19,6 +19,24 @@ export function waysNear(ways: readonly IndoorWay[], [x, y, z]: Place): IndoorWa
     .slice(0, MOST)
 }
 
+/** Metres: a little past where one stands before a door, who walks on goes through it. And how far to its side. */
+const [ON, BESIDE] = [0.05, 0.7]
+/** The door that someone walks into, going `heading` degrees clockwise from north. */
+export function doorAhead(ways: readonly IndoorWay[], [x, y, z]: Place, heading: number) {
+  const turn = (heading * Math.PI) / 180
+  return ways.find(({ kind, at, y: level, to }) => {
+    if (kind !== 'door' || Math.abs(level - y) > LEVEL) return false
+    const run = Math.hypot(to.at[0] - at[0], to.at[1] - at[1])
+    const [dx, dz] = [(to.at[0] - at[0]) / run, (to.at[1] - at[1]) / run]
+    const [east, south] = [x - (at[0] + to.at[0]) / 2, z - (at[1] + to.at[1]) / 2]
+    return (
+      Math.abs(east * dx + south * dz) < run / 2 - ON &&
+      Math.abs(east * dz - south * dx) < BESIDE &&
+      dx * Math.sin(turn) - dz * Math.cos(turn) > 0.6
+    )
+  })
+}
+
 /** Which way someone looks who came by it: on through a door, and as before off a stair or a lift. */
 export function facing({ kind, at, to }: IndoorWay, before: number) {
   if (kind !== 'door') return before

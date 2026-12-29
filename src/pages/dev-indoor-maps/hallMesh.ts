@@ -55,31 +55,33 @@ export interface HallLook {
 }
 
 /** The halls that a floor shows, ready for the graphics card. `uprights` are the cut walls of its drawing. */
-export function hallMesh(
+export function* hallMeshSteps(
   halls: Hall[],
   floor: string,
   base: number,
   frame: Frame,
   dark: boolean,
-  uprights: (hall: Hall) => Upright[],
+  uprights: (hall: Hall) => Generator<void, Upright[]>,
   look: HallLook,
-): FloorLook['halls'] {
+): Generator<void, FloorLook['halls']> {
   const shown = halls.filter((hall) => floor in hall.floors)
   if (!shown.length) return undefined
   const inPlan = planOf(frame)
   const zero = frame.put(0, 0, 0)
   const unit = Math.hypot(...frame.put(1, 0, 0).map((v, k) => v - zero[k]))
-  const pieces = shown.map((hall) => {
+  const pieces: { hall: Hall; shift: number; faces: ReturnType<typeof hallFaces> }[] = []
+  for (const hall of shown) {
+    yield
     const shift = hall.floors[floor]
     const faces = hallFaces(hall, floor)
     for (const part of hall.parts)
       if (part.shape === 'raise' && (!part.floors || part.floors.includes(floor)))
-        for (const face of raisedWalls(part.area, part.to, uprights(hall)))
+        for (const face of raisedWalls(part.area, part.to, yield* uprights(hall)))
           faces.push({ ...face, material: part.material })
     // Glass last, over what is behind it.
     faces.sort((a, b) => Number(a.cover < 1) - Number(b.cover < 1))
-    return { hall, shift, faces }
-  })
+    pieces.push({ hall, shift, faces })
+  }
   const count = pieces.reduce((sum, { faces }) => sum + faces.reduce((n, f) => n + 3 * (f.corners.length - 2), 0), 0)
   const bytes = new ArrayBuffer(count * STRIDE)
   const floats = new Float32Array(bytes)
@@ -87,7 +89,8 @@ export function hallMesh(
   const plain = new Uint8Array(bytes)
   const extent: number[] = []
   let write = 0
-  const ranges = pieces.map(({ hall, shift, faces }) => {
+  const ranges: { hall: Hall; start: number; glass: number; end: number; top: number; middle: number[] }[] = []
+  for (const { hall, shift, faces } of pieces) {
     const put = ([t, u, h]: readonly number[]) => frame.put(...fromHall(hall, t, u), ground.floor1 + shift + h)
     const turn = (n: readonly number[]) => {
       const [x, z] = [n[0] * hall.along[0] + n[1] * hall.across[0], n[0] * hall.along[1] + n[1] * hall.across[1]]
@@ -97,7 +100,8 @@ export function hallMesh(
     const start = write
     let glass = -1
     let top = 0
-    for (const face of faces) {
+    for (const [i, face] of faces.entries()) {
+      if (i % 64 === 0) yield
       if (face.cover < 1 && glass < 0) glass = write
       const normal = turn(face.normal)
       const inward = turn(face.inward)
@@ -125,15 +129,15 @@ export function hallMesh(
         }
     }
     const [t0, t1, u0, u1] = hall.extent
-    return {
+    ranges.push({
       hall,
       start,
       glass: glass < 0 ? write : glass,
       end: write,
       top: ground.floor1 + shift + top + 0.5,
       middle: put([(t0 + t1) / 2, (u0 + u1) / 2, base - ground.floor1 - shift]),
-    }
-  })
+    })
+  }
 
   const vertex = floorVertex(
     `in vec2 place; in vec3 normal; in vec2 inward; in float kind, only, cover;

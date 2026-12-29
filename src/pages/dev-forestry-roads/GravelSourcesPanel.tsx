@@ -19,6 +19,7 @@ import {
   loadGravelCandidates,
   type GravelCandidate,
 } from './gravelCandidates'
+import { localDayOf } from '@/lib/localDay'
 
 export function GravelSourcesPanel({
   source,
@@ -136,7 +137,7 @@ export function GravelSourcesPanel({
                       ...createSurfacingSupply(),
                       name: candidate.name.slice(0, 200),
                       capacityM3: 0,
-                      sourceNotes: `BC Forest Tenure Special Use Permit candidate ${candidate.fileId}; ${candidate.use}; lifecycle/file status ${candidate.status}. Retrieved ${new Date().toISOString().slice(0, 10)}. ${GRAVEL_CATALOGUE}. Supply price, access rights, quality, capacity and haul distance unverified.`,
+                      sourceNotes: `BC Forest Tenure Special Use Permit candidate ${candidate.fileId}; ${candidate.use}; lifecycle/file status ${candidate.status}. Retrieved ${localDayOf()}. ${GRAVEL_CATALOGUE}. Supply price, access rights, quality, capacity and haul distance unverified.`,
                     })
                   }
                 >

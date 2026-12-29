@@ -1,0 +1,28 @@
+{
+  "id": "prince-george",
+  "name": "Prince George",
+  "release": "2026-12-29",
+  "bbox": [-122.92, 53.81, -122.62, 54.02],
+  "utm": 10,
+  "sidewalks": "vendor/bcdatamapper/datascrapers/citypg/output/sidewalks.geojson",
+  "walkways": "vendor/bcdatamapper/datascrapers/citypg/output/walkways.geojson",
+  "roads": "vendor/bcdatamapper/datascrapers/citypg/output/roads.geojson",
+  "roadClasses": [3, 4, 5],
+  "crossings": "vendor/bcdatamapper/datascrapers/walkability/output/supplemental/osm_crossings.geojson",
+  "stops": "vendor/bcdatamapper/datascrapers/citypg/output/transit_bus_stops.geojson",
+  "openStreetMap": "scripts/flatten-pg-source.json.gz",
+  "people": "public/data/city-access/prince-george.json",
+  "visits": "scripts/sidewalks/visits/prince-george.json",
+  "survey": "scripts/sidewalks/survey/prince-george-2017.json",
+  "surfaces": {
+    "CON": "Concrete",
+    "HMAC": "Asphalt",
+    "PB": "Paving blocks"
+  },
+  "lived": 100,
+  "labels": {
+    "sidewalks": "City of Prince George sidewalks and walkways",
+    "crossings": "OpenStreetMap",
+    "census": "2021 census blocks"
+  }
+}

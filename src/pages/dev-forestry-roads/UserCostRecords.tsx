@@ -22,7 +22,7 @@ import {
 import { placeCurrency, placeLabel } from './costPlaces/packs'
 import type { CostPlace } from './costPlaces/places'
 import { useCostPreferences } from './costPlaces/useCostPreferences'
-import { today } from './RateAdoption'
+import { localDayOf } from '@/lib/localDay'
 
 const blankDraft = (place: CostPlace): UserRecordDraft => ({
   title: '',
@@ -33,7 +33,7 @@ const blankDraft = (place: CostPlace): UserRecordDraft => ({
   currency: placeCurrency(place),
   amount: null,
   unit: '/m³',
-  date: today(),
+  date: localDayOf(),
   scope: '',
   tax: '',
   loading: '',
@@ -332,7 +332,7 @@ export function UserCostRecords({ projectPlace, sources }: { projectPlace?: Cost
                 disabled={problems.length > 0}
                 data-testid="road-user-record-save"
                 onClick={() => {
-                  const record = userRecordFrom(draft, `user-${Date.now().toString(36)}`, today())
+                  const record = userRecordFrom(draft, `user-${Date.now().toString(36)}`, localDayOf())
                   update({ ...preferences, library: [...preferences.library, record] })
                   setDraft(null)
                   setMessage({ tone: 'success', text: `Saved ${record.title}.` })
@@ -363,7 +363,7 @@ export function UserCostRecords({ projectPlace, sources }: { projectPlace?: Cost
               variant="ghost"
               disabled={!preferences.library.length && !preferences.homePlace}
               onClick={() =>
-                download(`pgmaps-cost-preferences-${today()}.json`, JSON.stringify(preferences, null, 1) + '\n')
+                download(`pgmaps-cost-preferences-${localDayOf()}.json`, JSON.stringify(preferences, null, 1) + '\n')
               }
             >
               Export

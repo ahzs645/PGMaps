@@ -27,7 +27,6 @@ import {
   FIELD_CHECK_LABELS,
   layoutStageLabel,
   layoutStageOf,
-  localIsoDate,
   stampText,
   type FieldCheckEntry,
   type FieldChecklist,
@@ -48,6 +47,7 @@ import {
   polygonInteriorPoint,
 } from './visibility'
 import { visualQualityClass } from './vqo'
+import { localDayOf } from '@/lib/localDay'
 
 /** `pdfText`, with the double spaces its dash folding leaves ("A — west" → "A - west") closed up. */
 const pdfText = (value: string) => foldText(value).replace(/ {2,}/g, ' ')
@@ -427,7 +427,7 @@ export function buildFieldBrief(input: {
 /** "CHU_26_1-field-brief-2026-11-11.pdf" */
 export function fieldBriefFileName(brief: FieldBrief): string {
   const safe = brief.blockName.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || 'block'
-  return `${safe}-field-brief-${localIsoDate(brief.generatedAt)}.pdf`
+  return `${safe}-field-brief-${localDayOf(brief.generatedAt)}.pdf`
 }
 
 /** Every string the PDF prints, for a test that nothing folds to "?". */
@@ -500,7 +500,7 @@ export function fieldBriefPdf(
   // When the brief was made goes in the file's properties; its face carries the date in the title line.
   pdf.setProperties({
     title: pdfText(`${brief.blockName} - Field brief`),
-    subject: `Field brief, generated ${localIsoDate(brief.generatedAt)}`,
+    subject: `Field brief, generated ${localDayOf(brief.generatedAt)}`,
     creator: 'PGMaps visual quality',
   })
   const { width, height, margin } = PAGE
@@ -552,7 +552,7 @@ export function fieldBriefPdf(
   pdf.text(title, margin, y + 5)
   setText(9, 'normal', MUTED)
   pdf.text(
-    pdfText(`${layoutStageLabel(brief.stage)} VIA · for the layout crew · ${localIsoDate(brief.generatedAt)}`),
+    pdfText(`${layoutStageLabel(brief.stage)} VIA · for the layout crew · ${localDayOf(brief.generatedAt)}`),
     margin,
     y + 10,
   )

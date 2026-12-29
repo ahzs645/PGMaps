@@ -3,12 +3,8 @@ import { MapCircleLayer, MapFillLayer } from '@/components/ui/map-layers'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { classesForWidth, FIELD_WIDTH_SOURCE_LABELS } from './fieldWidths'
 import { provincialEvidenceGeoJson, type ProvincialStreamData } from './provincialStreamData'
+import { escapeHtml } from '@/lib/escapeHtml'
 
-const escape = (value: unknown) =>
-  String(value ?? '').replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
-  )
 function widthEvidence(p: Record<string, unknown>) {
   const widthM = typeof p.width_m === 'number' ? p.width_m : null
   const classes = classesForWidth(widthM)
@@ -50,7 +46,7 @@ const evidence = (p: Record<string, unknown>) =>
 /** The click popup brings its own frame. */
 const evidenceHtml = (p: Record<string, unknown>) => {
   const { title, lines } = evidence(p)
-  return [`<strong>${escape(title)}</strong>`, ...lines.map(escape)].join('<br>')
+  return [`<strong>${escapeHtml(title)}</strong>`, ...lines.map(escapeHtml)].join('<br>')
 }
 /** The hover popup has no frame, so it draws the shared card. */
 const evidenceHover = (p: Record<string, unknown>) => mapTooltipHtml(evidence(p))

@@ -21,6 +21,7 @@
  */
 import { haversineKm } from '../geo'
 import { ACTIVITY_LIMITS, type RecordingActivity } from './activities'
+import { median } from '@/lib/median'
 
 /** One GPS fix. Field's journal rows and a GPX point both fit. */
 export interface ActivitySample {
@@ -247,16 +248,10 @@ function stays(leg: Kept[], radius: number, minMs: number): [number, number][] {
   return found
 }
 
-function median(values: readonly number[]) {
-  const sorted = [...values].sort((a, b) => a - b)
-  const mid = sorted.length >> 1
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
-}
-
 /** A running median of `width` values (Tukey's smoother): one spike moves nothing. */
 export function runningMedian(values: readonly number[], width = 5): number[] {
   const half = Math.floor(width / 2)
-  return values.map((_, i) => median(values.slice(Math.max(0, i - half), Math.min(values.length, i + half + 1))))
+  return values.map((_, i) => median(values.slice(Math.max(0, i - half), Math.min(values.length, i + half + 1)))!)
 }
 
 /**
@@ -456,7 +451,7 @@ export function activityStats(
       .slice(-3)
       .map((k) => k.sample.speed)
       .filter((v): v is number => finite(v) && v >= 0)
-    currentSpeed = doppler.length ? median(doppler) : lastWindowSpeed
+    currentSpeed = doppler.length ? median(doppler)! : lastWindowSpeed
   }
   const averageSpeed = movingMs >= 1000 && distanceM > 0 ? distanceM / (movingMs / 1000) : null
   const pace = (speed: number | null) => (speed != null && speed >= limits.minMovingSpeed ? unitM / speed : null)

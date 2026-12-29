@@ -195,6 +195,36 @@ Rules for a run:
 
 ## What was measured
 
+### Traffic surveys, 28 December 2026
+
+At 122.77° W, 53.90° N and zoom 11.7, `setups/traffic.mjs` isolated the
+survey circles on the intersections view and then on walking and cycling.
+Software Chromium sampled 160, 22 and 30 frames for the original drag,
+zoom in and zoom out, then 131, 25 and 34 frames in the walking view.
+Neither run lost the layer, went entirely blank or made an additional
+request to the local data host during a gesture. These samples check
+presence and requests. They do not measure rendering speed.
+
+### Tree change, 28 December 2026
+
+434,000 tree dots from one PMTiles file on this site, drawn from zoom 14, over the North Nechako at zoom 15.5 in software
+Chromium (`setups/tree-change.mjs`). The layer was there on all 305 frames of a drag, a zoom in and a zoom out, and all
+16 requests were made during the moves. Empty ground was not measured, since the gaps between trees are rightly empty.
+
+### IEA Data Centre Map, 28 December 2026
+
+At 2° E, 49° N and zoom 6 in a 1050 × 760 software Chromium window,
+`setups/iea-data-centres.mjs` waited for the hub and fibre sources and
+isolated `explorer-lines-grid`. The earlier build sampled 1, 30 and 39 frames
+during drag, zoom in and zoom out. The integrated explorer sampled 125, 24
+and 31. Neither run lost the layer or went entirely blank. The earlier
+production build recorded three initial snapshot requests. The development
+server recorded six, two per file. Neither recorded new snapshot requests
+during gestures. Page resource timing recorded no OpenInfraMap requests
+during the gestures and can miss worker requests. A separate live check
+confirmed grid features at world scale and at zoom 8. These runs check
+coverage and cannot establish a frame rate or compare download speeds.
+
 ### Ski conditions, 27 December 2026
 
 Revelstoke at zoom 12, 1200 × 780 in software Chromium. The existing `ski-run` baseline had 3, 27

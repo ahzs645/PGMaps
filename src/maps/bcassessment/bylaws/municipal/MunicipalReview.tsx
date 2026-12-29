@@ -30,6 +30,7 @@ import {
   type Site,
 } from './model'
 import { housingForm, usesFor } from './zoning'
+import { sha256Hex } from '@/lib/sha256'
 
 interface Props {
   pid: string | null
@@ -54,9 +55,8 @@ export function MunicipalReview({ screen, pid, address }: Props) {
       if (!response.ok) throw Error('Unavailable')
       const bytes = await response.arrayBuffer()
       if (globalThis.crypto?.subtle) {
-        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
-        if (Array.from(digest, (v) => v.toString(16).padStart(2, '0')).join('') !== observation.catalogue)
-          throw Error('Changed source')
+        const digest = await sha256Hex(bytes)
+        if (digest !== observation.catalogue) throw Error('Changed source')
       }
       setCatalogue(verifyCatalogue(JSON.parse(new TextDecoder().decode(bytes))))
       setStatus('idle')

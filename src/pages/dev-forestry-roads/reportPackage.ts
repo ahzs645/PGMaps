@@ -11,6 +11,7 @@ import { parseChartsOverride, type ChartsOptions } from './chartsOptions'
 import { orderedKeys } from '@/lib/documentContents/contents'
 import { orderedReportSections, REPORT_SECTIONS, type ReportSectionId } from './reportContents'
 import { screenColour } from '@/lib/screenPage'
+import { escapeHtml } from '@/lib/escapeHtml'
 
 export const PACKAGE_PLACEMENTS = ['main', 'appendix', 'omit'] as const
 export type PackagePlacement = (typeof PACKAGE_PLACEMENTS)[number]
@@ -542,9 +543,6 @@ export function packageReportNotice(plan: PackagePlan, file: PackageFile): strin
     .filter(Boolean)
     .join(' ')
 }
-
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
 /** The Save & export preview: the files the package writes and what each holds, for these roads. */
 export function packagePreviewHtml(plan: PackagePlan, roads: readonly string[], zipName: string): string {

@@ -1,3 +1,5 @@
+import { pointInRing } from '@/lib/geo/pointInRing'
+
 /**
  * DataBC WFS reads shared by the tools that follow a shape's own polygons: the block planner's live
  * reads (old forest, mapped grazing evidence, *On this ground*) and the visual quality page's land
@@ -182,13 +184,7 @@ function segmentsMeet(a: readonly number[], b: readonly number[], c: readonly nu
 }
 /** Whether a point lies inside a ring (even-odd); a point on the ring is caught by `segmentsMeet` first. */
 function inside(p: readonly number[], ring: Printed) {
-  let hit = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]
-    const [xj, yj] = ring[j]
-    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) hit = !hit
-  }
-  return hit
+  return pointInRing(p[0], p[1], ring)
 }
 /**
  * Whether two rings, as printed, share no point: no edges meeting or touching, and neither inside

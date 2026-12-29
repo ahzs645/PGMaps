@@ -4,9 +4,9 @@ import type { Block, Plan } from '../plan'
 import { groundReadAtom, type GroundReadState } from '../state/ground'
 import type { GroundStage } from './groundRead'
 import { groundReadCurrent, groundReadDate, groundReadFor, groundReadOf, groundReadServes } from './record'
+import { localDayOf } from '@/lib/localDay'
 
 const IDLE: GroundReadState = { status: 'idle' }
-const today = () => new Date().toISOString().slice(0, 10)
 
 export const stageText = (stage: GroundStage | null) =>
   !stage
@@ -24,7 +24,7 @@ export function useGroundRead(plan: Plan, block: Block, schedule: string) {
   const { state, start, cancel } = usePanelRead(groundReadAtom, IDLE)
   const read = groundReadOf(plan, block.id, schedule)
   const reviewDate = plan.reviews[block.id]?.date ?? profile.assessmentDate
-  const asOf = groundReadFor(reviewDate, today())
+  const asOf = groundReadFor(reviewDate, localDayOf())
   const problem = !read
     ? ''
     : !groundReadCurrent(plan, read)

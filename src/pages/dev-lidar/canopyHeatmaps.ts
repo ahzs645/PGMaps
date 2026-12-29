@@ -2,6 +2,7 @@ import type { Map } from 'maplibre-gl'
 import type { WorkflowOptions } from './analysisWorkflows'
 import { LABEL_ANCHOR } from './basemaps'
 import { heightAtLocation } from './data'
+import { fromBase64 } from '@/lib/bytes'
 export type HeatmapMode = 'canopy-height' | 'canopy-density'
 export type HeatmapKey = 'height' | 'density2' | 'density5'
 export interface HeatmapRaster {
@@ -49,7 +50,7 @@ export function heatmapSamples(data: CanopyHeatmaps, key: HeatmapKey) {
   const raster = data.rasters[key]
   let samples = samplesCache.get(raster)
   if (!samples) {
-    const bytes = Uint8Array.from(atob(raster.samples_base64), (c) => c.charCodeAt(0))
+    const bytes = fromBase64(raster.samples_base64)
     if (bytes.length !== data.grid.width * data.grid.height) throw Error('Invalid heatmap sample grid')
     samples = Float32Array.from(bytes, (value) => (value === 255 ? NaN : (value / 254) * raster.sample_maximum))
     samplesCache.set(raster, samples)

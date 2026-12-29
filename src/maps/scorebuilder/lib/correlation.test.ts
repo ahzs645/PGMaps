@@ -4,7 +4,7 @@ import { bothPerLandArea, describeAssociation, residualColorScale, strongestPair
 import { getResidualColor, RESIDUAL_POSITIVE_COLOR } from './correlationColors'
 import { SCORE_METRICS } from '../constants'
 import type { RegionMetricRow } from './scoring'
-import { seededRandom } from './spatialAutocorrelation'
+import { seededRandom } from '@/lib/seededRandom'
 
 describe('residualColorScale', () => {
   it('ignores the outliers that would wash out every other region', () => {

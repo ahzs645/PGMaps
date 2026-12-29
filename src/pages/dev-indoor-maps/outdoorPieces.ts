@@ -291,35 +291,39 @@ export function treads({ steps, landing = [] }: { steps: number; landing?: Landi
   return out
 }
 
-function flight(
-  add: Piece,
-  piece: Flight & { steps?: number; landing?: Landing | Landing[] },
-  grounds: readonly number[],
-  buried: number,
-) {
+type AnyFlight = Flight & { steps?: number; landing?: Landing | Landing[] }
+
+/** How a flight climbs: metres east and north to its head, metres up, and its steps or its one slope. */
+function flightShape(piece: AnyFlight, grounds: readonly number[]) {
   const end = eastNorth(piece.foot, piece.head)
   // The map's ground is too smooth to hold a few steps, and runs under the buildings beside a ramp.
   const climb = grounds[SAMPLES - 1] - grounds[0]
   const steps = STEP * (piece.steps ?? 0)
   // Where the ground climbs nearly as much as the steps, the top one is level with it.
   const rise = piece.rise ?? (climb > 0.6 * steps ? climb : steps)
+  // A ramp is one part, level with the foot at one end and the head at the other.
+  const parts = piece.steps ? treads({ ...piece, steps: piece.steps }) : [{ from: 0, to: 1, up: 1 }]
+  return { end, rise, parts }
+}
+/** What a flight is over its foot, just over the ground, which would otherwise show through. */
+const OVER = 0.05
+
+function flight(add: Piece, piece: AnyFlight, grounds: readonly number[], buried: number) {
+  const { end, rise, parts } = flightShape(piece, grounds)
   /** The ground over the foot. Beside a ramp it is level with the foot. */
   const land = (t: number) => {
     if (piece.rise) return 0
     const i = Math.min(SAMPLES - 2, Math.floor(t * (SAMPLES - 1)))
     return grounds[i] + (grounds[i + 1] - grounds[i]) * (t * (SAMPLES - 1) - i) - grounds[0]
   }
-  // A ramp is one part, level with the foot at one end and the head at the other.
-  const parts = piece.steps ? treads({ ...piece, steps: piece.steps }) : [{ from: 0, to: 1, up: 1 }]
   for (const [i, { from: a, to: b, up }] of parts.entries()) {
-    // Just over the ground, which would otherwise show through.
     const [low, high] = [piece.steps ? rise * up : 0, rise * up]
     // Alternate steps differ a little, so a flight still reads as steps from above.
     const stone = piece.steps && i % 2 ? (CONCRETE.map((c) => c - 16) as unknown as RGB) : CONCRETE
     bar(
       add,
-      [end[0] * a, end[1] * a, low + 0.05],
-      [end[0] * b, end[1] * b, high + 0.05],
+      [end[0] * a, end[1] * a, low + OVER],
+      [end[0] * b, end[1] * b, high + OVER],
       piece.width,
       high - Math.min(land(a), land(b)) + 0.05 + buried,
       stone,
@@ -327,6 +331,43 @@ function flight(
   }
   const under = (t: number) => parts.find(({ to }) => t < to) ?? parts[parts.length - 1]
   rail(add, piece, end, (t) => rise * (piece.steps ? under(t).up : t) + 0.05)
+}
+
+/** The height that a flight's foot stands at, over the sea. */
+const footOf = (piece: AnyFlight, grounds: readonly number[]) =>
+  piece.low === undefined ? grounds[0] : campusGround.floor1 + piece.low
+
+/** The edges of every outdoor step and ramp, as lines of places with their heights over the sea. `grounds` is as for `standingVertices`. */
+export function flightLines(grounds: readonly number[]): [lng: number, lat: number, height: number][][] {
+  const first = courtyardPlaces.length + lights.length
+  return flights.flatMap((piece: AnyFlight, i) => {
+    const own = grounds.slice(first + i * SAMPLES, first + (i + 1) * SAMPLES)
+    const { end, rise, parts } = flightShape(piece, own)
+    const run = Math.hypot(...end)
+    const base = footOf(piece, own) + OVER
+    const at = (t: number, side: number, up: number): [number, number, number] => {
+      const off = (side * piece.width) / 2 / run
+      const [east, north] = [end[0] * t - end[1] * off, end[1] * t + end[0] * off]
+      const { foot } = piece
+      return [
+        foot[0] + east / (METRE_LAT * Math.cos((foot[1] * Math.PI) / 180)),
+        foot[1] + north / METRE_LAT,
+        base + up,
+      ]
+    }
+    const across = (t: number, up: number) => [at(t, -1, up), at(t, 1, up)]
+    if (!piece.steps) return [[...across(0, 0), ...across(1, rise).reverse(), at(0, -1, 0)]]
+    return [
+      ...parts.map(({ from, up }) => across(from, rise * up)),
+      ...[-1, 1].map((side) =>
+        parts.flatMap(({ from, to, up }, k) => [
+          at(from, side, rise * (parts[k - 1]?.up ?? 0)),
+          at(from, side, rise * up),
+          at(to, side, rise * up),
+        ]),
+      ),
+    ]
+  })
 }
 
 const PANEL: RGB = [216, 180, 132]
@@ -645,7 +686,7 @@ export function standingVertices(
     for (const piece of flights) {
       const own = grounds.slice(next, (next += SAMPLES))
       if (without?.has(piece.id) || (!buried && piece.overRooms)) continue
-      flight(start(piece.foot, piece.low === undefined ? own[0] : campusGround.floor1 + piece.low), piece, own, buried)
+      flight(start(piece.foot, footOf(piece, own)), piece, own, buried)
     }
     for (const shelter of shelters) {
       const add = start(shelter.at, grounds[next++])

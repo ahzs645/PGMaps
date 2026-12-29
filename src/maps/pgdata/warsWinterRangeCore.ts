@@ -1,5 +1,6 @@
 import { WINTER_RANGE_SPECIES, WINTER_RANGE_FALLBACK } from '@/lib/mapApps/wildlifeLegend'
 import RBush, { type BBox } from 'rbush'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export interface WinterRangeSourceProperties extends Record<string, unknown> {
   boundaryName?: string
@@ -169,28 +170,13 @@ function indexPolygon(rings: PolygonRings): IndexedPolygon | null {
   return { rings, minX, minY, maxX, maxY }
 }
 
-/** Even-odd ray cast against a single ring. */
-function isInsideRing(lon: number, lat: number, ring: Ring): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [lonI, latI] = ring[i]
-    const [lonJ, latJ] = ring[j]
-    if (latI > lat !== latJ > lat) {
-      const denominator = latJ - latI
-      if (denominator === 0) continue
-      if (lon < ((lonJ - lonI) * (lat - latI)) / denominator + lonI) inside = !inside
-    }
-  }
-  return inside
-}
-
 function isInsidePolygon(lon: number, lat: number, polygon: IndexedPolygon): boolean {
   if (lon < polygon.minX || lon > polygon.maxX || lat < polygon.minY || lat > polygon.maxY) return false
-  if (!isInsideRing(lon, lat, polygon.rings[0])) return false
+  if (!pointInRing(lon, lat, polygon.rings[0])) return false
   // Holes: a point inside any inner ring is outside the polygon.
   for (let i = 1; i < polygon.rings.length; i++) {
     const hole = polygon.rings[i]
-    if (isUsableRing(hole) && isInsideRing(lon, lat, hole)) return false
+    if (isUsableRing(hole) && pointInRing(lon, lat, hole)) return false
   }
   return true
 }

@@ -2,6 +2,7 @@ import type { RoadProject } from './types'
 import { isAccessInvestigation, mappedRoadRecordCount } from './investigationWorkspace'
 import { parseProject } from './project'
 import { keepStoragePersistent } from '../../lib/offline/persistentStorage'
+import { inObjectStore } from '@/lib/storage/objectStore'
 
 /**
  * Projects kept in this browser. Each project lives under `project:<id>` in the workspace's
@@ -55,26 +56,8 @@ export function libraryEntry(id: string, project: RoadProject, updatedAt = Date.
   }
 }
 
-function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => () => T): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 1)
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE)
-    request.onerror = () => reject(request.error)
-    request.onsuccess = () => {
-      const db = request.result,
-        transaction = db.transaction(STORE, mode),
-        result = work(transaction.objectStore(STORE))
-      transaction.oncomplete = () => {
-        db.close()
-        resolve(result())
-      }
-      transaction.onerror = () => {
-        db.close()
-        reject(transaction.error)
-      }
-    }
-  })
-}
+const withStore = <T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => () => T): Promise<T> =>
+  inObjectStore({ database: DATABASE, store: STORE, refused: 'The browser did not keep the project.' }, mode, work)
 const get = <T>(store: IDBObjectStore, key: string) => {
   const request = store.get(key)
   return () => request.result as T | undefined

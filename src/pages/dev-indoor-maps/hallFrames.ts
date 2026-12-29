@@ -56,6 +56,8 @@ export interface Hall {
   middle: number[]
   /** For each floor that shows it, how far the hall moves so that it stands on that floor's drawing. */
   floors: Record<string, number>
+  /** For the walk through the rooms: a floor under those, from which it is seen up an open stair. */
+  under?: string
   /** Materials of the drawing that this hall has its own of. */
   swaps?: { area: number[]; materials: Record<string, string> }[]
   /**
@@ -63,6 +65,11 @@ export interface Hall {
    * at `posts` stay. Without `posts` all of it goes, for a hall that has the whole railing.
    */
   glassRails?: { floors: string[]; line: number[][]; posts?: number[][] }[]
+  /**
+   * A gallery inside a storey, for the walk through the rooms: the walls under it end at its height, and in `open` the
+   * closed building has no wall over it.
+   */
+  gallery?: { height: number; areas: number[][]; open: number[] }
   /** Steps of the drawing that stand higher: within `area`, what the drawing has at the first height is at the second. */
   steps?: { area: number[]; heights: number[][] }[]
   parts: HallPart[]

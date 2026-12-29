@@ -10,8 +10,9 @@ import type { DrawingFloor } from '../interiorDrawing'
 import { mainFloorScene, venueOf, type Storey } from '../mapFloors'
 import { drawingColours } from '../presentation'
 import type { FloorDetails } from '../roomAreas'
+import type { Point } from '../shellSurfaces'
 import { outline, type Collector, type Spot } from './indoorFaces'
-import { isGlass, type Face } from './indoorShell'
+import { apart, byPlace, isGlass, parallel, windowsOf, without, type Face, type Window } from './indoorShell'
 import { heightGrid, slabOf, zeroOf, type HeightGrid } from './storeys'
 import { acrossFoot, addLevelWalls, isClosedRoom, isLevel, levelPlates, levelScene } from './venueFloor'
 import { frameOf } from './venueFrames'
@@ -22,6 +23,8 @@ export type FloorDrawing = MainDrawing | DrawingFloor
 /** Each floor's drawing by its name, as far as they are here. */
 export type Drawings = Partial<Record<Storey, FloorDrawing>>
 type Heights = (x: number, z: number) => number
+/** The same for a wall that stands at `foot`. */
+type Tops = (x: number, z: number, foot: number) => number
 
 /** The drawing's own colours for a cut wall, its top, a cut pane, its top, a door to the outside and a slab. */
 const [WALL, WALL_TOP, PANE, PANE_TOP, DOOR, PLATE] = [0xa3a3a0, 0xdeded9, 0x8bbac7, 0x557e8c, 0x83b9eb, 0xf7f7f5]
@@ -36,6 +39,15 @@ const COUNTERS = [drawingColours.counter, drawingColours.counterSide].map((hex) 
 const COUNTER_REST = 0.45
 /** The head of a door, and the widest opening that is taken to have one. */
 const [HEAD, WIDEST] = [2.1, 2.6]
+/** The galleries that stand inside a storey, and how far at least they are over the walls and door heads under them. */
+const galleries = halls.flatMap((hall) => (hall.gallery ? [{ hall, ...hall.gallery }] : []))
+const UNDER_GALLERY = 0.5
+/** What flights of stairs are made of, and their railings, with how high the hand is over a step. */
+/** The sides that the map gives an opening in a floor, down to the floor below. */
+const WELL = 0x819ba9
+const STAIR = /-tread$|-riser$|^stair-|-rail$|^maroon-steel$/
+const RAIL = /-rail$|^maroon-steel$/
+const RAILING = 1.1
 /** A place and the four next to it, as half of a wall's thickness is off its floor. */
 export const around = [
   [0, 0],
@@ -47,6 +59,9 @@ export const around = [
 
 /** The floors of rooms, and the steps of a lecture theatre, which keep the drawing's colour. */
 const isRoom = (name: string, key: number) => /^(carpet|vinyl|sealed|ceramic)/.test(name) || (!name && key >> 16 > 0xf0)
+
+/** How far inside the glass of an outside window a drawing has the wall that the window is in, at most. */
+const INSIDE = 0.45
 
 const names = ['', ...Object.keys(palette)]
 const nobody: Campus['directory'] = { count: 0, get: () => undefined, search: () => [], pick: () => undefined }
@@ -93,8 +108,8 @@ export interface FloorInput {
   /** Where a wall ends, and the slabs of this floor. */
   top: Heights
   slabs: HeightGrid
-  /** How far this floor is from where its own drawing has it. */
-  shift: Heights
+  /** How far this floor is from where its own drawing has it, and what is at a height between it and the next one. */
+  shift: (x: number, z: number, y?: number) => number
   /** Whether a place has neither a slab nor a roof over it. */
   bare: (x: number, z: number) => boolean
   /** Whether a place is outside, where the closed buildings have the better face of a wall. */
@@ -193,12 +208,19 @@ export function addFloor(
     const [low, high] = [Math.min(ya, yb, yc), Math.max(ya, yb, yc)]
     const by = shift(x, z)
     const level = high - low < 0.01
+    // The flights, and the landings under this floor.
+    const between = STAIR.test(names[kinds[a]]) || high < slabOf(floor) - 0.3
     if (!level && low < slabOf(floor) && blocks?.([spot(a), spot(b), spot(c)])) continue
+    // From below they stand across the open hall, and the floor there has the walls that are real.
+    if (key === WELL && seen === 'below' && high > slabOf(floor) - 0.3 && low < slabOf(floor) - 2) continue
     if (key === WALL_TOP) {
       // The undersides of the walls have the same colour, the other way round.
       const [ux, uz, vx, vz] = [at[3 * b] - x, at[3 * b + 2] - z, at[3 * c] - x, at[3 * c + 2] - z]
       if (own) walls.push([spot(a), spot(b), spot(c)])
-      else if (level && ux * vz - vx * uz < 0) walls.push([spot(a, by - CUT), spot(b, by - CUT), spot(c, by - CUT)])
+      else if (level && ux * vz - vx * uz < 0) {
+        const lift = (high - CUT < slabOf(floor) - 0.3 ? shift(x, z, high - CUT) : by) - CUT
+        walls.push([spot(a, lift), spot(b, lift), spot(c, lift)])
+      }
       continue
     }
     if (isCut(high - low) && (key === WALL || key === PANE)) {
@@ -208,7 +230,10 @@ export function addFloor(
         (own ? sides : panes).push([spot(upper[0]), spot(upper[1]), low + by])
       continue
     }
-    if (level && !mask && low > slabOf(floor) - 2) under.add([spot(a), spot(b), spot(c)], 'low')
+    if (level && !mask && low > slabOf(floor) - 2) {
+      const lift = between ? shift(x, z, low) : 0
+      under.add([spot(a, lift), spot(b, lift), spot(c, lift)], 'low')
+    }
     // Of a floor that is seen from below, only the slab's underside shows.
     if (level && seen === 'below' && high + by < slabs.at(x, z) + 0.7) continue
     // Nearly everywhere the plate is under its own thin top.
@@ -220,7 +245,15 @@ export function addFloor(
     // The edges of the thin tops.
     if (!level && high - low < 0.035) continue
     const rest = LOCKERS.includes(key) ? LOCKER_REST : COUNTERS.includes(key) ? COUNTER_REST : 0
-    const lifted = (v: number) => spot(v, by + (level || at[3 * v + 1] > low + 0.3 ? rest : 0))
+    // A railing goes with the step that it stands on.
+    const rail = between && RAIL.test(names[kinds[a]])
+    const post =
+      rail && high - low > 0.7 && Math.max(...[b, c].map((v) => Math.hypot(at[3 * v] - x, at[3 * v + 2] - z))) < 0.15
+    const lifted = (v: number) => {
+      const y = at[3 * v + 1]
+      if (!between) return spot(v, by + (level || y > low + 0.3 ? rest : 0))
+      return spot(v, shift(x, z, rail && !(post && y < low + 0.3) ? y - RAILING : y))
+    }
     const material = { row: kinds[a], rgb: [colours[k], colours[k + 1], colours[k + 2]] as const }
     faces.put(isGlass(names[kinds[a]]) ? 'glass' : 'floor', [lifted(a), lifted(b), lifted(c)], material)
     // A room is inside, whether or not the closed buildings have a roof for it.
@@ -230,6 +263,12 @@ export function addFloor(
     }
   }
 
+  /** A wall under a gallery ends there. */
+  const end: Tops = (x, z, foot) => {
+    for (const { hall, areas, height } of galleries)
+      if (foot < height - UNDER_GALLERY && areas.some((area) => within(area, toHall(hall, x, z)))) return height - 0.05
+    return top(x, z)
+  }
   const raised = halls.flatMap((hall) =>
     hall.parts.flatMap((part) =>
       floor in hall.floors && part.shape === 'raise' && (!part.floors || part.floors.includes(floor))
@@ -237,6 +276,7 @@ export function addFloor(
         : [],
     ),
   )
+  const windows = byPlace(own ? [] : windowsOf(shell, slabOf(floor) - 1, slabOf(floor) + 5))
   if (own) addLevelWalls(faces, { sides, tops: walls, level: floor, top, shell, outdoors })
   for (const [a, b] of own ? [] : outline(walls)) {
     const run = Math.hypot(b[0] - a[0], b[2] - a[2])
@@ -253,9 +293,9 @@ export function addFloor(
       if (height < foot && height > a[1] - 1.6) foot = height
     }
     const material = raised.find(({ hall, area }) => within(area, toHall(hall, x, z), 0.05))?.material ?? 'plaster'
-    addWall(faces, a, b, foot, top, material)
+    addWall(faces, a, b, foot, end, material, { windows, out: [ox, oz] })
   }
-  for (const [a, b, low] of panes) addWall(faces, a, b, low, top, 'indoor-glass')
+  for (const [a, b, low] of panes) addWall(faces, a, b, low, end, 'indoor-glass')
 
   for (const [a, b] of openings) {
     const [dx, dz] = [b[0] - a[0], b[1] - a[1]]
@@ -270,15 +310,26 @@ export function addFloor(
       head,
       q[1] + (s * dx * 0.09) / run,
     ]
-    for (const s of [1, -1]) addWall(faces, corner(a, s), corner(b, s), head, top, 'plaster')
+    // Over an outside door too there can be a window.
+    for (const s of [1, -1])
+      addWall(faces, corner(a, s), corner(b, s), head, end, 'plaster', {
+        windows,
+        out: [(-s * dz) / run, (s * dx) / run],
+      })
     faces.put('walls', [corner(a, 1), corner(b, 1), corner(b, -1), corner(a, -1)], 'plaster', false)
   }
   return under
 }
 
-/** One side of a wall, from `low` to the ceiling. In pieces where that is not level. */
-function addWall(faces: Collector, a: Spot, b: Spot, low: number, top: Heights, material: string) {
-  const pieces = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 1.2))
+interface Openings {
+  windows: ReturnType<typeof byPlace<Window>>
+  /** The way out of the wall on this side. */
+  out: readonly [number, number]
+}
+/** One side of a wall, from `low` to the ceiling. In pieces where that is not level, and open where a window is. */
+function addWall(faces: Collector, a: Spot, b: Spot, low: number, top: Tops, material: string, openings?: Openings) {
+  const run = Math.hypot(b[0] - a[0], b[2] - a[2])
+  const pieces = Math.max(1, Math.ceil(run / 1.2))
   const place = (k: number, y: number): Spot => [
     a[0] + ((b[0] - a[0]) * k) / pieces,
     y,
@@ -287,14 +338,86 @@ function addWall(faces: Collector, a: Spot, b: Spot, low: number, top: Heights, 
   // A little into the slab, so that nothing shines through where they meet.
   const tops = Array.from({ length: pieces + 1 }, (_, k) => {
     const [x, , z] = place(k, 0)
-    return Math.max(low, top(x, z)) + 0.02
+    return Math.max(low, top(x, z, low)) + 0.02
   })
+  const holes = openings ? holesIn(a, b, run, low, Math.max(...tops), openings.windows) : []
   const same = (k: number, from: number) => Math.abs(tops[k] - tops[from]) < 0.01
   for (let k = 0; k < pieces; ) {
     let end = k + 1
     while (end < pieces && same(end + 1, k) && same(end, k)) end++
-    const shape = [place(k, low), place(end, low), place(end, tops[end]), place(k, tops[k])]
-    faces.put(isGlass(material) ? 'glass' : 'walls', shape, material)
+    let shapes: Point[][] = [
+      [place(k, low), place(end, low), place(end, tops[end]), place(k, tops[k])].map(([x, y, z]): Point => [x, y, z]),
+    ]
+    for (const { from, to, low: foot, high: head } of holes) {
+      const along = ([x, , z]: Point) => ((x - a[0]) * (b[0] - a[0]) + (z - a[2]) * (b[2] - a[2])) / run
+      const planes = [
+        (p: Point) => along(p) - from,
+        (p: Point) => to - along(p),
+        (p: Point) => p[1] - foot,
+        (p: Point) => head - p[1],
+      ]
+      shapes = shapes.flatMap((shape) => without(shape, planes))
+    }
+    for (const shape of shapes) if (shape.length > 2) faces.put(isGlass(material) ? 'glass' : 'walls', shape, material)
     k = end
+  }
+  if (openings) addReveals(faces, a, b, run, holes, material, openings.out)
+}
+
+/** A window as the wall from `a` to `b` has it: metres along that and heights, and how far off the wall its glass is. */
+type Hole = Pick<Window, 'from' | 'to' | 'low' | 'high'> & { deep: number }
+function holesIn(a: Spot, b: Spot, run: number, low: number, high: number, windows: Openings['windows']): Hole[] {
+  if (run < 0.05) return []
+  const way = [(b[0] - a[0]) / run, (b[2] - a[2]) / run]
+  const holes = [...windows([a, b])].flatMap((pane): Hole[] => {
+    const deep = apart(pane, [a, b])
+    if (Math.abs(deep) > INSIDE || !parallel(pane.way, way)) return []
+    const same = Math.sign(pane.way[0] * way[0] + pane.way[1] * way[1])
+    const start = a[0] * pane.way[0] + a[2] * pane.way[1]
+    const ends = [pane.from, pane.to].map((at) => (at - start) * same)
+    const [from, to] = [Math.max(0, Math.min(...ends)), Math.min(run, Math.max(...ends))]
+    const [foot, head] = [Math.max(low, pane.low), Math.min(high, pane.high)]
+    return to - from > 0.02 && head - foot > 0.02 ? [{ from, to, low: foot, high: head, deep: deep * same }] : []
+  })
+  return joined(joined(holes, 'from', 'to', 'low', 'high'), 'low', 'high', 'from', 'to')
+}
+/** Holes that lie edge to edge as one, so that a wall is cut into few pieces. */
+function joined(holes: readonly Hole[], from: keyof Hole, to: keyof Hole, low: keyof Hole, high: keyof Hole) {
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.03
+  const next: Hole[] = []
+  for (const hole of [...holes].sort((a, b) => a[from] - b[from])) {
+    const before = next.find(
+      (one) => near(one[low], hole[low]) && near(one[high], hole[high]) && hole[from] < one[to] + 0.03,
+    )
+    if (before) before[to] = Math.max(before[to], hole[to])
+    else next.push({ ...hole })
+  }
+  return next
+}
+/** The sill, the head and the sides from a wall to the glass, on the side that looks into the room. */
+function addReveals(
+  faces: Collector,
+  a: Spot,
+  b: Spot,
+  run: number,
+  holes: readonly Hole[],
+  material: string,
+  out: readonly [number, number],
+) {
+  if (!holes.length) return
+  const [u, w] = [(b[0] - a[0]) / run, (b[2] - a[2]) / run]
+  const spot = (at: number, y: number, by: number): Spot => [a[0] + at * u - by * w, y, a[2] + at * w + by * u]
+  const open = (at: number, y: number) =>
+    holes.some(({ from, to, low, high }) => at > from && at < to && y > low && y < high)
+  for (const { from, to, low, high, deep } of holes) {
+    // The other side of the wall looks at the glass.
+    if (deep * (out[1] * u - out[0] * w) > -0.02) continue
+    const [middle, half] = [(from + to) / 2, (low + high) / 2]
+    const edge = (p: readonly [number, number], q: readonly [number, number], up = true) =>
+      faces.put('walls', [spot(...p, 0), spot(...q, 0), spot(...q, deep), spot(...p, deep)], material, up)
+    if (!open(middle, low - 0.02)) edge([from, low], [to, low])
+    if (!open(middle, high + 0.02)) edge([from, high], [to, high], false)
+    if (from > 0.02 && !open(from - 0.02, half)) edge([from, low], [from, high])
+    if (to < run - 0.02 && !open(to + 0.02, half)) edge([to, low], [to, high])
   }
 }

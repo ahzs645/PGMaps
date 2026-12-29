@@ -9,6 +9,7 @@
  */
 import { offsetCoordinate } from './engine'
 import type { Coordinate } from './types'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 /** What the check reads from each calculated station. Offsets are positive distances from the centreline. */
 export interface FootprintStation {
@@ -111,13 +112,7 @@ function segmentsTouch(a: XY, b: XY, c: XY, d: XY): boolean {
 }
 
 function ringContains(ring: readonly XY[], p: XY): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i],
-      [xj, yj] = ring[j]
-    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
+  return pointInRing(p[0], p[1], ring)
 }
 
 type Box = [number, number, number, number]

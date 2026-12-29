@@ -38,6 +38,7 @@ export async function matchNeighbours({ reference, targets, origin, eye, depth }
         reciprocal,
         duplicate,
         controls: fit.controls,
+        agrees: fit.status !== 'insufficient' && fit.status !== 'inconsistent',
         pose: result?.pose ? resizedCamera(result.pose, pose) : null,
         median: summary ? px(summary.medianPx) : null,
         p90: summary ? px(summary.p90Px) : null,

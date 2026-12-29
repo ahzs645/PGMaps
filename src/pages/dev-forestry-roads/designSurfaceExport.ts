@@ -22,6 +22,7 @@ import { stationOffsetCoordinate, type ToGrid } from './designExports'
 import { sectionCodePoints } from './sectionGeometry'
 import { courseStack } from './sectionStructures'
 import type { Alignment, ResolvedTemplate, RoadAnalysis, RoadStation, RoadTemplate, TerrainMetadata } from './types'
+import { escapeXml } from '@/lib/escapeXml'
 
 export type DesignSurfaceKind = 'subgrade' | 'finished'
 
@@ -368,8 +369,6 @@ function buildPiece(sections: { station: RoadStation; line: SectionVertex[] }[],
   }
 }
 
-const xml = (value: string) =>
-  value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!)
 const num = (value: number, digits = 3) => {
   const text = value.toFixed(digits)
   return /^-0(\.0*)?$/.test(text) ? text.slice(1) : text
@@ -435,10 +434,10 @@ export function designSurfaceLandXml({
         .map(([x, y, z]) => `${num(y)} ${num(x)} ${num(z)}`)
         .join(' ')
       const pieceName = `${alignment.name} ${label}${surface.pieces.length > 1 ? ` part ${index + 1}` : ''}`
-      return `    <Surface name="${xml(pieceName)}" desc="${xml(`${label}, ${at(piece.from)} to ${at(piece.to)}`)}">
+      return `    <Surface name="${escapeXml(pieceName)}" desc="${escapeXml(`${label}, ${at(piece.from)} to ${at(piece.to)}`)}">
       <SourceData>
         <Boundaries>
-          <Boundary name="${xml(`${pieceName} outer`)}" bndType="outer" edgeTrim="true"><PntList3D>${ring}</PntList3D></Boundary>
+          <Boundary name="${escapeXml(`${pieceName} outer`)}" bndType="outer" edgeTrim="true"><PntList3D>${ring}</PntList3D></Boundary>
         </Boundaries>
       </SourceData>
       <Definition surfType="TIN"><Pnts>${pnts}</Pnts><Faces>${faces}</Faces></Definition>
@@ -459,11 +458,11 @@ export function designSurfaceLandXml({
   const xmlText = `<?xml version="1.0" encoding="UTF-8"?>
 <LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2" date="${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}" time="${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}">
   <Units><Metric linearUnit="meter" areaUnit="squareMeter" volumeUnit="cubicMeter" angularUnit="decimal degrees" directionUnit="decimal degrees"/></Units>
-  <CoordinateSystem epsgCode="${epsg}" name="EPSG:${epsg}" verticalDatum="${xml(terrain.verticalReference)}"/>
-  <Project name="${xml(name)}" desc="Preliminary planning geometry; not a construction design"/>
+  <CoordinateSystem epsgCode="${epsg}" name="EPSG:${epsg}" verticalDatum="${escapeXml(terrain.verticalReference)}"/>
+  <Project name="${escapeXml(name)}" desc="Preliminary planning geometry; not a construction design"/>
   <Application name="PG Maps forest road design" manufacturer="PG Maps" version="1"/>
-  <!-- ${xml(what)} Points are grid northing, easting and level in EPSG:${epsg}, placed at each calculated station's section offsets (negative left looking up-station); faces join consecutive sections only, counter-clockwise seen from above, with each piece's outer boundary.${xml(gaps)}${xml(steps)} -->
-  <Surfaces name="${xml(`${alignment.name} ${label}`)}">
+  <!-- ${escapeXml(what)} Points are grid northing, easting and level in EPSG:${epsg}, placed at each calculated station's section offsets (negative left looking up-station); faces join consecutive sections only, counter-clockwise seen from above, with each piece's outer boundary.${escapeXml(gaps)}${escapeXml(steps)} -->
+  <Surfaces name="${escapeXml(`${alignment.name} ${label}`)}">
 ${surfaces}
   </Surfaces>
 </LandXML>

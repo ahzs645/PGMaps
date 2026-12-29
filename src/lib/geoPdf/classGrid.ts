@@ -4,6 +4,7 @@ import proj4 from 'proj4'
 import type { Converter } from 'proj4'
 import polygonClipping from 'polygon-clipping'
 import { PDF_LIMITS, type Matrix, type PdfClassGrid, type PdfRasterClass, type XY } from './types'
+import { toBase64, fromBase64 } from '@/lib/bytes'
 
 export const UNKNOWN = {
   absent: 0,
@@ -52,21 +53,14 @@ export function cellChecksum(data: Uint8Array): string {
   return (hash >>> 0).toString(16).padStart(8, '0')
 }
 export function encodeCells(data: Uint8Array): string {
-  const bytes = zlibSync(data)
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-  return btoa(binary)
+  return toBase64(zlibSync(data))
 }
 const decoded = new WeakMap<PdfClassGrid, Uint8Array>()
 export function decodeCells(grid: PdfClassGrid): Uint8Array {
   const old = decoded.get(grid)
   if (old) return old
-  const binary = atob(grid.cells)
   const out = new Uint8Array(grid.width * grid.height)
-  const data = unzlibSync(
-    Uint8Array.from(binary, (c) => c.charCodeAt(0)),
-    { out },
-  )
+  const data = unzlibSync(fromBase64(grid.cells), { out })
   if (
     data.length !== out.length ||
     cellChecksum(data) !== grid.checksum ||

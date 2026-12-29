@@ -8,6 +8,7 @@ import { StatGroup } from '@/components/ui/stat-group'
 import { ResultRow } from '@/components/ui/result-list'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
 import { roofInspections, roofSnapshot, type RoofFeature, type RoofInspection } from './roofInspection'
+import { sha256Hex } from '@/lib/sha256'
 
 const LOADING = 'Loading roof candidates…'
 
@@ -38,8 +39,7 @@ export function RoofInspectionPanel({
         const bytes = await response.arrayBuffer()
         const collection = JSON.parse(new TextDecoder().decode(bytes)) as { features: RoofFeature[] }
         if (!Array.isArray(collection.features)) throw Error('Invalid candidate data')
-        const digest = await crypto.subtle.digest('SHA-256', bytes)
-        const hash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('')
+        const hash = await sha256Hex(bytes)
         if (!mounted) return
         setCandidates(collection.features.slice().sort((a, b) => b.properties.area_m2 - a.properties.area_m2))
         const matches =

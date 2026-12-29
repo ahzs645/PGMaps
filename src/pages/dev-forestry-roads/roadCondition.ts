@@ -1,3 +1,5 @@
+import { object } from '@/lib/jsonGuards'
+
 /** Dated condition evidence for planning. No deterioration curve, road-age inference or load rating. */
 export type RoadCondition = 'unknown' | 'serviceable' | 'rehabilitation' | 'closed'
 export type RoadConditionSource = 'inspection' | 'imagery' | 'lidar'
@@ -144,11 +146,6 @@ function identifier(raw: unknown, label: string) {
   const value = text(raw, label, 100)
   if (!/^[a-zA-Z0-9_.:-]+$/.test(value)) throw Error(`${label} contains unsupported characters.`)
   return value
-}
-
-function object(raw: unknown, label: string): Record<string, unknown> {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error(`${label} must be an object.`)
-  return raw as Record<string, unknown>
 }
 
 export function parseRoadConditionPolicy(raw: unknown): RoadConditionPolicy {

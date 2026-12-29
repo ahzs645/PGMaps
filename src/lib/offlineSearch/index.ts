@@ -6,6 +6,7 @@
  * Pure: no DOM, React Native or network access. The caller reads its stores and opens what is found.
  */
 import { searchWords } from '@/lib/library/query'
+import { haversineKm } from '@/lib/geo'
 
 export const SEARCH_TOPICS = ['yours', 'camping', 'trails', 'water', 'maps'] as const
 export type SearchTopic = (typeof SEARCH_TOPICS)[number]
@@ -94,13 +95,8 @@ export function slips(a: string, b: string, most: number): number {
 /** Slips forgiven in a word: none in a short one, where another word is only a letter away. */
 const forgiven = (word: string) => (/\d/.test(word) || word.length < 4 ? 0 : word.length < 8 ? 1 : 2)
 
-export function metresBetween(a: readonly [number, number], b: readonly [number, number]) {
-  const rad = Math.PI / 180
-  const h =
-    Math.sin(((b[1] - a[1]) * rad) / 2) ** 2 +
-    Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(((b[0] - a[0]) * rad) / 2) ** 2
-  return 2 * 6_371_009 * Math.asin(Math.min(1, Math.sqrt(h)))
-}
+export const metresBetween = (a: readonly [number, number], b: readonly [number, number]) =>
+  haversineKm(a[1], a[0], b[1], b[0]) * 1000
 
 /** Documents by word. Adding is incremental, so a phone can index a large map in slices. */
 export class SearchIndex<Ref> {

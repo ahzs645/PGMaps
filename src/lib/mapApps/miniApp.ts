@@ -1,11 +1,12 @@
 import { Gunzip, strFromU8 } from 'fflate'
 import { PMTILES_HEADER_BYTES, readPmtilesHeader, validBounds } from '../fieldNotes/streetTiles'
-import { crc, storedDirectory } from '../storedZip'
+import { storedDirectory } from '../storedZip'
 import { indexReader, maxIndexBytes, maxIndexLine, type HikingGroups } from './miniMapIndex'
 import { miniMapColour, restoreTrailPalette, trailOpacity, trailWidth } from './miniMapStyle'
 import { tileTrailDetails } from './trailDetails'
 import { estimateOf, type RatingId } from './trailRatings'
 import type { MapBounds } from './places'
+import { crc32 } from '@/lib/bytes'
 
 export const MAX_MINI_APP_BYTES = 200 * 1024 * 1024
 export interface MiniAppLayer {
@@ -242,7 +243,7 @@ export async function miniMapDirectory(source: MiniAppSource) {
     map = next.value.get('map.pmtiles')
   check(info && map && info.end - info.start <= 65536 && map.end - map.start >= PMTILES_HEADER_BYTES)
   const bytes = await read(info.start, info.end - info.start)
-  check(crc(bytes) === info.checksum, 'Damaged mini map manifest.')
+  check(crc32(bytes) === info.checksum, 'Damaged mini map manifest.')
   const manifest = parseMiniAppManifest(json(bytes))
   const index = next.value.get('index.ndjson')
   const indexed = manifest.format === 'pgmaps-minimap-v2'
@@ -302,7 +303,7 @@ export async function readMiniApp(
   let checksum = 0
   for (let start = offset; start < map.end; start += 512 * 1024) {
     const chunk = await read(start, Math.min(512 * 1024, map.end - start))
-    checksum = crc(chunk, checksum)
+    checksum = crc32(chunk, checksum)
     await onTileChunk?.(chunk)
   }
   check(checksum === map.checksum, 'Damaged mini map. Download the ZIP again.')
@@ -314,7 +315,7 @@ export async function readMiniApp(
   let sum = 0
   for (let start = index.start; start < index.end; start += 128 * 1024) {
     const chunk = await read(start, Math.min(128 * 1024, index.end - start))
-    sum = crc(chunk, sum)
+    sum = crc32(chunk, sum)
     const data = new Uint8Array(remainder.length + chunk.length)
     data.set(remainder)
     data.set(chunk, remainder.length)

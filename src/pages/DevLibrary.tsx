@@ -2,12 +2,17 @@ import { INDOOR_LIVE_PATH, INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-in
 import sentinelStudy from './dev-sentinel-lab/study.json'
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
+  Accessibility,
+  Bike,
+  ClipboardCheck,
+  Trees,
   Caravan,
   Waves,
   RadioTower,
   UtilityPole,
   Recycle,
   Beaker,
+  CarFront,
   Building2,
   Satellite,
   CloudRain,
@@ -241,6 +246,58 @@ const devEntries: DevEntry[] = [
     subpages: [{ label: 'Interpolation checks', href: '/dev/drillholes?check=1' }],
   },
   {
+    title: 'City access',
+    description:
+      'Who in Prince George can reach shops, a doctor, schools, campuses and jobs without a car, who misses out, what would help, which proposed cycle links to build first, and how many ride each bus route.',
+    href: '/dev/access',
+    icon: MapPinned,
+    color: 'bg-blue-700',
+    label: '/dev/access',
+    subpages: [
+      { label: 'Who misses out', href: '/dev/access?view=who' },
+      { label: 'What would help', href: '/dev/access?view=help' },
+      { label: 'Build order', href: '/dev/access?view=build' },
+      { label: 'Jobs', href: '/dev/access?service=jobs' },
+      { label: 'Bus riders', href: '/dev/access?view=bus' },
+    ],
+  },
+  {
+    title: 'Visits',
+    description:
+      'Read the curb and tree visits people bring back from the field, accept or reject each one, and save the list the maps use.',
+    href: '/dev/visits',
+    icon: ClipboardCheck,
+    color: 'bg-emerald-700',
+    label: '/dev/visits',
+  },
+  {
+    title: 'Bike parking',
+    description:
+      'Where secure bike parking would serve the most doors downtown, on two campuses and at the hospital, in stages.',
+    href: '/dev/bike-parking',
+    icon: Bike,
+    color: 'bg-blue-700',
+    label: '/dev/bike-parking',
+  },
+  {
+    title: 'Sidewalks',
+    description:
+      'How steep and how wide each Prince George sidewalk is for a wheelchair, a stroller or a walker, where there is none, and the missing curb ramps and obstacles a 2017 survey found.',
+    href: '/dev/sidewalks',
+    icon: Accessibility,
+    color: 'bg-red-700',
+    label: '/dev/sidewalks',
+  },
+  {
+    title: 'Tree change',
+    description:
+      'Which trees stood, went and came in one Prince George neighbourhood between two LiDAR surveys, each with a number that lasts.',
+    href: '/dev/tree-change',
+    icon: Trees,
+    color: 'bg-green-700',
+    label: '/dev/tree-change',
+  },
+  {
     title: 'Walking distance',
     description:
       'Drag from the blue dot to light up walkable streets, then search for places within that time in San Francisco or Prince George.',
@@ -339,6 +396,15 @@ const devEntries: DevEntry[] = [
     icon: MapPinned,
     color: 'bg-teal-600',
     label: '/dev/boundaries/bcer',
+  },
+  {
+    title: 'Traffic explorer',
+    description:
+      'Explore B.C. traffic history and survey counts for driving, walking and cycling. Compare rush hour and road safety in Prince George.',
+    href: '/dev/traffic',
+    icon: CarFront,
+    color: 'bg-indigo-700',
+    label: '/dev/traffic',
   },
   {
     title: 'Transit Travel Times',

@@ -26,9 +26,9 @@ describe('campus photos kept in the browser', () => {
   it('reads back the cameras, points and what was accepted', () => {
     const eye = { lng: 1, lat: 2, elevation: 3 }
     const accepted = { pose, source: 'points' as const, at: '2026-01-02T03:04:05Z' }
-    const session = kept([shot({ pose, source: 'points', points, eye, accepted }), shot()])!
+    const session = kept([shot({ floor: '3', pose, source: 'points', points, eye, accepted }), shot()])!
     expect(session).toMatchObject({ venue: 'main', batch: 'batch' })
-    expect(session.shots[0]).toEqual({ name: 'a.jpg', pose, source: 'points', points, eye, accepted })
+    expect(session.shots[0]).toEqual({ name: 'a.jpg', floor: '3', pose, source: 'points', points, eye, accepted })
     expect(session.shots[1]).toEqual({ name: 'a.jpg', points: undefined })
     // The accepted camera is still the one in use, so it is still accepted.
     expect(isAccepted({ ...shot(), ...session.shots[0] })).toBe(true)
@@ -52,7 +52,7 @@ describe('campus photos kept in the browser', () => {
       shots: [
         { name: 7, pose: { ...pose, lat: 'x' }, source: 'points', eye: { lng: 1 }, points: 4, accepted: {} },
         null,
-        { name: 'b.jpg', pose, source: 'elsewhere' },
+        { name: 'b.jpg', floor: '9', pose, source: 'elsewhere' },
       ],
     })!
     expect(session.shots[0]).toEqual({ name: '', points: undefined })

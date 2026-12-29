@@ -9,7 +9,7 @@
  */
 import * as Effect from 'effect/Effect'
 import { Atom } from 'effect/reactivity'
-import { isoNow } from '@/lib/state/clock'
+import { localDay } from '@/lib/state/clock'
 import { toolRuntime } from '@/lib/state/runtime'
 import { Fetch } from '@/lib/state/services'
 import { saveRangeReview } from '../edits'
@@ -32,7 +32,7 @@ export const grazingEvidenceReadAtom = toolRuntime
       first: { status: 'reading', layer: null } as GrazingReadState,
       read: Effect.gen(function* () {
         const { fetch } = yield* Fetch
-        const readOn = (yield* isoNow).slice(0, 10)
+        const readOn = yield* localDay
         const { block, schedule } = ask
         const shape = shapeOf(block, entryOf(ask.plan, schedule, block.id))
         const signature = shapeSignature(shape.geometry)

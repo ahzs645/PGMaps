@@ -598,6 +598,15 @@
       "pattern": "plain",
       "source": "Photos 016 and 154 of Building 07's hallways."
     },
+    "ceiling-tile": {
+      "name": "White ceiling tiles",
+      "light": "#e4e1d9",
+      "dark": "#77756f",
+      "pattern": "panels",
+      "size": [1.2, 0.6],
+      "strength": 0.8,
+      "source": "Photos 353 to 370 and 412 of December 2026, in Buildings 06 and 07."
+    },
     "birch-panel": {
       "name": "Birch panels",
       "light": "#dcbf91",

@@ -154,6 +154,20 @@ shared views. See the [map guide](docs/dev-transit.md) and
 [pipeline and city-adaptation guide](docs/transit-pipeline.md) for source ownership,
 rebuilding, coverage checks and the configuration refactor needed for other cities.
 
+## City access
+
+`/dev/access` shows what people can reach without a car, who misses out, what would help and which
+proposed cycle links to build first, for Prince George. See the [method and how to add a
+city](docs/city-access.md), and [how it compares with the Better Places Lab's
+tools](docs/better-places-lab-comparison.md).
+
+Four more pages follow the same lab's ideas for Prince George:
+
+- `/dev/sidewalks` — where sidewalks are too steep or narrow, and main streets with none. [Guide](docs/sidewalks.md).
+- `/dev/tree-change` — trees gone, new and standing across the city, 2019 to 2024. [Guide](docs/tree-change.md).
+- `/dev/bike-parking` — where to put secure bike parking first. [Guide](docs/bike-parking.md).
+- `/dev/visits` — read what people recorded on site, and accept it or not. [Guide](docs/sidewalks.md#visits).
+
 ## Brazil infrastructure
 
 `/dev/brazil-infrastructure` plays a day of scheduled power flow along Brazil's transmission

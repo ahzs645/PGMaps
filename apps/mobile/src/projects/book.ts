@@ -326,11 +326,12 @@ export function projectBook(p: Package): Book | undefined {
   }
   if (w?.type === 'map-explorer') {
     const d = w.data,
-      locations = d.adapter === 'research-records-v1'
+      locations = d.adapter === 'research-records-v1',
+      hubs = d.adapter === 'iea-hubs-v1'
     const layer: LayerDefinition = {
       ...base,
       id: 'records',
-      data: locations ? d.baseUrl + d.files.locations : d.url,
+      data: locations ? d.baseUrl + d.files.locations : hubs ? d.baseUrl + d.files.records : d.url,
       geometry: 'point',
       circleRadius: 6,
       fillOpacity: 0.91,
@@ -366,12 +367,14 @@ export function projectBook(p: Package): Book | undefined {
       scenes: scenes.map((s) => ({ ...s, visibleLayerIds: [...overlays.map((l) => l.id), layer.id] })),
       layers: [
         ...overlays.map((l) => ({ id: l.id, label: boundary!.title })),
-        { id: layer.id, label: locations ? 'Publications by location' : 'Story pins' },
+        { id: layer.id, label: locations ? 'Publications by location' : hubs ? 'Data centre hubs' : 'Story pins' },
       ],
       workspace: { map: w.map, options: explorerOptions, layers: [...overlays, layer] },
-      notice: locations
-        ? 'Rings show the mix of publication types. Tap a group to zoom or a location to filter. A publication can have several locations.'
-        : 'Tap a pin to read its story.',
+      notice: hubs
+        ? 'Hub pins require a local IEA snapshot. Open the project in PGMaps on the web to see the infrastructure lines.'
+        : locations
+          ? 'Rings show the mix of publication types. Tap a group to zoom or a location to filter. A publication can have several locations.'
+          : 'Tap a pin to read its story.',
     }
   }
   if (p.lab) return presetBook(completeLabRecipe(p.slug, p.lab), scenes, p.slug, p.layers)

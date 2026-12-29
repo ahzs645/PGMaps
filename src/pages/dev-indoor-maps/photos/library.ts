@@ -14,6 +14,7 @@ import { readPairs, type PointPairs } from '@/lib/photoMatching/pointPairs'
 import { parseCsvRows } from '@/lib/parseCsv'
 import { storeys } from '../campusMarks'
 import { storeyElevation, storeyName, venueNames, venueOf, type Storey } from '../mapFloors'
+import { csvPlain } from '@/lib/csv'
 
 export type PhotoCamera = Pick<MatchedCamera, 'lng' | 'lat' | 'altitudeMeters' | 'bearing' | 'pitch' | 'roll' | 'hfov'>
 /** How far a camera can be relied on. Only a person sets `checked`. */
@@ -78,6 +79,8 @@ export interface LibraryPhoto {
   notes?: string
   width?: number
   height?: number
+  /** It shows all round, 360 by 180 degrees. Its camera's bearing is the middle of the picture. */
+  pano?: boolean
   camera?: PhotoCamera
   /** Where only about where it was taken is known. */
   spot?: { lng: number; lat: number }
@@ -95,10 +98,46 @@ const WORDS = ['set', 'title', 'building', 'taken', 'credit', 'notes', 'how'] as
 type Word = (typeof WORDS)[number]
 
 export const placeOf = ({ camera, spot }: Pick<LibraryPhoto, 'camera' | 'spot'>) => camera ?? spot
-export type PhotoState = PhotoCheck | 'area' | 'none'
-export const stateOf = ({ camera, spot, check }: LibraryPhoto): PhotoState =>
-  camera ? (check ?? 'rough') : spot ? 'area' : 'none'
-export const states: Record<PhotoState, string> = { ...checks, area: 'Area only', none: 'No place yet' }
+/** `how` for a camera that is only what the phone recorded: metres out, and often facing another way. */
+export const BY_PHONE = 'Recorded by the phone'
+export type PhotoState = PhotoCheck | 'phone' | 'area' | 'none'
+export const stateOf = ({ camera, spot, check, how }: LibraryPhoto): PhotoState =>
+  !camera ? (spot ? 'area' : 'none') : check && check !== 'rough' ? check : how === BY_PHONE ? 'phone' : 'rough'
+export const states: Record<PhotoState, string> = {
+  ...checks,
+  phone: 'Phone’s own place',
+  area: 'Area only',
+  none: 'No place yet',
+}
+/** Whether its camera was found some better way than by the phone. */
+export const isMatched = (photo: LibraryPhoto) => ['checked', 'good', 'rough'].includes(stateOf(photo))
+
+/** Only a camera found with care is measured from. One worked out from others is not, or their errors would add up. */
+export const isTrusted = ({ check, camera }: Pick<LibraryPhoto, 'check' | 'camera'>) =>
+  !!camera && (check === 'good' || check === 'checked')
+
+/** Whether two cameras stand and look alike: to a centimetre or so and a fiftieth of a degree, more than sums lose. */
+export function sameCamera(a: PhotoCamera | undefined, b: PhotoCamera | undefined): boolean {
+  if (!a || !b) return false
+  const turned = Math.abs(((a.bearing - b.bearing + 540) % 360) - 180)
+  return (
+    Math.abs(a.lng - b.lng) < 2e-7 &&
+    Math.abs(a.lat - b.lat) < 1e-7 &&
+    Math.abs(a.altitudeMeters - b.altitudeMeters) < 0.01 &&
+    [turned, a.pitch - b.pitch, a.roll - b.roll, a.hfov - b.hfov].every((angle) => Math.abs(angle) < 0.02)
+  )
+}
+
+/**
+ * What "I checked this place" makes of a photo, or takes back. `before` is the photo as it was when it was ticked: only
+ * a camera that was good then, and is the same still, is good again. Taking a tick back says nothing good of any other.
+ */
+export const tickedCheck = (photo: LibraryPhoto, before?: LibraryPhoto): PhotoCheck =>
+  photo.check !== 'checked'
+    ? 'checked'
+    : before?.check === 'good' && sameCamera(before.camera, photo.camera)
+      ? 'good'
+      : 'rough'
 
 /** When a photo was taken, milliseconds. A time without a zone is read alike everywhere, so the order never changes. */
 export function instantOf({ time }: Pick<LibraryPhoto, 'time'>): number | undefined {
@@ -193,6 +232,7 @@ function readPhoto(raw: unknown): (PhotoFacts & { id?: string }) | undefined {
     } catch {
       // A record with a camera that does not read still has its words.
     }
+  if (value.pano === true) facts.pano = true
   const spot = value.spot as LibraryPhoto['spot']
   if (spot && finite(spot.lng) && finite(spot.lat) && onCampus(spot)) facts.spot = { lng: spot.lng, lat: spot.lat }
   const points = readPairs(value.points)
@@ -305,7 +345,7 @@ export function readLibraryTable(text: string, ground?: (at: [number, number]) =
   const columns = head.map(columnOf)
   if (!columns.includes('name')) throw Error('The table needs a column named File, with each photo’s file name.')
   return rows.flatMap((row): PhotoFacts[] => {
-    const cell = (column: Column) => (row[columns.indexOf(column)]?.trim() ?? '').replace(/^'(?=[=+@-])/, '')
+    const cell = (column: Column) => (row[columns.indexOf(column)]?.trim() ?? '').replace(/^'(?=\s*[=+@-])/, '')
     const number = (column: Column) => {
       const value = cell(column)
       return value && Number.isFinite(Number(value)) ? Number(value) : undefined
@@ -340,15 +380,6 @@ export function readLibraryTable(text: string, ground?: (at: [number, number]) =
   })
 }
 
-const FORMULA = /^[=+@\t\r-]/
-export const quoted = (value: unknown) => {
-  // A cell that starts like a formula would run as one in a spreadsheet.
-  const text =
-    typeof value === 'string' && FORMULA.test(value) && !Number.isFinite(Number(value))
-      ? `'${value}`
-      : String(value ?? '')
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-}
 export function libraryTable(photos: readonly LibraryPhoto[]) {
   const titles = HEADINGS.map(([, [first]]) => first[0].toUpperCase() + first.slice(1))
   const rows = photos.map((photo) => {
@@ -372,9 +403,9 @@ export function libraryTable(photos: readonly LibraryPhoto[]) {
       >),
       'phone compass': photo.phone?.compass,
     }
-    return HEADINGS.map(([column]) => (typeof cells[column] === 'number' ? cells[column] : quoted(cells[column]))).join(
-      ',',
-    )
+    return HEADINGS.map(([column]) =>
+      typeof cells[column] === 'number' ? cells[column] : csvPlain(cells[column]),
+    ).join(',')
   })
   return '\uFEFF' + [titles.join(','), ...rows].join('\r\n') + '\r\n'
 }

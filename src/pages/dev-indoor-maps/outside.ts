@@ -8,8 +8,10 @@
  * A group has axes of its own on the drawing's plan: `t` metres along it, `u` to the left of that, seen from above, and
  * `h` above Floor 1. Rings run anticlockwise from above, and a wall's outside is on the right of its line.
  */
+import { runToCompletion } from '../dev-forestry-roads/cooperative'
 import type { Venue } from './mapFloors'
 import { beam, flat, type Point } from './hallFrames'
+import { PAUSE } from './pause'
 import type { Shell } from './shellFaces'
 import { kindOf, split, turned, type Point as Spot, type SurfaceKind } from './shellSurfaces'
 
@@ -411,29 +413,66 @@ const cutOf = (group: OutsideGroup, { area, from = -Infinity, to = Infinity, of 
   }
 }
 
+/** Across and along, how many squares the plan is divided in to find the cuts near a triangle. */
+const SQUARES = 64
+/** Finds the cuts whose box a triangle's reaches, in their own order. There are hundreds, for 90,000 triangles. */
+function cutFinder(cuts: readonly Cut[]) {
+  let [west, east, north, south] = [Infinity, -Infinity, Infinity, -Infinity]
+  for (const { box } of cuts) {
+    west = Math.min(west, box[0])
+    east = Math.max(east, box[1])
+    north = Math.min(north, box[2])
+    south = Math.max(south, box[3])
+  }
+  const square = (at: number, from: number, to: number) =>
+    Math.max(0, Math.min(SQUARES - 1, Math.floor(((at - from) / (to - from || 1)) * SQUARES)))
+  const squares: number[][] = Array.from({ length: SQUARES * SQUARES }, () => [])
+  /** The numbers of the squares from one corner of a box to the other. */
+  const under = (x0: number, x1: number, z0: number, z1: number) => {
+    const [left, right] = [square(x0, west, east), square(x1, west, east)]
+    const last = square(z1, north, south)
+    const found: number[] = []
+    for (let row = square(z0, north, south); row <= last; row++)
+      for (let column = left; column <= right; column++) found.push(row * SQUARES + column)
+    return found
+  }
+  for (const [k, { box }] of cuts.entries())
+    for (const one of under(box[0], box[1], box[2], box[3])) squares[one].push(k)
+  return (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => {
+    if (!(x0 < east && x1 > west && z0 < south && z1 > north)) return
+    const own = square(z0, north, south) * SQUARES + square(x0, west, east)
+    // Most triangles are in one square. For the rest, each cut once and still in order.
+    const near =
+      own === square(z1, north, south) * SQUARES + square(x1, west, east)
+        ? squares[own]
+        : [...new Set(under(x0, x1, z0, z1).flatMap((one) => squares[one]))].sort((a, b) => a - b)
+    let found: Cut[] | undefined
+    for (const k of near) {
+      const { box } = cuts[k]
+      if (x0 < box[1] && x1 > box[0] && z0 < box[3] && z1 > box[2] && y0 <= box[5] && y1 >= box[4])
+        (found ??= []).push(cuts[k])
+    }
+    return found
+  }
+}
+
 /** What the cuts leave of the triangle whose corners start at `i`, or nothing where none of them touches it. */
-function cutTriangle({ positions: p, colors, indices, walls }: Shell, cuts: Cut[], i: number) {
+function cutTriangle({ positions: p, colors, indices, walls }: Shell, find: ReturnType<typeof cutFinder>, i: number) {
+  // Nearly every triangle is clear of every cut, so nothing is made for one until a cut is near.
+  const [a0, b0, c0] = [3 * indices[i], 3 * indices[i + 1], 3 * indices[i + 2]]
+  const [x0, x1] = [Math.min(p[a0], p[b0], p[c0]), Math.max(p[a0], p[b0], p[c0])]
+  const [y0, y1] = [Math.min(p[a0 + 1], p[b0 + 1], p[c0 + 1]), Math.max(p[a0 + 1], p[b0 + 1], p[c0 + 1])]
+  const [z0, z1] = [Math.min(p[a0 + 2], p[b0 + 2], p[c0 + 2]), Math.max(p[a0 + 2], p[b0 + 2], p[c0 + 2])]
+  const near = find(x0, x1, y0, y1, z0, z1)
+  if (!near) return
   const three = indices.subarray(i, i + 3)
   const spots = [...three].map((k): Spot => [p[3 * k], p[3 * k + 1], p[3 * k + 2]])
-  const [xs, ys, zs] = [0, 1, 2].map((k) => spots.map((q) => q[k]))
-  const range = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), Math.min(...ys), Math.max(...ys)]
-  const near = cuts.filter(
-    ({ box }) =>
-      range[0] < box[1] &&
-      range[1] > box[0] &&
-      range[2] < box[3] &&
-      range[3] > box[2] &&
-      range[4] <= box[5] &&
-      range[5] >= box[4],
-  )
-  if (!near.length) return
   const [a, b, c] = spots
   const [u, v] = [b, c].map((q) => q.map((value, k) => value - a[k]))
   const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
   const rgb = (colors[3 * three[0]] << 16) | (colors[3 * three[0] + 1] << 8) | colors[3 * three[0] + 2]
-  const wall =
-    walls?.get(three[0]) ?? ([(range[0] + range[1]) / 2, (range[2] + range[3]) / 2, range[5] - range[4]] as const)
-  const kind = kindOf(rgb, Math.abs(cross[1]) / (Math.hypot(...cross) || 1), wall[2], range[4])
+  const wall = walls?.get(three[0]) ?? ([(x0 + x1) / 2, (z0 + z1) / 2, y1 - y0] as const)
+  const kind = kindOf(rgb, Math.abs(cross[1]) / (Math.hypot(...cross) || 1), wall[2], y0)
   let rest = [spots]
   let changed = false
   for (const { planes, of } of near) {
@@ -460,19 +499,28 @@ const cutsOf = (groups: readonly OutsideGroup[], look: Look) =>
   )
 
 /** What the groups' cuts leave of each triangle that they touch, by where its corners start in `indices`. */
-export function cutTriangles(shell: Shell, groups: readonly OutsideGroup[], look: Look): Map<number, Spot[][]> {
-  const cuts = cutsOf(groups, look)
+export function* cutTriangleSteps(
+  shell: Shell,
+  groups: readonly OutsideGroup[],
+  look: Look,
+): Generator<void, Map<number, Spot[][]>> {
+  const find = cutFinder(cutsOf(groups, look))
   const found = new Map<number, Spot[][]>()
   for (let i = 0; i < shell.indices.length; i += 3) {
-    const cut = cutTriangle(shell, cuts, i)
-    if (cut) found.set(i, cut.rest)
+    if (i % PAUSE === 0) yield
+    const cut = cutTriangle(shell, find, i)
+    if (!cut) continue
+    found.set(i, cut.rest)
+    if (found.size % 64 === 0) yield
   }
   return found
 }
+export const cutTriangles = (...from: Parameters<typeof cutTriangleSteps>) => runToCompletion(cutTriangleSteps(...from))
 
 /** The drawing without what the cuts take out of it. */
 function cutShell<T extends Shell>(shell: T, cuts: Cut[]): T {
   if (!cuts.length) return shell
+  const find = cutFinder(cuts)
   const { positions: p, colors, indices } = shell
   const points: number[] = []
   const tints: number[] = []
@@ -482,7 +530,7 @@ function cutShell<T extends Shell>(shell: T, cuts: Cut[]): T {
   const moved = [0, 0, 0, 0]
   const first = p.length / 3
   for (let i = 0; i < indices.length; i += 3) {
-    const cut = cutTriangle(shell, cuts, i)
+    const cut = cutTriangle(shell, find, i)
     if (!cut) next.push(indices[i], indices[i + 1], indices[i + 2])
     else
       for (const shape of cut.rest) {
@@ -527,11 +575,13 @@ export const emptyShell = (): Shell => ({
 })
 
 /** The drawing as the groups say its outside is, for one of the two looks. */
-export function withOutside<T extends Shell>(
+export const withOutside = <T extends Shell>(shell: T, groups: readonly OutsideGroup[], look: Look) =>
+  runToCompletion(withOutsideSteps(shell, groups, look))
+export function* withOutsideSteps<T extends Shell>(
   shell: T,
   groups: readonly OutsideGroup[],
   look: Look,
-): T & { own: OwnFaces } {
+): Generator<void, T & { own: OwnFaces }> {
   const base = cutShell(shell, cutsOf(groups, look))
   const first = base.positions.length / 3
   const points: number[] = []
@@ -541,7 +591,8 @@ export function withOutside<T extends Shell>(
   const standing: number[] = []
   const clear: number[] = []
   for (const group of groups)
-    for (const part of group.parts)
+    for (const part of group.parts) {
+      yield
       for (const { corners, place, look: own, material, ground } of outsideFaces(part, look)) {
         const start = first + points.length / 3
         const colour = plainLooks[own]
@@ -566,18 +617,19 @@ export function withOutside<T extends Shell>(
         }
         for (let k = 1; k + 1 < spots.length; k++) (ground ? standing : clear).push(start, start + k, start + k + 1)
       }
-  const { indices, common, solidEnd } = base
+    }
+  const { common, solidEnd } = base
+  const indices = new Uint32Array(base.indices.length + standing.length + clear.length)
+  indices.set(base.indices.subarray(0, common))
+  indices.set(standing, common)
+  indices.set(base.indices.subarray(common, solidEnd), common + standing.length)
+  indices.set(clear, solidEnd + standing.length)
+  indices.set(base.indices.subarray(solidEnd), solidEnd + standing.length + clear.length)
   return {
     ...base,
     positions: join(base.positions, points),
     colors: join(base.colors, tints),
-    indices: Uint32Array.from([
-      ...indices.subarray(0, common),
-      ...standing,
-      ...indices.subarray(common, solidEnd),
-      ...clear,
-      ...indices.subarray(solidEnd),
-    ]),
+    indices,
     common: common + standing.length,
     solidEnd: solidEnd + standing.length + clear.length,
     ...(base.rooted === undefined ? {} : { rooted: base.rooted + standing.length }),

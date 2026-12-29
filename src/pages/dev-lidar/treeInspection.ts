@@ -4,6 +4,7 @@ import { METRIC_CRS, toMetric } from '@/lib/lidar/sourceGrids'
 import type { CrownFeature, IsolatedPoint, TreeCrop, TreeIsolation } from './treeIsolation'
 import type { WorkflowOptions } from './analysisWorkflows'
 import { treeCropCSV } from './treeIsolation'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export const REVIEW_DECISIONS = [
   'unreviewed',
@@ -242,13 +243,7 @@ export function sliceOverlay(
   }
 }
 export function inPolygon(point: [number, number], polygon: [number, number][]) {
-  let inside = false
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const [x, y] = polygon[i],
-      [px, py] = polygon[j]
-    if (y > point[1] !== py > point[1] && point[0] < ((px - x) * (point[1] - y)) / (py - y) + x) inside = !inside
-  }
-  return inside
+  return pointInRing(point[0], point[1], polygon)
 }
 export function splitBySeeds(crop: TreeCrop, seeds: IsolatedPoint[], candidates: IsolatedPoint[]) {
   if (seeds.length < 2) throw Error('Pick at least two seed returns')

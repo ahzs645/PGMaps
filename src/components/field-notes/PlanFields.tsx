@@ -17,6 +17,7 @@ import { serializeNotes, type FieldNote } from '@/lib/fieldNotes/notebook'
 import { photos, album, maxPhotos } from '@/lib/fieldNotes/markup'
 import { PhotoEditor, AnswerForm, field } from './FieldEditors'
 import { FormDesigner } from './FormDesigner'
+import { toBase64 } from '@/lib/bytes'
 
 const geo = { extension: '.geojson', mime: 'application/geo+json', description: 'PGMaps field notes' }
 const json = { extension: '.json', mime: 'application/json', description: 'PGMaps field form' }
@@ -81,10 +82,7 @@ export function PlanFields({ notes, commit }: { notes: MapNote[]; commit: (notes
       fieldOnly: !photo && !form,
       decode: (data) => {
         if (!photo) return new TextDecoder().decode(data)
-        const bytes = new Uint8Array(data)
-        let s = ''
-        for (let i = 0; i < bytes.length; i += 16384) s += String.fromCharCode(...bytes.subarray(i, i + 16384))
-        return btoa(s)
+        return toBase64(data)
       },
     })
   }

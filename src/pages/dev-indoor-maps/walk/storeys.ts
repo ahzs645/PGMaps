@@ -71,6 +71,14 @@ export function outdoorsDrop(floor: Storey, x?: number, z?: number) {
   const height = block?.floors[n - 1]
   return height === undefined ? (usual[floor] ?? 0) : height - slabOf(floor)
 }
+/**
+ * About how high a floor is at a place of its drawing, over the sea: where to look for what someone set down there
+ * stands on. From the others' height, those in Building 06 were put on Floor 2.
+ */
+export function standsAt(floor: Storey, x: number, z: number) {
+  const block = floor === '3' ? blockAt(x, z) : undefined
+  return zeroOf(floor) + (block?.building === '06' ? block.floors[1] : slabOf(floor))
+}
 /** The same for the storeys inside. */
 export function storeyDrop(floor: Storey, x: number, z: number) {
   const n = order.indexOf(floor)
@@ -82,6 +90,23 @@ export function storeyDrop(floor: Storey, x: number, z: number) {
   if (!block || (block.building === '06' && n > 1)) return 0
   const height = block.floors[n - 1]
   return height === undefined ? 0 : height - slabOf(floor)
+}
+
+/**
+ * How far what is on the drawing of `name` is from where that has it, for someone on `floor`. With a height, for what is
+ * between two storeys: the drawings' flights rise 3 m, so they are drawn out to the storeys' true height.
+ */
+export function flightShift(floor: Storey, name: Storey, x: number, z: number, y?: number) {
+  const of = (storey: Storey) => (storey === floor ? 0 : storeyDrop(storey, x, z) - storeyDrop(floor, x, z))
+  const own = of(name)
+  // Floor 1 of Buildings 09 and 10 is a metre from the others'.
+  const level = (storey: Storey) => (storey === '1' && photographedAt(x, z)?.first) || slabOf(storey)
+  const [slab, all] = [level(name), storeysWith(name)]
+  if (y === undefined || Math.abs(y - slab) < 0.05) return own
+  const next = all[all.indexOf(name) + (y > slab ? 1 : -1)]
+  if (!next) return own
+  const share = Math.min(1, (y - slab) / (level(next) - slab))
+  return own + share * (of(next) - own)
 }
 
 /** One height for each cell of the plan, such as the slab under it. */

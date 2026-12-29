@@ -17,6 +17,7 @@ import {
 } from './spatialImport'
 import type { Alignment, ContextFeature, RoadProject } from './types'
 import { keepCutblockBuffers, type CutblockBuffer } from './cutblockBuffers'
+import { sha256Hex } from '@/lib/sha256'
 
 export const REFERENCE_ACCEPT = '.geojson,.json,.zip,.kml,.kmz,.shp,.shx,.dbf,.prj,.cpg,.pdf'
 const LAYER_FILE = /\.(geojson|json|zip|kml|kmz|shp)$/i
@@ -439,9 +440,7 @@ export async function readReferenceImport(picked: readonly PickedFile[], signal?
     for (const { file, path } of pdfs) {
       signal?.throwIfAborted()
       // Hash first: an identical copy is named and skipped before its JPEG tiles are decoded.
-      const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))]
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('')
+      const hash = await sha256Hex(await file.arrayBuffer())
       const copyOf = seen.get(hash)
       if (copyOf) {
         if (decoded[0]) (decoded[0].notices ??= []).push(`${path}: identical to ${copyOf}; duplicate left out.`)

@@ -1,5 +1,6 @@
 import type * as maplibregl from 'maplibre-gl'
 import { downloadBlob } from '@/lib/download'
+import { fromBase64 } from '@/lib/bytes'
 
 export type ExportFormat = 'png' | 'pngOverlay' | 'jpeg' | 'pdf'
 
@@ -13,11 +14,7 @@ function dataUrlToBlob(dataUrl: string): Blob {
   const [meta, base64] = dataUrl.split(',')
   const mimeMatch = meta.match(/data:(.*);base64/)
   const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream'
-  const binary = atob(base64)
-  const bytes = new Uint8Array(binary.length)
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index)
-  }
+  const bytes = fromBase64(base64)
   return new Blob([bytes], { type: mime })
 }
 

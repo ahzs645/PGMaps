@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { analyzeRoad } from './engine'
 import { parseProject, projectReportHtml } from './project'
 import { createRoadReportSettings } from './reportSettings'
-import { EMPTY_PROJECT_ISSUE, isCalendarDate, isoDate, issueLine, issueStamp, parseProjectIssue } from './projectIssue'
+import { EMPTY_PROJECT_ISSUE, isCalendarDate, issueLine, issueStamp, parseProjectIssue } from './projectIssue'
 import { createDemoProject, demoTerrain } from './terrain'
 
 const today = new Date(2026, 10, 9)
@@ -49,7 +49,6 @@ describe('issue stamp', () => {
     )
     expect(filled).toMatchObject({ date: '2026-10-30', dateDefaulted: false, missing: [] })
     expect(issueLine(filled, 'stated')).toBe('Rev B · Issued 2026-10-30 · Prepared by J. Smith, Northwood')
-    expect(isoDate(new Date(2026, 0, 5))).toBe('2026-01-05')
   })
 
   it('is saved in the project file and refuses a date that is not one', () => {

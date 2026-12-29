@@ -3,7 +3,7 @@ import { METRIC_PARTS } from '../constants/metricParts'
 import type { ScoreMetricKey } from '../types'
 import { getMetricFormat } from './metrics'
 import type { RegionMetricRow } from './scoring'
-import { seededRandom } from './spatialAutocorrelation'
+import { seededRandom } from '@/lib/seededRandom'
 
 export interface CorrelationStats {
   metricX: ScoreMetricKey

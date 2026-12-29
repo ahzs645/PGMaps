@@ -6,6 +6,8 @@ import type { LocalRaster } from './types'
 import type { FieldRecord } from './assessmentTools'
 import { takenAtUtc as photoTakenAtFromTags } from './photoFlight'
 import { openGeoTiffModule } from '@/lib/geotiff/geotiffModule'
+import { sha256Hex } from '@/lib/sha256'
+import { toBase64 } from '@/lib/bytes'
 
 export async function importFieldImage(
   file: File,
@@ -76,11 +78,7 @@ const FIELD_THUMB_MAX_PX = 320
 async function jpegDataUrl(canvas: HTMLCanvasElement, quality: number): Promise<string> {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality))
   if (!blob) throw new Error('This browser could not write the photo as JPEG.')
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  let binary = ''
-  // In runs: one call with every byte as an argument overflows the stack on a large picture.
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return `data:image/jpeg;base64,${btoa(binary)}`
+  return `data:image/jpeg;base64,${toBase64(await blob.arrayBuffer())}`
 }
 
 /**
@@ -147,8 +145,7 @@ export async function importLocalRaster(
   const rasters = await image.readRasters({ samples: [0], interleave: true }),
     noData = image.getGDALNoData()
   const values = Array.from(rasters as ArrayLike<number>, (v) => (!Number.isFinite(v) || v === noData ? null : v))
-  const digest = await crypto.subtle.digest('SHA-256', data),
-    sha256 = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+  const sha256 = await sha256Hex(data)
   const raster: LocalRaster = {
     id: createId('raster'),
     name: file.name.slice(0, 200),

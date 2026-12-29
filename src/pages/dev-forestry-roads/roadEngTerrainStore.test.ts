@@ -1,12 +1,13 @@
 import { IDBFactory } from 'fake-indexeddb'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { ROADENG_ORIGINAL_PRUNE_GRACE_MS, sha256Hex } from './roadEngTerrainOriginal'
+import { ROADENG_ORIGINAL_PRUNE_GRACE_MS } from './roadEngTerrainOriginal'
 import {
   hasRoadEngOriginal,
   pruneRoadEngOriginals,
   readRoadEngOriginal,
   storeRoadEngOriginal,
 } from './roadEngTerrainStore'
+import { sha256Hex } from '@/lib/sha256'
 
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory()

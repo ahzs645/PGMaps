@@ -14,6 +14,7 @@ import type { MapBounds } from '@/lib/mapApps/places'
 import type { StreetPolygon } from '@/lib/fieldNotes/streetPolygon'
 import { selectorShape } from './coverage'
 import type { LngLat, PackRequest, PackSelector } from './model'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 export const AVALANCHE_AREAS_URL = `${AVALANCHE_CANADA_API}/forecasts/${FORECAST_LANGUAGE}/areas`
 export const AVALANCHE_PRODUCTS_URL = `${AVALANCHE_CANADA_API}/forecasts/${FORECAST_LANGUAGE}/products`
@@ -91,13 +92,7 @@ export function readAvalancheRegions(areasPayload: unknown, productsPayload: unk
 const boundsOverlap = (a: MapBounds, b: MapBounds) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]
 
 function inRing([x, y]: Position, ring: Ring): boolean {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]
-    const [xj, yj] = ring[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
+  return pointInRing(x, y, ring)
 }
 
 /** Inside the outer ring and outside every hole. */

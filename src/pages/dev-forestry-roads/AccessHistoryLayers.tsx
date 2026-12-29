@@ -2,12 +2,8 @@ import { MapCircleLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import type { historicalMapFeatures } from './accessHistoryMap'
 import type { AccessHistorySelection } from './AccessHistorySelection'
+import { escapeHtml } from '@/lib/escapeHtml'
 
-const escape = (value: unknown) =>
-  String(value ?? '').replace(
-    /[&<>"']/g,
-    (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!,
-  )
 type Card = { title: string; lines: string[] }
 const text = (value: unknown) => String(value ?? '')
 const route = (p: Record<string, unknown>): Card => ({
@@ -38,7 +34,7 @@ const anchor = (p: Record<string, unknown>): Card => ({
 /** The click popup brings its own frame; the hover popup has none, so it draws the shared card. */
 const clickHtml = (card: (p: Record<string, unknown>) => Card) => (p: Record<string, unknown>) => {
   const { title, lines } = card(p)
-  return [`<strong>${escape(title)}</strong>`, ...lines.map(escape)].join('<br>')
+  return [`<strong>${escapeHtml(title)}</strong>`, ...lines.map(escapeHtml)].join('<br>')
 }
 const hoverHtml = (card: (p: Record<string, unknown>) => Card) => (p: Record<string, unknown>) =>
   mapTooltipHtml(card(p))

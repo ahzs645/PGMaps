@@ -20,6 +20,9 @@ export interface CampusSitePacket {
   buildings: { id: string; rings: Flat[][] }[]
   edges: Flat[]
   /**
+   * `unpainted` are the lines, by their place in the list, that nobody painted: the edge of a stall where a curb
+   * runs along it. They count the stalls and are not drawn. `kerbs` are the islands, on the line of their curb in
+   * `campus-curbs.json`, for the count and for the printed map.
    * `hatched` is ground between the stalls painted with stripes, where nobody parks, four corners or more, and
    * `yellow` which of them are painted yellow. `notStalls` are gaps between two lines that are no stall (a ramp in
    * the kerb), `alsoStalls` stalls with a line on one side only, each by its middle.
@@ -27,6 +30,7 @@ export interface CampusSitePacket {
   stalls: {
     lot: string
     lines: Flat[]
+    unpainted?: number[]
     area: Flat
     kerbs: Flat[]
     hatched?: Flat[]
@@ -49,6 +53,7 @@ export interface CampusSite {
     id: string
     name: string
     lines: Point[][]
+    unpainted: number[]
     area: Point[]
     kerbs: Point[][]
     hatched: Point[][]
@@ -92,10 +97,11 @@ export function readCampusSite(packet: unknown): CampusSite {
     buildings: site.buildings.map(({ id, rings }) => ({ id, parts: rings.map((part) => part.map(points)) })),
     edges: site.edges.map(points),
     lots: site.stalls.map(
-      ({ lot, lines, area, kerbs, hatched = [], yellow = [], notStalls = [], alsoStalls = [] }) => ({
+      ({ lot, lines, unpainted = [], area, kerbs, hatched = [], yellow = [], notStalls = [], alsoStalls = [] }) => ({
         id: lot,
         name: lotNames[lot] ?? 'Parking ' + lot,
         lines: lines.map(points),
+        unpainted,
         area: points(area),
         kerbs: kerbs.map(points),
         hatched: hatched.map(points),
@@ -144,7 +150,7 @@ export function hatchLines(ring: readonly Point[]): Point[][] {
   return [[...ring, ring[0]], ...stripes]
 }
 
-/** Every lot's painted lines, kerbs and stripes. */
+/** Every lot's painted lines and stripes. Its curbs are drawn by `curbPieces.ts`. */
 export const stallLines = (
   site: CampusSite,
   /** Lots to leave out, by id. */
@@ -153,7 +159,7 @@ export const stallLines = (
   type: 'FeatureCollection',
   features: site.lots
     .filter(({ id }) => !without?.has(id))
-    .flatMap(({ id, name, lines, kerbs, hatched, yellow }) => {
+    .flatMap(({ id, name, lines, unpainted, hatched, yellow }) => {
       const stripes = (isYellow: boolean) =>
         hatched.filter((_, i) => yellow.includes(i) === isYellow).flatMap((patch) => hatchLines(patch))
       const feature = (isYellow: boolean, drawn: Point[][]) => ({
@@ -165,7 +171,7 @@ export const stallLines = (
           coordinates: drawn.map((line) => line.map((point) => siteToMap(site, point))),
         },
       })
-      const own = feature(false, [...lines, ...kerbs, ...stripes(false)])
+      const own = feature(false, [...lines.filter((_, i) => !unpainted.includes(i)), ...stripes(false)])
       return yellow.length ? [own, feature(true, stripes(true))] : [own]
     }),
 })

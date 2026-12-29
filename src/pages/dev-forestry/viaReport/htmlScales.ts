@@ -8,7 +8,7 @@
  * one bar per class on a 0-30% axis, and a grid of class letters on solid class colours with white rules between
  * classes. Rating tables print as ruled forms with a shaded header and the marked cell ticked.
  */
-import { escapeHtml as e } from '@/branding/presentation'
+import { escapeHtml as e } from '@/lib/escapeHtml'
 
 import type { ReportBlock } from './model'
 

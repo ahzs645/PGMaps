@@ -11,6 +11,7 @@ import { runFigures } from '../runFigures'
 import { runExistingBasis } from '../existingBasis'
 import type { AnalysisResult, TargetPolygon } from '../types'
 import { bearingDegrees, haversineMeters, polygonBounds } from '../visibility'
+import { sha256Hex } from '@/lib/sha256'
 export type FormMetadata = {
   district?: string
   licensee?: string
@@ -173,10 +174,6 @@ export function reviewAdjustment(x: number | null, review?: FormReview) {
   const retention = review.retentionAlreadyNetted ? 0 : review.retention
   const y = design + review.roads + retention
   return { design, roads: review.roads, retention, y, adjusted: x * (1 + 0.14 * y) }
-}
-export async function sha256(data: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(data).buffer)
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 function entries(dictionary: string) {
   return dictionary.trim().slice(2, -2).trim()
@@ -468,7 +465,7 @@ function planStream(request: ExportRequest) {
   return s
 }
 export async function exportFs1252(request: ExportRequest): Promise<Uint8Array> {
-  if (request.template.byteLength !== m.byteLength || (await sha256(request.template)) !== m.sha256)
+  if (request.template.byteLength !== m.byteLength || (await sha256Hex(request.template)) !== m.sha256)
     throw new Error(
       'The FS1252 template does not match the verified 2008/04 template. Export stopped rather than filling the wrong form.',
     )
@@ -485,7 +482,7 @@ export async function exportFs1252(request: ExportRequest): Promise<Uint8Array> 
     throw new Error('Choose 1-30 valid assessment stations.')
   if (!Number.isFinite(Date.parse(request.generatedAt))) throw new Error('Invalid export date.')
   request = { ...request, stationIndices: indices }
-  const inputDigest = await sha256(encoder.encode(request.result.inputSignature))
+  const inputDigest = await sha256Hex(encoder.encode(request.result.inputSignature))
   const appended: Array<{ id: number; bytes: Uint8Array }> = []
   let next = m.size
   const add = (body: string | Uint8Array) => {

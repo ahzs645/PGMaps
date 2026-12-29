@@ -1,5 +1,7 @@
 import type { StoryMove } from '@/lib/mapApps/storyNavigation'
+import { openingOrder, type ResultOrder } from '@/lib/mapApps/resultOrder'
 import { evAreaLink } from './evAreas'
+import { waterAreaLink } from './useWater'
 import { DEFAULT_YEAR, writeDroughtRange } from '@/maps/drought/constants'
 import {
   CENSUS_LINK_METRICS,
@@ -9,6 +11,7 @@ import {
   readDroughtLink,
   readExplorerLink,
   readFoodLink,
+  readWaterLink,
   writeAssessmentLink,
 } from '@/lib/mapApps/mapLinks'
 import { applyLitterWeights } from './litter'
@@ -227,7 +230,7 @@ export function useMapWorkspace({
   const [requestedGuide, setRequestedGuide] = useState<string>()
   const [requestedRecord, setRequestedRecord] = useState<{ area: string; place: Place }>()
   const [selectionId, bumpSelection] = useState(0)
-  const [ordering, setOrdering] = useState<'original' | 'gps' | 'center'>('original')
+  const [ordering, setOrdering] = useState<ResultOrder>()
   const [contrast, setContrast] = useState(false)
   const [highlight, setHighlight] = useState<Place>()
   const [tool, setTool] = useState<MapTool>()
@@ -330,7 +333,7 @@ export function useMapWorkspace({
   }, [panel, projectPreview])
   function resetFilters() {
     setMatchesAtPoint([])
-    setOrdering('original')
+    setOrdering(undefined)
     setQuery('')
     setProjectFolder('')
     setHighlight(undefined)
@@ -551,6 +554,13 @@ export function useMapWorkspace({
       reference.select(
         referenceLevels.find((level) => level === params.get('evLevel')),
         'ev',
+      )
+    }
+    if (external && id === 'water' && selectionQuery) {
+      const { areas } = readWaterLink(new URLSearchParams(selectionQuery))
+      reference.select(
+        referenceLevels.find((level) => level === areas),
+        'water',
       )
     }
     if (external) {
@@ -821,7 +831,7 @@ export function useMapWorkspace({
     () => (current && filter ? available.filter((p) => matches(p, filter)) : available),
     [current, filter, available],
   )
-  const reference = useBoundaries(active, !offline && readExplore, matching)
+  const reference = useBoundaries(active, !offline && readExplore, matching, extras.water?.shown)
   const results = reference.ev?.results ?? matching
   // A layer that only opens hidden is still kept in a download; one someone turned off is not.
   const kept = useMemo(
@@ -1121,6 +1131,7 @@ export function useMapWorkspace({
     const link = extras.webLink(baseHref(place), hidden, colourChoice)
     if (lab) return lab.link(link)
     if (active === 'ev' && reference.displayed) return evAreaLink(link, reference.displayed)
+    if (active === 'water' && reference.displayed) return waterAreaLink(link, reference.displayed)
     if (extras.walkability) return extras.walkability.webLink(link, choice)
     if (active === 'canue' && colourChoice?.kind === 'canueData') {
       const page = new URL(link)
@@ -1253,7 +1264,7 @@ export function useMapWorkspace({
     tools: current && (!offline || offline.records > 0) && !pending && !error ? availableTools : undefined,
     openTool,
     tool,
-    ordering,
+    ordering: ordering ?? openingOrder(active),
     setOrdering,
     openShared: (view: MapCamera) => {
       setMiniMap(undefined)
@@ -1275,7 +1286,7 @@ export function useMapWorkspace({
             highlight &&
             (results.includes(highlight) ||
               active === 'parcelmap' ||
-              reference.ev?.areas.includes(highlight) ||
+              reference.counted?.areas.includes(highlight) ||
               (canueGrid && highlight.layer.startsWith('CANUE · ')))
           ? highlight
           : undefined,

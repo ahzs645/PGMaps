@@ -31,6 +31,51 @@ export const MAP_EXPERIENCES: MapExperience[] = [
     tags: ['government', 'air monitoring', 'aqhi', 'pollutants', 'data streams', 'catalog'],
   },
   {
+    id: 'city-access',
+    title: 'City access',
+    description:
+      'Who in Prince George can reach shops, a doctor, schools, campuses and jobs without a car, what would help, which proposed cycle links to build first, and how many ride each bus route.',
+    path: '/dev/access',
+    stage: 'lab',
+    tags: ['access', 'equity', 'bus', 'ridership', 'jobs', 'cycling', 'walking', 'services', 'prince george'],
+  },
+  {
+    id: 'visits',
+    title: 'Visits',
+    description:
+      'Read the curb and tree visits people bring back from PGMaps Field, accept or reject each one, and save the list the Sidewalks and Tree change maps use.',
+    path: '/dev/visits',
+    stage: 'lab',
+    tags: ['field', 'visits', 'review', 'curbs', 'trees', 'prince george'],
+  },
+  {
+    id: 'bike-parking',
+    title: 'Bike parking',
+    description:
+      'Where secure bike parking would serve the most doors downtown, at UNBC, at CNC and at the hospital in Prince George, in stages.',
+    path: '/dev/bike-parking',
+    stage: 'lab',
+    tags: ['cycling', 'bike parking', 'downtown', 'unbc', 'cnc', 'hospital', 'prince george'],
+  },
+  {
+    id: 'sidewalks',
+    title: 'Sidewalks',
+    description:
+      'How steep and how wide each Prince George sidewalk is for a wheelchair, power chair, stroller or walker, where main streets and bus stops have none, and the missing curb ramps, cross slopes and obstacles the city’s 2017 survey found.',
+    path: '/dev/sidewalks',
+    stage: 'lab',
+    tags: ['sidewalks', 'accessibility', 'wheelchair', 'slope', 'curbs', 'walking', 'prince george'],
+  },
+  {
+    id: 'tree-change',
+    title: 'Tree change',
+    description:
+      'Which trees stood, went and came in South Fort George, Prince George, between LiDAR surveys in 2019 and 2024, and the share of land under canopy.',
+    path: '/dev/tree-change',
+    stage: 'lab',
+    tags: ['trees', 'canopy', 'lidar', 'urban forest', 'change', 'prince george'],
+  },
+  {
     id: 'isochrone',
     title: 'Walking distance',
     description:

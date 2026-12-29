@@ -81,6 +81,7 @@ import {
   terrainSlopeColor,
 } from './terrainDisplay'
 import type { Alignment, Coordinate, RoadAnalysis, RoadStation, TerrainSource, TerrainMetadata } from './types'
+import { pointInRing } from '@/lib/geo/pointInRing'
 
 const NO_FACES: Face[] = []
 const radians = Math.PI / 180
@@ -1625,15 +1626,8 @@ export function TerrainPreview({
                         )
                         .reverse()
                         .find((face) => {
-                          const points = face.vertices.map(project)
-                          let inside = false
-                          for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-                            const a = points[i],
-                              b = points[j]
-                            if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x)
-                              inside = !inside
-                          }
-                          return inside
+                          const outline = face.vertices.map(project).map((p) => [p.x, p.y])
+                          return pointInRing(x, y, outline)
                         })
                       if (picked?.station !== undefined) onStation(picked.station)
                     }}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { readWaterLink, writeWaterLink } from '@/lib/mapApps/mapLinks'
+import { readWaterLink, writeWaterAreas, writeWaterLink } from '@/lib/mapApps/mapLinks'
 import { inSpan, TO_DATE, writeTimelineLink } from '@/lib/mapApps/mapTimelines'
 import { useTimelineView } from '@/lib/mapApps/useTimelineView'
 import type { Place } from '@/lib/mapApps/places'
@@ -12,6 +12,8 @@ import { openSpan, timelineLink, type TimelineControl, type TimelineModel } from
 
 export type WaterView = 'facilities' | 'notices'
 type Notices = Awaited<ReturnType<typeof readNoticeSites>>
+/** The areas shaded are the workspace's own choice, so they join the link after the map's settings. */
+export const waterAreaLink = (url: string, level: string) => withParams(url, (params) => writeWaterAreas(params, level))
 const flip = <T>(items: T[], item: T) => (items.includes(item) ? items.filter((x) => x !== item) : [...items, item])
 function tally<T extends string>(values: readonly T[]) {
   const counts = new Map<T, number>()

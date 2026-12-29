@@ -11,6 +11,7 @@ import {
 import type { HazardRating, HazardStatsAtDate, RestaurantWithStats, TimelineStats, VisualizationMode } from './types'
 import type { CrimeIncident } from '@/maps/pgdata/types'
 import { FOOD_VIOLATION_BUCKETS, type FoodViolationBucket } from './violationBuckets'
+import { haversineKm } from '@/lib/geo'
 
 export { FOOD_VIOLATION_BUCKETS, type FoodViolationBucket }
 
@@ -141,23 +142,12 @@ export interface FoodCrimeRankingOptions {
   referenceDate?: Date
 }
 
-function haversineMeters(aLatitude: number, aLongitude: number, bLatitude: number, bLongitude: number) {
-  const earthRadiusMeters = 6_371_000
-  const radians = (degrees: number) => (degrees * Math.PI) / 180
-  const latitudeDelta = radians(bLatitude - aLatitude)
-  const longitudeDelta = radians(bLongitude - aLongitude)
-  const a =
-    Math.sin(latitudeDelta / 2) ** 2 +
-    Math.cos(radians(aLatitude)) * Math.cos(radians(bLatitude)) * Math.sin(longitudeDelta / 2) ** 2
-  return 2 * earthRadiusMeters * Math.asin(Math.sqrt(a))
-}
-
 function isWithinRadius(latitude: number, longitude: number, incident: CrimeIncident, radiusMeters: number) {
   const latitudeDelta = radiusMeters / 111_320
   const longitudeDelta = radiusMeters / (111_320 * Math.max(0.2, Math.cos((latitude * Math.PI) / 180)))
   if (Math.abs(incident.latitude - latitude) > latitudeDelta) return false
   if (Math.abs(incident.longitude - longitude) > longitudeDelta) return false
-  return haversineMeters(latitude, longitude, incident.latitude, incident.longitude) <= radiusMeters
+  return haversineKm(latitude, longitude, incident.latitude, incident.longitude) * 1000 <= radiusMeters
 }
 
 function lowerBurdenPercentile(value: number, values: number[]) {

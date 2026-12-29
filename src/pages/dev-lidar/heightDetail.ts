@@ -2,6 +2,7 @@ import type { Map, ImageSource } from 'maplibre-gl'
 import { HEATMAP_COLORS } from './canopyHeatmaps'
 import { readSourceGrid, sourceCell, sourceValue, toMetric, type SourceGrid } from '@/lib/lidar/sourceGrids'
 import detailUrl from './height-detail.generated.json?url'
+import { fromBase64 } from '@/lib/bytes'
 export const DETAIL_LAYER = 'canopy-height-native-detail'
 export interface HeightDetail {
   schema_version: number
@@ -49,7 +50,7 @@ export function loadHeightDetail(base: string, sourceHash: string) {
         grid.bounds.some((v, i) => Math.abs(v - metadata.grid.bounds[i]) > 1e-7)
       )
         throw Error('Native-height grid mismatch')
-      const mask = Uint8Array.from(atob(metadata.mask_base64), (c) => c.charCodeAt(0))
+      const mask = fromBase64(metadata.mask_base64)
       if (mask.length !== Math.ceil((grid.width * grid.height) / 8)) throw Error('Native-height mask length mismatch')
       const canvas = document.createElement('canvas')
       canvas.width = grid.width

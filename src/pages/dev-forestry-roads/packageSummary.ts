@@ -27,6 +27,7 @@ import { SLOPE_SHEET_CHECK, type SlopeSheetCheck } from './slopeSheetCheck'
 import { rangeTotals, type RangeLevel, type RoadEstimateRange } from './estimateRange'
 import type { RoadAnalysis, TerrainMetadata } from './types'
 import { terrainResolution } from './tinGround'
+import { escapeHtml } from '@/lib/escapeHtml'
 
 export interface SummaryRoad {
   name: string
@@ -72,8 +73,6 @@ export interface SummaryInput {
   omitted: string[]
 }
 
-const escape = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 const number = (value: number, digits = 0) =>
   value.toLocaleString('en-CA', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 const money = (value: number | null) => (value === null || !Number.isFinite(value) ? '—' : `$${number(value)}`)
@@ -191,14 +190,14 @@ function rangeSection(roads: readonly RoadFigures[], estimate: EstimateSettings)
   }
   const rows = ranged.map(
     (r) =>
-      `<tr><td>${escape(r.name)}</td><td>${money(r.range!.asIs.estimate)}</td>${LEVELS.map((l) => `<td>${cell(r, l)}</td>`).join('')}</tr>`,
+      `<tr><td>${escapeHtml(r.name)}</td><td>${money(r.range!.asIs.estimate)}</td>${LEVELS.map((l) => `<td>${cell(r, l)}</td>`).join('')}</tr>`,
   )
   const total = single
     ? ''
     : `<tr><th>All roads</th><th>${money(ranged.reduce((t, r) => t + r.range!.asIs.estimate, 0))}</th>${LEVELS.map((l) => `<th>${totals[l] === null ? '—' : money(totals[l])}</th>`).join('')}</tr>`
   const did = ranged.map(
     (r) =>
-      `<li>${escape(
+      `<li>${escapeHtml(
         `${r.name}: ${LEVELS.map((l) => {
           const s = r.range![l]
           return `${LEVEL_NAMES[l]}, ${s.error ? `not built (${s.error})` : s.changes.join('; ')}${s.completePercent !== null && s.completePercent < 99.95 ? ` (${number(s.completePercent, 1)}% of sections close)` : ''}`
@@ -227,9 +226,9 @@ function rangeSection(roads: readonly RoadFigures[], estimate: EstimateSettings)
         ? `Surplus cut to take away on roads that price no haul (${surplus}) has no end-haul price: enter a rate to include it.`
         : `Surplus cut on roads that price no haul (${surplus}) is priced at ${money(range.endHaulRate)}/m³ end haul.`,
     )
-  return `<h2>Estimate range</h2><p>${escape(
+  return `<h2>Estimate range</h2><p>${escapeHtml(
     'Each road priced three ways on copies of it; its own estimate is unchanged. Low: the 1:1 fill wherever it closes a section, and the longer reach that closes the rest. Medium: each stretch’s leading fix in Review (full bench on ground of 60% or more, else the 1:1 fill, else the reach). High: every fill stretch full-benched, and the stretches a slope sheet shows steeper. The as-imported estimate leaves out the sections that do not close, so every level can sit above it.',
-  )}</p><table><thead><tr>${head.map((h) => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}${total}</tbody></table><p>${escape(notes.join(' '))}</p><ul>${did.join('')}</ul>`
+  )}</p><table><thead><tr>${head.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}${total}</tbody></table><p>${escapeHtml(notes.join(' '))}</p><ul>${did.join('')}</ul>`
 }
 
 const chainageText = (chainage: number) => labelStation(chainage, 0)
@@ -250,7 +249,7 @@ function slopeSheetSection(roads: readonly RoadFigures[], settings: ReportPackag
     const check = r.slopeSheet?.check
     if (!r.slopeSheet) return ''
     if (!check)
-      return `<tr><td>${escape(r.name)}</td><td>Not on the sheet</td><td></td><td></td><td></td>${range ? '<td></td><td></td>' : ''}</tr>`
+      return `<tr><td>${escapeHtml(r.name)}</td><td>Not on the sheet</td><td></td><td></td><td></td>${range ? '<td></td><td></td>' : ''}</tr>`
     const stretches = check.stretches.length
       ? check.stretches
           .map(
@@ -265,9 +264,9 @@ function slopeSheetSection(roads: readonly RoadFigures[], settings: ReportPackag
       : !check.stretches.length
         ? '<td>—</td><td>—</td>'
         : !high || 'error' in high
-          ? `<td colspan="2">${escape(high && 'error' in high ? high.error : 'Not priced')}</td>`
+          ? `<td colspan="2">${escapeHtml(high && 'error' in high ? high.error : 'Not priced')}</td>`
           : `<td>${money(r.estimate + (r.slopeSheet.addsToEstimate ?? 0))}</td><td>${money(r.slopeSheet.addsToEstimate ?? 0)}</td>`
-    return `<tr><td>${escape(r.name)}</td><td>${number(check.coveredLengthM)} of ${number(check.roadLengthM)} m</td><td>${number(check.sheetSteepPercent)}%</td><td>${number(check.terrainSteepPercent)}%</td><td>${escape(stretches)}</td>${highCells}</tr>`
+    return `<tr><td>${escapeHtml(r.name)}</td><td>${number(check.coveredLengthM)} of ${number(check.roadLengthM)} m</td><td>${number(check.sheetSteepPercent)}%</td><td>${number(check.terrainSteepPercent)}%</td><td>${escapeHtml(stretches)}</td>${highCells}</tr>`
   })
   const changes = range
     ? roads.flatMap((r) => {
@@ -276,11 +275,11 @@ function slopeSheetSection(roads: readonly RoadFigures[], settings: ReportPackag
       })
     : []
   const haulPriced = roads.some((r) => r.slopeSheet?.highCase && !('error' in r.slopeSheet.highCase) && !r.baseOnly)
-  return `<h2>Slope sheet check</h2><p>${escape(
+  return `<h2>Slope sheet check</h2><p>${escapeHtml(
     `${sheet ? `${sheet}, ` : ''}read as the share of a ±${SLOPE_SHEET_CHECK.stripHalfWidthM} m strip along each road that it prints at ${SLOPE_SHEET_CHECK.steepPercent}% or steeper, against the same share on the ground the estimate was calculated from. A stretch is named where the sheet shows ${SLOPE_SHEET_CHECK.flagPoints} points more over ${SLOPE_SHEET_CHECK.intervalM} m. The sheet's JPEG classes are area estimates (about 9–12%), and it is evidence beside the estimate, never an input to it.`,
-  )}</p><table><thead><tr>${head.map((h) => `<th>${escape(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>${
+  )}</p><table><thead><tr>${head.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>${
     range
-      ? `<p>${escape(
+      ? `<p>${escapeHtml(
           `The high case benches those stretches into the hill on a copy of each road and prices it the way the estimate is priced; the estimate itself is unchanged. It is measured on the estimate's own terrain, so where the ground is as steep as the sheet shows the bench goes deeper: a floor under the steep-ground cost, not its ceiling. ${haulPriced ? 'Where a road prices haul, the surplus cut goes to end haul at its rates; elsewhere it is priced as excavation only.' : 'No road prices haul, so the surplus cut is priced as excavation only and its end haul is not priced.'}${changes.length ? ` ${changes.join(' ')}` : ''}`,
         )}</p>`
       : ''
@@ -291,7 +290,7 @@ function slopeSheetSection(roads: readonly RoadFigures[], settings: ReportPackag
 function drainageNote(roads: readonly RoadFigures[]) {
   const held = roads.filter((r) => r.drainage)
   if (!held.length) return ''
-  return `<p data-drainage-allowance>${escape(
+  return `<p data-drainage-allowance>${escapeHtml(
     `Not in these figures: the route search’s drainage allowance, until culverts are placed. ${held
       .map(
         (r) =>
@@ -311,7 +310,7 @@ function baseOnlyNote(roads: readonly RoadFigures[]) {
         ? 'This road has'
         : 'These roads have'
       : `${base.map((r) => r.name).join(', ')} ${base.length === 1 ? 'has' : 'have'}`
-  return `<p>${escape(
+  return `<p>${escapeHtml(
     `${who} no engineering inputs, so ${base.length === 1 && roads.length === 1 ? 'its estimate is' : 'the estimate is'} cut, fill, surfacing and clearing at the project's rates, plus any crossing estimate. Haul, borrow, waste, culverts, site preparation, mobilization and contingency are not priced.`,
   )}</p>`
 }
@@ -357,10 +356,10 @@ export function tilesSvg(tiles: [string, string][]) {
       const label = tile.label.lines
         .map(
           (line, k) =>
-            `<text x="${(x + pad).toFixed(1)}" y="${(y + 43 + k * tile.label.size * LABEL_LINE_HEIGHT).toFixed(1)}" font-size="${tile.label.size.toFixed(1)}" fill="#4b5563">${escape(line)}</text>`,
+            `<text x="${(x + pad).toFixed(1)}" y="${(y + 43 + k * tile.label.size * LABEL_LINE_HEIGHT).toFixed(1)}" font-size="${tile.label.size.toFixed(1)}" fill="#4b5563">${escapeHtml(line)}</text>`,
         )
         .join('')
-      return `<rect x="${x.toFixed(1)}" y="${y}" width="${tileW.toFixed(1)}" height="${rowHeight[r]}" rx="3" fill="#f3f5f7"/><text x="${(x + pad).toFixed(1)}" y="${y + 25}" font-size="${tile.valueSize.toFixed(1)}" font-weight="700" fill="#1d232a">${escape(tile.value)}</text>${label}`
+      return `<rect x="${x.toFixed(1)}" y="${y}" width="${tileW.toFixed(1)}" height="${rowHeight[r]}" rx="3" fill="#f3f5f7"/><text x="${(x + pad).toFixed(1)}" y="${y + 25}" font-size="${tile.valueSize.toFixed(1)}" font-weight="700" fill="#1d232a">${escapeHtml(tile.value)}</text>${label}`
     })
     .join('')
   const height = rowTop[rows - 1] + rowHeight[rows - 1]
@@ -381,7 +380,7 @@ function costChartSvg(roads: readonly RoadFigures[], contingency: boolean) {
     .map((g, i) => {
       const x = (i % 4) * 190,
         y = Math.floor(i / 4) * 16
-      return `<rect x="${x}" y="${y + 2}" width="10" height="10" fill="${g.colour}"/><text x="${x + 15}" y="${y + 11}" font-size="10" fill="#1d232a">${escape(g.label)}</text>`
+      return `<rect x="${x}" y="${y + 2}" width="10" height="10" fill="${g.colour}"/><text x="${x + 15}" y="${y + 11}" font-size="10" fill="#1d232a">${escapeHtml(g.label)}</text>`
     })
     .join('')
   const bars = roads
@@ -399,7 +398,7 @@ function costChartSvg(roads: readonly RoadFigures[], contingency: boolean) {
         })
         .join('')
       const perKm = r.lengthM > 0 ? ` · ${money(r.estimate / (r.lengthM / 1000))}/km` : ''
-      return `<text x="0" y="${y + 13}" font-size="10.5" fill="#1d232a">${escape(r.name.slice(0, 26))}</text>${parts}<text x="${(x + 6).toFixed(1)}" y="${y + 13}" font-size="10.5" fill="#1d232a">${money(r.estimate)}${perKm}</text>`
+      return `<text x="0" y="${y + 13}" font-size="10.5" fill="#1d232a">${escapeHtml(r.name.slice(0, 26))}</text>${parts}<text x="${(x + 6).toFixed(1)}" y="${y + 13}" font-size="10.5" fill="#1d232a">${money(r.estimate)}${perKm}</text>`
     })
     .join('')
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${top + roads.length * 26}" role="img" aria-label="Estimate by road and cost category" data-summary="cost-chart">${legend}${bars}</svg>`
@@ -549,11 +548,11 @@ export function packageSummaryHtml(input: SummaryInput): string {
   ].filter(Boolean)
   const parts: string[] = []
   parts.push(
-    `<h1>${escape(input.projectName)}</h1><p>${escape(
+    `<h1>${escapeHtml(input.projectName)}</h1><p>${escapeHtml(
       single
         ? `Road summary: ${roads[0].name}`
         : `Road summary: ${roads.length} roads (${roads.map((r) => r.name).join(', ')})`,
-    )}</p>${input.stamp.map((line) => `<p>${escape(line)}</p>`).join('')}`,
+    )}</p>${input.stamp.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}`,
   )
   if (show('figures') || show('grades')) {
     const tiles: [string, string][] = []
@@ -592,7 +591,7 @@ export function packageSummaryHtml(input: SummaryInput): string {
   if (show('findings')) {
     const findings = summaryFindings(roads, input)
     if (findings.length)
-      parts.push(`<h2>Findings</h2><ul>${findings.map((f) => `<li>${escape(f)}</li>`).join('')}</ul>`)
+      parts.push(`<h2>Findings</h2><ul>${findings.map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>`)
   }
   if (show('roads')) {
     const grades = show('grades')
@@ -608,7 +607,7 @@ export function packageSummaryHtml(input: SummaryInput): string {
       ...(grades ? ['Average grade', 'Steepest grade'] : []),
     ]
     const row = (r: RoadFigures) => [
-      escape(r.name),
+      escapeHtml(r.name),
       number(r.lengthM),
       number(r.cutM3),
       number(r.fillM3),
@@ -650,7 +649,7 @@ export function packageSummaryHtml(input: SummaryInput): string {
     const all = (k: keyof EngineeringCosts) => money(roads.reduce((s, r) => s + (r.costs?.[k] ?? 0), 0))
     const line = (label: string, k: keyof EngineeringCosts, strong = false) => {
       const tag = strong ? 'th' : 'td'
-      const rate = withRates ? `<${tag}>${k === 'subtotal' || k === 'total' ? '' : escape(rateOf(k))}</${tag}>` : ''
+      const rate = withRates ? `<${tag}>${k === 'subtotal' || k === 'total' ? '' : escapeHtml(rateOf(k))}</${tag}>` : ''
       return `<tr><${tag}>${label}</${tag}>${rate}${roads.map((r) => `<${tag}>${cell(r, k)}</${tag}>`).join('')}${single ? '' : `<${tag}>${all(k)}</${tag}>`}</tr>`
     }
     const pct = share === null ? '' : ` (${number(share, share % 1 ? 1 : 0)}%)`
@@ -662,7 +661,7 @@ export function packageSummaryHtml(input: SummaryInput): string {
     const withRates = input.roads.some((r) => r.rates && Object.keys(r.rates).length)
     parts.push(
       `<h2>Cost breakdown (CAD)</h2><table><thead><tr><th>Item</th>${withRates ? '<th>Rate assumed</th>' : ''}${roads
-        .map((r) => `<th>${escape(r.name)}</th>`)
+        .map((r) => `<th>${escapeHtml(r.name)}</th>`)
         .join('')}${single ? '' : '<th>All roads</th>'}</tr></thead><tbody>${keys
         .map(([k, label]) => line(label, k))
         .join('')}${
@@ -681,8 +680,8 @@ export function packageSummaryHtml(input: SummaryInput): string {
       .map((road) => {
         const rows = (road.review ?? []).filter((r) => r.state === 'attention')
         if (!rows.length) return ''
-        return `${single ? '' : `<h3>${escape(road.name)}</h3>`}<ul>${rows
-          .map((r) => `<li>${escape(`${r.check}: ${r.result}`)}</li>`)
+        return `${single ? '' : `<h3>${escapeHtml(road.name)}</h3>`}<ul>${rows
+          .map((r) => `<li>${escapeHtml(`${r.check}: ${r.result}`)}</li>`)
           .join('')}</ul>`
       })
       .join('')
@@ -693,17 +692,17 @@ export function packageSummaryHtml(input: SummaryInput): string {
       `<h2>In this package</h2>${
         input.contents.length
           ? `<ul>${input.contents
-              .map((c) => `<li>${escape(c.label)}${c.page === null ? '' : `, page ${c.page}`}</li>`)
+              .map((c) => `<li>${escapeHtml(c.label)}${c.page === null ? '' : `, page ${c.page}`}</li>`)
               .join('')}</ul>`
           : ''
       }${
         input.appendices.length
-          ? `<p>Appendices, each a separate PDF: ${escape(input.appendices.map((a) => `${a.filename} (${a.title})`).join('; '))}.</p>`
+          ? `<p>Appendices, each a separate PDF: ${escapeHtml(input.appendices.map((a) => `${a.filename} (${a.title})`).join('; '))}.</p>`
           : ''
-      }${input.omitted.length ? `<p>Left out: ${escape(input.omitted.join(', '))}.</p>` : ''}`,
+      }${input.omitted.length ? `<p>Left out: ${escapeHtml(input.omitted.join(', '))}.</p>` : ''}`,
     )
   }
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape(input.projectName)} · summary</title><style>body{font:13px/1.45 Inter,Arial,sans-serif;color:#1d232a;max-width:960px;margin:24px auto;padding:0 20px}h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:20px 0 6px;border-bottom:1px solid #d1d5db;padding-bottom:4px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{text-align:right;padding:4px 6px;border-bottom:1px solid #e3e6ea}th:first-child,td:first-child{text-align:left}th{background:#eef2f5}svg{width:100%;height:auto;margin:6px 0}</style></head><body data-package-summary>${parts.join('')}</body></html>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(input.projectName)} · summary</title><style>body{font:13px/1.45 Inter,Arial,sans-serif;color:#1d232a;max-width:960px;margin:24px auto;padding:0 20px}h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:20px 0 6px;border-bottom:1px solid #d1d5db;padding-bottom:4px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{text-align:right;padding:4px 6px;border-bottom:1px solid #e3e6ea}th:first-child,td:first-child{text-align:left}th{background:#eef2f5}svg{width:100%;height:auto;margin:6px 0}</style></head><body data-package-summary>${parts.join('')}</body></html>`
 }
 
 /** The findings the preliminary estimate prints: the range, the slope sheet, what is known, the terrain. */
@@ -732,13 +731,13 @@ export function estimateHtml(input: SummaryInput): string {
   ]
   const findings = summaryFindings(roads, input).filter((f) => ESTIMATE_FINDINGS.test(f))
   const parts = [
-    `<h1>${escape(input.projectName)}</h1><p>${escape(
+    `<h1>${escapeHtml(input.projectName)}</h1><p>${escapeHtml(
       `Preliminary estimate: ${roads.length === 1 ? roads[0].name : `${roads.length} roads (${roads.map((r) => r.name).join(', ')})`}`,
-    )}</p>${input.stamp.map((line) => `<p>${escape(line)}</p>`).join('')}`,
+    )}</p>${input.stamp.map((line) => `<p>${escapeHtml(line)}</p>`).join('')}`,
     tilesSvg(tiles),
-    findings.length ? `<h2>Findings</h2><ul>${findings.map((f) => `<li>${escape(f)}</li>`).join('')}</ul>` : '',
+    findings.length ? `<h2>Findings</h2><ul>${findings.map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>` : '',
     ranged.length ? rangeSection(roads, input.estimate ?? {}) : '<p>No road has calculated results to price.</p>',
     drainageNote(roads),
   ]
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape(input.projectName)} · preliminary estimate</title><style>body{font:13px/1.45 Inter,Arial,sans-serif;color:#1d232a;max-width:960px;margin:24px auto;padding:0 20px}h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:20px 0 6px;border-bottom:1px solid #d1d5db;padding-bottom:4px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{text-align:right;padding:4px 6px;border-bottom:1px solid #e3e6ea}th:first-child,td:first-child{text-align:left}th{background:#eef2f5}svg{width:100%;height:auto;margin:6px 0}</style></head><body data-package-summary>${parts.join('')}</body></html>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(input.projectName)} · preliminary estimate</title><style>body{font:13px/1.45 Inter,Arial,sans-serif;color:#1d232a;max-width:960px;margin:24px auto;padding:0 20px}h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:20px 0 6px;border-bottom:1px solid #d1d5db;padding-bottom:4px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{text-align:right;padding:4px 6px;border-bottom:1px solid #e3e6ea}th:first-child,td:first-child{text-align:left}th{background:#eef2f5}svg{width:100%;height:auto;margin:6px 0}</style></head><body data-package-summary>${parts.join('')}</body></html>`
 }

@@ -234,24 +234,28 @@ function WaterLayerTabs({ value, onChange }: { value: WaterLayerMode; onChange: 
 function WaterBoundarySummary({ water }: { water: WaterState }) {
   const properties = water.selectedBoundary?.properties
   if (!properties) return null
+  // The lists cover some health authorities only, so none listed is not a count of zero.
+  const listed = (count: number) => (count ? formatNumber(count) : 'None listed')
   const scopeRows =
     water.layerMode === 'notices'
       ? [
-          { label: 'Active notices', value: formatNumber(properties.activeNotices) },
-          { label: 'Notice points', value: formatNumber(properties.facilityCount) },
+          { label: 'Active notices', value: listed(properties.activeNotices) },
+          { label: 'Notice points', value: listed(properties.facilityCount) },
         ]
       : water.layerMode === 'samples'
         ? [
-            { label: 'Sample rows', value: formatNumber(properties.sampleRows) },
-            { label: 'Sample facilities', value: formatNumber(properties.facilityCount) },
+            { label: 'Sample rows', value: listed(properties.sampleRows) },
+            { label: 'Sample facilities', value: listed(properties.facilityCount) },
             {
               label: 'Avg / facility',
-              value: formatMetricValue(properties.avgSamplesPerFacility, 'avgSamplesPerFacility'),
+              value: properties.facilityCount
+                ? formatMetricValue(properties.avgSamplesPerFacility, 'avgSamplesPerFacility')
+                : 'None listed',
             },
           ]
         : [
-            { label: 'Facilities', value: formatNumber(properties.facilityCount) },
-            { label: 'Active notices', value: formatNumber(properties.activeNotices) },
+            { label: 'Facilities', value: listed(properties.facilityCount) },
+            { label: 'Active notices', value: listed(properties.activeNotices) },
           ]
   const scopeLabel =
     water.layerMode === 'notices'

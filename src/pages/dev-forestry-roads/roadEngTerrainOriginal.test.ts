@@ -18,10 +18,10 @@ import {
   roadEngOriginalsToPrune,
   roadEngTerCandidates,
   ROADENG_ORIGINAL_PRUNE_GRACE_MS,
-  sha256Hex,
 } from './roadEngTerrainOriginal'
 import { createDemoProject, DEFAULT_TEMPLATE, exportGrid, terrainFromMetadata } from './terrain'
 import type { Coordinate, RoadProject } from './types'
+import { sha256Hex } from '@/lib/sha256'
 
 // A 200 m square of DEM posts in a TIN in UTM zone 10, with what RoadEng draws on it: a stream with a
 // long name and a point-level chunk, a D-line with cable settings, a breakline the TIN uses, a rock

@@ -12,6 +12,7 @@ import {
   type EstimateSettings,
   type ReportPackageSettings,
 } from './reportPackage'
+import { object } from '@/lib/jsonGuards'
 
 export const REPORT_CHAPTER_KINDS = [
   'plan-profile',
@@ -216,10 +217,6 @@ export function createRoadReportSettings(): RoadReportSettings {
     curveTablePosition: 'none',
   }
 }
-function record(raw: unknown, label: string): Record<string, unknown> {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw Error(`${label} must be an object.`)
-  return raw as Record<string, unknown>
-}
 function number(raw: unknown, min: number, max: number, label: string) {
   if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < min || raw > max)
     throw Error(`${label} must be ${min}–${max}.`)
@@ -264,7 +261,7 @@ function planSheetsField(raw: unknown): { planSheets?: PlanSheetFraming[] } {
   const { entries, moveM, turnDeg } = PLAN_SHEET_FRAMING_LIMITS
   if (!Array.isArray(raw) || raw.length > entries) throw Error(`Use up to ${entries} plan sheet framings.`)
   const framings = raw.map((entry): PlanSheetFraming => {
-    const f = record(entry, 'Plan sheet framing')
+    const f = object(entry, 'Plan sheet framing')
     const atM = number(f.atM, 0, 100000, 'Plan sheet station')
     const value = (key: 'rightM' | 'upM' | 'turnDeg', limit: number, label: string) =>
       f[key] === undefined ? undefined : number(f[key], -limit, limit, label)
@@ -293,14 +290,14 @@ function sectionGridField(raw: unknown): { sectionGrid?: SectionGrid } {
 
 export function parseRoadReportSettings(raw: unknown): RoadReportSettings {
   if (raw === undefined) return createRoadReportSettings()
-  const r = record(raw, 'Report settings')
+  const r = object(raw, 'Report settings')
   if (r.schema !== 'pgmaps-road-report-v1') throw Error('Unsupported road report settings version.')
   if (typeof r.paper !== 'string' || !(REPORT_PAPER_IDS as string[]).includes(r.paper))
     throw Error('Choose A3, A4, tabloid or ANSI D report paper.')
   if (!Array.isArray(r.chapters) || !r.chapters.length || r.chapters.length > MAX_REPORT_CHAPTERS)
     throw Error(`Use 1–${MAX_REPORT_CHAPTERS} report chapters.`)
   const chapters = r.chapters.map((rawChapter): ReportChapter => {
-    const c = record(rawChapter, 'Report chapter')
+    const c = object(rawChapter, 'Report chapter')
     if (!(REPORT_CHAPTER_KINDS as readonly unknown[]).includes(c.kind)) throw Error('Unknown report chapter kind.')
     const id = text(c.id, 'Report chapter ID')
     if (!/^[a-zA-Z0-9_.:-]+$/.test(id)) throw Error('Report chapter ID contains unsupported characters.')
@@ -335,7 +332,7 @@ export function parseRoadReportSettings(raw: unknown): RoadReportSettings {
     }
   })
   if (new Set(chapters.map((c) => c.id)).size !== chapters.length) throw Error('Report chapter IDs must be unique.')
-  const subviews = record(r.subviews, 'Drawing subviews')
+  const subviews = object(r.subviews, 'Drawing subviews')
   for (const key of ['plan', 'profile', 'mass', 'contours', 'legend'])
     if (typeof subviews[key] !== 'boolean') throw Error('Drawing subview visibility must be true or false.')
   for (const key of ['bands', 'profileLabels'])

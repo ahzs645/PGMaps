@@ -157,6 +157,7 @@ export function groundColour(kind: string, look: 'simple' | 'real', dark = false
     ...(look === 'real' &&
       !dark && {
         ...{ grass: '#93ad62', woods: '#7c935c', garden: '#8aa55f', bed: '#7d9555' },
+        ...{ gravel: '#aaa494', track: '#a89d85' },
         ...{ road: '#8f8d8a', parking: '#8f8d8a', asphalt: '#949289' },
       }),
     ...paving,

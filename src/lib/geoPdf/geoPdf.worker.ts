@@ -8,6 +8,7 @@ import type { DocumentInitParameters } from 'pdfjs-dist/types/src/display/api'
 import { classDisplayRgba, gridCorners } from './classGrid'
 import type { PdfClassGrid } from './types'
 import type { DecodedPdfImage } from './rasterRead'
+import { toBase64 } from '@/lib/bytes'
 
 runtime.GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -43,9 +44,7 @@ async function renderSheet(page: runtime.PDFPageProxy, frame: MapFrame) {
     viewport,
   }).promise
   const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 })).arrayBuffer())
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-  return { image: `data:image/jpeg;base64,${btoa(binary)}`, corners: frame.corners }
+  return { image: `data:image/jpeg;base64,${toBase64(bytes)}`, corners: frame.corners }
 }
 
 function imagePixels(image: DecodedPdfImage) {
@@ -62,9 +61,7 @@ async function renderClasses(grid: PdfClassGrid) {
   const canvas = new OffscreenCanvas(width, height)
   canvas.getContext('2d')!.putImageData(new ImageData(data, width, height), 0, 0)
   const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-  return { image: `data:image/png;base64,${btoa(binary)}`, corners: gridCorners(grid) }
+  return { image: `data:image/png;base64,${toBase64(bytes)}`, corners: gridCorners(grid) }
 }
 
 self.onmessage = async (

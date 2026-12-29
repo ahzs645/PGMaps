@@ -7,6 +7,7 @@ import { createReadQueue } from '@/lib/sentinel2/readQueue'
 import { formatDescription, formatFor, recommendedFormat, type RasterFormatId } from '@/lib/geotiff/tiffFormats'
 import { writeGeoTiff } from '@/lib/geotiff/writeGeoTiff'
 import { loadTiffCodecs } from '@/lib/geotiffCodecs'
+import { sha256Hex } from '@/lib/sha256'
 
 export const HRDEM_COLLECTION = 'hrdem-mosaic-1m'
 export const HRDEM_SEARCH_URL = 'https://datacube.services.geo.ca/stac/api/search'
@@ -423,9 +424,7 @@ async function readHrdemWindow(
   const covered = values.filter((v) => v !== null).length
   if (!covered) throw Error('No 1 m elevation coverage in this box. Your current terrain is unchanged.')
   const bytes = new TextEncoder().encode(sources.join('\n'))
-  const sourceHash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (v) =>
-    v.toString(16).padStart(2, '0'),
-  ).join('')
+  const sourceHash = await sha256Hex(bytes)
   const name = 'NRCan HRDEM · 1 m bare-earth terrain'
   const loaded = await preparedTerrain(
     {

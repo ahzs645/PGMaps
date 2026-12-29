@@ -2,6 +2,8 @@ import area from '@turf/area'
 import { boundsFor, type Place } from '@/lib/mapApps/places'
 import { regions, boundaryDirectory, type AreaLevel } from '@/lib/mapApps/boundaries'
 import {
+  EV_AREA_PAINT,
+  evDensityFill,
   evScope,
   type EvChargingFeature,
   type EvRegion,
@@ -64,7 +66,15 @@ export function evOverlay(boundaries: EvRegion[], level: AreaLevel, places: Plac
       ],
     }
   })
-  return { areas, data, max, stats, results: stations.features.map((f) => rows.get(f)!) }
+  return {
+    areas,
+    data,
+    max,
+    paint: { ...EV_AREA_PAINT, fill: evDensityFill(max) },
+    note: evTotals(stats) + ' · Darker blue means more stations per 1,000 km². Tap an area for details.',
+    stats,
+    results: stations.features.map((f) => rows.get(f)!),
+  }
 }
 
 export function evAreaLink(url: string, level: AreaLevel) {

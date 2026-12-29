@@ -5,14 +5,16 @@
 import type { ClosedFaces } from '../closedBuildings'
 import { fromHall, hallFaces } from '../hallFrames'
 import { halls } from '../indoorMaterials'
+import type { WallDoor } from '../exteriorDoors'
 import { venueOf, type Storey } from '../mapFloors'
+import { doorways } from './doorways'
 import { collector, outline, type Collector, type Spot } from './indoorFaces'
 import { addFloor, around, plates, type Drawings } from './indoorFloor'
-import { clearOfFlights, clearOfHalls, hallRoofs, roofsOver } from './indoorRoofs'
-import { addShell, isGlass, shellFaces } from './indoorShell'
+import { clearOfFlights, clearOfHalls, hallCeilings, hallRoofs, roofsOver } from './indoorRoofs'
+import { addShell, isGlass, shellFaces, yardOf } from './indoorShell'
 import type { Part } from './part'
 import { clearOfRound, notRound, roundCeiling } from './roundRoom'
-import { CELL, heightGrid, SLAB, slabOf, storeyDrop, storeysWith, zeroOf, type HeightGrid } from './storeys'
+import { CELL, flightShift, heightGrid, SLAB, slabOf, storeysWith, zeroOf, type HeightGrid } from './storeys'
 import { isLevel, STOREY } from './venueFloor'
 
 export { indoorWays, type IndoorWay } from './indoorWays'
@@ -25,6 +27,8 @@ export interface IndoorInput {
   drawings: Drawings
   /** `closedFaces` of `closedBuildings.ts` for the floor's building, in real materials. Without it the floor has no outside walls. */
   closed?: ClosedFaces
+  /** The doors in the outside walls (`floorDoors`): the drawings' walls behind them get their openings. */
+  doors?: readonly WallDoor[]
   dark?: boolean
 }
 
@@ -37,21 +41,22 @@ const USUAL = 3
 
 /**
  * The parts: `floor`, `walls`, `ceiling`, `halls`, `glass`, and the closed buildings as `outside` and `outside-glass`.
- * The last two stand for the outdoors' own `building-main`, which has no openings.
+ * Those two, with `yard` and `yard-glass` for what stands beside the rooms at its real height, are in place of the
+ * outdoors' own `building-main`, which has no openings.
  */
-export function indoorParts({ floor, drawings, closed, dark = false }: IndoorInput): Part[] {
+export function indoorParts({ floor, drawings, closed, doors = [], dark = false }: IndoorInput): Part[] {
   /** The other two buildings are small, and nearly all of theirs is open to a hall: their levels are drawn whole. */
   const small = isLevel(floor)
-  const faces = collector(venueOf(floor), zeroOf(floor), dark)
+  const { faces, line } = doorways(collector(venueOf(floor), zeroOf(floor), dark), doors, floor)
   const stack = storeysWith(floor).flatMap((name) => {
     const drawing = drawings[name]
     if (!drawing) return []
-    /** How far a floor over or under this one is from where its own drawing has it. */
-    const shift = (x: number, z: number) => (name === floor ? 0 : storeyDrop(name, x, z) - storeyDrop(floor, x, z))
+    /** How far a floor over or under this one is from where its own drawing has it. A flight goes from floor to floor. */
+    const shift = (x: number, z: number, y?: number) => flightShift(floor, name, x, z, y)
     const slabs = heightGrid()
     const shapes = plates(drawing, name).map((shape) => {
       const [x, z] = [0, 2].map((k) => (shape[0][k] + shape[1][k] + shape[2][k]) / 3)
-      const by = shift(x, z)
+      const by = shift(x, z, shape[0][1])
       const moved = by ? shape.map(([x, y, z]): Spot => [x, y + by, z]) : shape
       slabs.add(moved, 'high')
       return moved
@@ -63,7 +68,12 @@ export function indoorParts({ floor, drawings, closed, dark = false }: IndoorInp
   if (start < 0) return []
   const own = hallRoofs(floor)
   const round = floor === '1' ? roundCeiling() : []
-  const cleared = closed ? clearOfFlights(clearOfHalls(shellFaces(closed, floor), floor, own), stack[start].slabs) : []
+  const rooms = heightGrid()
+  for (const { slabs } of stack) slabs.each(rooms.set)
+  const { shell: beside, yard } = yardOf(closed ? shellFaces(closed, floor) : [], rooms)
+  for (const { shape, material } of yard)
+    faces.put(isGlass(material) ? 'yard-glass' : 'yard', shape, material || 'plaster')
+  const cleared = clearOfFlights(clearOfHalls(beside, own), stack[start].slabs)
   const outside = round.length ? clearOfRound(cleared) : cleared
   /** Their closed models have level plates under each storey, and over the greenhouse's glass roof. */
   const plate = ({ way, material, shape: [a, b, c], high, low }: (typeof outside)[number]) =>
@@ -92,13 +102,16 @@ export function indoorParts({ floor, drawings, closed, dark = false }: IndoorInp
   const topOf = (level: number) => {
     const { name, shift, thick } = stack[level]
     const over = stack[level + 1]
+    const laid = hallCeilings(name)
     return (x: number, z: number) => {
       let best = -Infinity
       for (const [dx, dz] of around) best = Math.max(best, (over?.slabs.at(x + dx, z + dz) || -Infinity) - thick)
       if (best > -Infinity) return best
       for (const [dx, dz] of around) best = Math.max(best, roofs.at(x + dx, z + dz) || -Infinity)
-      if (best > -Infinity) return best
-      return (over ? slabOf(over.name) + over.shift(x, z) : slabOf(name) + shift(x, z) + USUAL) - thick
+      if (best === -Infinity)
+        best = (over ? slabOf(over.name) + over.shift(x, z) : slabOf(name) + shift(x, z) + USUAL) - thick
+      // A plain ceiling never hangs under one that was measured.
+      return Math.max(best, laid.at(x, z) + 0.03 || -Infinity)
     }
   }
   /** The walls that the other buildings' drawings have end a storey up where the roof is higher. */
@@ -146,18 +159,39 @@ export function indoorParts({ floor, drawings, closed, dark = false }: IndoorInp
   }
 
   const standing = add(start)
-  // The drawing leaves narrow gaps in the floor, along the edges of ramps and under some walls.
-  if (!small)
-    standing.gaps().each((x, z, height) => {
-      const [y, by] = [height - 0.03, 1.5 * CELL]
-      const corners: Spot[] = [
-        [x - by, y, z - by],
-        [x + by, y, z - by],
-        [x + by, y, z + by],
-        [x - by, y, z + by],
-      ]
-      faces.put('floor', corners, 'plate')
+  /** A little under the floor, for what the drawing leaves out of it. */
+  const patch = (x: number, z: number, height: number, by: number) => {
+    const y = height - 0.03
+    const corners: Spot[] = [
+      [x - by, y, z - by],
+      [x + by, y, z - by],
+      [x + by, y, z + by],
+      [x - by, y, z + by],
+    ]
+    faces.put('floor', corners, 'plate')
+  }
+  if (!small) {
+    // The drawing leaves narrow gaps in the floor, along the edges of ramps and under some walls.
+    const gaps = standing.gaps()
+    gaps.each((x, z, height) => patch(x, z, height, 1.5 * CELL))
+    // It stops short of many outside walls, and the ground outdoors would show there. Not into a stair well.
+    const indoors = (x: number, z: number) => roofs.has(x, z) || !!stack[start + 1]?.slabs.has(x, z)
+    const laid = hallFloors(floor)
+    /** Out of a door the filler would lie on the ground, in plain sight through the glass. */
+    const outOfDoor = (x: number, z: number) =>
+      doors.some(({ storey, at, out }) => {
+        const [dx, dz] = [x - at[0], z - at[1]]
+        return storey === floor && dx * out[0] + dz * out[1] > -CELL && Math.hypot(dx, dz) < 2.5
+      })
+    standing.round(1).each((x, z) => {
+      if (outOfDoor(x, z)) return
+      if (around.some(([dx, dz]) => laid.has(x + dx, z + dz))) return
+      if (gaps.has(x, z) || !indoors(x, z) || stack.some(({ slabs }, level) => level <= start && slabs.has(x, z)))
+        return
+      const beside = around.map(([dx, dz]) => standing.at(x + dx, z + dz)).filter((height) => height > -Infinity)
+      if (beside.length) patch(x, z, Math.min(...beside), CELL)
     })
+  }
   // Storey by storey up, round what has a floor under it and none over it.
   const below = heightGrid()
   for (let level = start + 1; level < stack.length; level++) {
@@ -190,24 +224,86 @@ export function indoorParts({ floor, drawings, closed, dark = false }: IndoorInp
   }
   if (closed) addShell(faces, shell, floor, standing, topOf(start))
   addHalls(faces, floor)
-  return faces.parts({ glass: 0.75, 'outside-glass': 0.75 })
+  addVestibules(faces, floor)
+  line()
+  return faces.parts({ glass: 0.75, 'outside-glass': 0.75, 'yard-glass': 0.75 })
+}
+
+/** Ways in whose vestibule no floor drawing has: the middle of the door, the way out of it, how deep and how wide. */
+const vestibules = [
+  { door: '04-260', floor: '2', at: [-16.452, -12.422], out: [0.97349, 0.22875], deep: 2.6, wide: 2.5, high: 2.6 },
+] as const
+
+/** A floor, two walls and a ceiling from the door to the hallway, where one would look down past the floor's edge. */
+function addVestibules(faces: Collector, floor: Storey) {
+  for (const { at, out, deep, wide, high } of vestibules.filter((one) => one.floor === floor)) {
+    const low = slabOf(floor)
+    const spot = (back: number, side: number, up: number): Spot => [
+      at[0] - back * out[0] - side * out[1],
+      low + up,
+      at[1] - back * out[1] + side * out[0],
+    ]
+    const half = wide / 2
+    const level = (up: number) => [spot(0, -half, up), spot(deep, -half, up), spot(deep, half, up), spot(0, half, up)]
+    faces.put('floor', level(0.02), 'polished-floor')
+    faces.put('ceiling', level(high), 'plaster', false)
+    for (const side of [-half, half])
+      faces.put(
+        'walls',
+        [spot(0, side, 0), spot(deep, side, 0), spot(deep, side, high), spot(0, side, high)],
+        'plaster',
+      )
+    // Over the way in and, inside, between it and the hallway's walls.
+    faces.put(
+      'walls',
+      [spot(0.17, -half, 2.27), spot(0.17, half, 2.27), spot(0.17, half, high), spot(0.17, -half, high)],
+      'plaster',
+    )
+    for (const side of [-half, half]) {
+      const jamb = Math.sign(side) * 0.97
+      faces.put(
+        'walls',
+        [spot(0.17, side, 0), spot(0.17, jamb, 0), spot(0.17, jamb, 2.27), spot(0.17, side, 2.27)],
+        'plaster',
+      )
+    }
+  }
 }
 
 /** The tall halls as they are measured. What the map thins out to look past is solid here, but for the glass. */
 function addHalls(faces: Collector, floor: Storey) {
+  for (const { shape, material, up, grain } of hallShapes(floor))
+    faces.put(isGlass(material) ? 'glass' : 'halls', shape, material, up > -0.5, grain)
+}
+/** Where they have floors, ramps and steps of their own. */
+function hallFloors(floor: Storey) {
+  const laid = heightGrid()
+  for (const { shape, up, over } of hallShapes(floor))
+    if (up > 0.5 && !over) for (let k = 2; k < shape.length; k++) laid.add([shape[0], shape[k - 1], shape[k]], 'high')
+  return laid
+}
+function* hallShapes(floor: Storey) {
   for (const hall of halls) {
     // The Sport Centre's hall shows from all of its levels.
-    const own = isLevel(floor) ? storeysWith(floor).find((level) => level in hall.floors) : floor
+    // And a ceiling from the foot of the stair that goes up under it.
+    const over = hall.under === floor
+    const own = isLevel(floor)
+      ? storeysWith(floor).find((level) => level in hall.floors)
+      : over
+        ? (Object.keys(hall.floors)[0] as Storey)
+        : floor
     if (!own || hall.floors[own] === undefined) continue
     const shift = hall.floors[own] - (isLevel(floor) ? zeroOf(floor) - zeroOf('1') : 0)
-    for (const { corners, material, normal } of hallFaces(hall, own)) {
+    for (const { corners, place, material, normal } of hallFaces(hall, own)) {
       // Over the drawing's own floor.
       const lift = Math.abs(normal[2]) > 0.99 ? 0.012 : 0
       const shape = corners.map(([t, u, h]): Spot => {
         const [x, z] = fromHall(hall, t, u)
         return [x, h + shift + lift, z]
       })
-      faces.put(isGlass(material) ? 'glass' : 'halls', shape, material, normal[2] > -0.5)
+      // A floor's joints go on into those of the floor round it.
+      const grain = lift ? undefined : place
+      yield { shape, material, up: normal[2], grain, over }
     }
   }
 }

@@ -3,7 +3,7 @@
  * with their marked cells, scale bars drawn as inline SVG, tick boxes, figures and the reviewer's list at the end.
  * Values the reviewer has not given print as blank lines. No DOM or network access; the logo arrives as a data URL.
  */
-import { escapeHtml as e } from '@/branding/presentation'
+import { escapeHtml as e } from '@/lib/escapeHtml'
 
 import { extraBlockHtml, extraBlockMarkdown, FIGURES_CSS } from './htmlFigures'
 import { matrixHtml, SCALES_CSS, scaleHtml, scaleOrMatrixMarkdown } from './htmlScales'

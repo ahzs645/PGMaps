@@ -13,6 +13,7 @@ import {
 import { unreviewedRoadEvidence } from './existingRoadEvidence'
 import { importContextGeoJson } from './project'
 import { SOURCE_IDENTIFIER } from './sourceIdentifier'
+import { object } from '@/lib/jsonGuards'
 
 /**
  * The province's current public BCGW map service. The older `whse/bcgw_pub_whse_forest_*` views carry the
@@ -159,10 +160,6 @@ function definition(id: string): AccessHistorySourceDefinition {
   const source = ACCESS_HISTORY_SOURCES.find((entry) => entry.id === id)
   if (!source) throw Error('Unknown historical access source.')
   return source
-}
-function object(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error(`${label} must be an object.`)
-  return value as Record<string, unknown>
 }
 function text(value: unknown, label: string): string | undefined {
   // A space-only value is how RESULTS reports a missing code (a cutting permit of ' ').

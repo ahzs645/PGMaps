@@ -42,6 +42,8 @@ export interface CampusMark {
   height?: number
   /** Metres from one side of the road to the other, of a speed bump outdoors. */
   width?: number
+  /** Left off the map until it is searched for, whatever its kind. */
+  searchOnly?: true
   /** A picture in `logos/`, which stands for it in place of its kind's icon. */
   logo?: string
   /** Where the position comes from. */
@@ -210,8 +212,9 @@ export const plainMarks = (
   safety = false,
   off?: ReadonlySet<LabelGroup>,
 ) =>
-  marks.filter(({ id, kind }) => {
+  marks.filter(({ id, kind, searchOnly }) => {
     if (id === chosen) return true
+    if (searchOnly) return false
     const { quiet, group } = markKinds[kind]
     // Safety points that were asked for are not among the other places that can be off.
     if (quiet) return safety && !isSign(kind) && !isModelled(kind)
@@ -348,6 +351,7 @@ const fields = [
   'booth',
   'height',
   'width',
+  'searchOnly',
   'logo',
   'source',
   'checked',
@@ -380,6 +384,7 @@ export function markProblems(value: unknown): string[] {
     booth,
     height,
     width,
+    searchOnly,
     logo,
     checked,
   } = value
@@ -423,6 +428,7 @@ export function markProblems(value: unknown): string[] {
   }
   if (says !== undefined && (!filled(says) || shape !== 'slim'))
     problems.push('Only a tall narrow sign can say something.')
+  if (searchOnly !== undefined && searchOnly !== true) problems.push('Found by a search only can only be true.')
   if (flag !== undefined) {
     if (!isFlag(flag)) problems.push(`There is no flag "${String(flag)}".`)
     if (!outdoors || (isMarkKind(kind) && kind !== 'flagpole')) problems.push('Only a flagpole outdoors has a flag.')

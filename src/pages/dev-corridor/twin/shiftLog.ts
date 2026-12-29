@@ -4,6 +4,7 @@ import { b, br, heading, none, p, REPORT_MUTED, REPORT_THEME, t, table } from '@
 import type { RiskLevel } from '@pgmaps/geo-toolkit/calculations/watch'
 import { levelWords, type TwinSite } from './model'
 import type { Paper } from './paper'
+import { localDayOf } from '@/lib/localDay'
 
 export interface LogEntry {
   id: number
@@ -169,7 +170,7 @@ export function shiftDocument(log: Handover, at = new Date()): Document {
 }
 export async function shiftPdf(log: Handover, paper: Paper): Promise<Blob> {
   const { kitDocumentPdf } = await import('@/branding/kitDocumentFiles')
-  const { bytes } = await kitDocumentPdf(shiftDocument(log), new Date().toISOString().slice(0, 10), {
+  const { bytes } = await kitDocumentPdf(shiftDocument(log), localDayOf(), {
     dark: paper === 'dark',
   })
   return new Blob([bytes as BlobPart], { type: 'application/pdf' })

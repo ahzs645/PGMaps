@@ -35,6 +35,7 @@ import {
 import type { RateBuildUp } from './costEvidence/rateBuildUps'
 import type { ScheduleTemplateItem } from './costSchedule'
 import type { RoadProject } from './types'
+import { localDayOf } from '@/lib/localDay'
 
 export interface RateAdoptionTarget {
   project: RoadProject
@@ -62,12 +63,6 @@ export const rateValueText = (value: number | null, unit: string, currency: Evid
     : unit === '%'
       ? `${value.toLocaleString('en-CA', { maximumFractionDigits: 4 })}%`
       : `${currency === 'CAD' ? '$' : `${currency} `}${value.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}${unit || ' lump sum'}`
-
-export const today = () => {
-  const now = new Date()
-  const two = (value: number) => String(value).padStart(2, '0')
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`
-}
 
 const NOT_STATED = ''
 
@@ -331,7 +326,7 @@ export function AdoptRecord({ record }: { record: EvidenceRecord }) {
                   includes,
                   overlaps,
                 },
-                today(),
+                localDayOf(),
               ),
               chosen.label,
             )

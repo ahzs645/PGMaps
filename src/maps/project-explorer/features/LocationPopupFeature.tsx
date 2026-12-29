@@ -20,6 +20,7 @@ export function LocationCameraFocus({ location }: { location: ResearchRecordsLoc
 export function LocationPopupFeature({
   feature,
   name,
+  measurements,
   count,
   resourceTypes,
   resourceTypeColors,
@@ -29,6 +30,7 @@ export function LocationPopupFeature({
 }: {
   feature: ExplorerFeature<'location-popup'>
   name: string
+  measurements?: NonNullable<ResearchRecordsLocation['measurement']>[]
   count: number
   resourceTypes: Record<string, number>
   resourceTypeColors: Record<string, string>
@@ -36,6 +38,24 @@ export function LocationPopupFeature({
   recordPlural: string
   source?: ResearchRecordsLocation['source']
 }) {
+  if (measurements?.length) {
+    return (
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold">
+          {name} · {measurements[0].group}
+        </h3>
+        {measurements.map(({ category, value, unit }, index) => (
+          <div key={index} className="flex items-center gap-2 text-xs">
+            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: resourceTypeColors[category] }} />
+            <span className="flex-1 text-muted-foreground">{resourceTypeLabels[category]}</span>
+            <strong className="tabular-nums">
+              {value === null ? 'Unreported' : `${value.toLocaleString(DEFAULT_LOCALE)} ${unit}`}
+            </strong>
+          </div>
+        ))}
+      </div>
+    )
+  }
   const sorted = locationResources(resourceTypes, feature.maxCategories)
   const maxTypeCount = sorted[0]?.[1] ?? 1
   const showComparisonBars = sorted.some(([, typeCount]) => typeCount !== maxTypeCount)

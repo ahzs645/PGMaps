@@ -5,6 +5,7 @@ import { crsDefinition } from '@/lib/geo/projectedCrs'
 import { httpsURL, type Bounds, type RasterRecord } from '../dev-view/catalogue'
 import type { GeoreferenceSource, Pixel, Coordinate } from './model'
 import { nativeOrientationBlob } from './orientation'
+import { sha256Hex } from '@/lib/sha256'
 
 export const PREVIEW_MAX_SIDE = 2048
 export const MAX_SOURCE_BYTES = 256 * 1024 * 1024
@@ -42,8 +43,7 @@ function registerZstd() {
 }
 
 export async function fileSha256(file: Blob): Promise<string> {
-  const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
-  return [...new Uint8Array(hash)].map((v) => v.toString(16).padStart(2, '0')).join('')
+  return await sha256Hex(await file.arrayBuffer())
 }
 export function sourcePixelToWorld(directory: Directory, pixel: Pixel, pixelIsArea: boolean): Pixel {
   const i = pixel[0] + (pixelIsArea ? 0.5 : 0)

@@ -1,5 +1,6 @@
 import { checkSiteCount, remediationResource, REMEDIATION_R2_BASE, type RemediationManifest } from './snapshot'
 import { fetchGzipText, fetchJson } from '@/lib/fetchJson'
+import { sha256Hex } from '@/lib/sha256'
 
 export const REMEDIATION_CATALOGUE = 'https://catalogue.data.gov.bc.ca/dataset/environmental-remediation-sites'
 export const REMEDIATION_ARCGIS =
@@ -36,9 +37,7 @@ export async function loadRemediation(signal: AbortSignal) {
     throw new Error('Remediation snapshot unavailable. Retry, or run npm run remediation:sync for local review.')
   }
   const data = await fetchGzipText(base + remediationResource(manifest), signal)
-  const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data))))
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('')
+  const digest = await sha256Hex(data)
   if (digest !== manifest.sha256) throw new Error('Snapshot integrity check failed.')
   const collection = JSON.parse(data) as SiteCollection
   if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features))
