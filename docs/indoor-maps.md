@@ -4852,6 +4852,32 @@ Tried on 30 of the 119 photos whose cameras were solved together, with their cam
 outdoors and 7 of 18 indoors. All 16 were within 0.9 m and 2 degrees (middle values: 0.2 m outdoors and 0.1 m indoors), where the phone
 was 4 and 18 m out. It takes about 6 seconds a photo.
 
+### From photos to a better model
+
+How the walk was compared with some 600 indoor photos in December 2026, and brought closer to the building. For the next time:
+
+1. **Place the photos.** One at a time on the page, or a whole walk
+   [on the cluster](photo-library-server.md#matching-many-photos-at-once-on-the-cluster).
+2. **Compare.** Open a _good_ or _checked_ photo **Beside the model**, and note what differs. Look for the same thing in several photos: one
+   photo that differs may have a wrong camera, and several that agree show a fault in the model.
+3. **Put it on the to-do list**, one thing for each fault, with its photos and what was measured
+   ([Things seen in photos](#things-seen-in-photos)). A script can send a file of them.
+4. **Measure it.** Take places from the building plan and heights from the photos. Say in this document which figures are assumed.
+5. **Change the data**, from the table below. Then look at it from the photo's own camera again.
+6. **Release it.** `npm run check:all`, `main`, and a look at the live page.
+7. **Only then mark it _on the map_**, with a note of what was done and what is still not known. A thing that is half done stays _to fix_.
+
+| What differs                                          | Where it is changed                                         |
+| ----------------------------------------------------- | ----------------------------------------------------------- |
+| Ceilings, fronts, columns, arches and doors of a hall | `indoor-halls.json`                                         |
+| A window or an opening between rooms                  | `room-windows.json`, then `wall_posts.py`                   |
+| A wall that is missing, extra or in the wrong place   | `scripts/indoor-maps/plan-fixes.json`, then `wall_posts.py` |
+| A piece of the closed building that hangs in a room   | `clears` on the hall, in `indoor-halls.json`                |
+
+**Changing the list by script.** The photo library keeps only one earlier copy a day, so save its records first. Send only the things that
+changed, each whole and with a new `changed`, as `{"things": […]}` to `/photo-library/<project>/records`. Then read them back, and
+see that the other things and the photos are as they were. Never keep the server's address, or its records, in this repository.
+
 ### Keep it
 
 **Save** has **Places, notes and to-do list** (the library file), **Everything, with the photos** (a ZIP that opens here again)
