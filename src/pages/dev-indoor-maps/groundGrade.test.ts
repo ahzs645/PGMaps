@@ -2,23 +2,21 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { decodeOpenIndoorDrawing } from '@pgmaps/geo-toolkit/indoor'
 import { gunzipSync } from 'fflate'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { fitCampus, original } from './alignment'
 import grid from './campus-ground.json'
 import { groundReader } from './campusGround'
 import { loweredTerrace, movedTerrace } from './diningTerrace'
 import { doorSill, wallDoors, type DoorHeights, type WallDoor } from './exteriorDoors'
 import { hideWalls, plainShell } from './exteriorShell'
-import { enlarged, gradeTile, nearCampus } from './groundGrade'
 import { gradedHeight, gradeGrid, readGrade, type Grade } from './groundLimits'
 import { buildGrade, packed, readPaving, surveyed } from './groundGradeBuild'
+import { enlarged, gradeTile, nearCampus } from './groundTiles'
 import { withLawn } from './labLawn'
 import { bayPlace } from './loadingBay'
 import { storeyElevation, venueFrame } from './mapFloors'
 import { stairs, standingPlaces, treads } from './outdoorPieces'
 import { createWalking } from './walking'
-
-vi.mock('maplibre-gl', () => ({ addProtocol: () => {} }))
 
 const read = (name: string) => readFileSync(new URL(name, import.meta.url))
 const json = (name: string) => JSON.parse(read(name).toString())

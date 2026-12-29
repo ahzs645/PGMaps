@@ -12,7 +12,17 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import type { Alike } from './alike'
 import type { BesidePlace } from './BesideModel'
 import { FixForm } from './FixForm'
-import { levelName, levels, standAt, stateOf, states, type LibraryPhoto, type PhotoLevel } from './library'
+import {
+  compass,
+  compassOf,
+  levelName,
+  levels,
+  standAt,
+  stateOf,
+  states,
+  type LibraryPhoto,
+  type PhotoLevel,
+} from './library'
 import { PhotoThings } from './PhotoThings'
 import type { Thing } from './things'
 import type { Correction } from './useCorrection'
@@ -26,7 +36,6 @@ const fields: [Words, string][] = [
   ['credit', 'Credit and permission'],
   ['notes', 'Notes'],
 ]
-const compass = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
 
 const toTop = (row: HTMLElement | null) => row?.scrollIntoView({ block: 'nearest' })
 
@@ -53,6 +62,7 @@ export function PhotoDetails({
   onChange,
   onChecked,
   onPlacing,
+  onByHand,
   onBeside,
   onMissing,
   onThing,
@@ -99,6 +109,8 @@ export function PhotoDetails({
   /** Ticks "I checked this place", or takes the tick back. */
   onChecked: () => void
   onPlacing: (on: boolean) => void
+  /** Asks where one without a camera was taken. */
+  onByHand: () => void
   /** Opens it beside the model there, or closes that. */
   onBeside: (place?: BesidePlace) => void
   /** Starts something new for the to-do list. */
@@ -149,11 +161,11 @@ export function PhotoDetails({
             { label: 'File', value: photo.name },
             photo.time ? { label: 'Taken at', value: photo.time.slice(0, 19).replace('T', ' ') } : null,
             { label: 'Place', value: states[state] },
-            photo.how && camera ? { label: 'Found by', value: photo.how } : null,
+            photo.how && (camera || photo.spot) ? { label: 'Found by', value: photo.how } : null,
             camera
               ? {
                   label: photo.pano ? 'Middle of the picture' : 'Looks',
-                  value: `${compass[Math.round(camera.bearing / 45) % 8]}, ${Math.round(camera.bearing)}°`,
+                  value: `${compass[compassOf(camera.bearing)]}, ${Math.round(camera.bearing)}°`,
                 }
               : null,
             phone?.error !== undefined ? { label: 'Phone’s place', value: `within about ${phone.error} m` } : null,
@@ -181,15 +193,21 @@ export function PhotoDetails({
       </SidebarSection>
       <SidebarSection title="Place" icon={MapPin} className="space-y-2">
         <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant={placing ? 'default' : 'outline'}
-            aria-pressed={placing}
-            disabled={busy || checked}
-            onClick={() => onPlacing(!placing)}
-          >
-            <MapPin /> {placing ? 'Pick on the map' : camera ? 'Move' : 'Place on the map'}
-          </Button>
+          {camera ? (
+            <Button
+              size="sm"
+              variant={placing ? 'default' : 'outline'}
+              aria-pressed={placing}
+              disabled={busy || checked}
+              onClick={() => onPlacing(!placing)}
+            >
+              <MapPin /> {placing ? 'Pick on the map' : 'Move'}
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" disabled={busy} onClick={onByHand}>
+              <MapPin /> Place by hand
+            </Button>
+          )}
           {url && !photo.pano && (
             <Button size="sm" variant="outline" asChild>
               <Link to={`?view=photo&photos=${photo.id}`}>

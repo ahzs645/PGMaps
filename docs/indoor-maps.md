@@ -1470,6 +1470,13 @@ and ramp of Floor 1. Write it again after `campus-grade.bin` or Floor 1 change:
 GRADE=write npx vitest run src/pages/dev-indoor-maps/floorGround.test.ts
 ```
 
+The change of address waits for the end of a zoom or a pan (`openGround` in `groundGrade.ts`), because every tile in view is then
+worked out and uploaded again. If the floor closes again within the same move, nothing changes. The camera then keeps its height
+until the next move, so that nothing on the screen jumps. A link or a quick zoom can open Floor 1 before any ground is
+there: the address then changes at once, and the camera is left to find the ground when it comes. The tiles are worked out in a
+worker (`groundTiles.ts`, `groundTiles.worker.ts`), or on the page where a worker has no canvas or stops. The worker sends
+the page `campus-floor-ground.bin` before the first tile that needs it, because `standingHeight` can't wait for it.
+
 #### Doors on the closed buildings
 
 The closed buildings have a door at each of the 29 entrances that directions use. `exteriorDoors.ts` finds the
@@ -4913,6 +4920,7 @@ versions can be compared.
 | `pose`                                                          | the camera: `lng`, `lat`, `alt` (metres above sea level), `bearing`, `pitch`, `roll` and `hfov`, all in degrees                                                                                               |
 | `pose.shiftX`, `pose.shiftY`                                    | how far the lens looks right of and below the picture's middle, as shares of its width; only a photo that was cropped or straightened has them                                                                |
 | `spot`                                                          | `lng` and `lat` only, where no more than the area is known                                                                                                                                                    |
+| `cannotPlace`                                                   | `true` when somebody looked and it does not show where on campus it was taken. A place that it is given later counts                                                                                          |
 | `check`, `how`                                                  | `checked`, `good` or `rough`, and how it was found                                                                                                                                                            |
 | `points`                                                        | what was paired with the model, so a match can be done again                                                                                                                                                  |
 | `pano`                                                          | `true` for a photo of all round, 360 by 180 degrees. `bearing` is then the middle of the picture                                                                                                              |
@@ -5064,7 +5072,8 @@ place and the collection.
 
 ### Find a photo's place
 
-- **By hand:** **Place on the map**, then a click. Drag the red dot to move it and the white one to turn it.
+- **By hand:** **Place by hand**, then its name or a click on the map ([below](#place-photos-by-hand)). Once it has a camera, drag the red dot to
+  move it and the white one to turn it, or press **Move** and click.
 - **From photos alike:** **Compare with … placed photos** looks for the same things in the photos that have a place
   (`photos/alike.ts`, with the XFeat matcher in a worker). It only suggests. **Use its place** works out the camera, or else
   stands it beside the other photo, and calls it _rough_.
@@ -5098,6 +5107,26 @@ that the dot stays in view above it. **Move** puts the sheet down again to leave
 page have a **Turn** button on the picture: until it is pressed a finger does not turn the camera, because every turn is kept, on a
 server for everyone (`askOnTouch` in `photoScene.ts`). Two fingers zoom, and the zoom buttons show once there is something to fit
 again. The matching page shows the photo or the campus from above, one at a time.
+
+### Place photos by hand
+
+Some photos show too little for the matcher: a plain corridor, trees, the night sky, people. Someone who knows the campus can still say
+where they were taken. **Place by hand**, under **No place yet** on the list, asks about them one after another
+(`photos/PlaceByHand.tsx`, with what it decides in `photos/handPlacing.ts`):
+
+1. **Where was it taken?** Type a room, a building or something on the campus map, or click the map. The floor follows: that of the room,
+   outdoors beside a building, and _indoors, floor not known_ inside one. A floor picked from the list stays as it was picked.
+2. **Looks**, if that is known: one of eight directions, then the white dot for the exact one. Left at _not known_, the photo keeps a `spot`
+   and no camera, so nothing is made up. With a direction it gets a _rough_ camera at a standing person's height.
+3. **Save and next**. **Skip** leaves it for another time. **Cannot be placed** takes it off the list (`cannotPlace`). Such a photo is found
+   under _Cannot be placed_ in the filters, and **Place by hand** in its own panel still works.
+4. **Compare with photos nearby**, if wanted, once some are placed. The matcher then looks only among the matched photos within 60 m of what
+   the person said and on the same side of the walls, so places that look alike elsewhere do not mislead it. A match gives a _rough_
+   camera; the others stay where the person put them.
+
+A switch adds the photos with only an area. On a server, **Copy link for someone who may know them** opens the questions for
+somebody else on its network, once they have joined. Saving a place, or saying that there is none, also closes a
+correction that asked for the photo's place. The address is `?view=photos&hand=1`; `hand=photo` asks about the open photo alone.
 
 ### Placing a whole indoor walk
 

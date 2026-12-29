@@ -89,7 +89,9 @@ export interface LibraryPhoto {
   camera?: PhotoCamera
   /** Where only about where it was taken is known. */
   spot?: { lng: number; lat: number }
-  /** How the camera was found, in words. */
+  /** Somebody looked, and it does not show where on campus it was taken. A place that it is given later counts. */
+  cannotPlace?: true
+  /** How its place was found, in words. */
   how?: string
   check?: PhotoCheck
   /** What was paired with the model, so a match can be done again. */
@@ -111,14 +113,18 @@ export const BY_PHONE = 'Recorded by the phone'
 export const BY_HAND = 'Placed by hand'
 /** `how` for one of a walk that was set between the placed photos taken just before and after it, at a standing person's height. */
 export const BETWEEN = 'Set between the photos taken just before and after it'
-export type PhotoState = PhotoCheck | 'phone' | 'area' | 'none'
-export const stateOf = ({ camera, spot, check, how }: LibraryPhoto): PhotoState =>
-  !camera ? (spot ? 'area' : 'none') : check && check !== 'rough' ? check : how === BY_PHONE ? 'phone' : 'rough'
+export type PhotoState = PhotoCheck | 'phone' | 'area' | 'none' | 'cannot'
+export function stateOf({ camera, spot, check, how, cannotPlace }: LibraryPhoto): PhotoState {
+  if (!camera) return spot ? 'area' : cannotPlace ? 'cannot' : 'none'
+  if (check && check !== 'rough') return check
+  return how === BY_PHONE ? 'phone' : 'rough'
+}
 export const states: Record<PhotoState, string> = {
   ...checks,
   phone: 'Phone’s own place',
   area: 'Area only',
   none: 'No place yet',
+  cannot: 'Cannot be placed',
 }
 /** Whether its camera was found some better way than by the phone. */
 export const isMatched = (photo: LibraryPhoto) => ['checked', 'good', 'rough'].includes(stateOf(photo))
@@ -180,6 +186,10 @@ export type PhotoSide = 'outdoors' | 'indoors' | 'unknown'
 export const sideOf = ({ level }: Pick<LibraryPhoto, 'level'>): PhotoSide =>
   !level ? 'unknown' : level === 'outdoors' ? 'outdoors' : 'indoors'
 export const sides: Record<PhotoSide, string> = { outdoors: 'Outdoors', indoors: 'Indoors', unknown: 'Not known' }
+
+export const compass = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
+/** The closest of the eight, by its place in `compass`. */
+export const compassOf = (bearing: number) => Math.round(bearing / 45) % 8
 
 /** The eye's height for a place with none recorded, metres above sea level. */
 export function eyeHeight(level: PhotoLevel | undefined, ground: number | null | undefined) {
@@ -257,6 +267,7 @@ function readPhoto(raw: unknown): (PhotoFacts & { id?: string }) | undefined {
       // A record with a camera that does not read still has its words.
     }
   if (value.pano === true) facts.pano = true
+  if (value.cannotPlace === true) facts.cannotPlace = true
   const spot = value.spot as LibraryPhoto['spot']
   if (spot && finite(spot.lng) && finite(spot.lat) && onCampus(spot)) facts.spot = { lng: spot.lng, lat: spot.lat }
   const points = readPairs(value.points)
@@ -371,8 +382,8 @@ const columnOf = (heading: string): Column | undefined => {
 const readMatch = (cell: string): PhotoCheck | undefined =>
   /^check/i.test(cell) ? 'checked' : /^good/i.test(cell) ? 'good' : /^rough/i.test(cell) ? 'rough' : undefined
 
-/** Default lens, degrees across, for a table without one. */
-const LENS = 65
+/** Degrees across, for a photo whose lens is not known. */
+export const LENS = 65
 
 /** Records from a table with a row a photo. Only a file name is needed. */
 export function readLibraryTable(text: string, ground?: (at: [number, number]) => number | null): PhotoFacts[] {
