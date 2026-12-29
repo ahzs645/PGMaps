@@ -117,6 +117,7 @@ public/data/walkability/
 public/data/story-documents/prague/
 # Generated from the canonical bcdatamapper WARS snapshot. Never force-add.
 public/data/wars/
+public/data/traffic/
 public/data/enmods/
 public/data/water/
 

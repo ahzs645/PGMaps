@@ -1,0 +1,218 @@
+{
+  "source": "Prince George Transit Future Action Plan, BC Transit and City of Prince George, 2020",
+  "url": "https://www.princegeorge.ca/sites/default/files/2022-06/Prince%20George%20Transit%20Action%20Plan%20-%20Full%20Report.pdf",
+  "when": "2019",
+  "note": "`bench` is from the city's stop list in 2026, left out for a stop not on it. Table 11 and Table 24 as printed. `daily` is measured off the bars of Figure 11, fall 2019, and is good to about 5; the 16 add up to 7,430 a weekday, in line with the 2,276,000 a year.",
+  "year": { "label": "2019/20", "rides": 2276000, "perHour": 33.49, "perPerson": 38.67 },
+  "routes": [
+    {
+      "number": "15",
+      "name": "UNBC/Downtown",
+      "daily": 1430,
+      "perTrip": 15.4,
+      "perTripTarget": 25,
+      "perHour": 33.8,
+      "perHourTarget": 30
+    },
+    {
+      "number": "88",
+      "name": "Westgate",
+      "daily": 1220,
+      "perTrip": 37.3,
+      "perTripTarget": 25,
+      "perHour": 31.9,
+      "perHourTarget": 30
+    },
+    {
+      "number": "89",
+      "name": "Hart",
+      "daily": 1070,
+      "perTrip": 28.6,
+      "perTripTarget": 25,
+      "perHour": 26.7,
+      "perHourTarget": 30
+    },
+    {
+      "number": "5",
+      "name": "Victoria",
+      "daily": 620,
+      "perTrip": 26.8,
+      "perTripTarget": 12,
+      "perHour": 30.0,
+      "perHourTarget": 25
+    },
+    {
+      "number": "55",
+      "name": "Victoria",
+      "daily": 545,
+      "perTrip": 26.4,
+      "perTripTarget": 12,
+      "perHour": 17.2,
+      "perHourTarget": 25
+    },
+    {
+      "number": "1",
+      "name": "Heritage",
+      "daily": 425,
+      "perTrip": 9.3,
+      "perTripTarget": 12,
+      "perHour": 19.6,
+      "perHourTarget": 25
+    },
+    {
+      "number": "16",
+      "name": "College Heights/UNBC",
+      "daily": 410,
+      "perTrip": 11.1,
+      "perTripTarget": 12,
+      "perHour": 18.0,
+      "perHourTarget": 25
+    },
+    {
+      "number": "10",
+      "name": "Spruceland/Downtown",
+      "daily": 390,
+      "perTrip": 6.0,
+      "perTripTarget": 12,
+      "perHour": 28.4,
+      "perHourTarget": 25
+    },
+    {
+      "number": "46",
+      "name": "Queensway",
+      "daily": 385,
+      "perTrip": 21.0,
+      "perTripTarget": 12,
+      "perHour": 22.9,
+      "perHourTarget": 25
+    },
+    {
+      "number": "91",
+      "name": "Spruceland/Hart",
+      "daily": 335,
+      "perTrip": 6.0,
+      "perTripTarget": 12,
+      "perHour": 16.2,
+      "perHourTarget": 25
+    },
+    {
+      "number": "47",
+      "name": "Queensway",
+      "daily": 280,
+      "perTrip": 20.6,
+      "perTripTarget": 12,
+      "perHour": 21.1,
+      "perHourTarget": 25
+    },
+    {
+      "number": "96",
+      "name": "Kelly",
+      "daily": 105,
+      "perTrip": 38.7,
+      "perTripTarget": 40,
+      "perHour": 36.7,
+      "perHourTarget": 60
+    },
+    {
+      "number": "17",
+      "name": "UNBC",
+      "daily": 95,
+      "perTrip": 9.3,
+      "perTripTarget": 40,
+      "perHour": 17.2,
+      "perHourTarget": 60
+    },
+    {
+      "number": "12",
+      "name": "Parkridge",
+      "daily": 50,
+      "perTrip": 19.8,
+      "perTripTarget": 40,
+      "perHour": 27.5,
+      "perHourTarget": 60
+    },
+    {
+      "number": "97",
+      "name": "Kelly",
+      "daily": 50,
+      "perTrip": 28.7,
+      "perTripTarget": 40,
+      "perHour": 35.4,
+      "perHourTarget": 60
+    },
+    {
+      "number": "18",
+      "name": "Spruceland",
+      "daily": 20,
+      "perTrip": 2.5,
+      "perTripTarget": 40,
+      "perHour": 7.9,
+      "perHourTarget": 60
+    }
+  ],
+  "stops": [
+    {
+      "id": "105006",
+      "name": "Domano at Moriarty, eastbound",
+      "daily": 76.1,
+      "point": [-122.77437, 53.86814],
+      "bench": true
+    },
+    {
+      "id": "105085",
+      "name": "15th Avenue at Johnson, westbound",
+      "daily": 68.8,
+      "point": [-122.77924, 53.9105],
+      "bench": true
+    },
+    {
+      "id": "105101",
+      "name": "Ahbau at 5th Avenue, northbound",
+      "daily": 65.5,
+      "point": [-122.78418, 53.91993],
+      "bench": false
+    },
+    {
+      "id": "105177",
+      "name": "Handlen at Kelly Road Secondary, westbound",
+      "daily": 62.6,
+      "point": [-122.80308, 53.99625]
+    },
+    {
+      "id": "105091",
+      "name": "15th Avenue at Redwood, westbound",
+      "daily": 60.3,
+      "point": [-122.75655, 53.91032],
+      "bench": true
+    },
+    { "id": "180028", "name": "Range at Romanin, eastbound", "daily": 52.8, "point": [-122.78336, 53.8845] },
+    {
+      "id": "105113",
+      "name": "University at Foothills, westbound",
+      "daily": 52.6,
+      "point": [-122.81247, 53.9105],
+      "bench": true
+    },
+    {
+      "id": "105066",
+      "name": "15th Avenue at Nation, eastbound",
+      "daily": 38.9,
+      "point": [-122.7963, 53.91016],
+      "bench": false
+    },
+    {
+      "id": "105126",
+      "name": "Victoria at 11th Avenue, southbound",
+      "daily": 23.5,
+      "point": [-122.75448, 53.91149],
+      "bench": false
+    },
+    {
+      "id": "105048",
+      "name": "Wiebe, 3880 block, southbound",
+      "daily": 21.6,
+      "point": [-122.77355, 53.88187],
+      "bench": false
+    }
+  ]
+}

@@ -14,17 +14,21 @@ import { MapSketch, useMapSketch } from '@/components/ui/map-sketch'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useFetchData } from '@/hooks/useFetchData'
 import { useUrlState, type UrlCodec } from '@/hooks/useUrlState'
+import { tripsThen } from '@/lib/cityAccess/buses'
+import { jobsReached } from '@/lib/cityAccess/jobs'
 import type { Modes } from '@/lib/cityAccess/measures'
 import { EVERYDAY, needOf } from '@/lib/cityAccess/need'
-import type { CityAccess, Season } from '@/lib/cityAccess/types'
+import type { BusRoute, CityAccess, Season } from '@/lib/cityAccess/types'
 import { withBase } from '@/lib/dataUrl'
 import { formatNumber } from '@/lib/format'
 import { AccessPanel, BlockDetails, HelpPanel, WhoPanel } from './dev-city-access/AccessPanels'
+import { BusPanel } from './dev-city-access/BusPanel'
+import { JobsBlock, JobsPanel, JobsWho } from './dev-city-access/JobsPanels'
 import { BuildPanel } from './dev-city-access/BuildPanel'
 import { CityMap } from './dev-city-access/CityMap'
 import { DrawLink } from './dev-city-access/DrawLink'
 import { REASON_LOOK } from './dev-city-access/look'
-import { VIEWS, type View } from './dev-city-access/text'
+import { JOBS, VIEWS, type View } from './dev-city-access/text'
 
 /** The cities built are in scripts/city-access/cities. The page shows one until there are two. */
 const CITY = 'prince-george'
@@ -34,8 +38,9 @@ const noop = () => {}
 const VIEW_OPTIONS: { value: View; label: string }[] = [
   { value: 'access', label: 'Access' },
   { value: 'who', label: 'Who' },
-  { value: 'help', label: 'What helps' },
-  { value: 'build', label: 'Build order' },
+  { value: 'help', label: 'Helps' },
+  { value: 'build', label: 'Build' },
+  { value: 'bus', label: 'Buses' },
 ]
 const SEASON_OPTIONS: { value: Season; label: string }[] = [
   { value: 'usual', label: 'Clear streets' },
@@ -52,6 +57,10 @@ const seasonCodec: UrlCodec<Season> = {
 }
 /** On unless the link says 0. */
 const onCodec: UrlCodec<boolean> = { encode: (on) => (on ? null : '0'), decode: (raw) => raw !== '0' }
+const limitCodec: UrlCodec<number> = {
+  encode: (limit) => String(limit),
+  decode: (raw) => Number(raw) || 45,
+}
 const countCodec: UrlCodec<number> = {
   encode: (count) => String(count),
   decode: (raw) => (raw && /^\d+$/.test(raw) ? Number(raw) : 10),
@@ -74,6 +83,26 @@ const blockColumns = [
   textColumn<BlockRow>('help', 'What would help', (row) => row.help),
 ]
 
+type JobRow = Pick<BlockRow, 'block' | 'id' | 'area' | 'people' | 'center'> & { jobs: number; share: number }
+const jobColumns = [
+  textColumn<JobRow>('area', 'Neighbourhood', (row) => row.area),
+  textColumn<JobRow>('id', 'Census block', (row) => row.id),
+  numberColumn<JobRow>('people', 'People', (row) => row.people),
+  numberColumn<JobRow>('jobs', 'Jobs in reach', (row) => row.jobs),
+  numberColumn<JobRow>('share', 'Share of jobs (%)', (row) => row.share),
+]
+const routeColumns = [
+  textColumn<BusRoute>('number', 'Route', (row) => row.number),
+  textColumn<BusRoute>('name', 'Name', (row) => row.name),
+  numberColumn<BusRoute>('daily', 'Boardings a weekday, 2019', (row) => row.daily),
+  numberColumn<BusRoute>('perTrip', 'Boardings a trip', (row) => row.perTrip),
+  numberColumn<BusRoute>('perTripTarget', 'Target a trip', (row) => row.perTripTarget),
+  numberColumn<BusRoute>('perHour', 'Boardings an hour', (row) => row.perHour),
+  numberColumn<BusRoute>('perHourTarget', 'Target an hour', (row) => row.perHourTarget),
+  numberColumn<BusRoute>('then', 'Trips a weekday, 2019 (about)', tripsThen),
+  numberColumn<BusRoute>('trips', 'Trips a weekday now', (row) => row.trips),
+]
+
 export default function DevCityAccess() {
   useDocumentTitle(`${TITLE} · PGMaps`)
   const { data, loading, error, retry } = useFetchData<CityAccess>(withBase(`/data/city-access/${CITY}.json`))
@@ -92,8 +121,10 @@ export default function DevCityAccess() {
 }
 
 function CityPage({ city }: { city: CityAccess }) {
-  const [view, setView] = useUrlState('view', viewCodec)
+  const [chosenView, setView] = useUrlState('view', viewCodec)
   const [service, setService] = useUrlState('service', textCodec)
+  const [within, setWithin] = useUrlState('within', limitCodec)
+  const [route, setRoute] = useUrlState('route', textCodec)
   const [season, setSeason] = useUrlState('season', seasonCodec)
   const [bus, setBus] = useUrlState('bus', onCodec)
   const [cycle, setCycle] = useUrlState('cycle', onCodec)
@@ -102,10 +133,19 @@ function CityPage({ city }: { city: CityAccess }) {
   const [block, setBlock] = useState<number | null>(null)
   const [link, setLink] = useState<number | null>(null)
   const sketch = useMapSketch()
+  const toJobs = service === JOBS
+  // Jobs have no standard to fall short of, so nothing says what would help.
+  const view = toJobs && chosenView === 'help' ? 'access' : chosenView
+  const onBlocks = view !== 'build' && view !== 'bus'
+  const limit = city.jobs.limits.includes(within) ? within : Math.max(...city.jobs.limits)
   const drawing = view === 'build' && sketch.state.mode !== 'idle'
 
   const modes = useMemo((): Modes => ({ walk: true, bus, cycle }), [bus, cycle])
   const need = useMemo(() => needOf(city, service, modes, season), [city, service, modes, season])
+  const jobs = useMemo(
+    () => (toJobs ? { reached: jobsReached(city.jobs, season, limit, modes), limit } : null),
+    [toJobs, city, season, limit, modes],
+  )
   const goal = city.links.goals.find(({ id }) => id === goalId) ?? city.links.goals[0]
   const built = Math.min(count, goal.steps.length)
   const order = useMemo(() => new Map(goal.steps.map((step, place) => [step.link, place])), [goal])
@@ -130,16 +170,60 @@ function CityPage({ city }: { city: CityAccess }) {
       }),
     [city, need],
   )
+  const jobSource = useMemo(
+    () =>
+      jobs &&
+      defineTableSource<JobRow>({
+        id: 'jobs',
+        label: `Blocks: jobs within ${jobs.limit} minutes`,
+        rows: city.blocks.id.map((id, i) => ({
+          block: i,
+          id,
+          area: city.blocks.area[i],
+          people: city.blocks.people[i],
+          jobs: jobs.reached[i],
+          share: Math.round((jobs.reached[i] / city.jobs.total) * 100),
+          center: city.blocks.center[i],
+        })),
+        columns: jobColumns,
+        getRowId: (row) => row.id,
+        getRowCenter: (row) => row.center,
+      }),
+    [city, jobs],
+  )
+  const routeSource = useMemo(
+    () =>
+      defineTableSource<BusRoute>({
+        id: 'routes',
+        label: 'Bus routes',
+        shape: 'line',
+        rows: city.buses.routes,
+        columns: routeColumns,
+        getRowId: (row) => row.number,
+      }),
+    [city],
+  )
   // The table lists what the map shades. The build order is a list of its own, in the panel.
-  const sources = useMemo(() => (view === 'build' ? [] : [blockSource]), [view, blockSource])
-  const selectRow = useCallback((row: BlockRow) => setBlock(row.block), [])
+  const sources = useMemo(
+    () => (view === 'build' ? [] : view === 'bus' ? [routeSource] : [jobSource ?? blockSource]),
+    [view, blockSource, jobSource, routeSource],
+  )
+  const selectRow = useCallback(
+    (row: BlockRow | JobRow | BusRoute) => ('number' in row ? setRoute(row.number) : setBlock(row.block)),
+    [setRoute],
+  )
+  const selectedBlockId = block === null ? null : city.blocks.id[block]
   const table = useMapTable({
     sources,
-    selectedRowId: block === null ? null : city.blocks.id[block],
+    selectedRowId: view === 'bus' ? route || null : selectedBlockId,
     onSelectRow: selectRow,
   })
 
+  const views = VIEW_OPTIONS.map((option) =>
+    option.value === 'help' && toJobs ? { ...option, disabled: true, title: 'Not worked out for jobs' } : option,
+  )
   const panelProps = { city, need, modes, season }
+  const jobProps = { city, modes, season, limit }
   const subtitle = `${city.name} · without a car`
   return (
     <MapSectionLayout
@@ -158,17 +242,33 @@ function CityPage({ city }: { city: CityAccess }) {
           className={MAP_SIDEBAR_CLASS}
         >
           <SidebarSection className="space-y-3">
-            <SegmentedControl label="View" value={view} options={VIEW_OPTIONS} onChange={setView} />
-            {view !== 'build' && (
+            <SegmentedControl label="View" value={view} options={views} onChange={setView} />
+            {onBlocks && (
               <>
-                <SelectField label="Getting to" value={need.id} onChange={(event) => setService(event.target.value)}>
+                <SelectField
+                  label="Getting to"
+                  value={toJobs ? JOBS : need.id}
+                  onChange={(event) => setService(event.target.value)}
+                >
                   <option value={EVERYDAY}>All three everyday services</option>
                   {city.services.map(({ id, label }) => (
                     <option key={id} value={id}>
                       {label}
                     </option>
                   ))}
+                  <option value={JOBS}>Jobs</option>
                 </SelectField>
+                {toJobs && (
+                  <SegmentedControl
+                    label="Within"
+                    value={String(limit)}
+                    options={city.jobs.limits.map((minutes) => ({
+                      value: String(minutes),
+                      label: `${minutes} minutes`,
+                    }))}
+                    onChange={(minutes) => setWithin(Number(minutes))}
+                  />
+                )}
                 <SegmentedControl label="Streets" value={season} options={SEASON_OPTIONS} onChange={setSeason} />
                 <div className="grid grid-cols-2 gap-3">
                   <CheckboxField label="Count the bus" checked={bus} onCheckedChange={setBus} />
@@ -182,17 +282,24 @@ function CityPage({ city }: { city: CityAccess }) {
               </>
             )}
           </SidebarSection>
-          {block !== null && view !== 'build' && (
+          {block !== null && onBlocks && (
             <>
-              <BlockDetails city={city} block={block} modes={modes} season={season} />
+              {toJobs ? (
+                <JobsBlock city={city} block={block} season={season} />
+              ) : (
+                <BlockDetails city={city} block={block} modes={modes} season={season} />
+              )}
               <SidebarSection>
                 <TextButton onClick={() => setBlock(null)}>Back to the whole city</TextButton>
               </SidebarSection>
             </>
           )}
-          {block === null && view === 'access' && <AccessPanel {...panelProps} onNeed={setService} />}
-          {block === null && view === 'who' && <WhoPanel {...panelProps} />}
+          {block === null &&
+            view === 'access' &&
+            (toJobs ? <JobsPanel {...jobProps} /> : <AccessPanel {...panelProps} onNeed={setService} />)}
+          {block === null && view === 'who' && (toJobs ? <JobsWho {...jobProps} /> : <WhoPanel {...panelProps} />)}
           {block === null && view === 'help' && <HelpPanel {...panelProps} />}
+          {view === 'bus' && <BusPanel city={city} selected={route || null} onRoute={(next) => setRoute(next ?? '')} />}
           {view !== 'build' && <Method city={city} />}
           {view === 'build' && (
             <BuildPanel
@@ -222,9 +329,12 @@ function CityPage({ city }: { city: CityAccess }) {
         city={city}
         view={view}
         need={need}
+        jobs={jobs}
+        route={route || null}
+        onRoute={setRoute}
         order={order}
         built={built}
-        selectedBlock={view === 'build' ? null : block}
+        selectedBlock={onBlocks ? block : null}
         selectedLink={link}
         onBlock={setBlock}
         onLink={drawing ? noop : setLink}
@@ -250,8 +360,8 @@ function Method({ city: { built, blocks } }: { city: CityAccess }) {
       contentClassName="space-y-2 px-3 pb-3 text-xs leading-5 text-muted-foreground"
     >
       <NumberKinds
-        recorded="People, streets, bus timetable, school catchments, proposed links, crashes"
-        estimated="Travel times, who misses out, the build order"
+        recorded="People, jobs by census tract, bus riders in 2019, streets, bus timetable, school catchments, proposed links, crashes"
+        estimated="Where jobs are inside a tract, travel times, who misses out, the build order"
         assumed="Traffic, crossing waits, walking and riding speeds, how much snow slows them"
       />
       <p>
@@ -274,6 +384,12 @@ function Method({ city: { built, blocks } }: { city: CityAccess }) {
         walk-in. Family doctors’ clinics are listed apart, since the ones that say so are not taking patients. Children
         go to the school whose catchment they live in, or the nearest where the city’s map shows none. Superstore and
         grocery chains count as supermarkets; Walmart, Costco and corner stores do not.
+      </p>
+      <p>
+        Jobs are people with a usual place of work, counted where they work, so those who work from home or on the road
+        are left out. Each census tract’s jobs are shared among its licensed businesses by their staff and its schools
+        by their size, and what is left goes to the large public employers there. A job is in reach by bus when at least
+        half of the minutes to leave between {built.windows.peak} get there in time.
       </p>
       <p>
         The range beside a share is the least and most of {built.shareRuns} runs with other walking and cycling speeds,

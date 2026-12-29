@@ -21,7 +21,8 @@
     "signals": {
       "path": "vendor:citypg/source/public_gis/traffic_signals.json",
       "projection": "+proj=utm +zone=10 +datum=NAD83 +units=m"
-    }
+    },
+    "buses": "scripts/city-access/buses/prince-george-2019.json"
   },
   "labels": {
     "census": "Statistics Canada, Census of Population 2021",
@@ -218,6 +219,50 @@
       ]
     }
   ],
+  "jobs": {
+    "census": "scripts/city-access/jobs/prince-george-2021.json",
+    "tracts": {
+      "path": "vendor:census/output/bc-da-simplified/parents/ct.geojson",
+      "id": "boundaryCode",
+      "outside": "^970010"
+    },
+    "limits": [30, 45],
+    "window": "peak",
+    "licences": {
+      "path": "vendor:healthyplan-pg/output/business_licences_bc_geocoded.geojson",
+      "match": {},
+      "not": {
+        "licenceCategory": "home business|out of town|mobile vendor",
+        "licenceDescription": "silvicultur|reforest|tree ?plant|traffic control|janitor"
+      },
+      "number": "licenceNumber",
+      "staff": {
+        "path": "vendor:citypg/output/business_licences.geojson",
+        "number": "LicenseNumber",
+        "workers": "NumberofEmployees"
+      }
+    },
+    "schools": {
+      "path": "vendor:healthyplan-pg/output/education_facilities.geojson",
+      "match": { "educationFacilityType": "^Standard School$" },
+      "capacity": "designCapacityTotal",
+      "pupilsAStaff": 10,
+      "usualCapacity": 250
+    },
+    "publicEmployers": [
+      { "name": "University Hospital of Northern British Columbia", "point": [-122.7635, 53.9113] },
+      { "name": "University of Northern British Columbia", "point": [-122.8131, 53.893] },
+      { "name": "College of New Caledonia", "point": [-122.784, 53.9056] },
+      { "name": "City Hall", "point": [-122.7452, 53.9127] },
+      { "name": "Courthouse", "point": [-122.7422, 53.9164] },
+      { "name": "Plaza 400, provincial offices", "point": [-122.7422, 53.9148] },
+      { "name": "Northern Health", "point": [-122.7492, 53.9182] },
+      { "name": "RCMP", "point": [-122.7503, 53.9169] },
+      { "name": "School District 57 office", "point": [-122.766, 53.8892] },
+      { "name": "Prince George Regional Correctional Centre", "point": [-122.7082, 53.9071] },
+      { "name": "Prince George Airport", "point": [-122.6738, 53.8844] }
+    ]
+  },
   "goals": [
     {
       "id": "everyday",

@@ -1,4 +1,4 @@
-import { INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
+import { INDOOR_LIVE_PATH, INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
 import sentinelStudy from './dev-sentinel-lab/study.json'
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
@@ -12,6 +12,7 @@ import {
   UtilityPole,
   Recycle,
   Beaker,
+  CarFront,
   Building2,
   Satellite,
   CloudRain,
@@ -77,6 +78,7 @@ const devEntries: DevEntry[] = [
       { label: 'Enhanced Forestry Lab', href: INDOOR_PATH + '?view=efl' },
       { label: 'Outdoor paths', href: INDOOR_PATH + '?view=trails' },
       { label: 'Walking distances', href: INDOOR_STATS_PATH },
+      { label: 'Live building view (simulated)', href: INDOOR_LIVE_PATH },
     ],
   },
   {
@@ -246,7 +248,7 @@ const devEntries: DevEntry[] = [
   {
     title: 'City access',
     description:
-      'Who in Prince George can reach shops, a doctor, schools and campuses without a car, who misses out, what would help, and which proposed cycle links to build first.',
+      'Who in Prince George can reach shops, a doctor, schools, campuses and jobs without a car, who misses out, what would help, which proposed cycle links to build first, and how many ride each bus route.',
     href: '/dev/access',
     icon: MapPinned,
     color: 'bg-blue-700',
@@ -255,6 +257,8 @@ const devEntries: DevEntry[] = [
       { label: 'Who misses out', href: '/dev/access?view=who' },
       { label: 'What would help', href: '/dev/access?view=help' },
       { label: 'Build order', href: '/dev/access?view=build' },
+      { label: 'Jobs', href: '/dev/access?service=jobs' },
+      { label: 'Bus riders', href: '/dev/access?view=bus' },
     ],
   },
   {
@@ -392,6 +396,15 @@ const devEntries: DevEntry[] = [
     icon: MapPinned,
     color: 'bg-teal-600',
     label: '/dev/boundaries/bcer',
+  },
+  {
+    title: 'Traffic explorer',
+    description:
+      'Explore B.C. traffic history and survey counts for driving, walking and cycling. Compare rush hour and road safety in Prince George.',
+    href: '/dev/traffic',
+    icon: CarFront,
+    color: 'bg-indigo-700',
+    label: '/dev/traffic',
   },
   {
     title: 'Transit Travel Times',
