@@ -68,7 +68,7 @@ test('sunset and falling snow are chosen in the Layers panel', async ({ page }) 
   await expect(page.getByLabel(/Peaks and places/)).toBeChecked()
 })
 
-test('the made-up skiers are on the map in 3D only', async ({ page }) => {
+test('the made-up skiers are off until asked for, and on the map in 3D only', async ({ page }) => {
   await page.route('https://**', (route) =>
     new URL(route.request().url()).hostname === 'basemaps.cartocdn.com'
       ? route.fulfill({
@@ -81,6 +81,10 @@ test('the made-up skiers are on the map in 3D only', async ({ page }) => {
     await control.getByRole('button', { name: 'Layers', exact: true }).click()
     await expect(control.getByLabel('Moving lifts')).toBeVisible()
     await expect(control.getByLabel(/^Skiers/)).toHaveCount(count)
+    if (count) {
+      await expect(control.getByLabel(/^Skiers/)).not.toBeChecked()
+      await control.getByLabel(/^Skiers/).check()
+    }
     await page.keyboard.press('Escape')
     await expect(control).toHaveAttribute('data-state', 'closed')
   }
