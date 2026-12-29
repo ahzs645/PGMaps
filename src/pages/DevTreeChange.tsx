@@ -1,13 +1,15 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Download, Trees } from 'lucide-react'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
+import { DataRelease } from '@/components/map/DataRelease'
 import { NumberKinds } from '@/components/map/NumberKinds'
 import { numberColumn, textColumn } from '@/components/map/tableColumns'
 import { defineTableSource, MapTableBridge, useMapTable } from '@/components/map/useMapTable'
 import { Button } from '@/components/ui/button'
-import { CheckboxField } from '@/components/ui/form-field'
+import { CheckboxField, SelectField } from '@/components/ui/form-field'
 import { CollapsibleSection, KeyValueRows, MapSidebarShell, SidebarSection } from '@/components/ui/map-panels'
 import { ListState, ResultRow } from '@/components/ui/result-list'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { StatGroup } from '@/components/ui/stat-group'
 import { ExternalLink, TextButton } from '@/components/ui/text-button'
 import { VirtualResultList } from '@/components/ui/virtual-result-list'
@@ -18,38 +20,40 @@ import { withBase } from '@/lib/dataUrl'
 import { downloadText } from '@/lib/download'
 import { saveForm, templates } from '@/lib/fieldNotes/forms'
 import { formatNumber } from '@/lib/format'
-import type { Fate } from '@/lib/treeChange/match'
-import type { TreeArea } from '@/lib/treeChange/types'
-import { FATE_LOOK, heightText, treeName } from './dev-tree-change/look'
+import { DRAWN, type Fate } from '@/lib/treeChange/match'
+import type { TreeCity, TreePoint } from '@/lib/treeChange/types'
+import { FATE_LOOK, heightText, shareText, treeName, type Shading } from './dev-tree-change/look'
 import { TreeMap, type Focus } from './dev-tree-change/TreeMap'
 
-const AREA = 'south-fort-george'
+/** The cities built are in scripts/trees/cities. The page shows one until there are two. */
+const CITY = 'prince-george'
+const hectares = (area: number) => (area < 10 ? area.toFixed(1) : formatNumber(Math.round(area)))
 const TITLE = 'Tree change'
 const TREE_FORM = templates.find(({ id }) => id === 'tree_visit')!
-/** The order they are drawn in, what changed on top. */
-const DRAWN: Fate[] = ['standing', 'unclear', 'new', 'gone']
 const START: Fate[] = ['standing', 'new', 'gone']
+const SHADINGS: { value: Shading; label: string }[] = [
+  { value: 'change', label: 'What changed' },
+  { value: 'cover', label: 'Trees now' },
+]
 
 const shownCodec: UrlCodec<Fate[]> = {
   encode: (shown) => (shown.join() === START.join() ? null : shown.join() || 'none'),
   decode: (raw) => (raw ? DRAWN.filter((fate) => raw.split(',').includes(fate)) : START),
 }
-
-type Row = {
-  tree: number
-  name: string
-  fate: string
-  before: number | null
-  after: number | null
-  width: number
-  center: [number, number]
+const shadingCodec: UrlCodec<Shading> = {
+  encode: (shading) => (shading === 'change' ? null : shading),
+  decode: (raw) => (raw === 'cover' ? raw : 'change'),
 }
-const percent = (share: number) => `${(share * 100).toFixed(1)}%`
+const areaCodec: UrlCodec<string> = { encode: (value) => value || null, decode: (raw) => raw ?? '' }
+
+/** One neighbourhood in the table. */
+type Row = TreeCity['communities'][number] & { center: [number, number] }
+const share = (part: number, whole: number) => (whole ? Math.round((1000 * part) / whole) / 10 : null)
 
 export default function DevTreeChange() {
   useDocumentTitle(`${TITLE} · PGMaps`)
-  const { data, loading, error, retry } = useFetchData<TreeArea>(withBase(`/data/trees/${AREA}.json`))
-  if (data) return <TreePage area={data} />
+  const { data, loading, error, retry } = useFetchData<TreeCity>(withBase(`/data/trees/${CITY}.json`))
+  if (data) return <TreePage city={data} />
   return (
     <div className="p-6">
       <ListState
@@ -63,63 +67,57 @@ export default function DevTreeChange() {
   )
 }
 
-function TreePage({ area }: { area: TreeArea }) {
-  const { trees, counts, canopy, surveys } = area
+function TreePage({ city }: { city: TreeCity }) {
+  const { surveys, communities, counts } = city
   const [first, second] = surveys
   const [shown, setShown] = useUrlState('show', shownCodec)
-  const [selected, setSelected] = useState<number | null>(null)
+  const [shading, setShading] = useUrlState('shade', shadingCodec)
+  const [area, setArea] = useUrlState('area', areaCodec)
+  const [tree, setTree] = useState<TreePoint | null>(null)
   const [focus, setFocus] = useState<Focus | null>(null)
 
-  const rows = useMemo(
-    () =>
-      trees.number.map(
-        (number, tree): Row => ({
-          tree,
-          name: treeName(number),
-          fate: FATE_LOOK[trees.fate[tree]].label,
-          before: trees.before[tree],
-          after: trees.after[tree],
-          width: trees.width[tree],
-          center: trees.point[tree],
-        }),
-      ),
-    [trees],
+  const place = communities.findIndex(({ name }) => name === area)
+  const community = place < 0 ? null : place
+  const canopy = community === null ? city.canopy : communities[community].canopy
+  const biggest = useMemo(
+    () => city.biggest.filter((one) => community === null || one.community === community),
+    [city, community],
   )
-  const gone = useMemo(
-    () => rows.filter(({ tree }) => trees.fate[tree] === 'gone').sort((a, b) => b.width - a.width),
-    [rows, trees],
-  )
+
   const source = useMemo(
     () =>
       defineTableSource<Row>({
-        id: 'trees',
-        label: 'Trees',
-        rows,
+        id: 'neighbourhoods',
+        label: 'Neighbourhoods',
+        rows: communities.map((one) => ({
+          ...one,
+          center: [(one.bbox[0] + one.bbox[2]) / 2, (one.bbox[1] + one.bbox[3]) / 2],
+        })),
         columns: [
-          textColumn<Row>('name', 'Tree', (row) => row.name),
-          textColumn<Row>('fate', 'What happened', (row) => row.fate),
-          numberColumn<Row>('before', `Height ${first} (m)`, (row) => row.before),
-          numberColumn<Row>('after', `Height ${second} (m)`, (row) => row.after),
-          numberColumn<Row>('width', 'Crown width (m)', (row) => row.width),
-          numberColumn<Row>('lon', 'Longitude', (row) => row.center[0]),
-          numberColumn<Row>('lat', 'Latitude', (row) => row.center[1]),
+          textColumn<Row>('name', 'Neighbourhood', (row) => row.name),
+          numberColumn<Row>('hectares', 'Land (ha)', (row) => row.canopy.looked),
+          numberColumn<Row>('was', `Under trees ${first} (%)`, (row) => share(row.canopy.was, row.canopy.looked)),
+          numberColumn<Row>('is', `Under trees ${second} (%)`, (row) => share(row.canopy.is, row.canopy.looked)),
+          numberColumn<Row>('lost', 'Lost (ha)', (row) => row.canopy.lost),
+          numberColumn<Row>('gained', 'Gained (ha)', (row) => row.canopy.gained),
+          numberColumn<Row>('gone', 'Trees gone', (row) => row.trees.gone),
+          numberColumn<Row>('new', 'New trees', (row) => row.trees.new),
         ],
-        getRowId: (row) => String(row.tree),
+        getRowId: (row) => row.name,
         getRowCenter: (row) => row.center,
       }),
-    [rows, first, second],
+    [communities, first, second],
   )
   const sources = useMemo(() => [source], [source])
-  const selectRow = useCallback((row: Row) => setSelected(row.tree), [])
-  const table = useMapTable({
-    sources,
-    selectedRowId: selected === null ? null : String(selected),
-    onSelectRow: selectRow,
-  })
-  const row = selected === null ? null : rows[selected]
-  const visits = selected === null ? [] : area.visits.filter(({ number }) => number === trees.number[selected])
-  const subtitle = `${area.name} · ${first} and ${second}`
+  const selectRow = useCallback((row: Row) => setArea(row.name), [setArea])
+  const table = useMapTable({ sources, selectedRowId: area || null, onSelectRow: selectRow })
+  const subtitle = `${city.name} · ${first} and ${second}`
 
+  const countText = (fate: Fate) => {
+    if (community !== null) return formatNumber(communities[community].trees[fate])
+    const { usual, least, most } = counts[fate]
+    return `${formatNumber(usual)} (${formatNumber(least)} to ${formatNumber(most)})`
+  }
   return (
     <MapSectionLayout
       table={table}
@@ -130,51 +128,55 @@ function TreePage({ area }: { area: TreeArea }) {
       mobilePeekSubtitle={subtitle}
       sidebar={
         <MapSidebarShell title={TITLE} subtitle={subtitle} icon={Trees} density="compact" className={MAP_SIDEBAR_CLASS}>
-          <SidebarSection title="Under trees" subtitle={`Share of ${formatNumber(Math.round(canopy.hectares))} ha`}>
+          <SidebarSection className="space-y-3">
+            <SelectField label="Where" value={area} onChange={(event) => setArea(event.target.value)}>
+              <option value="">The whole city</option>
+              {communities.map(({ name }) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </SelectField>
+            <SegmentedControl label="Shade by" value={shading} options={SHADINGS} onChange={setShading} />
+          </SidebarSection>
+          {tree && <TreeDetails tree={tree} city={city} onClose={() => setTree(null)} />}
+          <SidebarSection title="Under trees" subtitle={`Share of ${formatNumber(Math.round(canopy.looked))} ha`}>
             <StatGroup
               variant="tiles"
               size="sm"
               columns={2}
-              items={surveys.map((year, i) => ({ label: String(year), value: percent(canopy.share[i]) }))}
+              items={[
+                { label: String(first), value: shareText(canopy.was, canopy) },
+                { label: String(second), value: shareText(canopy.is, canopy) },
+              ]}
             />
             <p className="mt-2 text-xs leading-5 text-muted-foreground">
-              Canopy over 3 m, buildings left out. {canopy.lost} ha was lost and {canopy.gained} ha gained. This is the
-              steadier figure: it does not depend on telling one tree from the next.
+              Canopy over 3 m, buildings left out. {hectares(canopy.lost)} ha was lost and {hectares(canopy.gained)} ha
+              gained. This is the steadier figure: it does not depend on telling one tree from the next.
             </p>
           </SidebarSection>
-          <SidebarSection title="Trees" subtitle="The usual settings, and the least and most with others">
+          <SidebarSection
+            title="Single trees"
+            subtitle={
+              community === null
+                ? 'The usual settings, and the least and most with others'
+                : `Within ${city.town} m of a street or building`
+            }
+          >
             {[...DRAWN].reverse().map((fate) => (
               <CheckboxField
                 key={fate}
-                label={`${FATE_LOOK[fate].label}: ${formatNumber(counts[fate].usual)} (${formatNumber(counts[fate].least)} to ${formatNumber(counts[fate].most)})`}
+                label={`${FATE_LOOK[fate].label}: ${countText(fate)}`}
                 checked={shown.includes(fate)}
                 onCheckedChange={(on) => setShown(DRAWN.filter((one) => (one === fate ? on : shown.includes(one))))}
               />
             ))}
             <p className="mt-2 text-xs leading-5 text-muted-foreground">
-              “Cannot tell” is where the canopy still stands and one tree cannot be paired with one, mostly in dense
-              woods.
+              Zoom in to see them. Only trees within {city.town} m of a street or building are counted one by one: in
+              deep woods the crowns run together. “Cannot tell” is where the canopy still stands and one tree cannot be
+              paired with one.
             </p>
           </SidebarSection>
-          {row && (
-            <SidebarSection title={row.name} subtitle={row.fate}>
-              <KeyValueRows
-                variant="grid"
-                rows={[
-                  { label: `Height in ${first}`, value: heightText(row.before) },
-                  { label: `Height in ${second}`, value: heightText(row.after) },
-                  { label: 'Crown width', value: `${row.width.toFixed(1)} m` },
-                  ...visits.map(({ on, found, species }) => ({
-                    label: `Visited ${on}`,
-                    value: [found, species].filter(Boolean).join(', '),
-                  })),
-                ]}
-              />
-              <TextButton className="mt-2" onClick={() => setSelected(null)}>
-                Close
-              </TextButton>
-            </SidebarSection>
-          )}
           <SidebarSection title="Check a tree" className="space-y-2">
             <p className="text-xs leading-5 text-muted-foreground">
               Each tree has a number that stays with it when the map is built again. This form opens in PGMaps Field and
@@ -189,24 +191,24 @@ function TreePage({ area }: { area: TreeArea }) {
               Tree visit form
             </Button>
           </SidebarSection>
-          <Method area={area} />
+          <Method city={city} />
           <VirtualResultList
-            items={gone}
-            label="Trees gone, widest crown first"
-            getKey={(one) => String(one.tree)}
+            items={biggest}
+            label="Widest crowns gone"
+            getKey={(one) => String(one.number)}
             estimateSize={56}
           >
             {(one) => (
               <ResultRow
                 className="border-b"
-                title={one.name}
-                subtitle={`${heightText(one.before)} tall in ${first}`}
+                title={treeName(one.number)}
+                subtitle={`${heightText(one.height)} tall in ${first}, ${communities[one.community].name}`}
                 trailing={`${one.width.toFixed(1)} m wide`}
                 dotColor={FATE_LOOK.gone.color}
-                selected={selected === one.tree}
+                selected={tree?.id === one.number}
                 onClick={() => {
-                  setSelected(one.tree)
-                  setFocus((old) => ({ center: one.center, nonce: (old?.nonce ?? 0) + 1 }))
+                  setTree({ id: one.number, fate: 'gone', was: one.height * 10, width: one.width * 10 })
+                  setFocus((old) => ({ center: one.point, nonce: (old?.nonce ?? 0) + 1 }))
                 }}
               />
             )}
@@ -215,11 +217,13 @@ function TreePage({ area }: { area: TreeArea }) {
       }
     >
       <TreeMap
-        area={area}
+        city={city}
+        shading={shading}
+        community={community}
         shown={shown}
-        selected={selected}
+        selected={tree?.id ?? null}
         focus={focus}
-        onSelect={setSelected}
+        onSelect={setTree}
         deferResize={table.deferResize}
       >
         <MapTableBridge table={table} />
@@ -228,7 +232,35 @@ function TreePage({ area }: { area: TreeArea }) {
   )
 }
 
-function Method({ area: { checked, parkTrees, runs, release, sheet, surveys, ground } }: { area: TreeArea }) {
+function TreeDetails({ tree, city, onClose }: { tree: TreePoint; city: TreeCity; onClose: () => void }) {
+  const [first, second] = city.surveys
+  const height = (tenths?: number) => heightText(tenths === undefined ? null : tenths / 10)
+  return (
+    <SidebarSection title={treeName(tree.id)} subtitle={FATE_LOOK[tree.fate].label}>
+      <KeyValueRows
+        variant="grid"
+        rows={[
+          { label: `Height in ${first}`, value: height(tree.was) },
+          { label: `Height in ${second}`, value: height(tree.is) },
+          { label: 'Crown width', value: `${(tree.width / 10).toFixed(1)} m` },
+          ...(tree.park ? [{ label: 'Nearest on the city’s list', value: tree.park }] : []),
+          ...city.visits
+            .filter(({ number }) => number === tree.id)
+            .map(({ on, found, species }) => ({
+              label: `Visited ${on}`,
+              value: [found, species].filter(Boolean).join(', '),
+            })),
+        ]}
+      />
+      <TextButton className="mt-2" onClick={onClose}>
+        Close
+      </TextButton>
+    </SidebarSection>
+  )
+}
+
+function Method({ city }: { city: TreeCity }) {
+  const { checked, parkTrees, runs, release, sheets, surveys, ground, town } = city
   return (
     <CollapsibleSection
       label="How it is worked out"
@@ -241,24 +273,33 @@ function Method({ area: { checked, parkTrees, runs, release, sheet, surveys, gro
       />
       <p>
         Measured from the air, in July and August {surveys[0]} and on 13 July {surveys[1]}. A tree is the highest point
-        around it, 3 m or taller, with the canopy that falls away from it. Roofs, street lights, bridges and power lines
-        are left out, though a few poles and wires get through.
+        around it, 3 m or taller, with the canopy that falls away from it. Roofs, street lights, bridges, railways and
+        power lines are left out, though a few wires, trucks and new roofs get through. Trees more than {town} m from a
+        street, a building or a tree on the city’s list count towards canopy only.
       </p>
       <p>
-        A tree is gone, or new, only where most of its crown is missing from the other survey. In {checked.each} of each
-        picked at random and checked by eye on the height pictures, {checked.gone.right} of those gone and{' '}
-        {checked.new.right} of those new were plainly right, and {checked.gone.wrong} and {checked.new.wrong} plainly
-        wrong. The rest could not be told.
+        A tree is gone, or new, only where most of its crown is missing from the other survey.
+        {checked && (
+          <>
+            {' '}
+            In {checked.each} of each picked at random and checked by eye on the height pictures, {checked.gone.right}{' '}
+            of those gone and {checked.new.right} of those new were plainly right, and {checked.gone.wrong} and{' '}
+            {checked.new.wrong} plainly wrong. The rest could not be told.
+          </>
+        )}
       </p>
       <p>
-        It finds tops and not trunks: {formatNumber(parkTrees.found)} of the city’s {formatNumber(parkTrees.listed)}{' '}
-        park trees here have one within 2.5 m. Small, young and crowded trees are missed most. The ranges come from{' '}
-        {runs} runs with one setting changed. The two surveys agree on bare ground to {Math.abs(ground.middle * 100)}{' '}
-        cm. Why a tree went is not known, nor its species.
+        It finds tops and not trunks: {formatNumber(parkTrees.found)} of the {formatNumber(parkTrees.listed)} park trees
+        on the city’s list have one within 2.5 m, and {formatNumber(parkTrees.gone)} of those are gone. Small, young and
+        crowded trees are missed most. The ranges come from {runs} runs with one setting changed. The two surveys agree
+        on bare ground to {Math.abs(ground.middle * 100).toFixed(1)} cm. Why a tree went is not known, nor its species
+        unless the city lists it.
       </p>
       <p>
-        LidarBC sheet {sheet}. Release {release}.{' '}
-        <ExternalLink href={withBase(`/data/trees/${AREA}.json`)}>Download</ExternalLink>
+        {sheets} LidarBC sheets.{' '}
+        <DataRelease release={release} path={`/data/trees/${CITY}.json`} label="Download the figures" />{' '}
+        <ExternalLink href={withBase(`/data/trees/${CITY}.pmtiles`)}>Download the trees</ExternalLink>, which open in
+        QGIS.
       </p>
       <p>
         After <ExternalLink href="https://www.betterplaces.auckland.ac.nz/">ALTO</ExternalLink> by the Better Places

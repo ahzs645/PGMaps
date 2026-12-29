@@ -184,9 +184,9 @@ export const templates = [
     'asset | Asset ID | text*\nresult | Result | choice* | Pass, Repair, Review\nurgent | Urgent | yesno\nnext | Next visit | date\naction | Action | text',
   ),
   fromRows(
-    'kerb_visit',
-    'Kerb and sidewalk visit',
-    'visit | Recorded (UTC) | recorded*\nprecision | GPS accuracy (m) | accuracy\nkerb | Kerb at the crossing | choice* | lowered, flush, raised, no crossing here\nwidth | Narrowest clear width (m) | number | 0, 10\nblocked | Blocked or narrowed by | choice | nothing, pole or sign, tree or roots, parked vehicles, snow, other\nsteps | Steps | yesno\nsurface | Surface | choice | smooth, cracked or uneven, gravel',
+    'curb_visit',
+    'Curb and sidewalk visit',
+    'visit | Recorded (UTC) | recorded*\nprecision | GPS accuracy (m) | accuracy\ncurb | Curb at the crossing | choice* | lowered, flush, raised, no crossing here\nwidth | Narrowest clear width (m) | number | 0, 10\nblocked | Blocked or narrowed by | choice | nothing, pole or sign, tree or roots, parked vehicles, snow, other\nsteps | Steps | yesno\nsurface | Surface | choice | smooth, cracked or uneven, gravel',
   ),
   fromRows(
     'tree_visit',

@@ -1,4 +1,4 @@
-import type { LonLat } from '../../src/lib/cityAccess/types'
+import type { LonLat } from './types'
 
 const METRES_PER_DEGREE = 111_320
 

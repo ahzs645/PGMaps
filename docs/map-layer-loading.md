@@ -195,6 +195,12 @@ Rules for a run:
 
 ## What was measured
 
+### Tree change, 28 December 2026
+
+434,000 tree dots from one PMTiles file on this site, drawn from zoom 14, over the North Nechako at zoom 15.5 in software
+Chromium (`setups/tree-change.mjs`). The layer was there on all 305 frames of a drag, a zoom in and a zoom out, and all
+16 requests were made during the moves. Empty ground was not measured, since the gaps between trees are rightly empty.
+
 ### IEA Data Centre Map, 28 December 2026
 
 At 2° E, 49° N and zoom 6 in a 1050 × 760 software Chromium window,

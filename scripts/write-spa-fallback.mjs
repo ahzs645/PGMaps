@@ -105,6 +105,7 @@ const spaRoutes = [
   'dev/viewshed/terrain',
   'dev/access',
   'dev/bike-parking',
+  'dev/visits',
   'dev/sidewalks',
   'dev/tree-change',
   'dev/isochrone',

@@ -1,14 +1,22 @@
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import centroid from '@turf/centroid'
 import type { Feature, MultiPolygon, Polygon } from 'geojson'
-import { buildOrder, type Ride } from '../../src/lib/cityAccess/buildOrder'
+import { buildOrder } from '../../src/lib/cityAccess/buildOrder'
 import { busScanner } from '../../src/lib/cityAccess/busTimes'
 import { addCrossings } from '../../src/lib/cityAccess/crossings'
+import { goalRides, type Home } from '../../src/lib/cityAccess/goalRides'
 import { groupArcs, timesFrom, type Arc, type Arcs } from '../../src/lib/cityAccess/network'
-import { UNREACHED, type LonLat, type Season, type Service, type ServiceTimes } from '../../src/lib/cityAccess/types'
+import {
+  UNREACHED,
+  type LonLat,
+  type Season,
+  type RideNetwork,
+  type Service,
+  type ServiceTimes,
+} from '../../src/lib/cityAccess/types'
 import type { TransitData } from '../../src/pages/dev-transit/types'
 import { readCycling, readLinks, usualRiding, type Riding } from './cycling'
-import { metresBetween, metresToLine, PointIndex } from './geo'
+import { metresBetween, metresToLine, PointIndex } from '../../src/lib/cityAccess/geo'
 import { censusTable, findPlaces, readFeatures, readJson, type CityConfig } from './inputs'
 import { cityStreets, crossingWaits } from './streets'
 
@@ -28,6 +36,21 @@ export type Assumed = {
   cost: number[]
   most?: number
 }
+
+/** One set of assumptions to work the times out with. */
+export type Pace = {
+  season: Season
+  walkKmh: number
+  riding: Omit<Riding, 'season'>
+  /** Leave every this many minutes. */
+  everyMinutes: number
+}
+export const usualPace = (config: CityConfig, season: Season): Pace => ({
+  season,
+  walkKmh: config.walk.kmh,
+  riding: usualRiding(config),
+  everyMinutes: 1,
+})
 
 export const round = (value: number, digits = 1) => Math.round(value * 10 ** digits) / 10 ** digits
 const seconds = (clock: string) => {
@@ -181,17 +204,19 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
       return { from, to, metres, ...streetAt([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) }
     }),
   )
-  const walkingIn = (season: Season) =>
+  const snowOn = (ground: 'cleared' | 'uncleared', { season, riding }: Pace) =>
+    season === 'winter' ? Math.min(1, config.winter.walk[ground] * (riding.snow ?? 1)) : 1
+  const walkingAt = (pace: Pace) =>
     groupArcs(
       transit.walkNodes.length,
       addCrossings(
         transit.walkNodes.length,
         paths.map(({ from, to, metres, cleared }): Arc => {
-          const pace = season === 'winter' ? config.winter.walk[cleared ? 'cleared' : 'uncleared'] : 1
-          return [from, to, metres / (walking * pace)]
+          const speed = (pace.walkKmh / 3.6) * snowOn(cleared ? 'cleared' : 'uncleared', pace)
+          return [from, to, metres / speed]
         }),
         paths.map(({ rank }) => rank),
-        (node, rank) => waitAt(transit.walkNodes[node], rank),
+        (node, rank) => pace.riding.crossings * waitAt(transit.walkNodes[node], rank),
       ),
     )
   const limit = config.limitMinutes * 60
@@ -217,6 +242,7 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
     const near = (seed: Seed[][], one: number) => (one < 0 ? seed.flat() : seed[one])
     // Every block goes to the nearest place, or the ones in a zone to its own.
     const targets = [...new Set(zone ?? [-1])].map((one) => ({
+      zone: one,
       walkSeeds: near(walkSeeds, one),
       rideSeeds: near(rideSeeds, one),
       serves: blocks.map((_, block) => (zone?.[block] ?? -1) === one),
@@ -228,9 +254,9 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
   const firstTarget = services.map((_, i) => targets.findIndex(({ service }) => service === i))
   const targetFor = (service: number, block: number) => firstTarget[service] + services[service].targetOf[block]
 
-  const departures = (window: Service['window']) => {
+  const departures = (window: Service['window'], every: number) => {
     const [from, to] = config.windows[window].map(seconds)
-    return Array.from({ length: (to - from) / 60 }, (_, i) => from + i * 60)
+    return Array.from({ length: Math.ceil((to - from) / 60 / every) }, (_, i) => from + i * every * 60)
   }
   const at = new Map(starts.map((node, i) => [node, i]))
   /** A block's figure is the middle one of its starting points. */
@@ -252,10 +278,10 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
   })
 
   /** Every service's times from every block, for every minute of its window. */
-  const timesIn = (season: Season): ServiceTimes[] => {
-    const walks = walkingIn(season)
-    const { calm, any } = cycling.network({ ...usualRiding(config), season })
-    const pace = walking * (season === 'winter' ? config.winter.walk.cleared : 1)
+  const timesIn = (assumed: Pace): ServiceTimes[] => {
+    const walks = walkingAt(assumed)
+    const { calm, any } = cycling.network({ ...assumed.riding, season: assumed.season })
+    const pace = (assumed.walkKmh / 3.6) * snowOn('cleared', assumed)
     const scan = busScanner({ ...transit, meta: { ...transit.meta, walkMetersPerSecond: pace } })
     const onward = targets.map(({ walkSeeds }) => {
       const walk = timesFrom(walks, walkSeeds)
@@ -274,7 +300,7 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
       const minutes = targets.map((): number[] => [])
       for (const window of ['peak', 'offpeak'] as const) {
         const wanted = [...wantedAt[s]].filter((i) => services[targets[i].service].config.window === window)
-        for (const departure of departures(window)) {
+        for (const departure of departures(window, assumed.everyMinutes)) {
           const arrival = scan(access, departure, limit)
           for (const i of wanted) {
             let quickest = onward[i].walk[start]
@@ -321,41 +347,81 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
   })
 
   // Build orders.
-  const { links, pairs, candidates } = readLinks(config, cycling, areaOf)
+  const { links, together, candidates } = readLinks(config, cycling, areaOf)
   const counts = { everyone: people, elementary, secondary }
+  const homes = samples.flatMap((nodes, block) =>
+    nodes.flatMap((start): Home[] => {
+      const node = rideNode.get(start)!
+      return node < 0 ? [] : [{ node, block, share: 1 / nodes.length }]
+    }),
+  )
   /** The order for every goal. */
   const orders = ({ riding, rideMinutes, weight, instead, cost, most }: Assumed) => {
     const { calm, any } = cycling.network(riding)
     const added = candidates(riding).map(({ km, arcs }, i) => ({ km: km * cost[i], arcs }))
-    const times = new Map(
-      services.map(({ config: { id }, targets: all }) => [
-        id,
-        all.map(({ rideSeeds }) => ({ calm: timesFrom(calm, rideSeeds), any: timesFrom(any, rideSeeds) })),
-      ]),
+    const ridden = services.flatMap(({ config: service, targets: all }) =>
+      all.map(({ rideSeeds, serves }) => {
+        const quickest = timesFrom(any, rideSeeds)
+        return {
+          service: service.id,
+          standard: service.standard,
+          times: timesFrom(calm, rideSeeds),
+          peopleIn: (block: number) => (serves[block] ? counts[service.who][block] : 0),
+          near: homes.map(({ node }) => quickest[node] <= rideMinutes * 60),
+        }
+      }),
     )
     return config.goals.map((goal) => {
-      const origins = samples.flatMap((nodes, block) =>
-        goal.quintiles && !goal.quintiles.includes(quintile[block])
-          ? []
-          : nodes.flatMap((start) => {
-              const node = rideNode.get(start)!
-              return node < 0 ? [] : [{ node, block, share: 1 / nodes.length }]
-            }),
-      )
-      const rides = goal.services.flatMap((id): Ride[] => {
-        const { config: service, targets: all } = services.find((one) => one.config.id === (instead[id] ?? id))!
-        return times.get(service.id)!.map(({ calm: gentle, any: quickest }, t) => ({
-          times: gentle,
-          standard: service.standard,
-          people: origins.map(({ block, share: part }) =>
-            all[t].serves[block] ? counts[service.who][block] * part * (weight[id] ?? 1) : 0,
-          ),
-          // Too far to ride on any street is too far for a new link to change.
-          near: origins.map(({ node }) => quickest[node] <= rideMinutes * 60),
-        }))
-      })
-      return buildOrder(calm, origins, rides, added, { pairs, most })
+      const { origins, rides } = goalRides(goal, homes, quintile, ridden, { instead, weight })
+      return buildOrder(calm, origins, rides, added, { together, most })
     })
+  }
+  /** What the page needs to try a link of the reader's own, with the usual assumptions. */
+  const rideNetwork = (): RideNetwork => {
+    const { calm, any } = cycling.network(usualRiding(config))
+    const { points, junctions } = cycling
+    const tenths = (values: ArrayLike<number>) => Array.from(values, (value) => Math.round(value * 10))
+    return {
+      lon: points.map(([lon]) => Math.round(lon * 1e5)),
+      lat: points.map(([, lat]) => Math.round(lat * 1e5)),
+      height: tenths(junctions.height),
+      rank: Array.from(junctions.rank),
+      halfWait: tenths(junctions.halfWait),
+      arcs: {
+        count: points.map((_, node) => calm.start[node + 1] - calm.start[node]),
+        to: Array.from(calm.to),
+        cost: tenths(calm.cost),
+      },
+      homes: {
+        node: homes.map(({ node }) => node),
+        block: homes.map(({ block }) => block),
+        share: homes.map(({ share: part }) => round(part, 4)),
+      },
+      targets: services.flatMap(({ config: { id }, targets: all }) =>
+        config.goals.some((goal) => goal.services.includes(id))
+          ? all.map(({ rideSeeds, zone }) => {
+              const quickest = timesFrom(any, rideSeeds)
+              return {
+                service: id,
+                zone,
+                seeds: rideSeeds.map(([node, time]): Seed => [node, round(time)]),
+                near: homes.map(({ node }) => Number(quickest[node] <= config.links.rideMinutes * 60)).join(''),
+              }
+            })
+          : [],
+      ),
+      goals: config.goals.map(({ id, services: wanted, quintiles }) => ({
+        id,
+        services: wanted,
+        ...(quintiles && { quintiles }),
+      })),
+      rules: {
+        stepMetres: config.links.stepMetres,
+        snapMetres: config.links.snapMetres,
+        kmh: config.cycle.kmh,
+        climbSecondsPerMetre: config.cycle.climbSecondsPerMetre,
+      },
+    }
   }
 
   return {
@@ -380,5 +446,6 @@ export function cityModel(config: CityConfig, log: (line: string) => void = () =
     },
     timesIn,
     orders,
+    rideNetwork,
   }
 }

@@ -1,66 +1,44 @@
 /**
- * Finds the trees in two LiDAR surveys of an area, says which stood, went and came, and gives each a number that lasts.
+ * Compares two LiDAR surveys of a city: canopy by hectare, and what became of each tree near a street or a building,
+ * with a number that lasts.
  *
- *   PYTHON=/path/with/laspy npm run trees:build -- south-fort-george
+ *   npm run trees:gather -- prince-george    reads the surveys first
+ *   npm run trees:build -- prince-george
  *
- * The first run downloads about 500 MB from LidarBC. The method and its limits: docs/tree-change.md.
+ * The method and its limits: docs/tree-change.md.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { findTrees, USUAL, type FindOptions, type Grid } from '../../src/lib/treeChange/detect'
-import { compare, FATES, matchTrees, type Fate } from '../../src/lib/treeChange/match'
+import { gzipSync } from 'node:zlib'
+import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
+import bboxOf from '@turf/bbox'
+import type { Feature, MultiPolygon, Point, Polygon } from 'geojson'
+import { DRAWN, FATES, matchTrees, type Fate } from '../../src/lib/treeChange/match'
 import { numberTrees, type Numbered } from '../../src/lib/treeChange/numbers'
-import type { TreeArea } from '../../src/lib/treeChange/types'
+import { TREE_ZOOM, type Canopy, type TreeCity, type TreePoint } from '../../src/lib/treeChange/types'
+import { pointTile, type TilePoint } from '../../src/lib/treeChange/vectorTile'
+import { PMTILES_PREFIX_BYTES, pmtilesPrefix, pmtilesTileId } from '../../src/lib/offlinePacks/pmtiles'
 import { accepted, type Visit } from '../../src/lib/visits/visits'
 import { readFeatures, root } from '../city-access/inputs'
 import { utm } from '../sidewalks/ground'
-import { blockedCells, readSheet } from './grids'
+import { BLOCK, OTHERS, SQUARE, workBlocks, type FoundTree, type Shapes, type Square } from './blocks'
+import { cache, levels, placeShapes, readLayer, type CityTrees, type SheetFrame } from './grids'
 
-type AreaConfig = {
-  id: string
-  name: string
-  city: string
-  release: string
-  sheet: string
-  zone: number
-  surveys: [number, number]
-  minHeight: number
-  /** Buildings, street lights and bridges: nothing on or beside one is a tree. */
-  notTrees: Parameters<typeof blockedCells>[0]
-  /** A crown where a smaller share of returns than this comes from a split pulse is a roof or a lorry. */
-  mostlyOneReturn: number
-  /** A square metre where fewer returns than this are over 2 m has a wire over it and not leaves. */
-  thin: number
-  /** Square metres under which a crown is a pole or a twig. */
-  smallest: number
-  checked: TreeArea['checked']
-  /** The city's own list of trees, to see how many are found. */
-  parkTrees: string
-}
-
-/** One setting changed at a time, both ways, to see how far the counts move. */
-const OTHERS: { find?: Partial<FindOptions>; slack?: number; most?: number }[] = [
-  { find: { minHeight: 4 } },
-  { find: { minHeight: 5 } },
-  { find: { reach: 0.7 } },
-  { find: { reach: 1.4 } },
-  { find: { smooth: 0.5 } },
-  { find: { smooth: 1.5 } },
-  { slack: 0.7 },
-  { slack: 1.5 },
-  { most: 0.5 },
-  { most: 0.9 },
-]
+const EXTENT = 8192
+/** Metres to a side of the ground one file of numbers covers. */
+const LEDGER = 4000
+/** Lost crowns listed for each community. */
+const BIGGEST = 40
 
 const round = (value: number, digits = 1) => Math.round(value * 10 ** digits) / 10 ** digits
-const quantile = (values: number[], share: number) =>
-  values.toSorted((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * share))]
+const read = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T
+const here = (...path: string[]) => join(import.meta.dirname, ...path)
 
 /** Accepted visits that say which tree they were to. */
-function readVisited(city: string): TreeArea['visits'] {
-  const path = join(import.meta.dirname, 'visits', `${city}.json`)
+function readVisited(city: string): TreeCity['visits'] {
+  const path = here('visits', `${city}.json`)
   if (!existsSync(path)) return []
-  return accepted(JSON.parse(readFileSync(path, 'utf8')) as Visit[]).flatMap(({ at, answers }) => {
+  return accepted(read<Visit[]>(path)).flatMap(({ at, answers }) => {
     const number = Number(String(answers.tree ?? '').replace(/\D/g, ''))
     if (!number) return []
     const species = String(answers.species ?? '').trim()
@@ -68,143 +46,348 @@ function readVisited(city: string): TreeArea['visits'] {
   })
 }
 
-async function buildArea(config: AreaConfig) {
+function readLedger(city: string): Numbered[] {
+  const folder = here('numbers', city)
+  if (!existsSync(folder)) return []
+  return readdirSync(folder)
+    .flatMap((file) => readFileSync(join(folder, file), 'utf8').trim().split('\n').slice(1))
+    .map((line) => {
+      const [number, x, y, width, since, seen] = line.split(',')
+      return { number: +number, x: +x, y: +y, width: +width, since, seen }
+    })
+    .sort((a, b) => a.number - b.number)
+}
+
+/** One file for each 4 km square, so a build changes only the files where something did. */
+function writeLedger(city: string, ledger: Numbered[]) {
+  const files = new Map<string, string[]>()
+  for (const { number, x, y, width, since, seen } of ledger) {
+    const name = `${Math.floor(x / LEDGER) * 4}-${Math.floor(y / LEDGER) * 4}.csv`
+    if (!files.has(name)) files.set(name, ['number,x,y,width,since,seen'])
+    files.get(name)!.push([number, round(x), round(y), round(width), since, seen].join())
+  }
+  mkdirSync(here('numbers', city), { recursive: true })
+  for (const [name, lines] of files) writeFileSync(here('numbers', city, name), `${lines.join('\n')}\n`)
+}
+
+const none = (): Canopy => ({ looked: 0, was: 0, is: 0, lost: 0, gained: 0 })
+function add(sum: Canopy, square: Square) {
+  for (const key of ['looked', 'was', 'is', 'lost', 'gained'] as const) sum[key] += square[key]
+}
+const hectares = (canopy: Canopy) =>
+  Object.fromEntries(Object.entries(canopy).map(([key, metres]) => [key, round(metres / 10000)])) as Canopy
+
+/** Where a place falls among the tiles: which one, and how far across it. */
+function onTile([lon, lat]: [number, number]) {
+  const all = 2 ** TREE_ZOOM
+  const sine = Math.sin((lat * Math.PI) / 180)
+  const [x, y] = [all * (lon / 360 + 0.5), all * (0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI))]
+  const [tx, ty] = [Math.floor(x), Math.floor(y)]
+  return { tx, ty, x: Math.floor((x - tx) * EXTENT), y: Math.floor((y - ty) * EXTENT) }
+}
+
+function writeTiles(
+  path: string,
+  points: { point: [number, number]; properties: TreePoint }[],
+  bbox: TreeCity['bbox'],
+) {
+  const tiles = new Map<number, TilePoint[]>()
+  for (const { point, properties } of points) {
+    const { tx, ty, x, y } = onTile(point)
+    const id = pmtilesTileId(TREE_ZOOM, tx, ty)
+    if (!tiles.has(id)) tiles.set(id, [])
+    tiles.get(id)!.push({ x, y, properties })
+  }
+  const packed = [...tiles]
+    .sort(([a], [b]) => a - b)
+    .map(([id, list]) => ({ id, bytes: gzipSync(pointTile('trees', list, EXTENT), { level: 9 }) }))
+  const metadata = Buffer.from(JSON.stringify({ vector_layers: [{ id: 'trees', fields: {} }] }))
+  const prefix = pmtilesPrefix(
+    packed.map(({ id, bytes }) => ({ id, length: bytes.length })),
+    {
+      tileType: 'mvt',
+      gzipped: true,
+      minZoom: TREE_ZOOM,
+      maxZoom: TREE_ZOOM,
+      bounds: bbox,
+      metadataLength: metadata.length,
+    },
+  )
+  if (prefix.length !== PMTILES_PREFIX_BYTES) throw new Error('The tile directory is the wrong length')
+  const all = Buffer.concat([prefix, metadata, ...packed.map(({ bytes }) => bytes)])
+  writeFileSync(path, all)
+  return { tiles: packed.length, megabytes: round(all.length / 1e6) }
+}
+
+async function buildCity(config: CityTrees) {
   const started = Date.now()
-  const { frame, bare, surveys } = await readSheet(config.sheet, config.surveys)
+  const say = (what: string) => console.log(`${what}, ${Math.round((Date.now() - started) / 1000)} s`)
   const projection = utm(config.zone)
-  const blocked = await blockedCells(config.notTrees, frame, projection, config.id)
-  const place = (x: number, y: number) =>
-    projection.inverse([frame.west + x, frame.north - y]).map((value) => round(value, 6)) as [number, number]
+  const frames = read<SheetFrame[]>(join(cache, config.id, 'sheets.json'))
+  const { bySheet, ground } = levels(config.id, frames, config.surveys)
+  const sheets = frames.map((frame, i) => ({ ...frame, levels: bySheet[i] }))
+  say(`${frames.length} sheets levelled`)
 
-  // The surveys disagree by a centimetre or two on the same bare ground, so each is levelled to one ground.
-  const levelled = surveys.map(({ top, ground, several, high }) => {
-    const off = [...ground.keys()].flatMap((i) =>
-      Number.isNaN(ground[i]) || Number.isNaN(bare[i]) ? [] : [ground[i] - bare[i]],
+  const ledger = readLedger(config.id)
+  const parks = readFeatures(config.parkTrees).filter(({ geometry }) => geometry?.type === 'Point') as Feature<Point>[]
+  const { service, buildings, layers } = config.notTrees
+  const blocked = await Promise.all(
+    layers.map(async ({ path, metres }) => placeShapes(await readLayer(config.id, service, path), projection, metres)),
+  )
+  const shapes: Shapes = {
+    blocked: blocked.flat(),
+    town: [
+      ...placeShapes(await readLayer(config.id, service, buildings), projection, config.town),
+      ...placeShapes(readFeatures(config.streets), projection, config.town),
+      ...placeShapes(parks, projection, config.town),
+      // A tree with a number is always looked for again.
+      ...ledger.map(({ x, y }): Shapes['town'][number] => ({
+        lines: [[[x, y]]],
+        filled: false,
+        reach: 3,
+        box: [x - 3, y - 3, x + 3, y + 3],
+      })),
+    ],
+  }
+  const shapesFile = join(cache, config.id, 'shapes.json')
+  writeFileSync(shapesFile, JSON.stringify(shapes))
+
+  // The blocks with any of the city in them.
+  const communities = (readFeatures(config.communities.path) as Feature<Polygon | MultiPolygon>[]).map((feature) => ({
+    name: String(feature.properties![config.communities.name]).replace(/\s+/g, ' ').trim(),
+    feature,
+    bbox: bboxOf(feature),
+  }))
+  communities.sort((a, b) => a.name.localeCompare(b.name))
+  const lonLat = (x: number, y: number) => projection.inverse([x, y]) as [number, number]
+  const communityAt = (x: number, y: number) => {
+    const point = lonLat(x, y)
+    return communities.findIndex(
+      ({ feature, bbox: [w, s, e, n] }) =>
+        point[0] >= w && point[0] <= e && point[1] >= s && point[1] <= n && booleanPointInPolygon(point, feature),
     )
-    const level = quantile(off, 0.5)
-    const grid: Grid = { ...frame, cells: top.map((z, i) => (high[i] < config.thin ? 0 : z - bare[i] - level)) }
-    return { grid, several }
+  }
+  const corners = (list: number[], up: boolean) =>
+    up
+      ? Math.ceil(list.reduce((a, b) => Math.max(a, b)) / BLOCK)
+      : Math.floor(list.reduce((a, b) => Math.min(a, b)) / BLOCK)
+  const west = corners(
+    frames.map((frame) => frame.west),
+    false,
+  )
+  const east = corners(
+    frames.map((frame) => frame.west + frame.width),
+    true,
+  )
+  const south = corners(
+    frames.map((frame) => frame.north - frame.height),
+    false,
+  )
+  const north = corners(
+    frames.map((frame) => frame.north),
+    true,
+  )
+  const across = ((east - west) * BLOCK) / SQUARE
+  const communityOf = new Int16Array((across * (north - south) * BLOCK) / SQUARE)
+  const squareAt = (x: number, y: number) =>
+    Math.floor((north * BLOCK - y) / SQUARE) * across + Math.floor((x - west * BLOCK) / SQUARE)
+  communityOf.forEach((_, i) => {
+    const [column, row] = [i % across, Math.floor(i / across)]
+    communityOf[i] = communityAt(west * BLOCK + (column + 0.5) * SQUARE, north * BLOCK - (row + 0.5) * SQUARE)
   })
-  const find = ({ grid, several }: (typeof levelled)[number], options: FindOptions) =>
-    findTrees(grid, blocked, options).filter(
-      ({ cells }) =>
-        cells.length >= config.smallest &&
-        cells.reduce((sum, cell) => sum + (several[cell] || 0), 0) >= config.mostlyOneReturn * cells.length,
-    )
-  const usual: FindOptions = { ...USUAL, minHeight: config.minHeight }
-  const run = ({ find: change, slack, most }: (typeof OTHERS)[number] = {}) => {
-    const [before, after] = levelled.map((survey) => ({
-      trees: find(survey, { ...usual, ...change }),
-      grid: survey.grid,
-    }))
-    return { before, after, changes: compare(before, after, { slack, most }) }
+  // A hectare's canopy goes to the community its middle is in. Where a boundary crosses it, each tree is placed by itself.
+  const crossed = new Set<number>()
+  for (const { feature } of communities)
+    for (const ring of feature.geometry.type === 'Polygon'
+      ? feature.geometry.coordinates
+      : feature.geometry.coordinates.flat())
+      ring.forEach((at, i) => {
+        const [ax, ay] = projection.forward(ring[Math.max(0, i - 1)] as [number, number])
+        const [bx, by] = projection.forward(at as [number, number])
+        const steps = Math.ceil(Math.hypot(bx - ax, by - ay) / 5) || 1
+        for (let k = 0; k <= steps; k++)
+          crossed.add(squareAt(ax + ((bx - ax) * k) / steps, ay + ((by - ay) * k) / steps))
+      })
+  const placeTree = (x: number, y: number) => {
+    const square = squareAt(x, y)
+    return crossed.has(square) ? communityAt(x, y) : communityOf[square]
   }
-  const { before, after, changes } = run()
-  const tally = (list: { fate: Fate }[], fate: Fate) => list.filter((one) => one.fate === fate).length
-  const runs = [changes, ...OTHERS.map((other) => run(other).changes)]
+  const wanted = new Set<string>()
+  communityOf.forEach((community, i) => {
+    if (community < 0 && !crossed.has(i)) return
+    const each = BLOCK / SQUARE
+    wanted.add(`${west + Math.floor((i % across) / each)},${north - Math.floor(Math.floor(i / across) / each)}`)
+  })
+  const jobs = [...wanted].map((key) => {
+    const [x, y] = key.split(',').map(Number)
+    return { west: x * BLOCK, north: y * BLOCK }
+  })
+  say(`${jobs.length} blocks to look over`)
+  const results = await workBlocks({ config, sheets, shapes: shapesFile }, jobs, (done) => {
+    if (done % 40 === 0) say(`${done} blocks done`)
+  })
 
-  // The newer survey's place, height and width where there is one.
-  const spots = changes.map(({ before: b, after: a }) => (a >= 0 ? after.trees[a] : before.trees[b]))
-  const ledgerPath = join(import.meta.dirname, 'numbers', `${config.city}.json`)
-  const ledger: Numbered[] = existsSync(ledgerPath)
-    ? (JSON.parse(readFileSync(ledgerPath, 'utf8')) as (number | string)[][]).map(
-        ([number, x, y, width, since, seen]) => ({ number, x, y, width, since, seen }) as Numbered,
-      )
-    : []
-  const numbered = numberTrees(
-    ledger,
-    spots.map(({ x, y, width }) => ({ x: frame.west + x, y: frame.north - y, width })),
-    config.release,
-  )
-  mkdirSync(join(import.meta.dirname, 'numbers'), { recursive: true })
-  writeFileSync(
-    ledgerPath,
-    `[\n${numbered.ledger
-      .map(({ number, x, y, width, since, seen }) =>
-        JSON.stringify([number, round(x), round(y), round(width), since, seen]),
-      )
-      .join(',\n')}\n]\n`,
-  )
-
-  const [first, second] = levelled.map(({ grid }) => grid.cells)
-  let [looked, was, is, lost, gained] = [0, 0, 0, 0, 0]
-  for (let i = 0; i < first.length; i++) {
-    if (blocked[i] || Number.isNaN(first[i]) || Number.isNaN(second[i])) continue
-    const [then, now] = [first[i] >= config.minHeight, second[i] >= config.minHeight]
-    looked++
-    if (then) was++
-    if (now) is++
-    if (then && !now) lost++
-    if (now && !then) gained++
+  const squares = results
+    .flatMap((result) => result.squares)
+    .map((square) => ({ ...square, community: communityOf[squareAt(square.west + 1, square.north - 1)] }))
+    .filter(({ community, looked }) => community >= 0 && looked > 0)
+  const total = none()
+  const canopies = communities.map(none)
+  for (const square of squares) {
+    add(total, square)
+    add(canopies[square.community], square)
   }
-  const parks = readFeatures(config.parkTrees)
-    .map(({ geometry }) => (geometry as GeoJSON.Point).coordinates as [number, number])
-    .map((point) => projection.forward(point))
-    .map(([x, y]) => ({ x: x - frame.west, y: frame.north - y, width: 0 }))
-    .filter(({ x, y }) => x > 5 && y > 5 && x < frame.width - 5 && y < frame.height - 5)
+  const trees = results
+    .flatMap((result) => result.trees)
+    .map((tree) => ({ ...tree, community: placeTree(tree.x, tree.y) }))
+    .filter(({ community }) => community >= 0)
+  const tally = (list: { fate: Fate }[]) => {
+    const counts = Object.fromEntries(FATES.map((fate) => [fate, 0])) as Record<Fate, number>
+    for (const { fate } of list) counts[fate]++
+    return counts
+  }
+  const usual = tally(trees)
+  // The runs count a few trees past the city's limits, so they are read as shares of the usual count there.
+  const runs = Array.from({ length: OTHERS.length + 1 }, (_, i) =>
+    FATES.map((_fate, k) => results.reduce((sum, result) => sum + result.runs[i][k], 0)),
+  )
+  const counts = Object.fromEntries(
+    FATES.map((fate, k) => {
+      const shares = runs.map((run) => (runs[0][k] ? run[k] / runs[0][k] : 1))
+      return [
+        fate,
+        {
+          usual: usual[fate],
+          least: Math.round(usual[fate] * Math.min(...shares)),
+          most: Math.round(usual[fate] * Math.max(...shares)),
+        },
+      ]
+    }),
+  ) as TreeCity['counts']
+  say(`${trees.length} trees`)
+
+  const numbered = numberTrees(ledger, trees, config.release)
+  writeLedger(config.id, numbered.ledger)
+  say(`${ledger.length} numbers before, ${numbered.ledger.length} now`)
+
+  const listed = parks.map(({ geometry }) => {
+    const [x, y] = projection.forward(geometry.coordinates.slice(0, 2) as [number, number])
+    return { x, y, width: 0 }
+  })
+  const inCity = listed.map(({ x, y }) => communityAt(x, y) >= 0)
   const near = matchTrees(
-    parks,
-    after.trees.map(({ x, y }) => ({ x, y, width: 0 })),
+    listed,
+    trees.map(({ x, y }) => ({ x, y, width: 0 })),
     1.25,
   )
-  const apart = [...surveys[0].ground.keys()].flatMap((i) => {
-    const gap = surveys[1].ground[i] - surveys[0].ground[i]
-    return Number.isNaN(gap) ? [] : [gap]
+  const park = new Map<number, string>()
+  near.forEach((tree, i) => {
+    if (tree >= 0) park.set(tree, String(parks[i].properties?.CommonName ?? '').trim() || 'Unnamed')
   })
-  const middle = quantile(apart, 0.5)
-  const [west, south] = place(0, frame.height)
-  const [east, north] = place(frame.width, 0)
-  const area: TreeArea = {
-    schema: 'tree-change-v1',
-    area: config.id,
+
+  const tenths = (metres: number) => Math.round(metres * 10)
+  const pointOf = ({ x, y }: FoundTree) => lonLat(x, y)
+  const bbox = bboxOf({
+    type: 'FeatureCollection',
+    features: communities.map(({ feature }) => feature),
+  }) as TreeCity['bbox']
+  const out = join(root, 'public/data/trees')
+  mkdirSync(out, { recursive: true })
+  const written = writeTiles(
+    join(out, `${config.id}.pmtiles`),
+    // What changed is drawn over what did not, so it comes last.
+    DRAWN.flatMap((fate) => trees.map((tree, i) => ({ tree, i })).filter(({ tree }) => tree.fate === fate)).map(
+      ({ tree, i }) => ({
+        point: pointOf(tree),
+        properties: {
+          id: numbered.numbers[i],
+          fate: tree.fate,
+          ...(tree.before !== null && { was: tenths(tree.before) }),
+          ...(tree.after !== null && { is: tenths(tree.after) }),
+          width: tenths(tree.width),
+          ...(park.has(i) && { park: park.get(i)! }),
+        },
+      }),
+    ),
+    bbox,
+  )
+  const percent = (part: number, whole: number) => Math.round((100 * part) / whole)
+  const checks = here('checks', `${config.id}.json`)
+  const city: TreeCity = {
+    schema: 'tree-change-v2',
+    city: config.id,
     name: config.name,
     release: config.release,
     surveys: config.surveys,
-    sheet: config.sheet,
-    bbox: [west, south, east, north],
-    canopy: {
-      share: [round(was / looked, 4), round(is / looked, 4)],
-      lost: round(lost / 10000),
-      gained: round(gained / 10000),
-      hectares: round(looked / 10000),
-    },
-    counts: Object.fromEntries(
-      FATES.map((fate) => {
-        const all = runs.map((list) => tally(list, fate))
-        return [fate, { usual: all[0], least: Math.min(...all), most: Math.max(...all) }]
-      }),
-    ) as TreeArea['counts'],
+    sheets: frames.length,
+    bbox: bbox.map((value) => round(value, 5)) as TreeCity['bbox'],
+    canopy: hectares(total),
+    communities: communities.map(({ name, bbox: box }, i) => ({
+      name,
+      bbox: box.map((value) => round(value, 5)) as TreeCity['bbox'],
+      canopy: hectares(canopies[i]),
+      trees: tally(trees.filter(({ community }) => community === i)),
+    })),
+    town: config.town,
+    counts,
     runs: OTHERS.length,
-    parkTrees: { listed: parks.length, found: near.filter((tree) => tree >= 0).length },
-    checked: config.checked,
-    ground: {
-      middle: round(middle, 3),
-      most: round(
-        quantile(
-          apart.map((gap) => Math.abs(gap - middle)),
-          0.9,
-        ),
-        3,
-      ),
+    parkTrees: {
+      listed: inCity.filter(Boolean).length,
+      found: near.filter((tree, i) => inCity[i] && tree >= 0).length,
+      gone: near.filter((tree, i) => inCity[i] && tree >= 0 && trees[tree].fate === 'gone').length,
     },
-    visits: readVisited(config.city),
-    trees: {
-      number: numbered.numbers,
-      point: spots.map(({ x, y }) => place(x, y)),
-      before: changes.map(({ before: b }) => (b < 0 ? null : round(before.trees[b].height))),
-      after: changes.map(({ after: a }) => (a < 0 ? null : round(after.trees[a].height))),
-      width: spots.map(({ width }) => round(width)),
-      fate: changes.map(({ fate }) => fate),
+    checked: existsSync(checks) ? read<TreeCity['checked']>(checks) : null,
+    ground,
+    visits: readVisited(config.id),
+    biggest: communities
+      .flatMap((_, community) =>
+        trees
+          .map((tree, i) => ({ tree, number: numbered.numbers[i] }))
+          .filter(({ tree }) => tree.fate === 'gone' && tree.community === community)
+          .sort((a, b) => b.tree.width - a.tree.width || a.number - b.number)
+          .slice(0, BIGGEST),
+      )
+      .sort((a, b) => b.tree.width - a.tree.width || a.number - b.number)
+      .map(({ tree, number }) => ({
+        number,
+        point: pointOf(tree).map((value) => round(value, 6)) as [number, number],
+        height: round(tree.before!),
+        width: round(tree.width),
+        community: tree.community,
+      })),
+    squares: {
+      zone: config.zone,
+      west: west * BLOCK,
+      north: north * BLOCK,
+      size: SQUARE,
+      community: squares.map(({ community }) => community),
+      column: squares.map((square) => (square.west - west * BLOCK) / SQUARE),
+      row: squares.map((square) => (north * BLOCK - square.north) / SQUARE),
+      was: squares.map(({ was, looked }) => percent(was, looked)),
+      is: squares.map(({ is, looked }) => percent(is, looked)),
+      lost: squares.map(({ lost, looked }) => percent(lost, looked)),
+      gained: squares.map(({ gained, looked }) => percent(gained, looked)),
     },
   }
-  const out = join(root, 'public/data/trees')
-  mkdirSync(out, { recursive: true })
-  writeFileSync(join(out, `${config.id}.json`), `${JSON.stringify(area)}\n`)
-  console.log(JSON.stringify({ ...area, trees: spots.length }, null, 1))
-  console.log(
-    `${ledger.length} numbers before, ${numbered.ledger.length} now, ${round((Date.now() - started) / 1000)} s`,
+  writeFileSync(join(out, `${config.id}.json`), `${JSON.stringify(city)}\n`)
+  rmSync(shapesFile)
+  // For scripts/trees/sample.py, which draws trees to judge by eye.
+  writeFileSync(
+    join(cache, config.id, 'trees.json'),
+    JSON.stringify(
+      trees.map(({ x, y, width, fate, before, after }, i) => [
+        numbered.numbers[i],
+        round(x),
+        round(y),
+        round(width),
+        fate,
+        round(after ?? before ?? 0),
+      ]),
+    ),
   )
+  const { canopy, runs: settings, parkTrees, checked } = city
+  console.log(JSON.stringify({ canopy, counts, settings, parkTrees, checked, ground, written }, null, 1))
+  say('Done')
 }
 
-for (const id of process.argv.slice(2))
-  await buildArea(JSON.parse(readFileSync(join(import.meta.dirname, 'areas', `${id}.json`), 'utf8')) as AreaConfig)
+for (const id of process.argv.slice(2)) await buildCity(read<CityTrees>(here('cities', `${id}.json`)))

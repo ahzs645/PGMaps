@@ -4,6 +4,7 @@ import { ShareBars } from '@/components/ui/share-bars'
 import { StatGroup } from '@/components/ui/stat-group'
 import { concentration, mainReason, shortfall, type Modes } from '@/lib/cityAccess/measures'
 import { EVERYDAY, needOf, peopleByArea, peopleByReason, walkSpeed, type Need } from '@/lib/cityAccess/need'
+import { rangeOf } from '@/lib/cityAccess/ranges'
 import type { CityAccess, Season } from '@/lib/cityAccess/types'
 import { formatNumber } from '@/lib/format'
 import { REASON_LOOK } from './look'
@@ -19,6 +20,7 @@ const percentOf = (part: { rate: number; people: number }) => (part.people ? par
 
 export function AccessPanel({ city, need, modes, season, onNeed }: Props & { onNeed: (id: string) => void }) {
   const result = measured(city, need)
+  const [least, most] = rangeOf(city, need.id, modes, season)
   return (
     <>
       <SidebarSection title={need.label} icon={Clock} subtitle={`${need.standard} minutes to ${need.noun}`}>
@@ -31,8 +33,11 @@ export function AccessPanel({ city, need, modes, season, onNeed }: Props & { onN
             { label: 'Beyond it', value: formatNumber(Math.round(result.missing)) },
           ]}
         />
+        <p className="mt-2 text-xs text-muted-foreground">
+          With other speeds and waits, {percentText(least)} to {percentText(most)} are within it.
+        </p>
         {result.missing > 0 && (
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             Counting {need.counted}. Those beyond it are {Math.round(result.minutesOver)} minutes over on average.
           </p>
         )}

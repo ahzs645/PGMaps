@@ -63,6 +63,8 @@ export type CityAccess = {
     limitMinutes: number
     /** Runs of the build order with other assumptions, and how many first links each counts. */
     tests: { runs: number; first: number }
+    /** Runs of the shares with other speeds, waits and snow. */
+    shareRuns: number
   }
   bbox: [number, number, number, number]
   services: Service[]
@@ -79,7 +81,43 @@ export type CityAccess = {
     center: LonLat[]
   }
   groups: Group[]
+  /** For each need, the share within its standard over the test runs, in the order of `MODES`. */
+  ranges: Record<Season, Record<string, ShareRange[]>>
   links: BuildOrders
+}
+
+/** The least and most of a share. */
+export type ShareRange = [least: number, most: number]
+
+/**
+ * The calm cycling network of a city, for trying a link that is not in the plan:
+ * `public/data/city-access/<city>-rides.json`. Arcs point away from the destinations.
+ */
+export type RideNetwork = {
+  /** Degrees times 100,000, metres times 10 and seconds times 10. */
+  lon: number[]
+  lat: number[]
+  height: number[]
+  rank: number[]
+  halfWait: number[]
+  arcs: {
+    /** How many leave each node. */
+    count: number[]
+    to: number[]
+    /** Seconds times 10. */
+    cost: number[]
+  }
+  homes: { node: number[]; block: number[]; share: number[] }
+  targets: {
+    service: string
+    /** The place whose zone it serves, or -1 for the nearest place to anyone outside one. */
+    zone: number
+    seeds: [node: number, seconds: number][]
+    /** 1 for each home close enough to ride from, else 0. */
+    near: string
+  }[]
+  goals: { id: string; services: string[]; quintiles?: number[] }[]
+  rules: { stepMetres: number; snapMetres: number; kmh: number; climbSecondsPerMetre: number }
 }
 
 export type ProposedLink = {
@@ -101,8 +139,8 @@ export type BuildStep = {
   share: number
   /** Share of the test runs in which this link is among the first ones built. */
   held: number
-  /** The link it was chosen together with, each being worth less alone. */
-  with?: number
+  /** The links it was chosen together with, each being worth less alone. */
+  with?: number[]
 }
 
 export type BuildGoal = {

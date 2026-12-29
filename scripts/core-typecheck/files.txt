@@ -959,6 +959,11 @@ src/lib/cityAccess/crossings.ts
 src/lib/cityAccess/testRuns.ts
 src/lib/cityAccess/measures.ts
 src/lib/cityAccess/need.ts
+src/lib/cityAccess/geo.ts
+src/lib/cityAccess/joinLink.ts
+src/lib/cityAccess/goalRides.ts
+src/lib/cityAccess/drawnLink.ts
+src/lib/cityAccess/ranges.ts
 src/lib/bikeParking/sites.ts
 src/lib/bikeParking/types.ts
 src/lib/sidewalks/types.ts
@@ -969,3 +974,7 @@ src/lib/treeChange/detect.ts
 src/lib/treeChange/match.ts
 src/lib/treeChange/numbers.ts
 src/lib/treeChange/types.ts
+src/lib/treeChange/mask.ts
+src/lib/treeChange/squares.ts
+src/lib/treeChange/vectorTile.ts
+src/lib/treeChange/wires.ts

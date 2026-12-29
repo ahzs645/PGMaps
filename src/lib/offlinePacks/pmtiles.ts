@@ -42,14 +42,16 @@ export interface PmtilesPrefixOptions {
   metadataLength: number
   /** Zoom the archive's centre opens at; defaults to `maxZoom`. */
   centerZoom?: number
+  /** The tiles are gzipped. The directory never is. */
+  gzipped?: boolean
   /** Refuse more entries than this (the street basemap keeps its own 512). */
   maxEntries?: number
 }
 
 /**
  * The 16 KiB prefix for `entries`, which must be sorted by id and laid out contiguously in that
- * order after the metadata. Directory and tiles are uncompressed (compression byte 1), and the
- * archive is clustered.
+ * order after the metadata. The directory is uncompressed (compression byte 1), as are the tiles unless
+ * `gzipped`, and the archive is clustered.
  */
 export function pmtilesPrefix(entries: readonly PmtilesEntry[], options: PmtilesPrefixOptions): Uint8Array {
   const limit = Math.min(options.maxEntries ?? PMTILES_MAX_ENTRIES, PMTILES_MAX_ENTRIES)
@@ -94,8 +96,8 @@ export function pmtilesPrefix(entries: readonly PmtilesEntry[], options: Pmtiles
     entries.length,
     entries.length,
   ].forEach((v, i) => header.setUint32(8 + i * 8, v, true))
-  // clustered, uncompressed directory and tiles, tile type, zoom range
-  prefix.set([1, 1, 1, TILE_TYPE_CODES[options.tileType], options.minZoom, options.maxZoom], 96)
+  // clustered, uncompressed directory, the tiles' compression and type, zoom range
+  prefix.set([1, 1, options.gzipped ? 2 : 1, TILE_TYPE_CODES[options.tileType], options.minZoom, options.maxZoom], 96)
   const coord = (at: number, n: number) => header.setInt32(at, Math.round(n * 1e7), true)
   options.bounds.forEach((n, i) => coord(102 + i * 4, n))
   prefix[118] = options.centerZoom ?? options.maxZoom

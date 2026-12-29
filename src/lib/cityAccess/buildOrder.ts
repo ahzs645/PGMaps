@@ -25,16 +25,16 @@ const CLEARLY = 1.05
  * Orders links by what each adds a kilometre, given the ones already chosen. A link's score is the
  * people counted times the share by which their calm ride gets shorter, summed over the goal's
  * places: 100 people whose ride becomes a tenth shorter score 10. After each choice every remaining
- * link is scored again, so two links serving the same ride are not both credited with it. `pairs`
- * are links that meet: a pair is chosen when the two together beat every link alone, which finds
- * links that are little use until both are there. Stops when nothing adds anything, or after `most`.
+ * link is scored again, so two links serving the same ride are not both credited with it. `together`
+ * are links that meet, in twos and threes: a group is chosen when it beats every link alone, which
+ * finds links that are little use until all of them are there. Stops when nothing adds anything, or after `most`.
  */
 export function buildOrder(
   graph: Arcs,
   origins: { node: number }[],
   rides: Ride[],
   links: Candidate[],
-  { pairs = [], most = Infinity }: { pairs?: [number, number][]; most?: number } = {},
+  { together = [], most = Infinity }: { together?: number[][]; most?: number } = {},
 ) {
   const overlay: Overlay = new Map()
   const current = rides.map((ride) => ride.times.slice())
@@ -61,7 +61,7 @@ export function buildOrder(
     ),
   )
 
-  const build = (link: number, partner?: number) => {
+  const build = (link: number, partners: number[]) => {
     const { arcs } = links[link]
     addArcs(overlay, arcs)
     left.delete(link)
@@ -84,7 +84,7 @@ export function buildOrder(
       gain,
       people: [...helped].reduce((sum, origin) => sum + counted[origin], 0),
       share: share(),
-      ...(partner !== undefined && { with: partner }),
+      ...(partners.length && { with: partners }),
     })
   }
 
@@ -134,7 +134,7 @@ export function buildOrder(
   const left = new Set(links.keys())
   let km = 0
   const singles = links.map((_, link) => trial([link]))
-  const couples = pairs.map((pair) => trial(pair))
+  let groups = together.map((group) => trial(group))
   while (left.size && steps.length < most) {
     let best: number[] = []
     let bestRate = 0
@@ -147,22 +147,24 @@ export function buildOrder(
         bestRate = rate
       }
     }
-    for (const couple of couples) {
-      const [a, b] = couple.links
-      if (!left.has(a) || !left.has(b)) continue
-      const rate = rateOf(couple)
-      // A pair costs two decisions, so it has to be clearly better.
-      if (rate > bestRate * CLEARLY) {
-        best = rates.get(a)! >= rates.get(b)! ? [a, b] : [b, a]
-        bestRate = rate
+    // Best for its extra decisions: each link more has to make a group clearly better.
+    let bestFair = bestRate
+    for (const group of groups) {
+      const fair = rateOf(group) / CLEARLY ** (group.links.length - 1)
+      if (fair > bestFair) {
+        best = [...group.links].sort((a, b) => rates.get(b)! - rates.get(a)!)
+        bestFair = fair
       }
     }
     if (!best.length) break
     // Every answer still wanted is fresh now.
     for (const marks of stale) marks.fill(0)
-    const [first, second] = best
-    build(first, second)
-    if (second !== undefined) build(second, first)
+    for (const link of best)
+      build(
+        link,
+        best.filter((other) => other !== link),
+      )
+    groups = groups.filter((group) => group.links.every((link) => left.has(link)))
   }
   return { share: before, steps }
 }

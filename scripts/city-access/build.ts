@@ -8,12 +8,14 @@
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { EVERYDAY } from '../../src/lib/cityAccess/need'
+import { rangesOver } from '../../src/lib/cityAccess/ranges'
 import { shareAmongFirst } from '../../src/lib/cityAccess/testRuns'
 import { SEASONS, type CityAccess, type LonLat, type Service } from '../../src/lib/cityAccess/types'
 import { mulberry32 } from '../../src/lib/trees/treeModel'
 import { usualRiding } from './cycling'
 import { root, type CityConfig } from './inputs'
-import { cityModel, rings, round, type Assumed } from './model'
+import { cityModel, rings, round, usualPace, type Assumed, type Pace } from './model'
 import { workOut } from './workers'
 
 const out = join(root, 'public/data/city-access')
@@ -51,15 +53,38 @@ function assumptions(config: CityConfig, links: number): Assumed[] {
   return [usual, ...others]
 }
 
+/** Other speeds, waits and snow to work the shares out with, the same in both seasons. */
+function otherPaces({ tests }: CityConfig): Omit<Pace, 'season'>[] {
+  const random = mulberry32(2)
+  const between = ([low, high]: [number, number]) => low + random() * (high - low)
+  return Array.from({ length: tests.shares.runs }, () => ({
+    walkKmh: between(tests.shares.walkKmh),
+    riding: {
+      kmh: between(tests.cycleKmh),
+      climbSecondsPerMetre: between(tests.climbSecondsPerMetre),
+      calmStress: between(tests.calmStress),
+      crossings: between(tests.crossings),
+      snow: between(tests.shares.snow),
+    },
+    everyMinutes: tests.shares.everyMinutes,
+  }))
+}
+
 async function buildCity(config: CityConfig) {
   const started = Date.now()
   console.log(config.name)
-  const { transit, blocks, middles, areaOf, groups, places, zones, counts, quintile, busesAnHour, links } = cityModel(
-    config,
-    (line) => console.log(`  ${line}`),
-  )
+  const { transit, blocks, middles, areaOf, groups, places, zones, counts, quintile, busesAnHour, links, rideNetwork } =
+    cityModel(config, (line) => console.log(`  ${line}`))
   const { tests } = config
-  const { times, orders } = await workOut(config, SEASONS, assumptions(config, links.length))
+  const paces = otherPaces(config)
+  const { times, orders } = await workOut(
+    config,
+    [
+      ...SEASONS.map((season) => usualPace(config, season)),
+      ...SEASONS.flatMap((season) => paces.map((pace) => ({ ...pace, season }))),
+    ],
+    assumptions(config, links.length),
+  )
   const published: Service[] = config.services.map((service, i) => ({
     id: service.id,
     label: service.label,
@@ -120,6 +145,7 @@ async function buildCity(config: CityConfig) {
       climbSecondsPerMetre: config.cycle.climbSecondsPerMetre,
       limitMinutes: config.limitMinutes,
       tests: { runs: tests.runs, first: tests.first },
+      shareRuns: tests.shares.runs,
     },
     bbox: [bound(0, Math.min), bound(1, Math.min), bound(0, Math.max), bound(1, Math.max)],
     services: published,
@@ -134,9 +160,20 @@ async function buildCity(config: CityConfig) {
       center: middles.map(([lon, lat]) => [round(lon, 5), round(lat, 5)]),
     },
     groups,
+    ranges: { usual: {}, winter: {} },
     links: { links: links.map(({ id, name, km, crashes }) => ({ id, name, km, crashes })), goals },
   }
+  SEASONS.forEach((season, i) => {
+    const from = SEASONS.length + i * paces.length
+    city.ranges[season] = rangesOver(
+      city,
+      [EVERYDAY, ...published.map(({ id }) => id)],
+      season,
+      times.slice(from, from + paces.length),
+    )
+  })
   mkdirSync(out, { recursive: true })
+  writeFileSync(join(out, `${config.id}-rides.json`), `${JSON.stringify(rideNetwork())}\n`)
   writeFileSync(join(out, `${config.id}.json`), `${JSON.stringify(city)}\n`)
   const trim = (value: unknown): unknown =>
     typeof value === 'number' ? round(value, 5) : Array.isArray(value) ? value.map(trim) : value
