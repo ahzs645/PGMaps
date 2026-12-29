@@ -32,6 +32,8 @@ The clearance calculation uses positive charted depth below lowest astronomical 
 
 ## Development
 
-Initialize `vendor/graph-kit` with `git submodule update --init vendor/graph-kit` on an existing checkout. A recursive clone already includes it. PGMaps imports the pinned TypeScript sources directly and supplies React and D3.
+Initialize the matching GraphKit revisions with `git submodule update --init --recursive vendor/graph-kit packages/geo-toolkit` on an existing checkout. A recursive clone already includes them. PGMaps imports the pinned TypeScript sources directly and supplies React and D3. The replay enables GeoToolkit’s `includeOverlays` option so the exported chart retains the controlled playback cursor.
+
+See [Voyage replay layer measurements](map-layer-loading.md#voyage-replay) for the map drag and zoom check.
 
 Run `npx vitest run src/pages/dev-voyage src/spaRoutes.test.ts` for calculation and route checks. Run `npx playwright test tests/e2e/voyage.spec.ts` for playback, map, canvas, draught, theme switching, graph interaction, exports and phone layout checks.

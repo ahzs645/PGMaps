@@ -103,7 +103,7 @@ export default function Riverbed({ frame }: { frame: Frame }) {
           items={[{ label: 'Charted depth', value: frame.depth.toFixed(1) + ' m' }]}
         />
       </MapOverlay>
-      <MapOverlay position="bottom-right" className="w-[clamp(140px,32%,300px)] bg-background/95 px-2.5 py-2">
+      <MapOverlay position="bottom-right" className="w-[clamp(126px,32%,300px)] bg-background/95 px-2.5 py-2">
         <MapGradientLegendItem
           colors={DEPTH_COLORS}
           aria-label="Depth in metres below lowest astronomical tide"

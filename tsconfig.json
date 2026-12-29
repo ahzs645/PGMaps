@@ -5,6 +5,7 @@
     "lib": [
       "ES2020",
       "ES2022.Object",
+      "ES2023.Array",
       "DOM",
       "DOM.Iterable"
     ],

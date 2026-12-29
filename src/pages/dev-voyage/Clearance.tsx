@@ -23,6 +23,7 @@ function chartDownloads(draught: number, visible: string[]) {
         const snapshot = captureChartSvg(plot, {
           title: 'Scheldt to Kallo Lock · Simulation',
           subtitle: `Draught ${draught.toFixed(1)} m · Not for navigation`,
+          includeOverlays: true,
           series: series
             .filter((item) => visible.includes(item.id))
             .map(({ id, label }) => {
