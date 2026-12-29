@@ -134,7 +134,7 @@ function measured(context: CanvasRenderingContext2D, label: RoomLabel) {
 
 const heights = new WeakMap<DisplayFloor, Map<string, number>>()
 /** The top of the floor or the room under a mark: Floor 1 has slabs a metre apart. */
-function surface(scene: DisplayFloor, x: number, z: number) {
+export function surface(scene: DisplayFloor, x: number, z: number) {
   let known = heights.get(scene)
   if (!known) heights.set(scene, (known = new Map()))
   const key = x + ' ' + z

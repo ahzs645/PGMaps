@@ -99,6 +99,8 @@ export interface CampusStats {
    * the network reaches none.
    */
   closest(from: StatPoint, profile: StatProfile): Nearest | undefined
+  /** The shortest walk from a point to one listed place. Undefined when the network does not join them. */
+  walk(from: StatPoint, to: StatPlace, profile: StatProfile): StatWalk | undefined
   /** Every room against its closest target. Cached for each kind and profile. */
   field(kind: StatTarget, profile: StatProfile): readonly RoomStat[]
   group(kind: StatTarget, profile: StatProfile, by: 'building' | 'storey'): GroupStat[]

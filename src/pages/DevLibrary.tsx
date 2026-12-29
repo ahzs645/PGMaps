@@ -1,4 +1,4 @@
-import { INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
+import { INDOOR_LIVE_PATH, INDOOR_PATH, INDOOR_STATS_PATH } from '@/pages/dev-indoor-maps/path'
 import sentinelStudy from './dev-sentinel-lab/study.json'
 import { surveyLinks } from './dev-lidar/change/demos'
 import {
@@ -73,6 +73,7 @@ const devEntries: DevEntry[] = [
       { label: 'Enhanced Forestry Lab', href: INDOOR_PATH + '?view=efl' },
       { label: 'Outdoor paths', href: INDOOR_PATH + '?view=trails' },
       { label: 'Walking distances', href: INDOOR_STATS_PATH },
+      { label: 'Live building view (simulated)', href: INDOOR_LIVE_PATH },
     ],
   },
   {

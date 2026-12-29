@@ -616,6 +616,62 @@ The map draws an area with slanted lines only while it applies. Tap it for the r
 `planTrip.ts` is the one way to ask for a trip under all four files. An editor can pass it an unsaved
 draft as `rules`. `campusRules.ts` checks each file and says what is wrong with each item.
 
+## Live building view (simulated)
+
+`/dev/indoor-maps/live` shows the main building, the Northern Sport Centre and the Forestry Lab as they would look with
+live feeds. The ideas come from captures of an indoor-map vendor's public showcase. No code, icons, media or venue data
+from them is here, and none may be added.
+
+The address keeps the choices: `mode` (`rooms`, `offices`, `building`, `cameras`, `people`, `safety`, `work`, `feed`;
+doors without one), `building` (`sport`, `lab`), `scenario`, `look` (`flat`, `stacked`) and `floor`.
+
+| Mode | Real | Made up |
+| --- | --- | --- |
+| Doors | Every door on the walking network | Open, closed or locked, its lock and battery |
+| Rooms | The rooms; **Library, live** has the Library's own times | The simulated day's bookings |
+| Offices | The offices | A numbered person in each, and whether they are in |
+| Building | The rooms | Temperature, people, devices; by room or as a heatmap |
+| Cameras | The hallways, walls and doors in the picture | The cameras, the people, the light |
+| People | The walks | Five staff and their rounds |
+| Safety | Ways out, the detour, the recorded AED, naloxone and exit marks | The incident, who comes, extinguishers and standpipes |
+| Work orders | The walks between stops | The jobs |
+| Live feed | The places | Every message |
+
+A scenario (`live/scenario.ts`) is a made-up day with a time and, for most, a place. The doors, rooms, offices,
+devices, cameras and feed all read the same one, so they agree about what happened.
+
+| `scenario` | What happens |
+| --- | --- |
+| (none) | An ordinary day |
+| `busy` | Every room that can be booked is taken all day |
+| `fire` | Smoke at 13:10; everyone is out until 13:50 |
+| `power` | Devices near one place are without power from 11:00 to 12:30 |
+| `cold` | A heating pump stops at 7:05; the rooms near it cool until 17:00 |
+| `forced` | One outside door opens at 21:32 while the rest are locked |
+
+Rules for this page:
+
+- Every made-up value comes from `chance` in `live/simulate.ts`, by a place's own key, the time and the scenario, and
+  each legend title says **(simulated)**. Keep that wording. Put a real feed beside it as a choice, as the Library's
+  times are, never mixed into it.
+- People in offices are **Person 012**, never a name, and the panel says that they are not whoever has the office. Do
+  not join this mode to the staff directory.
+- Extinguishers and standpipes are not recorded on this map. Keep the words that say that the ones here are made up and
+  that the real ones are elsewhere: someone could look for one in a fire.
+- A camera picture is the floor drawing seen from a hallway (`live/cameraPicture.ts`), with taller walls, a ceiling and
+  walking figures. Keep **SIMULATED** in the picture itself, since a picture can be saved without its page.
+- A way out is a door on the walking network, not a fire exit. Keep `exitNote` and the warning on a way that rides a lift.
+- A detour is measured, not drawn: `withoutIncident` copies the network without what passes the incident, and the
+  campus statistics' own engine runs on the copy.
+- `plainRooms` takes the room-use colours out of the drawing, so that no colour on the map is read as a state unless
+  it is one.
+- The heatmap (`live/heat.ts`) colours the drawing's own floor. Temperature is a weighted mean of the rooms near a
+  place and people are a sum. Both pass through walls, so it is a picture and not a model of air or crowds.
+- `live/buildings.ts` has each building's floors, extent, bearings and the space between floors that are apart. Each of
+  those floors is one `floorMesh` at its own height.
+
+Check a change to how floors come and go with `scripts/map-loading/setups/indoor-live.mjs`; its header has the command.
+
 ## Ground and slopes
 
 The campus map stands on 3D ground, and walking paths are coloured by how

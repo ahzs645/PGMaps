@@ -41,6 +41,7 @@ const stats: CampusStats = {
   targets: () => [],
   nearest,
   closest: () => undefined,
+  walk: () => undefined,
   field: () => [
     { room: office, metres: 11, seconds: 11, nearest: answers.washroom![0].place },
     { room: far, metres: 44, seconds: 44, nearest: answers.washroom![0].place },
