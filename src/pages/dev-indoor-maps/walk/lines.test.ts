@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { XY } from '../solids'
-import { creases } from './creases'
+import { creases, longCreases } from './creases'
 import { groundEdges, indoorLines } from './lines'
 import type { Shapes } from './outdoors'
 import type { Part } from './part'
@@ -77,4 +77,27 @@ it('takes a floor’s lines from its walls and not from its furniture', () => {
   const part = (id: string) => ({ id, positions: Float32Array.from(wall([0, 0], [4, 0], 0, 3)) }) as unknown as Part
   expect(indoorLines([part('walls')]).walls?.ends).toHaveLength(4)
   expect(indoorLines([part('desks')]).walls?.ends ?? []).toHaveLength(0)
+})
+
+describe('a curve of short straight pieces', () => {
+  /** A band of 0.4 m pieces that each turn `turn` degrees from the one before, as a curved rail is drawn. */
+  const band = (count: number, turn: number) => {
+    const at: XY[] = [[0, 0]]
+    for (let i = 0; i < count; i++) {
+      const way = (i * turn * Math.PI) / 180
+      at.push([at[i][0] + 0.4 * Math.cos(way), at[i][1] + 0.4 * Math.sin(way)])
+    }
+    return Float32Array.from(at.slice(1).flatMap((to, i) => wall(at[i], to, 1, 1.05)))
+  }
+
+  it('is one line, though each piece is shorter than a line has to be', () => {
+    const lines = longCreases(band(7, 3), 0.9)
+    expect(lines).toHaveLength(2)
+    for (const line of lines) expect(line).toHaveLength(8)
+  })
+
+  it('is left out where the whole of it is short, or where its pieces turn sharply', () => {
+    expect(longCreases(band(2, 3), 0.9)).toHaveLength(0)
+    expect(longCreases(band(7, 45), 0.9)).toHaveLength(0)
+  })
 })

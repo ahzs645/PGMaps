@@ -641,17 +641,17 @@ default), `building` (`sport`, `lab`), `scenario`, `look` (`flat`, `stacked`) an
 keeps a `minute` from 420 through 1320 in five-minute increments. Changing scenario restores its start time.
 Field uses the same choices for the aggregate preview and the link back to the full simulation.
 
-| Mode        | Real                                                            | Made up                                               |
-| ----------- | --------------------------------------------------------------- | ----------------------------------------------------- |
+| Mode        | Real                                                             | Made up                                               |
+| ----------- | ---------------------------------------------------------------- | ----------------------------------------------------- |
 | Doors       | The walking network's doors that the drawings have a doorway for | Open, closed or locked, its lock and battery          |
-| Rooms       | The rooms; **Library, live** has the Library's own times        | The simulated day's bookings                          |
-| Offices     | The offices                                                     | A numbered person in each, and whether they are in    |
-| Building    | The rooms                                                       | Temperature, people, devices; by room or as a heatmap |
-| Cameras     | The hallways, walls and doors in the picture                    | The cameras, the people, the light                    |
-| People      | The walks                                                       | Five staff and their rounds                           |
-| Safety      | Ways out, the detour, the recorded AED, naloxone and exit marks | The incident, who comes, extinguishers and standpipes |
-| Work orders | The walks between stops                                         | The jobs                                              |
-| Live feed   | The places                                                      | Every message                                         |
+| Rooms       | The rooms; **Library, live** has the Library's own times         | The simulated day's bookings                          |
+| Offices     | The offices                                                      | A numbered person in each, and whether they are in    |
+| Building    | The rooms                                                        | Temperature, people, devices; by room or as a heatmap |
+| Cameras     | The hallways, walls and doors in the picture                     | The cameras, the people, the light                    |
+| People      | The walks                                                        | Five staff and their rounds                           |
+| Safety      | Ways out, the detour, the recorded AED, naloxone and exit marks  | The incident, who comes, extinguishers and standpipes |
+| Work orders | The walks between stops                                          | The jobs                                              |
+| Live feed   | The places                                                       | Every message                                         |
 
 A scenario (`live/scenario.ts`) is a made-up day with a time and, for most, a place. The doors, rooms, offices,
 devices, cameras and feed all read the same one, so they agree about what happened.
@@ -4907,6 +4907,8 @@ wrong there. If the lines are off everywhere, turn the camera. If one is off and
 
 - The lines are made from the same files as the walk, in a worker (`walk/lines.ts`), and only once a layer is on. A floor's
   own come with the floor. A road or a walk has a line where its kind of ground ends, not round each drawing it is made of.
+- Indoors a line shorter than 0.9 m is left out as a detail. A curve, such as the rail before the first row of the Canfor
+  Theatre, is drawn in shorter pieces, so its whole length counts (`longCreases` in `walk/creases.ts`).
 - What the model hides is left out. The stage draws the distance that each pixel sees (`sight` in `walk/stage.ts`).
   **Lines behind things** shows the rest, dotted. Trees and glass hide nothing.
 - Lines stop at a distance of their own (`reach`), past which they are clutter: 40 m for walls indoors, 600 m for rooflines.
