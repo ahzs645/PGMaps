@@ -7,11 +7,12 @@ import type { ResolvedLight } from '@/lib/engines/conditions'
 import { GROUND_PERIOD, groundTile, type GroundKind } from '../groundTextures'
 import { patternShader } from '../materialPatterns'
 import type { Theatre } from '../hallFrames'
+import { inSeason } from '../outsideGroups'
 import { groundColour } from './outdoors'
 import type { Footprint } from './footprint'
 import { lampsBeside, lampsBurn, lampStrength, LAMP_COLOUR, LAMP_FIELDS, LAMP_REACH, LOW_LAMP } from './lamps'
 import { dropAt, type OutdoorsDrop } from './outdoorsDrop'
-import { seatShows } from './seats'
+import { NO_SEAT, seatShows, tablesShown } from './seats'
 import type { Solid } from './solid'
 import type { Looking } from './walker'
 import { drawnAs } from './trees'
@@ -41,8 +42,9 @@ const TILE = 96
 type Keep = <T extends { dispose: () => void }>(one: T) => T
 
 /** Cells of a part's triangles, each with its own list of corners over the same numbers. */
-function* tiles({ positions, indices }: Solid): Generator<Uint32Array> {
-  if (indices.length < 30_000) return yield indices
+function* tiles({ positions, indices, ones }: Solid): Generator<Uint32Array> {
+  // The seats stay whole, so that a seat is known by its triangles.
+  if (indices.length < 30_000 || ones) return yield indices
   const cells = new Map<number, number[]>()
   for (let i = 0; i < indices.length; i += 3) {
     const at = 3 * indices[i]
@@ -381,6 +383,11 @@ export function createWalkStage(
   const hides: { mesh: THREE.Mesh; group: THREE.Group; ground: boolean }[] = []
   /** The buildings as they are from outside: closed, so nothing for someone in them. */
   const shut: THREE.Mesh[] = []
+  /** What is out for part of the year, and the month that is shown. */
+  const seasonal: { mesh: THREE.Mesh; months: readonly [number, number] }[] = []
+  let month: number | undefined
+  /** The seats of a theatre and their tables, with the seat of each triangle that shows. */
+  const seated: { mesh: THREE.Mesh; solid: Solid; ones: Uint16Array }[] = []
   const add = (solid: Solid, group: THREE.Group, keep: Keep) => {
     const { positions, normals, colours, surface, ground, clear } = solid
     const shared: Record<string, THREE.BufferAttribute> = {
@@ -412,7 +419,12 @@ export function createWalkStage(
       mesh.castShadow = !ground && !clear
       mesh.receiveShadow = true
       group.add(mesh)
+      if (solid.months) {
+        seasonal.push({ mesh, months: solid.months })
+        mesh.visible = false
+      }
       if (group === inside) mesh.name = solid.id
+      if (solid.ones) seated.push({ mesh, solid, ones: solid.ones })
       if (group === outside && solid.id.startsWith('building-')) {
         mesh.name = solid.id
         shut.push(mesh)
@@ -471,8 +483,18 @@ export function createWalkStage(
   let far: { plain: THREE.Material; ground: THREE.Material; target: THREE.WebGLRenderTarget } | undefined
   let used: { dispose: () => void }[] = []
   let theatre: Theatre = 'seats'
+  /** The seats whose table is not as all of them are. */
+  const turnedTables = new Set<number>()
   const seat = () => {
     for (const mesh of inside.children) mesh.visible = seatShows(mesh.name, theatre)
+    for (const one of seated) {
+      // One table can be open while the others are not, so both parts are there with every seat.
+      one.mesh.visible = seatShows('seats', theatre)
+      const { indices, ones = one.ones } = tablesShown(one.solid, theatre, turnedTables)
+      one.ones = ones
+      if (indices !== one.solid.indices) one.mesh.geometry.setIndex(new THREE.BufferAttribute(indices, 1))
+    }
+    shadedAt = undefined
   }
   /** Puts the outdoors at the height it has for a viewer on this floor, and tells that height. */
   const setDown = (eye: Looking['eye']) =>
@@ -483,6 +505,7 @@ export function createWalkStage(
       if (next === rooms) return
       rooms = next
       inside.clear()
+      seated.length = 0
       yard.clear()
       hides.splice(0, hides.length, ...hides.filter(({ group }) => group === outside))
       for (const one of used) one.dispose()
@@ -506,12 +529,36 @@ export function createWalkStage(
       burn()
       shadedAt = undefined
     },
+    /** Puts out what is out in this month, 1 to 12, and nothing of that kind where the month is not known. */
+    season(next?: number) {
+      if (next === month) return
+      month = next
+      for (const { mesh, months } of seasonal) mesh.visible = inSeason(months, month)
+      shadedAt = undefined
+    },
     /** Whether the seats of a theatre are there, and how their tablets are. */
     theatre(next: Theatre) {
       if (next === theatre) return
       theatre = next
+      turnedTables.clear()
       seat()
-      shadedAt = undefined
+    },
+    /** Whether someone is among the seats of a theatre. */
+    bySeats: ([x, y, z]: Looking['eye']) =>
+      seated.some(
+        ({ mesh }) => mesh.visible && mesh.geometry.boundingSphere?.containsPoint(new THREE.Vector3(x, y, z)),
+      ),
+    /** Opens or puts away the table of the seat at a place on the picture, -1 to 1 across and up. */
+    turnTable(across: number, up: number) {
+      const ray = new THREE.Raycaster()
+      ray.setFromCamera(new THREE.Vector2(across, up), lens)
+      const solid = hides.flatMap(({ mesh, group }) => (group === inside && mesh.visible ? [mesh] : []))
+      const [hit] = ray.intersectObjects(solid, false)
+      const one = seated.find(({ mesh }) => mesh === hit?.object)?.ones[hit.faceIndex!]
+      if (one === undefined || one === NO_SEAT) return false
+      if (!turnedTables.delete(one)) turnedTables.add(one)
+      seat()
+      return true
     },
     /** `fov` is the lens, degrees from top to bottom, for a view that has one of its own. */
     size(width: number, height: number, ratio: number, fov?: number) {

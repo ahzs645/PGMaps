@@ -15,6 +15,7 @@ import {
   readLibraryTable,
   recordFor,
   standAt,
+  monthOf,
   sameCamera,
   stateOf,
   tickedCheck,
@@ -55,6 +56,29 @@ it('knows a camera again, and not one that stands or looks elsewhere', () => {
   expect(sameCamera(camera, { ...camera, lng: camera.lng + 1e-6 })).toBe(false)
   expect(sameCamera(camera, { ...camera, pitch: 2.1 })).toBe(false)
   expect(sameCamera(undefined, undefined)).toBe(false)
+})
+
+it('reads the month of a photo from its time, its date or the words for it', () => {
+  const months = (taken: string) => monthOf({ taken })
+  expect(monthOf({ time: '2026-12-26T17:15:50-08:00', taken: 'July 2018' })).toBe(12)
+  expect(['2018-07-31', '31 July 2018 (from the file name)', 'Sept 2020', 'Summer', 'fall 2021'].map(months)).toEqual([
+    7, 7, 9, 7, 10,
+  ])
+  expect(['2018', '', 'Not known'].map(months)).toEqual([undefined, undefined, undefined])
+})
+
+it('keeps how far the lens of a cropped picture looks off its middle', () => {
+  const cropped = { ...photo, camera: { ...camera, shiftX: -0.012, shiftY: 0.169 } }
+  const text = libraryFile([cropped, { ...photo, id: 'b', name: 'b.jpg', hash: 'def' }], 'now')
+  expect(text.match(/shift/g)).toHaveLength(2)
+  const [read, plain] = readLibraryFile(text)
+  expect(read.camera).toEqual(cropped.camera)
+  expect(plain.camera).toEqual(camera)
+  expect(readLibraryTable(libraryTable([cropped]))[0].camera).toMatchObject({ shiftX: -0.012, shiftY: 0.169 })
+  expect(sameCamera(camera, cropped.camera)).toBe(false)
+  expect(sameCamera(cropped.camera, { ...cropped.camera })).toBe(true)
+  // Nonsense in a record leaves its words, and no camera.
+  expect(readLibraryFile(text.replace('0.169', '9'))[0]).not.toHaveProperty('camera')
 })
 
 it('tells a camera the phone recorded from one that was matched', () => {

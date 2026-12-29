@@ -18,6 +18,7 @@ import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { useRead } from '@/lib/state/web/hooks'
 import { appendSketchPoint, canFinishSketch, removeSketchVertex } from '@/lib/geo/mapSketch'
 import { viewerArcPoint, viewerConeFeatures } from '@/lib/geo/viewerCone'
+import { sweepOf } from '@/lib/photoMatching/photoPose'
 import { CampusRoads } from '../CampusRoads'
 import { siteToMap } from '../campusSite'
 import { campusSiteAtom } from '../state/web'
@@ -337,9 +338,10 @@ export function PhotoLibraryMap({
   const seen = useMemo(() => {
     if (!camera) return collection<GeoJSON.Geometry>([])
     const { lng, lat } = camera
+    const { bearing, hfov } = sweepOf(camera)
     return pano
       ? collection<GeoJSON.Geometry>([ring({ lng, lat }, ALL_ROUND)])
-      : collection(viewerConeFeatures({ ...camera, fovDegrees: camera.hfov }, CHOSEN).features)
+      : collection(viewerConeFeatures({ ...camera, bearing, fovDegrees: hfov }, CHOSEN).features)
   }, [camera, pano])
   return (
     <Map

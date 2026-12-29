@@ -1,4 +1,4 @@
-import { cameraAxes, type PhotoPose } from './photoPose'
+import { cameraAxes, lensCentre, type PhotoPose } from './photoPose'
 
 export type Vec3 = [number, number, number]
 export type SurfaceMesh = { positions: Float32Array; indices: Uint32Array }
@@ -13,6 +13,7 @@ export function resizedCamera<T extends PhotoPose>(camera: T, { width, height }:
 // The preview is rectilinear, as is the perspective rendered by the engine.
 export function surfaceCamera({ eye, pose }: SurfaceCamera) {
   const { width, height, focalPx: f } = pose
+  const [cx, cy] = lensCentre(pose)
   const { right, down, forward } = cameraAxes(pose)
   function transform(x: number, y: number, z: number): Vec3 {
     const dx = x - eye[0],
@@ -22,10 +23,10 @@ export function surfaceCamera({ eye, pose }: SurfaceCamera) {
     return [along(right), along(down), along(forward)]
   }
   function pixel([x, y, z]: Vec3): Vec3 {
-    return [width / 2 + (f * x) / z, height / 2 + (f * y) / z, z]
+    return [cx + (f * x) / z, cy + (f * y) / z, z]
   }
   function point(x: number, y: number, d: number): Vec3 {
-    const axis = (i: number) => d * (forward[i] + (right[i] * (x - width / 2)) / f + (down[i] * (y - height / 2)) / f)
+    const axis = (i: number) => d * (forward[i] + (right[i] * (x - cx)) / f + (down[i] * (y - cy)) / f)
     return [eye[0] + axis(0), eye[1] + axis(2), eye[2] - axis(1)]
   }
   function sample(depth: Float32Array, x: number, y: number) {

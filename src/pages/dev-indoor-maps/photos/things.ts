@@ -4,6 +4,7 @@
  * **Things seen in photos**). No DOM.
  */
 import { stemOf } from '@/lib/photoMatching/matchedCamera'
+import { sweepOf } from '@/lib/photoMatching/photoPose'
 import {
   finite,
   levelName,
@@ -235,6 +236,7 @@ const CLOSE = 6
 export function nearbyThings(photo: LibraryPhoto, things: readonly Thing[], most = 5) {
   const { camera } = photo
   if (!camera) return []
+  const { bearing, hfov } = sweepOf(camera)
   return things
     .flatMap((thing) => {
       if (thing.photos.includes(photo.id)) return []
@@ -242,8 +244,8 @@ export function nearbyThings(photo: LibraryPhoto, things: readonly Thing[], most
       const seen = points.flatMap((point) => {
         const metres = metresBetween(camera, point)
         const [east, north] = offset(camera, point)
-        const turn = Math.abs((((Math.atan2(east, north) / RAD - camera.bearing) % 360) + 540) % 360) - 180
-        return metres < CLOSE || (metres < FAR && Math.abs(turn) < camera.hfov / 2 + 15) ? [metres] : []
+        const turn = Math.abs((((Math.atan2(east, north) / RAD - bearing) % 360) + 540) % 360) - 180
+        return metres < CLOSE || (metres < FAR && Math.abs(turn) < hfov / 2 + 15) ? [metres] : []
       })
       return seen.length ? [{ thing, metres: Math.min(...seen) }] : []
     })

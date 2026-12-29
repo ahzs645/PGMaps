@@ -10,13 +10,17 @@ import {
   stemOf,
   type MatchedCamera,
 } from '@/lib/photoMatching/matchedCamera'
+import { shiftOf, type LensShift } from '@/lib/photoMatching/photoPose'
 import { readPairs, type PointPairs } from '@/lib/photoMatching/pointPairs'
 import { parseCsvRows } from '@/lib/parseCsv'
 import { storeys } from '../campusMarks'
 import { storeyElevation, storeyName, venueNames, venueOf, type Storey } from '../mapFloors'
 import { csvPlain } from '@/lib/csv'
 
-export type PhotoCamera = Pick<MatchedCamera, 'lng' | 'lat' | 'altitudeMeters' | 'bearing' | 'pitch' | 'roll' | 'hfov'>
+export type PhotoCamera = Pick<
+  MatchedCamera,
+  'lng' | 'lat' | 'altitudeMeters' | 'bearing' | 'pitch' | 'roll' | 'hfov' | keyof LensShift
+>
 /** How far a camera can be relied on. Only a person sets `checked`. */
 export const checks = {
   checked: 'Checked by a person',
@@ -124,7 +128,9 @@ export function sameCamera(a: PhotoCamera | undefined, b: PhotoCamera | undefine
     Math.abs(a.lng - b.lng) < 2e-7 &&
     Math.abs(a.lat - b.lat) < 1e-7 &&
     Math.abs(a.altitudeMeters - b.altitudeMeters) < 0.01 &&
-    [turned, a.pitch - b.pitch, a.roll - b.roll, a.hfov - b.hfov].every((angle) => Math.abs(angle) < 0.02)
+    [turned, a.pitch - b.pitch, a.roll - b.roll, a.hfov - b.hfov].every((angle) => Math.abs(angle) < 0.02) &&
+    // A ten-thousandth of the picture's width.
+    Math.hypot((a.shiftX ?? 0) - (b.shiftX ?? 0), (a.shiftY ?? 0) - (b.shiftY ?? 0)) < 1e-4
   )
 }
 
@@ -143,6 +149,17 @@ export const tickedCheck = (photo: LibraryPhoto, before?: LibraryPhoto): PhotoCh
 export function instantOf({ time }: Pick<LibraryPhoto, 'time'>): number | undefined {
   const at = time ? Date.parse(/([zZ]|[+-]\d{2}:\d{2})$/.test(time) ? time : time + 'Z') : NaN
   return Number.isFinite(at) ? at : undefined
+}
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+/** The middle month of each. */
+const SEASONS = { spring: 4, summer: 7, autumn: 10, fall: 10, winter: 1 }
+/** The month a photo was taken in, 1 to 12, or the middle one of its season where only that is recorded. */
+export function monthOf({ time, taken = '' }: Pick<LibraryPhoto, 'time' | 'taken'>): number | undefined {
+  const [, digits] = /^\d{4}-(\d{2})/.exec(time ?? taken) ?? []
+  if (digits) return Number(digits) || undefined
+  const words: string[] = taken.toLowerCase().match(/[a-z]+/g) ?? []
+  const named = words.map((word) => MONTHS.findIndex((month) => word.startsWith(month)) + 1).find(Boolean)
+  return named ?? Object.entries(SEASONS).find(([season]) => words.includes(season))?.[1]
 }
 /** By time, the ones without one last and as they were. */
 export const byTime = <P extends Pick<LibraryPhoto, 'time'>>(photos: readonly P[]): P[] =>
@@ -179,7 +196,7 @@ const readCheck = (value: unknown) => (Object.keys(checks) as PhotoCheck[]).find
 
 export function cameraOf(view: PhotoCamera): PhotoCamera {
   const { lng, lat, altitudeMeters, bearing, pitch, roll, hfov } = view
-  return { lng, lat, altitudeMeters, bearing, pitch, roll, hfov }
+  return { lng, lat, altitudeMeters, bearing, pitch, roll, hfov, ...shiftOf(view) }
 }
 
 type PhoneNumber = Exclude<keyof PhoneRecord, 'compass'>
@@ -258,6 +275,8 @@ export function libraryFile(photos: readonly LibraryPhoto[], saved: string, thin
             pitch: round(camera.pitch, 3),
             roll: round(camera.roll, 3),
             hfov: round(camera.hfov, 3),
+            shiftX: round(camera.shiftX ?? 0, 4),
+            shiftY: round(camera.shiftY ?? 0, 4),
           },
         }).pose,
       },
@@ -304,6 +323,7 @@ type Column =
   | 'pitch'
   | 'roll'
   | 'hfov'
+  | keyof LensShift
 /** Headings a table may use, by how they start. The table saved from here uses the first of each. */
 const HEADINGS: [Column, readonly string[]][] = [
   ['name', ['file', 'name', 'photo file', 'photo name']],
@@ -323,6 +343,8 @@ const HEADINGS: [Column, readonly string[]][] = [
   ['pitch', ['tilt', 'pitch']],
   ['roll', ['roll']],
   ['hfov', ['lens', 'hfov', 'field of view', 'fov']],
+  ['shiftX', ['shift right']],
+  ['shiftY', ['shift down']],
   ['time', ['exact time', 'time']],
   ...PHONE.map(([key, , title]): [Column, readonly string[]] => [`phone ${key}`, [title]]),
   ['phone compass', ['phone compass']],
@@ -374,6 +396,7 @@ export function readLibraryTable(text: string, ground?: (at: [number, number]) =
       pitch: number('pitch') ?? 0,
       roll: number('roll') ?? 0,
       hfov: number('hfov') ?? LENS,
+      ...shiftOf({ shiftX: number('shiftX'), shiftY: number('shiftY') }),
     }
     const check = readMatch(cell('check'))
     return [{ ...facts, camera, ...(check && { check }) }]
@@ -396,6 +419,8 @@ export function libraryTable(photos: readonly LibraryPhoto[]) {
       pitch: camera?.pitch.toFixed(1),
       roll: camera?.roll.toFixed(1),
       hfov: camera?.hfov.toFixed(1),
+      shiftX: camera?.shiftX?.toFixed(3),
+      shiftY: camera?.shiftY?.toFixed(3),
       time: photo.time,
       ...(Object.fromEntries(PHONE.map(([key]) => [`phone ${key}`, photo.phone?.[key]])) as Record<
         `phone ${PhoneNumber}`,

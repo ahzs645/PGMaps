@@ -23,7 +23,7 @@ import { cameraFromEye } from '../campusPhoto'
 import { spot } from '../campusShot'
 import { ModelView, useRealisticModel } from '../walk/ModelPicture'
 import { useOutdoorLines } from '../walk/useOutdoorLines'
-import { floorOf, type LibraryPhoto } from './library'
+import { floorOf, monthOf, type LibraryPhoto } from './library'
 import { photoFile } from './libraryStore'
 import { layerGroups, layersOn, photoLayerIds, photoLayers, type CampusPhotoLayer } from './photoLines'
 import { useModelLines, type LineDrawing } from './useModelLines'
@@ -166,7 +166,7 @@ export default function BesideModel({
     on,
   })
   const scene: PhotoScene = {
-    view: pose && picture ? <ModelView {...{ picture, pose, indoors }} /> : null,
+    view: pose && picture ? <ModelView {...{ picture, pose, indoors }} month={monthOf(photo)} /> : null,
     live: !!pano && !lining,
     camera: pose,
     turn: pano || !locked ? turn : undefined,

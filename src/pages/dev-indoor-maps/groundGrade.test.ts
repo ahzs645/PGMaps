@@ -152,7 +152,8 @@ describe('the ground round the buildings', () => {
     expect(repaved.size).toBeLessThan(1600)
     // 160 of these are under the landing and the low steps west of the Library, which stand on the court's pavers.
     // 40 are the concrete at the foot of the block wall north of the lot by McCaffray Hall, 5 cm lower there.
-    expect(off).toBeLessThan(600)
+    // 24 are under the edges of the paving that `courts.json` has up to the terrace wall and in the bike shelter.
+    expect(off).toBeLessThan(625)
     // Uneven by over 5 cm within a metre, or steeper than 1:4: next to none.
     expect(uneven).toBeLessThan(500)
     expect(steps).toBeLessThan(1500)
@@ -167,6 +168,18 @@ describe('the ground round the buildings', () => {
     )
     expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.2)
     heights.slice(1).forEach((height, i) => expect(Math.abs(height - heights[i])).toBeLessThan(0.05))
+  })
+
+  it('has no spikes of grass under the walks round the court', () => {
+    // By the wall of the Winter Garden's terrace, at the corner of the Library's shelter, and at its back.
+    const places = [
+      [10.6, 58.9],
+      [11.5, 59],
+      [53, 28.5],
+      [53.5, 28.5],
+      [51.5, 26],
+    ]
+    for (const [x, z] of places) expect(drawn(frames.main.at(x, z)) - grid.floor1).toBeLessThan(-0.25)
   })
 
   it('covers no flight of steps', () => {

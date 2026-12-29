@@ -288,15 +288,38 @@ export function buildGrade(
     return undefined
   }
 
+  const { frame: main, base: floor1 } = shells.find(({ venue }) => venue === 'main')!
+  /** Every cell under these parts of a group in `outside/`, with the part's height there. */
+  const underParts = (
+    id: string,
+    own: (part: OutsidePart) => boolean,
+    visit: (cell: number, height: number) => void,
+  ) => {
+    for (const group of outsideGroups.filter((one) => one.id === id))
+      for (const { corners } of group.parts.filter(own).flatMap((part) => outsideFaces(part, 'simple'))) {
+        // Not the upright side of a step.
+        const [p, q, s] = corners
+        if (Math.abs((q[0] - p[0]) * (s[1] - p[1]) - (q[1] - p[1]) * (s[0] - p[0])) < 0.01) continue
+        const [a, b, c, d] = corners.map(
+          ([t, u, h]) => [...cellAt(main.at(...toPlan(group, [t, u]))), floor1 + h] as [number, number, number],
+        )
+        for (const three of [[a, b, c], ...(d ? [[a, c, d]] : [])]) fill(three, visit)
+      }
+  }
   // The survey saw a raised walk or a roof where the storey under it is open. The ground there is that in front.
   const covered = new Map<number, number>()
   // The survey is a smooth surface, so a walk's edge reaches past the walk.
-  for (const { cell, height } of flat)
+  const cover = (cell: number, height: number) => {
     for (let row = -SMEAR; row <= SMEAR; row++)
       for (let column = -SMEAR; column <= SMEAR; column++) {
         const near = cell + row * columns + column
         covered.set(near, Math.max(covered.get(near) ?? 0, height))
       }
+  }
+  for (const { cell, height } of flat) cover(cell, height)
+  // The decks that `outside/` draws in the place of the model's own.
+  for (const id of new Set(outsideGroups.map((group) => group.id)))
+    underParts(id, (part) => part.look === 'deck' || ('roof' in part && part.roof?.look === 'deck'), cover)
   const beneath = new Map<number, number>()
   const clear = (out: (metres: number) => XY, half: number, foot: number, reach: number, roofed: boolean) => {
     const over = (metres: number) => heights[cellOf(out(metres))] - foot
@@ -319,7 +342,7 @@ export function buildGrade(
   for (const door of drawnDoors) {
     const [out, sill] = [outOf(door), doorSill(door)]
     strip(out(-1), out(3), door.width / 2 + 1, sill, sill, (cell) => {
-      if (Math.abs(heights[cell] - sill) < WALL) beneath.delete(cell)
+      if (Math.abs(heights[cell] - sill) < WALL && sill - (beneath.get(cell) ?? sill) > 1) beneath.delete(cell)
     })
   }
   for (const [cell, height] of beneath) {
@@ -329,7 +352,6 @@ export function buildGrade(
   }
 
   // So is the ground in front of the loading docks, where the survey climbs to the canopy over it.
-  const { frame: main, base: floor1 } = shells.find(({ venue }) => venue === 'main')!
   const yard = bayYard()
   const [front, dock] = [yard.from, yard.to].map(([x, z]) => cellAt(main.at(x, z)))
   const apron = heights[cellOf(front)]
@@ -353,6 +375,12 @@ export function buildGrade(
     for (let row = -2; row <= 2; row++)
       for (let column = -2; column <= 2; column++) court.add(cell + row * columns + column)
   for (const cell of court) if (heights[cell] > level) heights[cell] = high[cell] = level
+
+  // `layPaving` too starts from the ground there, not from the walk or roof that the survey saw. Else a bank of grass
+  // stood up beside the paving under it.
+  high.forEach((height, cell) => {
+    if (plain[cell] > height) plain[cell] = height
+  })
 
   const terraces = new Map<number, number[]>()
   for (const { cell, height, slab } of flat) if (!slab) terraces.set(cell, [...(terraces.get(cell) ?? []), height])
@@ -400,30 +428,14 @@ export function buildGrade(
   const slope = (part: OutsidePart) =>
     part.look === 'roof-slope' || ('roof' in part && part.roof?.look === 'roof-slope')
   // The smooth ground would cover the Library's lower landing and the foot of its planter.
-  const lowerCourt = ({ what }: OutsidePart) => /^(Steps|Low steps|Landing between|Raised|Ledge)/.test(what)
+  const lowerCourt = ({ what }: OutsidePart) => /^(Steps|Low steps|Landing between|Raised|Ledge|Paving)/.test(what)
   const lower = [
     ['07-great-stair', ({ shape }: OutsidePart) => shape === 'round'],
     ['05-east-wing', slope],
     ['07-north-court', slope],
     ['05-court-stair', lowerCourt],
+    ['07-terrace', lowerCourt],
   ] as const
-  /** Every cell under these parts of a group in `outside/`, with the part's height there. */
-  const underParts = (
-    id: string,
-    own: (part: OutsidePart) => boolean,
-    visit: (cell: number, height: number) => void,
-  ) => {
-    for (const group of outsideGroups.filter((one) => one.id === id))
-      for (const { corners } of group.parts.filter(own).flatMap((part) => outsideFaces(part, 'simple'))) {
-        // Not the upright side of a step.
-        const [p, q, s] = corners
-        if (Math.abs((q[0] - p[0]) * (s[1] - p[1]) - (q[1] - p[1]) * (s[0] - p[0])) < 0.01) continue
-        const [a, b, c, d] = corners.map(
-          ([t, u, h]) => [...cellAt(main.at(...toPlan(group, [t, u]))), floor1 + h] as [number, number, number],
-        )
-        for (const three of [[a, b, c], ...(d ? [[a, c, d]] : [])]) fill(three, visit)
-      }
-  }
   for (const [id, own] of lower)
     underParts(id, own, (cell, height) => {
       const under = height - UNDER - STEP
@@ -652,6 +664,7 @@ export function buildGrade(
     ['07-west-terrace', () => true],
     ['07-winter-garden', ({ what }) => what === 'Flat side roof' || what.startsWith('Planted bank')],
     ['05-court-stair', lowerCourt, -1],
+    ['07-terrace', lowerCourt, -1],
     // You see in between Neyoh's two pairs of glass doors.
     ['residence-1-middle', ({ what }) => /^ground storey under|^Sill of the lower/.test(what)],
   ]

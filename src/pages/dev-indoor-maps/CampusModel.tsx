@@ -41,7 +41,7 @@ import { groundSlack, thingDrawer, type StandingThing } from './standing'
 import { pathCeiling } from './outdoorVisibility'
 import { deckLayers, doorStrip, walkLayer, type DeckWalk, type DoorWalk } from './deckWalk'
 import { emptyShell, withOutside } from './outside'
-import { outsideOf } from './outsideGroups'
+import { inSeason, outsideOf, seasonalGroups } from './outsideGroups'
 import { buildingLookAtom, useBuildingMaterials, useMaterialsComing } from './state/buildingLook'
 import { CAMPUS_DEM, openGround, standingHeight } from './groundGrade'
 import type { CampusMark } from './campusMarks'
@@ -163,7 +163,10 @@ function useOthers(
   const { map, isLoaded } = useMap()
   useEffect(() => {
     if (!map || !isLoaded) return
-    const groups = outsideOf('site').filter(({ id, building }) => !left?.has(building) && !pieces?.has(id))
+    const month = new Date().getMonth() + 1
+    const groups = [...outsideOf('site'), ...seasonalGroups.filter(({ months }) => inSeason(months!, month))].filter(
+      ({ id, building }) => !left?.has(building) && !pieces?.has(id),
+    )
     if (!groups.length) return
     const plain = withOutside(emptyShell(), groups, materials ? 'real' : 'simple')
     const real = materials?.dressShell(plain, 'main')
