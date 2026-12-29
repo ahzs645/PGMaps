@@ -1219,6 +1219,8 @@ function CampusMap({ campus }: { campus: WebCampus }) {
   ) {
     if (!a || !b || !view.current) return
     const outside = usesOutdoorPaths(a, b, via)
+    // A stop belongs to the two ends it was chosen between, not to the next destination.
+    const sameWalk = a === from && b === to && (!tripAsk || (tripAsk.from === a && tripAsk.to === b))
     submitRoute({
       view: view.current,
       campus: walkingCampus,
@@ -1227,7 +1229,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
       profile: preference,
       outside,
       shelter: lessOutside,
-      stop: a === from && b === to && !outside ? stop : undefined,
+      stop: sameWalk && !outside ? stop : undefined,
       excludedEntrances,
       lift: preferLift,
       at: time ? readCampusTime(time) : undefined,
@@ -3053,7 +3055,7 @@ function CampusMap({ campus }: { campus: WebCampus }) {
               overview={() => showStep()}
               help={editor ? undefined : setHelp}
               returnTrip={editor ? undefined : returnTrip}
-              finish={leaveDirections}
+              finish={editor ? clearTrip : leaveDirections}
             />
           ))}
         {help && tripAsk && trip && guideSteps && (index !== undefined || help === 'stop') && (

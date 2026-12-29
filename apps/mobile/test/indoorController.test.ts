@@ -122,6 +122,18 @@ it('ignores an old sign reply, confirms a new starting point and plans the retur
   expect(current().to).toEqual(sign)
 })
 
+it('takes the packaged map back to the overview even while a check is running', async () => {
+  act(() => current().route(input))
+  await complete()
+  act(() => current().show(2))
+  act(() => current().check({ lift: 'Lift 10 West' }))
+  expect(current().checking).toBe(true)
+  act(() => current().show())
+  expect(current().checking).toBe(false)
+  expect(current().index).toBeUndefined()
+  expect(current().command?.action).toEqual({ type: 'show' })
+})
+
 it('keeps the current step when a lift check fails and accepts only a successful retry', async () => {
   act(() => current().route(input))
   await complete()

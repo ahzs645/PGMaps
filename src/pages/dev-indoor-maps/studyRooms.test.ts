@@ -279,6 +279,36 @@ describe('free for a visit after walking there', () => {
     )
     expect(overnight.times?.rooms[room.id]).toEqual([['2026-07-24T23:30', '2026-07-25T00:00']])
   })
+  it('keeps the free times of a day that closes after midnight, into the next morning', () => {
+    const library = open('02:00')
+    library.days.push({ date: times.to, words: '', spans: [['10:00', '17:00']] })
+    const late = studyAvailability(
+      {
+        ...times,
+        rooms: {
+          [room.id]: [
+            [now, '2026-07-24T12:00'],
+            ['2026-07-24T23:30', '2026-07-25T11:00'],
+          ],
+        },
+      },
+      [library],
+      instant,
+    )
+    expect(late.open).toBe(true)
+    expect(late.times?.rooms[room.id]).toEqual([
+      [now, '2026-07-24T12:00'],
+      ['2026-07-24T23:30', '2026-07-25T02:00'],
+      ['2026-07-25T10:00', '2026-07-25T11:00'],
+    ])
+    const at = (time: string) => openAt(library, time)
+    expect(['2026-07-24T08:59', '2026-07-24T23:59', '2026-07-25T01:59', '2026-07-25T02:00'].map(at)).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ])
+  })
   it('requires one continuous span and accounts for both walking time and closing time', () => {
     const visit = (after: number, duration: number, close = '12:00') =>
       studyWindow([room], availability(close), after, duration)

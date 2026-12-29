@@ -543,6 +543,8 @@ function Screen({
         >
           <View style={[ui.fit, (small || !!trip) && ui.across]} pointerEvents="box-none">
             <RoundButton label={campus ? 'Fit campus' : 'Fit floor'} symbol="area" onPress={c.fit} />
+            {/* The credits stay within reach where the cards leave no room for the place's own row. */}
+            {column || compact ? info.button(() => c.open('about')) : null}
             {campus && shell.fix ? (
               <RoundButton
                 symbol="centre"

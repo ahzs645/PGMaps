@@ -351,6 +351,8 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
   }
   function show(next?: number) {
     if (!trip || (next !== undefined && !trip.steps[next])) return
+    // First: it may cancel a check, and the map gets only the last command of a render.
+    open()
     setIndex(next)
     enterLevel(next === undefined && trip.overview ? undefined : trip.steps[next ?? 0]?.level)
     if (next === undefined) {
@@ -365,7 +367,6 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
       setArrived(false)
       again((n) => n + 1)
     }
-    open()
     haptic.select()
   }
   /** The map and the floor menu both keep the current step when it crosses this floor. */

@@ -35,11 +35,16 @@ export function dayText(date: string, today?: string): string {
 }
 export const timeText = (time: ClockTime) => time.slice(11).replace(/^0/, '')
 
+/** A close at or before its open is on the next day, as in `openHours.ts`. */
+const pastMidnight = ([open, close]: readonly [string, string]) => close <= open
+
 /** Whether the building is open, by its published hours. Undefined where they do not say. */
 export function openAt(place: PlaceHours | undefined, now: ClockTime): boolean | undefined {
-  const spans = place?.days.find(({ date }) => date === day(now))?.spans
+  const on = (date: string) => place?.days.find((d) => d.date === date)?.spans
   const time = now.slice(11)
-  return spans?.some(([open, close]) => open <= time && time < close)
+  const yesterday = day(clockAtMinute(minutes(now) - 1440))
+  if (on(yesterday)?.some((span) => pastMidnight(span) && time < span[1])) return true
+  return on(day(now))?.some((span) => span[0] <= time && (time < span[1] || pastMidnight(span)))
 }
 
 /** The next time the building opens, if its published hours reach that far. */
@@ -189,13 +194,17 @@ const clockAtMinute = (minute: number) => new Date(minute * 60_000).toISOString(
  * Missing hours leave the room's published times intact, with an unconfirmed-hours notice. */
 function withinLibraryHours(times: RoomTimes, library: PlaceHours): RoomTimes {
   const closed: FreeSpan[] = []
+  // How far the openings so far reach. A late one runs into the next day.
+  let cursor = ''
   for (const { date, spans } of library.days) {
     if (!spans) continue
-    let cursor = date + 'T00:00'
-    const tomorrow = clockAtMinute(minutes(cursor) + 1440)
-    for (const [opens, shuts] of spans) {
+    const midnight = date + 'T00:00'
+    const tomorrow = clockAtMinute(minutes(midnight) + 1440)
+    if (cursor < midnight) cursor = midnight
+    for (const span of spans) {
+      const [opens, shuts] = span
       const start = date + 'T' + opens
-      const end = shuts === '24:00' ? tomorrow : date + 'T' + shuts
+      const end = shuts === '24:00' ? tomorrow : (pastMidnight(span) ? day(tomorrow) : date) + 'T' + shuts
       if (cursor < start) closed.push([cursor, start])
       if (cursor < end) cursor = end
     }
