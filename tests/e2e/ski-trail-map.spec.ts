@@ -37,6 +37,28 @@ test('the trail map opens beside the map, and a hidden run opens the closer pict
   await expect(page).not.toHaveURL(/show=/)
 })
 
+test('the trail map goes dark with the theme or by choice, and its lifts can be stopped', async ({ page }) => {
+  await page.route('https://**', (route) => route.abort())
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/dev/ski-hills?hill=revelstoke&show=trail')
+  const map = page.getByTestId('ski-trail-map')
+  await expect(map).toHaveAttribute('data-light', 'day', { timeout: 30_000 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expect(map).toHaveAttribute('data-light', 'night', { timeout: 30_000 })
+
+  await map.getByRole('button', { name: /layers/i }).click()
+  const light = page.getByRole('radiogroup', { name: 'Light' }).or(page.getByRole('group', { name: 'Light' }))
+  await light.getByText('Day', { exact: true }).click()
+  await expect(map).toHaveAttribute('data-light', 'day', { timeout: 30_000 })
+  const lifts = page.getByLabel(/Moving lifts/)
+  await expect(lifts).toBeChecked()
+  await lifts.uncheck()
+  await page.reload()
+  await expect(map).toHaveAttribute('data-light', 'day', { timeout: 30_000 })
+  await map.getByRole('button', { name: /layers/i }).click()
+  await expect(lifts).not.toBeChecked()
+})
+
 /** A height tile of flat ground: a PNG in one colour, as Mapterhorn writes heights (red * 256 + green + blue / 256 - 32768). */
 function flatGround(metres: number): Buffer {
   const chunk = (type: string, body: Buffer) => {

@@ -10,6 +10,16 @@ export const SKI_DEFAULTS = {
   /** The single trees in 3D: the mapped woods read better as a trail map, and draw faster. */
   trees: false,
   avalanche: false,
+  /** Chairs, cabins and bars going round on the lifts. The website only: Field has the lines and stations. */
+  movingLifts: true,
+  /** Made-up skiers coming down the runs. The website only. */
+  skiers: true,
+  /** Named peaks, and on the painted trail map the towns too. The website only. */
+  places: true,
+  /** The lamp posts read off an air photo. The website only: Field has them in the ride. */
+  floodlights: true,
+  /** Snow falling over the map, for show. The website only. */
+  snowfall: false,
   /** The map follows the theme until a look is chosen; Field draws the same two. */
   look: { light: 'winter', dark: 'night' } as const satisfies Record<string, LookId>,
   relief: 'normal' as ReliefId,

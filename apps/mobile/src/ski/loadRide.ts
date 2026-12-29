@@ -33,7 +33,7 @@ export async function loadRide(
       if (!url) throw Error('Missing data for this hill.')
       return url
     })
-    const winter = joinWinterHill(hill, hillItems(data, skiDestinations[id].name))
+    const winter = joinWinterHill(hill, hillItems(data, skiDestinations[id].name), data.floodlights)
     const route = plan && winter.plan(plan.from, plan.to)
     if (plan && !route) throw Error('This route is no longer available.')
     const start = plan && route ? rideAlongRoute(route, plan.label) : rideStart(winter, run)

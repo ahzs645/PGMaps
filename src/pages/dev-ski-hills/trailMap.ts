@@ -23,6 +23,15 @@ export const PICTURE_STYLES = [
 export type PictureStyle = (typeof PICTURE_STYLES)[number]['value']
 export const pictureStyle = (value: string | null): PictureStyle => (value === 'simple' ? 'simple' : 'painted')
 
+/** Every picture is painted by day, in the last sun and after dark; the map's look says which is shown. */
+export const PICTURE_LIGHTS = ['day', 'sunset', 'night'] as const
+export type PictureLight = (typeof PICTURE_LIGHTS)[number]
+export type PicturePainting = PictureStyle | `${PictureStyle}-${Exclude<PictureLight, 'day'>}`
+export const pictureLight = ({ id, dark }: { id: string; dark: boolean }): PictureLight =>
+  dark ? 'night' : id === 'golden' ? 'sunset' : 'day'
+export const paintingFor = (style: PictureStyle, light: PictureLight): PicturePainting =>
+  light === 'day' ? style : `${style}-${light}`
+
 export interface TrailPicture {
   /** `poster` is painted in the browser (`poster/`), with its lines and names in the picture. */
   id: 'hill' | 'closer' | 'poster'
@@ -30,7 +39,7 @@ export interface TrailPicture {
   h: number
   /** The way it looks, from north. */
   bearing: number
-  images: Record<PictureStyle, string>
+  images: Record<PicturePainting, string>
   /** The runs this closer picture is for, which cannot be made out on the whole hill's. */
   clearer?: string[]
   runs: Record<string, { parts: PictureLine[]; profile?: PictureLine }>
@@ -39,6 +48,10 @@ export interface TrailPicture {
   areas: Record<string, number[][]>
   /** Left out where the extent is only the model's. */
   boundary?: PictureLine
+  /** Where the named peaks and places in sight stand, in tenths of a pixel. */
+  places?: Record<string, [number, number]>
+  /** Where the lamp posts stand, in the order of the hill's file: null for one out of sight. */
+  floodlights?: ([number, number] | null)[]
 }
 
 export interface TrailMap {
@@ -46,7 +59,7 @@ export interface TrailMap {
   hill: string
   osmDate: string
   /** What the page goes on in above and below the picture. */
-  colors: Record<PictureStyle, { sky: string; foot: string }>
+  colors: Record<PicturePainting, { sky: string; foot: string }>
   pictures: TrailPicture[]
 }
 
@@ -166,7 +179,7 @@ const inSight = (count: number, off?: readonly number[]) =>
   stretches(count, off).filter(({ seen, from, to }) => seen && to - from > 1)
 
 /** How far along a line each of its points is, as a share of the whole. */
-function shares(line: readonly GroundPoint[]): number[] {
+export function shares(line: readonly GroundPoint[]): number[] {
   const at = [0]
   for (let i = 1; i < line.length; i++) at.push(at[i - 1] + groundMetres(line[i - 1], line[i]))
   const whole = at[at.length - 1] || 1
@@ -216,6 +229,17 @@ export function hillOnPicture(hill: SkiHill, picture: TrailPicture): SkiHill {
       const drawn = picture.lifts[lift.id]
       return drawn ? [{ ...lift, line: raised(picture, drawn.xy, lift.line) }] : []
     }),
+    places: (hill.places ?? []).flatMap((place) => {
+      const at = picture.places?.[place.id]
+      return at ? [{ ...place, at: placeOn(picture, at[0] / 10, at[1] / 10) }] : []
+    }),
+    floodlights: hill.floodlights && {
+      ...hill.floodlights,
+      posts: hill.floodlights.posts.flatMap((post, i) => {
+        const at = picture.floodlights?.[i]
+        return at ? [{ ...post, at: placeOn(picture, at[0] / 10, at[1] / 10) }] : []
+      }),
+    },
   }
 }
 
