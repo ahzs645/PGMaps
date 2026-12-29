@@ -259,10 +259,15 @@ export function floorMesh(
         gl.colorMask(true, true, true, true)
       }
       if (gpu.whole) {
+        // A little further off than they are: the earth beside the floor stands in the plane of their walls, and has
+        // to cover the grass that the map drew there.
+        gl.enable(gl.POLYGON_OFFSET_FILL)
+        gl.polygonOffset(1, 4)
         gl.bindVertexArray(gpu.whole.vao)
         gl.colorMask(false, false, false, false)
         gl.drawArrays(gl.TRIANGLES, 0, gpu.whole.from.length / 6)
         gl.colorMask(true, true, true, true)
+        gl.disable(gl.POLYGON_OFFSET_FILL)
       }
       if (gpu.around && around) {
         // From outside, the sides hide the floor that is behind the ground. The ground itself is drawn already.

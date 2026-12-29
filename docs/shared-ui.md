@@ -505,7 +505,9 @@ A legend that mixes points, lines and areas goes in `LegendList` (`legend-list.t
 Write its `LegendItem`s in any order and each kind is kept together, the first kind
 first. Set the order by hand with `order`: labels to put first, or `"given"` for the
 order written. Rows built from data use `legendOrder` (`src/lib/legendOrder.ts`), as
-`LegendSections` does; a section there takes `order: 'given'`. A legend that lists
+`LegendSections` does; a section there takes `order: 'given'`, and `alignLabels` puts
+marks of different widths in one column so the labels line up. Every row goes in a
+section: one put after it misses the group's spacing and colour. A legend that lists
 layers in the order someone stacked them keeps that order.
 
 `ValueHistogram` (`value-histogram.tsx`) draws a histogram from `histogram()`

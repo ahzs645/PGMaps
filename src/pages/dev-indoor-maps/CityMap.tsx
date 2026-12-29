@@ -991,7 +991,11 @@ export default function CityMap({
         >
           {/* Keep relief shading in Paths and slopes. Toggling it on indoor
             zooms also reloads elevation tiles at every floor transition. */}
-          <CampusGround shaded={base === 'map' && !!planner} dark={dark} />
+          <CampusGround
+            shaded={base === 'map' && !!planner}
+            dark={dark}
+            open={inside && !planEditor && (storeys.main === '1' || storeys.main === 'B')}
+          />
           <SatelliteImagery visible={base === 'satellite'} />
           {/* Before the views that frame a route, whose own camera move then has the last word. */}
           <CampusTilt flat={flat || outline || !!planEditor} flight={flight} />

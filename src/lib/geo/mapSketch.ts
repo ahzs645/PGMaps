@@ -28,7 +28,7 @@ export interface SketchState {
 }
 
 export type SketchAction =
-  | { type: 'start'; shape: SketchShape }
+  | { type: 'start'; shape: SketchShape; points?: LngLat[] }
   | { type: 'add'; point: LngLat }
   | { type: 'finish' }
   | { type: 'undo' }
@@ -69,7 +69,7 @@ export function removeSketchVertex(points: LngLat[], vertex = points.length - 1)
 export function sketchReducer(state: SketchState, action: SketchAction): SketchState {
   switch (action.type) {
     case 'start':
-      return { mode: 'drawing', shape: action.shape, points: [], redo: [] }
+      return { mode: 'drawing', shape: action.shape, points: action.points ?? [], redo: [] }
     case 'clear':
       return IDLE_SKETCH
     case 'add': {

@@ -3,7 +3,7 @@ import { Alert, AppState as Life } from 'react-native'
 import { FieldGroup, ListItem, Text } from '@expo/ui'
 import { Input } from '../field/Fields'
 import { recordingLimit, surveyId, type Survey } from '../field/survey'
-import { saveToLibrary } from '../library/save'
+import { saveToLibrary, surveyItem } from '../library/save'
 import type { AppState } from '../storage/state'
 import {
   chooseWalkAlerts,
@@ -15,7 +15,9 @@ import {
   finishRoute,
   stopRoute,
   type RecordingChoice,
+  type RecordedRoute,
 } from './background'
+import type { TripProps } from '@/lib/library/hooks/useHikeTrip'
 import { allowAlerts } from './walkAlerts'
 import { receiverFix } from './receiver'
 import type { Fix } from './useLocation'
@@ -154,7 +156,7 @@ export function useTracking(update: Update, settings?: ActivitySettings, units: 
       connect(url)
     },
     /** Asks first, then records in the background, following a planned walk when there is one. */
-    start: (walk?: WalkRoute) => {
+    start: (walk?: RecordedRoute) => {
       const choice: RecordingChoice = {
         activity: walk ? 'hike' : (settings?.activity ?? 'hike'),
         policy: settings?.fixPolicy,
@@ -166,7 +168,7 @@ export function useTracking(update: Update, settings?: ActivitySettings, units: 
         void run(async () => {
           keep([])
           await startRoute(false, choice)
-          if (!wantsAlerts(alerts, walk)) return
+          if (!walk?.library && !wantsAlerts(alerts, walk)) return
           // The phone may refuse to hold the turn-back alert until it is allowed: set it again.
           if (await allowAlerts().catch(() => false)) await chooseWalkAlerts({ alerts, units })
           else
@@ -187,6 +189,57 @@ export function useTracking(update: Update, settings?: ActivitySettings, units: 
       keep([])
       return said.every((m) => m === said[0]) ? said[0] : 'Saved to your library.'
     },
+    finishTrail: ({ store, item, stats }: TripProps, complete: boolean) =>
+      void run(async () => {
+        const current = progress()
+        if (!current || current.walk?.library?.id !== item.id || current.walk.library.hash !== item.contentHash)
+          throw Error('Reopen the original hike or save the recording in Measurements.')
+        const sections = await finishRoute()
+        const final = progress()
+        if (!final || final.id !== current.id) throw Error('Recording changed. Review it in Measurements.')
+        const save = async () => {
+          const at = new Date(final.started).toISOString()
+          const tracks = sections.map((s, i) => ({
+            ...surveyItem(s),
+            title:
+              item.title.slice(0, 75) + ' · ' + at.slice(0, 16) + ' UTC' + (sections.length > 1 ? ' · ' + (i + 1) : ''),
+            tags: ['Hike recording'],
+          }))
+          if (complete)
+            await store.checkIn(
+              item.id,
+              'Hike completed',
+              at,
+              {
+                seconds: Math.round(final.elapsed / 1000),
+                metres: stats.lengthMetres,
+                climb: stats.gainMetres ?? undefined,
+              },
+              tracks,
+            )
+          else await store.save(tracks, { dedupe: true })
+          await clearRoute()
+          Alert.alert(
+            'Saved to library',
+            tracks.length + ' section(s) saved.' + (complete ? ' Hike marked completed.' : ''),
+          )
+        }
+        if (final.isolated) {
+          const confirmed = await new Promise<boolean>((resolve) =>
+            Alert.alert(
+              'Save complete sections?',
+              'Isolated fixes cannot form a line and will be left out.',
+              [
+                { text: 'Cancel', onPress: () => resolve(false) },
+                { text: 'Save sections', onPress: () => resolve(true) },
+              ],
+              { cancelable: false },
+            ),
+          )
+          if (!confirmed) return
+        }
+        await save()
+      }),
     finish: () =>
       void run(async () => {
         const tracks = await finishRoute()
@@ -203,9 +256,9 @@ export function useTracking(update: Update, settings?: ActivitySettings, units: 
 function confirmRecording(walk: WalkRoute | undefined, onContinue: () => void) {
   Alert.alert(
     walk ? 'Start this walk?' : 'Record while the screen is locked?',
-    'Phone GPS will record your route on this device until you stop in Measurements or reach ' +
+    'Phone GPS will record your route on this device until you stop in Trails or Measurements or reach ' +
       recordingLimit.toLocaleString() +
-      ' fixes, about three days of walking. This uses more battery. Closing the app can interrupt recording; what it has is kept.' +
+      ' fixes, about three days of walking. This uses more battery. Allow background location for a locked screen. Force-closing can interrupt recording. Saved fixes remain on this device.' +
       (walk ? ' Walk alerts can be wrong: check the map and the trail signs.' : ''),
     [{ text: 'Cancel' }, { text: walk ? 'Start' : 'Continue', onPress: onContinue }],
   )

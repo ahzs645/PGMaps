@@ -16,6 +16,7 @@ import {
   chosenShape,
   isViewpoint,
   returnRoute,
+  restrictedReturn,
   trailRows,
   trailShapeTags,
   trailSummary,
@@ -99,21 +100,23 @@ export function TrailActions({
         >
           Show trail on map
         </ListItem>
-        <Picker
-          testID="trail-shape"
-          accessibilityLabel="Trail type"
-          selectedValue={chosen ?? ''}
-          onValueChange={(value: string) =>
-            void run(async () => {
-              await store.update(item.id, { tags: trailShapeTags(item.tags, value) })
-            })
-          }
-        >
-          <Picker.Item value="" label="Estimate from line" />
-          {TRAIL_SHAPES.map((s) => (
-            <Picker.Item key={s} value={s} label={s} />
-          ))}
-        </Picker>
+        {restrictedReturn(item) ? null : (
+          <Picker
+            testID="trail-shape"
+            accessibilityLabel="Trail type"
+            selectedValue={chosen ?? ''}
+            onValueChange={(value: string) =>
+              void run(async () => {
+                await store.update(item.id, { tags: trailShapeTags(item.tags, value) })
+              })
+            }
+          >
+            <Picker.Item value="" label="Estimate from line" />
+            {TRAIL_SHAPES.map((s) => (
+              <Picker.Item key={s} value={s} label={s} />
+            ))}
+          </Picker>
+        )}
         {retraced ? (
           <ListItem
             testID="trail-return-copy"
@@ -139,10 +142,12 @@ export function TrailActions({
       <FieldGroup.Section title="Places along the trail">
         {places.slice(0, 30).map((place, i) => (
           <ListItem
-            key={place.id}
+            key={place.id + '-' + i}
             testID={'trail-place-' + i}
             leading={<RowIcon name={ROW_ICONS.place} />}
-            supportingText={<Supporting>{isViewpoint(place) ? VIEWPOINT : 'Waypoint'}</Supporting>}
+            supportingText={
+              <Supporting>{item.trail?.stops ? place.notes : isViewpoint(place) ? VIEWPOINT : 'Waypoint'}</Supporting>
+            }
             onPress={() => show([place], itemLabel(place))}
           >
             {itemLabel(place)}
