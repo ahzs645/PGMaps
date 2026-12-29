@@ -20,6 +20,8 @@ import type { BcEnviroScreenLhaRow } from '../lib/bcEnviroScreenRelease'
 import { BC_ENVIRO_SCREEN_METRIC_KEYS, BC_ENVIRO_SCREEN_METRIC_PREFIX } from '../constants/bcEnviroScreenMetrics'
 import { CLIMATE_HEALTH_METRIC_KEYS, CLIMATE_HEALTH_METRIC_PREFIX } from '../constants/climateHealthMetrics'
 import { PUBLISHED_INDEX_METRIC_KEYS } from '../constants/publishedIndexMetrics'
+import { AREA_MEASURE_METRIC_KEYS } from '../constants/areaMeasureMetrics'
+import type { AreaMeasureRows } from '@/lib/areaMeasures/areaMeasures'
 import type { PublishedIndexRows } from '../lib/publishedIndices'
 import type { ClimateHealthDaRow } from './useClimateHealthData'
 
@@ -40,6 +42,7 @@ export interface ScoreBuilderMetricRowsOptions {
   climateHealthRowsByDauid?: ReadonlyMap<string, ClimateHealthDaRow>
   /** The index published on the active study area, by region code. */
   publishedIndexRowsByCode?: PublishedIndexRows
+  areaMeasureRowsByCode?: AreaMeasureRows
   /** The Density and Correlation labs: a value nothing was measured for is `NaN`, not 0. */
   leaveOutUnmeasured: boolean
 }
@@ -79,6 +82,7 @@ export function useScoreBuilderMetricRows({
   bcEnviroScreenRowsByLhaCode,
   climateHealthRowsByDauid,
   publishedIndexRowsByCode,
+  areaMeasureRowsByCode,
   leaveOutUnmeasured,
 }: ScoreBuilderMetricRowsOptions) {
   const {
@@ -454,6 +458,9 @@ export function useScoreBuilderMetricRows({
       CLIMATE_HEALTH_METRIC_KEYS.forEach((key) => {
         metricValues[key] = Number.NaN
       })
+      AREA_MEASURE_METRIC_KEYS.forEach((key) => {
+        metricValues[key] = Number.NaN
+      })
       PUBLISHED_INDEX_METRIC_KEYS.forEach((key) => {
         metricValues[key] = Number.NaN
       })
@@ -599,6 +606,14 @@ export function useScoreBuilderMetricRows({
         })
       }
 
+      const areaMeasures = areaMeasureRowsByCode?.get(region.code)
+      if (areaMeasures) {
+        counts.areaMeasures = areaMeasures
+        Object.entries(areaMeasures).forEach(([metricKey, value]) => {
+          metricValues[metricKey] = value ?? Number.NaN
+        })
+      }
+
       customMetricRecipes.forEach((recipe) => {
         if (recipe.operation === 'censusVariable') {
           metricValues[recipe.id] = computeCensusMetricValue(recipe, region.id, censusCategoryData)
@@ -629,6 +644,7 @@ export function useScoreBuilderMetricRows({
     bcEnviroScreenRowsByLhaCode,
     climateHealthRowsByDauid,
     publishedIndexRowsByCode,
+    areaMeasureRowsByCode,
   ])
 
   const metricRanges = useMemo(

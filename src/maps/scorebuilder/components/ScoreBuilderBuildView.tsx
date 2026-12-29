@@ -152,8 +152,8 @@ export function ScoreBuilderBuildView({
   const isMobile = useIsMobile()
   const activeTerms = useMemo(() => metrics.filter((metric) => weights[metric.key] !== 0), [metrics, weights])
   const unavailableTerms = useMemo(
-    () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource),
-    [boundarySource, enabledDataSources, metrics, weights],
+    () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource, selectedRegionLevel),
+    [boundarySource, enabledDataSources, metrics, selectedRegionLevel, weights],
   )
   const activeTermKeys = useMemo(() => activeTerms.map((metric) => metric.key), [activeTerms])
   const activePriorityOrder = useMemo(() => {
@@ -206,6 +206,7 @@ export function ScoreBuilderBuildView({
             weights={weights}
             metrics={metrics}
             boundarySource={boundarySource}
+            regionLevel={selectedRegionLevel}
             onAddMetric={onAddMetric}
             onRemoveMetric={(metric) => onWeightChange(metric, 0)}
             className="border-b border-border lg:min-h-0 lg:overflow-y-auto lg:border-b-0 lg:border-r"
@@ -402,6 +403,7 @@ export function ScoreBuilderBuildView({
         weights={weights}
         metrics={metrics}
         boundarySource={boundarySource}
+        regionLevel={selectedRegionLevel}
         onPick={(metric) => {
           onAddMetric(metric, getDefaultMetricWeight(metric))
           setFocusedMetric(metric)

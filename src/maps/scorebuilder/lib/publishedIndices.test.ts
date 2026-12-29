@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { PUBLISHED_INDEX_METRICS, SCORE_METRICS } from '../constants'
+import { AREA_MEASURE_METRICS, PUBLISHED_INDEX_METRICS, SCORE_METRICS } from '../constants'
 import { publishedIndexReleaseFor } from '../constants/publishedIndexMetrics'
 import { isMetricAvailableOnBoundary } from './metrics'
 import { metricPickerOptions } from './metricOptions'
 import { parsePublishedIndexRelease } from './publishedIndices'
 
 describe('published indices', () => {
-  it('sit after every other metric, whose places the w= links count', () => {
-    expect(SCORE_METRICS.slice(-PUBLISHED_INDEX_METRICS.length)).toEqual(PUBLISHED_INDEX_METRICS)
+  it('sit after every earlier metric, whose places the w= links count', () => {
+    // Only the area measures, added since, may follow them.
+    const last = SCORE_METRICS.slice(0, -AREA_MEASURE_METRICS.length)
+    expect(last.slice(-PUBLISHED_INDEX_METRICS.length)).toEqual(PUBLISHED_INDEX_METRICS)
   })
 
   it('load only on the geography they were published for', () => {

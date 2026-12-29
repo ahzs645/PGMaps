@@ -2,8 +2,12 @@ import type { ScoreMetricWeightMap } from '../types'
 import { SCORE_METRICS } from './metrics'
 import { createMetricValueMap } from './weights'
 
+/** Each metric's weight by its place in the list, up to the last that has one: the rest read as zero. */
 export function encodeWeightsToParams(weights: ScoreMetricWeightMap): string {
-  return SCORE_METRICS.map((m) => weights[m.key]).join(',')
+  const values = SCORE_METRICS.map((m) => weights[m.key])
+  let length = values.length
+  while (length > 1 && !values[length - 1]) length--
+  return values.slice(0, length).join(',')
 }
 
 export function decodeWeightsFromParams(param: string): ScoreMetricWeightMap | null {

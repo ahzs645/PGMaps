@@ -126,6 +126,7 @@ function display(key: ScoreMetricKey) {
       : { label, unit: 'per km²', factor: 1 }
   if (key === 'crimePerCapita') return { label, unit: 'per 1,000 residents', factor: 1000 }
   if (format === 'ratio' || format === 'percent') return { label, unit: '%', factor: 100 }
+  if (format === 'minutes') return { label, unit: 'min', factor: 1 }
   return { label, unit: '', factor: 1 }
 }
 const sourceId = (row: { region: { id: string } }) => row.region.id.split(':').at(-1)!

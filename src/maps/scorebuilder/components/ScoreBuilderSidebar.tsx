@@ -146,8 +146,8 @@ export function ScoreBuilderSidebar({
 
   const activeTerms = useMemo(() => metrics.filter((metric) => (weights[metric.key] ?? 0) !== 0), [metrics, weights])
   const unavailableTerms = useMemo(
-    () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource),
-    [boundarySource, enabledDataSources, metrics, weights],
+    () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource, selectedRegionLevel),
+    [boundarySource, enabledDataSources, metrics, selectedRegionLevel, weights],
   )
 
   const handleShare = () => {
@@ -331,6 +331,7 @@ export function ScoreBuilderSidebar({
         weights={weights}
         metrics={metrics}
         boundarySource={boundarySource}
+        regionLevel={selectedRegionLevel}
         onPick={(metric) => onAddMetric(metric, getDefaultMetricWeight(metric))}
       />
     </MapSidebarShell>

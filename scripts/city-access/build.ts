@@ -8,6 +8,7 @@
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { cityAreaMeasures } from '../../src/lib/cityAccess/areaMeasures'
 import { EVERYDAY } from '../../src/lib/cityAccess/need'
 import { meanShare } from '../../src/lib/cityAccess/jobs'
 import { rangesOver } from '../../src/lib/cityAccess/ranges'
@@ -252,6 +253,7 @@ async function buildCity(config: CityConfig) {
   mkdirSync(out, { recursive: true })
   writeFileSync(join(out, `${config.id}-rides.json`), `${JSON.stringify(rideNetwork())}\n`)
   writeFileSync(join(out, `${config.id}.json`), `${JSON.stringify(city)}\n`)
+  writeFileSync(join(out, `${config.id}-areas.json`), `${JSON.stringify(cityAreaMeasures(city))}\n`)
   const trim = (value: unknown): unknown =>
     typeof value === 'number' ? round(value, 5) : Array.isArray(value) ? value.map(trim) : value
   const collection = (features: { id: number; geometry: object }[]) =>

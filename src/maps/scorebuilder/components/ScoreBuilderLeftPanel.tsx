@@ -101,8 +101,8 @@ export function ScoreBuilderLeftPanel({
   const selectedNetworkSet = useMemo(() => new Set(selectedNetworks), [selectedNetworks])
   const displayedBoundarySource = canUseWalkabilitySourceSurface && mapSurface === 'source' ? undefined : boundarySource
   const unavailableTerms = useMemo(
-    () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource),
-    [boundarySource, enabledDataSources, metrics, weights],
+    () => getUnavailableWeightedMetrics(metrics, weights, enabledDataSources, boundarySource, selectedRegionLevel),
+    [boundarySource, enabledDataSources, metrics, selectedRegionLevel, weights],
   )
 
   return (
@@ -132,6 +132,7 @@ export function ScoreBuilderLeftPanel({
         weights={weights}
         metrics={metrics}
         boundarySource={boundarySource}
+        regionLevel={selectedRegionLevel}
         onAddMetric={onAddMetric}
         onRemoveMetric={(metric) => onWeightChange(metric, 0)}
         renderCategoryExtras={(category) =>

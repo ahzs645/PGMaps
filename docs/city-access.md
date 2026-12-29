@@ -15,6 +15,7 @@ which it follows, is a page of its own.
 | The arithmetic, with no DOM and nothing about any city                                 | `src/lib/cityAccess/`                                                                             |
 | What is published                                                                      | `public/data/city-access/`: figures, block shapes, link lines, the calm cycling network           |
 | The page                                                                               | `src/pages/DevCityAccess.tsx`, `src/pages/dev-city-access/`                                       |
+| Its figures in the labs                                                                | `areaMeasureSet.ts` and `areaMeasures.ts` in `src/lib/cityAccess/`                                |
 
 In the builder, `inputs.ts` reads the files, `streets.ts` knows the crossings and the ploughing,
 `cycling.ts` the bikes and the proposed links, `workplaces.ts` where the jobs are, `model.ts` puts them together, and `workers.ts` spreads the
@@ -22,6 +23,13 @@ slow work over the cores. It does all the routing but for a link someone draws. 
 bus or cycling off is immediate. The files in `public/data/city-access` belong to this repository, not a
 scraper, and are listed in `scripts/sync-bcdatamapper-data.mjs` so a clean sync keeps them. Run the
 builder again after the timetable, census or proposed links change.
+
+**In the labs.** Minutes to each service, jobs within 30 and 45 minutes, and buses an hour can go in an equation, a map or a
+comparison in the [labs](area-measures.md), by block or by dissemination area. Times and jobs come with and without cycling, on
+clear streets and after snow; the bus always counts. An area's figure is the average of its blocks, counting the people the
+service is for. Anywhere 90 minutes away or more counts as 90. The builder writes them to `<city>-areas.json`. After a change to
+the measures alone, `npm run city-access:areas` writes that file from the published one in a second. Bus riders are by
+route, not by area, so they stay on the page.
 
 ## Method
 
