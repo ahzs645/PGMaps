@@ -73,6 +73,11 @@ export interface Hall {
    * closed building has no wall over it.
    */
   gallery?: { height: number; areas: number[][]; open: number[] }
+  /**
+   * For the walk through the rooms: from and to along, across and up, where the closed building shows nothing. It has an
+   * outside door there, in what is now the middle of the rooms.
+   */
+  clears?: number[][]
   /** Steps of the drawing that stand higher: within `area`, what the drawing has at the first height is at the second. */
   steps?: { area: number[]; heights: number[][] }[]
   parts: HallPart[]

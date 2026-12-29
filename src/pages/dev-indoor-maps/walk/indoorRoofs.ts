@@ -7,7 +7,7 @@ import { halls } from '../indoorMaterials'
 import type { Storey } from '../mapFloors'
 import type { Point } from '../shellSurfaces'
 import type { Spot } from './indoorFaces'
-import { isGlass, without, type Face } from './indoorShell'
+import { isGlass, isSheet, without, type Face } from './indoorShell'
 import { heightGrid, SLAB, slabOf, type HeightGrid } from './storeys'
 
 /** How far under a roof its ceiling is: just over the soffits that the closed buildings have. */
@@ -101,9 +101,29 @@ export function leftOf(face: Face, rest: Point[][]): Face[] {
   )
 }
 
-/** The closed buildings without what is under the halls' own roofs. */
-export function clearOfHalls(faces: Face[], roofs: ReturnType<typeof hallRoofs>): Face[] {
+/** The closed buildings without what is under the halls' own roofs, and what a hall `clears` on its floors. */
+export function clearOfHalls(faces: Face[], roofs: ReturnType<typeof hallRoofs>, floor: Storey): Face[] {
   const open = halls.flatMap((hall) => (hall.gallery && roofs.length ? [{ hall, area: hall.gallery.open }] : []))
+  const clears = halls.flatMap((hall) => {
+    const shift = hall.floors[floor]
+    if (shift === undefined) return []
+    return (hall.clears ?? []).map(([t0, t1, u0, u1, h0, h1]) => {
+      const corners = [t0, t1].flatMap((t) => [u0, u1].map((u) => fromHall(hall, t, u)))
+      const [xs, zs] = [corners.map(([x]) => x), corners.map(([, z]) => z)]
+      const at = (p: Point) => toHall(hall, p[0], p[2])
+      return {
+        box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), h0 + shift, h1 + shift],
+        planes: [
+          (p: Point) => at(p)[0] - t0,
+          (p: Point) => t1 - at(p)[0],
+          (p: Point) => at(p)[1] - u0,
+          (p: Point) => u1 - at(p)[1],
+          (p: Point) => p[1] - h0 - shift,
+          (p: Point) => h1 + shift - p[1],
+        ],
+      }
+    })
+  })
   return faces.flatMap((face) => {
     const [mx, mz] = [0, 2].map((k) => face.shape.reduce((sum, p) => sum + p[k], 0) / face.shape.length)
     if (face.way && open.some(({ hall, area }) => within(area, toHall(hall, mx, mz)))) return []
@@ -120,7 +140,10 @@ export function clearOfHalls(faces: Face[], roofs: ReturnType<typeof hallRoofs>)
         z0 < box[3]
       )
         rest = rest.flatMap((shape) => without(shape, planes))
-    return leftOf(face, rest)
+    for (const { planes, box } of clears)
+      if (face.low < box[5] && face.high > box[4] && x1 > box[0] && x0 < box[1] && z1 > box[2] && z0 < box[3])
+        rest = rest.flatMap((shape) => without(shape, planes))
+    return leftOf(isSheet(face) ? { ...face, sheet: true } : face, rest)
   })
 }
 

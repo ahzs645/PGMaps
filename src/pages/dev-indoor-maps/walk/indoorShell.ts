@@ -14,7 +14,7 @@ export const isGlass = (material: string) => /glass|pane$|window$|curtain|skylig
 const isBar = (material: string) => /frame|rail|trim|silver-metal|glulam/.test(material)
 /** A bar is slender. What is wider and higher than this is a sheet behind the panes, and has holes for them as a wall has. */
 const SHEET = 1
-const isSheet = ({ from, to, low, high }: Face) => to - from > SHEET && high - low > SHEET
+export const isSheet = ({ from, to, low, high, sheet }: Face) => sheet || (to - from > SHEET && high - low > SHEET)
 /** Rooms' own walls and slabs that show in the closed exterior. The floors have better ones. */
 const isInside = (material: string) => material === 'plaster'
 
@@ -37,6 +37,8 @@ export interface Face {
   drop: number
   /** The front or side of a step over a room, which shows from under it: no wall. */
   step?: boolean
+  /** What is left of a sheet that a hall cut (`clears`), however small. */
+  sheet?: boolean
 }
 
 export function shellFaces(closed: ClosedFaces, floor: Storey): Face[] {

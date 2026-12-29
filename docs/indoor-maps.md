@@ -3629,7 +3629,9 @@ the foot of that stair. The drawings' flights rise 3 m, and the floors are
 4.2 m and more apart: `flightShift` draws each flight, its railing and its
 landing out to reach from floor to floor. A hall with a `gallery` in
 `indoor-halls.json`, the Winter Garden, ends the walls under its galleries
-and landings there. Known fault: indoor walls show from the courtyard through a gap between
+and landings there. `clears` gives boxes (from and to along, across and up) in
+which the closed building shows nothing: it has an outside door and its canopy
+in the recess beside the Cashier, in the middle of the rooms. Known fault: indoor walls show from the courtyard through a gap between
 the low roof near the Winter Garden and the terrace over it.
 
 The outside doors of the walk are `floorDoors`: they stand on their floor,

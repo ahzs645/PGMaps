@@ -78,7 +78,7 @@ export function indoorParts({ floor, drawings, closed, doors = [], dark = false,
   const { shell: beside, yard } = yardOf(closed ? shellFaces(closed, floor) : [], rooms)
   for (const { shape, material } of yard)
     faces.put(isGlass(material) ? 'yard-glass' : 'yard', shape, material || 'plaster')
-  const cleared = clearOfFlights(clearOfHalls(beside, own), stack[start].slabs)
+  const cleared = clearOfFlights(clearOfHalls(beside, own, floor), stack[start].slabs)
   const outside = round.length ? clearOfRound(cleared) : cleared
   /** Their closed models have level plates under each storey, and over the greenhouse's glass roof. */
   const plate = ({ way, material, shape: [a, b, c], high, low }: (typeof outside)[number]) =>

@@ -778,6 +778,28 @@ describe('a window or an opening between two rooms', () => {
     expect(across(parts, 1.2, [...spot(10.6, 38.6)], [...spot(10.95, 40.2)])).toEqual([])
     expect(across(parts, 1.2, [...spot(11.2, 32.5)], [...spot(10, 32.85)])).toEqual(['halls'])
   })
+  // Photo 272: a wall from the pier to the Cashier, 2.35 m up, and nothing of the old outside door under it.
+  it('has a wall over the recess beside the Cashier, and nothing hanging in it', () => {
+    const [from, to] = [[...spot(10.2, 37.8)], [...spot(10.95, 40.2)]] as const
+    expect(across(parts, 2.8, [...from], [...to])).toContain('halls')
+    for (const up of [0.4, 1.2, 1.97, 2.2]) expect(across(parts, up, [...from], [...to])).toEqual([])
+    const hanging = parts.filter(({ id, positions }) => {
+      if (!/^(outside|ceiling)/.test(id)) return false
+      for (let i = 0; i < positions.length; i += 9) {
+        const corners = [0, 3, 6].map((k) => [positions[i + k], positions[i + k + 1], positions[i + k + 2]])
+        const middle = [0, 1, 2].map((k) => (corners[0][k] + corners[1][k] + corners[2][k]) / 3)
+        const [x, z] = spot(10.6, 39.5)
+        if (
+          Math.hypot(middle[0] - x, middle[2] - z) < 0.6 &&
+          middle[1] - zeroOf('1') > 0.2 &&
+          middle[1] - zeroOf('1') < 2.3
+        )
+          return true
+      }
+      return false
+    })
+    expect(hanging.map(({ id }) => id)).toEqual([])
+  })
   it('has the doors of the Canfor Theatre shut, and lets one walk through them', () => {
     const [from, to] = [spot(-9.6, 122.45), spot(-11.6, 123)]
     expect(across(second, slabOf('2') + 1.2, [...from], [...to])).toContain('doors')
