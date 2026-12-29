@@ -35,6 +35,51 @@ test('layout links start the example and a saved map reopens in the chosen layou
   await expect(page.locator('.lab-stage.story')).toBeVisible()
   await expect(field(page, 'Map title')).toHaveValue('Edited from Cards')
 })
+test('story links stay unboxed and only selected places get a location ring', async ({ page }) => {
+  const start = tool(page, 'Select Start')
+  const river = tool(page, 'Select River')
+  const rings = page.locator('.lab-map .lab-anchor')
+  const linked = page.locator('.lab-marker-button[data-highlight=true]')
+  for (const layout of ['Story', 'Cards']) {
+    await tool(page, layout).click()
+    await expect(linked).toHaveCount(2)
+    await expect(rings).toHaveCount(0)
+    for (const place of [start, river]) {
+      await expect(place).toHaveAttribute('aria-pressed', 'false')
+      const marker = place.locator('[data-marker]')
+      expect(await marker.evaluate((el) => getComputedStyle(el, '::after').borderWidth)).toBe('0px')
+    }
+  }
+  await river.click()
+  await expect(river).toHaveAttribute('aria-pressed', 'true')
+  await expect(river).toHaveCSS('outline-style', 'none')
+  await expect(rings).toHaveCount(1)
+  await expect(rings).toHaveCSS('border-radius', '50%')
+  const pin = (await river.boundingBox())!
+  const ring = (await rings.boundingBox())!
+  const label = (await river.getByText('River').boundingBox())!
+  expect(ring.x + ring.width / 2).toBeCloseTo(pin.x + pin.width / 2, 0)
+  expect(ring.y + ring.height / 2).toBeCloseTo(pin.y + pin.height, 0)
+  expect(label.y).toBeGreaterThan(ring.y + ring.height)
+  await start.click({ modifiers: ['Shift'] })
+  await expect(rings).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(rings).toHaveCount(0)
+  await expect(linked).toHaveCount(2)
+  await tool(page, 'Next article').click()
+  await expect(tool(page, 'Select Market')).toHaveAttribute('data-highlight', 'true')
+  await expect(rings).toHaveCount(0)
+  await tool(page, 'Story layouts').click()
+  await tool(page, 'Classic').click()
+  await expect(linked).toHaveCount(0)
+  await start.focus()
+  await page.keyboard.press('Tab')
+  await expect(river).toBeFocused()
+  await expect(river).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Enter')
+  await expect(rings).toHaveCount(1)
+  await expect(page.locator('.lab-note')).toContainText('Fraser')
+})
 test('a shared map and a file both restore the complete design', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))

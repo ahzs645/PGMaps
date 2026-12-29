@@ -280,6 +280,7 @@
   flex-direction: column;
 }
 .lab-map {
+  --lab-anchor-size: 14px;
   position: relative;
   overflow: hidden;
   background: #edf0ec;
@@ -338,20 +339,49 @@
   flex-direction: column;
   line-height: 1.1;
 }
-.lab-marker.is-picked::after {
-  content: '';
-  pointer-events: none;
+.lab-marker-button[data-highlight='true'],
+.lab-map [data-overlay] > g[data-highlight='true'] {
+  filter: drop-shadow(0 2px 2px #17243340);
+}
+.lab-map .lab-anchor {
+  width: var(--lab-anchor-size);
+  height: var(--lab-anchor-size);
+  border-radius: 50%;
+  border: 3px solid #111;
+  background: white;
+  box-shadow: 0 0 0 1px #ffffffa6;
+}
+/* Lift pins above their coordinate and leave centered symbols in place. */
+.lab-marker-button[aria-pressed='true'][data-anchor='bottom'] .lab-marker {
+  transform: translateY(calc(var(--lab-anchor-size) / -2));
+}
+.lab-marker-button .lab-anchor {
   position: absolute;
-  inset: -6px;
-  border: 2px solid #287aed;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.lab-marker-button[data-anchor='bottom'] .lab-anchor {
+  transform: translate(-50%, -50%);
+}
+.lab-marker-button[aria-pressed='true'] .lab-marker-label {
+  margin-top: calc(var(--lab-anchor-size) + 0.25rem);
+}
+.lab-marker-button:focus-visible {
+  outline: 2px solid #111;
+  outline-offset: 3px;
   border-radius: var(--radius);
-  box-shadow: 0 0 0 2px #fff;
+  box-shadow: 0 0 0 3px white;
 }
 .lab-map .maplibregl-marker {
   z-index: 3;
 }
-.lab-map .maplibregl-marker:has(.is-picked) {
+.lab-map .maplibregl-marker:has(.lab-marker-button[data-highlight='true']) {
   z-index: 4;
+}
+.lab-map .maplibregl-marker:has(.lab-marker-button:is([aria-pressed='true'], :focus-visible)) {
+  z-index: 5;
 }
 .lab-reader {
   position: relative;
