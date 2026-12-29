@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { coloursFor, onSides, overGround, toggled, unhidden } from './colourings'
-import { BY_HAND, BY_PHONE, type LibraryPhoto } from './library'
+import { BETWEEN, BY_HAND, BY_PHONE, type LibraryPhoto } from './library'
 
 const ground = () => 760
 const photo = (id: string, height: number, more: Partial<LibraryPhoto> = {}): LibraryPhoto => ({
@@ -31,6 +31,7 @@ describe('how high the photos were taken', () => {
   it('does not call a height measured that was only taken to be a standing person’s', () => {
     expect(overGround(photo('a', 761.6, { how: BY_PHONE, check: 'rough' }), ground)).toBeUndefined()
     expect(overGround(photo('a', 761.6, { how: BY_HAND, check: 'rough' }), ground)).toBeUndefined()
+    expect(overGround(photo('a', 761.6, { how: BETWEEN, check: 'rough' }), ground)).toBeUndefined()
     expect(overGround(photo('a', 761.6))).toBeUndefined()
     expect(overGround(photo('a', 761.6), ground)).toBeCloseTo(1.6)
   })
