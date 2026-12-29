@@ -20,6 +20,7 @@ export const REST_LOOK = [
   { label: 'Gone downstream', color: '#64748b' },
 ] as const
 export const STAYED = '#15803d'
+export const ARRIVED = '#0ea5e9'
 export const SCENARIO_COLORS = ['#0ea5e9', '#6366f1', '#d946ef', '#e11d48', '#f59e0b', '#14b8a6']
 
 /** Light to dark, for counts on the map and in the charts. */
@@ -65,6 +66,16 @@ export function flatPlace({ network, toLonLat }: Study) {
     lat + (px - x) * b + (py - y) * d,
   ]
 }
+export const pointFeatures = (
+  points: readonly { place: [number, number]; properties: Record<string, unknown> }[],
+): GeoJSON.FeatureCollection => ({
+  type: 'FeatureCollection',
+  features: points.map(({ place, properties }) => ({
+    type: 'Feature',
+    properties,
+    geometry: { type: 'Point', coordinates: place },
+  })),
+})
 /** Ticks at round numbers across a range. */
 export function roundTicks(from: number, to: number, most: number): number[] {
   const rough = (to - from) / Math.max(1, most)

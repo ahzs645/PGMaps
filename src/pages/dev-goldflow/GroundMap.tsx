@@ -1,17 +1,16 @@
 import { useMemo, useState } from 'react'
-import { Layers } from 'lucide-react'
 import { FieldLayer } from '@/components/raster-data/FieldLayer'
 import { MapPaneLegend, type KeyItem } from '@/components/ui/map-key'
 import { MapCircleLayer, MapFillLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
 import { StyledSelect } from '@/components/ui/styled-select'
 import { TilePane } from '@/components/ui/tiled-workspace'
-import { ToggleRow } from '@/components/ui/toggle-row'
-import { ToolbarPopover } from '@/components/ui/toolbar-popover'
 import type { Study } from '@/lib/goldflow/study'
 import { GeophysicsButton, useGeophysics } from '../dev-drillholes/Geophysics'
 import { CreekMap } from './CreekMap'
-import { digits, FIELD, SURVEY_RAMP } from './look'
+import { EvidenceLayer, evidenceKey } from './EvidenceLayer'
+import { LayersButton } from './LayersButton'
+import { digits, FIELD, pointFeatures, SURVEY_RAMP } from './look'
 
 const CREEK = () => ({ color: '#2563eb', rows: [] })
 const KINDS = {
@@ -26,17 +25,6 @@ const UNNAMED = 'Not named'
 const text = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '')
 const nameOf = (properties: Record<string, unknown> | null) =>
   text(properties?.STRATIGRAPHIC_NAME ?? properties?.name) || UNNAMED
-
-const points = (
-  features: { place: [number, number]; properties: Record<string, unknown> }[],
-): GeoJSON.FeatureCollection => ({
-  type: 'FeatureCollection',
-  features: features.map(({ place, properties }) => ({
-    type: 'Feature',
-    properties,
-    geometry: { type: 'Point', coordinates: place },
-  })),
-})
 
 export function GroundMap({
   study,
@@ -54,7 +42,7 @@ export function GroundMap({
   const { toLonLat } = study
   const holes = useMemo(
     () =>
-      points(
+      pointFeatures(
         study.holes.map(({ site, x, y, rock, level }) => ({
           place: toLonLat(x, y),
           properties: {
@@ -68,11 +56,11 @@ export function GroundMap({
     [study, toLonLat],
   )
   const reports = useMemo(
-    () => points(study.reports.map(({ x, y, ...properties }) => ({ place: toLonLat(x, y), properties }))),
+    () => pointFeatures(study.reports.map(({ x, y, ...properties }) => ({ place: toLonLat(x, y), properties }))),
     [study, toLonLat],
   )
   const stations = useMemo(
-    () => points(study.stations.map(({ x, y, ...properties }) => ({ place: toLonLat(x, y), properties }))),
+    () => pointFeatures(study.stations.map(({ x, y, ...properties }) => ({ place: toLonLat(x, y), properties }))),
     [study, toLonLat],
   )
   const { formations, names } = useMemo(() => {
@@ -99,7 +87,9 @@ export function GroundMap({
     return {
       low,
       high,
-      data: points(shown.points.map(({ x, y, value }, id) => ({ place: toLonLat(x, y), properties: { id, value } }))),
+      data: pointFeatures(
+        shown.points.map(({ x, y, value }, id) => ({ place: toLonLat(x, y), properties: { id, value } })),
+      ),
     }
   }, [shown, toLonLat])
   const layers = [
@@ -107,6 +97,7 @@ export function GroundMap({
     { id: 'faults', label: 'Faults', there: !!study.faults?.features.length },
     { id: 'reports', label: 'Assessment reports', there: study.reports.length > 0 },
     { id: 'stations', label: 'Field stations', there: study.stations.length > 0 },
+    { id: 'evidence', label: 'Seen at the creek', there: study.evidence.length > 0 },
   ].filter(({ there }) => there)
   const kinds = [
     ...(['hole', 'short', 'tunnel'] as const).filter((kind) =>
@@ -138,26 +129,7 @@ export function GroundMap({
       }
       actions={
         <>
-          {layers.length > 0 && (
-            <ToolbarPopover
-              label="Layers"
-              icon={<Layers className="size-4" aria-hidden />}
-              align="end"
-              width={240}
-              buttonSize="sm"
-            >
-              <div className="space-y-1.5 p-2.5">
-                {layers.map(({ id, label }) => (
-                  <ToggleRow
-                    key={id}
-                    label={label}
-                    active={shows(id)}
-                    onClick={() => setOff(shows(id) ? [...off, id] : off.filter((each) => each !== id))}
-                  />
-                ))}
-              </div>
-            </ToolbarPopover>
-          )}
+          {layers.length > 0 && <LayersButton layers={layers} off={off} onOff={setOff} />}
           {study.located && <GeophysicsButton {...geophysics} />}
         </>
       }
@@ -265,6 +237,7 @@ export function GroundMap({
               })
             }
           />
+          {shows('evidence') && <EvidenceLayer study={study} />}
           <FieldLayer id="goldflow-geophysics" shown={geophysics.shown} look={geophysics.look} layerOrder={1}>
             {(scale) => (
               <MapPaneLegend
@@ -272,6 +245,7 @@ export function GroundMap({
                   title: 'Ground',
                   items: [
                     ...kinds.map((kind) => ({ ...KINDS[kind], shape: 'dot' as const })),
+                    ...(shows('evidence') ? evidenceKey(study) : []),
                     ...(shows('rock') ? names : []),
                   ],
                   scale:

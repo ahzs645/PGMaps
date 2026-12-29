@@ -9,7 +9,8 @@ import { parseCsvRecords } from '@/lib/parseCsv'
 import type { HoleData, Interval, Site } from '@/lib/drillholes/sites'
 import { valueAt } from '@/lib/drillholes/spread'
 import type { StoneClass } from './storage'
-import { madeUpDays, madeUpHoles, madeUpReaches, madeUpSurvey } from './creek'
+import { madeUpDays, madeUpEvidence, madeUpHoles, madeUpReaches, madeUpSurvey } from './creek'
+import { EVIDENCE_FILES, readEvidence, type Evidence } from './evidence'
 import { buildNetwork, CreekError, type Network, type Reach } from './network'
 import type { Flow } from './water'
 
@@ -71,6 +72,8 @@ export interface Season {
   id: string
   label: string
   days: DailyFlow[]
+  /** For several years one after another: the day (from 0) each begins. What lies between them is left out. */
+  starts?: number[]
 }
 
 /** A choice of stone sizes: a median for each reach and, where it was described, the mix. */
@@ -81,11 +84,13 @@ export interface StoneProfile {
   mix?: StoneClass[][]
 }
 
-/** Water worked out elsewhere, in a file of its own that is read when chosen. */
+/** Water worked out elsewhere, in files of its own that are read when it is chosen. */
 export interface WaterTable {
   id: string
   label: string
-  file: string
+  files: string[]
+  /** True to work out the flows it lacks from those it has (`flowBetween`). */
+  fills?: true
 }
 
 export interface Study {
@@ -112,6 +117,7 @@ export interface Study {
   surveys: Survey[]
   reports: FiledReport[]
   stations: FieldStation[]
+  evidence: Evidence[]
   gauge: { name: string; x: number; y: number } | null
 }
 export type StudyId = 'example' | 'wingdam' | 'own'
@@ -178,13 +184,30 @@ export function seasonsOf(days: readonly DailyFlow[]): Season[] {
   return runs
     .filter((run) => run.length >= LEAST_DAYS)
     .sort((a, b) => peakOf(b) - peakOf(a))
-    .slice(0, 6)
+    .slice(0, MOST_YEARS)
     .map((run) => {
       const peak = run.findIndex(({ discharge }) => discharge === peakOf(run))
       const from = Math.max(0, Math.min(peak - MOST_DAYS / 2, run.length - MOST_DAYS))
       const cut = run.slice(from, from + MOST_DAYS)
       return { id: cut[0].date, label: `${cut[0].date} to ${cut.at(-1)!.date}`, days: cut }
     })
+}
+
+/** The id of the years in order, and of the water that covers them. */
+const YEARS = 'years'
+const MOST_YEARS = 6
+
+/** Several seasons one after another, oldest first. */
+function inOrder(seasons: readonly Season[], label: string): Season[] {
+  if (seasons.length < 2) return []
+  const sorted = [...seasons].sort((a, b) => (a.days[0].date < b.days[0].date ? -1 : 1))
+  const starts: number[] = []
+  const days: DailyFlow[] = []
+  for (const season of sorted) {
+    starts.push(days.length)
+    days.push(...season.days)
+  }
+  return [{ id: YEARS, label, days, starts }]
 }
 
 /** Rock groups of the drillhole explorer, from the words of a log. The first that fits. */
@@ -392,6 +415,8 @@ export function scenariosOf(days: readonly DailyFlow[]): Study['scenarios'] {
 }
 
 const EVEN_STONE = 0.064
+const PEBBLES = [0.002, 0.064] as const
+const COBBLES = [0.064, 0.256] as const
 
 function stonesFrom(profile: string | null, mix: string | null, reaches: number): StoneProfile[] {
   const even = { id: 'even', label: '64 mm everywhere', stone: new Array<number>(reaches).fill(EVEN_STONE) }
@@ -401,30 +426,51 @@ function stonesFrom(profile: string | null, mix: string | null, reaches: number)
     const stone = rows.map((row) => numberOf(row[name]))
     return stone.length === reaches && stone.every((size) => size > 0) ? [{ id, label, stone }] : []
   }
-  const profiles = [
+  const profiles: StoneProfile[] = [
     ...column('coarse', 'Pebbles and cobbles', 'host_d50_m'),
     ...column('fines', 'With sand and silt', 'mineral_m'),
   ]
   const cards = mix ? parseCsvRecords(mix) : []
-  if (profiles.length && cards.length === reaches && 'coarse_pebble' in cards[0] && 'coarse_cobble' in cards[0])
+  const shareOf = (row: Record<string, string>, name: string) => numberOf(row[name]) || 0
+  if (profiles.length && cards.length === reaches && 'coarse_pebble' in cards[0] && 'coarse_cobble' in cards[0]) {
+    const coarse = cards.map((row, reach) => numberOf(row.host_d50_m) || profiles[0].stone[reach])
     profiles.push({
       id: 'mixed',
       label: 'Mixed stones at each stop',
-      stone: cards.map((row, reach) => numberOf(row.host_d50_m) || profiles[0].stone[reach]),
+      stone: coarse,
       mix: cards.map((row) => [
-        { share: numberOf(row.coarse_pebble) || 0, sizes: [0.002, 0.064] as const },
-        { share: numberOf(row.coarse_cobble) || 0, sizes: [0.064, 0.256] as const },
+        { share: shareOf(row, 'coarse_pebble'), sizes: PEBBLES },
+        { share: shareOf(row, 'coarse_cobble'), sizes: COBBLES },
       ]),
     })
+    if ('mineral_fines' in cards[0] && 'mineral_pebble' in cards[0] && 'mineral_cobble' in cards[0]) {
+      const blocked = cards.map((row): StoneClass[] => [
+        { share: shareOf(row, 'mineral_fines'), sizes: null },
+        { share: shareOf(row, 'mineral_pebble'), sizes: PEBBLES },
+        { share: shareOf(row, 'mineral_cobble'), sizes: COBBLES },
+      ])
+      const all = cards.map((row, reach) => numberOf(row.mineral_m) || coarse[reach])
+      profiles.push(
+        { id: 'blocked', label: 'Mixed, sand and silt block gaps', stone: coarse, mix: blocked },
+        { id: 'loose', label: 'Mixed, sand and silt also loosen it', stone: all, mix: blocked },
+      )
+    }
+  }
   return profiles.length ? profiles : [even]
 }
 
 const WATERS: WaterTable[] = [
-  { id: 'main', label: '2D water, main grid', file: 'hydro2d/fields.csv' },
-  { id: 'coarse', label: '2D water, coarser grid', file: 'hydro2d/coarse.csv' },
-  { id: 'fine', label: '2D water, finer grid', file: 'hydro2d/fine.csv' },
-  { id: 'cut', label: '2D water, bed cut 0.3 m', file: 'hydro2d/cut.csv' },
-  { id: '1938', label: '2D water, 1938 days', file: 'hydro2d/control1938.csv' },
+  { id: 'main', label: '2D water, main grid', files: ['hydro2d/fields.csv'] },
+  { id: 'coarse', label: '2D water, coarser grid', files: ['hydro2d/coarse.csv'] },
+  { id: 'fine', label: '2D water, finer grid', files: ['hydro2d/fine.csv'] },
+  { id: 'cut', label: '2D water, bed cut 0.3 m', files: ['hydro2d/cut.csv'] },
+  { id: '1938', label: '2D water, 1938 days', files: ['hydro2d/control1938.csv'] },
+  {
+    id: YEARS,
+    label: '2D water, other days filled in',
+    files: ['hydro2d/fields.csv', 'hydro2d/control1938.csv'],
+    fills: true,
+  },
 ]
 
 const WINGDAM = {
@@ -439,6 +485,12 @@ const WINGDAM = {
   seasons: [
     { id: '1939', label: 'Spring 1939', from: '1939-04-27', to: '1939-05-31' },
     { id: '1938', label: 'Spring 1938', from: '1938-05-18', to: '1938-06-14' },
+  ],
+  /** Each with its year's highest day as the twentieth of thirty-five. */
+  years: [
+    { from: '1938-05-04', to: '1938-06-07' },
+    { from: '1939-04-27', to: '1939-05-31' },
+    { from: '1940-06-24', to: '1940-07-28' },
   ],
 }
 
@@ -455,6 +507,7 @@ export async function readStudy(id: 'wingdam' | 'own', read: ReadFile): Promise<
     [faultText, gaugeText, stoneText, mixText, about],
     [reportText, stationText],
     surveyTexts,
+    evidenceTexts,
   ] = await Promise.all(
     [
       ['derived/network.csv', 'derived/daily.csv', 'derived/logs.csv', 'derived/collars.csv', 'derived/geology.json'],
@@ -467,6 +520,7 @@ export async function readStudy(id: 'wingdam' | 'own', read: ReadFile): Promise<
       ],
       ['derived/assessment_index.csv', 'derived/field_stations_2023.csv'],
       SURVEYS.map(({ file }) => file),
+      EVIDENCE_FILES,
     ].map((files) =>
       // Wingdam's name and map projection are known here, so it is not asked for.
       Promise.all(files.map((file) => (id === 'wingdam' && file === 'study.json' ? null : read(file)))),
@@ -486,14 +540,20 @@ export async function readStudy(id: 'wingdam' | 'own', read: ReadFile): Promise<
   // A person's own files are already open, so looking for each table costs nothing.
   const waters = known
     ? WATERS
-    : (await Promise.all(WATERS.map(async (table) => ((await read(table.file)) ? [table] : [])))).flat()
-  const seasons = known
-    ? known.seasons.map(({ id: key, label, from, to }) => ({
-        id: key,
-        label,
-        days: days.filter(({ date }) => date >= from && date <= to),
-      }))
-    : seasonsOf(days)
+    : (
+        await Promise.all(
+          WATERS.map(async (table) => ((await Promise.all(table.files.map(read))).some(Boolean) ? [table] : [])),
+        )
+      ).flat()
+  const between = ({ from, to }: { from: string; to: string }) => days.filter(({ date }) => date >= from && date <= to)
+  const seasons = (
+    known
+      ? known.seasons.map(({ id: key, label, ...dates }) => ({ id: key, label, days: between(dates) }))
+      : seasonsOf(days)
+  ).filter((season) => season.days.length > 1)
+  const years = known
+    ? known.years.map((dates) => ({ id: dates.from, label: dates.from, days: between(dates) }))
+    : seasons
   return {
     id,
     name,
@@ -505,7 +565,13 @@ export async function readStudy(id: 'wingdam' | 'own', read: ReadFile): Promise<
     count: known ? 5000 : 2000,
     duration: 3600,
     releaseWindow: 300,
-    seasons: seasons.filter((season) => season.days.length > 1),
+    seasons: [
+      ...seasons,
+      ...inOrder(
+        years.filter((year) => year.days.length > 1),
+        known ? '1938, 1939 and 1940 in order' : 'All of them in order',
+      ),
+    ],
     waters,
     stones: stonesFrom(stoneText, mixText, network.reaches.length),
     holes: logText ? readHoles(logText, collarText, toLonLat, name) : [],
@@ -517,8 +583,23 @@ export async function readStudy(id: 'wingdam' | 'own', read: ReadFile): Promise<
     }),
     reports: reportText ? readReports(reportText) : [],
     stations: stationText ? readStations(stationText) : [],
+    evidence: readEvidence(evidenceTexts),
     gauge: gauge && { name: `Gauge ${gauge.station ?? gauge.name ?? ''}`.trim(), x: gauge.x, y: gauge.y },
   }
+}
+
+/** The example's bed, and the same with a made-up third of it sand. */
+function madeUpStones(reaches: number): StoneProfile[] {
+  const stone = new Array<number>(reaches).fill(EVEN_STONE)
+  const blocked = stone.map((): StoneClass[] => [
+    { share: 0.3, sizes: null },
+    { share: 0.7, sizes: [EVEN_STONE / 2, EVEN_STONE * 2] },
+  ])
+  return [
+    ...stonesFrom(null, null, reaches),
+    { id: 'blocked', label: 'Made-up sand blocks gaps', stone, mix: blocked },
+    { id: 'loose', label: 'Made-up sand also loosens it', stone: stone.map((size) => size / 2), mix: blocked },
+  ]
 }
 
 export function exampleStudy(): Study {
@@ -536,9 +617,15 @@ export function exampleStudy(): Study {
     count: 2000,
     duration: 900,
     releaseWindow: 20,
-    seasons: [{ id: 'spring', label: 'Made-up spring', days: madeUpDays() }],
+    seasons: [
+      { id: 'spring', label: 'Made-up spring', days: madeUpDays() },
+      ...inOrder(
+        [1, 0.5, 1.4].map((size, year) => ({ id: String(year), label: '', days: madeUpDays(2001 + year, size) })),
+        'Three made-up years in order',
+      ),
+    ],
     waters: [],
-    stones: stonesFrom(null, null, network.reaches.length),
+    stones: madeUpStones(network.reaches.length),
     holes: madeUpHoles().map(({ name: hole, x, y, elevation, depth, log }) => {
       const [lon, lat] = toLonLat(x, y)
       const intervals: Interval[] = log.map(([from, to, unit]) => ({ from, to, unit, group: rockGroupOf(unit) }))
@@ -573,21 +660,22 @@ export function exampleStudy(): Study {
     surveys: [{ id: 'made-up', label: 'Made-up resistivity', unit: 'ohm m', points: madeUpSurvey() }],
     reports: [],
     stations: [],
+    evidence: madeUpEvidence(),
     gauge: null,
   }
 }
 
-/** The daily water of a season: from a table where it has every day, else Manning's for each reach. */
+/** The daily water of a season: from a table, or made for each discharge where there is none or it may be filled in. */
 export function waterFor(
   days: readonly DailyFlow[],
   table: Map<number, Flow> | null,
-  make: (discharge: number) => Flow,
+  make: ((discharge: number) => Flow) | null,
 ) {
   const made = new Map<number, Flow>()
   return days.map(({ discharge }) => {
-    const known = table ? table.get(discharge) : made.get(discharge)
+    const known = table?.get(discharge) ?? made.get(discharge)
     if (known) return known
-    if (table) throw new CreekError(`This water table has no ${discharge} m³/s. Choose another for these days.`)
+    if (!make) throw new CreekError(`This water table has no ${discharge} m³/s. Choose another for these days.`)
     const flow = make(discharge)
     made.set(discharge, flow)
     return flow

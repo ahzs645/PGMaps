@@ -12,7 +12,7 @@ import type { Season, Study } from '@/lib/goldflow/study'
 import { countsOverTime, summarize } from '@/lib/goldflow/transport'
 import { inventory, zonesBetween } from '@/lib/goldflow/zones'
 import { digits, flowText, percent, REST_LOOK, sizeText, STATE_LOOK, STAYED } from './look'
-import type { StorageSettings } from './settings'
+import { edgesOf, firstDay, repeatsOf, spellsOf, STARTS, type StorageSettings, type ZoneSettings } from './settings'
 import { GOLDFLOW_COMMIT, GOLDFLOW_URL } from './studyFiles'
 import type { Done } from './useRun'
 
@@ -20,7 +20,7 @@ export interface ReportInput {
   study: Study
   scenario: number
   transport: Done<TransportRequest>
-  storage: { done: Done<StorageRequest>; settings: StorageSettings; season: Season } | null
+  storage: { done: Done<StorageRequest>; settings: StorageSettings; season: Season; zones: ZoneSettings } | null
 }
 
 /** What no reader should miss, on the page as in the report. */
@@ -40,6 +40,18 @@ export const CREDITS: Record<Study['id'], readonly { text: string; url?: string 
     },
     { text: 'Terrain, streams, mapped rock and assessment reports: Province of British Columbia' },
     { text: 'Daily flows at 08KE004: Water Survey of Canada, Environment and Climate Change Canada' },
+    {
+      text: 'Stream samples of 2021: Van Breugel and Kocsis, assessment report 40787',
+      url: 'https://apps.nrs.gov.bc.ca/pub/aris/Detail/40787',
+    },
+    {
+      text: 'Fisheries card of 1995: Imhof and Sutherland, EcoCat 7460',
+      url: 'https://a100.gov.bc.ca/pub/acat/public/viewReport.do?reportId=7460',
+    },
+    {
+      text: 'Flow readings of 16 June 1987: B. Godin, Environment Canada, 1988',
+      url: 'https://publications.gc.ca/site/eng/9.889815/publication.html',
+    },
   ],
 }
 
@@ -68,12 +80,12 @@ export function flowFigure({ study, transport, scenario }: ReportInput) {
 }
 
 /** The first and last day of the comparison, counted from 0. */
-export function spanOf({ request, result }: Done<StorageRequest>): [first: number, last: number] {
-  return [Math.min(request.options.releaseDays, result.days) - 1, result.days - 1]
+export function spanOf({ request, result }: Done<StorageRequest>, zones: ZoneSettings): [first: number, last: number] {
+  return [firstDay(zones, request.options.releaseDays, result.days), result.days - 1]
 }
 
-export function storageFigure(study: Study, done: Done<StorageRequest>) {
-  const [first] = spanOf(done)
+export function storageFigure(study: Study, done: Done<StorageRequest>, zones: ZoneSettings) {
+  const [first] = spanOf(done, zones)
   const { rests, stayed } = inventory(done.result, first)
   const points = (values: readonly (number | null)[]) => values.map((y, day) => ({ x: day + 1, y }))
   return panelsFigure(
@@ -139,22 +151,30 @@ function flowBlocks({ study, transport }: ReportInput, drawn: Drawn): Block[] {
 
 function storageBlocks({ study, storage }: ReportInput, drawn: Drawn): Block[] {
   if (!storage) return []
-  const { done, settings, season } = storage
+  const { done, settings, season, zones: counting } = storage
   const { options } = done.request
   const { network, bed, days } = options
-  const [first, last] = spanOf(done)
+  const [first, last] = spanOf(done, counting)
   const { stayed } = inventory(done.result, first)
-  const zones = zonesBetween(done.result, network.length, first, last)
+  const found = zonesBetween(done.result, edgesOf(network.length, counting), first, last)
+  const zones = found
     .map((zone, index) => ({ ...zone, index }))
     .sort((a, b) => b.stayed - a.stayed)
     .slice(0, 5)
   const [group, left] = [stayed[first] ?? 0, stayed[last] ?? 0]
   const water = study.waters.find(({ id }) => id === settings.water)?.label ?? 'worked out reach by reach'
   const { slots } = bed
+  const repeats = repeatsOf(season, settings)
+  const filled = days.filter((day) => day.filled).length
+  const start =
+    settings.start === 'stretch'
+      ? `${digits(Math.min(settings.startFrom, settings.startTo))} to ${digits(Math.max(settings.startFrom, settings.startTo))} m down the creek`
+      : STARTS.find(({ id }) => id === settings.start)!.label.toLowerCase()
+  const spells = spellsOf(season, settings, days, stayed, first)
   return [
     heading(2, 'Floods and storage'),
     p(
-      `${season.label}, run ${settings.repeats === 1 ? 'once' : `${settings.repeats} times over`}: ${days.length} days. Water: ${water}. Stones: ${study.stones.find(({ id }) => id === settings.stone)?.label ?? ''}. ${digits(bed.open * 100)}% of the gaps between stones are open, ${bed.layers === 1 ? 'one layer' : `${bed.layers} layers`} deep.${slots ? ` The rock is taken to have ${digits(slots.aperture * 1000, 1)} mm cracks over ${digits(slots.open * 100)}% of the bed, which nobody has measured.` : ''}`,
+      `${season.label}, run ${repeats === 1 ? 'once' : `${repeats} times over`}: ${days.length} days. Water: ${water}${filled ? ` (${digits(filled)} days filled in from the flows it has)` : ''}. Grains start from: ${start}. Stones: ${study.stones.find(({ id }) => id === settings.stone)?.label ?? ''}. ${digits(bed.open * 100)}% of the gaps between stones are open, ${bed.layers === 1 ? 'one layer' : `${bed.layers} layers`} deep.${slots ? ` The rock is taken to have ${digits(slots.aperture * 1000, 1)} mm cracks over ${digits(slots.open * 100)}% of the bed, which nobody has measured.` : ''}`,
     ),
     p([
       b(`${digits(left)} of ${digits(group)} grains`),
@@ -163,6 +183,20 @@ function storageBlocks({ study, storage }: ReportInput, drawn: Drawn): Block[] {
       ),
     ]),
     figure(drawn, 'Daily flow, and the grains at rest at the end of each day.'),
+    ...(spells.length > 1
+      ? [
+          table(
+            ['Days', 'Highest flow', 'Not moved by its end', 'Share'],
+            spells.map(({ label, peak, left: still }) => [
+              label,
+              flowText(peak),
+              still === null ? '–' : digits(still),
+              still === null || !group ? '–' : percent(still / group),
+            ]),
+            [40, 20, 24, 16],
+          ),
+        ]
+      : []),
     table(
       ['Zone', 'Along the creek', `At rest, day ${first + 1}`, `Never moved, day ${last + 1}`],
       zones.map((zone) => [
@@ -174,11 +208,29 @@ function storageBlocks({ study, storage }: ReportInput, drawn: Drawn): Block[] {
       [12, 36, 26, 26],
     ),
     p(
-      'The five of 20 equal zones with the most left. Run the repeats under Sensitivity before reading much into their order.',
+      `The five zones with the most left, of ${found.length}. Run the repeats under Sensitivity before reading much into their order.`,
       {
         style: 'small',
       },
     ),
+  ]
+}
+
+function evidenceBlocks({ evidence }: Study): Block[] {
+  if (!evidence.length) return []
+  return [
+    heading(2, 'Seen at the creek'),
+    table(
+      ['What', 'Date', 'Recorded', 'Place'],
+      evidence.map(({ title, date, rows, place, source }) => [
+        `${title} (${source})`,
+        date || 'Not given',
+        rows.map(([label, value]) => `${label}: ${value}`).join('; '),
+        place,
+      ]),
+      [26, 14, 38, 22],
+    ),
+    p('None of these tells how much gold is in the creek.', { style: 'small' }),
   ]
 }
 
@@ -216,6 +268,7 @@ export function goldflowReport(
           list(LIMITS),
           ...flowBlocks(input, figures.flow),
           ...(figures.storage ? storageBlocks(input, figures.storage) : []),
+          ...evidenceBlocks(study),
           ...holeBlocks(study),
           heading(2, 'Sources and method'),
           list([
@@ -249,8 +302,8 @@ export function flowRows({ study, transport }: Pick<ReportInput, 'study' | 'tran
     }),
   ]
 }
-export function zoneRows(done: Done<StorageRequest>): (string | number)[][] {
-  const [first, last] = spanOf(done)
+export function zoneRows(done: Done<StorageRequest>, counting: ZoneSettings): (string | number)[][] {
+  const [first, last] = spanOf(done, counting)
   return [
     [
       'zone',
@@ -262,15 +315,17 @@ export function zoneRows(done: Done<StorageRequest>): (string | number)[][] {
       'left',
       'arrived',
     ],
-    ...zonesBetween(done.result, done.request.options.network.length, first, last).map((zone, index) => [
-      index + 1,
-      Number(zone.from.toFixed(2)),
-      Number(zone.to.toFixed(2)),
-      zone.group,
-      zone.stayed,
-      zone.reworked,
-      zone.departed,
-      zone.arrived,
-    ]),
+    ...zonesBetween(done.result, edgesOf(done.request.options.network.length, counting), first, last).map(
+      (zone, index) => [
+        index + 1,
+        Number(zone.from.toFixed(2)),
+        Number(zone.to.toFixed(2)),
+        zone.group,
+        zone.stayed,
+        zone.reworked,
+        zone.departed,
+        zone.arrived,
+      ],
+    ),
   ]
 }

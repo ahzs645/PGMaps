@@ -1,9 +1,11 @@
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { Map, MapControls, MapScaleBar, useMap } from '@/components/ui/map'
-import { MapLineLayer } from '@/components/ui/map-layers'
+import { MapCircleLayer, MapLineLayer } from '@/components/ui/map-layers'
 import { basemapStyles } from '@/components/ui/map-satellite-imagery'
 import { mapTooltipHtml } from '@/components/ui/map-tooltip-card'
+import { placeAlong } from '@/lib/goldflow/network'
 import type { Study } from '@/lib/goldflow/study'
+import { digits, pointFeatures } from './look'
 
 /** What to draw a reach in, and what to say of it. */
 export type ReachLook = (reach: number) => { color: string; rows: [string, string][] }
@@ -20,6 +22,36 @@ function Fit({ study }: { study: Study }) {
     })
   }, [map, isLoaded, study])
   return null
+}
+
+/** Where one zone ends and the next begins. */
+export function ZoneEdges({ study, edges }: { study: Study; edges: readonly number[] }) {
+  const data = useMemo(
+    () =>
+      pointFeatures(
+        edges.slice(1, -1).map((metres, zone) => {
+          const [x, y] = placeAlong(study.network, metres)
+          return { place: study.toLonLat(x, y), properties: { id: zone, metres } }
+        }),
+      ),
+    [study, edges],
+  )
+  return (
+    <MapCircleLayer
+      data={data}
+      color="#ffffff"
+      strokeColor="#0f172a"
+      strokeWidth={1.25}
+      radius={2.5}
+      layerOrder={3}
+      hoverHtml={({ id, metres }) =>
+        mapTooltipHtml({
+          title: `Zone ${Number(id) + 1} meets zone ${Number(id) + 2}`,
+          rows: [['Along the creek', `${digits(Number(metres))} m`]],
+        })
+      }
+    />
+  )
 }
 
 /** The study's creek on a map, coloured reach by reach. An example creek is nowhere, so it lies on a plain sheet. */

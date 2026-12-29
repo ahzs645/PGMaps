@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { averageAlong, gapChance, layerDepth, stirredDepth } from './bed'
 import { madeUpDays, madeUpReaches } from './creek'
 import { criticalShear, fallSpeed, motionIn } from './grain'
-import { buildNetwork, nearestOnStem, type Reach } from './network'
+import { readEvidence } from './evidence'
+import { buildNetwork, nearestOnStem, placeAlong, type Reach } from './network'
 import { renewalDays, runStorage, type Bed, type StorageOptions } from './storage'
 import { exampleStudy, materialOf, readStudy, readWaterTable, rockLevelAt, rockMiss, seasonsOf } from './study'
 import { countsOverTime, EXITED, restingByReach, runTransport, summarize, type Release } from './transport'
-import { drawTransport, repeatStorage } from './trials'
-import { meanAlong, normalDepth, normalFlow } from './water'
-import { inventory, stayedBySize, zonesBetween } from './zones'
+import { drawTransport, rankOf, repeatStorage, zoneTrials } from './trials'
+import { flowBetween, meanAlong, normalDepth, normalFlow, type Flow } from './water'
+import { evenEdges, inventory, stayedBySize, zoneAt, zonesBetween } from './zones'
 
 const GOLD = { density: 19320, shape: 0.8 }
 const SIZES = [0.05, 0.1, 0.5, 1, 3].map((mm) => mm / 1000)
@@ -153,7 +154,7 @@ const storage: StorageOptions = {
   releaseDays: 2,
   sources: [0],
   bed,
-  renew: renewalDays(discharges, 2),
+  renew: renewalDays([...discharges, ...discharges], [0, 35]),
   seed: 3,
 }
 
@@ -166,15 +167,53 @@ describe('flood storage', () => {
     const left = stayed.slice(1) as number[]
     expect(left[0]).toBeGreaterThan(0)
     expect(left).toEqual([...left].sort((a, b) => b - a))
-    const zones = zonesBetween(run, creek.length, 1, run.days - 1)
+    const zones = zonesBetween(run, evenEdges(creek.length), 1, run.days - 1)
     expect(zones.reduce((sum, zone) => sum + zone.stayed, 0)).toBe(left.at(-1))
     for (const { group, stayed: still, reworked, departed } of zones) expect(still + reworked + departed).toBe(group)
     expect(stayedBySize(run, 5, 1, run.days - 1).reduce((sum, size) => sum + size.stayed, 0)).toBe(left.at(-1))
   })
 
-  it('draws the ranks again on the first rising day of each repeat', () => {
-    expect(renewalDays([8, 11, 21, 9], 3)).toEqual([5, 9])
-    expect(renewalDays([3, 2, 1], 3)).toEqual([])
+  it('draws the ranks again on the first rising day of each new stretch', () => {
+    const days = [8, 11, 21, 9]
+    expect(renewalDays([...days, ...days, ...days], [0, 4, 8])).toEqual([5, 9])
+    // A stretch that opens higher than the last one closed has risen on its first day.
+    expect(renewalDays([4, 6, 5, 7, 6, 3, 2, 4], [0, 3, 5])).toEqual([3, 7])
+    expect(renewalDays([3, 2, 1, 1, 1], [0, 3])).toEqual([])
+  })
+
+  it('loses and invents no grain when a zone edge moves', () => {
+    const totals = (edges: number[]) =>
+      zonesBetween(run, edges, 1, run.days - 1).reduce(
+        ({ group, stayed, rest }, zone) => ({
+          group: group + zone.group,
+          stayed: stayed + zone.stayed,
+          rest: rest + zone.stayed + zone.reworked + zone.arrived,
+        }),
+        { group: 0, stayed: 0, rest: 0 },
+      )
+    const even = totals(evenEdges(creek.length))
+    expect(totals([0, 40, 41, 300, creek.length])).toEqual(even)
+    expect(totals(evenEdges(creek.length, 7, 25))).toEqual(even)
+    const { rests, neverMoved } = inventory(run, 1)
+    expect(even.rest).toBe(rests[2].at(-1)! + rests[3].at(-1)! - neverMoved.at(-1)!)
+  })
+
+  it('cuts zones evenly, or moved with a short one at each end', () => {
+    expect(evenEdges(100, 4)).toEqual([0, 25, 50, 75, 100])
+    expect(evenEdges(100, 4, 10)).toEqual([0, 10, 35, 60, 85, 100])
+    const edges = [0, 10, 35, 100]
+    expect([0, 9.9, 10, 35, 99, 100].map((along) => zoneAt(edges, along))).toEqual([0, 0, 1, 2, 2, 2])
+  })
+
+  it('starts grains in the reaches it is given', () => {
+    const spread = runStorage({ ...storage, sources: creek.stem, count: 2000 })
+    const zones = (each: typeof run) => zonesBetween(each, evenEdges(creek.length, 2), 1, 2)
+    // Let go at the top, few have reached the lower half by the third day; let go everywhere, about half rest there.
+    const lower = (each: typeof run) => {
+      const [up, down] = zones(each)
+      return down.group / (up.group + down.group)
+    }
+    expect(lower(spread)).toBeGreaterThan(lower(run))
   })
 
   it('never moves a grain under gravel', () => {
@@ -199,11 +238,93 @@ describe('flood storage', () => {
   })
 
   it('counts repeats over seeds', () => {
-    const { zones, totals } = repeatStorage({ ...storage, count: 200 }, 3, 1, 69)
-    expect(totals).toHaveLength(3)
-    expect(zones.reduce((sum, { stayed }) => sum + stayed, 0)).toBeCloseTo(totals.reduce((a, b) => a + b, 0) / 3, 9)
+    const closed = { ...bed, open: 0 }
+    const [open, shut] = repeatStorage({ ...storage, count: 200 }, [bed, closed], 3, 1, 69)
+    expect(open).toHaveLength(3)
+    const zones = zoneTrials(open, evenEdges(creek.length))
+    const total = open.reduce((sum, { stayed }) => sum + stayed.reduce((a, b) => a + b, 0), 0)
+    expect(zones.reduce((sum, { stayed }) => sum + stayed, 0)).toBeCloseTo(total / 3, 9)
+    const left = zoneTrials(shut, [0, creek.length])[0].stayed
+    expect(left).toBeLessThan(total / 3)
     for (const { least, stayed, most } of zones) expect(least <= stayed + 1e-9 && stayed <= most + 1e-9).toBe(true)
   })
+})
+
+it('ranks zones by what was left, ties sharing a place', () => {
+  const zones = [5, 9, 0, 5].map((stayed) => ({ stayed }))
+  expect(zones.map((_, zone) => rankOf(zones, zone))).toEqual([2, 1, null, 2])
+})
+
+it('places a distance on the main creek', () => {
+  const { x0, y0 } = creek.reaches[11]
+  const [x, y] = placeAlong(creek, creek.station[11])
+  expect([x, y]).toEqual([expect.closeTo(x0, 6), expect.closeTo(y0, 6)])
+})
+
+describe('water between the flows of a table', () => {
+  const table = new Map<number, Flow>([2, 8].map((discharge) => [discharge, normalFlow(creek, discharge)]))
+
+  it('keeps a flow it has, and lies between two it does not', () => {
+    expect(flowBetween(table, creek, 8)).toBe(table.get(8))
+    const between = flowBetween(table, creek, 4)
+    expect(between.filled).toBe(true)
+    // Halfway in proportion, so the middle of a power law.
+    expect(between.depth[5]).toBeCloseTo(Math.sqrt(table.get(2)!.depth[5] * table.get(8)!.depth[5]), 12)
+    expect(Math.abs(between.shear[5] / normalFlow(creek, 4).shear[5] - 1)).toBeLessThan(0.02)
+  })
+
+  it('changes as normal flow does past either end', () => {
+    for (const discharge of [0.7, 20])
+      expect(flowBetween(table, creek, discharge).shear[5]).toBeCloseTo(normalFlow(creek, discharge).shear[5], 9)
+    expect(Math.max(...flowBetween(table, creek, 0).depth)).toBe(0)
+  })
+})
+
+describe('what was seen at the creek', () => {
+  const observed =
+    'sample_id,date_time,site_type,bedrock_exposed,boulders_present,cobble_pct,pebble_pct,sand_pct,x,y\n' +
+    'S1,2001-07-20 18:33:00,Longitudinal_Bar,No,Many,50,30,20,570010,5878990\nS2,2001-07-20,,,,,,,,\n'
+  const card =
+    'site,date,wet_width_m,fines_below2_pct,gravel_2_64_pct,large_64_256_pct,temperature_c\n7,1991-09-08,6,30,20,50,11\n'
+  const places =
+    'site,placement,e_3157,n_3157,external_endpoint\n7,card,570100,5879000,False\n7,fiss,570400,5879000,False\n7,card_nad27,570200,5879000,False\n'
+  const field =
+    'date,site,watercourse,position,q_m3_s,temperature_c\n1981-06-16,2,Made-up Creek,left,,9\n1981-06-16,2,Made-up Creek,center,3.1,9\n1981-06-16,4,Made-up Creek,left,,9\n'
+  const positions =
+    'registration,site,map_east_3157_m,map_north_3157_m\nA,2,570300,5878900\nA,4,570900,5878900\nB,2,570350,5878900\n'
+
+  it('is read with its place, and says when the place is a guess', () => {
+    const found = readEvidence([observed, card, places, field, positions])
+    expect(found.map(({ id, sure }) => [id, sure])).toEqual([
+      ['sample-S1', true],
+      ['card-7-card', false],
+      ['card-7-fiss', false],
+      ['reading-2', false],
+    ])
+    expect(found[0]).toMatchObject({
+      date: '2001-07-20',
+      rows: [
+        ['Where', 'longitudinal bar'],
+        ['Seen', '50% cobbles, 30% pebbles, 20% sand'],
+        ['Boulders', 'many'],
+        ['Bare rock', 'no'],
+      ],
+    })
+    expect(found[3].rows).toContainEqual(['Flow', '3.1 m³/s'])
+  })
+
+  it('does without any of its files', () => {
+    expect(readEvidence([null, null, null, null, null])).toEqual([])
+    expect(readEvidence([null, card, null, field, null])).toEqual([])
+  })
+})
+
+it('puts a study’s seasons in order', () => {
+  const years = exampleStudy().seasons.at(-1)!
+  expect(years.starts).toEqual([0, 35, 70])
+  expect(years.days).toHaveLength(105)
+  const dates = years.days.map(({ date }) => date)
+  expect(dates).toEqual([...dates].sort())
 })
 
 it('draws flow and roughness within the spread asked for', () => {

@@ -112,6 +112,12 @@ export function pointOn({ x0, y0, x1, y1, length }: Reach, offset: number): [num
   return [x0 + (x1 - x0) * share, y0 + (y1 - y0) * share]
 }
 
+/** The point some metres down the main stem. */
+export function placeAlong({ reaches, stem, station }: Network, along: number): [number, number] {
+  const index = stem.filter((reach) => station[reach] <= along).at(-1) ?? stem[0]
+  return pointOn(reaches[index], along - station[index])
+}
+
 /** The nearest place on the main stem to a point: metres along it, and how far off it the point is. */
 export function nearestOnStem({ reaches, stem, station }: Network, x: number, y: number) {
   let best = { along: 0, off: Infinity }

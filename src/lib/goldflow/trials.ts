@@ -4,10 +4,10 @@
  */
 import { seededRandom } from '@/lib/seededRandom'
 import type { Network } from './network'
-import { runStorage, type StorageOptions } from './storage'
+import { runStorage, type Bed, type StorageOptions } from './storage'
 import { runTransport, summarize, type Release, type TransportOptions } from './transport'
 import { normalFlow } from './water'
-import { inventory, zonesBetween, ZONES } from './zones'
+import { outcomeOf, zonesOf, type Outcome } from './zones'
 
 export interface Draw {
   discharge: number
@@ -51,31 +51,47 @@ export interface ZoneTrials {
   topThree: number
 }
 
-/** The storage run under several seeds: how many stayed in each zone from `first` to `second`. */
-export function repeatStorage(options: StorageOptions, seeds: number, first: number, second: number) {
-  const zones: ZoneTrials[] = Array.from({ length: ZONES }, (_, zone) => ({
-    from: (options.network.length * zone) / ZONES,
-    to: (options.network.length * (zone + 1)) / ZONES,
+/** The storage run in each bed under the same seeds, so the beds differ and the luck of the draw does not. */
+export function repeatStorage(
+  options: StorageOptions,
+  beds: readonly Bed[],
+  seeds: number,
+  first: number,
+  second: number,
+): Outcome[][] {
+  return beds.map((bed) =>
+    Array.from({ length: seeds }, (_, seed) =>
+      outcomeOf(runStorage({ ...options, bed, seed: options.seed + seed }), first, second),
+    ),
+  )
+}
+
+/** Repeats of a run counted in zones. */
+export function zoneTrials(outcomes: readonly Outcome[], edges: readonly number[]): ZoneTrials[] {
+  const zones: ZoneTrials[] = edges.slice(1).map((to, zone) => ({
+    from: edges[zone],
+    to,
     group: 0,
     stayed: 0,
     least: Infinity,
     most: 0,
     topThree: 0,
   }))
-  const totals: number[] = []
-  for (let seed = 0; seed < seeds; seed++) {
-    const run = runStorage({ ...options, seed: options.seed + seed })
-    const found = zonesBetween(run, options.network.length, first, second)
-    const third = found.map(({ stayed }) => stayed).sort((a, b) => b - a)[2]
+  for (const outcome of outcomes) {
+    const found = zonesOf(outcome, edges)
+    const third = found.map(({ stayed }) => stayed).sort((a, b) => b - a)[Math.min(2, found.length - 1)]
     found.forEach(({ group, stayed }, index) => {
       const zone = zones[index]
-      zone.group += group / seeds
-      zone.stayed += stayed / seeds
+      zone.group += group / outcomes.length
+      zone.stayed += stayed / outcomes.length
       zone.least = Math.min(zone.least, stayed)
       zone.most = Math.max(zone.most, stayed)
       if (stayed > 0 && stayed >= third) zone.topThree++
     })
-    totals.push(inventory(run, first).stayed[second] ?? 0)
   }
-  return { zones, totals }
+  return zones
 }
+
+/** A zone's place by what was left in it, 1 for the most, ties sharing the better one. Null where nothing was. */
+export const rankOf = (zones: readonly { stayed: number }[], zone: number): number | null =>
+  zones[zone]?.stayed > 0 ? 1 + zones.filter(({ stayed }) => stayed > zones[zone].stayed + 1e-9).length : null

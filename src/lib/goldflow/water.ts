@@ -20,6 +20,8 @@ export interface Flow {
   speed: Float64Array
   /** Pa. */
   shear: Float64Array
+  /** Worked out between the flows of a solver's table, not solved for this one. */
+  filled?: true
 }
 
 /** Normal depth in a rectangular channel, metres. */
@@ -55,6 +57,46 @@ export function normalFlow({ reaches }: Network, discharge: number, roughness = 
     shear[index] = WATER_DENSITY * GRAVITY * (area / (width + 2 * deep)) * slope
   })
   return { discharge, depth, speed, shear }
+}
+
+/**
+ * Water for a discharge a solver's table lacks. Between two of its flows each value follows a power of the discharge,
+ * reach by reach. Past either end the nearest flow is scaled as Manning's normal flow would change.
+ */
+export function flowBetween(
+  table: ReadonlyMap<number, Flow>,
+  network: Network,
+  discharge: number,
+  roughness = 1,
+): Flow {
+  const exact = table.get(discharge)
+  if (exact) return exact
+  const known = [...table.keys()].sort((a, b) => a - b)
+  if (!known.length) return normalFlow(network, discharge, roughness)
+  // -1 past the highest, which `at` reads as the last.
+  const above = known.findIndex((each) => each > discharge)
+  if (above > 0 && known[above - 1] > 0) {
+    const [low, high] = [table.get(known[above - 1])!, table.get(known[above])!]
+    const share = Math.log(discharge / low.discharge) / Math.log(high.discharge / low.discharge)
+    const mix = (a: Float64Array, b: Float64Array) =>
+      a.map((value, reach) =>
+        value > 0 && b[reach] > 0 ? value * (b[reach] / value) ** share : value + (b[reach] - value) * share,
+      )
+    return {
+      discharge,
+      depth: mix(low.depth, high.depth),
+      speed: mix(low.speed, high.speed),
+      shear: mix(low.shear, high.shear),
+      filled: true,
+    }
+  }
+  const nearest = table.get(known.at(above)!)!
+  const [here, there] = [discharge, nearest.discharge].map((each) => normalFlow(network, each, roughness))
+  const scaled = (field: 'depth' | 'speed' | 'shear') =>
+    nearest[field].map((value, reach) =>
+      there[field][reach] > 0 ? (value * here[field][reach]) / there[field][reach] : 0,
+    )
+  return { discharge, depth: scaled('depth'), speed: scaled('speed'), shear: scaled('shear'), filled: true }
 }
 
 /** The mean of a value along the main creek, each reach counting by its length. */

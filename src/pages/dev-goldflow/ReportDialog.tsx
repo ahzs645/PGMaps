@@ -29,7 +29,7 @@ export function ReportDialog({ input, onClose }: { input: ReportInput; onClose: 
     void (async () => {
       const [flow, storage] = await Promise.all([
         draw(flowFigure(input)),
-        input.storage && draw(storageFigure(input.study, input.storage.done)),
+        input.storage && draw(storageFigure(input.study, input.storage.done, input.storage.zones)),
       ])
       const document = goldflowReport({ ...input, made: day }, { flow, storage })
       const { kitDocumentHtml } = await import('@/branding/kitDocumentFiles')

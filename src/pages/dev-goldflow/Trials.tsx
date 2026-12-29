@@ -10,17 +10,28 @@ import {
 import { ColumnHeader, EngineeringTable } from '@/components/ui/engineering-table'
 import { NumberField } from '@/components/ui/form-field'
 import { InlineAlert } from '@/components/ui/map-panels'
+import { StyledSelect } from '@/components/ui/styled-select'
 import { TilePane } from '@/components/ui/tiled-workspace'
 import { ToolbarPopover } from '@/components/ui/toolbar-popover'
 import { useElementSize } from '@/hooks/useElementSize'
 import type { DrawsRequest, RepeatsRequest } from '@/lib/goldflow/runs.worker'
-import type { StorageOptions } from '@/lib/goldflow/storage'
+import { cappedShare, type StorageOptions } from '@/lib/goldflow/storage'
 import type { Study } from '@/lib/goldflow/study'
+import { rankOf, zoneTrials } from '@/lib/goldflow/trials'
 import { SectionPlot } from '../../../vendor/graph-kit/src/react/SectionPlot'
-import { AXIS_INK, digits, flowText, percent, roundTicks, STAYED } from './look'
-import { drawsRequest, type GrainSettings } from './settings'
+import { AXIS_INK, digits, FIELD, flowText, percent, roundTicks, SCENARIO_COLORS, STAYED } from './look'
+import {
+  bedCases,
+  drawsRequest,
+  edgesOf,
+  firstDay,
+  type GrainSettings,
+  type StorageSettings,
+  type ZoneSettings,
+} from './settings'
 import { useRun } from './useRun'
 import { TRIAL_COLUMNS, TRIALS } from './workspaces'
+import { ZonesButton } from './ZoneFields'
 
 /** The value a share of the way up a sorted list. */
 const at = (sorted: readonly number[], share: number) => sorted[Math.round(share * (sorted.length - 1))] ?? 0
@@ -34,39 +45,70 @@ export function Trials({
   study,
   grains,
   discharge,
+  settings,
   storage,
+  zones: counting,
+  onZones,
 }: {
   study: Study
   grains: GrainSettings
   discharge: number
+  settings: StorageSettings
   /** The flood storage run to repeat, or null without one. */
   storage: StorageOptions | null
+  zones: ZoneSettings
+  onZones: (zones: ZoneSettings) => void
 }) {
   const layout = useDashboardLayout(TRIALS)
   const [draws, setDraws] = useState(60)
   const [spread, setSpread] = useState(20)
   const [seeds, setSeeds] = useState(16)
+  const [picked, setPicked] = useState<number | null>(null)
+  const [measure, setMeasure] = useState<'count' | 'share'>('count')
   const wanted = useMemo<DrawsRequest>(
     () => drawsRequest(study, grains, discharge, draws, spread / 100),
     [study, grains, discharge, draws, spread],
   )
+  const first = storage ? firstDay(counting, storage.releaseDays, storage.days.length) : 0
   const again = useMemo<RepeatsRequest | null>(
     () =>
       storage && {
         kind: 'repeats',
         options: storage,
+        beds: [storage.bed],
         seeds,
-        first: Math.min(storage.releaseDays, storage.days.length) - 1,
+        first,
         second: storage.days.length - 1,
       },
-    [storage, seeds],
+    [storage, seeds, first],
+  )
+  const cases = useMemo(() => bedCases(study, settings), [study, settings])
+  const beside = useMemo<RepeatsRequest | null>(
+    () => again && { ...again, beds: cases.map(({ bed }) => bed) },
+    [again, cases],
   )
   const flows = useRun(wanted)
   const repeats = useRun(again)
+  const compared = useRun(beside)
   const box = useRef<HTMLDivElement>(null)
   const { height } = useElementSize(box)
   const found = flows.done?.result ?? null
-  const kept = repeats.done?.result ?? null
+  const { length } = study.network
+  const edges = useMemo(() => edgesOf(length, counting), [length, counting])
+  const kept = useMemo(
+    () => (repeats.done ? { zones: zoneTrials(repeats.done.result[0], edges) } : null),
+    [repeats.done, edges],
+  )
+  const beds = useMemo(
+    () =>
+      compared.done?.result.map((outcomes, index) => ({
+        ...cases[index],
+        color: SCENARIO_COLORS[index % SCENARIO_COLORS.length],
+        zones: zoneTrials(outcomes, edges),
+        capped: cappedShare(study.network, compared.done!.request.options.days, compared.done!.request.beds[index]),
+      })) ?? null,
+    [compared.done, cases, edges, study],
+  )
   const ran = repeats.done?.request ?? null
   const ranked = useMemo(
     () =>
@@ -76,6 +118,7 @@ export function Trials({
         .slice(0, 8) ?? [],
     [kept],
   )
+  const zone = Math.min(picked ?? ranked[0]?.index ?? 0, edges.length - 2)
   const xs = found?.map((draw) => draw.discharge) ?? []
   const [lowest, highest] = xs.length ? [Math.min(...xs), Math.max(...xs)] : [0, 1]
   // Room for the end dots, which would otherwise be cut in half.
@@ -121,9 +164,10 @@ export function Trials({
             />
           </div>
         </ToolbarPopover>
+        <ZonesButton {...{ length, zones: counting, onZones, zone }} onZone={setPicked} />
         <DashboardLayoutPicker config={TRIALS} layout={layout} label="Sensitivity layout" />
       </DashboardActions>
-      {[flows.error, repeats.error].map(
+      {[flows.error, repeats.error ?? compared.error].map(
         (error) =>
           error && (
             <InlineAlert key={error} tone="error">
@@ -231,7 +275,7 @@ export function Trials({
               className="p-2"
               loading={repeats.busy}
               aside={ran && kept ? `${ran.seeds} repeats, day ${ran.first + 1} to ${ran.second + 1}` : undefined}
-              help="The flood storage run under other random seeds: grains that never moved in each of 20 equal zones. A zone whose fewest is far below its most owes its place to chance."
+              help="The flood storage run under other random seeds: grains that never moved in each zone. A zone whose fewest is far below its most owes its place to chance."
             >
               {() =>
                 kept ? (
@@ -240,6 +284,8 @@ export function Trials({
                       label="Grains never moved in each zone, over the repeats"
                       labels={kept.zones.map((_, index) => String(index + 1))}
                       xTitle="Zone, from the top of the creek"
+                      selectedIndex={zone}
+                      onSelect={setPicked}
                       series={[
                         {
                           id: 'least',
@@ -309,6 +355,98 @@ export function Trials({
                     </EngineeringTable>
                   </div>
                 ) : null
+              }
+            </TilePane>
+          ),
+          beds: (
+            <TilePane
+              title="Beds side by side"
+              className="p-2"
+              loading={compared.busy}
+              actions={
+                <StyledSelect
+                  aria-label="What to compare"
+                  value={measure}
+                  onChange={(event) => setMeasure(event.target.value as typeof measure)}
+                  className={`${FIELD} w-36`}
+                >
+                  <option value="count">Never moved</option>
+                  <option value="share">Share kept</option>
+                </StyledSelect>
+              }
+              help="The same grains, days and seeds over beds read in different ways. The last two are the first bed with fewer of its gaps open. Nobody has measured how open this gravel is, so a zone that leads in only one of these leads because of that guess. A share needs at least one grain at rest on average."
+            >
+              {() =>
+                beds ? (
+                  <div className="min-h-0 flex-1">
+                    <CartesianChart
+                      label="Each zone in each bed"
+                      labels={edges.slice(1).map((_, index) => String(index + 1))}
+                      labelForRow={(index) =>
+                        `Zone ${index + 1}, ${digits(edges[index])} to ${digits(edges[index + 1])} m`
+                      }
+                      xTitle="Zone, from the top of the creek"
+                      selectedIndex={zone}
+                      onSelect={setPicked}
+                      series={beds.map((each) => ({
+                        id: each.id,
+                        label: each.label,
+                        color: each.color,
+                        kind: 'line',
+                        values: each.zones.map(({ group, stayed }) =>
+                          measure === 'count' ? stayed : group >= 1 ? (stayed / group) * 100 : null,
+                        ),
+                      }))}
+                      formatValue={(value) => (measure === 'count' ? digits(value, 1) : `${digits(value, 1)}%`)}
+                    />
+                  </div>
+                ) : beside ? (
+                  waiting
+                ) : (
+                  <p className="p-2 text-xs text-muted-foreground">There is no flood storage run to compare.</p>
+                )
+              }
+            </TilePane>
+          ),
+          bedTable: (
+            <TilePane
+              title={`Zone ${zone + 1} in each bed`}
+              className="p-2"
+              aside={`${digits(edges[zone])} to ${digits(edges[zone + 1])} m`}
+              help="Pick another zone in a chart or under Zones. “At its limit” is the share of reaches and days on which the gravel is stirred as deep as the formula goes: the higher it is, the less a bed’s numbers can be relied on."
+            >
+              {() =>
+                beds && (
+                  <div className="min-h-0 flex-1 overflow-auto">
+                    <EngineeringTable rowHeaders>
+                      <thead className="sticky top-0">
+                        <tr>
+                          <ColumnHeader label="Bed" className="text-left" />
+                          <ColumnHeader label="At rest first" unit="mean" />
+                          <ColumnHeader label="Never moved" unit="mean" />
+                          <ColumnHeader label="Kept" />
+                          <ColumnHeader label="Place" unit={`of ${edges.length - 1}`} />
+                          <ColumnHeader label="Stirring" unit="at its limit" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {beds.map((each) => {
+                          const { group, stayed } = each.zones[zone]
+                          return (
+                            <tr key={each.id}>
+                              <th scope="row">{each.label}</th>
+                              <td>{digits(group, 1)}</td>
+                              <td>{digits(stayed, 1)}</td>
+                              <td>{group > 0 ? percent(stayed / group) : '–'}</td>
+                              <td>{rankOf(each.zones, zone) ?? '–'}</td>
+                              <td>{percent(each.capped)}</td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </EngineeringTable>
+                  </div>
+                )
               }
             </TilePane>
           ),

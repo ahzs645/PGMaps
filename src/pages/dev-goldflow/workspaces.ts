@@ -41,7 +41,7 @@ export const FLOW_COLUMNS: TileColumnSpec<FlowPane>[] = [
   },
 ]
 
-export type StoragePane = 'map' | 'days' | 'zones' | 'sizes' | 'shelter'
+export type StoragePane = 'map' | 'days' | 'zones' | 'spells' | 'sizes' | 'shelter'
 export const STORAGE: TiledWorkspaceConfig<StoragePane, 'all' | 'zones'> = {
   namespace: 'goldflow-storage',
   defaultPreset: 'all',
@@ -49,12 +49,13 @@ export const STORAGE: TiledWorkspaceConfig<StoragePane, 'all' | 'zones'> = {
     { id: 'days', label: 'Day by day' },
     { id: 'map', label: 'Map' },
     { id: 'zones', label: 'Along the creek' },
+    { id: 'spells', label: 'Year by year' },
     { id: 'sizes', label: 'By size' },
     { id: 'shelter', label: 'Shelter needed' },
   ],
   presets: [
     { id: 'all', ...everything },
-    { id: 'zones', label: 'Days and creek', hidden: ['sizes', 'shelter'], thumbnail: ['row-span-2', '', ''] },
+    { id: 'zones', label: 'Days and creek', hidden: ['spells', 'sizes', 'shelter'], thumbnail: ['row-span-2', '', ''] },
   ],
 }
 export const STORAGE_COLUMNS: TileColumnSpec<StoragePane>[] = [
@@ -73,9 +74,10 @@ export const STORAGE_COLUMNS: TileColumnSpec<StoragePane>[] = [
     label: 'map and sizes',
     min: 340,
     panes: [
-      { id: 'map', label: 'map', size: 1.2, min: 200, stackedHeight: 340 },
+      { id: 'map', label: 'map', size: 1.2, min: 180, stackedHeight: 340 },
+      { id: 'spells', label: 'year by year', size: 0.85, min: 110, stackedHeight: 'auto' },
       { id: 'sizes', label: 'by size', size: 0.8, min: 140, stackedHeight: 'auto' },
-      { id: 'shelter', label: 'shelter needed', min: 150, stackedHeight: 260 },
+      { id: 'shelter', label: 'shelter needed', size: 0.8, min: 140, stackedHeight: 260 },
     ],
   },
 ]
@@ -125,8 +127,8 @@ export const GROUND_COLUMNS: TileColumnSpec<GroundPane>[] = [
   },
 ]
 
-export type TrialPane = 'draws' | 'ranges' | 'zones' | 'ranks'
-export const TRIALS: TiledWorkspaceConfig<TrialPane, 'all'> = {
+export type TrialPane = 'draws' | 'ranges' | 'zones' | 'ranks' | 'beds' | 'bedTable'
+export const TRIALS: TiledWorkspaceConfig<TrialPane, 'all' | 'beds'> = {
   namespace: 'goldflow-trials',
   defaultPreset: 'all',
   panes: [
@@ -134,14 +136,20 @@ export const TRIALS: TiledWorkspaceConfig<TrialPane, 'all'> = {
     { id: 'ranges', label: 'Range of answers' },
     { id: 'zones', label: 'Zones over repeats' },
     { id: 'ranks', label: 'Zones ranked' },
+    { id: 'beds', label: 'Beds side by side' },
+    { id: 'bedTable', label: 'One zone in each bed' },
   ],
-  presets: [{ id: 'all', ...everything }],
+  presets: [
+    { id: 'all', ...everything },
+    { id: 'beds', label: 'Beds', hidden: ['draws', 'ranges'], thumbnail: ['row-span-2', 'row-span-2'] },
+  ],
 }
 export const TRIAL_COLUMNS: TileColumnSpec<TrialPane>[] = [
   {
     id: 'flow',
     label: 'flow and roughness',
-    min: 340,
+    size: 0.8,
+    min: 320,
     panes: [
       { id: 'draws', label: 'travel in each run', size: 1.3, min: 200, stackedHeight: 320 },
       { id: 'ranges', label: 'range of answers', min: 150, stackedHeight: 'auto' },
@@ -154,6 +162,16 @@ export const TRIAL_COLUMNS: TileColumnSpec<TrialPane>[] = [
     panes: [
       { id: 'zones', label: 'zones over repeats', size: 1.3, min: 200, stackedHeight: 320 },
       { id: 'ranks', label: 'zones ranked', min: 150, stackedHeight: 'auto' },
+    ],
+  },
+  {
+    id: 'beds',
+    label: 'beds side by side',
+    size: 1.15,
+    min: 380,
+    panes: [
+      { id: 'beds', label: 'beds side by side', size: 1.3, min: 200, stackedHeight: 340 },
+      { id: 'bedTable', label: 'one zone in each bed', min: 150, stackedHeight: 'auto' },
     ],
   },
 ]

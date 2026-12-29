@@ -2,9 +2,10 @@
 import type { Bed, StorageOptions } from '@/lib/goldflow/storage'
 import { renewalDays } from '@/lib/goldflow/storage'
 import type { DrawsRequest, StorageRequest, TransportRequest } from '@/lib/goldflow/runs.worker'
-import { covers, waterFor, type Season, type Study } from '@/lib/goldflow/study'
+import { covers, waterFor, type Season, type StoneProfile, type Study } from '@/lib/goldflow/study'
 import type { Flow } from '@/lib/goldflow/water'
-import { normalFlow } from '@/lib/goldflow/water'
+import { flowBetween, normalFlow } from '@/lib/goldflow/water'
+import { evenEdges, ZONES } from '@/lib/goldflow/zones'
 
 export const SIZES = [0.05, 0.1, 0.5, 1, 3].map((mm) => mm / 1000)
 export const FRAMES = 121
@@ -32,6 +33,29 @@ export const grainDefaults = (study: Study): GrainSettings => ({
   seed: 1,
 })
 
+export const STARTS = [
+  { id: 'top', label: 'The top of the creek' },
+  { id: 'spread', label: 'All along the creek' },
+  { id: 'stretch', label: 'One stretch of it' },
+] as const
+
+/** How a run is counted. Changing these does not run the days again. */
+export interface ZoneSettings {
+  /** The day, from 1, whose grains at rest are followed. Null for the last day any are let go. */
+  follow: number | null
+  /** Equal zones along the creek, and how far down it they are moved, metres. */
+  count: number
+  shift: number
+  /** Where zones begin and end once a person has moved an edge, metres. */
+  moved: number[] | null
+}
+export const zoneDefaults = (): ZoneSettings => ({ follow: null, count: ZONES, shift: 0, moved: null })
+export const edgesOf = (length: number, { count, shift, moved }: ZoneSettings): number[] =>
+  moved ?? evenEdges(length, count, shift)
+/** The day grains are followed from, counted from 0. */
+export const firstDay = ({ follow }: ZoneSettings, releaseDays: number, days: number) =>
+  Math.max(1, Math.min(follow ?? releaseDays, days)) - 1
+
 export interface StorageSettings {
   season: string
   /** A water table's id, or `reach` for Manning's in each reach. */
@@ -39,6 +63,10 @@ export interface StorageSettings {
   stone: string
   repeats: number
   releaseDays: number
+  /** Where grains are let go: the top of the creek, all along it, or between two distances down it, metres. */
+  start: (typeof STARTS)[number]['id']
+  startFrom: number
+  startTo: number
   open: number
   layers: number
   span: number
@@ -59,6 +87,9 @@ export function storageDefaults(study: Study): StorageSettings {
     stone: study.stones[0].id,
     repeats: study.id === 'example' ? 2 : 3,
     releaseDays: 2,
+    start: 'top',
+    startFrom: 0,
+    startTo: Math.round(study.network.length / 2),
     open: 1,
     layers: 1,
     span: 150,
@@ -113,10 +144,90 @@ export const seasonOf = (study: Study, { season }: StorageSettings): Season | nu
   study.seasons.find(({ id }) => id === season) ?? study.seasons[0] ?? null
 
 /** Why a water table cannot be used for a season, or null. */
-export function waterProblem(season: Season | null, table: Map<number, Flow> | null): string | null {
-  return season && table && !covers(season.days, table)
+export function waterProblem(season: Season | null, table: Map<number, Flow> | null, fills: boolean): string | null {
+  return season && table && !fills && !covers(season.days, table)
     ? 'This water table does not have these days. Choose another water table or other days.'
     : null
+}
+
+/** Years in order are run once: the point is what each does to what the last one left. */
+export const repeatsOf = (season: Season, { repeats }: StorageSettings) => (season.starts ? 1 : repeats)
+/** The day, from 0, each year or repeat begins. */
+export const startsOf = (season: Season, settings: StorageSettings): number[] =>
+  season.starts ?? Array.from({ length: repeatsOf(season, settings) }, (_, time) => time * season.days.length)
+
+/** Each year, or each time the days repeat: its highest flow, and the followed grains not yet moved at its end. */
+export function spellsOf(
+  season: Season,
+  settings: StorageSettings,
+  days: readonly { discharge: number }[],
+  stayed: readonly (number | null)[],
+  first: number,
+) {
+  const starts = startsOf(season, settings)
+  return starts.map((start, index) => {
+    const end = (starts[index + 1] ?? days.length) - 1
+    const from = season.days[start % season.days.length].date
+    const to = season.days[end % season.days.length].date
+    return {
+      start,
+      end,
+      label: season.starts ? `${from} to ${to}` : `Time ${index + 1}, days ${start + 1} to ${end + 1}`,
+      /** The year alone, or the count. */
+      short: season.starts ? from.slice(0, 4) : `Time ${index + 1}`,
+      peak: days.slice(start, end + 1).reduce((most, { discharge }) => Math.max(most, discharge), 0),
+      left: end >= first ? (stayed[end] ?? null) : null,
+    }
+  })
+}
+
+/** The reaches grains start from, each as likely as the next. Only the main creek: the map and charts follow it. */
+export function sourcesOf({ network }: Study, { start, startFrom, startTo }: StorageSettings): number[] {
+  const { stem, station } = network
+  if (start === 'top') return [stem[0]]
+  if (start === 'spread') return [...stem]
+  const [from, to] = [Math.min(startFrom, startTo), Math.max(startFrom, startTo)]
+  const inside = stem.filter((reach) => station[reach] >= from && station[reach] < to)
+  return inside.length ? inside : [stem.filter((reach) => station[reach] <= from).at(-1) ?? stem[0]]
+}
+
+const bedOf = (settings: StorageSettings, { stone, mix }: StoneProfile, open: number): Bed => {
+  const { on, open: cracked, aperture, depth, mantle, shear } = settings.cracks
+  return {
+    stone,
+    ...(mix && { mix }),
+    open,
+    layers: settings.layers,
+    span: settings.span,
+    exchange: settings.exchange,
+    slots: on ? { open: cracked, aperture: aperture / 1000, depth, mantle, shear } : null,
+  }
+}
+
+/** Short enough for a legend of five. */
+const BED_NAMES: Record<string, string> = {
+  mixed: 'Stones only',
+  blocked: 'Sand blocks gaps',
+  loose: 'Sand also loosens it',
+}
+
+/**
+ * Beds to set beside each other: what the study says of its stones, read in different ways, then fewer gaps open.
+ * Where stones were described as a mix, the single-size readings of them are left to the settings.
+ */
+export function bedCases(study: Study, settings: StorageSettings): { id: string; label: string; bed: Bed }[] {
+  const mixed = study.stones.findIndex(({ id }) => id === 'mixed')
+  const stones = mixed < 0 ? study.stones : study.stones.slice(mixed)
+  const { open } = settings
+  return [
+    ...stones.map((profile) => ({
+      id: profile.id,
+      label: BED_NAMES[profile.id] ?? profile.label,
+      bed: bedOf(settings, profile, open),
+    })),
+    { id: 'quarter', label: 'A quarter of the gaps', bed: bedOf(settings, stones[0], open / 4) },
+    { id: 'closed', label: 'No gaps', bed: bedOf(settings, stones[0], 0) },
+  ]
 }
 
 /** The storage run for these settings. `table` is null for Manning's water. */
@@ -127,32 +238,28 @@ export function storageOptions(
   season: Season,
   table: Map<number, Flow> | null,
 ): StorageOptions {
-  const once = waterFor(season.days, table, (discharge) => normalFlow(study.network, discharge, grains.roughness))
-  const stones = study.stones.find(({ id }) => id === settings.stone) ?? study.stones[0]
-  const { on, open, aperture, depth, mantle, shear } = settings.cracks
-  const bed: Bed = {
-    stone: stones.stone,
-    ...(stones.mix && { mix: stones.mix }),
-    open: settings.open,
-    layers: settings.layers,
-    span: settings.span,
-    exchange: settings.exchange,
-    slots: on ? { open, aperture: aperture / 1000, depth, mantle, shear } : null,
-  }
+  const { network } = study
+  const fills = study.waters.some(({ id, fills: does }) => id === settings.water && does)
+  const make = table
+    ? fills
+      ? (discharge: number) => flowBetween(table, network, discharge, grains.roughness)
+      : null
+    : (discharge: number) => normalFlow(network, discharge, grains.roughness)
+  const once = waterFor(season.days, table, make)
+  const days = Array.from({ length: repeatsOf(season, settings) }, () => once).flat()
   return {
-    network: study.network,
-    days: Array.from({ length: settings.repeats }, () => once).flat(),
+    network,
+    days,
     sizes: SIZES,
     kind: { density: grains.density, shape: grains.shape },
     count: grains.count,
     releaseDays: settings.releaseDays,
-    // Only the main creek: its map and charts are laid out along it.
-    sources: [study.network.stem[0]],
-    bed,
+    sources: sourcesOf(study, settings),
+    bed: bedOf(settings, study.stones.find(({ id }) => id === settings.stone) ?? study.stones[0], settings.open),
     renew: settings.renew
       ? renewalDays(
-          season.days.map(({ discharge }) => discharge),
-          settings.repeats,
+          days.map(({ discharge }) => discharge),
+          startsOf(season, settings),
         )
       : [],
     seed: grains.seed,
@@ -162,8 +269,13 @@ export const storageRequest = (options: StorageOptions): StorageRequest => ({ ki
 
 const SETTINGS_FORMAT = 'pgmaps-goldflow-settings'
 
-export const settingsText = (study: Study, grains: GrainSettings, storage: StorageSettings) =>
-  JSON.stringify({ format: SETTINGS_FORMAT, version: 1, study: study.id, grains, storage }, null, 2)
+export interface Settings {
+  grains: GrainSettings
+  storage: StorageSettings
+  zones: ZoneSettings
+}
+export const settingsText = (study: Study, settings: Settings) =>
+  JSON.stringify({ format: SETTINGS_FORMAT, version: 1, study: study.id, ...settings }, null, 2)
 
 /** The values of `read` that are of the same kind as what they replace; the rest stay as they were. */
 function over<T extends object>(base: T, read: unknown): T {
@@ -178,8 +290,30 @@ function over<T extends object>(base: T, read: unknown): T {
 }
 const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
+export const MOST_ZONES = 60
+/** Zones from a file, or the plain ones for any part that does not fit this creek. */
+function readZones(read: unknown, length: number): ZoneSettings {
+  const { follow, count, shift, moved } = (typeof read === 'object' && read !== null ? read : {}) as Record<
+    string,
+    unknown
+  >
+  const plain = zoneDefaults()
+  const real = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+  const edges = Array.isArray(moved) && moved.length <= MOST_ZONES + 2 && moved.every(real) ? moved : null
+  const fits =
+    edges && edges.length > 1 && edges[0] === 0 && Math.abs(edges.at(-1)! - length) < 0.01
+      ? edges.every((edge, index) => index === 0 || edge > edges[index - 1])
+      : false
+  return {
+    follow: real(follow) ? Math.max(1, Math.round(follow)) : null,
+    count: real(count) ? Math.round(within(count, 1, MOST_ZONES)) : plain.count,
+    shift: real(shift) ? within(shift, 0, length) : plain.shift,
+    moved: fits ? edges : null,
+  }
+}
+
 /** Reads a saved settings file. Throws with a reason a person can act on. */
-export function readSettings(text: string, study: Study): { grains: GrainSettings; storage: StorageSettings } {
+export function readSettings(text: string, study: Study): Settings {
   let read: Record<string, unknown> | null = null
   try {
     read = JSON.parse(text) as Record<string, unknown>
@@ -209,9 +343,13 @@ export function readSettings(text: string, study: Study): { grains: GrainSetting
       stone: known(study.stones, storage.stone, plain.stone),
       repeats: Math.round(within(storage.repeats, 1, 6)),
       releaseDays: Math.round(within(storage.releaseDays, 1, 10)),
+      start: known(STARTS, storage.start, plain.start) as StorageSettings['start'],
+      startFrom: within(storage.startFrom, 0, study.network.length),
+      startTo: within(storage.startTo, 0, study.network.length),
       open: within(storage.open, 0, 1),
       layers: Math.round(within(storage.layers, 1, 6)),
       span: within(storage.span, 10, 1000),
     },
+    zones: readZones(read.zones, study.network.length),
   }
 }

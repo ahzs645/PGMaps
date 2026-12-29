@@ -1,9 +1,10 @@
-import type { StorageOptions, StorageRun } from './storage'
+import type { Bed, StorageOptions, StorageRun } from './storage'
 import { runStorage } from './storage'
 import type { Network } from './network'
 import { drawTransport, repeatStorage, type Draw } from './trials'
 import { runTransport, type Release, type TransportOptions, type TransportRun } from './transport'
 import { normalFlow } from './water'
+import type { Outcome } from './zones'
 
 export type TransportRequest = {
   kind: 'transport'
@@ -24,14 +25,23 @@ export type DrawsRequest = {
   draws: number
   spread: number
 }
-export type RepeatsRequest = { kind: 'repeats'; options: StorageOptions; seeds: number; first: number; second: number }
+export type RepeatsRequest = {
+  kind: 'repeats'
+  options: StorageOptions
+  /** Each is run under every seed, in place of the bed in `options`. */
+  beds: Bed[]
+  seeds: number
+  first: number
+  second: number
+}
 export type RunRequest = TransportRequest | StorageRequest | DrawsRequest | RepeatsRequest
 
 export interface RunResults {
   transport: TransportRun[]
   storage: StorageRun
   draws: Draw[]
-  repeats: ReturnType<typeof repeatStorage>
+  /** By bed, then seed. */
+  repeats: Outcome[][]
 }
 export type RunReply = { result: RunResults[RunRequest['kind']] } | { error: string }
 
@@ -53,8 +63,9 @@ self.onmessage = ({ data }: MessageEvent<RunRequest>) => {
       const { network, discharge, roughness, release, options, draws, spread } = data
       self.postMessage({ result: drawTransport(network, discharge, roughness, release, options, { draws, spread }) })
     } else {
-      const { options, seeds, first, second } = data
-      self.postMessage({ result: repeatStorage(options, seeds, first, second) })
+      const { options, beds, seeds, first, second } = data
+      const result = repeatStorage(options, beds, seeds, first, second)
+      self.postMessage({ result }, { transfer: result.flat().flatMap(buffersOf) })
     }
   } catch (error) {
     self.postMessage({ error: error instanceof Error ? error.message : 'The run stopped.' } satisfies RunReply)

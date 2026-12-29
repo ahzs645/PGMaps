@@ -79,11 +79,17 @@ export interface StorageRun {
   cover: Float32Array
 }
 
-/** The first day the water rises in each repeat of a run of days: when the ranks are drawn again. */
-export function renewalDays(discharges: readonly number[], repeats: number): number[] {
-  const rising = discharges.findIndex((discharge, day) => day > 0 && discharge > discharges[day - 1])
-  if (rising < 0) return []
-  return Array.from({ length: Math.max(0, repeats - 1) }, (_, repeat) => (repeat + 1) * discharges.length + rising)
+/**
+ * When the ranks are drawn again: the first day the water rises at or after each new stretch of days begins, counting
+ * a rise over the last day of the stretch before.
+ */
+export function renewalDays(discharges: readonly number[], starts: readonly number[]): number[] {
+  return starts.flatMap((start, stretch) => {
+    if (start === 0) return []
+    for (let day = start; day < (starts[stretch + 1] ?? discharges.length); day++)
+      if (discharges[day] > discharges[day - 1]) return [day]
+    return []
+  })
 }
 
 interface Water {

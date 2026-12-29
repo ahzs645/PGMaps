@@ -24,6 +24,7 @@ import {
   storageRequest,
   transportRequest,
   waterProblem,
+  zoneDefaults,
 } from './settings'
 import { Storage } from './Storage'
 import { GOLDFLOW_URL } from './studyFiles'
@@ -41,35 +42,37 @@ const VIEWS = [
 
 /** A water table of the study, read when it is chosen. Null for water worked out here. */
 function useWaterTable(study: Study, read: ReadFile, id: string, wanted: boolean) {
-  const file = study.waters.find((table) => table.id === id)?.file ?? null
+  const files = study.waters.find((table) => table.id === id)?.files ?? null
   const [loaded, setLoaded] = useState<
-    { file: string; table: Map<number, Flow> } | { file: string; error: string } | null
+    { files: string[]; table: Map<number, Flow> } | { files: string[]; error: string } | null
   >(null)
   const reaches = study.network.reaches.length
   useEffect(() => {
-    if (!file || !wanted) return
+    if (!files || !wanted) return
     let current = true
-    read(file)
-      .then((text) => {
-        if (text === null) throw Error('This study does not have that water table.')
-        return readWaterTable(text, reaches)
+    Promise.all(files.map(read))
+      .then((texts) => {
+        const found = texts.filter((text) => text !== null)
+        if (!found.length) throw Error('This study does not have that water table.')
+        return new Map(found.flatMap((text) => [...readWaterTable(text, reaches)]))
       })
       .then(
-        (table) => current && setLoaded({ file, table }),
+        (table) => current && setLoaded({ files, table }),
         (error: unknown) =>
           current &&
-          setLoaded({ file, error: error instanceof Error ? error.message : 'The water table could not be read.' }),
+          setLoaded({ files, error: error instanceof Error ? error.message : 'The water table could not be read.' }),
       )
     return () => {
       current = false
     }
-  }, [file, read, reaches, wanted])
-  if (!file) return { table: null, ready: true, error: null }
-  const mine = loaded?.file === file ? loaded : null
+  }, [files, read, reaches, wanted])
+  if (!files) return { table: null, ready: true, error: null, fills: false }
+  const mine = loaded?.files === files ? loaded : null
   return {
     table: mine && 'table' in mine ? mine.table : null,
     ready: !!mine && 'table' in mine,
     error: mine && 'error' in mine ? mine.error : null,
+    fills: !!study.waters.find((table) => table.id === id)?.fills,
   }
 }
 
@@ -79,6 +82,7 @@ export function Workbench({ study, read, aside }: { study: Study; read: ReadFile
   const view = VIEWS.find(({ value }) => value === params.get('view'))?.value ?? 'flow'
   const [grains, setGrains] = useState(() => grainDefaults(study))
   const [settings, setSettings] = useState(() => storageDefaults(study))
+  const [zones, setZones] = useState(zoneDefaults)
   const [size, setSize] = useState<number | null>(null)
   const [reporting, setReporting] = useState(false)
   const [note, setNote] = useState<string | null>(null)
@@ -93,7 +97,7 @@ export function Workbench({ study, read, aside }: { study: Study; read: ReadFile
   const flows = useRun(useMemo(() => transportRequest(study, grains), [study, grains]))
   const season = seasonOf(study, settings)
   const water = useWaterTable(study, read, settings.water, asked)
-  const problem = water.error ?? waterProblem(season, water.table)
+  const problem = water.error ?? waterProblem(season, water.table, water.fills)
   const options = useMemo(
     () =>
       asked && season && water.ready && !problem ? storageOptions(study, grains, settings, season, water.table) : null,
@@ -110,10 +114,10 @@ export function Workbench({ study, read, aside }: { study: Study; read: ReadFile
             study,
             scenario,
             transport: flows.done,
-            storage: storage.done && season ? { done: storage.done, settings, season } : null,
+            storage: storage.done && season ? { done: storage.done, settings, season, zones } : null,
           }
         : null,
-    [reporting, settled, study, scenario, flows.done, storage.done, settings, season],
+    [reporting, settled, study, scenario, flows.done, storage.done, settings, season, zones],
   )
   const save = (rows: (string | number)[][], name: string) =>
     downloadText(csvRows(rows, { quote: 'needed' }), `${name}-${study.id}.csv`, 'text/csv;charset=utf-8')
@@ -175,7 +179,7 @@ export function Workbench({ study, read, aside }: { study: Study; read: ReadFile
                 size="sm"
                 variant="outline"
                 disabled={!storage.done}
-                onClick={() => storage.done && save(zoneRows(storage.done), 'zones')}
+                onClick={() => storage.done && save(zoneRows(storage.done, zones), 'zones')}
               >
                 Storage zones (CSV)
               </Button>
@@ -183,7 +187,11 @@ export function Workbench({ study, read, aside }: { study: Study; read: ReadFile
                 size="sm"
                 variant="outline"
                 onClick={() =>
-                  downloadText(settingsText(study, grains, settings), `settings-${study.id}.json`, 'application/json')
+                  downloadText(
+                    settingsText(study, { grains, storage: settings, zones }),
+                    `settings-${study.id}.json`,
+                    'application/json',
+                  )
                 }
               >
                 Settings
@@ -199,6 +207,7 @@ export function Workbench({ study, read, aside }: { study: Study; read: ReadFile
                       const next = readSettings(text, study)
                       setGrains(next.grains)
                       setSettings(next.storage)
+                      setZones(next.zones)
                       setNote(null)
                     })
                     .catch((error: unknown) =>
@@ -251,6 +260,8 @@ export function Workbench({ study, read, aside }: { study: Study; read: ReadFile
               study={study}
               settings={settings}
               onSettings={setSettings}
+              zones={zones}
+              onZones={setZones}
               season={season}
               runs={storage}
               problem={problem}
@@ -261,7 +272,15 @@ export function Workbench({ study, read, aside }: { study: Study; read: ReadFile
             <Ground study={study} selected={params.get('hole')} onSelect={(hole) => setParams({ hole })} />
           )}
           {view === 'trials' && (
-            <Trials study={study} grains={grains} discharge={study.scenarios[scenario].discharge} storage={options} />
+            <Trials
+              study={study}
+              grains={grains}
+              discharge={study.scenarios[scenario].discharge}
+              settings={settings}
+              storage={options}
+              zones={zones}
+              onZones={setZones}
+            />
           )}
         </section>
       </DashboardPanel>

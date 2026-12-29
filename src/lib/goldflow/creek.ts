@@ -2,6 +2,7 @@
  * A made-up creek to try the models on: a bending channel, a side stream, eight drillholes, a resistivity line and a
  * spring's flows. All of it is invented here, none is goldflow's fixture or a real place. Free of DOM access.
  */
+import type { Evidence } from './evidence'
 import type { Reach } from './network'
 import type { DailyFlow } from './study'
 
@@ -116,12 +117,41 @@ export function madeUpSurvey(): { x: number; y: number; value: number }[] {
   })
 }
 
-/** Thirty-five spring days with three rises. */
-export function madeUpDays(): DailyFlow[] {
-  const start = Date.UTC(2001, 3, 27)
+/** Two things noted at the creek. */
+export function madeUpEvidence(): Evidence[] {
+  const at = (step: number) => ({ x: step * STEP_X, y: across(step * STEP_X) })
+  return [
+    {
+      ...at(18),
+      id: 'made-up-stones',
+      kind: 'stones',
+      title: 'Made-up stream sample',
+      date: '2001-07-14',
+      place: 'Made up',
+      sure: true,
+      rows: [['Seen', '50% cobbles, 20% pebbles, 30% sand']],
+      source: 'Made up',
+    },
+    {
+      ...at(40),
+      id: 'made-up-flow',
+      kind: 'flow',
+      title: 'Made-up flow reading',
+      date: '2001-06-16',
+      place: 'Made up, and meant as a rough place',
+      sure: false,
+      rows: [['Flow', '2.4 m³/s']],
+      source: 'Made up',
+    },
+  ]
+}
+
+/** Thirty-five spring days with three rises, `size` times as high as the first year's. */
+export function madeUpDays(year = 2001, size = 1): DailyFlow[] {
+  const start = Date.UTC(year, 3, 27)
   return Array.from({ length: 35 }, (_, day) => ({
     date: new Date(start + day * 86400000).toISOString().slice(0, 10),
-    discharge: Number((2 + 5 * bump(day, 3, 1.6) + 17 * bump(day, 18, 4) + 7 * bump(day, 28, 2.2)).toFixed(2)),
+    discharge: Number((size * (2 + 5 * bump(day, 3, 1.6) + 17 * bump(day, 18, 4) + 7 * bump(day, 28, 2.2))).toFixed(2)),
     estimated: false,
   }))
 }

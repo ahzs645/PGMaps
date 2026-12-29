@@ -916,6 +916,7 @@ src/lib/drillholes/summary.ts
 src/lib/drillholes/validation.ts
 src/lib/goldflow/bed.ts
 src/lib/goldflow/creek.ts
+src/lib/goldflow/evidence.ts
 src/lib/goldflow/grain.ts
 src/lib/goldflow/network.ts
 src/lib/goldflow/storage.ts

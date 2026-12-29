@@ -24,32 +24,80 @@ export interface Zone {
 export const ZONES = 20
 const eligible = (run: StorageRun, at: number) => atRest(run.rest[at]) && run.travelled[at] === 1
 
-/** The zones between two days, both counted from 0. */
-export function zonesBetween(run: StorageRun, length: number, first: number, second: number, zones = ZONES): Zone[] {
-  const found: Zone[] = Array.from({ length: zones }, (_, zone) => ({
-    from: (length * zone) / zones,
-    to: (length * (zone + 1)) / zones,
+/**
+ * Where zones begin and end, metres along the creek: equal ones, or the same moved downstream by `shift`, which
+ * leaves a short zone at each end.
+ */
+export function evenEdges(length: number, count = ZONES, shift = 0): number[] {
+  const each = length / count
+  const moved = ((shift % each) + each) % each
+  const inner = Array.from({ length: count }, (_, zone) => zone * each + moved)
+  return [...(moved > 0 ? [0] : []), ...inner, length]
+}
+
+/** The zone a place is in. */
+export function zoneAt(edges: readonly number[], along: number): number {
+  let low = 0
+  let high = edges.length - 1
+  while (high - low > 1) {
+    const middle = (low + high) >> 1
+    if (along < edges[middle]) high = middle
+    else low = middle
+  }
+  return low
+}
+
+/** What became of each grain between two days, small enough to keep for many runs and count again in other zones. */
+export interface Outcome {
+  /** Metres along the creek on the first day, or NaN for a grain not in the group. */
+  start: Float32Array
+  /** The same on the second day, or NaN for a grain not at rest. */
+  end: Float32Array
+  /** 1 for a grain of the group that never moved. */
+  stayed: Uint8Array
+}
+
+/** Both days are counted from 0. */
+export function outcomeOf(run: StorageRun, first: number, second: number): Outcome {
+  const [start, end] = [new Float32Array(run.count).fill(NaN), new Float32Array(run.count).fill(NaN)]
+  const stayed = new Uint8Array(run.count)
+  for (let grain = 0; grain < run.count; grain++) {
+    const [a, b] = [first * run.count + grain, second * run.count + grain]
+    const [from, to] = [eligible(run, a), eligible(run, b)]
+    if (from) start[grain] = run.along[a]
+    if (to) end[grain] = run.along[b]
+    if (from && to && run.restarts[a] === run.restarts[b]) stayed[grain] = 1
+  }
+  return { start, end, stayed }
+}
+
+export function zonesOf({ start, end, stayed }: Outcome, edges: readonly number[]): Zone[] {
+  const found: Zone[] = edges.slice(1).map((to, zone) => ({
+    from: edges[zone],
+    to,
     group: 0,
     stayed: 0,
     reworked: 0,
     departed: 0,
     arrived: 0,
   }))
-  const zoneOf = (along: number) => Math.min(zones - 1, Math.max(0, Math.floor((along / length) * zones)))
-  for (let grain = 0; grain < run.count; grain++) {
-    const [a, b] = [first * run.count + grain, second * run.count + grain]
-    const start = eligible(run, a) ? zoneOf(run.along[a]) : -1
-    const end = eligible(run, b) ? zoneOf(run.along[b]) : -1
-    if (start >= 0) {
-      found[start].group++
-      if (end >= 0 && run.restarts[a] === run.restarts[b]) found[start].stayed++
-      else if (end === start) found[start].reworked++
-      else found[start].departed++
+  for (let grain = 0; grain < start.length; grain++) {
+    const from = Number.isNaN(start[grain]) ? -1 : zoneAt(edges, start[grain])
+    const to = Number.isNaN(end[grain]) ? -1 : zoneAt(edges, end[grain])
+    if (from >= 0) {
+      found[from].group++
+      if (stayed[grain]) found[from].stayed++
+      else if (to === from) found[from].reworked++
+      else found[from].departed++
     }
-    if (end >= 0 && end !== start) found[end].arrived++
+    if (to >= 0 && to !== from) found[to].arrived++
   }
   return found
 }
+
+/** The zones between two days, both counted from 0. */
+export const zonesBetween = (run: StorageRun, edges: readonly number[], first: number, second: number): Zone[] =>
+  zonesOf(outcomeOf(run, first, second), edges)
 
 /** At the end of each day: grains in each state of `RESTS`, those never moved, and those still where they were on `first`. */
 export function inventory(run: StorageRun, first: number) {
