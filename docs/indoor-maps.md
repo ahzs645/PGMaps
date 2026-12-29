@@ -4855,6 +4855,21 @@ What was not used in the fit agreed: the eye was 1.61 m over the model's ground 
 outside 0.9 to 2.4 m were left out, and the one of them that was looked at was wrong. The other photos looked at beside the model, nine of nine, lined
 up. All stay **rough** until a person has looked. Fitting photos to the solved courtyard alone did not work: both that were looked at were wrong.
 
+**Placing one photo from others.** What the walk left over, and old photos with no location at all, were placed one at a time from
+pictures whose place is known (the same day, with ALIKED and LightGlue for the matches, DINOv2 to choose the pictures to try and
+PoseLib for the camera; their licences are BSD, Apache and MIT). Street View panoramas count, each cut into eight views.
+
+- Outdoors, a matched point is where the known picture's line of sight meets the campus model. Indoors the model has no rooms on the
+  upper floors, so a point is where the lines of two or more known pictures meet.
+- The campus has twin fronts. A photo can fit the wrong twin with hundreds of matches, 150 m away and facing the other way. What
+  catches it: the points must be **in sight** from the camera, not behind a wall, the eye must be at a person's height over the ground, and no
+  other place may fit nearly as well. Where a phone or a walk gives more, it is asked too: within 45 m of the phone's place, and no further from
+  the photo a second earlier than a person walks.
+- Tried on photos whose place is known, using only other days' pictures: outdoors 24 of 131 were accepted, 23 of them within 7.5 m. The
+  other was 101 m out and rested on one picture, so a photo without a phone's location now needs two. Indoors 11 of 71, all within 0.3 m.
+  Most photos are refused, not placed wrongly.
+- Every accepted one was looked at beside the model. A few in a hundred were wrong and were left out. Look before you add.
+
 SPVLoc, InLoc and Semantic Rays were considered and not used: they place photos indoors, while nearly all that were left are outdoors, and
 SPVLoc's licence is for research only.
 
