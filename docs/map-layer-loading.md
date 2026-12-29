@@ -870,6 +870,22 @@ Again the same day with the woods, trees and groomed snow added (`ski-cover`, `s
 | Hart | 202 / 72 / 111 | 67 / 100 / 67 | 8 / 2 / 5 |
 | Revelstoke | 206 / 61 / 88 | 115 / none long / 83 | 32 / 44 / 25 |
 
+### Moving lifts, 28 December 2026
+
+`SkiMovingLifts` (`ski-carriers`: chairs, cabins and bars from one GeoJSON source written 20 times a second) on
+`/dev/ski-hills?hill=revelstoke`, 1400 × 900 in Chrome on an Apple GPU, with
+`scripts/map-loading/setups/ski-moving-lifts.mjs`; `MOVING=0` is the same page without them. No frame missed the layer, none
+was long, and it makes no requests.
+
+| Map | Frames with them (drag / zoom in / zoom out / 4 s at rest) | Without |
+| --- | --- | --- |
+| Ground, 3D | 633 / 266 / 282 / 277 | 3 / 77 / 95 / 1 |
+| Trail map | 322 / 267 / 284 / 289 | 148 / 76 / 94 / 1 |
+
+The frames at rest are its cost: MapLibre goes on drawing for its fade after each write, so the map redraws about 70 times a
+second. The machine was busy (load 36), and the first drag without them recorded only 3 frames, so it is no baseline.
+**Moving lifts** in the Layers panel turns them off. No phone's battery has been measured.
+
 ### Avalanche forecast, 18 December 2026
 
 `SkiAvalancheLayer` (the ski map's Avalanche Canada forecast areas, coloured by danger, from one GeoJSON source) on

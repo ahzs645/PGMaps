@@ -177,6 +177,15 @@ Choosing **Trail map** closes the weather overlay.
   of the lines in view, so the pictures and `<hill>-trail-map.json` are always built and committed together.
 - The picture lies on a flat map round 0, 0 with no basemap, north up and untilted; `withinPicture` keeps it across the
   width. The camera is still `useTerrainFraming`'s. A phone opens on the middle of the hill, large enough to read.
+- **Day, sunset and night.** Each picture is painted three times, by day, at sunset and after dark, and the map's look says
+  which is shown (_Map looks_, `pictureLight`): a dark look shows the night one and Golden the sunset. **Light** in the Layers
+  panel is that same setting as **Auto** (follow the theme), **Day**, **Sunset** or **Night**, so the two maps never disagree. At night windows are lit, and warm light lies along the
+  trails OpenStreetMap marks as lit (`lit=yes`, the `lit` of a run's part). On 28 December 2026 that was 90 of Otway's 187
+  sections and nothing at Hart, Revelstoke or Troll. A trail without the mark is not known to be dark, so nothing says it
+  is. A run's details say **Lit after dark** where it is marked. Runs, lifts and signs keep their colours. The poster is a
+  sheet to print and is always by day.
+- The generator does not pin numpy or Pillow. On another machine the same script stacks some trees in another order and
+  changes nothing else, so the day pictures committed before the others were kept.
 - **Picture style** in the Layers panel, Painted or Simple, is kept as `pgmaps-ski-hills-trail-map`. Each style is a file of
   its own (0.2 to 1 MB), fetched when shown; the next picture is decoded before it and its lines replace the last.
 - Areas are not filled, as the picture has its own woods; one chosen from the list is. Picking a route's start or finish
@@ -208,6 +217,84 @@ exported. Nothing in it is taken from a resort's map.
   for its name, the page says which.
 - It takes about 5 s for Hart and 10 s for Revelstoke on a laptop-sized machine without a graphics card, and needs
   Mapterhorn's tiles, so it is not there offline. The last one painted is kept until the page is closed.
+
+### Moving lifts
+
+Chairs, cabins and bars go round on the lifts, on the ground map and the trail map (`liftCarriers.ts`, `SkiMovingLifts.tsx`).
+**Moving lifts** in the Layers panel turns them off (`pgmaps-ski-hills-moving-lifts`; on by default in `SKI_DEFAULTS`).
+
+- They are for show. Nothing says a lift is open, and the switch says so.
+- How many there are, how fast they go and where each is come from the ride's own `LiftLine`, fed the same seats, people an
+  hour and minutes. The map gives it a straight line on an even slope, so a chair is not at the same place as in a ride.
+- They go up on the right-hand side of the line, facing uphill. They are thinned where they would crowd, left out over the
+  lift's name and on a lift too short to see. From far off the clock runs up to eight times faster, or nothing would seem to move.
+- A magic carpet has nothing hanging from it and stays a line.
+- They stand still while the camera moves and until the map has finished loading, because `useTerrainFraming` waits for an
+  idle map to settle a framing. They never move for a reader who asks for less motion.
+- They keep the map drawing: about 70 frames a second at rest instead of none (`docs/map-layer-loading.md`).
+
+### Other skiers
+
+Skiers come down the runs on both maps (`mapSkiers.ts`, `SkiMapSkiers.tsx`), as small figures in red, blue or gold jackets, and
+other people ski and ride lifts in the ride (`world/others.ts` in the game). They are made up. Nobody was counted, and the switch
+and the setting both say so.
+
+- On the maps, **Skiers** in the Layers panel turns them off (`pgmaps-ski-hills-skiers`; on by default). They keep off what
+  the resort's report says is closed. There is at most one to 60 m of run and one to 120 pixels of it on the screen, so from
+  farther off fewer are drawn, always the same ones. They share the moving lifts' clock and their pauses (`useMovingMarks.ts`).
+- In the ride, **Other skiers** in Ride settings is A few, A busy day or None. They carve down every run but the glades, go up on
+  T-bars, chairs and carpets, and wait at the foot of a lift. A gondola's cabins show nobody. They step aside from the rider and
+  cannot be run into. The ride does not know the resort's report, so they are on closed runs there too, as the rider can be.
+- Where each of them is depends only on the ride's clock, so both pictures of the ride agree. They are the rider's own figure in
+  six other outfits, made simpler (`figure/otherFigures.ts`): the nearest 48 within reach are drawn, 18 on a phone, and up to four
+  of each outfit by SmartImposter.
+
+### Peaks and places
+
+`build_hills.py` keeps the named peaks and settlements OpenStreetMap has within 6 km of the hill (`places` in the hill's file;
+`--places-only` renews nothing else). `SkiPlaces.tsx` names them, with a peak's height where the map has one. The ground map
+shows peaks only, as its basemap names the towns; the trail map shows both, where its picture has them in view. The names of
+runs and lifts come first where there is no room. **Peaks and places** in the Layers panel turns them off
+(`pgmaps-ski-hills-places`). Bus stops are left out.
+
+### Falling snow
+
+**Falling snow** in the Layers panel (`SkiSnowfall.tsx`, off until asked for, `pgmaps-ski-hills-snowfall`) is a canvas over the
+map, for show: it says nothing of the weather, and the switch says so. The map does not draw for it. It hangs still for a
+reader who asks for less motion.
+
+### Tours
+
+**Guided tour** in the "…" menu goes round the hill, on either map (`tours.ts`, `SkiTourBar.tsx`).
+
+- There are three: the hill in short, every lift from the base up (at most 12), and the longest run of each rating. All are
+  made from the hill's file; one with nothing to show is left out. Never write one for a named hill.
+- A stop is shown as a choice is, and the camera is still `useTerrainFraming`'s, but it is not the reader's choice: the
+  address keeps no `item`. Choosing something, riding or opening the weather ends the tour.
+- A stop lasts 8 seconds. Moving the map by hand pauses it. For a reader who asks for less motion it starts paused.
+
+### A day replayed
+
+**Your ski day** in the sidebar opens a GPX track from a watch or phone and replays it in 90 seconds on either map
+(`skiDay.ts`, `SkiDaySection.tsx`, `SkiDayReplay.tsx`). The file is read in the browser and neither uploaded nor kept.
+
+- **Which lifts and runs.** A lift was ridden when the track follows 60% of it upwards from its lower third, within 40 m and no
+  faster than 7.5 m/s. Between lifts, each stretch goes to the nearest run within 45 m, and scraps are dropped. Two runs side
+  by side can be mistaken for each other, and the list says so.
+- Descent, distance, top speed and time moving are the shared activity figures (`src/lib/activity`).
+- A track broken by more than 250 m is not joined by a line. On the trail map a point off every run and lift is nowhere.
+- A track that is not on this hill, or has no times, says so. It was tested on made-up tracks with a phone's error, never on
+  a real day's.
+- Planning a day ahead is the route planner's.
+
+### A picture, and the map alone
+
+Both are in the "…" menu on either map.
+
+- **Save a picture** saves the map as it is, falling snow included, as a PNG with the hill's name and the map's credits under
+  it (`savePicture.ts`). It is left out in Field's web view, which cannot save a file. The poster is the sheet to print.
+- **Hide the buttons** leaves only the map, over the whole window. Any movement, tap or key shows **Show the buttons** for a
+  moment, and Escape brings everything back. The map stays the same one, so the camera does not move. The credits stay.
 
 ### Sun
 
@@ -272,7 +359,7 @@ The route planner, ride and bundled offline packages apply to the three downhill
 The [club location](https://www.openstreetmap.org/node/6036091883) supplies the forecast point.
 The [winter sports boundary](https://www.openstreetmap.org/way/1133346229) clips the weather grid.
 Some mapped Dogpatch sections extend past that outline. The 187 OpenStreetMap `piste:type=nordic`
-sections in the 27 December 2026 extract keep their own direction and difficulty. Each profile covers
+sections in the 29 December 2026 extract keep their own direction and difficulty. Each profile covers
 one mapped section. A way count cannot tell us how many complete loops are open or recently groomed.
 
 The source is `scripts/ski-hills/nordic.json`. From the repository root, run these in order with the
@@ -465,6 +552,9 @@ The place is in the address (`?show=ride&from=<longitude>,<latitude>`), so the l
 
 ### Starting a ride
 
+A chosen run starts at its top. A chosen lift starts at its bottom, waiting for the next chair, cabin or bar: **Ride up** in
+its details, or `?show=ride&item=<lift>` (`rideStart`, `rideFromLift` in the game). At the top the rider carries on as usual.
+
 A ride link starts the hill package, the game code and the engine together: the engine is told which trees
 the hill grows (`rideForest.ts`), fetches their models and compiles its shaders while the hill is read
 (`docs/engine-live-scenes.md`, **Starting early**). Field does the same beside its own hill files. A free ride skips building the route graph and
@@ -513,6 +603,43 @@ Brushing branches and hitting a trunk sound different. The wooden knock comes fr
 gets sharper with speed into the trunk. The ride records the impact before the rebound so the replay keeps
 its force and direction. Trees also catch a low-flying rider. You can fly over the tops.
 
+### Lights and cabins
+
+After dark the ride lights the hill (`rideDress.ts`, `RideDressFields.tsx`; `world/nightPlan.ts` in the game). Stations and houses
+are always lit. Lamp posts stand along lit runs, with their light on the snow; the choices are kept for every hill
+(`pgmaps-ski-ride-dress`).
+
+- **Floodlights after dark: As far as known** draws a hill's own lamp posts where we have them (_Lamp posts_, below), which is
+  Hart, and none that are made up. Elsewhere it lights the runs OpenStreetMap marks as lit. Where there are neither and the hill's
+  own site says it opens after dark, every groomed run is lit, and the note under the choice says that which runs are lit is not
+  published. No hill needs that now. Hart is open weekdays to 9 pm from 4 January 2027, from
+  [its hours page](https://www.hartskihill.com/hours.html), read 28 December 2026 (`nightSkiing` in `hills.json`, with its
+  source and date). **Every groomed run** and **Off** hold on any hill.
+- **Every groomed run** adds made-up posts between the real ones: every 44 m, from side to side, clear of runs, ropes, trees and
+  walls. Glades are never lit.
+- A real post is turned to the nearest run and is 11 m high, with two lamp heads. All of that is assumed. One that falls inside a tree or a wall of the game's
+  own steps out of it, by 6 m at the most.
+- The light is drawn after the reference's night runs (_The reference_): cream, wide enough that one lamp's pool runs into the
+  next, with a bright head and a soft halo round each lamp that stays in sight from far down the hill, over deep blue snow and sky.
+- The ride's own picture lights the snow under every lamp. An engine frame takes only four lamps, the headlamp and the three
+  nearest posts, so SmartImposter lights the snow round the rider and shows lamps farther off as points of light over dark snow.
+- **Lamp posts** were read by hand on 28 December 2026 off the City of Prince George's orthophoto of 5 May 2026 (0.075 m, from Esri
+  World Imagery) and are kept in `scripts/ski-hills/floodlights.json`: 15 at Hart, 4 of them only probably lights, and 67 at Otway,
+  15 of them only probable. A post counts as clear where lamp heads show on it or in its shadow. They are within about 2 m. Lift
+  towers are left out: Hart's upper lift has three with box-shaped tops that look like lamps. A photo by day cannot say that a
+  lamp works, and posts under trees can be missing, most likely on Otway's older loops by the stadium.
+  `build_hills.py <hill> --lights-only` puts the list in the hill's file, then `build_trail_map.py <hill> --lines-only` puts it
+  on the trail map without painting again.
+- **Floodlights** in the Layers panel shows them on both maps (`SkiFloodlights.tsx`), as yellow dots by day and cream lamplight on the snow after
+  dark, the probable ones fainter. It is the only place for Otway's, which has no ride.
+- Revelstoke has three posts by the base gondola that may be lights, not read in yet. Troll's photo (2013, 0.5 m) is too coarse.
+- **Still to settle:** Esri lets people trace features from World Imagery, but what its terms say of publishing them was read only
+  second-hand, on OpenStreetMap's wiki, and the City's licence page does not name its orthophotos. Ask before the list is reused elsewhere.
+- **Gondola cabins** (Classic or Panorama) and **Cabin colour** show only on a hill with a gondola. OpenStreetMap gives a
+  lift's seats and times, never its cabin, so these are the reader's choice and not the resort's. There are no bubble
+  chairs: none of our lifts is mapped with one, and SmartImposter cannot draw what is seen through.
+- Field's own ride uses the defaults, with no choices, and has a few other skiers in it.
+
 ### Ski Hills in PGMaps Field
 
 **Maps → Ski Hills** opens a native trail map for Hart, Revelstoke or Troll. Field loads
@@ -526,6 +653,13 @@ for choosing a launch hill, finding a run and managing saved hills.
 | Map looks, single trees, sun today                        | Six looks and three strengths of shading; trees off until asked for; sun bar and sun button | Day and night colours only; trees off until asked for; no sun hours                                        |
 | Terrain and names                                         | Relief, 3D terrain and labels                                                               | Online elevation, or the saved copy's own with mountains for about 50 km around. Lettering included        |
 | Signs, difficulty badges, lift stations                   | Drawn on the map                                                                            | The same drawings, included as pictures                                                                    |
+| Moving lifts, riding up from a lift's details              | On both maps, with a switch; **Ride up** in a lift's details                                | Lines and stations only. A ride starts from a run; inside it any lift can be boarded                       |
+| Painted trail map, by day, sunset and night               | Trail map                                                                                   | In the hosted map                                                                                          |
+| Tours, falling snow, the map without its buttons          | On both maps                                                                                | In the hosted map                                                                                          |
+| Named peaks; a day's track replayed; saving a picture     | On both maps                                                                                | Named peaks in the hosted map only; no replay or picture                                                   |
+| Lights after dark and cabins in the ride                  | Ride settings                                                                               | The same lights, with the usual cabins. No choices                                                         |
+| Floodlights on the map                                   | **Layers → Floodlights**, on both maps                                                      | In the ride only                                                                                          |
+| Other skiers, made up                                     | **Layers → Skiers** on both maps; **Other skiers** in ride settings                         | A few, in the ride only                                                                                    |
 | Lakes, forest, roads and place names around the hill      | Basemap                                                                                     | Online, with **… → Lakes, forest and roads nearby**. A saved hill keeps its mountains without a connection |
 | Ski or snowboard                                          | Start a free ride or choose a run                                                           | The same rides with touch controls, online or from a saved copy                                            |
 | 3D terrain and trees                                      | GL JS and the game's standing trees                                                         | Native Metal by default on iOS. The in-app online map provides backup 3D                                   |
@@ -820,7 +954,7 @@ A hill becomes rideable by data alone: its ride package, and one entry. Nothing 
 Left as they are on 17 December 2026. The first two are the game's (its README lists them too), the next two
 SmartImposter's.
 
-- Lift stations, huts, name boards and run signs are not lit at night, in either picture.
+- Name boards and run signs are not lit at night, in either picture. Stations, huts and lit runs are (_Lights and cabins_).
 - The skis poke through a gondola cabin for a moment as the rider steps in.
 - Distant lift ropes look slightly broken up under SmartImposter, which draws a thin line only where a pixel
   falls on it, and its headlamp casts no shadows.
@@ -835,6 +969,12 @@ SmartImposter's.
 The behaviour was studied from a capture of SteepDeep's Revelstoke map, a commercial product with no
 licence to reuse. Only the behaviour was taken. Never bring in its code, map style, icons, data or
 keys. The capture held no run, lift or boundary shapes.
+
+The day and night trail map, the moving lifts and the ride up from a lift's details were prompted by a capture of an
+Oberjoch ski map (Max Pfeiffer, munadi-ai.com), read on 28 December 2026. It has no licence to reuse either: behaviour only.
+So were the tours, the replayed day, the sunset pictures, falling snow, the names of peaks and places, the saved picture and
+the map without its buttons. It also names bus stops, which this page does not. The look of the lights after dark was matched
+by eye to its public page; the light itself is our own.
 
 ## Loading
 

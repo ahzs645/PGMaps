@@ -3,6 +3,7 @@ import path from 'node:path'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadHill, type Hill } from '@hart-ski-hill'
 import { hillItems, type SkiHill } from './skiHill'
+import { rideStart } from './joinWinterHill'
 import { joinWinterHill, loadWinterHill, packageFile, readRidePackage } from './winterHill'
 
 const PACKAGE = path.resolve('vendor/hart-ski-hill/public/hills/hart-highlands')
@@ -47,6 +48,17 @@ describe('the drawn hill and the page’s list', () => {
     expect(winter.drawn('boundary')).toEqual([])
   })
 
+  it('stands the lamp posts read off the photo on the ride’s ground, each near a run or a lift', () => {
+    const ride = joinWinterHill({ ...hill }, items, hart.floodlights).hill
+    expect(ride.lampPosts).toHaveLength(hart.floodlights!.posts.length)
+    const lines = [...hill.runs, ...hill.lifts].flatMap((feature) => feature.local)
+    for (const { x, z } of ride.lampPosts!) {
+      expect(ride.terrain.contains(x, z, 0)).toBe(true)
+      expect(Math.min(...lines.map((p) => Math.hypot(p.x - x, p.z - z)))).toBeLessThan(75)
+    }
+    expect(joinWinterHill({ ...hill }, items).hill.lampPosts).toBeUndefined()
+  })
+
   it('gives unnamed runs names of their own', () => {
     const titles = items.map((item) => item.title)
     expect(new Set(titles).size).toBe(titles.length)
@@ -60,6 +72,20 @@ describe('the drawn hill and the page’s list', () => {
     const route = plan(places[0].point, places[1].point)
     expect(route?.descentM).toBeGreaterThan(40)
     expect(route?.steps.some((step) => step.kind === 'run')).toBe(true)
+  })
+})
+
+describe('where a ride starts', () => {
+  it('starts at the bottom of a chosen lift, waiting to go up, and at the top of a chosen run', () => {
+    const winter = joinWinterHill(hill, items)
+    const lift = items.find((item) => item.type === 'lift')!
+    const drawn = hill.lifts.find(({ id }) => id === winter.drawn(lift.id)[0])!
+    expect(drawn.startElevation).toBeLessThan(drawn.endElevation)
+    expect(rideStart(winter, lift.id)).toMatchObject({ liftId: drawn.id, start: drawn.local[0], label: lift.title })
+    const run = rideStart(winter, items.find((item) => item.type === 'run')!.id)
+    expect(run).toHaveProperty('runId')
+    expect(run).not.toHaveProperty('liftId')
+    expect(rideStart(winter, 'boundary')).toEqual({})
   })
 })
 

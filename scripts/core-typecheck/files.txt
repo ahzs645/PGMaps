@@ -933,6 +933,8 @@ src/lib/trees/atlasMips.ts
 src/pages/dev-forestry/treeGenPreview.ts
 src/lib/engines/drawnTrees.ts
 src/pages/dev-ski-hills/treeSets.ts
+src/pages/dev-ski-hills/skiDay.ts
+src/pages/dev-ski-hills/tours.ts
 src/pages/dev-forestry/treeSets.ts
 src/lib/forestry/crownRecords.ts
 

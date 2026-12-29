@@ -5,7 +5,7 @@
 # ///
 """Paint a hill's trail map: the whole hill standing up on one page, as a resort's painted map shows it.
 
-    uv run scripts/ski-hills/build_trail_map.py [hill ...]
+    uv run scripts/ski-hills/build_trail_map.py [hill ...] [--lines-only]
 
 Run it after build_hills.py, build_forest.py and build_land.py. It draws from their files, Mapterhorn's ground near the
 hill and, where there is a ride package, its roads and buildings. No setting is a hill's own: `trail_map/view.py` tries where
@@ -13,11 +13,14 @@ to look from and keeps the view that shows the most run, best spread, with the l
 
 Writes, in `src/pages/dev-ski-hills/data`:
 - `<hill>-trail-map.webp` and `<hill>-trail-map-simple.webp`, the page in each style of `trail_map/paint.py`, with no run
-  or lift on it. Runs that page hides, or crowds too closely to tell apart, get a second page from their own best side
-  (`<hill>-trail-map-closer.webp` and its simple one).
+  or lift on it, and both again after dark (`-night`) and in the last sun (`-sunset`). Runs that page hides, or crowds too
+  closely to tell apart, get a second page from their own best side (`<hill>-trail-map-closer.webp` and its others).
 - `<hill>-trail-map.json`, where the runs, lifts, areas and boundary fall on each page. The page draws them, so they stay
   the map's own lines. A line is `xy`, tenths of a pixel at even steps along the ground, and `off`, the point numbers at
-  which it goes out of sight and comes back, in turn.
+  which it goes out of sight and comes back, in turn. `places` is where the named peaks and places in sight stand, and
+  `floodlights` where the lamp posts do.
+
+--lines-only writes the .json alone, for a change to what is drawn over pictures that stay as they are.
 """
 
 import json
@@ -35,14 +38,15 @@ VERSION = 1
 
 
 def draw(page, base):
-    ground = Ground(page)
-    images = {}
-    for style in STYLES:
-        file = f"{base}{'' if style == 'painted' else '-' + style}.webp"
-        paint(ground, style).save(DATA / file, quality=80, method=6)
-        images[style] = file
+    images = {style: f"{base}{('-' + style).replace('-painted', '')}.webp" for style in STYLES}
+    if "--lines-only" not in sys.argv:
+        ground = Ground(page)
+        for style, file in images.items():
+            paint(ground, style).save(DATA / file, quality=80, method=6)
     lines, _ = page.lines()
-    return dict(w=page.W, h=page.H, bearing=page.v.b, images=images, **lines)
+    out = dict(w=page.W, h=page.H, bearing=page.v.b, images=images, **lines, places=page.places())
+    lights = page.floodlights()
+    return dict(out, floodlights=lights) if lights else out
 
 
 def build(name):
@@ -67,5 +71,5 @@ def build(name):
 
 if __name__ == "__main__":
     catalogues = (ROOT / "scripts/ski-hills" / file for file in ("hills.json", "nordic.json"))
-    for hill in sys.argv[1:] or [name for file in catalogues for name in json.loads(file.read_text())]:
+    for hill in [a for a in sys.argv[1:] if not a.startswith("--")] or [name for file in catalogues for name in json.loads(file.read_text())]:
         build(hill)

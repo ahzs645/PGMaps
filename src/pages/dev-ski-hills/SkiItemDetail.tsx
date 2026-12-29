@@ -1,7 +1,7 @@
 import { FigureMenu } from '@/components/FigureMenu'
 import { profilePlotFigure } from '@/lib/plotExport'
 import { useMemo, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
+import { CableCar, ChevronLeft, ChevronRight, Snowflake } from 'lucide-react'
 import { TrailProfile } from '@/components/map/TrailProfile'
 import { Button } from '@/components/ui/button'
 import { KeyValueRows } from '@/components/ui/map-panels'
@@ -144,6 +144,14 @@ export function SkiItemDetail({
       ...(run.gladed ? [{ label: 'Trees', value: 'Gladed' }] : []),
       ...(run.groomed === false ? [{ label: 'Grooming', value: 'Not groomed' }] : []),
       ...(run.groomed ? [{ label: 'Grooming', value: 'Groomed' }] : []),
+      ...(run.parts.some((part) => part.lit)
+        ? [
+            {
+              label: 'Lighting',
+              value: run.parts.every((part) => part.lit) ? 'Lit after dark' : 'Partly lit after dark',
+            },
+          ]
+        : []),
     ]
     links = <Links label="Lifts that reach it" items={connections(item, hill, byId)} onSelect={onSelect} />
   } else if (item.type === 'lift') {
@@ -217,6 +225,12 @@ export function SkiItemDetail({
         <Button size="sm" onClick={onRide}>
           <Snowflake className="size-4" aria-hidden="true" />
           Ride this run
+        </Button>
+      )}
+      {item.type === 'lift' && onRide && (
+        <Button size="sm" onClick={onRide}>
+          <CableCar className="size-4" aria-hidden="true" />
+          Ride up
         </Button>
       )}
     </div>
