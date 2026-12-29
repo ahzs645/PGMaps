@@ -73,18 +73,10 @@ const skier = (jacket: string) => () =>
   })
 const IMAGES = Object.fromEntries(Object.entries(SKIER_IMAGES).map(([id, jacket]) => [id, skier(jacket)]))
 
-/** Made-up skiers coming down the hill's runs. Mounted after `SkiMapLayers`, on either map. */
-export function SkiMapSkiers({
-  hill,
-  report,
-  onPicture,
-}: {
-  hill: SkiHill
-  report: RunReport | null
-  onPicture: boolean
-}) {
+/** Made-up skiers coming down the hill's runs. Mounted after `SkiMapLayers`, on the ground map in 3D only. */
+export function SkiMapSkiers({ hill, report }: { hill: SkiHill; report: RunReport | null }) {
   const marks = useMemo((): MovingMarks | null => {
-    const runs = skiedRuns(hill, report, onPicture)
+    const runs = skiedRuns(hill, report)
     if (!runs.length) return null
     return {
       id: 'ski-skiers',
@@ -93,7 +85,7 @@ export function SkiMapSkiers({
       features: (clock, project) => skierFeatures(runs, clock, project),
       speed: (project) => skiersSpeed(runs, project),
     }
-  }, [hill, report, onPicture])
+  }, [hill, report])
   useMovingMarks(marks)
   return null
 }

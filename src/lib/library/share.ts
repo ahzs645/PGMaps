@@ -23,6 +23,7 @@ import {
   downsample,
   listItems,
   normaliseContent,
+  exportedTrail,
   validRecordId,
   validTime,
   type LibraryContent,
@@ -79,6 +80,7 @@ function sharedItem(item: LibraryItem, toleranceM: number, maxVertices: number):
     tags: item.tags,
     geometry,
     ...(item.colour ? { colour: item.colour } : {}),
+    ...(item.trail ? { trail: item.trail } : {}),
     ...(item.source ? { source: item.source } : {}),
     // The hash of what the sender has, so a later full copy matches this simplified one.
     hash: item.originHash ?? item.contentHash,
@@ -100,7 +102,9 @@ export function listEnvelope(
       name: list.name,
       description: list.description,
       updatedAt: list.updatedAt,
-      items: items.map((item) => sharedItem(item, step.toleranceM, step.maxVertices)),
+      items: items.map((item) =>
+        sharedItem({ ...item, trail: exportedTrail(item, items) }, step.toleranceM, step.maxVertices),
+      ),
     },
   }
 }

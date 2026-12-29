@@ -1,4 +1,5 @@
 import { LegendSections } from '@/components/ui/legend-sections'
+import type { LegendEntry } from '@/lib/mapApps/legend'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react'
 import { readShareLink, SHARE_FRAGMENT } from '@/lib/share/envelope'
 import { readSkiRoute, type SharedSkiRoute } from '@/lib/share/skiRoute'
@@ -16,7 +17,6 @@ import { MapControls } from '@/components/ui/map-controls'
 import {
   FilterChipGroup,
   InlineAlert,
-  LegendItem,
   MapLegendPanel,
   MapSidebarShell,
   SearchInput,
@@ -480,7 +480,6 @@ function SkiHillMap({
   const [trees, setTrees] = useState(() => readSwitch(TREES_KEY, SKI_DEFAULTS.trees))
   const [movingLifts, setMovingLifts] = useState(() => readSwitch(MOVING_KEY, SKI_DEFAULTS.movingLifts))
   const [skiersChosen, setSkiers] = useState(() => readSwitch(SKIERS_KEY, SKI_DEFAULTS.skiers))
-  const skiers = skiersChosen && !summer
   const [places, setPlaces] = useState(() => readSwitch(PLACES_KEY, SKI_DEFAULTS.places))
   const [floodlights, setFloodlights] = useState(() => readSwitch(FLOODLIGHTS_KEY, SKI_DEFAULTS.floodlights))
   const [snowfallChosen, setSnowfall] = useState(() => readSwitch(SNOWFALL_KEY, SKI_DEFAULTS.snowfall))
@@ -670,6 +669,9 @@ function SkiHillMap({
     setSharperTrees(on)
     writeSwitch(SHARPER_KEY, on)
   }, [])
+  const onTrailMap = show === 'trail' && !plan.picking
+  // Only where the hill stands up in 3D: the owner wants none on a flat map.
+  const skiersFit = !summer && !flat && !onTrailMap
   // On both maps' Layers panels; a Nordic hill has no lifts.
   const mapSwitches = [
     ...(movingLiftsOf(hill).length
@@ -688,20 +690,20 @@ function SkiHillMap({
           },
         ]
       : []),
-    ...(summer
-      ? []
-      : [
+    ...(skiersFit
+      ? [
           {
             id: 'skiers',
             label: 'Skiers',
             description: 'For show: made up, not who is there',
-            checked: skiers,
+            checked: skiersChosen,
             onCheckedChange: (on: boolean) => {
               setSkiers(on)
               writeSwitch(SKIERS_KEY, on)
             },
           },
-        ]),
+        ]
+      : []),
     ...(hill.places?.length
       ? [
           {
@@ -1285,7 +1287,6 @@ function SkiHillMap({
     )
 
   // A point is picked on the ground, so the ground map stands in while one is.
-  const onTrailMap = show === 'trail' && !plan.picking
   const trailButton = (
     <MapControlButton
       label="Trail map"
@@ -1365,17 +1366,12 @@ function SkiHillMap({
           ].join(', '),
     table: bare ? undefined : table,
   } satisfies Partial<ComponentProps<typeof MapSectionLayout>>
-  const ratingSwatch = ({ label }: { label: string }) => {
+  const ratingSwatch = ({ label, symbol }: LegendEntry) => {
+    if (symbol === 'no-go') return <RatingBadge rating="intermediate" closed />
     const rating = RATINGS.find((r) => r.label === label)
     return rating ? <RatingBadge rating={rating.id} /> : undefined
   }
-  const closedKey = report && (
-    <LegendItem
-      color={RATINGS[1].color}
-      swatch={<RatingBadge rating="intermediate" closed />}
-      label={`Closed on ${reportDate(report)}`}
-    />
-  )
+  const closedOn = report ? reportDate(report) : undefined
 
   if (onTrailMap)
     return (
@@ -1397,7 +1393,6 @@ function SkiHillMap({
               style={picture}
               light={pictureLight(look)}
               movingLifts={movingLifts}
-              skiers={skiers}
               places={places}
               floodlights={floodlights}
               snowfall={snowfall}
@@ -1462,9 +1457,13 @@ function SkiHillMap({
                     // Closed until asked for: the foot of the picture under it is the base, where the lifts start.
                     defaultCollapsed
                     className="md:max-h-[calc(100%-13rem)]"
+                    contentClassName="space-y-2"
                   >
-                    <LegendSections sections={skiLegend(shown, !!route, floodlights)} swatch={ratingSwatch} />
-                    {closedKey}
+                    <LegendSections
+                      sections={skiLegend(shown, !!route, floodlights, closedOn)}
+                      swatch={ratingSwatch}
+                      alignLabels
+                    />
                   </MapLegendPanel>
                 )
               }
@@ -1618,9 +1617,9 @@ function SkiHillMap({
           {places && <SkiPlaces hill={hill} onPicture={false} dark={look.dark || basemap === 'satellite'} />}
           {floodlights && <SkiFloodlights hill={hill} dark={look.dark || basemap === 'satellite'} />}
           {snowfall && <SkiSnowfall />}
-          {skiers && (
+          {skiersFit && skiersChosen && (
             <Suspense fallback={null}>
-              <SkiMapSkiers hill={hill} report={report} onPicture={false} />
+              <SkiMapSkiers hill={hill} report={report} />
             </Suspense>
           )}
           {movingLifts && movingLiftsOf(hill).length > 0 && (
@@ -1665,9 +1664,13 @@ function SkiHillMap({
               defaultCollapsed="mobile"
               // Clear of the map's own buttons above it, however short the window.
               className="md:max-h-[calc(100%-22.75rem)]"
+              contentClassName="space-y-2"
             >
-              <LegendSections sections={skiLegend(hill, !!route, floodlights)} swatch={ratingSwatch} />
-              {closedKey}
+              <LegendSections
+                sections={skiLegend(hill, !!route, floodlights, closedOn)}
+                swatch={ratingSwatch}
+                alignLabels
+              />
               {terrainKind && (
                 <SkiTerrainLegend
                   options={mapOptions}

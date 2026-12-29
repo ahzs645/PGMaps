@@ -19,6 +19,7 @@ export const groundOrder = [
   'pavers-15',
   'pavers0',
   'stone',
+  'chips',
   'old',
   'brick',
   'asphalt',

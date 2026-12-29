@@ -90,7 +90,11 @@ export function evened(
   lost: (point: EdgePoint) => boolean = () => false,
 ): [number, number][] {
   const runs: number[][] = []
-  pieces.forEach((_, i) => (joined(pieces, i) ? runs[runs.length - 1].push(i) : runs.push([i])))
+  // Where the ground beside one wall is a step over the ground beside the next, as at a retaining wall, each has a run
+  // of its own and both end at the lower one. The higher one would stand up as a spike.
+  const step = (i: number) => joined(pieces, i) && Math.abs(ground[i - 1][1] - ground[i][0]) >= STEP
+  const goesOn = (i: number) => joined(pieces, i) && !step(i)
+  pieces.forEach((_, i) => (goesOn(i) ? runs[runs.length - 1].push(i) : runs.push([i])))
   const out: [number, number][] = []
   for (const run of runs) {
     // Two readings at a corner, one beside each wall. The higher one holds.
@@ -107,6 +111,9 @@ export function evened(
       })
     const high = over(line, (some) => Math.max(...some))
     const even = over(high, (some) => some.reduce((sum, h) => sum + h, 0) / some.length)
+    const last = run[run.length - 1] + 1
+    if (step(run[0])) even[0] = Math.min(even[0], ground[run[0] - 1][1])
+    if (step(last)) even[run.length] = Math.min(even[run.length], ground[last][0])
     run.forEach((i, k) => (out[i] = [even[k], even[k + 1]]))
   }
   return out

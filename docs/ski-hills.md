@@ -264,11 +264,12 @@ Chairs, cabins and bars go round on the lifts, on the ground map and the trail m
 
 ### Other skiers
 
-Skiers come down the runs on both maps (`mapSkiers.ts`, `SkiMapSkiers.tsx`), as small figures in red, blue or gold jackets, and
-other people ski and ride lifts in the ride (`world/others.ts` in the game). They are made up. Nobody was counted, and the switch
-and the setting both say so.
+Skiers come down the runs on the ground map in 3D (`mapSkiers.ts`, `SkiMapSkiers.tsx`), as small figures in red, blue or gold
+jackets, and other people ski and ride lifts in the ride (`world/others.ts` in the game). They are made up. Nobody was counted,
+and the switch and the setting both say so.
 
-- On the maps, **Skiers** in the Layers panel turns them off (`pgmaps-ski-hills-skiers`; on by default). They keep off what
+- The owner wants none on a flat map: the ground map in **2D** and the painted trail map have neither the skiers nor their switch.
+- On the map in 3D, **Skiers** in the Layers panel turns them on (`pgmaps-ski-hills-skiers`; off by default, the owner's choice). They keep off what
   the resort's report says is closed. There is at most one to 60 m of run and one to 120 pixels of it on the screen, so from
   farther off fewer are drawn, always the same ones. They share the moving lifts' clock and their pauses (`useMovingMarks.ts`).
 - In the ride, **Other skiers** in Ride settings is A few, A busy day or None. They carve down every run but the glades, go up on
@@ -345,8 +346,7 @@ browser for each hill (`pgmaps-ski-hills-map-options-<hill>`): a hill's band mea
   _Elevation band (e.g. treeline)_, the custom filter named by its own values (_Steep N–E slopes_), _Low-angle
   terrain_ and _Sun and shade_ (now, or a time of day; the ground's shadows only). It lies over the glades and the
   groomed snow and under the slow zones, trees, lines and names (`SKI_TERRAIN_BELOW`), and is only mounted while a
-  kind is chosen. Its key is in the legend with what it is not: not an avalanche forecast, and no substitute for
-  avalanche training.
+  kind is chosen. Its key is in the legend, without a note under it (the owner's choice, 29 December 2026).
 - **The elevation band** starts at the hill's own (`terrainBand` in `hills.ts`): Revelstoke about the alpine, 1,900
   to 2,350 m; Hart, 50 m high and far below any treeline, its whole height (700 to 775 m). Both are approximate,
   read from the hill's heights, not surveyed. The legend names the band while it is the hill's.
@@ -693,7 +693,7 @@ for choosing a launch hill, finding a run and managing saved hills.
 | Named peaks; a day's track replayed; saving a picture     | On both maps                                                                                | Named peaks in the hosted map only; no replay or picture                                                   |
 | Lights after dark and cabins in the ride                  | Ride settings                                                                               | The same lights, with the usual cabins. No choices                                                         |
 | Floodlights on the map                                   | **Layers → Floodlights**, on both maps                                                      | In the ride only                                                                                          |
-| Other skiers, made up                                     | **Layers → Skiers** on both maps; **Other skiers** in ride settings                         | A few, in the ride only                                                                                    |
+| Other skiers, made up                                     | **Layers → Skiers** on the map in 3D; **Other skiers** in ride settings                     | A few, in the ride only                                                                                    |
 | Lakes, forest, roads and place names around the hill      | Basemap                                                                                     | Online, with **… → Lakes, forest and roads nearby**. A saved hill keeps its mountains without a connection |
 | Ski or snowboard                                          | Start a free ride or choose a run                                                           | The same rides with touch controls, online or from a saved copy                                            |
 | 3D terrain and trees                                      | GL JS and the game's standing trees                                                         | Native Metal by default on iOS. The in-app online map provides backup 3D                                   |

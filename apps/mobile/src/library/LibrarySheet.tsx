@@ -1,9 +1,14 @@
+import { draftSeed } from '@/lib/library/trailDraft'
+import type { useTracking } from '../location/Tracking'
+import { FieldHikeTools } from './HikeTools'
+import { Hikes, ManualTrail, useFieldHikes, type ManualSeed, type DrawTrail } from './Hikes'
 import { Trails, TrailActions } from './Trails'
 import {
   hasTrails,
   isViewpoint,
   toggleViewpointTags,
   trailCoverage,
+  restrictedReturn,
   trailPlaces,
   trailSummary,
   VIEWPOINT,
@@ -43,6 +48,7 @@ import type { useDownloads } from '../offline/useDownloads'
 import { streetsAround } from '@/lib/trips/offline'
 import {
   exportLibraryGpx,
+  exportLibraryGeoJson,
   pickLibraryFile,
   readLibraryAddress,
   shareLibraryFile,
@@ -57,16 +63,25 @@ import { useLibrary } from './useLibrary'
 import { ProfileSummary } from '../components/ProfileSummary'
 import { useTheme } from '../components/theme'
 
-type View = { screen: 'home' } | { screen: 'item'; id: string } | { screen: 'list'; id: string } | { screen: 'import' }
+type View =
+  | { screen: 'hikes' }
+  | { screen: 'manual'; original?: LibraryContent; seed: ManualSeed }
+  | { screen: 'home' }
+  | { screen: 'item'; id: string }
+  | { screen: 'list'; id: string }
+  | { screen: 'import' }
 
 type Downloads = Pick<ReturnType<typeof useDownloads>, 'areas' | 'start' | 'progress' | 'jobName' | 'cancel'>
 
 interface Props {
+  tracking: ReturnType<typeof useTracking>
+  drawTrail: DrawTrail
   trails: boolean
   setTrails(value: boolean): void
   visible: boolean
   onClose(): void
   /** `[lng, lat]` of the phone, for the Nearest sort. */
+  mapBounds: () => Promise<number[] | undefined>
   near?: [number, number]
   /** A shared list from the inbox, waiting for its preview. */
   pending: PendingImport | null
@@ -92,7 +107,7 @@ export function describeItem(
   if (stats) {
     parts.push((stats.lengthMetres / 1000).toFixed(stats.lengthMetres < 10_000 ? 2 : 1) + ' km')
     if (stats.gainMetres !== null) parts.push('↑ ' + Math.round(stats.gainMetres) + ' m')
-    const time = formatDuration(stats.hours)
+    const time = stats.heights === 'none' ? '' : formatDuration(stats.hours)
     if (time) parts.push(time + (stats.heights === 'none' ? ' on the flat' : ''))
   }
   if (item.tags.length) parts.push(item.tags.join(', '))
@@ -127,6 +142,7 @@ export function LibrarySheet(props: Props) {
       Alert.alert('Library', (e as Error).message)
     }
   }
+  const hikes = useFieldHikes(view.screen === 'hikes')
   const back = () => setView({ screen: 'home' })
   const show = (items: readonly LibraryContent[], title: string) => {
     props.onShow(libraryMapData(items, title))
@@ -145,20 +161,26 @@ export function LibrarySheet(props: Props) {
 
   const search = useSheetSearch('')
   const [text, setText] = useState('')
+  const editor = (original?: LibraryContent) => setView({ screen: 'manual', original, seed: draftSeed(original) })
+  const actions = { run, store, show, back, open: (id: string) => setView({ screen: 'item', id }) }
   const title =
-    view.screen === 'import'
-      ? incoming?.kind === 'file' && /\.gpx$/i.test(incoming.name)
-        ? 'Trail preview'
-        : 'Shared list'
-      : view.screen === 'item'
-        ? props.trails
-          ? 'Trail details'
-          : 'Library item'
-        : view.screen === 'list'
-          ? 'List'
-          : props.trails
-            ? 'Trails'
-            : 'Library'
+    view.screen === 'hikes'
+      ? 'BC hikes'
+      : view.screen === 'manual'
+        ? 'Manual entry'
+        : view.screen === 'import'
+          ? incoming?.kind === 'file' && /\.gpx$/i.test(incoming.name)
+            ? 'Trail preview'
+            : 'Shared list'
+          : view.screen === 'item'
+            ? props.trails
+              ? 'Trail details'
+              : 'Library item'
+            : view.screen === 'list'
+              ? 'List'
+              : props.trails
+                ? 'Trails'
+                : 'Library'
   return (
     <Sheet
       visible={props.visible}
@@ -176,6 +198,15 @@ export function LibrarySheet(props: Props) {
           }
         : {})}
     >
+      {view.screen === 'home' &&
+      props.tracking.session?.walk?.library &&
+      records?.items.some((i) => i.id === props.tracking.session?.walk?.library?.id) ? (
+        <FieldGroup.Section title="Background GPS">
+          <ListItem onPress={() => setView({ screen: 'item', id: props.tracking.session!.walk!.library!.id })}>
+            {(props.tracking.session.stopped ? 'Paused · ' : 'Recording · ') + props.tracking.session.walk.name}
+          </ListItem>
+        </FieldGroup.Section>
+      ) : null}
       {error ? (
         <FieldGroup.Section>
           <Text>{error}</Text>
@@ -184,6 +215,24 @@ export function LibrarySheet(props: Props) {
         <FieldGroup.Section>
           <Text>Opening the library…</Text>
         </FieldGroup.Section>
+      ) : view.screen === 'hikes' ? (
+        <Hikes
+          state={hikes}
+          mapBounds={props.mapBounds}
+          {...actions}
+          rate={props.rate}
+          edit={editor}
+          openList={(id) => setView({ screen: 'list', id })}
+        />
+      ) : view.screen === 'manual' ? (
+        <ManualTrail
+          {...actions}
+          draw={props.drawTrail}
+          seed={view.seed}
+          remember={(seed) => setView({ ...view, seed })}
+          original={view.original}
+          near={props.near}
+        />
       ) : view.screen === 'import' && incoming ? (
         <ImportView
           store={store}
@@ -200,6 +249,8 @@ export function LibrarySheet(props: Props) {
         />
       ) : view.screen === 'item' ? (
         <ItemView
+          tracking={props.tracking}
+          edit={editor}
           rate={props.rate}
           key={view.id}
           trails={props.trails}
@@ -230,6 +281,11 @@ export function LibrarySheet(props: Props) {
         />
       ) : (
         <HomeView
+          discover={() => {
+            hikes.choose()
+            setView({ screen: 'hikes' })
+          }}
+          manual={() => editor()}
           trails={props.trails}
           toggleTrails={() => props.setTrails(!props.trails)}
           loading={loading}
@@ -276,6 +332,8 @@ export function LibrarySheet(props: Props) {
 type Run = (job: () => Promise<string | void>) => Promise<void>
 
 function HomeView(props: {
+  discover(): void
+  manual(): void
   trails: boolean
   toggleTrails(): void
   loading: boolean
@@ -346,6 +404,14 @@ function HomeView(props: {
   if (props.trails)
     return (
       <>
+        <FieldGroup.Section>
+          <ListItem testID="discover-hikes" leading={<RowIcon name={ROW_ICONS.trail} />} onPress={props.discover}>
+            Discover BC hikes
+          </ListItem>
+          <ListItem testID="manual-trail" leading={<RowIcon name={ROW_ICONS.add} />} onPress={props.manual}>
+            Create manually
+          </ListItem>
+        </FieldGroup.Section>
         {imports}
         <Trails records={records} text={props.text} open={props.openItem} />
         <FieldGroup.Section>
@@ -537,6 +603,8 @@ function FolderPicker(props: {
 }
 
 function ItemView(props: {
+  tracking: Props['tracking']
+  edit(item: LibraryContent): void
   trails: boolean
   near?: [number, number]
   downloads: Downloads
@@ -571,6 +639,7 @@ function ItemView(props: {
       </FieldGroup.Section>
     )
   const stats = itemStats(item, 'hike', { rate: props.rate })
+  const tripStreets = stats ? streetsAround(trailCoverage(item)) : null
   const inLists = records.lists.filter((l) => l.itemIds.includes(item.id))
   const dirty = title !== item.title || notes !== item.notes
   return (
@@ -579,9 +648,26 @@ function ItemView(props: {
         <ListItem testID="library-back" onPress={props.back}>
           {props.trails ? 'Back to trails' : 'Back to the library'}
         </ListItem>
+        {props.trails &&
+        !restrictedReturn(item) &&
+        (item.geometry?.type === 'LineString' || item.kind === 'waypoint') ? (
+          <ListItem testID="trail-edit" onPress={() => props.edit(item)}>
+            Edit a copy
+          </ListItem>
+        ) : null}
       </FieldGroup.Section>
       {stats ? (
         <>
+          <FieldHikeTools
+            tracking={props.tracking}
+            key={item.id}
+            item={item}
+            stats={stats}
+            store={store}
+            records={records}
+            run={run}
+            streets={!!tripStreets && !!savedTripMap(props.downloads.areas, tripStreets)}
+          />
           <TrailActions item={item} places={places} near={props.near} store={store} show={props.show} run={run} />
           <OfflineMap
             name={itemLabel(item)}
@@ -602,6 +688,9 @@ function ItemView(props: {
               onPress={() => void run(() => exportLibraryGpx([item], itemLabel(item), privacy))}
             >
               Export GPX…
+            </ListItem>
+            <ListItem onPress={() => void run(() => exportLibraryGeoJson(onMap, itemLabel(item), privacy))}>
+              Export GeoJSON with places…
             </ListItem>
             {places.length ? (
               <ListItem
@@ -855,13 +944,18 @@ function ListView(props: {
           </ListItem>
         ) : null}
         {items.length ? (
-          <ListItem
-            testID="library-list-gpx"
-            leading={<RowIcon name={ROW_ICONS.share} />}
-            onPress={() => void run(() => exportLibraryGpx(items, list.name, privacy))}
-          >
-            Export GPX…
-          </ListItem>
+          <>
+            <ListItem
+              testID="library-list-gpx"
+              leading={<RowIcon name={ROW_ICONS.share} />}
+              onPress={() => void run(() => exportLibraryGpx(items, list.name, privacy))}
+            >
+              Export GPX…
+            </ListItem>
+            <ListItem onPress={() => void run(() => exportLibraryGeoJson(items, list.name, privacy))}>
+              Export GeoJSON…
+            </ListItem>
+          </>
         ) : null}
         <ListItem
           testID="library-list-share"
@@ -1088,7 +1182,8 @@ const noScrub = async () => {}
  */
 function useEstimate(item: LibraryItem, own: ItemStats) {
   const key = item.contentHash
-  const wanted = own.heights === 'none'
+  const [requested, request] = useState('')
+  const wanted = own.heights === 'none' && requested === key
   const [state, setState] = useState<{ key: string; error?: string }>()
   useEffect(() => {
     if (!wanted || sampledHeights.has(key)) return
@@ -1108,18 +1203,22 @@ function useEstimate(item: LibraryItem, own: ItemStats) {
   const sampled = wanted ? sampledHeights.get(key) : undefined
   return {
     sampled,
+    estimate: () => request(key),
     estimating: wanted && !sampled && state?.key !== key,
     error: state?.key === key ? state.error : undefined,
   }
 }
 
 function ItemStatsSection({ item, stats: own, rate }: { item: LibraryItem; stats: ItemStats; rate?: PersonalRates }) {
-  const { sampled, estimating, error } = useEstimate(item, own)
+  const { sampled, estimating, error, estimate } = useEstimate(item, own)
   const stats = sampled ? estimatedStats(sampled, own.activity, { rate }) : own
   const samples = stats.heights === 'none' ? null : evenElevations(stats.profile, 80)
   const climbed = stats.gainMetres !== null && stats.lossMetres !== null
   return (
     <FieldGroup.Section title="Distance and time">
+      {stats.heights === 'none' && !estimating ? (
+        <ListItem onPress={estimate}>Estimate heights · send line to Open-Meteo</ListItem>
+      ) : null}
       <ProfileSummary
         stats={[
           ['Distance', (stats.lengthMetres / 1000).toFixed(2) + ' km'],
@@ -1129,7 +1228,7 @@ function ItemStatsSection({ item, stats: own, rate }: { item: LibraryItem; stats
                 ['Descent', Math.round(stats.lossMetres!) + ' m'],
               ] as const)
             : []),
-          ['Hiking time', formatDuration(stats.hours) || '—'],
+          ['Hiking time', stats.heights === 'none' ? 'Unknown' : formatDuration(stats.hours) || '—'],
         ]}
         chart={
           samples
@@ -1155,7 +1254,7 @@ function ItemStatsSection({ item, stats: own, rate }: { item: LibraryItem; stats
                   '. An estimate without breaks or conditions.'
                 : 'This line has no heights' +
                   (error ? ' and none could be read (' + error + ')' : '') +
-                  ', so the time is on the flat.') +
+                  '. Time unavailable without elevation.') +
             (stats.personal
               ? ' Hiking time uses your accepted Munter rate (Measurements, Personal Munter rates).'
               : ' Hiking time by the Munter method.')}

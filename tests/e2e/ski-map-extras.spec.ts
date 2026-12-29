@@ -68,6 +68,35 @@ test('sunset and falling snow are chosen in the Layers panel', async ({ page }) 
   await expect(page.getByLabel(/Peaks and places/)).toBeChecked()
 })
 
+test('the made-up skiers are off until asked for, and on the map in 3D only', async ({ page }) => {
+  await page.route('https://**', (route) =>
+    new URL(route.request().url()).hostname === 'basemaps.cartocdn.com'
+      ? route.fulfill({
+          json: { version: 8, sources: {}, layers: [], glyphs: 'https://x.invalid/{fontstack}/{range}.pbf' },
+        })
+      : route.abort(),
+  )
+  const switches = async (count: number) => {
+    const control = page.locator('[data-map-layers-control]')
+    await control.getByRole('button', { name: 'Layers', exact: true }).click()
+    await expect(control.getByLabel('Moving lifts')).toBeVisible()
+    await expect(control.getByLabel(/^Skiers/)).toHaveCount(count)
+    if (count) {
+      await expect(control.getByLabel(/^Skiers/)).not.toBeChecked()
+      await control.getByLabel(/^Skiers/).check()
+    }
+    await page.keyboard.press('Escape')
+    await expect(control).toHaveAttribute('data-state', 'closed')
+  }
+  await page.goto('/dev/ski-hills?hill=hart')
+  await switches(1)
+  await page.getByTestId('ski-view-toggle').click()
+  await expect(page).toHaveURL(/view=2d/)
+  await switches(0)
+  await trailMap(page, 'hart')
+  await switches(0)
+})
+
 test('a GPX track is read, replayed on the map and removed', async ({ page }) => {
   const hill = JSON.parse(readFileSync('src/pages/dev-ski-hills/data/hart.json', 'utf8')) as SkiHill
   const lift = hill.lifts.find(({ kind, runs }) => kind !== 'carpet' && runs.length)!

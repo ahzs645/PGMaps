@@ -180,8 +180,9 @@ export function TrafficSources({ db }: { db: Database }) {
         <section className="space-y-2 rounded-lg border bg-muted/30 p-3">
           <h2 className="font-semibold">Traffic database</h2>
           <p>
-            Download the SQLite file used by all six views (about 104 MB). Survey coverage and exceptions are in
-            survey_imports and import_notes.
+            Download the SQLite file used by all six views. See survey_reviews for checks on 204 irregular archives and
+            six scans. The reviewed_counts and detector_readings views include measurements that do not fit the map,
+            such as lane queues and bridge crossings.
           </p>
           <Button size="sm" onClick={() => downloadDatabase(db)}>
             <Download className="size-4" />

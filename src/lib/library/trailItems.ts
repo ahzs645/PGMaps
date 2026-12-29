@@ -68,9 +68,20 @@ export function trailRows(items: readonly LibraryItem[], text: string, filter: s
   })
 }
 
+export function restrictedReturn(item: Pick<LibraryContent, 'tags' | 'notes' | 'trail' | 'title'>) {
+  return (
+    item.trail?.oneWay ||
+    /One way\. Check the return via ([^\n]+)/i.exec(item.notes)?.[1]?.replace(/\.$/, '') ||
+    (item.tags.includes('one-way') || /^Grouse Grind$/i.test(item.title)
+      ? 'Check the approved return with the operator'
+      : undefined)
+  )
+}
+
 /** Make a separate planned route by retracing the same path. Never bridge the
  * two endpoints or invent a GPS recording of a return trip. */
 export function returnRoute(item: LibraryContent): LibraryItemInput | undefined {
+  if (restrictedReturn(item)) return
   const line = itemLine(item)
   if (
     !line ||
@@ -78,12 +89,23 @@ export function returnRoute(item: LibraryContent): LibraryItemInput | undefined 
     trailShape(line.points, line.distances) !== 'Point to point'
   )
     return
+  const terrain = item.trail?.terrain
+  const roundTrip = terrain
+    ? {
+        ...terrain,
+        metres: 2 * terrain.metres,
+        gain: terrain.gain + terrain.loss,
+        loss: terrain.gain + terrain.loss,
+        profile: [...terrain.profile, ...terrain.profile.slice(0, -1).reverse()],
+      }
+    : undefined
   return {
     kind: 'route',
+    ...(roundTrip ? { trail: { terrain: roundTrip, area: item.trail?.area, ref: item.trail?.ref } } : {}),
     title: 'Out and back · ' + itemLabel(item),
     geometry: { type: 'LineString', coordinates: outAndBack(line.points) },
     tags: trailShapeTags(item.tags, 'Out and back'),
-    notes: item.notes,
+    notes: item.trail?.terrain ? 'Retraces the original line. Verify return access before leaving.' : item.notes,
     colour: item.colour,
     source: item.source,
   }
@@ -96,6 +118,38 @@ export function trailPlaces(item: LibraryItem, records: LibraryRecords) {
   if (!bounds || item.geometry?.type !== 'LineString') return []
   const [x, y] = item.geometry.coordinates[0]
   const ids = new Set(records.lists.filter((list) => list.itemIds.includes(item.id)).flatMap((list) => list.itemIds))
+  const stops = item.trail?.stops
+  if (stops) {
+    const waypoints = new Map(
+      records.items
+        .filter((p) => ids.has(p.id) && p.geometry?.type === 'Point')
+        .map((p) => [JSON.stringify([p.title, p.geometry?.coordinates]), p]),
+    )
+    const linked = stops.flatMap(([type, name, km, point]) => {
+      const p = waypoints.get(JSON.stringify([name, point]))
+      return p
+        ? [
+            {
+              ...p,
+              notes: [type, km == null ? '' : km + ' km from the start of ' + item.title].filter(Boolean).join(' · '),
+            },
+          ]
+        : []
+    })
+    const seen = new Set(linked.map((p) => p.id))
+    return [
+      ...linked,
+      ...records.items.filter(
+        (p) =>
+          !seen.has(p.id) &&
+          isViewpoint(p) &&
+          !p.tags.includes('hiker atlas') &&
+          !p.source?.attribution?.includes('Hiker Atlas') &&
+          p.geometry?.type === 'Point' &&
+          distanceMetres([p.geometry.coordinates[0], p.geometry.coordinates[1]], item.geometry) <= TRAIL_PLACE_METRES,
+      ),
+    ]
+  }
   return records.items.filter((p) => {
     if (p.kind !== 'waypoint' || p.geometry?.type !== 'Point' || (!ids.has(p.id) && !isViewpoint(p))) return false
     const [lng, lat] = p.geometry.coordinates

@@ -1,3 +1,4 @@
+import { LegendColumnSwatch } from '@/components/ui/legend-sections'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type * as maplibregl from 'maplibre-gl'
 import { useMap } from '@/components/ui/map'
@@ -399,13 +400,14 @@ export function AvalancheHillSummary({
 export function SkiAvalancheLegend() {
   return (
     <>
-      <MapLegendSection
-        className="mt-1.5 border-t border-border pt-1.5"
-        title="Avalanche forecast"
-        description="Highest danger today, by Avalanche Canada"
-      >
+      <MapLegendSection title="Avalanche forecast" description="Highest danger today, by Avalanche Canada">
         {DANGER_LEGEND.map((level) => (
-          <LegendItem key={level.value} swatchShape="square" color={level.colour} label={level.label} />
+          <LegendItem
+            key={level.value}
+            color={level.colour}
+            label={level.label}
+            swatch={<LegendColumnSwatch entry={{ label: level.label, color: level.colour }} />}
+          />
         ))}
       </MapLegendSection>
       <MapLegendNote className="max-w-64 px-0">
