@@ -1,9 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { awayFrom, beam, fromHall, hallFaces, limb, raisedWalls, toHall, type Face, type Hall } from './hallFrames'
+import {
+  arc,
+  awayFrom,
+  beam,
+  covers,
+  fromHall,
+  hallFaces,
+  limb,
+  raisedWalls,
+  seatsOf,
+  toHall,
+  type Face,
+  type Hall,
+} from './hallFrames'
 import { eyeOf, hallRise, planOf } from './hallMesh'
 import { halls } from './indoorMaterials'
 import { palette } from './indoorPalette'
 import type { Frame } from './mapFloors'
+import { seatedFloors } from './presentation'
 
 const hall = (parts: Hall['parts'], more: Partial<Hall> = {}): Hall => ({
   id: 'test',
@@ -109,6 +123,61 @@ describe('The parts of a hall', () => {
     const corners = hallFaces(hall(parts), '1').flatMap((face) => face.corners)
     expect(corners.every(([, u]) => Math.abs(u - 2) < 0.06)).toBe(true)
     expect(new Set(corners.map(([t]) => Math.round(t * 2) / 2))).toEqual(new Set([1.5, 2.5]))
+  })
+
+  it('make a block between two arcs, with its faces outwards', () => {
+    const faces = arc([4, 5, -20, 10, 1, 2])
+    // Ten pieces of three degrees, each with four sides, and the two ends.
+    expect(faces).toHaveLength(10 * 4 + 2)
+    for (const { corners, normal, place } of faces) {
+      const [t, u, h] = [0, 1, 2].map((k) => corners.reduce((sum, c) => sum + c[k], 0) / corners.length)
+      const angle = Math.atan2(u, t)
+      const from = [t - 4.5 * Math.cos(angle), u - 4.5 * Math.sin(angle), h - 1.5]
+      const about = Math.abs(normal[2]) + Math.abs(normal[0] * Math.cos(angle) + normal[1] * Math.sin(angle))
+      // An end looks along the arc.
+      if (about > 0.5) expect(from.reduce((sum, v, k) => sum + v * normal[k], 0)).toBeGreaterThan(0.4)
+      else expect(Math.sign(normal[0] * -Math.sin(angle) + normal[1] * Math.cos(angle))).toBe(angle > -0.1 ? 1 : -1)
+      expect(place.flat().every(Number.isFinite)).toBe(true)
+    }
+    // A sheet has no edges.
+    expect(arc([4, 5, 0, 3, 1, 1]).every(({ normal }) => normal[2])).toBe(true)
+  })
+
+  it('stand on every seat, looking at the middle, or on the last of each row', () => {
+    const seats = [
+      [5, 1, -30, 30, 4],
+      [6, 2, 0, 20, 2],
+    ]
+    const post = (seat: 'each' | 'end') =>
+      hallFaces(hall([{ ...known, shape: 'box', seat, boxes: [[0.1, 0.3, 0.4, 0.5, 0, 1]] }], { seats }), '1')
+    expect(post('each')).toHaveLength(6 * 6)
+    expect(post('end')).toHaveLength(2 * 6)
+    for (const { at, ahead } of seatsOf({ seats }))
+      expect(at[0] * ahead[1] - at[1] * ahead[0], 'to the middle').toBeCloseTo(0)
+    // It is ahead of the seat, on the side where the angle grows.
+    const last = [22.5, 15].map((degrees) => (degrees * Math.PI) / 180)
+    for (const { corners } of post('end'))
+      for (const [t, u] of corners) {
+        const row = Math.hypot(t, u) > 5 ? 1 : 0
+        expect(Math.hypot(t, u)).toBeLessThan([5, 6][row])
+        expect(Math.atan2(u, t)).toBeGreaterThan(last[row])
+      }
+  })
+
+  it('leave what is outside their outline', () => {
+    const round = hall([], {
+      outline: [
+        [0, 0],
+        [4, 0],
+        [0, 4],
+      ],
+    })
+    const area = [0, 4, 0, 4]
+    expect([covers(round, area, [1, 1]), covers(round, area, [3, 3]), covers(hall([]), area, [3, 3])]).toEqual([
+      true,
+      false,
+      true,
+    ])
   })
 
   it('know how far a place is from a railing', () => {
@@ -273,9 +342,44 @@ describe('The halls of the campus', () => {
     }
   })
 
+  it('seat the Canfor Theatre on its rows, clear of the aisles', () => {
+    const theatre = halls.filter(({ id }) => id.endsWith('canfor-theatre'))
+    const seated = theatre.filter(({ seats }) => seats)
+    expect(seated.map(({ shows }) => shows)).toEqual([['seats', 'tablets'], ['seats'], ['tablets']])
+    // The same seats, whichever way their tablets are.
+    for (const one of seated) expect(one.seats).toEqual(seated[0].seats)
+    const [{ seats = [] }] = seated
+    expect(seats).toHaveLength(3 * 10)
+    expect(seatsOf(seated[0])).toHaveLength(312)
+    const steps = named('steps-canfor-theatre').parts.find(({ what }) => what.startsWith('Half steps'))
+    if (steps?.shape !== 'arc') throw Error('no steps')
+    for (const [r, h, from, to, count] of seats) {
+      // Ten rows that go up by 0.41 m, 1.15 m apart.
+      const row = Math.round((r - 8.13) / 1.15)
+      expect(r).toBeCloseTo(8.13 + 1.15 * row, 2)
+      expect(h).toBeCloseTo(5.027 + 0.41 * row, 2)
+      // Seats are half a metre wide or a little more.
+      const wide = (((to - from) / count) * Math.PI * r) / 180
+      expect(wide).toBeGreaterThan(0.48)
+      expect(wide).toBeLessThan(0.68)
+      for (const [r0, r1, a0, a1] of steps.pieces)
+        if (r1 > r - 0.4 && r0 < r + 0.4) expect(a1 <= from || a0 >= to, `row ${row + 1}`).toBe(true)
+    }
+  })
+
+  it('have their seats on the floors that offer them', () => {
+    expect(new Set(halls.filter(({ seats }) => seats).flatMap(({ floors }) => Object.keys(floors)))).toEqual(
+      seatedFloors,
+    )
+  })
+
   it('stay small', () => {
+    // All 312 seats together come to twice as much as a hall.
     for (const one of halls)
       for (const floor of Object.keys(one.floors))
-        expect(hallFaces(one, floor).reduce((sum, f) => sum + 3 * (f.corners.length - 2), 0)).toBeLessThan(30_000)
+        expect(
+          hallFaces(one, floor).reduce((sum, f) => sum + 3 * (f.corners.length - 2), 0),
+          one.id,
+        ).toBeLessThan(one.seats ? 60_000 : 30_000)
   })
 })

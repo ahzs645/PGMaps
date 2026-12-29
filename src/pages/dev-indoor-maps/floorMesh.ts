@@ -1,6 +1,7 @@
 import type { DisplayFloor } from './mapFloors'
 import { eyeOf } from './behindBuildings'
 import type { FloorSurround } from './floorSurround'
+import type { Theatre } from './hallFrames'
 import { floorPoint, roomAt } from './roomAreas'
 
 /** The floor's vertex shader. `declare` and `also` add what another look of the same floor takes. */
@@ -35,6 +36,8 @@ export interface FloorView {
   depth: [number, number, number, number]
   alpha: number
   focus?: FloorFocus
+  /** What of the lecture theatres shows. */
+  theatre: Theatre
 }
 
 /** Another look for the same floor: its real materials (`indoorMaterials.ts`), which load only when chosen. */
@@ -208,7 +211,7 @@ export function floorMesh(
       projection: ArrayLike<number>,
       offset: number,
       alpha: number,
-      steps: boolean,
+      theatre: Theatre,
       tilted = false,
       standing?: Float32Array,
       focus?: FloorFocus,
@@ -290,14 +293,14 @@ export function floorMesh(
         gl.colorMask(true, true, true, true)
       }
       draw(depth, common)
-      if (steps && indices.length > plain) draw(plain, indices.length)
+      if (theatre !== 'flat' && indices.length > plain) draw(plain, indices.length)
       else draw(common, plain)
       if (gpu.standing) {
         gl.bindVertexArray(gpu.standing.vao)
         gl.drawArrays(gl.TRIANGLES, 0, gpu.standing.from.length / 6)
       }
       gl.bindVertexArray(null)
-      gpu.halls?.draw(gl, { matrix, depth: planes, alpha, focus })
+      gpu.halls?.draw(gl, { matrix, depth: planes, alpha, focus, theatre })
     },
     dispose(gl: WebGL2RenderingContext) {
       if (!gpu) return

@@ -6,10 +6,12 @@ import * as THREE from 'three'
 import type { ResolvedLight } from '@/lib/engines/conditions'
 import { GROUND_PERIOD, groundTile, type GroundKind } from '../groundTextures'
 import { patternShader } from '../materialPatterns'
+import type { Theatre } from '../hallFrames'
 import { groundColour } from './outdoors'
 import type { Footprint } from './footprint'
 import { lampsBeside, lampsBurn, lampStrength, LAMP_COLOUR, LAMP_FIELDS, LAMP_REACH, LOW_LAMP } from './lamps'
 import { dropAt, type OutdoorsDrop } from './outdoorsDrop'
+import { seatShows } from './seats'
 import type { Solid } from './solid'
 import type { Looking } from './walker'
 import { drawnAs } from './trees'
@@ -409,6 +411,7 @@ export function createWalkStage(
       mesh.castShadow = !ground && !clear
       mesh.receiveShadow = true
       group.add(mesh)
+      if (group === inside) mesh.name = solid.id
       if (group === outside && solid.id.startsWith('building-')) {
         mesh.name = solid.id
         shut.push(mesh)
@@ -466,6 +469,10 @@ export function createWalkStage(
   let rooms: { parts: readonly Solid[]; hides: string; drop: OutdoorsDrop; covered: Footprint } | undefined
   let far: { plain: THREE.Material; ground: THREE.Material; target: THREE.WebGLRenderTarget } | undefined
   let used: { dispose: () => void }[] = []
+  let theatre: Theatre = 'seats'
+  const seat = () => {
+    for (const mesh of inside.children) mesh.visible = seatShows(mesh.name, theatre)
+  }
   /** Puts the outdoors at the height it has for a viewer on this floor, and tells that height. */
   const setDown = (eye: Looking['eye']) =>
     (outside.position.y = yard.position.y = rooms ? -dropAt(rooms.drop, eye[0], eye[2]) : 0)
@@ -494,7 +501,15 @@ export function createWalkStage(
       }
       if (!next) outside.position.y = yard.position.y = 0
       for (const mesh of shut) mesh.visible = mesh.name !== next?.hides
+      seat()
       burn()
+      shadedAt = undefined
+    },
+    /** Whether the seats of a theatre are there, and how their tablets are. */
+    theatre(next: Theatre) {
+      if (next === theatre) return
+      theatre = next
+      seat()
       shadedAt = undefined
     },
     /** `fov` is the lens, degrees from top to bottom, for a view that has one of its own. */

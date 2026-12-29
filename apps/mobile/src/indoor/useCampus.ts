@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ARRIVE_AFTER } from '@/pages/dev-indoor-maps/stepCamera'
 import type { NetworkSlopes } from '@/pages/dev-indoor-maps/campusGround'
+import type { Theatre } from '@/pages/dev-indoor-maps/hallFrames'
 import { lowerHall } from '@/pages/dev-indoor-maps/lowerFloors'
 import { exactModelNumber, type ModelRoom } from '@/pages/dev-indoor-maps/modelNumbers'
 import { DEFAULT_INDOOR_VIEW } from '@/pages/dev-indoor-maps/presentation'
@@ -42,7 +43,7 @@ export function useCampus(link: IndoorLink | undefined, dark: boolean) {
   const [webMesh, setWebMesh] = useState(false)
   const [exterior, setExterior] = useState(false)
   const [inspection, inspect] = useState<string>()
-  const [theatre, setTheatre] = useState(false)
+  const [theatre, setTheatre] = useState<Theatre>('flat')
   const [rendered, setRendered] = useState<Level | null>(null)
   const [manualDrawing, preferDrawing] = useState(false)
   const [failedFloor, unavailable] = useState<Level>()

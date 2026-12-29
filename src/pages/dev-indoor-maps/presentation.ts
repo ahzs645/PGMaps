@@ -328,3 +328,6 @@ export const pathTypes = [
   { kind: 'entrances', label: 'Entrances', colour: ['#0f766e', '#5eead4'] },
   { kind: 'alternate', label: 'Alternates', colour: ['#be185d', '#f9a8d4'] },
 ] as const
+
+/** The floors whose lecture theatre has seats, which need its real materials (`seats` in `indoor-halls.json`). */
+export const seatedFloors: ReadonlySet<string> = new Set(['2', '3'])

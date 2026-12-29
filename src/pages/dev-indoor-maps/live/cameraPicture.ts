@@ -168,7 +168,7 @@ export function cameraStudio(canvas: HTMLCanvasElement, scene: FloorScene) {
     gl!.viewport(0, 0, width, height)
     gl!.clearColor(0.74, 0.76, 0.76, 1)
     gl!.clear(gl!.COLOR_BUFFER_BIT)
-    mesh.draw(gl!, matrix, 0, 1, false, false, new Float32Array(out))
+    mesh.draw(gl!, matrix, 0, 1, 'flat', false, new Float32Array(out))
   }
   return {
     draw,

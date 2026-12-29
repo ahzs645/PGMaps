@@ -35,7 +35,9 @@ import type { Indoors } from './indoor.worker'
 import type { IndoorWay } from './indoorWays'
 import { standsAt } from './storeys'
 import { drawnSpot } from './venueFrames'
+import type { Theatre } from '../hallFrames'
 import { storeyName, venueOf, type Storey } from '../mapFloors'
+import { TheatreSeats } from '../TheatreSeats'
 import { looking, standing, stepped, turned, type Looking, type Walker } from './walker'
 import type { World } from './world'
 
@@ -124,6 +126,8 @@ export default function WalkView() {
   /** Has the stages show where the viewer is now. */
   const arrange = useRef<() => void>(undefined)
   const [inside, setInsideOf] = useState<Storey>()
+  const [theatre, setTheatre] = useState<Theatre>('seats')
+  const seats = useRef(theatre)
   const goOutside = useCallback(
     (to: (feet: ReturnType<typeof footing>, world: World) => Walker) => {
       if (!world || !feet) return
@@ -208,6 +212,7 @@ export default function WalkView() {
         own = undefined
       }
       own?.show(rooms)
+      own?.theatre(seats.current)
       engineBox.classList.toggle('invisible', needed)
       stages.current = [own, ready && needed ? undefined : engine].filter((stage) => !!stage)
       for (const stage of stages.current) stage.light(lit.current)
@@ -381,6 +386,16 @@ export default function WalkView() {
                 </option>
               ))}
             </SelectField>
+            {inside && indoors?.parts.some(({ id }) => id === 'seats') && (
+              <TheatreSeats
+                value={theatre}
+                onChange={(next) => {
+                  seats.current = next
+                  setTheatre(next)
+                  arrange.current?.()
+                }}
+              />
+            )}
             <ConditionsFields
               value={conditions}
               onChange={setConditions}

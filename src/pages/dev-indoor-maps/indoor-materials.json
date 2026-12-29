@@ -680,6 +680,57 @@
       "dark": "#2b2e33",
       "pattern": "plain",
       "source": "Campus photo of the study bay in Building 07."
+    },
+    "theatre-carpet": {
+      "name": "Charcoal carpet tile",
+      "light": "#666b72",
+      "dark": "#3b3f45",
+      "pattern": "tiles",
+      "size": [0.5, 0.5],
+      "strength": 1,
+      "source": "Photograph of the Canfor Theatre from the stage, the floor and the rows. Older photographs show a grey-green one."
+    },
+    "theatre-riser": {
+      "name": "Charcoal carpet, upright",
+      "light": "#4d5157",
+      "dark": "#2c2f34",
+      "pattern": "plain",
+      "source": "Photograph of the Canfor Theatre from the stage, fronts of the rows."
+    },
+    "step-edge": {
+      "name": "Pale edge of a step",
+      "light": "#a2a5a6",
+      "dark": "#6f7375",
+      "pattern": "plain",
+      "source": "Photograph of the Canfor Theatre from the stage, the aisles."
+    },
+    "seat-fabric": {
+      "name": "Grey-blue seat",
+      "light": "#8fa0b0",
+      "dark": "#566370",
+      "pattern": "plain",
+      "source": "Photograph of the Canfor Theatre from the stage, the seats. Older photographs show teal ones."
+    },
+    "black-steel": {
+      "name": "Black steel and plastic",
+      "light": "#33363b",
+      "dark": "#1f2124",
+      "pattern": "plain",
+      "source": "Photograph of the Canfor Theatre from the stage, railings and seat shells."
+    },
+    "rust-panel": {
+      "name": "Rust-orange panel",
+      "light": "#a9512f",
+      "dark": "#6b3420",
+      "pattern": "plain",
+      "source": "Photograph of the Canfor Theatre from the stage, the wall behind the back row."
+    },
+    "projection-screen": {
+      "name": "Projection screen",
+      "light": "#f3f3f0",
+      "dark": "#c9c9c6",
+      "pattern": "plain",
+      "source": "Photograph of the Canfor Theatre from the back row."
     }
   },
   "surfaces": {

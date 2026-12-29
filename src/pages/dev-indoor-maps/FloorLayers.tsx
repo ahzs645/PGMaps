@@ -26,6 +26,7 @@ import { mainOpenings } from './doorOpenings'
 import { openingOf } from './doorPlaces'
 import type { FacilityLevel } from './facilityRoutes'
 import { floorLayer, floorReplaced, type FloorLayer } from './floorLayer'
+import type { Theatre } from './hallFrames'
 import { beside, besideWell, edgePoints, evened, floorSurround, type FloorSurround } from './floorSurround'
 import { tapsAt, type Tap } from './editorMapView'
 import { campusShells } from './closedBuildings'
@@ -107,7 +108,7 @@ export function FloorLayers({
   storeys,
   compareFourth,
   shown,
-  steps,
+  theatre,
   doors,
   vestibuleMode,
   indoorPaths,
@@ -139,8 +140,8 @@ export function FloorLayers({
   storeys: Storeys
   compareFourth: boolean
   shown: boolean
-  /** The theatres' steps instead of a flat floor. */
-  steps: boolean
+  /** The lecture theatres' flat floor, their steps, or those with the seats. */
+  theatre: Theatre
   doors: DoorDisplay
   vestibuleMode: VestibuleMode
   indoorPaths?: IndoorPaths
@@ -260,9 +261,9 @@ export function FloorLayers({
 
   // Each building keeps its last floor until the next one is here, then shows the new one over it.
   const own = mainScene === regular ? ready : undefined
-  useVenueLayer('main', shown, mainScene, steps, strength, drawn, standing, whole, own?.night ?? night, own?.walls)
-  useVenueLayer('14', shown, sportScene, false, strength, drawn)
-  useVenueLayer('11', shown, labScene, false, strength, drawn)
+  useVenueLayer('main', shown, mainScene, theatre, strength, drawn, standing, whole, own?.night ?? night, own?.walls)
+  useVenueLayer('14', shown, sportScene, 'flat', strength, drawn)
+  useVenueLayer('11', shown, labScene, 'flat', strength, drawn)
 
   const overlay = useEffectEvent((context: CanvasRenderingContext2D, width: number, height: number) => {
     const visible = [...drawn.current.values()].filter((floor) => coverage(floor) > 0)
@@ -602,7 +603,7 @@ function useVenueLayer(
   venue: Venue,
   shown: boolean,
   scene: DisplayFloor | undefined,
-  steps: boolean,
+  theatre: Theatre,
   strength: number,
   held: RefObject<Map<Venue, DrawnFloor>>,
   standing?: ReadonlyRef<Float32Array | undefined>,
@@ -650,10 +651,10 @@ function useVenueLayer(
     const floor = held.current.get(venue)
     floor?.layer.setShown(shown)
     if (!shown) floor?.previous?.setShown(false)
-    floor?.layer.setSteps(steps)
+    floor?.layer.setTheatre(theatre)
     floor?.layer.setStrength(strength)
     floor?.previous?.setStrength(strength)
-  }, [map, isLoaded, steps, strength, shown, scene, venue, held])
+  }, [map, isLoaded, theatre, strength, shown, scene, venue, held])
   useEffect(() => {
     if (!map || !isLoaded) return
     const drawn = held.current

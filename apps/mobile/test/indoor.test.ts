@@ -342,7 +342,7 @@ describe('UNBC visitor in Field', () => {
         393,
         852,
       )
-      layer.draw(gl, matrix, -storeyElevation('1'), 1, false)
+      layer.draw(gl, matrix, -storeyElevation('1'), 1, 'flat')
       const [x, y] = layer.project(book.at, 393, 852)!
       const floors = [{ scene, layer }]
       const box = { x0: x - 8, x1: x + 8, y0: y - 8, y1: y + 8 }
@@ -682,7 +682,7 @@ describe('UNBC visitor in Field', () => {
       colors: new Uint8Array(),
       labels: [],
     })
-    expect(data.count).toBe(1552)
+    expect(data.count).toBe(1551)
     expect(data.examples.flat().every((p) => p.coordinate.every(Number.isFinite))).toBe(true)
     const bookstore = located(searchCampus(campus, 'Bookstore')[0])
     expect(bookstore).toMatchObject({ name: '07-240', floor: '1' })
