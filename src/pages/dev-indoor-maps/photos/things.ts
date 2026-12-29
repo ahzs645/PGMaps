@@ -251,6 +251,22 @@ export function nearbyThings(photo: LibraryPhoto, things: readonly Thing[], most
     .slice(0, most)
 }
 
+/** How near a spot something on the list is taken to belong to it, metres. */
+const BESIDE = 4
+/** What is on the list by a spot of the same floor, the nearest first. */
+export function thingsBy(spot: Place & { floor?: PhotoLevel }, things: readonly Thing[], most = 5) {
+  return things
+    .flatMap((thing) => {
+      if (thing.level && thing.level !== (spot.floor ?? 'outdoors')) return []
+      const points = (thing.line ?? (thing.at ? [thing.at] : [])).map(([lng, lat]) => ({ lng, lat }))
+      const metres = Math.min(...points.map((point) => metresBetween(spot, point)))
+      return metres <= BESIDE ? [{ thing, metres }] : []
+    })
+    .sort((a, b) => a.metres - b.metres)
+    .slice(0, most)
+    .map(({ thing }) => thing)
+}
+
 export const thingName = ({ title, kind }: Thing) => title ?? kinds[kind]
 
 /** Things to add and to fix are what is left to do. */

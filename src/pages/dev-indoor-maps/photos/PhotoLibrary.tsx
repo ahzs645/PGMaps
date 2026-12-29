@@ -17,14 +17,17 @@ import { ToggleRow } from '@/components/ui/toggle-row'
 import { useRead } from '@/lib/state/web/hooks'
 import { photoModel } from '../campusPhotoScene'
 import { picturePixels } from '../campusPhotoFile'
+import type { Storey } from '../mapFloors'
 import { groundAtom } from '../state/web'
 import { cameraFromAlike, findAlike, type Alike } from './alike'
 import { LIBRARY_FILES } from './importFiles'
 import { JoinServer } from './JoinServer'
 import {
+  BY_HAND,
   byTime,
   eyeHeight,
   filtered,
+  floorOf,
   isMatched,
   isTrusted,
   noFilter,
@@ -38,20 +41,24 @@ import { photoFile } from './libraryStore'
 import { server } from './photoServer'
 import type { BesidePlace } from './BesideModel'
 import { PhotoDetails } from './PhotoDetails'
-import { PhotoLibraryMap, type Colouring } from './PhotoLibraryMap'
+import { coloursFor, onSides, overGround, unhidden, type Colouring, type Hidden } from './colourings'
+import { PhotoLibraryMap } from './PhotoLibraryMap'
 import { PhotoFilters, PhotoList } from './PhotoList'
+import type { Found, GapsSoFar } from './PhotoModel'
 import { SEEN_REACH } from './seenArea'
+import { readSpot, spotText, type AskedSpot } from './sight'
+import { SpotPhotos } from './SpotPhotos'
+import { PhotoGaps, type MapShot } from './PhotoGaps'
 import { ServerViews } from './ServerViews'
 import { ThingForm, type Picking } from './ThingForm'
-import { ahead, filteredThings, isToDo, toDo, type Thing, type ThingKind } from './things'
+import { ahead, filteredThings, isToDo, pointOf, thingsBy, toDo, type Thing, type ThingKind } from './things'
 import { ToDoList } from './ToDoList'
 import { usePhotoLibrary } from './usePhotoLibrary'
 import { floorHint, walksOf } from './walks'
 
 /** Three.js comes with it, so it waits until it is asked for. */
-const BesideModel = lazy(() => import('./BesideModel'))
+const PhotoModel = lazy(() => import('./PhotoModel'))
 
-const BY_HAND = 'Placed by hand'
 const FROM_ALIKE = 'Worked out from photos alike'
 /** Degrees across, for a photo whose lens is not known. */
 const LENS = 65
@@ -65,7 +72,9 @@ const ARROWS = [
   '[role="dialog"]:not(:has([data-photo-steps]))',
 ].join()
 type MobileSheetState = NonNullable<MapSectionLayoutProps['mobileSnapTo']>
-type Asked = 'photo' | 'thing' | 'list' | 'beside'
+type Asked = 'photo' | 'thing' | 'list' | 'beside' | 'spot'
+const NONE: readonly MapShot[] = []
+const NOT_FOUND_YET: Found = { sightings: [], waits: 'Opening the model…' }
 
 export default function PhotoLibrary() {
   const terrain = useRead(groundAtom)
@@ -87,6 +96,13 @@ export default function PhotoLibrary() {
   /** The large window was opened from the pane, and goes back to it. */
   const [overPane, setOverPane] = useState(false)
   const [colouring, setColouring] = useState<Colouring>('side')
+  const [hidden, setHidden] = useState<Hidden>({})
+  const colours = useMemo(() => coloursFor(colouring, ground), [colouring, ground])
+  const heightOf = (photo: LibraryPhoto) => {
+    if (colouring === 'sea') return photo.camera && `${Math.round(photo.camera.altitudeMeters)} m`
+    const over = colouring === 'ground' ? overGround(photo, ground) : undefined
+    return over === undefined ? undefined : `${over.toFixed(1)} m up`
+  }
   const [picking, setPicking] = useState<Picking>()
   /** Something being added, not on the list yet. */
   const [draft, setDraft] = useState<Thing>()
@@ -106,9 +122,31 @@ export default function PhotoLibrary() {
   const thing = draft ?? things.find(({ id }) => id === params.get('thing'))
   const onList = params.get('list') === 'todo'
   const beside = !!chosen && params.has('beside') && (params.get('beside') === 'window' ? 'window' : 'pane')
+  /** The way out of the surface that was clicked, which the address does not have. */
+  const [clicked, setClicked] = useState<AskedSpot>()
+  const spotAsked = params.get('spot')
+  // `spot=thing` asks for the photos of the thing that is open.
+  const sought = spotAsked === 'thing' && !draft ? thing : undefined
+  const spot = useMemo((): AskedSpot | undefined => {
+    if (clicked && spotText(clicked) === spotAsked) return clicked
+    if (spotAsked !== 'thing') return readSpot(spotAsked)
+    const at = sought && pointOf(sought)
+    return at && sought.level && sought.level !== 'indoors' ? { ...at, floor: floorOf(sought.level) } : undefined
+  }, [spotAsked, clicked, sought])
+  const [seenIn, setSeenIn] = useState<Found>(NOT_FOUND_YET)
+  /** The open photo's own panel is asked for, over the photos of the spot. */
+  const [about, setAbout] = useState(false)
+  const onSpotList = !!spot && !about && !draft
+  const [gapsOn, setGapsOn] = useState<Storey>()
+  const [gaps, setGaps] = useState<GapsSoFar>()
+  const [shot, setShot] = useState<number>()
+  const shots = useMemo(() => (gaps && 'shots' in gaps ? gaps.shots : NONE), [gaps])
+  /** Only while the list that they are on is open. */
+  const onGaps = !!gapsOn && !spot && !thing && !chosen && !onList && !here
   const walks = useMemo(() => walksOf(photos), [photos])
   const onWalk = walks.find(({ id }) => id === walk)
-  const shown = useMemo(() => filtered(onWalk?.photos ?? photos, filter), [photos, onWalk, filter])
+  const passed = useMemo(() => filtered(onWalk?.photos ?? photos, filter), [photos, onWalk, filter])
+  const shown = useMemo(() => unhidden(passed, hidden, colouring, colours), [passed, hidden, colouring, colours])
   const listed = useMemo(() => (here ? shown.filter(({ id }) => here.includes(id)) : shown), [shown, here])
   const shownThings = useMemo(() => filteredThings(things, onList ? thingFilter : toDo), [things, onList, thingFilter])
 
@@ -131,17 +169,41 @@ export default function PhotoLibrary() {
       { replace: true },
     )
   }
-  const choose = (id?: string) => (id ? open({ photo: id }, ['thing']) : open({}, ['photo', 'thing', 'beside']))
-  /** The photos to step through: those on the list, or all when the open one is not on it. */
-  const steps = chosen && !listed.includes(chosen) ? photos : listed
-  const at = chosen ? steps.indexOf(chosen) : -1
+  const ofSpot = useMemo(() => (spot ? seenIn.sightings.map(({ photo }) => photo) : []), [spot, seenIn])
+  const showsSpot = !!chosen && ofSpot.some(({ id }) => id === chosen.id)
+  const choose = (id?: string) => {
+    if (!id) return open({}, ['photo', 'thing', 'beside', 'spot'])
+    // Another photo than those of the spot leaves the spot.
+    if (!ofSpot.some((photo) => photo.id === id)) setAbout(false)
+    open({ photo: id }, ofSpot.some((photo) => photo.id === id) ? [] : ['thing', 'spot'])
+  }
+  const ask = (next: AskedSpot | 'thing') => {
+    setSeenIn(NOT_FOUND_YET)
+    setAbout(false)
+    if (next === 'thing') return open({ spot: next }, ['photo', 'beside'])
+    setClicked(next)
+    open({ spot: spotText(next) }, ['thing'])
+  }
+  /** The photos to step through: those of the spot or on the list, or all when the open one is on neither. */
+  const steps = showsSpot ? ofSpot : chosen && !listed.includes(chosen) ? photos : listed
+  const at = chosen ? steps.findIndex(({ id }) => id === chosen.id) : -1
   const step = (by: 1 | -1) => {
     const next = steps[at + by]
     if (next) choose(next.id)
   }
   const onArrow = useEffectEvent((event: KeyboardEvent) => {
     const by = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-    if (!by || !chosen || thing || picking || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (
+      !by ||
+      !chosen ||
+      (thing && !onSpotList) ||
+      picking ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return
     if (event.target instanceof Element && event.target.closest(ARROWS)) return
     // Before the map takes the key to move itself.
     event.preventDefault()
@@ -155,15 +217,15 @@ export default function PhotoLibrary() {
   }, [])
 
   /** Something new, first put a few metres before the camera. */
-  function missing(photo: LibraryPhoto) {
+  function missing(photo?: LibraryPhoto, there?: AskedSpot) {
     setLastThing('')
     setDraft({
       id: crypto.randomUUID(),
       kind: lastKind,
       state: 'to add',
-      ...(photo.camera && { at: ahead(photo.camera) }),
-      ...(photo.level && { level: photo.level }),
-      photos: [photo.id],
+      ...(there ? { at: [there.lng, there.lat] } : photo?.camera && { at: ahead(photo.camera) }),
+      ...(there ? { level: there.floor ?? 'outdoors' } : photo?.level && { level: photo.level }),
+      photos: photo ? [photo.id] : ofSpot.slice(0, 1).map(({ id }) => id),
     })
     setPicking({ what: 'thing' })
   }
@@ -324,12 +386,15 @@ export default function PhotoLibrary() {
       here={!!here}
       urls={urls}
       colouring={colouring}
+      colours={colours}
+      height={heightOf}
       last={last}
       alike={(id) => !!found.get(id)?.length}
       onChoose={choose}
       onShowAll={() => {
         if (here) return setHere(undefined)
         setFilter(noFilter)
+        setHidden({})
         setWalk('')
       }}
     />
@@ -449,6 +514,10 @@ export default function PhotoLibrary() {
             walk={onWalk ? walk : ''}
             filter={filter}
             colouring={colouring}
+            colours={colours}
+            counted={colouring === 'side' ? passed : onSides(passed, hidden)}
+            hidden={hidden}
+            onHidden={setHidden}
             onWalk={setWalk}
             onFilter={setFilter}
             onColouring={setColouring}
@@ -482,6 +551,20 @@ export default function PhotoLibrary() {
               )}
               {trouble && <p className="text-xs">{trouble}</p>}
             </SidebarSection>
+          )}
+          {among.length > 0 && (
+            <PhotoGaps
+              floor={gapsOn}
+              gaps={gaps}
+              shots={shots}
+              chosen={shot}
+              onFloor={(floor) => {
+                setGapsOn(floor)
+                setGaps(undefined)
+                setShot(undefined)
+              }}
+              onChoose={setShot}
+            />
           )}
           {photoList}
           {/* On a server it is everyone's: photos are removed one by one there. */}
@@ -543,15 +626,17 @@ export default function PhotoLibrary() {
       points: undefined,
     })
   const locked = busy || chosen?.check === 'checked'
-  const sheet: { to: MobileSheetState; key: string } | undefined = picking
-    ? { to: thing ? 'half' : 'collapsed', key: thing ? thing.id : 'picking' }
-    : thing
-      ? { to: 'half', key: thing.id }
-      : beside
-        ? { to: 'collapsed', key: 'beside' }
-        : chosen
-          ? { to: 'half', key: chosen.id }
-          : here && { to: 'half', key: here.join() }
+  const sheet: { to: MobileSheetState; key: string } | undefined = onSpotList
+    ? { to: beside ? 'collapsed' : 'half', key: 'spot ' + spotAsked }
+    : picking
+      ? { to: thing ? 'half' : 'collapsed', key: thing ? thing.id : 'picking' }
+      : thing
+        ? { to: 'half', key: thing.id }
+        : beside
+          ? { to: 'collapsed', key: 'beside' }
+          : chosen
+            ? { to: 'half', key: chosen.id }
+            : here && { to: 'half', key: here.join() }
   return (
     <MapSectionLayout
       desktopSidebarWidth={340}
@@ -569,7 +654,31 @@ export default function PhotoLibrary() {
             </Button>
           }
         >
-          {thing ? (
+          {onSpotList && spot ? (
+            <SpotPhotos
+              key={spotAsked}
+              spot={spot}
+              found={seenIn}
+              thing={sought}
+              things={sought ? [] : thingsBy(spot, things)}
+              urls={urls}
+              open={chosen}
+              backTo={sought ? 'Back' : chosen ? 'About the photo' : 'All photos'}
+              onBack={() => open({}, sought ? ['spot', 'photo', 'beside'] : ['spot'])}
+              onChoose={(id) => {
+                setAbout(false)
+                open({ photo: id, ...(!beside && { beside: 'pane' }) })
+              }}
+              onAbout={() => setAbout(true)}
+              onThing={(id) => open({ thing: id }, ['spot', 'beside'])}
+              onMissing={() => {
+                // The map is needed for it, which the large window covers.
+                if (beside === 'window') besideIn('pane')
+                missing(chosen, spot)
+              }}
+              onAddToThing={(ids) => sought && library.putThing({ ...sought, photos: [...sought.photos, ...ids] })}
+            />
+          ) : thing && !(chosen && about) ? (
             <ThingForm
               key={thing.id}
               thing={thing}
@@ -578,7 +687,10 @@ export default function PhotoLibrary() {
               picking={picking}
               onPicking={setPicking}
               onChange={changeThing}
-              onPhoto={choose}
+              onPhoto={(id) => open({ photo: id }, ['thing', 'spot'])}
+              onFind={
+                !draft && pointOf(thing) && thing.level && thing.level !== 'indoors' ? () => ask('thing') : undefined
+              }
               onBack={() => open({}, ['thing'])}
             >
               {draft ? (
@@ -617,6 +729,7 @@ export default function PhotoLibrary() {
               <PhotoDetails
                 key={chosen.id}
                 photo={chosen}
+                over={overGround(chosen, ground)}
                 url={urls.get(chosen.id)}
                 busy={busy}
                 stepper={stepper}
@@ -628,8 +741,8 @@ export default function PhotoLibrary() {
                 looking={looking}
                 placed={among.filter(({ photo }) => photo !== chosen).length}
                 trying={trying}
-                backTo={here ? 'Photos from here' : 'All photos'}
-                onBack={() => choose()}
+                backTo={spot ? 'Photos of this spot' : here ? 'Photos from here' : 'All photos'}
+                onBack={() => (spot ? setAbout(false) : choose())}
                 onChange={(patch) => library.change(chosen.id, patch)}
                 onChecked={() => {
                   library.change(chosen.id, { check: tickedCheck(chosen, ticked.current.get(chosen.id)) })
@@ -676,30 +789,46 @@ export default function PhotoLibrary() {
     >
       {/* The map is always the second of the two, so opening the model does not make it again. */}
       <div className="absolute inset-0 flex flex-col">
-        {beside && (
+        {(beside || spot || (onGaps && !shots.length)) && (
           <Suspense
             fallback={
-              <p role="status" className="p-4 text-sm">
-                Opening the model…
-              </p>
+              beside && (
+                <p role="status" className="p-4 text-sm">
+                  Opening the model…
+                </p>
+              )
             }
           >
-            <BesideModel
-              // On a phone there is no room for it beside the form and the map that is clicked for it.
-              className={thing ? 'h-3/5 max-md:hidden' : 'h-3/5 max-md:h-2/3'}
-              photo={chosen}
-              url={urls.get(chosen.id)}
-              locked={locked}
-              place={beside}
-              steps={stepper}
-              onEnlarge={() => besideIn('window')}
-              onTurn={turn}
-              onAdd={() => {
-                // It is put on the map, which the window would cover.
-                if (beside === 'window') besideIn('pane')
-                missing(chosen)
-              }}
-              onClose={() => besideIn(beside === 'window' && overPane ? 'pane' : undefined)}
+            <PhotoModel
+              photos={photos}
+              spot={spot}
+              ground={ground}
+              onFound={setSeenIn}
+              onSpot={ask}
+              gapsOn={onGaps && !shots.length ? gapsOn : undefined}
+              onGaps={setGaps}
+              beside={
+                beside
+                  ? {
+                      // On a phone there is no room for it beside the form and the map that is clicked for it.
+                      className: thing && !spot ? 'h-3/5 max-md:hidden' : 'h-3/5 max-md:h-2/3',
+                      photo: chosen,
+                      url: urls.get(chosen.id),
+                      locked,
+                      place: beside,
+                      steps: stepper,
+                      shows: showsSpot,
+                      onEnlarge: () => besideIn('window'),
+                      onTurn: turn,
+                      onAdd: () => {
+                        // It is put on the map, which the window would cover.
+                        if (beside === 'window') besideIn('pane')
+                        missing(chosen)
+                      },
+                      onClose: () => besideIn(beside === 'window' && overPane ? 'pane' : undefined),
+                    }
+                  : undefined
+              }
             />
           </Suspense>
         )}
@@ -714,10 +843,15 @@ export default function PhotoLibrary() {
             walks={onWalk ? [onWalk] : walks}
             things={showThings ? shownThings : []}
             urls={urls}
-            colouring={colouring}
+            colouring={colours}
             showSeen={showSeen}
             chosen={chosen}
-            thing={thing}
+            spot={spot}
+            sightings={spot ? seenIn.sightings : undefined}
+            thing={spot ? undefined : thing}
+            shots={onGaps ? shots : NONE}
+            shot={shot}
+            onShot={setShot}
             picking={picking}
             locked={locked}
             here={here?.[0]}
