@@ -87,11 +87,15 @@ export function SkiTerrainLegend({
   const usesBand = kind === 'elevation' || kind === 'custom'
   return (
     <MapLegendSection
-      className="mt-1.5 border-t border-border pt-1.5"
       title={label}
       description={usesBand && band && showsHillBand(options, band) ? `The hill’s band: ${band.label}` : undefined}
     >
-      <TerrainAnalysisLegend kind={kind} filter={skiTerrainFilter(options)} />
+      <TerrainAnalysisLegend
+        kind={kind}
+        filter={skiTerrainFilter(options)}
+        // Its squares and labels under those of the groups above (`LegendColumnSwatch`); a height ramp has the full width.
+        className={kind === 'elevation' ? undefined : 'pl-[5px] [&>div>div]:gap-[13px]'}
+      />
     </MapLegendSection>
   )
 }
