@@ -1,3 +1,4 @@
+import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
 import { AsyncResult, Atom } from 'effect/reactivity'
 import { notAsked } from '@/lib/state/reads'
@@ -25,7 +26,9 @@ import {
   type AccessRules,
 } from '../accessFiles'
 import type { XZ } from '../areaShape'
-import type { Floor } from '../campus'
+import type { Floor, Visitor } from '../campus'
+import { journeyChecks } from '../journeyChecks'
+import { readCampusTime, writeCampusTime } from '../openHours'
 import type { Surface } from '../accessMap'
 import type { CampusFloor } from '../campusRules'
 import { campusClimbs } from '../climbs'
@@ -40,7 +43,7 @@ import { venueOf, type Storey } from '../mapFloors'
 import outagesUrl from '../out-of-service.json?url'
 import { floorOf, planOf } from '../routeGraph'
 import { shippedRules } from '../shippedRules'
-import { campusAtom, floorAtom, interiorAtom, routeWorkerAtom } from './web'
+import { campusAtom, floorAtom, interiorAtom, routeWorkerAtom, stepMapAtom } from './web'
 import { sha256Hex } from '@/lib/sha256'
 
 const failed = (error: unknown) => (error instanceof Error ? error : new Error('The door times could not be opened.'))
@@ -219,6 +222,40 @@ export const floorShapesAtom = Atom.family((storey: Storey) =>
     .pipe(Atom.withLabel('indoor-maps:shapes-' + storey)),
 )
 export const floorShapesIdle = notAsked<FloorShapes, unknown>('indoor-maps:shapes-idle')
+
+/** Compare the project and unsaved access files using one clock, the same network and public instructions. */
+export const checkWalksAtom = toolRuntime
+  .fn(
+    (
+      {
+        view,
+        saved,
+        draft,
+        leaving,
+      }: {
+        view: Pick<Visitor, 'directions'>
+        saved: AccessRules
+        draft: AccessRules
+        leaving?: string
+      },
+      get,
+    ) =>
+      Effect.gen(function* () {
+        const [campus, worker, stepMap] = yield* Effect.all([
+          get.result(campusAtom),
+          get.result(routeWorkerAtom),
+          get.result(stepMapAtom),
+        ])
+        const now = yield* Clock.currentTimeMillis
+        const at = (leaving && readCampusTime(leaving)) || new Date(now)
+        const rows = yield* Effect.tryPromise({
+          try: (signal) => journeyChecks({ campus, worker, stepMap, view, at }, saved, draft, signal),
+          catch: failed,
+        })
+        return { rows, time: writeCampusTime(at).replace('T', ' '), saved, draft, leaving }
+      }),
+  )
+  .pipe(Atom.withLabel('indoor-maps:check-walks'))
 
 /** The rooms that the draft would cut off, a moment after the last change. */
 export const cutOffAtom = toolRuntime

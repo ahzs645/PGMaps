@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon'
 import { unzipSync } from 'fflate'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { describeWalk } from '@/pages/dev-indoor-maps/visitorTrip'
 import type { Campus, Visitor } from '@/pages/dev-indoor-maps/campus'
 import { entranceThreshold, minimumHallway, reviewEntrances } from '@/pages/dev-indoor-maps/entrances'
 import { fitCampus, original } from '@/pages/dev-indoor-maps/alignment'
@@ -17,10 +18,12 @@ import { drawingColours, drawnColour } from '@/pages/dev-indoor-maps/presentatio
 import { groundReader, networkSlopes, STEEPEST_WALKED } from '@/pages/dev-indoor-maps/campusGround'
 import grid from '@/pages/dev-indoor-maps/campus-ground.json'
 import { facilityPlace } from '@/pages/dev-indoor-maps/facilityRoutes'
+import { remainingStop, returnWalk } from '@/pages/dev-indoor-maps/routeHelp'
+import { resumeInstruction } from '@/pages/dev-indoor-maps/instructionLink'
 import { readRoute, routeParams } from '@/pages/dev-indoor-maps/routeLink'
 import { indoorPhoneLink, readIndoorLink } from '@/lib/mapApps/links'
 import pin from '@/pages/dev-indoor-maps/visitor.json'
-import { campusData, itinerary, loadCampus, located, openLink, solve } from '../src/indoor/campus'
+import { checkWalk, campusData, itinerary, loadCampus, located, openLink, solve } from '../src/indoor/campus'
 import {
   floorGroups,
   instructionLink,
@@ -342,7 +345,7 @@ describe('UNBC visitor in Field', () => {
         393,
         852,
       )
-      layer.draw(gl, matrix, -storeyElevation('1'), 1, false)
+      layer.draw(gl, matrix, -storeyElevation('1'), 1, 'flat')
       const [x, y] = layer.project(book.at, 393, 852)!
       const floors = [{ scene, layer }]
       const box = { x0: x - 8, x1: x + 8, y0: y - 8, y1: y + 8 }
@@ -531,16 +534,16 @@ describe('UNBC visitor in Field', () => {
 
   it('finds the offices, services and people of the web page, each at its room', () => {
     const offices = campusOffices(campus, visitorNumbers(campus), located)
-    const named = (query: string) => offices.search(query).map((row) => row.name)
+    const named = (query: string) => offices.lookup(query).offices.map((row) => row.name)
     expect(named('coffee')).toEqual(expect.arrayContaining(['Good Earth Coffeehouse', 'Degrees Coffee Co.']))
-    const [counselling] = offices.search('Counselling')
+    const [counselling] = offices.lookup('Counselling').offices
     expect(counselling).toMatchObject({ name: 'Counselling Services', person: false })
     expect(counselling.detail).toContain('05-168')
     const at = counselling.place ?? counselling.location
     expect(at).toBeDefined()
     // The room itself then says who is there.
     expect(offices.here('1/05-168').rows.map((row) => row.name)).toContain('Counselling Services')
-    expect(offices.search('')).toEqual([])
+    expect(offices.lookup('').offices).toEqual([])
     const kinds = offices.browse()
     expect(kinds.map((kind) => kind.title)).toContain('Library study rooms')
     expect(kinds.every((kind) => kind.rows.length)).toBe(true)
@@ -639,6 +642,125 @@ describe('UNBC visitor in Field', () => {
     expect(choices.days.slice(0, 2).map((d) => d.label)).toEqual(['Today', 'Mon, Jan 11'])
     expect(choices.times.map((t) => t.value)).toContain('10:10')
   })
+  it('uses the same sign, services, accessible entrance choices and handoff as the web page', async () => {
+    const here = { ...campus, modelRooms: visitorNumbers(campus) }
+    const directory = campusOffices(campus, here.modelRooms, located)
+    const clinic = directory.lookup('Medical Clinic').offices[0].place!
+    expect(clinic).toMatchObject({ name: '05-161' })
+    expect(directory.service(clinic)).toMatchObject({
+      details: expect.stringContaining('unconfirmed'),
+      destination: 'Medical Clinic · 05-161',
+    })
+    expect(directory.lookup('bookstore').offices.map((o) => o.name)).not.toContain('UNBC Bookstore')
+    expect(directory.lookup('library').offices[0]).toMatchObject({
+      name: 'Geoffrey R. Weller Library',
+      place: { name: '05-136' },
+    })
+    expect(directory.lookup('library').roomFirst).toBe(false)
+    expect(directory.lookup('bookstore').roomFirst).toBe(true)
+    expect(directory.lookup('05-161').roomFirst).toBe(true)
+    expect(directory.lookup('7 240').places).toMatchObject([{ name: '07-240' }])
+    expect(directory.lookup('04-313')).toMatchObject({
+      places: [],
+      mapOnly: expect.stringContaining('Directions unavailable'),
+    })
+    expect(directory.lookup('libary').suggestion).toBe('Library')
+    const input: RouteInput = {
+      from: campus.network.anchor('P01'),
+      to: clinic,
+      outside: false,
+      lift: false,
+      profile: 'walk',
+      shelter: true,
+    }
+    const trip = itinerary(await solve(campus, packagedView, input, signal, { worker }), input)
+    expect(trip.overview?.outsideMetres).toBeCloseTo(92.6, 1)
+    expect(trip.alternative?.doors).toEqual(['05-165'])
+    const link = indoorPhoneLink(
+      instructionLink(trip, 2) + '&out=lift:Lift+10+West&out=stairs:07-1&exclude=07-276&out=door:wrong',
+    )
+    const opened = openLink(here, readIndoorLink(link)!)
+    expect(opened).toMatchObject({
+      index: 2,
+      stepRef: expect.any(String),
+      route: { shelter: true, excluded: ['07-276'], closed: [{ lift: 'Lift 10 West' }, { stairs: '07-1' }] },
+    })
+    const preview = checkWalk(campus, { ...input, to: directory.lookup('07240').places[0] }, '?from=06-201&floor=2')
+    expect(preview.input).toMatchObject({ from: { name: '06-201' }, to: { name: '07-240' }, shelter: true })
+    expect(describeWalk(await solve(campus, packagedView, preview.input, signal, { worker })).summary).toMatch(
+      /^15.0 m/,
+    )
+    expect(() => checkWalk(campus, input, '?from=06-201&floor=1')).toThrow()
+    expect(checkWalk(campus, input, { door: '05-165' }).input.excluded).toEqual(['05-165'])
+    expect(input.excluded).toBeUndefined()
+  })
+  it('keeps a checked washroom stop across Field links and omits completed stops on the way back', async () => {
+    const input: RouteInput = {
+      from: located(room('07-240')),
+      to: located(room('10-1060')),
+      profile: 'nosteps',
+      outside: false,
+      lift: false,
+    }
+    const preview = checkWalk(campus, input, { washroom: true })
+    const stop = await solve(campus, packagedView, preview.input, signal, { worker })
+    const trip = itinerary(stop, preview.input)
+    const saved = openLink({ ...campus, modelRooms: [] }, readIndoorLink(indoorPhoneLink(instructionLink(trip, 1)))!)
+    expect(saved).toMatchObject({ route: { stop: trip.stop!.key, profile: 'nosteps' }, index: 1 })
+    if (saved?.type !== 'opened' || !saved.route) throw Error('Trip link did not open.')
+    const restored = await solve(campus, packagedView, saved.route, signal, { worker })
+    expect(restored.metres).toBe(stop.metres)
+    expect(resumeInstruction(itinerary(restored, saved.route).guide, saved.index, saved.stepRef)).toBe(1)
+    expect(remainingStop(trip.stop, trip.stop!.index)).toBeUndefined()
+    const reversed = { ...saved.route, ...returnWalk(input.from, input.to) }
+    expect(reversed.profile).toBe('nosteps')
+    const back = await solve(campus, packagedView, reversed, signal, { worker })
+    expect(back.stop).toBeUndefined()
+    expect(back.steps.some((step) => /Take .*stairs/i.test(step.message))).toBe(false)
+  })
+  it('represents a personal lift exclusion separately from a posted outage and respects both after reopening', async () => {
+    const input: RouteInput = {
+      from: located(room('10-2014')),
+      to: located(room('10-3012')),
+      profile: 'walk',
+      outside: false,
+      lift: false,
+    }
+    const regular = itinerary(await solve(campus, packagedView, input, signal, { worker }), input)
+    const lift = regular.guide.find((step) => step.lift === 'Lift 10 West')
+    expect(lift?.landings?.map((landing) => landing.label)).toEqual(['Floor 2', 'Floor 3'])
+    const change = checkWalk(campus, input, { lift: 'Lift 10 West' })
+    const trip = itinerary(await solve(campus, packagedView, change.input, signal, { worker }), change.input)
+    expect(trip.detour).toContain('You chose to avoid Lift 10 West')
+    const link = readIndoorLink(indoorPhoneLink(trip.link))!
+    const saved = openLink({ ...campus, modelRooms: [] }, link)
+    if (saved?.type !== 'opened' || !saved.route) throw Error('Missing route')
+    const reopened = await solve(campus, packagedView, saved.route, signal, { worker })
+    expect(reopened.detour).toContain('This link avoids Lift 10 West')
+    expect(reopened.metres).toBeCloseTo(127.5, 1)
+    expect((await solve(campus, packagedView, input, signal, { worker })).metres).toBeCloseTo(46.6, 1)
+  })
+  it('reopens a library visit using only validated relative times', () => {
+    const controls = 'view=study&studyFor=30&arriveIn=10'
+    const query = readIndoorLink(
+      indoorPhoneLink(controls + '&accessible=1&large=1&booking=11258&out=lift:West&profile=walk&at=2026-07-24T10:00'),
+    )!
+    expect(query).toBe(controls)
+    expect(openLink({ ...campus, modelRooms: [] }, query)).toEqual({ type: 'openStudy' })
+    expect(readIndoorLink(indoorPhoneLink('view=study&studyFor=300&arriveIn=10'))).toBe('view=study')
+    expect(readIndoorLink(indoorPhoneLink('view=study&studyFor=45&arriveIn=-5'))).toBe('view=study&studyFor=45')
+    expect(readIndoorLink(indoorPhoneLink('from=P01&view=study&studyFor=60'))).toBe('from=P01')
+    expect(readIndoorLink(indoorPhoneLink('simulation=1&view=study&studyFor=60'))).toBe('simulation=1')
+  })
+  it('opens a simulation separately from directions and drops visitor details', () => {
+    const controls = 'simulation=1&building=sport&floor=14-3&scenario=fire&look=stacked&mode=rooms&minute=810'
+    const query = readIndoorLink(
+      indoorPhoneLink(controls + '&booking=1&from=P01&to=05-161&out=lift:West&stop=1&profile=walk'),
+    )!
+    expect(query).toBe(controls)
+    expect(openLink({ ...campus, modelRooms: [] }, query)).toEqual({ type: 'openSimulation', query: controls })
+    expect(readIndoorLink(indoorPhoneLink('from=P01&mode=people&scenario=busy&minute=620'))).toBe('from=P01')
+  })
   it('opens a link from the web page on the same place, start or trip', () => {
     const here = { ...campus, modelRooms: visitorNumbers(campus) }
     const opened = (search: string) => openLink(here, readIndoorLink(indoorPhoneLink(search))!)
@@ -682,7 +804,7 @@ describe('UNBC visitor in Field', () => {
       colors: new Uint8Array(),
       labels: [],
     })
-    expect(data.count).toBe(1552)
+    expect(data.count).toBe(1551)
     expect(data.examples.flat().every((p) => p.coordinate.every(Number.isFinite))).toBe(true)
     const bookstore = located(searchCampus(campus, 'Bookstore')[0])
     expect(bookstore).toMatchObject({ name: '07-240', floor: '1' })

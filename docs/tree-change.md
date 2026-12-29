@@ -54,6 +54,14 @@ given out in the first release, for South Fort George alone, 1,012 were not foun
 The page offers a **Tree visit** form for PGMaps Field. Visits are read on `/dev/visits`, as [sidewalk ones
 are](sidewalks.md#visits), and kept in `scripts/trees/visits/prince-george.json`. An accepted one shows on its tree.
 
+## In the labs
+
+The [labs](area-measures.md) have canopy in 2024 and 2019, the change, and the share of land that lost and gained trees, for the
+hectares [within 400 m of home](area-measures.md#near-home), by census block and dissemination area. Single trees are left out:
+their count depends on telling one crown from the next, and canopy does not. The change is in points of canopy, so
+−2% means 2 hectares in 100 lost their trees, on balance. The recipe **Few trees, and losing them** uses two of them. `npm run
+areas:build -- trees` writes these from the published squares, with no survey to read.
+
 ## Rebuilding
 
 Needs Python with numpy, scipy, laspy[lazrs] and rasterio; `PYTHON` can point to it.

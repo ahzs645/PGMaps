@@ -3,6 +3,7 @@ import { exteriorWalls, terrainOffset, venueOf, type DisplayFloor } from './mapF
 import type { Outline } from './campus'
 import { behindBuildings } from './behindBuildings'
 import { floorMesh, type FloorProjection } from './floorMesh'
+import type { Theatre } from './hallFrames'
 import type { FloorSurround } from './floorSurround'
 
 const FADE = 220
@@ -104,7 +105,7 @@ export function floorReplaced(
 }
 
 export interface FloorLayer extends CustomLayerInterface, FloorProjection {
-  setSteps: (shown: boolean) => void
+  setTheatre: (theatre: Theatre) => void
   setShown: (shown: boolean) => void
   /** How solid it is once it is there, from 0 to 1. `opacity` does not count it. */
   setStrength: (strength: number) => void
@@ -135,7 +136,7 @@ export function floorLayer(
   const venue = venueOf(scene.storey)
   let map: MapGL | undefined
   const fade = floorFade()
-  let steps = false
+  let theatre: Theatre = 'flat'
   let strength = 1
   const focus = (map: MapGL) => {
     const { lng, lat } = map.getCenter()
@@ -168,7 +169,7 @@ export function floorLayer(
         projection,
         terrainOffset(venue, map.getCenterElevation()),
         alpha,
-        steps,
+        theatre,
         map.getPitch() > 0,
         standing?.(),
         scene.look?.halls && focus(map),
@@ -190,8 +191,8 @@ export function floorLayer(
       return at && behind([...at, height]) ? undefined : id
     },
     behind,
-    setSteps(shown) {
-      steps = shown
+    setTheatre(next) {
+      theatre = next
       map?.triggerRepaint()
     },
     setShown(shown) {

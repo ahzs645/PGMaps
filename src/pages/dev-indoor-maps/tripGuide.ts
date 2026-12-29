@@ -3,48 +3,14 @@
  * goes, which way the camera looks and where it sits on the progress line. The steps' own words come
  * from the visitor by way of `plainJourney.ts`, `campusJourney.ts` and `facilityRoutes.ts`.
  */
-import { walkingMinutes } from './campusGround'
+import type { GuideStep, Move } from './guideStep'
+export type { GuideStep, Move } from './guideStep'
+import { transferSeconds, estimateWalk } from '../../lib/routeTools/indoorTiming'
+import type { JourneyFloors } from './tripShape'
+import { liftCars } from './liftCars'
 import type { Journey } from './campusJourney'
 import { distanceText } from './walking'
 import { storeyName, venueNames, venueOf, type Storey } from './mapFloors'
-
-export type Move =
-  | 'start'
-  | 'straight'
-  | 'left'
-  | 'right'
-  | 'bear-left'
-  | 'bear-right'
-  | 'around'
-  | 'lift'
-  | 'stairs'
-  | 'ramp'
-  | 'enter'
-  | 'exit'
-  | 'path'
-  | 'desk'
-  | 'arrive'
-
-export interface GuideStep {
-  move: Move
-  title: string
-  metres: number
-  /** "24 m", where there is any way to go. */
-  distance?: string
-  /** The floor it is on; none outdoors. */
-  storey?: Storey
-  /** The floor a lift or stair reaches. Only such a step is seen in 3D; every other is from above. */
-  to?: Storey
-  /** "Main building" and "Floor 2", or the campus outdoors. */
-  place: string
-  floor?: string
-  /** What is left from here, this step included. */
-  left: { metres: number; minutes: number }
-  /** Its place on the progress line, from 0 to 1. */
-  at: number
-  /** Marked on that line with its picture rather than a dot. */
-  landmark: boolean
-}
 
 type Said = Pick<Journey['steps'][number], 'message' | 'metres' | 'floor' | 'facility' | 'crossing'>
 
@@ -85,28 +51,59 @@ function moveOf({ message, crossing }: Said, index: number, count: number): Move
   return 'straight'
 }
 
-export function tripGuide(steps: readonly Said[]): GuideStep[] {
+export function tripGuide(steps: readonly Said[], floors?: JourneyFloors): GuideStep[] {
   const metres = steps.map((s) => s.metres ?? 0)
   const total = metres.reduce((a, b) => a + b, 0)
   const storeys = steps.map((s): Storey | undefined => s.facility?.level ?? s.floor)
   // A step of no length still takes a little of the line, so that no two stand on one another.
   const weights = metres.slice(0, -1).map((m) => m + total * 0.07 || 1)
-  const line = weights.reduce((a, b) => a + b, 0) || 1
+  const span = weights.reduce((a, b) => a + b, 0) || 1
   let walked = 0
   let along = 0
-  return steps.map((step, i) => {
+  const guide = steps.map<GuideStep>((step, i) => {
     const move = moveOf(step, i, steps.length)
     const storey = storeys[i]
-    const next = storeys[i + 1]
+    const next = step.facility?.arrival?.level ?? storeys[i + 1]
     const left = total - walked
-    const at = along / line
+    const at = along / span
     walked += metres[i]
     along += weights[i] ?? 0
     const climbs = move === 'lift' || move === 'stairs' || move === 'ramp'
     const { crossing } = step
     const to = climbs && storey && next && next !== storey ? next : undefined
+    const line = floors?.steps[i]
+    const tip = line?.points.at(-1)
+    // Only name a lift with a matching mapped landing. Do not infer one from the nearest building.
+    const lift =
+      move !== 'lift'
+        ? undefined
+        : step.facility?.transfer?.startsWith('lift-') && /^Take the lobby elevator/i.test(step.message)
+          ? 'Lobby elevator'
+          : line &&
+            tip &&
+            liftCars.find(
+              (car) =>
+                car.floors.includes(line.storey) &&
+                [car.at, car.car.at].some((p) => p && Math.hypot(p[0] - tip[0], p[1] - tip[1]) < 0.5),
+            )?.lift
     return {
       move,
+      door: crossing?.room,
+      crossing: crossing && {
+        title: crossing.direction + ' ' + crossing.building,
+        floor: storeyName(crossing.floor),
+      },
+      transition: storey && to ? storeyName(storey) + ' → ' + storeyName(to) : undefined,
+      landings:
+        storey &&
+        to &&
+        line?.storey === storey &&
+        line.arrival?.storey === to &&
+        line.points.length &&
+        line.arrival.points.length
+          ? [storey, to].map((level) => ({ level, label: storeyName(level) }))
+          : undefined,
+      lift,
       title: crossing
         ? `${crossing.direction} ${crossing.building} at ${crossing.room}`
         : i === steps.length - 1
@@ -118,9 +115,16 @@ export function tripGuide(steps: readonly Said[]): GuideStep[] {
       to,
       place: storey ? venueNames[venueOf(storey)].replace(/^\d+ · /, '') : 'Campus outdoors',
       floor: storey && storeyName(storey),
-      left: { metres: left, minutes: walkingMinutes(left) },
+      left: estimateWalk(left),
       at,
       landmark: !!to || move === 'enter' || move === 'exit' || move === 'desk',
     }
   })
+  const transfer = transferSeconds(guide)
+  let remaining = 0
+  for (let i = guide.length - 1; i >= 0; i--) {
+    remaining += transfer[i]
+    if (remaining) guide[i].left = estimateWalk(guide[i].left.metres, remaining)
+  }
+  return guide
 }

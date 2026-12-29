@@ -92,6 +92,8 @@ const SCORE_PRESET_PALETTE_KEYS: Record<string, ScorePaletteKey> = {
   healthyPlanEconomicParks: 'riskPressure',
   deprivedFarFromJobs: 'riskPressure',
   farFromCareAfterSnow: 'riskPressure',
+  hardOnWheels: 'riskPressure',
+  fewTreesAndLosing: 'riskPressure',
   accessPg15Minute: 'benefit',
   activeLivingWalkability: 'benefit',
 }

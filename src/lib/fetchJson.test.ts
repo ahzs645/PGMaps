@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FetchError, fetchGzipText, fetchJson } from './fetchJson'
+import { FetchError, fetchGzipText, fetchJson, inflated } from './fetchJson'
 
 describe('fetchJson', () => {
   afterEach(() => {
@@ -61,6 +61,30 @@ describe('fetchJson', () => {
       url: '/gone.json',
     })
     await expect(fetchJson('/gone.json')).rejects.toBeInstanceOf(FetchError)
+  })
+})
+
+describe('inflated', () => {
+  it('decodes just the supplied floor bytes in memory, even when Blob loading is unavailable', async () => {
+    // Leave the stream larger than two input chunks and surround it with unrelated bytes.
+    const original = Buffer.alloc(150_001, 'Floor 1')
+    const data = gzipSync(original, { level: 0 })
+    const packed = new Uint8Array(data.length + 7)
+    packed.set(data, 3)
+    const stream = vi.spyOn(Blob.prototype, 'stream').mockImplementation(() => {
+      throw Error('Page is reloading')
+    })
+    try {
+      const decoded = await inflated(packed.subarray(3, 3 + data.length))
+      expect(original.equals(decoded)).toBe(true)
+    } finally {
+      stream.mockRestore()
+    }
+  })
+
+  it('rejects a truncated drawing', async () => {
+    const data = gzipSync('drawing')
+    await expect(inflated(data.subarray(0, -5))).rejects.toThrow()
   })
 })
 

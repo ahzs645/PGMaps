@@ -10,7 +10,7 @@ import ground from './campus-ground.json'
 import data from './indoor-materials.json'
 import hallData from './indoor-halls.json'
 import { floorVertex, type FloorLook } from './floorMesh'
-import { awayFrom, shownParts, toHall, within, type Hall } from './hallFrames'
+import { awayFrom, covers, shownParts, toHall, within, type Hall } from './hallFrames'
 import { hallMeshSteps, planOf, type Upright } from './hallMesh'
 import { indoorColour, indoorRow, indoorTable, materialOf, type Rgb } from './indoorPalette'
 import { storeyElevation, venueOf, type DisplayFloor, type Frame } from './mapFloors'
@@ -29,6 +29,8 @@ const WALL_SIDE = 0xa3a3a0
 
 /** How far a room's block stands above its floor. What is left keeps the tint clear of the slab. */
 const RISE = 0.575
+/** Below that floor, in metres, so that no line of light shows under a wall. */
+const UNDER = 0.02
 /** Over anything the drawing puts at the same height, under a hall's own floor. */
 const ROOM_ORDER = 6
 /** The way the campus's buildings run in the drawing's own plan, so that tiles and joints follow the walls. */
@@ -145,7 +147,7 @@ function* raiseSteps(own: Hall[], positions: Float32Array, frame: Frame) {
         if (i % PAUSE === 0) yield
         const h = positions[i + 2] / frame.metre - ground.floor1
         const step = heights.find(([drawn]) => Math.abs(h - drawn) < 0.01)
-        if (step && within(area, toHall(hall, ...inPlan(positions[i], positions[i + 1]))))
+        if (step && covers(hall, area, toHall(hall, ...inPlan(positions[i], positions[i + 1]))))
           positions[i + 2] = (ground.floor1 + step[1]) * frame.metre
       }
 }
@@ -204,6 +206,7 @@ export function* dressFloorSteps<Scene extends DisplayFloor>(scene: Scene, dark:
   const picket = picketsOf(own, scene.storey, positions, frame)
 
   const lowered = new Uint8Array(count)
+  const feet = new Uint8Array(count)
   const kept = new Uint32Array(indices.length)
   let write = 0
   let asked = 0
@@ -221,6 +224,9 @@ export function* dressFloorSteps<Scene extends DisplayFloor>(scene: Scene, dark:
       if (high - low < near) {
         if (isRoomFloor(keys[a]) && onTop(high)) lowered[a] = lowered[b] = lowered[c] = 1
       } else if (blockSides.has(keys[a]) && high - low < 0.63 * frame.metre && onTop(high)) continue
+      // Where a room's block stands against a wall, the drawing has only what shows of the wall over it.
+      else if (keys[a] === WALL_SIDE && high - low < 0.05 * frame.metre && onTop(low))
+        for (const v of [a, b, c]) if (positions[3 * v + 2] - low < near) feet[v] = 1
       if (picket && kinds[a] === picketRow) {
         // Each is held against every railing.
         if (++asked % 32 === 0) yield
@@ -239,7 +245,7 @@ export function* dressFloorSteps<Scene extends DisplayFloor>(scene: Scene, dark:
     if (lowered[i]) {
       positions[3 * i + 2] -= by
       depthOrder[i] = ROOM_ORDER
-    }
+    } else if (feet[i]) positions[3 * i + 2] -= by + UNDER * frame.metre
 
   // Some of what the drawing has already is in a hall's own materials: its stair and its railings.
   for (const hall of own)
@@ -253,7 +259,7 @@ export function* dressFloorSteps<Scene extends DisplayFloor>(scene: Scene, dark:
       for (let i = 0; i < count; i++) {
         if (i % PAUSE === 0) yield
         const swap = swaps.get(kinds[i])
-        if (!swap || !within(area, toHall(hall, ...inPlan(positions[3 * i], positions[3 * i + 1])))) continue
+        if (!swap || !covers(hall, area, toHall(hall, ...inPlan(positions[3 * i], positions[3 * i + 1])))) continue
         kinds[i] = swap.row
         colours.set(swap.rgb, 3 * i)
       }

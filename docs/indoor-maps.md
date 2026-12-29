@@ -7,6 +7,9 @@ The page is one map. It opens on the campus over the street map; zooming in show
 the rooms. Direct links can also open `?view=3d`, `?view=plan` (Floor 1) or a saved
 instruction. Outdoor connections are walking previews.
 
+See [Check an indoor journey](indoor-journeys.md) for visitor scenarios, shared web and Field behavior,
+reference checks and the separate fictional clinic rehearsal.
+
 ## Sport Centre and Forestry Lab visitor floors
 
 Open [Northern Sport Centre](https://pgmaps.ahmadjalil.com/dev/indoor-maps/?view=nsc)
@@ -633,8 +636,10 @@ draft as `rules`. `campusRules.ts` checks each file and says what is wrong with 
 live feeds. The ideas come from captures of an indoor-map vendor's public showcase. No code, icons, media or venue data
 from them is here, and none may be added.
 
-The address keeps the choices: `mode` (`rooms`, `offices`, `building`, `cameras`, `people`, `safety`, `work`, `feed`;
-doors without one), `building` (`sport`, `lab`), `scenario`, `look` (`flat`, `stacked`) and `floor`.
+The address keeps `mode` (`rooms`, `offices`, `building`, `cameras`, `people`, `safety`, `work`, `feed`, or doors by
+default), `building` (`sport`, `lab`), `scenario`, `look` (`flat`, `stacked`) and `floor`. Seeking or pausing also
+keeps a `minute` from 420 through 1320 in five-minute increments. Changing scenario restores its start time.
+Field uses the same choices for the aggregate preview and the link back to the full simulation.
 
 | Mode        | Real                                                            | Made up                                               |
 | ----------- | --------------------------------------------------------------- | ----------------------------------------------------- |
@@ -983,6 +988,28 @@ it, and now goes round its west end (`wallEnd` in `lowerFloors.ts`).
 
 **Shut doors.** `"door": true` on a part of `indoor-halls.json` draws a door shut, and the walk lets one go through it. The
 doors of the Canfor Theatre have it.
+
+**The Canfor Theatre (06-213).** Its rows were flat arcs of the drawing. Five halls of `indoor-halls.json` make it a room:
+the walls round the stage (`canfor-theatre`), the wall behind the back row (`back-`), the aisles with their half steps and
+railings (`steps-`), the roof (`roof-`, `walkOnly`, as it would hide the floor on the map) and the seats (`seats-`, with
+`tablets-` and `desks-` for the writing tablets folded away and folded out). `shows` says with which of `Theatre` each is
+there: `flat`, `steps`, `seats` or `tablets`. The map starts flat; the switches are **Show theatre steps**, **Show theatre
+seats** and **Fold out the writing tablets**, and the last two need Real materials. The walk has the last two under
+**View**, and starts with the seats.
+
+- An `arc` is a block between two arcs round the hall's origin, and a part with `seat` stands on every seat of the hall's
+  `seats`. The rows are 1.15 m deep and 0.41 m high, from the plan of the building.
+- `ownWalls`, `hollow` and `outline` take away what the drawing and the closed building have in its place.
+- Floors 2 and 3 both have the whole room, so the walk changes between them on the stage and behind the back row
+  (`theatre` in `walk/indoorWays.ts`).
+- There are 312 seats, counted from a photograph for the middle block and by their width for the others. UNBC says up to 350.
+  The colours are those of the newest photograph; the older ones have teal seats.
+- No photograph shows the wall west of the projection room, the floor behind the back row, or a tablet folded out. The webs
+  and purlins of the roof, the places of the lamps and the height of the ways out at the back are assumed (`"sure": "low"`).
+
+**Walls behind rooms.** The visitor draws a room as a block as high as its walls, and only the last centimetre of a wall
+that such a block touches. Real materials lower the blocks to the floor, so `dressFloor` carries those sides down with
+them (`feet`). Without that, one wall side in ten had holes.
 
 Three rules in the walk come from the same comparison. A wall ends under the steps of a lecture theatre and not between its seats. A
 wall goes up to the roof when the edge of a hall's floor lies on it. And `"paint": true` on a `face` in `indoor-halls.json` keeps a
@@ -2066,6 +2093,7 @@ Only the solid parts of the far side, such as the ground storey's wood panels, c
 | Hall                                                                                                                | From                                                                                                                                                                                                                                                                                                                                                                                                              | Guesses                                                                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Canfor Winter Garden (07-216)                                                                                       | One photograph with a camera good to about 5 cm, for the columns, struts, galleries, beams, windows and stair. The outlines are the floor drawing's; the roof's slope is the prepared exterior's Two more photographs, for the board ceiling, fans, bar counter, stair railings and the glass over the east end                                                                                                   | Thickness of the upper posts, the number of bars and rafters, tile size. The strut ends at the roof are read to about 0.5 m. The lamps by the skylight, and which beams carry the fans                                                      |
+| Canfor Theatre (06-213; `canfor-theatre` and the halls named after it)                                              | Three photographs: one from the stage with its camera worked out from the rows of the plan, one from the back row good to about 0.3 m, and an older one of the seats. The rows, walls and doors are the building plan's                                                                                                                                                                                           | The roof's webs and purlins, the lamps, the tablets folded out, and the wall west of the projection room are assumed                                                                                                                        |
 | Building 03 atrium                                                                                                  | Five photographs good to a few tenths of a metre, for the columns, their bases, beams, wood panels, footbridges, end wall, banners, skylight and colours. The storeys are `wall-storeys.json`'s                                                                                                                                                                                                                   | Distance between the trusses, heights of the wood and glass bands on the upper fronts, rods of the banners                                                                                                                                  |
 | Building 09 Student Commons                                                                                         | One photograph with a camera good to about 0.1 m, for the struts, seats, concrete wall, timber wall, windows, railing and glass end. The roof is the measured one                                                                                                                                                                                                                                                 | Thickness of the posts, the last third of the windows in the timber wall, the high windows of the south side, how far the carpet goes                                                                                                       |
 | Building 07, Floor 1 (`courtyard-hall-07`, `courtyard-walk-07`)                                                     | Photographs joined into a picture of the floor, good to about 0.3 m: slate bands, stone piers up to the ceiling, round columns                                                                                                                                                                                                                                                                                    | Piers at the east end and the first three by the courtyard are placed from the older drawing; slate by the theatre door and the shop to about 1 m                                                                                           |
@@ -2143,7 +2171,8 @@ building's outline (`ends`), because the outline is larger than the building the
 
 **Places nobody looks for.** The packaged directory also lists the ends of the ramps, passages and plant.
 `hiddenPlaces.ts` is the one list of them. Its `points` are no place at all: no search, tap, label or count has them,
-and an old link opens the listed place beside them. Its `byNumber` words (corridor, vestibule, "Comm", "Mech"...) are
+and an old link opens the listed place beside them. The lobby 06-214
+is one of them, because it has no edge of its own to show. Its `byNumber` words (corridor, vestibule, "Comm", "Mech"...) are
 found only by the room's number. `between` keeps stretches of outdoor path, such as "south approach", out of the
 search until the whole name is typed. Directions still use all of them. `hiddenPlaces.test.ts` reads the whole
 directory and fails when a new place has a name that is no room number, or a word such as "landing" or "node".
@@ -3912,6 +3941,11 @@ its lines in `sources.json` and `sizes.json`, and its `logo` in `organizations.j
 are free, colours them on the floors and opens each one's details. Zoomed out, Building 05 says how many are
 free. A room's card in the search shows the same. Bookings are made on the library's own site.
 
+Choose how long you need the room and how long you will take to get there. A single opening must
+cover the whole visit. `?view=study&studyFor=30&arriveIn=10` asks for 30 minutes starting 10 minutes
+after the link opens. The map and Field both refresh the times. The link keeps the request, with
+no seat preferences, visitor details or reservation. A route or room link takes precedence.
+
 `study-rooms.json` keeps what changes rarely: names, room numbers, seats, equipment, access and
 directions. It comes from the library's public LibCal pages. The photos stay on the library's site.
 
@@ -4419,6 +4453,9 @@ run `VITE_CAMPUS_ACCESS_REMINDER=true npm run build:campus` in OpenIndoorMaps.
 Route-specific warnings continue to appear in either mode.
 
 ## Try the map
+
+Run `npm run indoor:check` for the indoor suites and `npm run indoor:check:web` for the
+[desktop and phone journeys](indoor-journeys.md#run-the-checks) using the pinned public visitor.
 
 - Zoom in on a building until its rooms show, then change the floor from the menu.
 - Choose **Bookstore** under the search field, then switch between **3D** and **Plan**.

@@ -123,3 +123,31 @@ export function weightedMeans(
     return row ? row.sum / row.weight : null
   })
 }
+
+/** A block's code starts with its dissemination area's. */
+const areaOfBlock = (block: string) => block.slice(0, 8)
+
+/** One measure worked out for each block. An area's figure counts blocks by `people`, everyone unless given. */
+export type BlockColumn = { values: (number | null)[]; digits: number; people?: number[] }
+
+/** The file of a set whose figures are worked out by census block, with each dissemination area the mean of its blocks. */
+export function blockMeasures(
+  { id: set }: AreaMeasureSet,
+  { place, release }: { place: string; release: string },
+  blocks: { id: string[]; people: number[] },
+  columns: Record<string, BlockColumn>,
+): AreaMeasureFile {
+  const parents = blocks.id.map(areaOfBlock)
+  const areas = [...new Set(parents)].sort()
+  const db: AreaMeasureLevel = { codes: blocks.id, values: {} }
+  const da: AreaMeasureLevel = { codes: areas, values: {} }
+  for (const [key, { values, digits, people = blocks.people }] of Object.entries(columns)) {
+    const rounded = (value: number | null) => (value === null ? null : Number(value.toFixed(digits)))
+    db.values[key] = values.map(rounded)
+    const counted = weightedMeans(parents, areas, values, people)
+    // An area with none of the people a figure is for still has one.
+    const everyone = weightedMeans(parents, areas, values, blocks.people)
+    da.values[key] = counted.map((value, i) => rounded(value ?? everyone[i]))
+  }
+  return { schema: 'area-measures-v1', set, place, release, levels: { da, db } }
+}

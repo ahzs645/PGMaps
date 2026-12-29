@@ -21,6 +21,7 @@ export const spots: readonly (Spot & { id: string; name: string })[] = [
   { id: 'new-garden', name: 'Khasdzoon Yusk’ut Botanical Garden', lng: -122.81705, lat: 53.89025, bearing: 140 },
   { id: 'student-street', name: 'Student Street, inside', lng: -122.813884, lat: 53.892819, bearing: 345, floor: '1' },
   { id: 'winter-garden', name: 'Winter Garden, inside', lng: -122.813981, lat: 53.892401, bearing: 215, floor: '1' },
+  { id: 'theatre', name: 'Canfor Theatre, inside', lng: -122.814203, lat: 53.891832, bearing: 338, floor: '2' },
   { id: 'hall-10', name: 'Building 10 atrium, inside', lng: -122.813883, lat: 53.894382, bearing: 345, floor: '1' },
   { id: 'hall-09', name: 'Student Commons, inside', lng: -122.81333, lat: 53.893687, bearing: 75, floor: '1' },
   { id: 'hall-03', name: 'Building 03 atrium, inside', lng: -122.813172, lat: 53.891762, bearing: 165, floor: '2' },

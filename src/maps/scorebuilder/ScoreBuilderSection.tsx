@@ -32,6 +32,7 @@ import { ScoreBuilderSidebar } from './components/ScoreBuilderSidebar'
 import { ScoreBuilderWalkabilitySurfacePanel } from './components/ScoreBuilderWalkabilitySurfacePanel'
 import { BcEnviroScreenMapControls } from './components/BcEnviroScreenMapControls'
 import { RelativeLensControl } from './components/RelativeLensControl'
+import { useAreaScoreUses } from './hooks/useAreaScoreUses'
 import { useCommutingData } from './hooks/useCommutingData'
 import { useRelativeLens } from './hooks/useRelativeLens'
 import { COMMUTE_LEVELS } from './lib/commuteLens'
@@ -603,6 +604,21 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
     ],
   )
 
+  const { handleShareUrl } = sb
+  const labQuery = useCallback(async () => {
+    // The address bar holds the whole equation, but for a metric the reader made.
+    if (state.customMetricRecipes.length) await handleShareUrl()
+    return window.location.search.slice(1)
+  }, [handleShareUrl, state.customMetricRecipes])
+  const areaScoreUses = useAreaScoreUses({
+    title: activeRecipeLabel,
+    regions: results.scoredRegions,
+    boundarySource: state.boundarySource,
+    regionLevel: sb.selectedRegionLevel,
+    labQuery,
+    onError: setExportError,
+  })
+
   const studyAreaBounds = useMemo(() => regionsBounds(datasets.regions), [datasets.regions])
   const foodRisk = useFoodRiskPoints({
     restaurants: datasets.restaurants,
@@ -779,6 +795,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       onToggleComparison={sb.toggleComparison}
       onClearComparison={sb.clearComparison}
       onExport={handleExport}
+      uses={areaScoreUses}
       onShareUrl={sb.handleShareUrl}
       activeExampleKey={results.resolvedExampleKey}
       baseline={baseline}
@@ -831,6 +848,7 @@ function ScoreBuilderPage({ lab = 'index' }: { lab?: ScoreLabKind }) {
       onToggleComparison={sb.toggleComparison}
       onClearComparison={sb.clearComparison}
       onExport={handleExport}
+      uses={areaScoreUses}
       onShareUrl={sb.handleShareUrl}
       baseline={baseline}
       baselineComparison={baselineComparison}

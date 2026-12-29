@@ -19,6 +19,7 @@ import { TREE_ZOOM, type Canopy, type TreeCity, type TreePoint } from '../../src
 import { pointTile, type TilePoint } from '../../src/lib/treeChange/vectorTile'
 import { PMTILES_PREFIX_BYTES, pmtilesPrefix, pmtilesTileId } from '../../src/lib/offlinePacks/pmtiles'
 import { accepted, type Visit } from '../../src/lib/visits/visits'
+import { areaFiles } from '../area-measures/files'
 import { readFeatures, root } from '../city-access/inputs'
 import { utm } from '../sidewalks/ground'
 import { BLOCK, OTHERS, SQUARE, workBlocks, type FoundTree, type Shapes, type Square } from './blocks'
@@ -370,6 +371,7 @@ async function buildCity(config: CityTrees) {
     },
   }
   writeFileSync(join(out, `${config.id}.json`), `${JSON.stringify(city)}\n`)
+  areaFiles.trees(config.id)
   rmSync(shapesFile)
   // For scripts/trees/sample.py, which draws trees to judge by eye.
   writeFileSync(

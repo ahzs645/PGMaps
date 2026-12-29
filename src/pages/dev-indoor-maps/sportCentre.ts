@@ -1,10 +1,11 @@
+import { sportRoom } from './presentation'
 import terrain from './trail-terrain.json'
 import { groundDistance } from '../dev-georeference/transforms'
 import type { Stop, Walking, XY } from './walking'
 
 // A separate, reversible approach outside the visitor graph. The City polygon
 // includes the canopy. Its edge is not the threshold. See docs/indoor-maps.md.
-export const sportRoom = '14-200'
+export { sportRoom }
 export const sportName = 'Northern Sport Centre'
 export const sportLabels = [
   '14',

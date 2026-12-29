@@ -70,7 +70,7 @@ export function* hallMeshSteps(
   uprights: (hall: Hall) => Generator<void, Upright[]>,
   look: HallLook,
 ): Generator<void, FloorLook['halls']> {
-  const shown = halls.filter((hall) => floor in hall.floors)
+  const shown = halls.filter((hall) => floor in hall.floors && !hall.walkOnly)
   if (!shown.length) return undefined
   const inPlan = planOf(frame)
   const zero = frame.put(0, 0, 0)
@@ -215,7 +215,7 @@ export function* hallMeshSteps(
       gl.uniform3f(at('cut'), ...cut)
       gl.uniform4fv(at('looks'), look.table)
       return {
-        draw(gl, { matrix, depth, alpha, focus }: FloorView) {
+        draw(gl, { matrix, depth, alpha, focus, theatre }: FloorView) {
           gl.useProgram(program)
           gl.bindVertexArray(vao)
           gl.uniformMatrix4fv(uniforms.matrix, false, matrix)
@@ -228,11 +228,13 @@ export function* hallMeshSteps(
           const rises = ranges.map(({ hall, middle }) => {
             const away = eye.map((v, k) => v - middle[k])
             const level = Math.hypot(away[0], away[1])
-            const rise = plan ? hallRise(hall, toHall(hall, ...plan), focus.zoom, level / Math.hypot(...away)) : 0
+            const lean = level / Math.hypot(...away)
+            const rise = hall.whole ? 1 : plan ? hallRise(hall, toHall(hall, ...plan), focus.zoom, lean) : 0
             return { rise, from: [away[0] / level, away[1] / level] }
           })
           const draw = (k: number, start: number, end: number) => {
-            if (end <= start) return
+            const { shows } = ranges[k].hall
+            if (end <= start || (shows && !shows.includes(theatre))) return
             gl.uniform2f(uniforms.from, rises[k].from[0], rises[k].from[1])
             gl.uniform1f(uniforms.rise, rises[k].rise)
             gl.uniform1f(uniforms.high, ranges[k].top)

@@ -1,9 +1,9 @@
-import { SCORE_BUILDER_EXAMPLES, SCORE_METRICS, SCORE_PRESETS, getScoreDataSourcesForWeights } from '../constants'
+import { SCORE_BUILDER_EXAMPLES, SCORE_METRICS, SCORE_PRESETS } from '../constants'
 import type { ScoreExample, ScorePreset } from '../types'
 import type { BoundarySource, RegionLevel } from '@/lib/studyArea/types'
 import { LAB_URL_PARAMS, RECIPE_URL_PARAM, getScoreLab } from './labs'
 import { presetStudyArea } from './presets'
-import { getDataSourceLabel, recipeBoundaryLabel } from './recipeCatalogue'
+import { recipeBoundaryLabel, sourceLabelsForWeights } from './recipeCatalogue'
 
 /**
  * Every index PGMaps holds, in one list: the Labs page and the Index Lab's Recipes both show it.
@@ -124,6 +124,7 @@ const RECIPE_ROWS: readonly RecipeRow[] = [
   row('climate', 'local', ['heatShadeNeedProxy', 'heatShadeNeedDa'], 'more need for shade and cooling'),
   row('climate', 'local', ['shadeGapHeatMap', 'shadeGapHeatMapDa'], 'a larger shade and cooling gap'),
   row('climate', 'local', ['canopyCoolingHeatMap', 'canopyCoolingHeatMapDa'], 'better canopy and cooling access'),
+  row('climate', 'local', 'fewTreesAndLosing', 'less tree canopy, and more of it lost since 2019'),
   row('climate', 'local', 'smokeVulnerabilityProxy', 'more vulnerable to smoke'),
   row('climate', 'local', 'floodVulnerabilityProxy', 'more vulnerable to flooding'),
   row('climate', 'local', 'communityResilienceProxy', 'more resilient'),
@@ -182,6 +183,7 @@ const RECIPE_ROWS: readonly RecipeRow[] = [
     summary: 'Park reach on foot and by transit, weighted towards denser and more deprived areas.',
   }),
   row('access', 'local', 'farFromCareAfterSnow', 'further from doctors and a pharmacy after snow'),
+  row('access', 'local', 'hardOnWheels', 'more steep or narrow sidewalks, and more main streets with none'),
   row('access', 'local', 'parkAccessDa', 'better park access: the gaps score lowest'),
   row(
     'access',
@@ -296,7 +298,7 @@ function recipeEntry(source: RecipeRow): IndexEntry {
     high: source.high,
     theme: source.theme,
     basis: source.basis,
-    sources: getScoreDataSourcesForWeights(first.value.weights).map(getDataSourceLabel),
+    sources: sourceLabelsForWeights(first.value.weights),
     variants: variants as [IndexVariant, ...IndexVariant[]],
     recipeKeys: [...source.keys],
   }

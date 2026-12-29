@@ -5,8 +5,7 @@
  * clock and no random numbers.
  */
 import type { CampusStats, StatPlace, StatPoint } from '../campusStatsTypes'
-import type { Storey } from '../mapFloors'
-import type { XY } from '../walking'
+import type { Storey, XY } from '../indoorLevels'
 import type { LiveBuilding } from './buildings'
 import { chance, type Minutes } from './day'
 import { during, emptied, near, unpowered, type Story } from './scenario'

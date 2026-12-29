@@ -1,40 +1,33 @@
 import { useEffect, useMemo } from 'react'
 import { useRead } from '@/lib/state/web/hooks'
-import { libraryHoursAtom, roomTimesAtom, roomTimesIdle } from './state/library'
-import { studyMap } from './studyMap'
-import { campusClock, libraryPlaces, openAt, opensNext, roomStatus, type RoomStatus } from './studyRooms'
+import { libraryHoursAtom, libraryHoursIdle, roomTimesAtom, roomTimesIdle, roomTimesUrl } from './state/library'
+import { useStudyVisit } from './useStudyVisit'
+import { refreshStudyTimes, studyRefreshDelay, studyAvailability } from './studyRooms'
 import { useMinute } from './useMinute'
 
-const FRESH = 5 * 60_000
-
 /** The study rooms' free times, asked for again every five minutes while something shows them. */
-export function useRoomTimes() {
-  const times = useRead(roomTimesAtom)
-  const hours = useRead(libraryHoursAtom).data
-  const now = campusClock(useMinute(true))
-  const { retry, data } = times
+export function useRoomTimes(active = true) {
+  const times = useRead(active ? roomTimesAtom : roomTimesIdle)
+  const hours = useRead(active ? libraryHoursAtom : libraryHoursIdle).data
+  const instant = useMinute(active)
+  const { retry, data, loading, error } = times
   const read = data?.read
   useEffect(() => {
-    // One kept from earlier may already be old.
-    const wait = read ? Math.max(0, Date.parse(read) + FRESH - Date.now()) : FRESH
+    if (!active || !roomTimesUrl || loading) return
+    // A cached read may already be old. A failed request must not start a retry loop.
+    const wait = error || !read ? refreshStudyTimes : studyRefreshDelay(read, Date.now())
     const timer = setTimeout(retry, Math.max(wait, 15_000))
     return () => clearTimeout(timer)
-  }, [read, retry, now])
-  return useMemo(() => {
-    const library = hours?.find(({ id }) => id === libraryPlaces.library)
-    return {
-      ...times,
-      now,
-      open: openAt(library, now),
-      opens: opensNext(library, now),
-      status: (id: number): RoomStatus => roomStatus(times.data?.rooms[id], now),
-    }
-  }, [times, now, hours])
+  }, [active, read, retry, loading, error])
+  return useMemo(
+    () => ({ ...studyAvailability(data, hours, instant), error, retry }),
+    [data, hours, instant, error, retry],
+  )
 }
 
-/** The study rooms on the map: a colour for each, and its name with when it is free. */
-export function useStudyMap(active: boolean, dark: boolean) {
-  const { data } = useRead(active ? roomTimesAtom : roomTimesIdle)
-  const now = campusClock(useMinute(active))
-  return useMemo(() => (active ? studyMap(data, now, dark) : undefined), [active, dark, data, now])
+/** A single feed, minute and set of filters supplies the panel and the map. */
+export function useStudyPanel(active: boolean, dark: boolean, search?: string) {
+  const room = useRoomTimes(active)
+  const selection = useStudyVisit(room, active, dark, search)
+  return { ...room, ...selection }
 }

@@ -6,6 +6,7 @@
  * height rather than an invented one. Heights are the ground's: a stair, curb or ramp narrower than
  * the grid is not seen, so nothing here shows that a path is step-free.
  */
+import { walkingMinutes as minutes } from '../../lib/routeTools/indoorTiming'
 import { groundDistance } from '../dev-georeference/transforms'
 import { slopeColours, type IndoorLegendEntry } from './presentation'
 
@@ -177,6 +178,8 @@ export type SlopeClass = (typeof slopeClasses)[number]['id'] | 'unmeasured'
  * grade anyone walks: say so instead of quoting the number.
  */
 export const STEEPEST_WALKED = 20
+export const gradeLabel = (value: number) =>
+  Math.abs(value) > STEEPEST_WALKED ? 'over ' + STEEPEST_WALKED + '%' : Math.round(Math.abs(value)) + '%'
 
 /** The key to paths coloured by slope. */
 export const slopeLegend = (): IndoorLegendEntry[] =>
@@ -285,9 +288,7 @@ export function joinProfiles(profiles: readonly WalkProfile[]): WalkProfile {
   return { points, metres, climb: sum('climb'), descent: sum('descent'), steepest, measured: sum('measured') }
 }
 
-/** An easy walking pace, used for every time shown. */
-const WALKING_METRES_PER_SECOND = 1.2
-export const walkingMinutes = (metres: number) => Math.max(1, Math.round(metres / WALKING_METRES_PER_SECOND / 60))
+export const walkingMinutes = (metres: number) => minutes(metres)
 
 /** How far the ground at a door is from its floor, given where Floor 1 stands. */
 export function floorOffset(door: { height: number; ground: number }, floor1: number) {

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { MapPinned } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { CompareInLab } from '@/components/area-measures/CompareInLab'
 import { MAP_SIDEBAR_CLASS, MapSectionLayout } from '@/components/layout/MapSectionLayout'
 import { DataRelease } from '@/components/map/DataRelease'
 import { NumberKinds } from '@/components/map/NumberKinds'
@@ -14,10 +15,11 @@ import { ExternalLink, TextButton } from '@/components/ui/text-button'
 import { MapSketch, useMapSketch } from '@/components/ui/map-sketch'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useFetchData } from '@/hooks/useFetchData'
-import { useUrlState, type UrlCodec } from '@/hooks/useUrlState'
-import { compareInLabHref } from '@/lib/areaMeasures/areaMeasures'
+import { useSetUrlParams, useUrlState, type UrlCodec } from '@/hooks/useUrlState'
+import { AREA_SCORE_PARAMS, NO_AREA_SCORES, readAreaScores } from '@/lib/areaMeasures/areaScores'
 import { CITY_ACCESS_MEASURES, cityMeasureKey } from '@/lib/cityAccess/areaMeasureSet'
 import { tripsThen } from '@/lib/cityAccess/buses'
+import { indexWeights, scoredAreas } from '@/lib/cityAccess/indexWeights'
 import { jobsReached } from '@/lib/cityAccess/jobs'
 import type { Modes } from '@/lib/cityAccess/measures'
 import { EVERYDAY, needOf } from '@/lib/cityAccess/need'
@@ -30,8 +32,10 @@ import { JobsBlock, JobsPanel, JobsWho } from './dev-city-access/JobsPanels'
 import { BuildPanel } from './dev-city-access/BuildPanel'
 import { CityMap } from './dev-city-access/CityMap'
 import { DrawLink } from './dev-city-access/DrawLink'
+import { IndexChoice } from './dev-city-access/IndexChoice'
 import { REASON_LOOK } from './dev-city-access/look'
 import { JOBS, VIEWS, type View } from './dev-city-access/text'
+import { useIndexOrder } from './dev-city-access/useIndexOrder'
 
 /** The cities built are in scripts/city-access/cities. The page shows one until there are two. */
 const CITY = 'prince-george'
@@ -149,7 +153,10 @@ function CityPage({ city }: { city: CityAccess }) {
     () => (toJobs ? { reached: jobsReached(city.jobs, season, limit, modes), limit } : null),
     [toJobs, city, season, limit, modes],
   )
-  const goal = city.links.goals.find(({ id }) => id === goalId) ?? city.links.goals[0]
+  const standard = city.links.goals.find(({ id }) => id === goalId) ?? city.links.goals[0]
+  const { index, weighed, choose } = useIndex(city, view === 'build')
+  const byIndex = useIndexOrder(city, standard, weighed?.weights ?? null)
+  const goal = byIndex.goal ?? standard
   const built = Math.min(count, goal.steps.length)
   const order = useMemo(() => new Map(goal.steps.map((step, place) => [step.link, place])), [goal])
 
@@ -283,16 +290,7 @@ function CityPage({ city }: { city: CityAccess }) {
                   {season === 'winter' &&
                     'After snow, the main streets are ploughed and the side streets and paths are not.'}
                 </p>
-                {labMeasure && (
-                  <p className="text-xs leading-5 text-muted-foreground">
-                    <Link
-                      to={compareInLabHref(CITY_ACCESS_MEASURES, labMeasure)}
-                      className="underline underline-offset-2 hover:text-foreground"
-                    >
-                      Compare this with deprivation and other data
-                    </Link>
-                  </p>
-                )}
+                {labMeasure && <CompareInLab set={CITY_ACCESS_MEASURES} measure={labMeasure} />}
               </>
             )}
           </SidebarSection>
@@ -327,6 +325,17 @@ function CityPage({ city }: { city: CityAccess }) {
               }}
               onBuilt={setCount}
               onDraw={() => sketch.start('line')}
+              standard={byIndex.goal && standard}
+              index={
+                <IndexChoice
+                  index={index}
+                  without={weighed?.without ?? 0}
+                  working={index !== null && !byIndex.goal && !byIndex.failed}
+                  failed={byIndex.failed}
+                  onLow={(low) => choose({ indexLow: low ? '1' : null })}
+                  onClear={() => choose(NO_AREA_SCORES)}
+                />
+              }
               onLink={(next) => {
                 setLink(next)
                 const place = order.get(next)
@@ -358,12 +367,35 @@ function CityPage({ city }: { city: CityAccess }) {
         {drawing && (
           <>
             <MapSketch sketch={sketch} testId="own-link" />
-            <DrawLink city={city} goal={goal} built={built} sketch={sketch} onClose={sketch.clear} />
+            <DrawLink
+              city={city}
+              goal={goal}
+              built={built}
+              weights={byIndex.goal && weighed!.weights}
+              sketch={sketch}
+              onClose={sketch.clear}
+            />
           </>
         )}
       </CityMap>
     </MapSectionLayout>
   )
+}
+
+/** The index from the Index Lab the build order goes by, held in the link. */
+function useIndex(city: CityAccess, wanted: boolean) {
+  const [params] = useSearchParams()
+  const choose = useSetUrlParams()
+  const [packed, title, lab, low] = AREA_SCORE_PARAMS.map((name) => params.get(name))
+  const index = useMemo(() => {
+    const held = new Map([packed, title, lab, low].map((value, i) => [AREA_SCORE_PARAMS[i] as string, value]))
+    const areas = scoredAreas(city.blocks)
+    return wanted
+      ? readAreaScores({ get: (name) => held.get(name) ?? null }, { da: areas.da.length, db: areas.db.length })
+      : null
+  }, [city, wanted, packed, title, lab, low])
+  const weighed = useMemo(() => index && indexWeights(city.blocks, index), [city, index])
+  return { index, weighed, choose }
 }
 
 function Method({ city: { built, blocks } }: { city: CityAccess }) {

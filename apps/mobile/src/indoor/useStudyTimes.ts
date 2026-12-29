@@ -8,15 +8,15 @@ import {
   type RoomTimes,
 } from '@/pages/dev-indoor-maps/libraryFeed'
 import {
-  campusClock,
-  libraryPlaces,
-  openAt,
-  opensNext,
-  roomStatus,
+  currentStudyTimes,
+  refreshStudyTimes,
+  studyRefreshDelay,
+  studyAvailability,
   studyRooms,
 } from '@/pages/dev-indoor-maps/studyRooms.ts'
 
-const FRESH = 5 * 60_000
+import { useStudyVisit } from '@/pages/dev-indoor-maps/useStudyVisit'
+import { useMinute } from '@/pages/dev-indoor-maps/useMinute'
 const LIMIT = 20_000
 /** Kept while the app runs, so that opening the list again does not ask the library again. */
 let kept: { times?: RoomTimes; hours?: PlaceHours[] } = {}
@@ -37,16 +37,11 @@ async function readRooms(signal: AbortSignal): Promise<RoomTimes> {
  * When the Library's study rooms are free, and its hours, asked for again every five minutes while something shows
  * them. The library answers an app itself. Only another website's page needs `scripts/library-worker` between them.
  */
-export function useStudyTimes(active: boolean) {
+export function useStudyTimes(active: boolean, dark = false, search?: string) {
   const [{ times, hours }, keep] = useState(kept)
   const [failed, fail] = useState(false)
   const [attempt, again] = useState(0)
-  const [minute, tick] = useState(() => Date.now())
-  useEffect(() => {
-    if (!active) return
-    const timer = setInterval(() => tick(Date.now()), 60_000)
-    return () => clearInterval(timer)
-  }, [active])
+  const instant = useMinute(active)
   useEffect(() => {
     if (!active) return
     const request = new AbortController()
@@ -66,11 +61,11 @@ export function useStudyTimes(active: boolean) {
       }
       keep(kept)
       fail(rooms.status === 'rejected')
-      tick(Date.now())
-      next = setTimeout(() => again((n) => n + 1), FRESH)
+      next = setTimeout(() => again((n) => n + 1), refreshStudyTimes)
     }
-    const age = kept.times ? Date.now() - Date.parse(kept.times.read) : Infinity
-    let next = setTimeout(() => void read(), Math.max(0, FRESH - age))
+    const now = Date.now()
+    const current = currentStudyTimes(kept.times, now)
+    let next = setTimeout(() => void read(), studyRefreshDelay(current?.read, now))
     return () => {
       closed = true
       clearTimeout(next)
@@ -78,19 +73,15 @@ export function useStudyTimes(active: boolean) {
       request.abort()
     }
   }, [active, attempt])
-  return useMemo(() => {
-    const now = campusClock(new Date(minute))
-    const library = hours?.find(({ id }) => id === libraryPlaces.library)
+  const room = useMemo(() => {
+    const availability = studyAvailability(times, hours, instant)
     return {
-      times,
-      hours,
-      now,
-      failed: failed && !times,
-      open: openAt(library, now),
-      opens: opensNext(library, now),
-      status: (id: number) => roomStatus(times?.rooms[id], now),
+      ...availability,
+      failed: !availability.times && (failed || availability.stale),
       retry: () => again((n) => n + 1),
     }
-  }, [times, hours, failed, minute])
+  }, [times, hours, failed, instant])
+  const selection = useStudyVisit(room, active, dark, search)
+  return { ...room, ...selection }
 }
 export type StudyTimes = ReturnType<typeof useStudyTimes>

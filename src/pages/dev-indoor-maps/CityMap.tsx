@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils'
 import type { AccessView } from './AccessEditLayers'
 import { shutColour } from './drawShut'
 import { ShutEntrances } from './ShutEntrances'
@@ -8,6 +9,7 @@ import { deckWalk, doorWalks, type DeckWalk } from './deckWalk'
 import type { EditorMapView } from './editorMapView'
 import { campusFlight, type CampusFlight } from './campusFlight'
 import { outdoorRoute, pathsShown } from './outdoorVisibility'
+import type { Theatre } from './hallFrames'
 import { BuildingLookChoice } from './BuildingLookChoice'
 import { StandingChoice } from './StandingChoice'
 import { CampusGround, CampusModel } from './CampusModel'
@@ -18,7 +20,6 @@ import type { HistoryRead } from './state/history'
 import { approach, sportStop } from './sportCentre'
 import rawForestry from './unbc-187629.geojson?raw'
 import rawSport from './unbc-187677.geojson?raw'
-import type { Map as MapGL } from 'maplibre-gl'
 import {
   lazy,
   Suspense,
@@ -70,7 +71,7 @@ import { labelsOffAtom } from './state/mapLabels'
 import { fencesShownAtom, signsShownAtom, treesShownAtom, useTrees } from './state/standing'
 import { liftBadge, type FloorHit, type OverlayRoute } from './floorOverlay'
 import {
-  storeyElevation,
+  storeyRise,
   venueFrame,
   venueOf,
   venues,
@@ -104,10 +105,10 @@ import { facilityLegend } from './facilityPalette'
 import { IndoorLegend } from './IndoorLegend'
 import { slopeLegend } from './campusGround'
 import { campusPalette, drawingColours, indoorLegend, type IndoorLegendEntry } from './presentation'
-import { ranksWithout, type RoomLabel } from './roomLabels'
+import { mapScale, ranksWithout, type RoomLabel } from './roomLabels'
 import { snowLegend } from './snow'
 import { useIndoorMaterials } from './state/buildingLook'
-import { headingOf, stepCamera } from './stepCamera'
+import { floorStepZoom, guideColumn, headingOf, stepCamera } from './stepCamera'
 import { useDark } from './useDark'
 
 const PlaceEditLayers = lazy(() => import('./PlaceEditLayers'))
@@ -168,9 +169,7 @@ export type Aim =
   | { at: 'ground'; point: XY }
 
 /** The map looks at the ground. A floor above or below it appears farther back or nearer when tilted. */
-function onStorey(map: MapGL, center: XY, storey: DisplayStorey, pitch: number, bearing: number): XY {
-  const ground = map.queryTerrainElevation(center)
-  const rise = ground ? storeyElevation(storey) - ground : 0
+function onStorey(center: XY, rise: number, pitch: number, bearing: number): XY {
   const back = (rise * Math.tan((pitch * Math.PI) / 180)) / 111320
   const way = (bearing * Math.PI) / 180
   return [center[0] + (Math.sin(way) * back) / Math.cos((center[1] * Math.PI) / 180), center[1] + Math.cos(way) * back]
@@ -190,35 +189,24 @@ function FollowCamera({
 }) {
   const { map, isLoaded } = useMap()
   const above = useEffectEvent(() => flat)
-  // The step whose view was left, by moving the map or turning the phone, until it is asked for again.
+  // A visitor who panned away keeps their view until they ask to return or change steps.
   const [left, setLeft] = useState<readonly XY[]>()
-  const [again, setAgain] = useState(0)
   useEffect(() => {
-    if (!map || !isLoaded) return
-    const leave = (event: object) => {
-      if ('originalEvent' in event && event.originalEvent) setLeft(points)
-    }
-    const turned = () => setAgain((n) => n + 1)
-    map.on('movestart', leave)
-    window.addEventListener('orientationchange', turned)
-    return () => {
-      map.off('movestart', leave)
-      window.removeEventListener('orientationchange', turned)
-    }
-  }, [map, isLoaded, points])
-  useEffect(() => {
-    if (!map || !isLoaded || !points?.length) return
+    if (!map || !isLoaded || !points?.length || left === points) return
     const heading = headingOf(points) ?? map.getBearing()
+    const container = map.getContainer()
+    let width: number, height: number
     const step = (flat: boolean) => {
-      const container = map.getContainer()
-      const { clientWidth: width, clientHeight: height } = container
+      width = container.clientWidth
+      height = container.clientHeight
       const compact = width < 700
       // On a phone held sideways the cards stand to the left of the map, not over and under it.
-      const beside = window.matchMedia(SHORT).matches ? 288 : 0
+      const beside = window.matchMedia(SHORT).matches ? guideColumn(width, height) : 0
       const { center, zoom, bearing } = stepCamera(
         points,
         {
-          width: width - beside,
+          width,
+          left: beside,
           height,
           // Clear of the cards, which fill a phone's width.
           top: beside ? 40 : cameraTop(container, compact ? 150 : 110, 0.4),
@@ -229,16 +217,32 @@ function FollowCamera({
         heading,
       )
       const pitch = flat ? 0 : TILT
+      if (!storey) return { center, zoom, bearing, pitch }
+      const rise = storeyRise(storey, map.queryTerrainElevation(center) ?? 0)
+      const risePixels = rise * mapScale(zoom, center[1])
       return {
-        center: storey ? onStorey(map, center, storey, pitch, bearing) : center,
-        zoom,
+        center: onStorey(center, rise, pitch, bearing),
+        zoom: Math.max(INSIDE + 0.3, floorStepZoom(zoom, risePixels, height, pitch, map.getVerticalFieldOfView())),
         bearing,
         pitch,
-        offset: [beside / 2, 0] as [number, number],
       }
     }
+    const leave = (event: object) => {
+      if ('originalEvent' in event && event.originalEvent) setLeft(points)
+    }
+    // CampusTilt refits a move in progress. A settled step also needs to follow the actual map
+    // dimensions when the cards move to one side, including on a split screen without a rotation.
+    const resized = () => {
+      if (container.clientWidth !== width || container.clientHeight !== height) flight.start(map, step, above(), 0)
+    }
     flight.start(map, step, above(), 600)
-  }, [map, isLoaded, points, storey, flight, again])
+    map.on('movestart', leave)
+    map.on('resize', resized)
+    return () => {
+      map.off('movestart', leave)
+      map.off('resize', resized)
+    }
+  }, [map, isLoaded, points, storey, flight, left])
   if (!points || left !== points) return null
   return (
     <Button
@@ -246,11 +250,19 @@ function FollowCamera({
       variant="outline"
       touchSize="lg"
       data-map-chrome
-      className="absolute bottom-[calc(12rem+env(safe-area-inset-bottom))] left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md md:bottom-4 [@media(max-height:500px)]:bottom-4 [@media(max-height:500px)]:left-[60%]"
-      onClick={() => {
-        setLeft(undefined)
-        setAgain((n) => n + 1)
-      }}
+      className={cn(
+        'absolute left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md',
+        'bottom-[calc(min(14rem,40%+1rem)+env(safe-area-inset-bottom))]',
+        // In the shortest portrait view the cards use up to 28% and 40%, leaving the middle at 44%.
+        '[@media(max-height:500px)_and_(max-width:467px)]:bottom-[56%]',
+        '[@media(max-height:500px)_and_(max-width:467px)]:translate-y-1/2',
+        '[@media(max-height:500px)_and_(min-width:468px)]:bottom-[calc(1rem+env(safe-area-inset-bottom))]',
+        // The landscape column is fixed in CSS pixels. Text can grow independently of it.
+        '[@media(max-height:500px)_and_(min-width:468px)]:left-[calc(50%+144px)]',
+        '[@media(max-height:500px)_and_(min-width:468px)]:max-w-[calc(100%-304px)]',
+        '[@media(max-height:500px)]:w-max [@media(max-height:500px)]:whitespace-normal [@media(max-height:500px)]:px-1',
+      )}
+      onClick={() => setLeft(undefined)}
     >
       <Navigation /> Back to this step
     </Button>
@@ -370,7 +382,7 @@ function CampusCamera({
     go((flat) => {
       const pitch = flat ? 0 : TILT
       const at = (center: XY, zoom: number) => ({
-        center: onStorey(map, center, storey, pitch, bearing),
+        center: onStorey(center, storeyRise(storey, map.queryTerrainElevation(center) ?? 0), pitch, bearing),
         zoom,
         bearing,
         pitch,
@@ -543,7 +555,7 @@ export default function CityMap({
   aim,
   storeys,
   compareFourth,
-  steps,
+  theatre,
   doors,
   vestibuleMode,
   indoorPaths,
@@ -594,8 +606,8 @@ export default function CityMap({
   aim: Aim
   storeys: Storeys
   compareFourth: boolean
-  /** The lecture theatres' steps instead of a flat floor. */
-  steps: boolean
+  /** The lecture theatres' flat floor, their steps, or those with the seats. */
+  theatre: Theatre
   doors: DoorDisplay
   vestibuleMode: VestibuleMode
   indoorPaths?: IndoorPaths
@@ -813,6 +825,7 @@ export default function CityMap({
   )
   const shelterAt = useMemo(() => [data.shelter.coordinate], [data.shelter])
   const numbersAt = useMemo(() => numbers.map((n) => n.at), [numbers])
+  const markedBuildings = useMemo(() => [...numbersAt, ...shelterAt], [numbersAt, shelterAt])
   const venue = step ? venueOf(step.storey) : seen.venue
   useEffect(() => {
     onSeen({ inside, venue, agora, outside: shell, close: seen.inside })
@@ -963,7 +976,7 @@ export default function CityMap({
               showCompass
               draggableCompass
               // On a phone a followed step's card stands here.
-              className={activeStep === undefined ? undefined : 'max-sm:hidden'}
+              className={cn('indoor-map-tools', activeStep !== undefined && 'max-sm:hidden')}
             >
               {/* The picker opens downwards. Keep its choices above the legend and phone sheet,
                   and over the fit button that comes after it. */}
@@ -1039,7 +1052,7 @@ export default function CityMap({
               storeys={storeys}
               compareFourth={compareFourth}
               shown={inside}
-              steps={steps}
+              theatre={theatre}
               doors={doors}
               vestibuleMode={vestibuleMode}
               indoorPaths={indoorPaths}
@@ -1139,7 +1152,15 @@ export default function CityMap({
           ) : (
             (campus || pathEditor) &&
             !trip &&
-            marks && <OutdoorMarks marks={marks} chosen={chosenMark} onMark={onMark} passive={editorView?.quietMarks} />
+            marks && (
+              <OutdoorMarks
+                marks={marks}
+                chosen={chosenMark}
+                avoid={numbered && !labelsOff.has('buildings') ? markedBuildings : shelterAt}
+                onMark={onMark}
+                passive={editorView?.quietMarks}
+              />
+            )
           )}
           {numbered && !labelsOff.has('buildings') && (
             <BuildingNumbers

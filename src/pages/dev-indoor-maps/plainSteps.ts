@@ -34,7 +34,8 @@ export const facingFrom =
   }
 type Join = 'door' | 'lift' | 'steps' | 'ramp'
 /** What a walk comes from or goes on to, and the heading a person has there where it is known. */
-export type Beside = { by: Join; heading?: number }
+export type Beside = { by: Join; heading?: number; door?: string }
+const besideName = ({ by, door }: Beside) => (by === 'door' && door ? 'door ' + door : 'the ' + by)
 /** What lies either side of these steps on a longer trip. Nothing where they are its own start or end. */
 export type Around = { before?: Beside; after?: Beside }
 
@@ -361,7 +362,7 @@ function walk(said: readonly Said[], first: number, map: StepMap, { before: from
     const leave = from?.by === 'lift' ? 'the lift' : departs && !from ? said[0].message.replace(starts, '') : ''
     if (leave) return 'Leave ' + leave + (turn ? ' and ' + lower(turn) : straight ? ' and go straight ahead' : '')
     if (!turn) return from ? 'Go straight ahead' : 'Continue straight'
-    return turn + (from ? ' after the ' + from.by : '')
+    return turn + (from ? ' after ' + besideName(from) : '')
   }
   function where(turn: Turn) {
     const ahead = (turn.before * Math.PI) / 180
@@ -373,11 +374,11 @@ function walk(said: readonly Said[], first: number, map: StepMap, { before: from
     return mark && !(mark === 'lift' && from?.by === 'lift' && along[turn.from] < 10) ? ' by the ' + mark : ''
   }
   /** Where the lift, steps or door at the end of this walk is, from the last thing said. */
-  function finds(by: Join, beside: number, metres: number) {
-    if (Math.abs(beside) >= rules.turn) return `: the ${by} ${by === 'steps' ? 'are' : 'is'} on the ${side(beside)}`
-    return metres > rules.near
-      ? `, then follow the hallway to the ${by}`
-      : `: the ${by} ${by === 'steps' ? 'are' : 'is'} just ahead`
+  function finds(place: Beside, beside: number, metres: number) {
+    const name = besideName(place)
+    const verb = place.by === 'steps' ? 'are' : 'is'
+    if (Math.abs(beside) >= rules.turn) return `: ${name} ${verb} on the ${side(beside)}`
+    return metres > rules.near ? `, then follow the hallway to ${name}` : `: ${name} ${verb} just ahead`
   }
   const steps = told.map((telling, i): PlainStep => {
     const to = told[i + 1]?.at ?? end
@@ -385,7 +386,7 @@ function walk(said: readonly Said[], first: number, map: StepMap, { before: from
     let message = telling === opening ? opens() : (words ?? turnWords(degrees!) + where(turn!))
     if (building) message += ', on into building ' + building
     const metres = (along[to] - along[at]) * scale
-    const ends = i === told.length - 1 && goal && beside !== undefined ? finds(goal.by, beside, metres) : ''
+    const ends = i === told.length - 1 && goal && beside !== undefined ? finds(goal, beside, metres) : ''
     // One way on, said once.
     if (corner)
       message += ends.startsWith(', then follow')

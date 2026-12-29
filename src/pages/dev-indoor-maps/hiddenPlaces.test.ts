@@ -36,10 +36,10 @@ describe('the places nobody looks for', () => {
     const shown = listed.filter((place) => !isPoint(place)).map((place) => campus.directory.get(place.key)!)
     expect(shown.filter(({ name }) => !/^\d\d-[A-Z]?\d+[A-Z]?(-\d+|,\d+)?$/.test(name)).map(said)).toEqual([])
     expect(shown.filter((place) => internal.test(said(place)) || !place.description).map(said)).toEqual([])
-    expect(listed.filter(isPoint)).toHaveLength(10)
+    expect(listed.filter(isPoint)).toHaveLength(11)
     // The lower floors' own places come on top.
     const lower = withLowerFloors(packaged).directory.count - packaged.directory.count
-    expect(campus.directory.count).toBe(listed.length - 10 + lower)
+    expect(campus.directory.count).toBe(listed.length - 11 + lower)
   })
 
   it('finds none of them by a word, and a passage only by its number', () => {
@@ -78,9 +78,19 @@ describe('the places nobody looks for', () => {
   it('takes no tap and writes no label for them', () => {
     for (const { name, description, floor } of listed.filter(isPoint)) {
       if (!/^\d/.test(name)) expect(campus.directory.pick(description, floor)).toBeUndefined()
-      expect(roomLabel(name, description).rank).toBe('never')
+      const words = campus.directory.pick(name, floor) ? description : ''
+      expect(roomLabel(name, words).rank, name).toBe('never')
     }
     expect(roomLabel('04-403A', campus.directory.pick('04-403A', '4')!.description).rank).toBe('never')
+  })
+
+  it('has no lobby before the Canfor Theatre, and still has the others', () => {
+    expect(campus.directory.pick('06-214', '2')).toBeUndefined()
+    expect(searchMapPlaces(campus, '06-214')).toEqual([])
+    const lobbies = campus.directory.search('lobby', 50).map(({ name }) => name)
+    expect(lobbies).toContain('06-301')
+    expect(lobbies).not.toContain('06-214')
+    expect(readPlace(campus, '?room=06-214&floor=2')).toMatchObject({ room: { name: '06-213' } })
   })
 
   it('opens an old link to one at the listed place beside it', () => {
