@@ -17689,30 +17689,7 @@
       "floors": {
         "1": 0
       },
-      "clears": [[23.05, 24.8, -1.37, 0.56, 0.1, 2.38]],
       "parts": [
-        {
-          "what": "Wall over the recess beside the Cashier, and its underside",
-          "shape": "face",
-          "material": "white-wall",
-          "inward": [0, 1],
-          "faces": [
-            [
-              [23.05, 0.515, 2.35],
-              [24.78, 0.515, 2.35],
-              [24.78, 0.515, 4.25],
-              [23.05, 0.515, 4.25]
-            ],
-            [
-              [23.05, 0.515, 2.35],
-              [24.78, 0.515, 2.35],
-              [24.78, -1.33, 2.35],
-              [23.05, -1.33, 2.35]
-            ]
-          ],
-          "source": "Campus photos 271 and 272: the height is 2.33 and 2.36 m in them. The building plan for the places. How the underside goes back to the door is not seen.",
-          "sure": "medium"
-        },
         {
           "what": "Ceiling of plywood panels",
           "shape": "face",
@@ -18114,6 +18091,43 @@
           ],
           "source": "Photos 230 to 278 of 21 December 2026, laid flat on the ceiling: joints, lamps and edges are read in it. The height, 3.3 m, is where the same lamps fall together. The strip is drawn parallel to the walls; over its length the photos lean 0.2 m to either side.",
           "sure": "high"
+        }
+      ]
+    },
+    {
+      "id": "recess-07-cashier",
+      "name": "Building 07 hall by the courtyard: the recess beside the Cashier",
+      "origin": [33.65, 32.55],
+      "along": [-0.95926, 0.28252],
+      "across": [-0.28252, -0.95926],
+      "extent": [20, 28, -2, 7],
+      "middle": [23.9, 3.2, 1],
+      "floors": {
+        "1": 0
+      },
+      "clears": [[23.05, 24.8, -1.42, 0.56, 0.1, 3]],
+      "parts": [
+        {
+          "what": "Wall over the recess beside the Cashier, and its underside",
+          "shape": "face",
+          "material": "white-wall",
+          "inward": [0, 1],
+          "faces": [
+            [
+              [23.05, 0.515, 2.35],
+              [24.78, 0.515, 2.35],
+              [24.78, 0.515, 4.25],
+              [23.05, 0.515, 4.25]
+            ],
+            [
+              [23.05, 0.515, 2.35],
+              [24.78, 0.515, 2.35],
+              [24.78, -1.33, 2.35],
+              [23.05, -1.33, 2.35]
+            ]
+          ],
+          "source": "Campus photos 271 and 272: the height is 2.33 and 2.36 m in them. The building plan for the places. How the underside goes back to the door is not seen.",
+          "sure": "medium"
         }
       ]
     },
